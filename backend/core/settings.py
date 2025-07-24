@@ -44,6 +44,8 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    'rest_framework',
+    'user_management',
 ]
 
 MIDDLEWARE = [
@@ -127,3 +129,10 @@ STATIC_URL = 'static/'
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+
+AUTH_USER_MODEL = "user_management.CustomUser"
+
+SECRET_KEY = os.environ.get(
+    "CUSTOMCONNSTR_DJANGO_SECRET_KEY",
+    'django-insecure-som#&)=4xv2dksm0uw#1%6=^94-dl!7w69muv%#vkz6k&l)1s#',
+)
