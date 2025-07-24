@@ -1,0 +1,77 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.so
+
+# Virtual environment
+env/
+venv/
+ENV/
+.venv/
+*.env
+*.env.*
+
+# Django
+*.log
+db.sqlite3
+media/
+staticfiles/
+local_settings.py
+instance/
+*.pot
+*.pyc
+
+# VSCode and IDE files
+.vscode/
+.idea/
+*.sublime-project
+*.sublime-workspace
+
+# macOS
+.DS_Store
+
+# Windows
+Thumbs.db
+ehthumbs.db
+desktop.ini
+
+# Byte-compiled / optimized / DLL files
+*.dll
+*.o
+*.obj
+
+# Migrations (optional, if you want to ignore them)
+# Uncomment if you don’t want to track migrations
+# **/migrations/*.py
+# **/migrations/*.pyc
+
+# Coverage / test reports
+htmlcov/
+.coverage
+coverage.xml
+*.cover
+*.py,cover
+
+# Pytest
+.pytest_cache/
+
+# MyPy
+.mypy_cache/
+
+# Pipenv / Poetry
+Pipfile.lock
+poetry.lock
+
+# Jupyter Notebooks
+.ipynb_checkpoints/
+
+# Celery
+celerybeat-schedule
+celerybeat.pid
+
+# Backup files
+*.bak
+*.swp
+*.tmp
