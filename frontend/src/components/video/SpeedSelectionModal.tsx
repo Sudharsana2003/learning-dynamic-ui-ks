@@ -1,0 +1,105 @@
+import React from "react";
+import {
+  View,
+  Text,
+  TouchableOpacity,
+  Modal,
+  TouchableWithoutFeedback,
+  FlatList,
+} from "react-native";
+import TickIcon from "@assets/videoPlayer/SettingsDrawerIcons/Selected tick-icon.svg";
+import PlaybackSpeedIconWhite from "@assets/videoPlayer/SettingsDrawerIcons/playback-speed-icon-white.svg";
+import { typography } from "theme/typography";
+
+const SpeedSelectionModal: React.FC<any> = ({
+  visible,
+  onClose,
+  speeds,
+  selectedSpeed,
+  onSelectSpeed,
+}) => (
+  <Modal visible={visible} animationType="slide" transparent={true}>
+    {/* Click outside to close */}
+    <TouchableWithoutFeedback onPress={onClose}>
+      <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.5)" }} />
+    </TouchableWithoutFeedback>
+
+    {/* Bottom sheet */}
+    <View
+      style={{
+        backgroundColor: "#000",
+        borderTopLeftRadius: 20,
+        borderTopRightRadius: 20,
+        paddingHorizontal: 20,
+        paddingTop: 20,
+        paddingBottom: 35,
+        position: "absolute",
+        bottom: 0,
+        width: "100%",
+      }}
+    >
+      {/* Drag handle */}
+      <View
+        style={{
+          alignSelf: "center",
+          width: 40,
+          height: 4,
+          borderRadius: 2,
+          backgroundColor: "#666",
+          marginBottom: 12,
+        }}
+      />
+
+      {/* Header */}
+      <View
+        style={{ flexDirection: "row", alignItems: "center", marginBottom: 20 }}
+      >
+        <PlaybackSpeedIconWhite
+          width={22}
+          height={22}
+          style={{ marginRight: 8 }}
+        />
+        <Text style={typography.heading2}>Playback Speed</Text>
+      </View>
+
+      {/* Speed options */}
+      <FlatList
+        data={speeds}
+        keyExtractor={(item) => item.toString()}
+        renderItem={({ item }) => {
+          const isSelected = item === selectedSpeed;
+          return (
+            <TouchableOpacity
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                paddingVertical: 14,
+              }}
+              onPress={() => onSelectSpeed(item)}
+            >
+              {/* Tick icon on left */}
+              {isSelected ? (
+                <TickIcon width={20} height={20} style={{ marginRight: 8 }} />
+              ) : (
+                <View style={{ width: 20, marginRight: 10 }} /> // placeholder for alignment
+              )}
+
+              {/* Speed text */}
+              <Text
+                style={[
+                  typography.bodyText, // base font style
+                  { color: "#929596" }, // base color
+                  isSelected && { fontWeight: "bold" }, // conditional style
+                ]}
+              >
+                {item}x
+              </Text>
+            </TouchableOpacity>
+          );
+        }}
+      />
+    </View>
+  </Modal>
+);
+
+export default SpeedSelectionModal;
