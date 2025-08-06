@@ -1,6 +1,7 @@
 import requests
 import base64
 import os
+from rest_framework_simplejwt.tokens import RefreshToken
 
 MESSAGE_CENTRAL_BASE_URL = "https://cpaas.messagecentral.com"
 
@@ -54,3 +55,10 @@ def validate_otp_by_message_central(verification_id, otp_code):
     # Make the GET request to validate OTP
     response = requests.get(url, params=params, headers=headers)
     return response
+
+def get_tokens_for_user(user):
+    refresh = RefreshToken.for_user(user)
+    return {
+        'refresh': str(refresh),
+        'access': str(refresh.access_token),
+    }

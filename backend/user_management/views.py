@@ -4,36 +4,55 @@ from .models import CustomUser as User
 from wrappers.auth_io import (
     get_otp_from_message_central,
     validate_otp_by_message_central,
+    get_tokens_for_user
 )
+
+@api_view(["POST"])
+def check_user_exists_view(request):
+    phone_number = request.data.get("phone_number")
+
+    if not phone_number:
+        return JsonResponse({"error": "Phone number is required"}, status=400)
+
+    exists = User.objects.filter(phone_number=phone_number).exists()
+    return JsonResponse({"exists": exists})
 
 
 @api_view(["POST"])
 def send_otp_view(request):
     country_code = request.data.get("country_code")
     phone_number = request.data.get("phone_number")
-    user_id = request.data.get(
-        "user_id"
-    )  # Temporary implementation - We can get current user once implemented google auth
+    date_of_birth = request.data.get("date_of_birth")
+    full_name = request.data.get("full_name")
 
-    user = User.objects.get(id=user_id)
-    user.phone_number = phone_number
-    user.save()
+    # If user is new, validate DOB & full name
+    if not User.objects.filter(phone_number=phone_number).exists():
+        if not date_of_birth or not full_name:
+            return JsonResponse(
+                {"error": "Full name and date of birth are required for new users."},
+                status=400
+            )
 
-    # Make the POST request to send OTP
+        from datetime import datetime, date
+        try:
+            dob = datetime.strptime(date_of_birth, "%d/%m/%Y").date()
+        except ValueError:
+            return JsonResponse({"error": "Invalid date format. Use DD/MM/YYYY."}, status=400)
+
+        age = (date.today() - dob).days // 365
+        if age < 13:
+            return JsonResponse({"error": "You must be at least 13 years old."}, status=400)
+
+        User.objects.create(phone_number=phone_number, date_of_birth=dob, username=full_name)
+
+    # Send OTP
     response = get_otp_from_message_central(country_code, phone_number)
-    # Return the response from MessageCentral
     if response.status_code == 200:
         return JsonResponse(response.json())
-    elif (
-        # If the request already exists, return the response
-        response.status_code == 400
-        and response.json().get("message") == "REQUEST_ALREADY_EXISTS"
-    ):
+    elif response.status_code == 400 and response.json().get("message") == "REQUEST_ALREADY_EXISTS":
         return JsonResponse(response.json())
     else:
-        return JsonResponse(
-            {"status": "error", "message": response.text}, status=response.status_code
-        )
+        return JsonResponse({"status": "error", "message": response.text}, status=response.status_code)
 
 
 @api_view(["POST"])
@@ -43,84 +62,32 @@ def verify_otp_view(request):
     phone_number = request.data.get("phoneNumber")
     
     try:
-        user = User.objects.get(phone_number=phone_number) # Temporary implementation - Can get current user once implemented google auth
+        user = User.objects.get(phone_number=phone_number)
     except User.DoesNotExist:
-        return JsonResponse(
-            {"error": "User with this phone number does not exist."}, status=404
-        )
+        return JsonResponse({"error": "User with this phone number does not exist."}, status=404)
 
-    # Make the GET request to validate OTP
     response = validate_otp_by_message_central(verification_id, otp_code)
 
     try:
         response_data = response.json()
     except ValueError:
-        return JsonResponse(
-            {"error": "Invalid response from OTP provider."}, status=502
-        )
+        return JsonResponse({"error": "Invalid response from OTP provider."}, status=502)
 
     if response_data.get("responseCode") == 200:
-        user.is_verified = True
-        user.save()
-        return JsonResponse(
-            {
-                "user": user.id,
-                "verified": user.is_verified,
-                "message": "OTP validated successfully.",
-            }
-        )
+        # OTP verified → Issue JWT tokens
+        tokens = get_tokens_for_user(user)
+        return JsonResponse({
+            "user": user.id,
+            "verified": True,
+            "message": "OTP validated successfully.",
+            "access": tokens["access"],
+            "refresh": tokens["refresh"],
+        })
+    
     elif response_data.get("responseCode") == 702:
-        # wrong OTP Provided
-        return JsonResponse(
-            {
-                "status": response_data.get("responseCode"),
-                "message": response_data.get("message"),
-            },
-            status=400,
-        )
-    elif (
-        response_data.get("responseCode") == 705
-        or response_data.get("responseCode") == 505
-    ):
-        # OTP Expired or Invalid
-        return JsonResponse(
-            {
-                "status": response_data.get("responseCode"),
-                "message": response_data.get("message"),
-            },
-            status=400,
-        )
-    else:
-        # Unable to verify OTP try after sometime
-        return JsonResponse(
-            {
-                "status": response_data.get("responseCode"),
-                "message": response_data.get("message"),
-            },
-            status=400,
-        )
-
-
-@api_view(["POST"])
-def resend_otp_view(request):
-    country_code = request.data.get("country_code")
-    phone_number = request.data.get("phone_number")
-
-    try:
-        user = User.objects.get(phone_number=phone_number)
-    except User.DoesNotExist:
-        user = User.objects.create(
-            phone_number=phone_number, username=phone_number
-        )
-
-    # Make the POST request to resend OTP
-    response = get_otp_from_message_central(country_code, phone_number)
-
-    if response.status_code == 200:
-        user.phone_number = phone_number
-        user.save() 
-        return JsonResponse(response.json())
-    else:
-        return JsonResponse(
-            {"status": "error", "message": response.text}, status=response.status_code
-        )
+        return JsonResponse({"status": response_data.get("responseCode"), "message": response_data.get("message")}, status=400)
+    
+    elif response_data.get("responseCode") in (705, 505):
+        return JsonResponse({"status": response_data.get("responseCode"), "message": response_data.get("message")}, status=400)
+    
+    return JsonResponse({"status": response_data.get("responseCode"), "message": response_data.get("message")}, status=400)
