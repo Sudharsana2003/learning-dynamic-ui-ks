@@ -1,15 +1,9 @@
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { View, ActivityIndicator, Text } from "react-native";
 import { NavigationContainer } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import * as SecureStore from "expo-secure-store";
-
-import {
-  useFonts,
-  Roboto_600SemiBold,
-  Roboto_400Regular,
-  Roboto_700Bold
-} from "@expo-google-fonts/roboto";
+import { useFonts, Roboto_600SemiBold, Roboto_400Regular, Roboto_700Bold } from "@expo-google-fonts/roboto";
 
 // Screens
 import PhoneNumberVerifyScreen from "./src/screens/PhoneNumberVerifyScreen";
@@ -18,51 +12,61 @@ import OtpVerificationScreen from "./src/screens/OtpVerificationScreen";
 import VerificationSuccessScreen from "./src/screens/VerificationSuccessScreen";
 import VideoFeedScreen from "./src/screens/VideoFeedScreen";
 
+// Splash
+import SplashScreen from "./src/components/SplashScreen";
+
 const Stack = createNativeStackNavigator();
 
 export default function App() {
   const [fontsLoaded] = useFonts({
     Roboto_600SemiBold,
     Roboto_400Regular,
-    Roboto_700Bold
+    Roboto_700Bold,
   });
 
   const [loading, setLoading] = useState(true);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [showSplash, setShowSplash] = useState(true);
 
-  // Check if user is logged in (has token)
+  // Handle Splash animation timeout
   useEffect(() => {
-    const checkAuth = async () => {
-      try {
-        const token = await SecureStore.getItemAsync("accessToken");
-        if (token) {
-          setIsAuthenticated(true);
-        }
-      } catch (error) {
-        console.error("Error reading auth token", error);
-      }
-      setLoading(false);
-    };
-    checkAuth();
+    const timeout = setTimeout(() => setShowSplash(false), 9000);
+    return () => clearTimeout(timeout);
   }, []);
 
-  // Fonts loading
+  // Check token once splash is gone
+  useEffect(() => {
+    if (!showSplash) {
+      const checkAuth = async () => {
+        try {
+          const token = await SecureStore.getItemAsync("accessToken");
+          if (token) {
+            setIsAuthenticated(true);
+          }
+        } catch (error) {
+          console.error("Error reading auth token", error);
+        }
+        setLoading(false);
+      };
+      checkAuth();
+    }
+  }, [showSplash]);
+
+  // Show splash
+  if (showSplash) {
+    return <SplashScreen onAnimationFinish={() => setShowSplash(false)} />;
+  }
+
+  // Show loading screen if fonts are still loading or auth in progress
   if (!fontsLoaded || loading) {
     return (
-      <View
-        style={{
-          flex: 1,
-          backgroundColor: "#000",
-          justifyContent: "center",
-          alignItems: "center",
-        }}
-      >
+      <View style={{ flex: 1, backgroundColor: "#000", justifyContent: "center", alignItems: "center" }}>
         <ActivityIndicator size="large" color="#fff" />
       </View>
     );
   }
 
-  // Set Roboto as default font
+  // Set default font
   (Text as any).defaultProps = {
     ...(Text as any).defaultProps,
     style: { fontFamily: "Roboto_400Regular" },
@@ -72,13 +76,9 @@ export default function App() {
     <NavigationContainer>
       <Stack.Navigator screenOptions={{ headerShown: false }}>
         {isAuthenticated ? (
-          <>
-            {/* Main App */}
-            <Stack.Screen name="VideoFeed" component={VideoFeedScreen} />
-          </>
+          <Stack.Screen name="VideoFeed" component={VideoFeedScreen} />
         ) : (
           <>
-            {/* Auth Flow */}
             <Stack.Screen name="PhoneNumber" component={PhoneNumberVerifyScreen} />
             <Stack.Screen name="AddUserInfoScreen" component={AddUserInfoScreen} />
             <Stack.Screen name="OtpVerificationScreen" component={OtpVerificationScreen} />
