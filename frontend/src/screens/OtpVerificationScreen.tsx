@@ -30,7 +30,8 @@ const OtpVerificationScreen: React.FC = () => {
   const route = useRoute<any>();
 
   const { verificationId, phoneNumber, countryCode } = route.params;
-  const [currentVerificationId, setCurrentVerificationId] = useState(verificationId);
+  const [currentVerificationId, setCurrentVerificationId] =
+    useState(verificationId);
 
   // Countdown timer
   useEffect(() => {
@@ -78,7 +79,6 @@ const OtpVerificationScreen: React.FC = () => {
       setErrors(fieldErrors);
       return;
     }
-
     setLoading(true);
     try {
       const code = otp.join("");
@@ -87,6 +87,7 @@ const OtpVerificationScreen: React.FC = () => {
       if (res?.data?.verified && res?.data?.access) {
         await SecureStore.setItemAsync("accessToken", res?.data?.access);
         await SecureStore.setItemAsync("refreshToken", res?.data?.refresh);
+        await SecureStore.setItemAsync("userId", res?.data?.user);
         navigation.replace("VerificationSuccessScreen");
       } else {
         setErrors({ otp: res?.data?.message || "Invalid OTP" });
@@ -155,7 +156,12 @@ const OtpVerificationScreen: React.FC = () => {
           </View>
 
           {/* Title */}
-          <Text style={[typography.bodyText, { fontSize: 24, fontWeight: "bold", marginBottom: 10 }]}>
+          <Text
+            style={[
+              typography.bodyText,
+              { fontSize: 24, fontWeight: "bold", marginBottom: 10 },
+            ]}
+          >
             OTP Verification
           </Text>
           <Text style={[typography.smallText, { marginBottom: 10 }]}>
@@ -163,7 +169,9 @@ const OtpVerificationScreen: React.FC = () => {
           </Text>
 
           {/* Label */}
-          <Text style={[typography.heading2, { fontSize: 20, marginBottom: 10 }]}>
+          <Text
+            style={[typography.heading2, { fontSize: 20, marginBottom: 10 }]}
+          >
             Verification Code *
           </Text>
 
@@ -188,7 +196,9 @@ const OtpVerificationScreen: React.FC = () => {
                 maxLength={1}
                 value={digit}
                 onChangeText={(text) => handleChange(text, index)}
-                onKeyPress={({ nativeEvent }) => handleKeyPress(nativeEvent.key, index)}
+                onKeyPress={({ nativeEvent }) =>
+                  handleKeyPress(nativeEvent.key, index)
+                }
                 ref={(ref) => {
                   if (ref) inputRefs.current[index] = ref;
                 }}
@@ -204,7 +214,13 @@ const OtpVerificationScreen: React.FC = () => {
           )}
 
           {/* Info Row */}
-          <View style={{ flexDirection: "row", justifyContent: "space-between", marginBottom: 8 }}>
+          <View
+            style={{
+              flexDirection: "row",
+              justifyContent: "space-between",
+              marginBottom: 8,
+            }}
+          >
             <Text style={[typography.smallText, { fontSize: 14 }]}>
               Enter 6 digit code sent to your mobile number
             </Text>

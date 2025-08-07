@@ -1,5 +1,6 @@
 from rest_framework.decorators import api_view, permission_classes, authentication_classes
 from rest_framework.permissions import AllowAny
+from rest_framework.permissions import IsAuthenticated
 from django.http import JsonResponse
 from .models import CustomUser as User
 from wrappers.auth_io import (
@@ -7,6 +8,7 @@ from wrappers.auth_io import (
     validate_otp_by_message_central,
     get_tokens_for_user
 )
+from .serializers import LanguageUpdateSerializer
 
 @api_view(["POST"])
 @authentication_classes([])
@@ -99,3 +101,14 @@ def verify_otp_view(request):
         return JsonResponse({"status": response_data.get("responseCode"), "message": response_data.get("message")}, status=400)
     
     return JsonResponse({"status": response_data.get("responseCode"), "message": response_data.get("message")}, status=400)
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def update_language(request):
+    serializer = LanguageUpdateSerializer(data=request.data)
+    if serializer.is_valid():
+        request.user.language = serializer.validated_data['language']
+        request.user.save()
+        return JsonResponse({"status": "updated"})
+    return JsonResponse(serializer.errors, status=400)
