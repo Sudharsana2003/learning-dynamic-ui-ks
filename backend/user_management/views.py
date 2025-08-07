@@ -1,4 +1,5 @@
-from rest_framework.decorators import api_view
+from rest_framework.decorators import api_view, permission_classes, authentication_classes
+from rest_framework.permissions import AllowAny
 from django.http import JsonResponse
 from .models import CustomUser as User
 from wrappers.auth_io import (
@@ -8,6 +9,8 @@ from wrappers.auth_io import (
 )
 
 @api_view(["POST"])
+@authentication_classes([])
+@permission_classes([AllowAny])
 def check_user_exists_view(request):
     phone_number = request.data.get("phone_number")
 
@@ -19,14 +22,17 @@ def check_user_exists_view(request):
 
 
 @api_view(["POST"])
+@authentication_classes([])
+@permission_classes([AllowAny])
 def send_otp_view(request):
     country_code = request.data.get("country_code")
     phone_number = request.data.get("phone_number")
     date_of_birth = request.data.get("date_of_birth")
     full_name = request.data.get("full_name")
+    phone_number_str = country_code + phone_number
 
     # If user is new, validate DOB & full name
-    if not User.objects.filter(phone_number=phone_number).exists():
+    if not User.objects.filter(phone_number=phone_number_str).exists():
         if not date_of_birth or not full_name:
             return JsonResponse(
                 {"error": "Full name and date of birth are required for new users."},
@@ -43,7 +49,7 @@ def send_otp_view(request):
         if age < 13:
             return JsonResponse({"error": "You must be at least 13 years old."}, status=400)
 
-        User.objects.create(phone_number=phone_number, date_of_birth=dob, username=full_name)
+        User.objects.create(phone_number=phone_number_str, username=phone_number_str, date_of_birth=dob, full_name=full_name)
 
     # Send OTP
     response = get_otp_from_message_central(country_code, phone_number)
@@ -56,6 +62,8 @@ def send_otp_view(request):
 
 
 @api_view(["POST"])
+@authentication_classes([])
+@permission_classes([AllowAny])
 def verify_otp_view(request):
     verification_id = request.data.get("verificationId")
     otp_code = request.data.get("otp_code")

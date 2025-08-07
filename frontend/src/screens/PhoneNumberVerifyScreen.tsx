@@ -6,10 +6,8 @@ import {
   TouchableOpacity,
   KeyboardAvoidingView,
   Platform,
-  Alert,
-  Modal,
   FlatList,
-  StyleSheet,
+  ActivityIndicator,
   Keyboard,
 } from "react-native";
 import { useNavigation } from "@react-navigation/native";
@@ -17,6 +15,8 @@ import SecondaryLogo from "@assets/loginVerification/Secondary-logo.svg";
 import { typography } from "theme/typography";
 import { AntDesign } from "@expo/vector-icons";
 import { checkUserExists, sendOtp } from "../api/auth";
+import { phoneNumberSchema } from "../schemas/validationSchemas";
+import { getErrorMessage } from "utils/error.";
 
 const COUNTRY_CODES = [
   { code: "IN", name: "India", dial_code: "+91" },
@@ -32,22 +32,35 @@ const PhoneNumberVerifyScreen: React.FC = () => {
   const [callingCode, setCallingCode] = useState("+91");
   const [modalVisible, setModalVisible] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [errors, setErrors] = useState<{ phone?: string }>({});
 
   const handleContinue = async () => {
     Keyboard.dismiss();
-    if (!phone) {
-      Alert.alert("Error", "Please enter your mobile number");
+    setErrors({});
+
+    try {
+      await phoneNumberSchema.validate({ phone, callingCode }, { abortEarly: false });
+    } catch (err: any) {
+      const fieldErrors: Record<string, string> = {};
+      err.inner.forEach((e: any) => {
+        if (e.path && !fieldErrors[e.path]) {
+          fieldErrors[e.path] = e.message;
+        }
+      });
+      setErrors(fieldErrors);
       return;
     }
 
+    setLoading(true);
     try {
-      setLoading(true);
-      const res = await checkUserExists(phone);
+      const fullPhoneNumber = `${callingCode.replace("+", "")}${phone}`;
+      const res = await checkUserExists(fullPhoneNumber);
       if (res.data.exists) {
         const SendOTPRes = await sendOtp(callingCode.replace("+", ""), phone);
         navigation.navigate("OtpVerificationScreen", {
           verificationId: String(SendOTPRes?.data?.data?.verificationId),
-          phoneNumber: phone
+          phoneNumber: phone,
+          countryCode: callingCode
         });
       } else {
         navigation.navigate("AddUserInfoScreen", {
@@ -56,8 +69,7 @@ const PhoneNumberVerifyScreen: React.FC = () => {
         });
       }
     } catch (err) {
-      console.error(err);
-      Alert.alert("Error", "Unable to check user.");
+      setErrors({ phone: getErrorMessage(err) || "Unable to verify phone number" });
     } finally {
       setLoading(false);
     }
@@ -72,29 +84,16 @@ const PhoneNumberVerifyScreen: React.FC = () => {
         paddingTop: 60,
       }}
       behavior={Platform.OS === "ios" ? "padding" : undefined}
-      keyboardVerticalOffset={Platform.OS === "ios" ? 100 : 0}
     >
       <View style={{ flex: 1, justifyContent: "space-between" }}>
-        {/* Top Content */}
         <View>
-          {/* Logo */}
           <View style={{ marginBottom: 20, alignItems: "center" }}>
             <SecondaryLogo width={480} height={80} />
           </View>
 
-          {/* Horizontal line */}
-          <View
-            style={{
-              height: 1,
-              backgroundColor: "rgba(255,255,255,0.2)",
-              marginBottom: 30,
-            }}
-          />
+          <View style={{ height: 1, backgroundColor: "rgba(255,255,255,0.2)", marginBottom: 30 }} />
 
-          {/* Title */}
-          <Text
-            style={[typography.bodyText, { fontSize: 24, marginBottom: 10 }]}
-          >
+          <Text style={[typography.bodyText, { fontSize: 24, marginBottom: 10 }]}>
             Enter your mobile number
           </Text>
           <Text style={[typography.smallText, { marginBottom: 20 }]}>
@@ -107,82 +106,28 @@ const PhoneNumberVerifyScreen: React.FC = () => {
               flexDirection: "row",
               alignItems: "center",
               borderWidth: 1,
-              borderColor: "#444",
+              borderColor: errors.phone ? "red" : "#444",
               borderRadius: 8,
               backgroundColor: "#fff",
               height: 50,
             }}
           >
             {/* Country Picker */}
-            <View style={{ position: "relative" }}>
-              <TouchableOpacity
-                style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  paddingHorizontal: 10,
-                  height: 47,
-                  backgroundColor: "#fff",
-                  borderRadius: 4,
-                }}
-                onPress={() => setModalVisible(!modalVisible)}
-              >
-                <Text style={{ fontSize: 16, color: "#000" }}>
-                  {callingCode}
-                </Text>
-                <AntDesign
-                  name="down"
-                  size={14}
-                  color="#555"
-                  style={{ marginLeft: 6 }}
-                />
-              </TouchableOpacity>
-
-              {modalVisible && (
-                <View
-                  style={{
-                    position: "absolute",
-                    top: 52,
-                    left: 0,
-                    right: 0,
-                    backgroundColor: "#fff",
-                    borderRadius: 10,
-                    borderWidth: 1,
-                    borderColor: "#ccc",
-                    zIndex: 999,
-                    maxHeight: 200, // limit height
-                    width: 300,
-                  }}
-                >
-                  <FlatList
-                    data={COUNTRY_CODES}
-                    keyExtractor={(item) => item.code}
-                    renderItem={({ item }) => (
-                      <TouchableOpacity
-                        style={{
-                          paddingVertical: 10,
-                          paddingHorizontal: 12,
-                          borderBottomWidth: 1,
-                          borderBottomColor: "#eee",
-                        }}
-                        onPress={() => {
-                          setCallingCode(item.dial_code);
-                          setModalVisible(false);
-                        }}
-                      >
-                        <Text style={{ fontSize: 16 }}>
-                          {item.name} ({item.dial_code})
-                        </Text>
-                      </TouchableOpacity>
-                    )}
-                  />
-                </View>
-              )}
-            </View>
+            <TouchableOpacity
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                paddingHorizontal: 10,
+                height: 47,
+              }}
+              onPress={() => setModalVisible(!modalVisible)}
+            >
+              <Text style={{ fontSize: 16, color: "#000" }}>{callingCode}</Text>
+              <AntDesign name="down" size={14} color="#555" style={{ marginLeft: 6 }} />
+            </TouchableOpacity>
 
             {/* Divider */}
-            <View
-              style={{ width: 1, backgroundColor: "#ccc", height: "60%" }}
-            />
+            <View style={{ width: 1, backgroundColor: "#ccc", height: "60%" }} />
 
             {/* Phone Input */}
             <TextInput
@@ -190,8 +135,6 @@ const PhoneNumberVerifyScreen: React.FC = () => {
                 flex: 1,
                 paddingHorizontal: 10,
                 fontSize: 16,
-                fontFamily: "Roboto_400Regular",
-                fontWeight: "bold",
               }}
               placeholder="Mobile number"
               placeholderTextColor="#999"
@@ -200,60 +143,75 @@ const PhoneNumberVerifyScreen: React.FC = () => {
               onChangeText={setPhone}
             />
           </View>
+
+          {errors.phone && (
+            <Text style={{ color: "red", fontSize: 12, marginTop: 5 }}>
+              {errors.phone}
+            </Text>
+          )}
+
+          {/* Modal List */}
+          {modalVisible && (
+            <View
+              style={{
+                backgroundColor: "#fff",
+                borderRadius: 10,
+                borderWidth: 1,
+                borderColor: "#ccc",
+                maxHeight: 200,
+                marginTop: 5,
+              }}
+            >
+              <FlatList
+                data={COUNTRY_CODES}
+                keyExtractor={(item) => item.code}
+                renderItem={({ item }) => (
+                  <TouchableOpacity
+                    style={{
+                      paddingVertical: 10,
+                      paddingHorizontal: 12,
+                      borderBottomWidth: 1,
+                      borderBottomColor: "#eee",
+                    }}
+                    onPress={() => {
+                      setCallingCode(item.dial_code);
+                      setModalVisible(false);
+                    }}
+                  >
+                    <Text style={{ fontSize: 16 }}>
+                      {item.name} ({item.dial_code})
+                    </Text>
+                  </TouchableOpacity>
+                )}
+              />
+            </View>
+          )}
         </View>
 
         {/* Continue Button */}
         <View style={{ marginBottom: 20 }}>
           <TouchableOpacity
             style={{
-              backgroundColor: "#E53935",
+              backgroundColor: !phone ? "#999" : "#E53935",
               paddingVertical: 14,
               borderRadius: 6,
               alignItems: "center",
             }}
             onPress={handleContinue}
-            disabled={loading}
+            disabled={loading || !phone}
           >
-            <Text style={{ color: "#fff", fontSize: 16, fontWeight: "bold" }}>
-              {loading ? "Please wait..." : "Continue"}
-            </Text>
+            {loading ? (
+              <ActivityIndicator color="#fff" />
+            ) : (
+              <Text style={{ color: "#fff", fontSize: 16, fontWeight: "bold" }}>
+                Continue
+              </Text>
+            )}
           </TouchableOpacity>
         </View>
       </View>
     </KeyboardAvoidingView>
   );
 };
-
-const styles = StyleSheet.create({
-  modalContainer: {
-    flex: 1,
-    backgroundColor: "#fff",
-    padding: 20,
-  },
-  modalTitle: {
-    fontSize: 18,
-    fontWeight: "bold",
-    marginBottom: 15,
-  },
-  listItem: {
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: "#eee",
-  },
-  listText: {
-    fontSize: 16,
-  },
-  closeButton: {
-    backgroundColor: "#E53935",
-    padding: 12,
-    borderRadius: 6,
-    alignItems: "center",
-    marginTop: 20,
-  },
-  closeText: {
-    color: "#fff",
-    fontSize: 16,
-  },
-});
 
 export default PhoneNumberVerifyScreen;

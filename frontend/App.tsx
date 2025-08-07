@@ -2,7 +2,7 @@ import React, { useState, useEffect } from "react";
 import { View, ActivityIndicator, Text } from "react-native";
 import { NavigationContainer } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
-// import * as SecureStore from "expo-secure-store";
+import * as SecureStore from "expo-secure-store";
 
 import {
   useFonts,
@@ -27,27 +27,27 @@ export default function App() {
     Roboto_700Bold
   });
 
-  // const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(true);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
 
   // Check if user is logged in (has token)
-  // useEffect(() => {
-  //   const checkAuth = async () => {
-  //     try {
-  //       const token = await SecureStore.getItemAsync("accessToken");
-  //       if (token) {
-  //         setIsAuthenticated(true);
-  //       }
-  //     } catch (error) {
-  //       console.error("Error reading auth token", error);
-  //     }
-  //     setLoading(false);
-  //   };
-  //   checkAuth();
-  // }, []);
+  useEffect(() => {
+    const checkAuth = async () => {
+      try {
+        const token = await SecureStore.getItemAsync("accessToken");
+        if (token) {
+          setIsAuthenticated(true);
+        }
+      } catch (error) {
+        console.error("Error reading auth token", error);
+      }
+      setLoading(false);
+    };
+    checkAuth();
+  }, []);
 
   // Fonts loading
-  if (!fontsLoaded) {
+  if (!fontsLoaded || loading) {
     return (
       <View
         style={{

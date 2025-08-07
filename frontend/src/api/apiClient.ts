@@ -17,6 +17,15 @@ apiClient.interceptors.request.use(async (config) => {
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }
+
+  console.log("API Request:", {
+    url: `${config.baseURL}${config.url}`,
+    method: config.method?.toUpperCase(),
+    headers: config.headers,
+    params: config.params,
+    data: config.data,
+  });
+
   return config;
 });
 

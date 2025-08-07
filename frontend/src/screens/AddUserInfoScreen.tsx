@@ -6,7 +6,7 @@ import {
   TouchableOpacity,
   KeyboardAvoidingView,
   Platform,
-  Alert,
+  ActivityIndicator,
 } from "react-native";
 import { useNavigation, useRoute } from "@react-navigation/native";
 import DateTimePicker from "@react-native-community/datetimepicker";
@@ -14,24 +14,40 @@ import { AntDesign } from "@expo/vector-icons";
 import SecondaryLogo from "@assets/loginVerification/Secondary-logo.svg";
 import { typography } from "theme/typography";
 import { sendOtp } from "api/auth";
+import { getErrorMessage } from "utils/error.";
+import { addUserInfoSchema } from "../schemas/validationSchemas";
 
 const AddUserInfoScreen: React.FC = () => {
   const navigation = useNavigation<any>();
   const route = useRoute<any>();
   const { phoneNumber, countryCode } = route.params;
+
   const [loading, setLoading] = useState(false);
+  const [errors, setErrors] = useState<{ fullName?: string; dob?: string }>({});
 
   const [fullName, setFullName] = useState("");
   const [dob, setDob] = useState("");
   const [showDatePicker, setShowDatePicker] = useState(false);
 
   const handleContinue = async () => {
-    if (!fullName || !dob) {
-      Alert.alert("Error", "Please enter your full name and birth date");
+    setErrors({});
+    try {
+      // Frontend validation
+      await addUserInfoSchema.validate({ fullName, dob }, { abortEarly: false });
+    } catch (err: any) {
+      const fieldErrors: Record<string, string> = {};
+      err.inner.forEach((e: any) => {
+        if (e.path && !fieldErrors[e.path]) {
+          fieldErrors[e.path] = e.message;
+        }
+      });
+      setErrors(fieldErrors);
       return;
     }
+
+    setLoading(true);
     try {
-      setLoading(true);
+      // Backend request
       const SendOTPRes = await sendOtp(
         countryCode.replace("+", ""),
         phoneNumber,
@@ -40,11 +56,15 @@ const AddUserInfoScreen: React.FC = () => {
       );
       navigation.navigate("OtpVerificationScreen", {
         verificationId: String(SendOTPRes?.data?.data?.verificationId),
-        phoneNumber: phoneNumber,
+        phoneNumber,
+        countryCode
       });
     } catch (err) {
-      console.error(err);
-      Alert.alert("Error", "Unable to check user.");
+      // Backend error message displayed under the relevant field (dob here)
+      setErrors((prev) => ({
+        ...prev,
+        dob: getErrorMessage(err) || "Something went wrong",
+      }));
     } finally {
       setLoading(false);
     }
@@ -71,57 +91,52 @@ const AddUserInfoScreen: React.FC = () => {
       behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
       <View style={{ flex: 1, justifyContent: "space-between" }}>
-        {/* Top Section */}
         <View>
-          {/* Logo */}
           <View style={{ marginBottom: 30, alignItems: "center" }}>
             <SecondaryLogo width={480} height={80} />
           </View>
 
-          {/* Horizontal line */}
           <View
             style={{
               height: 1,
-              backgroundColor: "rgba(255, 255, 255, 0.2)", // subtle white/gray line
+              backgroundColor: "rgba(255, 255, 255, 0.2)",
               marginBottom: 30,
             }}
           />
 
-          {/* Title */}
-          <Text
-            style={[typography.bodyText, { fontSize: 24, marginBottom: 10 }]}
-          >
+          <Text style={[typography.bodyText, { fontSize: 24, marginBottom: 10 }]}>
             Tell us a bit about you
           </Text>
           <Text style={[typography.smallText, { marginBottom: 20 }]}>
             So we can tailor your experience
           </Text>
 
-          {/* Full Name Label */}
-          <Text style={[typography.heading2, { marginBottom: 8 }]}>
-            Full Name
-          </Text>
+          {/* Full Name */}
+          <Text style={[typography.heading2, { marginBottom: 8 }]}>Full Name</Text>
           <TextInput
             style={{
               backgroundColor: "#fff",
               borderRadius: 6,
               padding: 12,
-              marginBottom: 20,
-              fontFamily: "Roboto_400Regular",
+              marginBottom: errors.fullName ? 5 : 20,
               fontSize: 16,
               color: "#1E1E1E",
+              borderWidth: errors.fullName ? 1 : 0,
+              borderColor: errors.fullName ? "red" : "transparent",
             }}
             placeholder="Enter your full name"
             placeholderTextColor="#999"
             value={fullName}
-            onChangeText={setFullName}
+            onChangeText={(text) => setFullName(text)}
           />
+          {errors.fullName && (
+            <Text style={{ color: "red", fontSize: 12, marginBottom: 15 }}>
+              {errors.fullName}
+            </Text>
+          )}
 
-          {/* DOB Label */}
-          <Text style={[typography.heading2, { marginBottom: 8 }]}>
-            Date of Birth
-          </Text>
-
+          {/* DOB */}
+          <Text style={[typography.heading2, { marginBottom: 8 }]}>Birth of date</Text>
           <View
             style={{
               flexDirection: "row",
@@ -129,19 +144,17 @@ const AddUserInfoScreen: React.FC = () => {
               backgroundColor: "#fff",
               borderRadius: 6,
               borderWidth: 1,
-              borderColor: "#ddd",
+              borderColor: errors.dob ? "red" : "#ddd",
               height: 50,
-              marginBottom: 10,
+              marginBottom: errors.dob ? 5 : 10,
               overflow: "hidden",
             }}
           >
-            {/* DOB Text Input for manual typing */}
             <TextInput
               style={{
                 flex: 1,
                 paddingHorizontal: 12,
                 fontSize: 16,
-                fontFamily: "Roboto_400Regular",
                 color: "#1E1E1E",
               }}
               placeholder="DD/MM/YYYY"
@@ -149,10 +162,8 @@ const AddUserInfoScreen: React.FC = () => {
               keyboardType="numeric"
               value={dob}
               onChangeText={(text) => setDob(text)}
-              maxLength={10} // DD/MM/YYYY
+              maxLength={10}
             />
-
-            {/* Calendar icon on the right */}
             <TouchableOpacity
               style={{
                 paddingHorizontal: 12,
@@ -165,51 +176,42 @@ const AddUserInfoScreen: React.FC = () => {
               <AntDesign name="calendar" size={18} color="#555" />
             </TouchableOpacity>
           </View>
+          {errors.dob && (
+            <Text style={{ color: "red", fontSize: 12, marginBottom: 15 }}>
+              {errors.dob}
+            </Text>
+          )}
 
-          {/* Date Picker */}
           {showDatePicker && (
             <DateTimePicker
-              value={
-                dob ? new Date(dob.split("/").reverse().join("-")) : new Date()
-              }
+              value={dob ? new Date(dob.split("/").reverse().join("-")) : new Date()}
               mode="date"
               display={Platform.OS === "ios" ? "spinner" : "default"}
               maximumDate={new Date()}
               onChange={onDateChange}
             />
           )}
-
-          {/* Note */}
-          <Text
-            style={[
-              typography.smallText,
-              { color: "#bbb", fontSize: 12, marginTop: 5 },
-            ]}
-          >
-            To tailor your experience appropriately (must be 13+)
-          </Text>
         </View>
 
-        {/* Continue Button */}
+        {/* Continue */}
         <TouchableOpacity
           style={{
-            backgroundColor: "#E53935",
+            backgroundColor: !fullName || !dob ? "#999" : "#E53935",
             paddingVertical: 14,
             borderRadius: 6,
             alignItems: "center",
             marginBottom: 20,
           }}
           onPress={handleContinue}
+          disabled={loading || !fullName || !dob}
         >
-          <Text
-            style={{
-              color: "#fff",
-              fontSize: 16,
-              fontFamily: "Roboto_700Bold",
-            }}
-          >
-            Continue
-          </Text>
+          {loading ? (
+            <ActivityIndicator color="#fff" />
+          ) : (
+            <Text style={{ color: "#fff", fontSize: 16, fontWeight: "bold" }}>
+              Continue
+            </Text>
+          )}
         </TouchableOpacity>
       </View>
     </KeyboardAvoidingView>
