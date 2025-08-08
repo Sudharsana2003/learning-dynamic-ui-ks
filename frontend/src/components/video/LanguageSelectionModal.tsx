@@ -1,13 +1,6 @@
 import React from "react";
-import {
-  View,
-  Text,
-  TouchableOpacity,
-  Modal,
-  TouchableWithoutFeedback,
-  FlatList,
-} from "react-native";
-
+import { View, Text, TouchableOpacity, FlatList } from "react-native";
+import Modal from "react-native-modal";
 import AudioIcon from "@assets/videoPlayer/audioIcon-White.svg";
 import SelectedTickIcon from "@assets/videoPlayer/SettingsDrawerIcons/Selected tick-icon.svg";
 import { typography } from "theme/typography";
@@ -33,11 +26,18 @@ const LanguageSelectionModal: React.FC<Props> = ({
   selectedLanguage,
   onSelectLanguage,
 }) => (
-  <Modal visible={visible} animationType="slide" transparent={true}>
-    <TouchableWithoutFeedback onPress={onClose}>
-      <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.5)" }} />
-    </TouchableWithoutFeedback>
-
+  <Modal
+    isVisible={visible}
+    onBackdropPress={onClose}
+    onBackButtonPress={onClose}
+    onSwipeComplete={onClose}
+    swipeDirection={["down"]}
+    backdropOpacity={0.5}
+    animationInTiming={500}
+    animationOutTiming={500}
+    style={{ justifyContent: "flex-end", margin: 0 }}
+    accessibilityLabel="Language selection modal"
+  >
     <View
       style={{
         backgroundColor: "#111",
@@ -45,8 +45,6 @@ const LanguageSelectionModal: React.FC<Props> = ({
         borderTopRightRadius: 20,
         padding: 16,
         paddingBottom: 30,
-        position: "absolute",
-        bottom: 0,
         width: "100%",
       }}
     >
@@ -63,9 +61,7 @@ const LanguageSelectionModal: React.FC<Props> = ({
       />
 
       {/* Title with icon */}
-      <View
-        style={{ flexDirection: "row", alignItems: "center", marginBottom: 15 }}
-      >
+      <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 15 }}>
         <AudioIcon width={22} height={22} style={{ marginRight: 8 }} />
         <Text style={typography.heading2}>Audio Language</Text>
       </View>
@@ -78,26 +74,21 @@ const LanguageSelectionModal: React.FC<Props> = ({
           const isSelected = selectedLanguage === item.code;
           return (
             <TouchableOpacity
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                paddingVertical: 12,
-              }}
+              style={{ flexDirection: "row", alignItems: "center", paddingVertical: 12 }}
               onPress={() => onSelectLanguage(item.code)}
+              accessibilityRole="button"
+              accessibilityLabel={`Select audio language ${item.english}`}
             >
-              {/* Tick column — always fixed width */}
+              {/* Tick column — fixed width */}
               <View style={{ width: 24, alignItems: "center", marginRight: 8 }}>
-                {isSelected ? (
-                  <SelectedTickIcon width={20} height={20} />
-                ) : null}
+                {isSelected ? <SelectedTickIcon width={20} height={20} /> : null}
               </View>
 
-              {/* Language text */}
               <Text
                 style={[
-                  typography.bodyText, // base font style
-                  { color: "#929596" }, // base color
-                  isSelected && { fontWeight: "bold" }, // conditional style
+                  typography.bodyText,
+                  { color: "#929596" },
+                  isSelected && { fontWeight: "bold" },
                 ]}
               >
                 {item.native} - {item.english}

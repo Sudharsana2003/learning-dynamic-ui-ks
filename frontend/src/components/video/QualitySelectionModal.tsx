@@ -3,29 +3,40 @@ import {
   View,
   Text,
   TouchableOpacity,
-  Modal,
-  TouchableWithoutFeedback,
   FlatList,
 } from "react-native";
-import { MaterialIcons } from "@expo/vector-icons";
+import Modal from "react-native-modal";
 import HDVideoIconWhite from "@assets/videoPlayer/SettingsDrawerIcons/hd-video-icon-white.svg";
 import TickIcon from "@assets/videoPlayer/SettingsDrawerIcons/Selected tick-icon.svg";
 import { typography } from "theme/typography";
 
-const QualitySelectionModal: React.FC<any> = ({
+type Props = {
+  visible: boolean;
+  onClose: () => void;
+  qualities: string[];
+  selectedQuality: string;
+  onSelectQuality: (quality: string) => void;
+};
+
+const QualitySelectionModal: React.FC<Props> = ({
   visible,
   onClose,
   qualities,
   selectedQuality,
   onSelectQuality,
 }) => (
-  <Modal visible={visible} animationType="slide" transparent={true}>
-    {/* Click outside to close */}
-    <TouchableWithoutFeedback onPress={onClose}>
-      <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.5)" }} />
-    </TouchableWithoutFeedback>
-
-    {/* Bottom sheet */}
+  <Modal
+    isVisible={visible}
+    onBackdropPress={onClose}
+    onBackButtonPress={onClose}
+    onSwipeComplete={onClose}
+    swipeDirection={["down"]}
+    backdropOpacity={0.5}
+    animationInTiming={500}
+    animationOutTiming={500}
+    style={{ justifyContent: "flex-end", margin: 0 }}
+    accessibilityLabel="Quality selection modal"
+  >
     <View
       style={{
         backgroundColor: "#000",
@@ -34,8 +45,6 @@ const QualitySelectionModal: React.FC<any> = ({
         paddingHorizontal: 20,
         paddingTop: 20,
         paddingBottom: 35,
-        position: "absolute",
-        bottom: 0,
         width: "100%",
       }}
     >
@@ -52,9 +61,7 @@ const QualitySelectionModal: React.FC<any> = ({
       />
 
       {/* Header */}
-      <View
-        style={{ flexDirection: "row", alignItems: "center", marginBottom: 20 }}
-      >
+      <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 20 }}>
         <HDVideoIconWhite width={22} height={22} style={{ marginRight: 8 }} />
         <Text style={typography.heading2}>Video Quality</Text>
       </View>
@@ -73,20 +80,19 @@ const QualitySelectionModal: React.FC<any> = ({
                 paddingVertical: 14,
               }}
               onPress={() => onSelectQuality(item)}
+              accessibilityRole="button"
+              accessibilityLabel={`Select video quality ${item}`}
             >
-              {/* Tick icon on left */}
               {isSelected ? (
                 <TickIcon width={20} height={20} style={{ marginRight: 10 }} />
               ) : (
-                <View style={{ width: 20, marginRight: 10 }} /> // keeps alignment consistent
+                <View style={{ width: 20, marginRight: 10 }} />
               )}
-
-              {/* Quality text */}
               <Text
                 style={[
-                  typography.bodyText, // base font style
-                  { color: "#929596" }, // base color
-                  isSelected && { fontWeight: "bold" }, // conditional style
+                  typography.bodyText,
+                  { color: "#929596" },
+                  isSelected && { fontWeight: "bold" },
                 ]}
               >
                 {item}

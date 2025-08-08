@@ -42,15 +42,42 @@ const OtpVerificationScreen: React.FC = () => {
   }, [timer]);
 
   const handleChange = (text: string, index: number) => {
+    if(otp.every(otp => otp.trim() !== "")){
+      return
+    }
+    setErrors({});
+    if (text.length > 1) {
+      return setOtpFromString(text);
+    }
     const newOtp = [...otp];
-    newOtp[index] = text.replace(/[^0-9]/g, ""); // Only allow numbers
+    newOtp[index] = text.replace(/[^0-9]/g, "");
     setOtp(newOtp);
     if (text && index < OTP_LENGTH - 1) {
       inputRefs.current[index + 1]?.focus();
     }
   };
 
+  useEffect(()=>{
+    if(otp.every(otp => otp.trim() !== "")){
+      handleVerify()
+    }
+  },[otp])
+
+  const setOtpFromString = (value: string) => {
+    const onlyDigits = value.replace(/\D/g, "");
+    if (!onlyDigits) return;
+    const next = Array(OTP_LENGTH)
+      .fill("")
+      .map((_, i) => onlyDigits[i] ?? "");
+    setOtp(next);
+    const firstEmptyIndex = next.findIndex((d) => !d);
+    const focusIndex =
+      firstEmptyIndex === -1 ? OTP_LENGTH - 1 : firstEmptyIndex;
+    inputRefs.current[focusIndex]?.focus();
+  };
+
   const handleKeyPress = (key: string, index: number) => {
+    setErrors({});
     if (key === "Backspace") {
       if (otp[index]) {
         const newOtp = [...otp];
@@ -193,12 +220,16 @@ const OtpVerificationScreen: React.FC = () => {
                   backgroundColor: "#fff",
                 }}
                 keyboardType="numeric"
-                maxLength={1}
+                maxLength={6}
                 value={digit}
                 onChangeText={(text) => handleChange(text, index)}
                 onKeyPress={({ nativeEvent }) =>
                   handleKeyPress(nativeEvent.key, index)
                 }
+                contextMenuHidden={false}
+                selectTextOnFocus
+                textContentType="oneTimeCode"
+                autoComplete="one-time-code"
                 ref={(ref) => {
                   if (ref) inputRefs.current[index] = ref;
                 }}

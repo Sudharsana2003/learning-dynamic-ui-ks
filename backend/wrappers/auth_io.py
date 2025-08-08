@@ -29,7 +29,7 @@ def get_otp_from_message_central(country_code, phone_number):
         "countryCode": country_code,
         "mobileNumber": phone_number,
         "flowType": "SMS",
-        "otpLength": "6",
+        "otpLength": "6"
     }
     
     headers = {
