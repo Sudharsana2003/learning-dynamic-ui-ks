@@ -69,7 +69,7 @@ const VerificationSuccessScreen: React.FC = () => {
       <View style={{ marginBottom: 20 }}>
         <StyledSolidButton
           title="Start Exploring"
-          onPress={() => navigation.navigate("Home")}
+          onPress={() => navigation.navigate("Root")}
         />
       </View>
     </View>

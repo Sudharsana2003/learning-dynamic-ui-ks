@@ -10,6 +10,17 @@ from wrappers.auth_io import (
 )
 from .serializers import LanguageUpdateSerializer
 
+from django.conf import settings
+import logging
+
+from wrappers.internal_otp import (
+    generate_and_store_otp,
+    validate_internal_otp,
+)
+
+logger = logging.getLogger(__name__)
+
+
 @api_view(["POST"])
 @authentication_classes([])
 @permission_classes([AllowAny])
@@ -31,6 +42,10 @@ def send_otp_view(request):
     phone_number = request.data.get("phone_number")
     date_of_birth = request.data.get("date_of_birth")
     full_name = request.data.get("full_name")
+
+    if not country_code or not phone_number:
+        return JsonResponse({"error": "Country code and phone number are required"}, status=400)
+
     phone_number_str = country_code + phone_number
 
     # If user is new, validate DOB & full name
@@ -51,9 +66,19 @@ def send_otp_view(request):
         if age < 13:
             return JsonResponse({"error": "You must be at least 13 years old."}, status=400)
 
-        User.objects.create(phone_number=phone_number_str, username=phone_number_str, date_of_birth=dob, full_name=full_name)
+        User.objects.create(
+            phone_number=phone_number_str,
+            username=phone_number_str,
+            date_of_birth=dob,
+            full_name=full_name
+        )
 
-    # Send OTP
+    # OTP dispatch: internal vs external
+    if getattr(settings, "AUTH_USE_INTERNAL_OTP", False):
+        payload, status = generate_and_store_otp(phone_number_str)
+        return JsonResponse(payload, status=status)
+
+    # External provider path (existing behavior)
     response = get_otp_from_message_central(country_code, phone_number)
     if response.status_code == 200:
         return JsonResponse(response.json())
@@ -70,12 +95,35 @@ def verify_otp_view(request):
     verification_id = request.data.get("verificationId")
     otp_code = request.data.get("otp_code")
     phone_number = request.data.get("phoneNumber")
-    
+
+    if not verification_id or not otp_code or not phone_number:
+        return JsonResponse({"error": "verificationId, otp_code, and phoneNumber are required."}, status=400)
+
     try:
         user = User.objects.get(phone_number=phone_number)
     except User.DoesNotExist:
         return JsonResponse({"error": "User with this phone number does not exist."}, status=404)
 
+    # Internal verification path
+    if getattr(settings, "AUTH_USE_INTERNAL_OTP", False):
+        response_data = validate_internal_otp(verification_id, otp_code, phone_number)
+        if response_data.get("responseCode") == 200:
+            tokens = get_tokens_for_user(user)
+            return JsonResponse({
+                "user": user.id,
+                "verified": True,
+                "message": response_data.get("message", "OTP validated successfully."),
+                "access": tokens["access"],
+                "refresh": tokens["refresh"],
+            })
+        else:
+            # Mirror external error handling shape
+            code = response_data.get("responseCode")
+            message = response_data.get("message", "OTP validation failed.")
+            status = 400 if code in (702, 705, 505) else 400
+            return JsonResponse({"status": code, "message": message}, status=status)
+
+    # External provider path (existing behavior)
     response = validate_otp_by_message_central(verification_id, otp_code)
 
     try:
@@ -84,7 +132,6 @@ def verify_otp_view(request):
         return JsonResponse({"error": "Invalid response from OTP provider."}, status=502)
 
     if response_data.get("responseCode") == 200:
-        # OTP verified → Issue JWT tokens
         tokens = get_tokens_for_user(user)
         return JsonResponse({
             "user": user.id,
@@ -93,14 +140,13 @@ def verify_otp_view(request):
             "access": tokens["access"],
             "refresh": tokens["refresh"],
         })
-    
     elif response_data.get("responseCode") == 702:
         return JsonResponse({"status": response_data.get("responseCode"), "message": response_data.get("message")}, status=400)
-    
     elif response_data.get("responseCode") in (705, 505):
         return JsonResponse({"status": response_data.get("responseCode"), "message": response_data.get("message")}, status=400)
-    
+
     return JsonResponse({"status": response_data.get("responseCode"), "message": response_data.get("message")}, status=400)
+
 
 
 @api_view(['POST'])

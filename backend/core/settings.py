@@ -49,14 +49,20 @@ SIMPLE_JWT = {
 
 
 INSTALLED_APPS = [
+    # Django Apps
     'django.contrib.admin',
     'django.contrib.auth',
     'django.contrib.contenttypes',
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    # Third-party Apps
     'rest_framework',
+    # Local Apps
+    'contents',
+    'language.apps.AppConfig',
     'user_management',
+    'user_progress'
 ]
 
 MIDDLEWARE = [
@@ -136,6 +142,10 @@ USE_TZ = True
 
 STATIC_URL = 'static/'
 
+MEDIA_URL = '/media/'
+MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
+
+
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
 
@@ -147,3 +157,9 @@ SECRET_KEY = os.environ.get(
     "CUSTOMCONNSTR_DJANGO_SECRET_KEY",
     'django-insecure-som#&)=4xv2dksm0uw#1%6=^94-dl!7w69muv%#vkz6k&l)1s#',
 )
+
+
+# Internal OTP Settings for Development
+AUTH_USE_INTERNAL_OTP = os.environ.get("AUTH_USE_INTERNAL_OTP", default=False)  # False => current provider
+AUTH_OTP_EXPIRY_SECONDS = os.environ.get("AUTH_OTP_EXPIRY_SECONDS", default=300)  # 5 minutes
+AUTH_OTP_MAX_ATTEMPTS = os.environ.get("AUTH_OTP_MAX_ATTEMPTS", default=5)

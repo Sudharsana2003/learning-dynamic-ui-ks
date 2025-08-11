@@ -17,9 +17,12 @@ import OtpVerificationScreen from "./src/screens/OtpVerificationScreen";
 import VerificationSuccessScreen from "./src/screens/VerificationSuccessScreen";
 import VideoFeedScreen from "./src/screens/VideoFeedScreen";
 import SelectLanguageScreen from "./src/screens/SelectLanguageScreen";
+import BottomTabNavigator from "./src/navigation/BottomTabNavigator";
+import SearchScreen from "./src/screens/SearchScreen";
 
 // Splash
 import SplashScreen from "./src/components/SplashScreen";
+import HomeScreen from "./src/screens/HomeScreen";
 
 const Stack = createNativeStackNavigator();
 
@@ -90,11 +93,9 @@ export default function App() {
       <Stack.Navigator screenOptions={{ headerShown: false }}>
         {isAuthenticated ? (
           <>
-            <Stack.Screen
-              name="SelectLanguageScreen"
-              component={SelectLanguageScreen}
-            />
-            <Stack.Screen name="VideoFeed" component={VideoFeedScreen} />
+            <Stack.Screen name="Root" component={BottomTabNavigator} />
+            <Stack.Screen name="Search" component={SearchScreen} />
+            <Stack.Screen name="Home" component={HomeScreen} />
           </>
         ) : (
           <>

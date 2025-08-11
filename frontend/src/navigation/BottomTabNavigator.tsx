@@ -1,0 +1,54 @@
+import React from 'react';
+import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import HomeScreen from '../screens/HomeScreen';
+import HomeFilled from '../assets/Navbar/HomeFilled.svg';
+import HomeOutlined from '../assets/Navbar/HomeOutlined.svg';
+import MyListFilled from '../assets/Navbar/MyListFilled.svg';
+import MyListOutlined from '../assets/Navbar/MyListOutlined.svg';
+import ProfileFilled from '../assets/Navbar/ProfileFilled.svg';
+import ProfileOutlined from '../assets/Navbar/ProfileOutlined.svg';
+import { View } from 'react-native';
+
+const Tab = createBottomTabNavigator();
+
+const iconSize = 25;
+
+export default function BottomTabNavigator() {
+  return (
+    <Tab.Navigator
+      screenOptions={({ route }) => ({
+        headerShown: false,
+        tabBarActiveTintColor: "#CF2E4E",
+        tabBarInactiveTintColor: "gray",
+        tabBarLabelStyle: { fontSize: 12, fontWeight: '600', marginBottom: 2 },
+        tabBarStyle: {
+          height: 60,
+          paddingBottom: 6,
+          paddingTop: 6,
+          backgroundColor:"black", 
+          borderBlockStartColor: "black"
+        },
+        tabBarIcon: ({ focused }) => {
+          let Icon;
+          if (route.name === 'Home') {
+            Icon = focused ? HomeFilled : HomeOutlined;
+          } else if (route.name === 'My List') {
+            Icon = focused ? MyListFilled : MyListOutlined;
+          } else if (route.name === 'Profile') {
+            Icon = focused ? ProfileFilled : ProfileOutlined;
+          }
+
+          return (
+            <View style={{ width: iconSize, height: iconSize}}>
+              {Icon ? <Icon width={iconSize} height={iconSize}/> : null}
+            </View>
+          );
+        },
+      })}
+    >
+      <Tab.Screen name="Home" component={HomeScreen} />
+      <Tab.Screen name="My List" component={HomeScreen} />
+      <Tab.Screen name="Profile" component={HomeScreen} />
+    </Tab.Navigator>
+  );
+}
