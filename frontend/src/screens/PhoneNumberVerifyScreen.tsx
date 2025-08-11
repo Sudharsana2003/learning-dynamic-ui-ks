@@ -10,6 +10,7 @@ import {
   ActivityIndicator,
   Keyboard,
 } from "react-native";
+import StyledSolidButton from "../components/StyledSolidButton";
 import { useNavigation } from "@react-navigation/native";
 import SecondaryLogo from "@assets/loginVerification/Secondary-logo.svg";
 import { typography } from "theme/typography";
@@ -190,24 +191,12 @@ const PhoneNumberVerifyScreen: React.FC = () => {
 
         {/* Continue Button */}
         <View style={{ marginBottom: 20 }}>
-          <TouchableOpacity
-            style={{
-              backgroundColor: !phone ? "#999" : "#E53935",
-              paddingVertical: 14,
-              borderRadius: 6,
-              alignItems: "center",
-            }}
+          <StyledSolidButton
+            title="Continue"
             onPress={handleContinue}
-            disabled={loading || !phone}
-          >
-            {loading ? (
-              <ActivityIndicator color="#fff" />
-            ) : (
-              <Text style={{ color: "#fff", fontSize: 16, fontWeight: "bold" }}>
-                Continue
-              </Text>
-            )}
-          </TouchableOpacity>
+            loading={loading}
+            disabled={!phone}
+          />
         </View>
       </View>
     </KeyboardAvoidingView>

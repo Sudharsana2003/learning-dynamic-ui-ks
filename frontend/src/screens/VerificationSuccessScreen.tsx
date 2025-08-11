@@ -1,6 +1,7 @@
 import React from "react";
 import { View, Text, TouchableOpacity } from "react-native";
 import { useNavigation } from "@react-navigation/native";
+import StyledSolidButton from "../components/StyledSolidButton";
 import SecondaryLogo from "@assets/loginVerification/Secondary-logo.svg";
 import VerifiedLogo from "@assets/loginVerification/Verified-shield-icon.svg";
 import { typography } from "theme/typography";
@@ -65,21 +66,12 @@ const VerificationSuccessScreen: React.FC = () => {
       </View>
 
       {/* Fixed bottom button */}
-      <TouchableOpacity
-        style={{
-          backgroundColor: "#E53935",
-          paddingVertical: 14,
-          borderRadius: 6,
-          width: "100%",
-          alignItems: "center",
-          marginBottom: 20, // Space from bottom
-        }}
-        onPress={() => navigation.navigate("Home")} // Change "Home" to your main screen
-      >
-        <Text style={{ color: "#fff", fontSize: 16, fontWeight: "bold" }}>
-          Start Exploring
-        </Text>
-      </TouchableOpacity>
+      <View style={{ marginBottom: 20 }}>
+        <StyledSolidButton
+          title="Start Exploring"
+          onPress={() => navigation.navigate("Home")}
+        />
+      </View>
     </View>
   );
 };

@@ -8,6 +8,7 @@ import {
   Alert,
   ScrollView,
 } from "react-native";
+import StyledSolidButton from "../components/StyledSolidButton";
 import { useNavigation } from "@react-navigation/native";
 import * as SecureStore from "expo-secure-store";
 import { updateUserLanguage } from "../api/auth";
@@ -150,23 +151,12 @@ export default function SelectLanguageScreen() {
           marginBottom: 50,
         }}
       >
-        <TouchableOpacity
-          disabled={!selected || loading}
+        <StyledSolidButton
+          title="Continue"
           onPress={handleContinue}
-          style={{
-            backgroundColor: "#E9446A",
-            paddingVertical: 14,
-            alignItems: "center",
-            borderRadius: 8,
-            opacity: !selected || loading ? 0.5 : 1,
-          }}
-        >
-          {loading ? (
-            <ActivityIndicator color="#fff" />
-          ) : (
-            <Text style={typography.bodyText}>Continue</Text>
-          )}
-        </TouchableOpacity>
+          loading={loading}
+          disabled={!selected}
+        />
 
         <View
           style={{

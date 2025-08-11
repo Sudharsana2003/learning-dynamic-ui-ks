@@ -8,6 +8,7 @@ import {
   Platform,
   ActivityIndicator,
 } from "react-native";
+import StyledSolidButton from "../components/StyledSolidButton";
 import { useNavigation, useRoute } from "@react-navigation/native";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { AntDesign } from "@expo/vector-icons";
@@ -194,25 +195,14 @@ const AddUserInfoScreen: React.FC = () => {
         </View>
 
         {/* Continue */}
-        <TouchableOpacity
-          style={{
-            backgroundColor: !fullName || !dob ? "#999" : "#E53935",
-            paddingVertical: 14,
-            borderRadius: 6,
-            alignItems: "center",
-            marginBottom: 20,
-          }}
-          onPress={handleContinue}
-          disabled={loading || !fullName || !dob}
-        >
-          {loading ? (
-            <ActivityIndicator color="#fff" />
-          ) : (
-            <Text style={{ color: "#fff", fontSize: 16, fontWeight: "bold" }}>
-              Continue
-            </Text>
-          )}
-        </TouchableOpacity>
+        <View style={{ marginBottom: 20 }}>
+          <StyledSolidButton
+            title="Continue"
+            onPress={handleContinue}
+            loading={loading}
+            disabled={!fullName || !dob}
+          />
+        </View>
       </View>
     </KeyboardAvoidingView>
   );

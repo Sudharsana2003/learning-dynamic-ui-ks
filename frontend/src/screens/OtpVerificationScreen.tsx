@@ -8,6 +8,7 @@ import {
   Platform,
   ActivityIndicator,
 } from "react-native";
+import StyledSolidButton from "../components/StyledSolidButton";
 import { useNavigation, useRoute } from "@react-navigation/native";
 import SecondaryLogo from "@assets/loginVerification/Secondary-logo.svg";
 import MobileIcon from "@assets/loginVerification/Mobile-Illustration-OTP.svg";
@@ -112,9 +113,9 @@ const OtpVerificationScreen: React.FC = () => {
       const fullPhoneNumber = `${countryCode.replace("+", "")}${phoneNumber}`;
       const res = await verifyOtp(currentVerificationId, fullPhoneNumber, code);
       if (res?.data?.verified && res?.data?.access) {
-        await SecureStore.setItemAsync("accessToken", res?.data?.access);
-        await SecureStore.setItemAsync("refreshToken", res?.data?.refresh);
-        await SecureStore.setItemAsync("userId", res?.data?.user);
+        await SecureStore.setItemAsync("accessToken", res.data.access);
+        await SecureStore.setItemAsync("refreshToken", res.data.refresh);
+        await SecureStore.setItemAsync("userId", String(res.data.user));
         navigation.replace("VerificationSuccessScreen");
       } else {
         setErrors({ otp: res?.data?.message || "Invalid OTP" });
@@ -278,24 +279,12 @@ const OtpVerificationScreen: React.FC = () => {
 
         {/* Verify Button */}
         <View style={{ marginBottom: 20 }}>
-          <TouchableOpacity
-            style={{
-              backgroundColor: otp.some((d) => !d) ? "#999" : "#E53935",
-              paddingVertical: 14,
-              borderRadius: 6,
-              alignItems: "center",
-            }}
+          <StyledSolidButton
+            title="Verify OTP"
             onPress={handleVerify}
-            disabled={loading || otp.some((d) => !d)}
-          >
-            {loading ? (
-              <ActivityIndicator color="#fff" />
-            ) : (
-              <Text style={{ color: "#fff", fontSize: 16, fontWeight: "bold" }}>
-                Verify OTP
-              </Text>
-            )}
-          </TouchableOpacity>
+            loading={loading}
+            disabled={otp.some((d) => !d)}
+          />
         </View>
       </View>
     </KeyboardAvoidingView>

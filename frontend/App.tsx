@@ -90,11 +90,11 @@ export default function App() {
       <Stack.Navigator screenOptions={{ headerShown: false }}>
         {isAuthenticated ? (
           <>
-            <Stack.Screen name="VideoFeed" component={VideoFeedScreen} />
             <Stack.Screen
               name="SelectLanguageScreen"
               component={SelectLanguageScreen}
             />
+            <Stack.Screen name="VideoFeed" component={VideoFeedScreen} />
           </>
         ) : (
           <>
