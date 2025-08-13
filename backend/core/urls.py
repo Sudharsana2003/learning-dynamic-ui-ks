@@ -22,9 +22,15 @@ from django.conf.urls.static import static
 urlpatterns = [
     path('admin/', admin.site.urls),
     path('api/user/', include('user_management.urls')),
+    # User-facing content APIs moved to user_progress
+    path('api/user_progress/', include('user_progress.urls')),
+    path('api/payments/', include('payment_integration.urls')),
+    # Admin content management
     path('api/contents/', include('contents.urls')),
+    path('', include('coin_management.urls')),
 ]
 
 
 if settings.DEBUG:
-    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+    urlpatterns += static(settings.MEDIA_URL,
+                          document_root=settings.MEDIA_ROOT)

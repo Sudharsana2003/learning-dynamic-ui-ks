@@ -1,38 +1,48 @@
 from rest_framework import serializers
-from .models import Show, Episode, Genre, Reservation
-from user_management.models import CustomUser as User
+from .models import Show, Episode, Genre
+
 
 class GenreSerializer(serializers.ModelSerializer):
     class Meta:
         model = Genre
         fields = '__all__'
 
+
+class ShowSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Show
+        fields = '__all__'
+
+
+class ShowListSerializer(serializers.ModelSerializer):
+    """Optimized serializer for show lists"""
+    episode_count = serializers.IntegerField(read_only=True)
+
+    class Meta:
+        model = Show
+        fields = [
+            'id', 'title', 'description', 'thumbnail', 'genre',
+            'is_coming_soon', 'created_at', 'tags', 'episode_count'
+        ]
+
+
 class EpisodeSerializer(serializers.ModelSerializer):
+    show_title = serializers.CharField(source='show.title', read_only=True)
+    formatted_duration = serializers.CharField(read_only=True)
+
     class Meta:
         model = Episode
         fields = '__all__'
 
-class ShowSerializer(serializers.ModelSerializer):
-    genre = GenreSerializer()
-    episodes = EpisodeSerializer(many=True, read_only=True)
-    thumbnail_url = serializers.SerializerMethodField()
+
+class EpisodeListSerializer(serializers.ModelSerializer):
+    """Optimized serializer for episode lists"""
+    show_title = serializers.CharField(source='show.title', read_only=True)
 
     class Meta:
-        model = Show
-        fields = ['id', 'title', 'genre', 'thumbnail', 'thumbnail_url', 'description', 'is_coming_soon', 'created_at', 'tags', 'episodes']
-
-    def get_thumbnail_url(self, obj):
-        if obj.thumbnail:
-            request = self.context.get('request')
-            return request.build_absolute_uri(obj.thumbnail.url)
-        return None
-
-class ShowListSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = Show
-        fields = ['id', 'title', 'thumbnail']
-
-class ReservationSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = Reservation
-        fields = '__all__'
+        model = Episode
+        fields = [
+            'id', 'title', 'episode_number', 'thumbnail', 'is_free',
+            'coin_cost', 'view_count', 'duration_seconds', 'release_date',
+            'show_title'
+        ]

@@ -33,12 +33,21 @@ SECRET_KEY = os.environ.get(
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
-ALLOWED_HOSTS = ['*']  #allowed all hosts for development tests.
+ALLOWED_HOSTS = ['*']  # allowed all hosts for development tests.
 
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': (
         'rest_framework_simplejwt.authentication.JWTAuthentication',
     ),
+    'DEFAULT_THROTTLE_CLASSES': [
+        'rest_framework.throttling.AnonRateThrottle',
+        'rest_framework.throttling.UserRateThrottle'
+    ],
+    'DEFAULT_THROTTLE_RATES': {
+        'anon': '100/hour',
+        'user': '1000/hour',
+        'episode_unlock': '10/min',  # Custom rate for episode unlocks
+    }
 }
 
 SIMPLE_JWT = {
@@ -62,7 +71,13 @@ INSTALLED_APPS = [
     'contents',
     'language.apps.AppConfig',
     'user_management',
-    'user_progress'
+    'user_progress',
+    'coin_management',
+    'bookmark',
+    'notification',
+    'payment_integration',
+    'video_streaming',
+    'episodes',
 ]
 
 MIDDLEWARE = [
@@ -160,6 +175,18 @@ SECRET_KEY = os.environ.get(
 
 
 # Internal OTP Settings for Development
-AUTH_USE_INTERNAL_OTP = os.environ.get("AUTH_USE_INTERNAL_OTP", default=False)  # False => current provider
-AUTH_OTP_EXPIRY_SECONDS = os.environ.get("AUTH_OTP_EXPIRY_SECONDS", default=300)  # 5 minutes
+AUTH_USE_INTERNAL_OTP = os.environ.get("AUTH_USE_INTERNAL_OTP", default=False)
+AUTH_OTP_EXPIRY_SECONDS = os.environ.get(
+    "AUTH_OTP_EXPIRY_SECONDS", default=300)
+
+# RevenueCat Settings
+REVENUECAT_API_KEY = os.environ.get("REVENUECAT_API_KEY", "")
+REVENUECAT_PUBLIC_KEY = os.environ.get("REVENUECAT_PUBLIC_KEY", "")
+REVENUECAT_WEBHOOK_SECRET = os.environ.get("REVENUECAT_WEBHOOK_SECRET", "")
+
+# Coin Management Settings
+DEFAULT_COIN_GRANT_NEW_USER = int(
+    os.environ.get("DEFAULT_COIN_GRANT_NEW_USER", 10))
+COIN_TRANSACTION_RETENTION_DAYS = int(
+    os.environ.get("COIN_TRANSACTION_RETENTION_DAYS", 365))
 AUTH_OTP_MAX_ATTEMPTS = os.environ.get("AUTH_OTP_MAX_ATTEMPTS", default=5)
