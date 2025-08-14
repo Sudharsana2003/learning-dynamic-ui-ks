@@ -1,27 +1,57 @@
-from django.urls import path, include
 from rest_framework.routers import DefaultRouter
+
+from django.urls import include, path
+
 from . import views
 from .views import (
-    HomeScreenView, ReserveShowView, SearchView,
-    EpisodeUnlockViewSet, UserProgressStatsView
+    EpisodeMetadataView,
+    EpisodePlaybackView,
+    EpisodeUnlockViewSet,
+    EpisodeVideoStreamView,
+    HomeScreenView,
+    ReserveShowView,
+    SearchView,
+    UserProgressStatsView,
+    UserVideoHistoryView,
+    VideoProgressTrackingView,
 )
 
 # DRF Router for ViewSet-based endpoints
 router = DefaultRouter()
-router.register(r'unlocks', EpisodeUnlockViewSet, basename='episode-unlock')
+router.register(r"unlocks", EpisodeUnlockViewSet, basename="episode-unlock")
 
 urlpatterns = [
     # API endpoints for episode unlocks (ViewSet)
-    path('', include(router.urls)),
-
+    path("", include(router.urls)),
     # User-facing content discovery endpoints
-    path('home/', HomeScreenView.as_view(), name='home_screen'),
-    path('reserve/', ReserveShowView.as_view(), name='reserve_show'),
-    path('search/', SearchView.as_view(), name='search'),
-
+    path("home/", HomeScreenView.as_view(), name="home_screen"),
+    path("reserve/", ReserveShowView.as_view(), name="reserve_show"),
+    path("search/", SearchView.as_view(), name="search"),
     # User progress analytics
+    path("stats/", UserProgressStatsView.as_view(), name="user_progress_stats"),
+    # === VIDEO ACCESS & STREAMING ENDPOINTS ===
+    # Primary video streaming access (POST: generate signed URLs)
     path(
-        'stats/', UserProgressStatsView.as_view(),
-        name='user_progress_stats'
+        "video/stream/", EpisodeVideoStreamView.as_view(), name="episode_video_stream"
+    ),
+    # Episode playback data (GET: metadata + access control)
+    path(
+        "video/playback/<int:episode_id>/",
+        EpisodePlaybackView.as_view(),
+        name="episode_playback",
+    ),
+    # Video progress tracking (POST: analytics)
+    path(
+        "video/progress/<int:episode_id>/",
+        VideoProgressTrackingView.as_view(),
+        name="video_progress",
+    ),
+    # User video history (GET: viewing history)
+    path("video/history/", UserVideoHistoryView.as_view(), name="user_video_history"),
+    # Episode metadata (GET: multi-language metadata)
+    path(
+        "video/metadata/<int:episode_id>/",
+        EpisodeMetadataView.as_view(),
+        name="episode_metadata",
     ),
 ]

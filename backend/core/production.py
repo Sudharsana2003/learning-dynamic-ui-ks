@@ -1,0 +1,252 @@
+"""
+Production settings for Azure deployment.
+This file contains security-hardened settings for production use.
+"""
+
+import os
+from pathlib import Path
+
+from .settings import *
+
+# Import BASE_DIR explicitly
+BASE_DIR = Path(__file__).resolve().parent.parent
+
+# SECURITY SETTINGS FOR PRODUCTION
+
+# Debug must be False in production
+DEBUG = False
+
+# Generate a strong secret key for production
+SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY")
+if not SECRET_KEY:
+    raise ValueError("DJANGO_SECRET_KEY environment variable is required in production")
+
+# Allowed hosts - restrict to your Azure domain
+ALLOWED_HOSTS = [
+    os.environ.get("WEBSITE_HOSTNAME"),  # Azure App Service hostname
+    "*.azurewebsites.net",  # Azure subdomain
+    "localhost",  # For local testing
+]
+
+# Remove None values and empty strings
+ALLOWED_HOSTS = [host for host in ALLOWED_HOSTS if host]
+
+# HTTPS and Security Settings
+SECURE_SSL_REDIRECT = True  # Redirect all HTTP to HTTPS
+SECURE_HSTS_SECONDS = 31536000  # 1 year HSTS
+SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+SECURE_HSTS_PRELOAD = True
+SECURE_CONTENT_TYPE_NOSNIFF = True
+SECURE_BROWSER_XSS_FILTER = True
+SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
+
+# Session and CSRF Security
+SESSION_COOKIE_SECURE = True  # HTTPS only session cookies
+SESSION_COOKIE_HTTPONLY = True  # No JavaScript access to session cookies
+SESSION_COOKIE_SAMESITE = "Lax"
+CSRF_COOKIE_SECURE = True  # HTTPS only CSRF cookies
+CSRF_COOKIE_HTTPONLY = True  # No JavaScript access to CSRF cookies
+CSRF_COOKIE_SAMESITE = "Lax"
+
+# X-Frame-Options
+X_FRAME_OPTIONS = "DENY"
+
+# Database Configuration for Azure
+# Azure provides connection strings via environment variables
+if "AZURE_POSTGRESQL_CONNECTIONSTRING" in os.environ:
+    # Parse Azure PostgreSQL connection string
+    conn_str = os.environ["AZURE_POSTGRESQL_CONNECTIONSTRING"]
+    conn_str_params = {
+        pair.split("=")[0]: pair.split("=")[1] for pair in conn_str.split(" ")
+    }
+
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.postgresql",
+            "NAME": conn_str_params["dbname"],
+            "USER": conn_str_params["user"],
+            "PASSWORD": conn_str_params["password"],
+            "HOST": conn_str_params["host"],
+            "PORT": conn_str_params.get("port", "5432"),
+            "OPTIONS": {
+                "sslmode": "require",
+            },
+        }
+    }
+elif "AZURE_SQL_CONNECTIONSTRING" in os.environ:
+    # Parse Azure SQL connection string
+    conn_str = os.environ["AZURE_SQL_CONNECTIONSTRING"]
+    # Azure SQL connection string parsing would go here
+    pass
+else:
+    # Default SQLite for development/testing
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.sqlite3",
+            "NAME": BASE_DIR / "db.sqlite3",
+        }
+    }
+
+# Static Files for Azure
+STATIC_URL = "/static/"
+STATIC_ROOT = os.path.join(BASE_DIR, "staticfiles")
+
+# Media Files - Configure for Azure Blob Storage in production
+if "AZURE_STORAGE_ACCOUNT_NAME" in os.environ:
+    # Azure Blob Storage configuration
+    DEFAULT_FILE_STORAGE = "storages.backends.azure_storage.AzureStorage"
+    AZURE_ACCOUNT_NAME = os.environ.get("AZURE_STORAGE_ACCOUNT_NAME")
+    AZURE_ACCOUNT_KEY = os.environ.get("AZURE_STORAGE_ACCOUNT_KEY")
+    AZURE_CONTAINER = os.environ.get("AZURE_STORAGE_CONTAINER", "media")
+    AZURE_CUSTOM_DOMAIN = f"{AZURE_ACCOUNT_NAME}.blob.core.windows.net"
+    MEDIA_URL = f"https://{AZURE_CUSTOM_DOMAIN}/{AZURE_CONTAINER}/"
+else:
+    # Fallback to local storage
+    MEDIA_URL = "/media/"
+    MEDIA_ROOT = os.path.join(BASE_DIR, "media")
+
+# Logging Configuration for Azure
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {
+        "verbose": {
+            "format": "{levelname} {asctime} {module} {process:d} {thread:d} {message}",
+            "style": "{",
+        },
+        "simple": {
+            "format": "{levelname} {message}",
+            "style": "{",
+        },
+    },
+    "handlers": {
+        "console": {
+            "class": "logging.StreamHandler",
+            "formatter": "verbose",
+        },
+        "file": {
+            "class": "logging.FileHandler",
+            "filename": os.path.join(BASE_DIR, "logs", "django.log"),
+            "formatter": "verbose",
+        },
+    },
+    "root": {
+        "handlers": ["console"],
+        "level": "INFO",
+    },
+    "loggers": {
+        "django": {
+            "handlers": ["console", "file"],
+            "level": "INFO",
+            "propagate": False,
+        },
+        "contents": {
+            "handlers": ["console", "file"],
+            "level": "INFO",
+            "propagate": False,
+        },
+        "user_management": {
+            "handlers": ["console", "file"],
+            "level": "INFO",
+            "propagate": False,
+        },
+    },
+}
+
+# Create logs directory if it doesn't exist
+os.makedirs(os.path.join(BASE_DIR, "logs"), exist_ok=True)
+
+# Cache Configuration for Azure Redis
+if "AZURE_REDIS_CONNECTIONSTRING" in os.environ:
+    CACHES = {
+        "default": {
+            "BACKEND": "django_redis.cache.RedisCache",
+            "LOCATION": os.environ.get("AZURE_REDIS_CONNECTIONSTRING"),
+            "OPTIONS": {
+                "CLIENT_CLASS": "django_redis.client.DefaultClient",
+                "CONNECTION_POOL_KWARGS": {"ssl_cert_reqs": None},
+            },
+        }
+    }
+    SESSION_ENGINE = "django.contrib.sessions.backends.cache"
+    SESSION_CACHE_ALIAS = "default"
+
+# Email Configuration for Azure Communication Services
+if os.environ.get("AZURE_COMMUNICATION_CONNECTIONSTRING"):
+    EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
+    # Configure based on your Azure Communication Services setup
+    EMAIL_HOST = os.environ.get("EMAIL_HOST")
+    EMAIL_PORT = int(os.environ.get("EMAIL_PORT", 587))
+    EMAIL_USE_TLS = True
+    EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER")
+    EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD")
+    DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "noreply@yourdomain.com")
+
+# Security Headers Middleware
+MIDDLEWARE = [
+    "django.middleware.security.SecurityMiddleware",
+    "whitenoise.middleware.WhiteNoiseMiddleware",  # For static files
+    "django.contrib.sessions.middleware.SessionMiddleware",
+    "django.middleware.common.CommonMiddleware",
+    "django.middleware.csrf.CsrfViewMiddleware",
+    "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "django.contrib.messages.middleware.MessageMiddleware",
+    "django.middleware.clickjacking.XFrameOptionsMiddleware",
+]
+
+# WhiteNoise Configuration for Static Files
+STATICFILES_STORAGE = "whitenoise.storage.CompressedManifestStaticFilesStorage"
+
+# Performance Settings
+CONN_MAX_AGE = 60  # Database connection pooling
+
+# Azure Application Insights (if configured)
+if os.environ.get("APPLICATIONINSIGHTS_CONNECTION_STRING"):
+    try:
+        # Safe to use INSTALLED_APPS here as it's imported from .settings
+        INSTALLED_APPS = list(INSTALLED_APPS) + [  # noqa: F405
+            "applicationinsights.django"
+        ]
+    except NameError:
+        pass
+    APPLICATION_INSIGHTS = {
+        "ikey": os.environ.get("APPINSIGHTS_INSTRUMENTATIONKEY"),
+        "connection_string": os.environ.get("APPLICATIONINSIGHTS_CONNECTION_STRING"),
+    }
+
+# CORS Settings (if you have a separate frontend)
+if "FRONTEND_URL" in os.environ:
+    CORS_ALLOWED_ORIGINS = [
+        os.environ.get("FRONTEND_URL"),
+    ]
+    CORS_ALLOW_CREDENTIALS = True
+
+# Environment-specific RevenueCat settings
+REVENUECAT_API_KEY = os.environ.get("REVENUECAT_API_KEY")
+REVENUECAT_PUBLIC_KEY = os.environ.get("REVENUECAT_PUBLIC_KEY")
+REVENUECAT_WEBHOOK_SECRET = os.environ.get("REVENUECAT_WEBHOOK_SECRET")
+
+if not all([REVENUECAT_API_KEY, REVENUECAT_PUBLIC_KEY, REVENUECAT_WEBHOOK_SECRET]):
+    raise ValueError(
+        "RevenueCat configuration is incomplete. Check environment variables."
+    )
+
+# Cloudflare Stream Configuration
+CLOUDFLARE_ACCOUNT_ID = os.environ.get("CLOUDFLARE_ACCOUNT_ID")
+CLOUDFLARE_API_TOKEN = os.environ.get("CLOUDFLARE_API_TOKEN")
+
+if not all([CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_API_TOKEN]):
+    raise ValueError(
+        "Cloudflare Stream configuration is incomplete. Check environment variables."
+    )
+
+# Security: Disable unnecessary features
+ADMIN_ENABLED = os.environ.get("DJANGO_ADMIN_ENABLED", "False").lower() == "true"
+if not ADMIN_ENABLED:
+    # Remove admin from INSTALLED_APPS
+    try:
+        INSTALLED_APPS = [
+            app for app in INSTALLED_APPS if app != "django.contrib.admin"
+        ]
+    except NameError:
+        pass

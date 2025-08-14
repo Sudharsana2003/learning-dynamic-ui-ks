@@ -1,11 +1,15 @@
-from django.test import TestCase
-from django.contrib.auth import get_user_model
-from rest_framework.test import APIClient, APITestCase
-from rest_framework import status
 from unittest.mock import patch
-from .models import PurchaseOrder, CoinPackage
-from .services import PaymentService
+
+from rest_framework import status
+from rest_framework.test import APIClient, APITestCase
+
+from django.contrib.auth import get_user_model
+from django.test import TestCase
+
 from coin_management.services import CoinAccountService
+
+from .models import CoinPackage, PurchaseOrder
+from .services import PaymentService
 
 User = get_user_model()
 User = get_user_model()
@@ -20,57 +24,49 @@ class PaymentIntegrationTestCase(TestCase):
 
         # Create test user
         self.user = User.objects.create_user(
-            username='testuser',
-            email='test@example.com',
-            password='testpass123'
+            username="testuser", email="test@example.com", password="testpass123"
         )
 
         # Create test coin package
         self.package = CoinPackage.objects.create(
-            name='Test Package',
+            name="Test Package",
             coins=100,
             price=9.99,
-            currency='USD',
-            revenuecat_product_id='test_package_100',
-            is_active=True
+            currency="USD",
+            revenuecat_product_id="test_package_100",
+            is_active=True,
         )
 
     def test_coin_packages_list(self):
         """Test getting list of coin packages"""
-        url = '/api/payments/packages/'
+        url = "/api/payments/packages/"
         response = self.client.get(url)
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(len(response.data), 1)
-        self.assertEqual(response.data[0]['name'], 'Test Package')
+        self.assertEqual(response.data[0]["name"], "Test Package")
 
     def test_create_purchase_order_authenticated(self):
         """Test creating purchase order with authentication"""
         self.client.force_authenticate(user=self.user)
 
-        url = '/api/payments/orders/create/'
-        data = {
-            'package_id': self.package.id,
-            'platform': 'ios'
-        }
+        url = "/api/payments/orders/create/"
+        data = {"package_id": self.package.id, "platform": "ios"}
         response = self.client.post(url, data)
 
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
-        self.assertIn('id', response.data)
+        self.assertIn("id", response.data)
 
         # Verify order was created in database
-        order = PurchaseOrder.objects.get(id=response.data['id'])
+        order = PurchaseOrder.objects.get(id=response.data["id"])
         self.assertEqual(order.user, self.user)
         self.assertEqual(order.package, self.package)
-        self.assertEqual(order.status, 'pending')
+        self.assertEqual(order.status, "pending")
 
     def test_create_purchase_order_unauthenticated(self):
         """Test creating purchase order without authentication fails"""
-        url = '/api/payments/orders/create/'
-        data = {
-            'package_id': self.package.id,
-            'platform': 'ios'
-        }
+        url = "/api/payments/orders/create/"
+        data = {"package_id": self.package.id, "platform": "ios"}
         response = self.client.post(url, data)
 
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
@@ -79,13 +75,13 @@ class PaymentIntegrationTestCase(TestCase):
         """Test user payment dashboard"""
         self.client.force_authenticate(user=self.user)
 
-        url = '/api/payments/dashboard/'
+        url = "/api/payments/dashboard/"
         response = self.client.get(url)
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertIn('current_coins', response.data)
-        self.assertIn('recent_orders', response.data)
-        self.assertGreaterEqual(response.data['current_coins'], 0)
+        self.assertIn("current_coins", response.data)
+        self.assertIn("recent_orders", response.data)
+        self.assertGreaterEqual(response.data["current_coins"], 0)
 
 
 class PaymentModelsTestCase(TestCase):
@@ -94,18 +90,16 @@ class PaymentModelsTestCase(TestCase):
     def setUp(self):
         """Set up test data"""
         self.user = User.objects.create_user(
-            username='testuser2',
-            email='test@example.com',
-            password='testpass123'
+            username="testuser2", email="test@example.com", password="testpass123"
         )
 
         self.package = CoinPackage.objects.create(
-            name='Test Package',
+            name="Test Package",
             coins=100,
             price=9.99,
-            currency='USD',
-            revenuecat_product_id='test_package_100',
-            is_active=True
+            currency="USD",
+            revenuecat_product_id="test_package_100",
+            is_active=True,
         )
 
     def test_purchase_order_creation(self):
@@ -114,15 +108,16 @@ class PaymentModelsTestCase(TestCase):
             user=self.user,
             package=self.package,
             amount=9.99,
-            currency='USD',
+            currency="USD",
             coins_to_grant=100,
-            platform='ios'
+            platform="ios",
         )
 
         self.assertTrue(order.id)  # Should auto-generate
-        self.assertEqual(order.status, 'pending')  # Default status
+        self.assertEqual(order.status, "pending")  # Default status
         self.assertEqual(
-            str(order), f"Order {order.id} - {self.user.username} - pending")
+            str(order), f"Order {order.id} - {self.user.username} - pending"
+        )
 
 
 class PaymentServiceTest(TestCase):
@@ -130,32 +125,28 @@ class PaymentServiceTest(TestCase):
 
     def setUp(self):
         self.user = User.objects.create_user(
-            username='testuser',
-            email='test@example.com',
-            password='testpass123'
+            username="testuser", email="test@example.com", password="testpass123"
         )
 
         self.package = CoinPackage.objects.create(
-            name='Test Package',
+            name="Test Package",
             coins=100,
             price=9.99,
-            currency='USD',
-            revenuecat_product_id='test_package_100',
-            is_active=True
+            currency="USD",
+            revenuecat_product_id="test_package_100",
+            is_active=True,
         )
 
         self.payment_service = PaymentService()
         self.coin_service = CoinAccountService()
 
-    @patch('payment_integration.services.RevenueCatService.verify_purchase')
+    @patch("payment_integration.services.RevenueCatService.verify_purchase")
     def test_complete_purchase_success(self, mock_verify):
         """Test successful purchase completion with coin addition"""
         mock_verify.return_value = {
-            'subscriber': {
-                'non_subscriptions': {
-                    'test_transaction_123': {
-                        'purchase_date': '2024-01-01T00:00:00Z'
-                    }
+            "subscriber": {
+                "non_subscriptions": {
+                    "test_transaction_123": {"purchase_date": "2024-01-01T00:00:00Z"}
                 }
             }
         }
@@ -167,27 +158,26 @@ class PaymentServiceTest(TestCase):
             amount=self.package.price,
             currency=self.package.currency,
             coins_to_grant=self.package.total_coins,
-            platform='ios',
-            status='pending'
+            platform="ios",
+            status="pending",
         )
 
         result = self.payment_service.verify_and_complete_purchase(
-            order_id=str(order.id),
-            receipt_data='test_receipt'
+            order_id=str(order.id), receipt_data="test_receipt"
         )
 
-        self.assertTrue(result['success'])
+        self.assertTrue(result["success"])
 
         # Check order status updated
         order.refresh_from_db()
-        self.assertEqual(order.status, 'completed')
+        self.assertEqual(order.status, "completed")
 
         # Check coins added to user account
         balance = self.coin_service.get_balance(self.user)
         # Should have at least the purchased coins
         self.assertGreaterEqual(balance, 100)
 
-    @patch('payment_integration.services.RevenueCatService.verify_purchase')
+    @patch("payment_integration.services.RevenueCatService.verify_purchase")
     def test_complete_purchase_invalid_receipt(self, mock_verify):
         """Test purchase completion with invalid receipt"""
         mock_verify.return_value = None
@@ -198,34 +188,31 @@ class PaymentServiceTest(TestCase):
             amount=self.package.price,
             currency=self.package.currency,
             coins_to_grant=self.package.total_coins,
-            platform='ios',
-            status='pending'
+            platform="ios",
+            status="pending",
         )
 
         result = self.payment_service.verify_and_complete_purchase(
-            order_id=str(order.id),
-            receipt_data='invalid_receipt'
+            order_id=str(order.id), receipt_data="invalid_receipt"
         )
 
-        self.assertFalse(result['success'])
-        self.assertIn('Purchase verification failed', result['error'])
+        self.assertFalse(result["success"])
+        self.assertIn("Purchase verification failed", result["error"])
 
         # Check order status is marked as failed
         order.refresh_from_db()
-        self.assertEqual(order.status, 'failed')
+        self.assertEqual(order.status, "failed")
 
     def test_create_purchase_order(self):
         """Test creating a purchase order"""
         order = self.payment_service.create_purchase_order(
-            user=self.user,
-            package=self.package,
-            platform='ios'
+            user=self.user, package=self.package, platform="ios"
         )
 
         self.assertIsInstance(order, PurchaseOrder)
         self.assertEqual(order.user, self.user)
         self.assertEqual(order.package, self.package)
-        self.assertEqual(order.status, 'pending')
+        self.assertEqual(order.status, "pending")
 
     def test_get_purchase_history(self):
         """Test getting user purchase history"""
@@ -236,8 +223,8 @@ class PaymentServiceTest(TestCase):
             amount=self.package.price,
             currency=self.package.currency,
             coins_to_grant=self.package.total_coins,
-            platform='ios',
-            status='completed'
+            platform="ios",
+            status="completed",
         )
 
         PurchaseOrder.objects.create(
@@ -246,8 +233,8 @@ class PaymentServiceTest(TestCase):
             amount=self.package.price,
             currency=self.package.currency,
             coins_to_grant=self.package.total_coins,
-            platform='ios',
-            status='failed'
+            platform="ios",
+            status="failed",
         )
 
         history = self.payment_service.get_purchase_history(self.user)
@@ -261,79 +248,76 @@ class CoinPackageAPITest(APITestCase):
     def setUp(self):
         self.client = APIClient()
         self.user = User.objects.create_user(
-            username='testuser',
-            email='test@example.com',
-            password='testpass123'
+            username="testuser", email="test@example.com", password="testpass123"
         )
 
         self.package = CoinPackage.objects.create(
-            name='Test Package',
+            name="Test Package",
             coins=100,
             price=9.99,
-            currency='USD',
-            revenuecat_product_id='test_package_100',
-            is_active=True
+            currency="USD",
+            revenuecat_product_id="test_package_100",
+            is_active=True,
         )
 
     def test_get_coin_packages(self):
         """Test getting available coin packages"""
-        response = self.client.get('/api/payments/packages/')
+        response = self.client.get("/api/payments/packages/")
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         data = response.json()
 
         self.assertEqual(len(data), 1)
-        self.assertEqual(data[0]['name'], 'Test Package')
-        self.assertEqual(data[0]['coins'], 100)
-        self.assertEqual(data[0]['price'], '9.99')
+        self.assertEqual(data[0]["name"], "Test Package")
+        self.assertEqual(data[0]["coins"], 100)
+        self.assertEqual(data[0]["price"], "9.99")
 
     def test_create_purchase_order_authenticated(self):
         """Test creating purchase order with authentication"""
         self.client.force_authenticate(user=self.user)
 
-        response = self.client.post('/api/payments/orders/create/', {
-            'package_id': self.package.id
-        })
+        response = self.client.post(
+            "/api/payments/orders/create/", {"package_id": self.package.id}
+        )
 
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         data = response.json()
 
-        self.assertIn('id', data)
-        self.assertEqual(data['package'], self.package.id)
-        self.assertEqual(data['status'], 'pending')
+        self.assertIn("id", data)
+        self.assertEqual(data["package"], self.package.id)
+        self.assertEqual(data["status"], "pending")
 
     def test_create_purchase_order_unauthenticated(self):
         """Test creating purchase order without authentication"""
-        response = self.client.post('/api/payments/orders/create/', {
-            'package_id': self.package.id
-        })
+        response = self.client.post(
+            "/api/payments/orders/create/", {"package_id": self.package.id}
+        )
 
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
 
     @patch(
-        'payment_integration.services.PaymentService.'
-        'verify_and_complete_purchase'
+        "payment_integration.services.PaymentService." "verify_and_complete_purchase"
     )
     def test_complete_purchase_endpoint(self, mock_complete):
         """Test completing purchase via API endpoint"""
         self.client.force_authenticate(user=self.user)
 
         mock_complete.return_value = {
-            'success': True,
-            'coins_added': 100,
-            'new_balance': 100
+            "success": True,
+            "coins_added": 100,
+            "new_balance": 100,
         }
 
-        response = self.client.post('/api/payments/complete/', {
-            'order_id': 'test_order_123',
-            'receipt_data': 'test_receipt'
-        })
+        response = self.client.post(
+            "/api/payments/complete/",
+            {"order_id": "test_order_123", "receipt_data": "test_receipt"},
+        )
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         data = response.json()
 
-        self.assertTrue(data['success'])
-        self.assertEqual(data['coins_added'], 100)
+        self.assertTrue(data["success"])
+        self.assertEqual(data["coins_added"], 100)
 
     def test_get_purchase_history_authenticated(self):
         """Test getting purchase history with authentication"""
@@ -346,15 +330,15 @@ class CoinPackageAPITest(APITestCase):
             amount=self.package.price,
             currency=self.package.currency,
             coins_to_grant=self.package.total_coins,
-            platform='ios',
-            status='completed'
+            platform="ios",
+            status="completed",
         )
 
-        response = self.client.get('/api/payments/history/')
+        response = self.client.get("/api/payments/history/")
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         data = response.json()
 
         self.assertEqual(len(data), 1)
-        self.assertEqual(data[0]['order_id'], str(order.id))
-        self.assertEqual(data[0]['status'], 'completed')
+        self.assertEqual(data[0]["order_id"], str(order.id))
+        self.assertEqual(data[0]["status"], "completed")

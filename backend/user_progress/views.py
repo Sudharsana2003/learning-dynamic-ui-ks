@@ -1,83 +1,91 @@
-from rest_framework.views import APIView
-from rest_framework.response import Response
+import logging
+
 from rest_framework import status, viewsets
-from rest_framework.permissions import IsAuthenticated
 from rest_framework.decorators import action
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
 from rest_framework.throttling import UserRateThrottle
+from rest_framework.views import APIView
+
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db.models import Count, Sum
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 
-from contents.models import Show, Episode
-from contents.serializers import ShowListSerializer
-from .models import UserEpisodeUnlock, Reservation
-from .services import EpisodeUnlockService
-from .serializers import (
-    UserEpisodeUnlockSerializer, EpisodeUnlockRequestSerializer,
-    UserProgressStatsSerializer, EpisodeAccessStatusSerializer,
-    ReservationSerializer
-)
 from coin_management.services import CoinAccountService
+from contents.cloudflare_utils import create_authenticated_stream_url
+from contents.models import Episode, Show
+from contents.serializers import ShowListSerializer
+
+from .models import Reservation, UserEpisodeUnlock
+from .serializers import (
+    EpisodeAccessStatusSerializer,
+    EpisodePlaybackSerializer,
+    EpisodeUnlockRequestSerializer,
+    ReservationSerializer,
+    UserEpisodeUnlockSerializer,
+    UserProgressStatsSerializer,
+    VideoAccessRequestSerializer,
+    VideoStreamSerializer,
+)
+from .services import EpisodeUnlockService
+
+# Set up logging for video access tracking
+logger = logging.getLogger("video_access")
 
 
 class EpisodeUnlockThrottle(UserRateThrottle):
     """Custom throttle for episode unlock operations"""
-    scope = 'episode_unlock'
-    rate = '10/min'  # 10 unlocks per minute max
+
+    scope = "episode_unlock"
+    rate = "10/min"  # 10 unlocks per minute max
 
 
 class EpisodeUnlockViewSet(viewsets.ReadOnlyModelViewSet):
     """ViewSet for episode unlock operations and history"""
+
     serializer_class = UserEpisodeUnlockSerializer
     permission_classes = [IsAuthenticated]
     throttle_classes = [EpisodeUnlockThrottle]
 
     def get_queryset(self):
         """Return user's episode unlocks"""
-        return UserEpisodeUnlock.objects.filter(
-            user=self.request.user
-        ).select_related('episode', 'episode__show', 'user')
+        return UserEpisodeUnlock.objects.filter(user=self.request.user).select_related(
+            "episode", "episode__show", "user"
+        )
 
-    @action(detail=False, methods=['post'], url_path='unlock')
+    @action(detail=False, methods=["post"], url_path="unlock")
     def unlock_episode(self, request):
         """Unlock an episode with proper validation and rate limiting"""
         serializer = EpisodeUnlockRequestSerializer(data=request.data)
         if not serializer.is_valid():
-            return Response(
-                serializer.errors, status=status.HTTP_400_BAD_REQUEST
-            )
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
-        episode_id = serializer.validated_data['episode_id']
-        unlock_method = serializer.validated_data.get('unlock_method', 'coins')
+        episode_id = serializer.validated_data["episode_id"]
+        unlock_method = serializer.validated_data.get("unlock_method", "coins")
 
         try:
             episode = get_object_or_404(Episode, id=episode_id, is_active=True)
 
             # Use service to handle unlock logic
             unlock = EpisodeUnlockService.unlock_episode(
-                user=request.user,
-                episode=episode,
-                unlock_method=unlock_method
+                user=request.user, episode=episode, unlock_method=unlock_method
             )
 
             response_serializer = UserEpisodeUnlockSerializer(unlock)
-            return Response(
-                response_serializer.data, status=status.HTTP_201_CREATED
-            )
+            return Response(response_serializer.data, status=status.HTTP_201_CREATED)
 
         except ValidationError as e:
-            return Response(
-                {'error': str(e)}, status=status.HTTP_400_BAD_REQUEST
-            )
+            return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
         except Exception:
             return Response(
-                {'error': 'Failed to unlock episode'},
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+                {"error": "Failed to unlock episode"},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
 
     @action(
-        detail=False, methods=['get'],
-        url_path='check-access/(?P<episode_id>[^/.]+)'
+        detail=False, methods=["get"], url_path="check-access/(?P<episode_id>[^/.]+)"
     )
     def check_access(self, request, episode_id=None):
         """Check if user has access to an episode"""
@@ -91,48 +99,47 @@ class EpisodeUnlockViewSet(viewsets.ReadOnlyModelViewSet):
 
             if existing_unlock:
                 data = {
-                    'episode_id': episode.id,
-                    'has_access': True,
-                    'access_reason': 'Already unlocked',
-                    'coin_cost': episode.coin_cost or 0,
-                    'user_balance': 0,  # Will be set below
-                    'can_afford': True,
-                    'already_unlocked': True,
-                    'unlock_method': existing_unlock.unlock_method,
-                    'unlocked_at': existing_unlock.unlocked_at
+                    "episode_id": episode.id,
+                    "has_access": True,
+                    "access_reason": "Already unlocked",
+                    "coin_cost": episode.coin_cost or 0,
+                    "user_balance": 0,  # Will be set below
+                    "can_afford": True,
+                    "already_unlocked": True,
+                    "unlock_method": existing_unlock.unlock_method,
+                    "unlocked_at": existing_unlock.unlocked_at,
                 }
             else:
                 # Check if episode is free
                 if episode.coin_cost == 0:
                     data = {
-                        'episode_id': episode.id,
-                        'has_access': True,
-                        'access_reason': 'Free episode',
-                        'coin_cost': 0,
-                        'user_balance': 0,
-                        'can_afford': True,
-                        'already_unlocked': False
+                        "episode_id": episode.id,
+                        "has_access": True,
+                        "access_reason": "Free episode",
+                        "coin_cost": 0,
+                        "user_balance": 0,
+                        "can_afford": True,
+                        "already_unlocked": False,
                     }
                 else:
                     # Check user's coin balance
                     coin_service = CoinAccountService()
-                    account, _ = coin_service.get_or_create_account(
-                        request.user
-                    )
+                    account, _ = coin_service.get_or_create_account(request.user)
 
                     access_reason = (
-                        'Requires coins' if account.balance < episode.coin_cost
-                        else 'Can unlock'
+                        "Requires coins"
+                        if account.balance < episode.coin_cost
+                        else "Can unlock"
                     )
 
                     data = {
-                        'episode_id': episode.id,
-                        'has_access': account.balance >= episode.coin_cost,
-                        'access_reason': access_reason,
-                        'coin_cost': episode.coin_cost,
-                        'user_balance': account.balance,
-                        'can_afford': account.balance >= episode.coin_cost,
-                        'already_unlocked': False
+                        "episode_id": episode.id,
+                        "has_access": account.balance >= episode.coin_cost,
+                        "access_reason": access_reason,
+                        "coin_cost": episode.coin_cost,
+                        "user_balance": account.balance,
+                        "can_afford": account.balance >= episode.coin_cost,
+                        "already_unlocked": False,
                     }
 
             serializer = EpisodeAccessStatusSerializer(data)
@@ -140,13 +147,481 @@ class EpisodeUnlockViewSet(viewsets.ReadOnlyModelViewSet):
 
         except Episode.DoesNotExist:
             return Response(
-                {'error': 'Episode not found'},
-                status=status.HTTP_404_NOT_FOUND
+                {"error": "Episode not found"}, status=status.HTTP_404_NOT_FOUND
+            )
+
+
+class VideoAccessThrottle(UserRateThrottle):
+    """Custom throttle for video access operations"""
+
+    scope = "video_access"
+    rate = "30/min"  # 30 video access requests per minute max
+
+
+class EpisodeVideoStreamView(APIView):
+    """
+    Primary view for secure video streaming access
+
+    User Journey: Episode List → Check Access → Video Player → Stream Request
+
+    Security Features:
+    - Entitlement verification
+    - Signed URL generation
+    - IP and device tracking
+    - Short TTL tokens
+    - Audit logging
+    """
+
+    permission_classes = [IsAuthenticated]
+    throttle_classes = [VideoAccessThrottle]
+
+    def post(self, request):
+        """
+        Generate authenticated streaming URL for episode access
+
+        Flow:
+        1. Validate request and episode
+        2. Check user entitlement (unlock status)
+        3. Verify user has access rights
+        4. Generate signed streaming URL
+        5. Log access attempt
+        6. Return streaming data
+        """
+        serializer = VideoAccessRequestSerializer(data=request.data)
+        if not serializer.is_valid():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+        episode_id = serializer.validated_data["episode_id"]
+        quality = serializer.validated_data["quality"]
+        duration_seconds = serializer.validated_data["duration_seconds"]
+        language_code = serializer.validated_data.get("language_code")
+        platform = serializer.validated_data.get("platform")
+
+        try:
+            episode = get_object_or_404(Episode, id=episode_id, is_active=True)
+
+            # Validate platform restrictions (mobile only)
+            user_agent = request.META.get("HTTP_USER_AGENT", "")
+            mobile_platforms = ["Android", "iPhone", "iPad", "Mobile"]
+            is_mobile = any(plat in user_agent for plat in mobile_platforms)
+
+            if not is_mobile:
+                return Response(
+                    {
+                        "error": "Streaming restricted to mobile devices only",
+                        "allowed_platforms": ["Android", "iOS"],
+                        "user_agent": user_agent,
+                    },
+                    status=status.HTTP_403_FORBIDDEN,
+                )
+
+            # Check if episode is streamable
+            if not episode.is_streamable:
+                return Response(
+                    {
+                        "error": "Episode not available for streaming",
+                        "episode_id": episode_id,
+                        "processing_status": episode.processing_status,
+                    },
+                    status=status.HTTP_503_SERVICE_UNAVAILABLE,
+                )
+
+            # Validate language availability
+            available_languages = list(episode.available_languages)
+            if language_code and language_code not in available_languages:
+                return Response(
+                    {
+                        "error": f'Language "{language_code}" not available',
+                        "available_languages": available_languages,
+                        "default_language": (
+                            episode.default_language.code
+                            if episode.default_language
+                            else None
+                        ),
+                    },
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            # Perform entitlement check
+            unlock_service = EpisodeUnlockService()
+            access_check = unlock_service.check_episode_access(request.user, episode_id)
+
+            if not access_check.get("has_access", False):
+                # Log access denial
+                logger.warning(
+                    f"Video access denied: user={request.user.id}, "
+                    f"episode={episode_id}, "
+                    f"reason={access_check.get('access_reason')}"
+                )
+
+                return Response(
+                    {
+                        "error": "Access denied",
+                        "access_reason": access_check.get("access_reason"),
+                        "episode_id": episode_id,
+                        "has_access": False,
+                        "coin_cost": episode.coin_cost or 0,
+                        "user_balance": access_check.get("user_balance", 0),
+                    },
+                    status=status.HTTP_403_FORBIDDEN,
+                )
+
+            # Generate authenticated streaming URL with language support
+            stream_url = create_authenticated_stream_url(
+                episode=episode,
+                user=request.user,
+                request=request,
+                expires_in=duration_seconds,
+                language_code=language_code,
+            )
+
+            if not stream_url:
+                logger.error(
+                    f"Failed to generate stream URL: user={request.user.id}, "
+                    f"episode={episode_id}, language={language_code}"
+                )
+                return Response(
+                    {"error": "Failed to generate streaming URL"},
+                    status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                )
+
+            # Get thumbnail URLs (public, safe to return)
+            from contents.cloudflare_utils import get_stream_urls
+
+            video_metadata = get_stream_urls(episode) or {}
+
+            # Prepare response data
+            from django.utils import timezone
+
+            expires_at = timezone.now() + timezone.timedelta(seconds=duration_seconds)
+
+            stream_data = {
+                "stream_url": stream_url,
+                "thumbnail_url": video_metadata.get("thumbnail"),
+                "poster_url": video_metadata.get("poster"),
+                "expires_at": expires_at,
+                "duration_seconds": duration_seconds,
+                "quality": quality,
+                "language_code": language_code,
+                "is_authenticated": True,
+                "requires_entitlement": True,
+                "ip_restricted": True,
+                "platform_restricted": True,
+            }
+
+            # Log successful access
+            logger.info(
+                f"Video access granted: user={request.user.id}, "
+                f"episode={episode_id}, quality={quality}, "
+                f"language={language_code}, platform={platform}, "
+                f"duration={duration_seconds}"
+            )
+
+            return Response(
+                {
+                    "episode_id": episode_id,
+                    "stream_data": stream_data,
+                    "access_granted_at": timezone.now(),
+                    "message": "Streaming URL generated successfully",
+                }
+            )
+
+        except Exception as e:
+            logger.error(
+                f"Video streaming error: user={request.user.id}, "
+                f"episode={episode_id}, error={str(e)}"
+            )
+            return Response(
+                {"error": "Internal server error"},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
+
+
+class EpisodePlaybackView(APIView):
+    """
+    Complete episode playback data including metadata and access control
+
+    User Journey: Episode Detail → Playback Request → Video Player Initialization
+
+    Returns:
+    - Episode metadata
+    - Access control status
+    - Streaming data (if accessible)
+    - User unlock information
+    """
+
+    permission_classes = [IsAuthenticated]
+    throttle_classes = [VideoAccessThrottle]
+
+    def get(self, request, episode_id):
+        """
+        Get comprehensive episode playback data
+
+        This endpoint provides all data needed for video player initialization
+        including access control, metadata, and streaming information
+        """
+        try:
+            episode = get_object_or_404(Episode, id=episode_id, is_active=True)
+
+            # Check access status
+            unlock_service = EpisodeUnlockService()
+            access_check = unlock_service.check_episode_access(request.user, episode_id)
+
+            has_access = access_check.get("has_access", False)
+            stream_data = None
+
+            # If user has access and episode is streamable, prepare stream data
+            if has_access and episode.is_streamable:
+                # Get public metadata (thumbnails only)
+                from contents.cloudflare_utils import get_stream_urls
+
+                video_metadata = get_stream_urls(episode) or {}
+
+                stream_data = {
+                    "stream_url": None,  # Requires separate authenticated request
+                    "thumbnail_url": video_metadata.get("thumbnail"),
+                    "poster_url": video_metadata.get("poster"),
+                    "expires_at": None,
+                    "duration_seconds": 1800,  # Default 30 min
+                    "quality": "hls",
+                    "is_authenticated": False,  # Not yet authenticated
+                    "requires_entitlement": True,
+                    "ip_restricted": True,
+                }
+
+            # Get unlock information if exists
+            unlock_info = UserEpisodeUnlock.objects.filter(
+                user=request.user, episode=episode
+            ).first()
+
+            # Prepare comprehensive response
+            playback_data = {
+                "episode_id": episode.id,
+                "episode_title": episode.title,
+                "show_title": episode.show.title,
+                "has_access": has_access,
+                "access_reason": access_check.get("access_reason"),
+                "stream_data": stream_data,
+                "description": getattr(episode, "description", ""),
+                "duration": getattr(episode, "duration", None),
+                "episode_number": episode.episode_number,
+                "season_number": getattr(episode, "season_number", 1),
+                "coin_cost": episode.coin_cost or 0,
+                "user_balance": access_check.get("user_balance", 0),
+                "can_afford": access_check.get("can_afford", False),
+                "already_unlocked": bool(unlock_info),
+                "unlock_method": unlock_info.unlock_method if unlock_info else None,
+                "unlocked_at": unlock_info.unlocked_at if unlock_info else None,
+            }
+
+            serializer = EpisodePlaybackSerializer(playback_data)
+            return Response(serializer.data)
+
+        except Episode.DoesNotExist:
+            return Response(
+                {"error": "Episode not found"}, status=status.HTTP_404_NOT_FOUND
+            )
+
+
+class VideoProgressTrackingView(APIView):
+    """
+    Track video viewing progress for analytics and resume functionality
+
+    User Journey: Video Player → Progress Updates → Analytics
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, episode_id):
+        """
+        Track video viewing progress
+
+        Expected data:
+        - current_time: Current playback position in seconds
+        - total_duration: Total video duration in seconds
+        - percentage_watched: Percentage of video watched
+        - session_id: Unique session identifier
+        """
+        try:
+            episode = get_object_or_404(Episode, id=episode_id, is_active=True)
+
+            # Verify user has access to this episode
+            unlock = UserEpisodeUnlock.objects.filter(
+                user=request.user, episode=episode
+            ).first()
+
+            if not unlock:
+                return Response(
+                    {"error": "No access to this episode"},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
+
+            current_time = request.data.get("current_time", 0)
+            total_duration = request.data.get("total_duration", 0)
+            percentage_watched = request.data.get("percentage_watched", 0)
+            session_id = request.data.get("session_id")
+
+            # Log viewing progress
+            logger.info(
+                f"Video progress: user={request.user.id}, episode={episode_id}, "
+                f"time={current_time}, duration={total_duration}, "
+                f"percentage={percentage_watched}, session={session_id}"
+            )
+
+            # TODO: Store progress in database for resume functionality
+            # Could create a ViewingProgress model for this
+
+            return Response(
+                {
+                    "message": "Progress tracked successfully",
+                    "episode_id": episode_id,
+                    "current_time": current_time,
+                    "percentage_watched": percentage_watched,
+                }
+            )
+
+        except Episode.DoesNotExist:
+            return Response(
+                {"error": "Episode not found"}, status=status.HTTP_404_NOT_FOUND
+            )
+
+
+class UserVideoHistoryView(APIView):
+    """
+    User's video viewing history and analytics
+
+    User Journey: Profile → Viewing History → Episode Re-access
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        """Get user's video viewing history with access to re-watch"""
+
+        # Get all user's unlocked episodes
+        unlocks = (
+            UserEpisodeUnlock.objects.filter(user=request.user)
+            .select_related("episode", "episode__show")
+            .order_by("-unlocked_at")
+        )
+
+        # Paginate results
+        from django.core.paginator import Paginator
+
+        paginator = Paginator(unlocks, 20)  # 20 episodes per page
+        page_number = request.query_params.get("page", 1)
+        page_obj = paginator.get_page(page_number)
+
+        # Prepare response data
+        history_data = []
+        for unlock in page_obj:
+            episode = unlock.episode
+
+            # Check if episode is still streamable
+            can_rewatch = episode.is_active and episode.is_streamable
+
+            history_data.append(
+                {
+                    "unlock_id": unlock.id,
+                    "episode_id": episode.id,
+                    "episode_title": episode.title,
+                    "show_title": episode.show.title,
+                    "unlocked_at": unlock.unlocked_at,
+                    "unlock_method": unlock.unlock_method,
+                    "coins_spent": unlock.coins_spent,
+                    "can_rewatch": can_rewatch,
+                    "processing_status": episode.processing_status,
+                }
+            )
+
+        return Response(
+            {
+                "history": history_data,
+                "pagination": {
+                    "current_page": page_obj.number,
+                    "total_pages": paginator.num_pages,
+                    "total_episodes": paginator.count,
+                    "has_next": page_obj.has_next(),
+                    "has_previous": page_obj.has_previous(),
+                },
+            }
+        )
+
+
+class EpisodeMetadataView(APIView):
+    """
+    Get comprehensive episode metadata including multi-language support
+
+    User Journey: Episode Selection → Get Metadata → Show Language Options
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, episode_id):
+        """
+        Get episode metadata including available languages and technical details
+
+        This endpoint provides:
+        - Available audio tracks and languages
+        - Technical metadata (duration, resolution, etc.)
+        - Platform restrictions
+        - Processing status
+        """
+        try:
+            episode = get_object_or_404(Episode, id=episode_id, is_active=True)
+
+            # Get comprehensive metadata using cloudflare utils
+            from contents.cloudflare_utils import get_episode_metadata
+
+            metadata = get_episode_metadata(episode)
+
+            if not metadata:
+                return Response(
+                    {
+                        "error": "Episode metadata not available",
+                        "episode_id": episode_id,
+                        "processing_status": episode.processing_status,
+                    },
+                    status=status.HTTP_503_SERVICE_UNAVAILABLE,
+                )
+
+            # Check user access for additional security context
+            unlock_service = EpisodeUnlockService()
+            access_check = unlock_service.check_episode_access(request.user, episode_id)
+
+            # Enhance metadata with user-specific information
+            metadata.update(
+                {
+                    "user_access": {
+                        "has_access": access_check.get("has_access", False),
+                        "access_reason": access_check.get("access_reason"),
+                        "already_unlocked": access_check.get("already_unlocked", False),
+                        "coin_cost": episode.coin_cost or 0,
+                        "user_balance": access_check.get("user_balance", 0),
+                    }
+                }
+            )
+
+            from .serializers import EpisodeMetadataSerializer
+
+            serializer = EpisodeMetadataSerializer(metadata)
+            return Response(serializer.data)
+
+        except Episode.DoesNotExist:
+            return Response(
+                {"error": "Episode not found"}, status=status.HTTP_404_NOT_FOUND
+            )
+        except Exception as e:
+            logger.error(f"Metadata error: episode={episode_id}, error={str(e)}")
+            return Response(
+                {"error": "Failed to retrieve episode metadata"},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
 
 
 class UserProgressStatsView(APIView):
     """User progress statistics and analytics"""
+
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
@@ -156,21 +631,16 @@ class UserProgressStatsView(APIView):
         # Basic unlock stats
         unlocks = UserEpisodeUnlock.objects.filter(user=user)
         total_unlocks = unlocks.count()
-        total_coins_spent = unlocks.aggregate(
-            total=Sum('coins_spent')
-        )['total'] or 0
+        total_coins_spent = unlocks.aggregate(total=Sum("coins_spent"))["total"] or 0
 
         # Unlock methods breakdown
-        unlock_methods = unlocks.values('unlock_method').annotate(
-            count=Count('id')
-        )
+        unlock_methods = unlocks.values("unlock_method").annotate(count=Count("id"))
         unlock_methods_breakdown = {
-            item['unlock_method']: item['count']
-            for item in unlock_methods
+            item["unlock_method"]: item["count"] for item in unlock_methods
         }
 
         # Shows progress analysis
-        watched_episodes = unlocks.values_list('episode_id', flat=True)
+        watched_episodes = unlocks.values_list("episode_id", flat=True)
         watched_shows = Show.objects.filter(
             episodes__id__in=watched_episodes
         ).distinct()
@@ -191,26 +661,25 @@ class UserProgressStatsView(APIView):
 
         # Favorite genres analysis
         favorite_genres = list(
-            Show.objects.filter(
-                episodes__id__in=watched_episodes
-            ).values_list('genre__name', flat=True)
-            .annotate(count=Count('genre'))
-            .order_by('-count')[:5]
+            Show.objects.filter(episodes__id__in=watched_episodes)
+            .values_list("genre__name", flat=True)
+            .annotate(count=Count("genre"))
+            .order_by("-count")[:5]
         )
 
         # Recent unlocks
-        recent_unlocks = unlocks.select_related(
-            'episode', 'episode__show'
-        ).order_by('-unlocked_at')[:10]
+        recent_unlocks = unlocks.select_related("episode", "episode__show").order_by(
+            "-unlocked_at"
+        )[:10]
 
         data = {
-            'total_unlocks': total_unlocks,
-            'total_coins_spent': total_coins_spent,
-            'unlock_methods_breakdown': unlock_methods_breakdown,
-            'shows_in_progress': shows_in_progress,
-            'completed_shows': completed_shows,
-            'favorite_genres': [g for g in favorite_genres if g],
-            'recent_unlocks': recent_unlocks
+            "total_unlocks": total_unlocks,
+            "total_coins_spent": total_coins_spent,
+            "unlock_methods_breakdown": unlock_methods_breakdown,
+            "shows_in_progress": shows_in_progress,
+            "completed_shows": completed_shows,
+            "favorite_genres": [g for g in favorite_genres if g],
+            "recent_unlocks": recent_unlocks,
         }
 
         serializer = UserProgressStatsSerializer(data)
@@ -225,48 +694,52 @@ class HomeScreenView(APIView):
 
         # Continue Watching: Shows where the user has watched at least one
         # episode but not all
-        watched_episodes = UserEpisodeUnlock.objects.filter(
-            user=user).values_list('episode_id', flat=True)
+        watched_episodes = UserEpisodeUnlock.objects.filter(user=user).values_list(
+            "episode_id", flat=True
+        )
         watched_shows = Show.objects.filter(
-            episodes__id__in=watched_episodes).distinct()
+            episodes__id__in=watched_episodes
+        ).distinct()
 
         continue_watching = []
         for show in watched_shows:
             total_episodes = show.episodes.count()
-            watched_count = show.episodes.filter(
-                id__in=watched_episodes).count()
+            watched_count = show.episodes.filter(id__in=watched_episodes).count()
             if watched_count < total_episodes:
                 continue_watching.append(show)
 
         # Latest Releases: Recently added shows
-        latest_releases = Show.objects.filter(
-            is_coming_soon=False).order_by('-created_at')[:10]
+        latest_releases = Show.objects.filter(is_coming_soon=False).order_by(
+            "-created_at"
+        )[:10]
 
         # Coming Soon: Shows that are not yet released
-        coming_soon = Show.objects.filter(
-            is_coming_soon=True).order_by('created_at')[:10]
+        coming_soon = Show.objects.filter(is_coming_soon=True).order_by("created_at")[
+            :10
+        ]
 
         # You Might Like: Recommended shows based on genre and tags
-        liked_genres = Show.objects.filter(
-            id__in=watched_shows).values_list('genre_id', flat=True)
-        you_might_like = Show.objects.filter(
-            genre_id__in=liked_genres
-        ).exclude(
-            id__in=watched_shows
-        ).distinct()[:10]
+        liked_genres = Show.objects.filter(id__in=watched_shows).values_list(
+            "genre_id", flat=True
+        )
+        you_might_like = (
+            Show.objects.filter(genre_id__in=liked_genres)
+            .exclude(id__in=watched_shows)
+            .distinct()[:10]
+        )
 
         data = {
-            'continue_watching': ShowListSerializer(
-                continue_watching, many=True, context={'request': request}
+            "continue_watching": ShowListSerializer(
+                continue_watching, many=True, context={"request": request}
             ).data,
-            'latest_releases': ShowListSerializer(
-                latest_releases, many=True, context={'request': request}
+            "latest_releases": ShowListSerializer(
+                latest_releases, many=True, context={"request": request}
             ).data,
-            'coming_soon': ShowListSerializer(
-                coming_soon, many=True, context={'request': request}
+            "coming_soon": ShowListSerializer(
+                coming_soon, many=True, context={"request": request}
             ).data,
-            'you_might_like': ShowListSerializer(
-                you_might_like, many=True, context={'request': request}
+            "you_might_like": ShowListSerializer(
+                you_might_like, many=True, context={"request": request}
             ).data,
         }
 
@@ -277,11 +750,10 @@ class ReserveShowView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request):
-        show_id = request.data.get('show_id')
+        show_id = request.data.get("show_id")
         if not show_id:
             return Response(
-                {"error": "Show ID is required"},
-                status=status.HTTP_400_BAD_REQUEST
+                {"error": "Show ID is required"}, status=status.HTTP_400_BAD_REQUEST
             )
 
         try:
@@ -289,11 +761,12 @@ class ReserveShowView(APIView):
         except Show.DoesNotExist:
             return Response(
                 {"error": "Show not found or is not a coming soon title"},
-                status=status.HTTP_404_NOT_FOUND
+                status=status.HTTP_404_NOT_FOUND,
             )
 
         reservation, created = Reservation.objects.get_or_create(
-            user=request.user, show=show)
+            user=request.user, show=show
+        )
 
         if created:
             serializer = ReservationSerializer(reservation)
@@ -301,7 +774,7 @@ class ReserveShowView(APIView):
         else:
             return Response(
                 {"message": "You have already reserved this show"},
-                status=status.HTTP_200_OK
+                status=status.HTTP_200_OK,
             )
 
 
@@ -309,16 +782,17 @@ class SearchView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
-        query = request.query_params.get('q', '')
+        query = request.query_params.get("q", "")
         if not query:
             # Return trending searches if no query is provided
-            trending = Show.objects.order_by(
-                '-created_at')[:5]  # simple trending logic
+            trending = Show.objects.order_by("-created_at")[:5]  # simple trending logic
             serializer = ShowListSerializer(
-                trending, many=True, context={'request': request})
-            return Response({'trending_searches': serializer.data})
+                trending, many=True, context={"request": request}
+            )
+            return Response({"trending_searches": serializer.data})
 
         results = Show.objects.filter(title__icontains=query)
         serializer = ShowListSerializer(
-            results, many=True, context={'request': request})
+            results, many=True, context={"request": request}
+        )
         return Response(serializer.data)

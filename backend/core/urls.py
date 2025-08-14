@@ -14,23 +14,27 @@ Including another URLconf
     1. Import the include() function: from django.urls import include, path
     2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
-from django.contrib import admin
-from django.urls import path, include
+
 from django.conf import settings
 from django.conf.urls.static import static
+from django.urls import include, path
 
 urlpatterns = [
-    path('admin/', admin.site.urls),
-    path('api/user/', include('user_management.urls')),
+    path("api/user/", include("user_management.urls")),
     # User-facing content APIs moved to user_progress
-    path('api/user_progress/', include('user_progress.urls')),
-    path('api/payments/', include('payment_integration.urls')),
+    path("api/user_progress/", include("user_progress.urls")),
+    path("api/payments/", include("payment_integration.urls")),
     # Admin content management
-    path('api/contents/', include('contents.urls')),
-    path('', include('coin_management.urls')),
+    path("api/contents/", include("contents.urls")),
+    path("", include("coin_management.urls")),
 ]
+
+# Conditionally add admin URLs if admin is enabled
+if "django.contrib.admin" in settings.INSTALLED_APPS:
+    from django.contrib import admin
+
+    urlpatterns.insert(0, path("admin/", admin.site.urls))
 
 
 if settings.DEBUG:
-    urlpatterns += static(settings.MEDIA_URL,
-                          document_root=settings.MEDIA_ROOT)
+    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

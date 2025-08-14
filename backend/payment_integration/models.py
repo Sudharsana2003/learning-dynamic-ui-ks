@@ -1,21 +1,22 @@
-from django.db import models
-from django.contrib.auth import get_user_model
-from django.utils import timezone
-from django.core.validators import MinValueValidator
 import uuid
+
+from django.contrib.auth import get_user_model
+from django.core.validators import MinValueValidator
+from django.db import models
+from django.utils import timezone
 
 User = get_user_model()
 
 
 class CoinPackage(models.Model):
     """Available coin packages for purchase"""
+
     name = models.CharField(max_length=100)
     coins = models.PositiveIntegerField(validators=[MinValueValidator(1)])
     price = models.DecimalField(
-        max_digits=10, decimal_places=2,
-        validators=[MinValueValidator(0.01)]
+        max_digits=10, decimal_places=2, validators=[MinValueValidator(0.01)]
     )
-    currency = models.CharField(max_length=3, default='INR')
+    currency = models.CharField(max_length=3, default="INR")
     bonus_coins = models.PositiveIntegerField(default=0)
     is_active = models.BooleanField(default=True)
     display_order = models.PositiveIntegerField(default=0)
@@ -32,11 +33,13 @@ class CoinPackage(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        ordering = ['display_order', 'price']
+        ordering = ["display_order", "price"]
 
     def __str__(self):
-        return (f"{self.name} - {self.total_coins} coins "
-                f"for {self.price} {self.currency}")
+        return (
+            f"{self.name} - {self.total_coins} coins "
+            f"for {self.price} {self.currency}"
+        )
 
     @property
     def total_coins(self):
@@ -51,18 +54,19 @@ class CoinPackage(models.Model):
 
 class PaymentMethod(models.Model):
     """Store user payment methods (for future use)"""
+
     PAYMENT_TYPES = [
-        ('credit_card', 'Credit Card'),
-        ('debit_card', 'Debit Card'),
-        ('upi', 'UPI'),
-        ('net_banking', 'Net Banking'),
-        ('wallet', 'Digital Wallet'),
-        ('apple_pay', 'Apple Pay'),
-        ('google_pay', 'Google Pay'),
+        ("credit_card", "Credit Card"),
+        ("debit_card", "Debit Card"),
+        ("upi", "UPI"),
+        ("net_banking", "Net Banking"),
+        ("wallet", "Digital Wallet"),
+        ("apple_pay", "Apple Pay"),
+        ("google_pay", "Google Pay"),
     ]
 
     user = models.ForeignKey(
-        User, on_delete=models.CASCADE, related_name='payment_methods'
+        User, on_delete=models.CASCADE, related_name="payment_methods"
     )
     payment_type = models.CharField(max_length=20, choices=PAYMENT_TYPES)
     provider = models.CharField(max_length=100)  # e.g., 'Visa', 'Razorpay'
@@ -77,49 +81,47 @@ class PaymentMethod(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        ordering = ['-is_default', '-created_at']
+        ordering = ["-is_default", "-created_at"]
 
     def __str__(self):
-        return (f"{self.user.username} - {self.payment_type} "
-                f"(*{self.last_four_digits})")
+        return (
+            f"{self.user.username} - {self.payment_type} " f"(*{self.last_four_digits})"
+        )
 
 
 class PurchaseOrder(models.Model):
     """Track purchase orders before they're completed"""
+
     STATUS_CHOICES = [
-        ('pending', 'Pending'),
-        ('processing', 'Processing'),
-        ('completed', 'Completed'),
-        ('failed', 'Failed'),
-        ('cancelled', 'Cancelled'),
-        ('refunded', 'Refunded'),
+        ("pending", "Pending"),
+        ("processing", "Processing"),
+        ("completed", "Completed"),
+        ("failed", "Failed"),
+        ("cancelled", "Cancelled"),
+        ("refunded", "Refunded"),
     ]
 
     PLATFORM_CHOICES = [
-        ('ios', 'iOS App Store'),
-        ('android', 'Google Play Store'),
-        ('web', 'Web'),
+        ("ios", "iOS App Store"),
+        ("android", "Google Play Store"),
+        ("web", "Web"),
     ]
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     user = models.ForeignKey(
-        User, on_delete=models.CASCADE, related_name='purchase_orders'
+        User, on_delete=models.CASCADE, related_name="purchase_orders"
     )
     package = models.ForeignKey(
-        CoinPackage,
-        on_delete=models.CASCADE,
-        related_name='purchase_orders'
+        CoinPackage, on_delete=models.CASCADE, related_name="purchase_orders"
     )
 
     # Order details
     amount = models.DecimalField(max_digits=10, decimal_places=2)
-    currency = models.CharField(max_length=3, default='INR')
+    currency = models.CharField(max_length=3, default="INR")
     coins_to_grant = models.PositiveIntegerField()
 
     # Status tracking
-    status = models.CharField(
-        max_length=20, choices=STATUS_CHOICES, default='pending'
-    )
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="pending")
     platform = models.CharField(max_length=20, choices=PLATFORM_CHOICES)
 
     # External service IDs
@@ -139,12 +141,12 @@ class PurchaseOrder(models.Model):
     completed_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
-        ordering = ['-created_at']
+        ordering = ["-created_at"]
         indexes = [
-            models.Index(fields=['user', '-created_at']),
-            models.Index(fields=['status', '-created_at']),
-            models.Index(fields=['revenuecat_transaction_id']),
-            models.Index(fields=['store_transaction_id']),
+            models.Index(fields=["user", "-created_at"]),
+            models.Index(fields=["status", "-created_at"]),
+            models.Index(fields=["revenuecat_transaction_id"]),
+            models.Index(fields=["store_transaction_id"]),
         ]
 
     def __str__(self):
@@ -152,27 +154,26 @@ class PurchaseOrder(models.Model):
 
     def mark_completed(self):
         """Mark order as completed and set timestamp"""
-        self.status = 'completed'
+        self.status = "completed"
         self.completed_at = timezone.now()
         self.save()
 
     def mark_failed(self, error_message=""):
         """Mark order as failed"""
-        self.status = 'failed'
+        self.status = "failed"
         self.save()
 
         # Create failure record
         PurchaseFailure.objects.create(
-            order=self,
-            error_message=error_message,
-            failed_at=timezone.now()
+            order=self, error_message=error_message, failed_at=timezone.now()
         )
 
 
 class PurchaseFailure(models.Model):
     """Track failed purchase attempts for debugging"""
+
     order = models.OneToOneField(
-        PurchaseOrder, on_delete=models.CASCADE, related_name='failure_detail'
+        PurchaseOrder, on_delete=models.CASCADE, related_name="failure_detail"
     )
     error_message = models.TextField()
     error_code = models.CharField(max_length=50, blank=True)
@@ -190,17 +191,18 @@ class PurchaseFailure(models.Model):
 
 class SubscriptionPlan(models.Model):
     """Subscription plans for premium features"""
+
     BILLING_PERIODS = [
-        ('monthly', 'Monthly'),
-        ('quarterly', 'Quarterly'),
-        ('yearly', 'Yearly'),
-        ('lifetime', 'Lifetime'),
+        ("monthly", "Monthly"),
+        ("quarterly", "Quarterly"),
+        ("yearly", "Yearly"),
+        ("lifetime", "Lifetime"),
     ]
 
     name = models.CharField(max_length=100)
     description = models.TextField()
     price = models.DecimalField(max_digits=10, decimal_places=2)
-    currency = models.CharField(max_length=3, default='INR')
+    currency = models.CharField(max_length=3, default="INR")
     billing_period = models.CharField(max_length=20, choices=BILLING_PERIODS)
 
     # Benefits
@@ -220,34 +222,31 @@ class SubscriptionPlan(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        ordering = ['display_order', 'price']
+        ordering = ["display_order", "price"]
 
     def __str__(self):
-        return (f"{self.name} - {self.price} {self.currency}/"
-                f"{self.billing_period}")
+        return f"{self.name} - {self.price} {self.currency}/" f"{self.billing_period}"
 
 
 class UserSubscription(models.Model):
     """Track user subscriptions"""
+
     STATUS_CHOICES = [
-        ('active', 'Active'),
-        ('cancelled', 'Cancelled'),
-        ('expired', 'Expired'),
-        ('paused', 'Paused'),
-        ('grace_period', 'Grace Period'),
+        ("active", "Active"),
+        ("cancelled", "Cancelled"),
+        ("expired", "Expired"),
+        ("paused", "Paused"),
+        ("grace_period", "Grace Period"),
     ]
 
     user = models.ForeignKey(
-        User, on_delete=models.CASCADE, related_name='subscriptions'
+        User, on_delete=models.CASCADE, related_name="subscriptions"
     )
     plan = models.ForeignKey(
-        SubscriptionPlan, on_delete=models.CASCADE,
-        related_name='user_subscriptions'
+        SubscriptionPlan, on_delete=models.CASCADE, related_name="user_subscriptions"
     )
 
-    status = models.CharField(
-        max_length=20, choices=STATUS_CHOICES, default='active'
-    )
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="active")
 
     # Subscription period
     started_at = models.DateTimeField()
@@ -265,11 +264,11 @@ class UserSubscription(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        ordering = ['-created_at']
+        ordering = ["-created_at"]
         indexes = [
-            models.Index(fields=['user', 'status']),
-            models.Index(fields=['expires_at', 'status']),
-            models.Index(fields=['revenuecat_subscriber_id']),
+            models.Index(fields=["user", "status"]),
+            models.Index(fields=["expires_at", "status"]),
+            models.Index(fields=["revenuecat_subscriber_id"]),
         ]
 
     def __str__(self):
@@ -278,14 +277,11 @@ class UserSubscription(models.Model):
     @property
     def is_active(self):
         """Check if subscription is currently active"""
-        return (
-            self.status == 'active' and
-            self.expires_at > timezone.now()
-        )
+        return self.status == "active" and self.expires_at > timezone.now()
 
     def cancel(self):
         """Cancel the subscription"""
-        self.status = 'cancelled'
+        self.status = "cancelled"
         self.cancelled_at = timezone.now()
         self.auto_renew = False
         self.save()
@@ -293,40 +289,40 @@ class UserSubscription(models.Model):
 
 class RefundRequest(models.Model):
     """Track refund requests"""
+
     STATUS_CHOICES = [
-        ('pending', 'Pending'),
-        ('approved', 'Approved'),
-        ('rejected', 'Rejected'),
-        ('processed', 'Processed'),
+        ("pending", "Pending"),
+        ("approved", "Approved"),
+        ("rejected", "Rejected"),
+        ("processed", "Processed"),
     ]
 
     REFUND_TYPES = [
-        ('full', 'Full Refund'),
-        ('partial', 'Partial Refund'),
+        ("full", "Full Refund"),
+        ("partial", "Partial Refund"),
     ]
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     user = models.ForeignKey(
-        User, on_delete=models.CASCADE, related_name='refund_requests'
+        User, on_delete=models.CASCADE, related_name="refund_requests"
     )
     order = models.ForeignKey(
-        PurchaseOrder, on_delete=models.CASCADE, related_name='refund_requests'
+        PurchaseOrder, on_delete=models.CASCADE, related_name="refund_requests"
     )
 
-    refund_type = models.CharField(
-        max_length=20, choices=REFUND_TYPES, default='full'
-    )
+    refund_type = models.CharField(max_length=20, choices=REFUND_TYPES, default="full")
     refund_amount = models.DecimalField(max_digits=10, decimal_places=2)
     reason = models.TextField()
 
-    status = models.CharField(
-        max_length=20, choices=STATUS_CHOICES, default='pending'
-    )
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="pending")
 
     # Admin review
     reviewed_by = models.ForeignKey(
-        User, on_delete=models.SET_NULL, null=True, blank=True,
-        related_name='reviewed_refunds'
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="reviewed_refunds",
     )
     admin_notes = models.TextField(blank=True)
 
@@ -338,7 +334,7 @@ class RefundRequest(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        ordering = ['-created_at']
+        ordering = ["-created_at"]
 
     def __str__(self):
         return f"Refund {self.id} - {self.user.username} - {self.status}"
@@ -346,6 +342,7 @@ class RefundRequest(models.Model):
 
 class RevenueCatWebhook(models.Model):
     """Store RevenueCat webhook events for debugging and audit"""
+
     event_type = models.CharField(max_length=100)
     app_user_id = models.CharField(max_length=255)
     original_app_user_id = models.CharField(max_length=255, blank=True)
@@ -361,11 +358,11 @@ class RevenueCatWebhook(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        ordering = ['-created_at']
+        ordering = ["-created_at"]
         indexes = [
-            models.Index(fields=['app_user_id', '-created_at']),
-            models.Index(fields=['event_type', 'processed']),
-            models.Index(fields=['product_id', '-created_at']),
+            models.Index(fields=["app_user_id", "-created_at"]),
+            models.Index(fields=["event_type", "processed"]),
+            models.Index(fields=["product_id", "-created_at"]),
         ]
 
     def __str__(self):

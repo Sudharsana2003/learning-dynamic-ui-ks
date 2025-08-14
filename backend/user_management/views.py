@@ -1,22 +1,24 @@
-from rest_framework.decorators import api_view, permission_classes, authentication_classes
-from rest_framework.permissions import AllowAny
-from rest_framework.permissions import IsAuthenticated
-from django.http import JsonResponse
-from .models import CustomUser as User
-from wrappers.auth_io import (
-    get_otp_from_message_central,
-    validate_otp_by_message_central,
-    get_tokens_for_user
-)
-from .serializers import LanguageUpdateSerializer
-
-from django.conf import settings
 import logging
 
-from wrappers.internal_otp import (
-    generate_and_store_otp,
-    validate_internal_otp,
+from rest_framework.decorators import (
+    api_view,
+    authentication_classes,
+    permission_classes,
 )
+from rest_framework.permissions import AllowAny, IsAuthenticated
+
+from django.conf import settings
+from django.http import JsonResponse
+
+from wrappers.auth_io import (
+    get_otp_from_message_central,
+    get_tokens_for_user,
+    validate_otp_by_message_central,
+)
+from wrappers.internal_otp import generate_and_store_otp, validate_internal_otp
+
+from .models import CustomUser as User
+from .serializers import LanguageUpdateSerializer
 
 logger = logging.getLogger(__name__)
 
@@ -44,7 +46,9 @@ def send_otp_view(request):
     full_name = request.data.get("full_name")
 
     if not country_code or not phone_number:
-        return JsonResponse({"error": "Country code and phone number are required"}, status=400)
+        return JsonResponse(
+            {"error": "Country code and phone number are required"}, status=400
+        )
 
     phone_number_str = country_code + phone_number
 
@@ -53,24 +57,29 @@ def send_otp_view(request):
         if not date_of_birth or not full_name:
             return JsonResponse(
                 {"error": "Full name and date of birth are required for new users."},
-                status=400
+                status=400,
             )
 
-        from datetime import datetime, date
+        from datetime import date, datetime
+
         try:
             dob = datetime.strptime(date_of_birth, "%d/%m/%Y").date()
         except ValueError:
-            return JsonResponse({"error": "Invalid date format. Use DD/MM/YYYY."}, status=400)
+            return JsonResponse(
+                {"error": "Invalid date format. Use DD/MM/YYYY."}, status=400
+            )
 
         age = (date.today() - dob).days // 365
         if age < 13:
-            return JsonResponse({"error": "You must be at least 13 years old."}, status=400)
+            return JsonResponse(
+                {"error": "You must be at least 13 years old."}, status=400
+            )
 
         User.objects.create(
             phone_number=phone_number_str,
             username=phone_number_str,
             date_of_birth=dob,
-            full_name=full_name
+            full_name=full_name,
         )
 
     # OTP dispatch: internal vs external
@@ -82,10 +91,15 @@ def send_otp_view(request):
     response = get_otp_from_message_central(country_code, phone_number)
     if response.status_code == 200:
         return JsonResponse(response.json())
-    elif response.status_code == 400 and response.json().get("message") == "REQUEST_ALREADY_EXISTS":
+    elif (
+        response.status_code == 400
+        and response.json().get("message") == "REQUEST_ALREADY_EXISTS"
+    ):
         return JsonResponse(response.json())
     else:
-        return JsonResponse({"status": "error", "message": response.text}, status=response.status_code)
+        return JsonResponse(
+            {"status": "error", "message": response.text}, status=response.status_code
+        )
 
 
 @api_view(["POST"])
@@ -97,25 +111,34 @@ def verify_otp_view(request):
     phone_number = request.data.get("phoneNumber")
 
     if not verification_id or not otp_code or not phone_number:
-        return JsonResponse({"error": "verificationId, otp_code, and phoneNumber are required."}, status=400)
+        return JsonResponse(
+            {"error": "verificationId, otp_code, and phoneNumber are required."},
+            status=400,
+        )
 
     try:
         user = User.objects.get(phone_number=phone_number)
     except User.DoesNotExist:
-        return JsonResponse({"error": "User with this phone number does not exist."}, status=404)
+        return JsonResponse(
+            {"error": "User with this phone number does not exist."}, status=404
+        )
 
     # Internal verification path
     if getattr(settings, "AUTH_USE_INTERNAL_OTP", False):
         response_data = validate_internal_otp(verification_id, otp_code, phone_number)
         if response_data.get("responseCode") == 200:
             tokens = get_tokens_for_user(user)
-            return JsonResponse({
-                "user": user.id,
-                "verified": True,
-                "message": response_data.get("message", "OTP validated successfully."),
-                "access": tokens["access"],
-                "refresh": tokens["refresh"],
-            })
+            return JsonResponse(
+                {
+                    "user": user.id,
+                    "verified": True,
+                    "message": response_data.get(
+                        "message", "OTP validated successfully."
+                    ),
+                    "access": tokens["access"],
+                    "refresh": tokens["refresh"],
+                }
+            )
         else:
             # Mirror external error handling shape
             code = response_data.get("responseCode")
@@ -129,32 +152,53 @@ def verify_otp_view(request):
     try:
         response_data = response.json()
     except ValueError:
-        return JsonResponse({"error": "Invalid response from OTP provider."}, status=502)
+        return JsonResponse(
+            {"error": "Invalid response from OTP provider."}, status=502
+        )
 
     if response_data.get("responseCode") == 200:
         tokens = get_tokens_for_user(user)
-        return JsonResponse({
-            "user": user.id,
-            "verified": True,
-            "message": "OTP validated successfully.",
-            "access": tokens["access"],
-            "refresh": tokens["refresh"],
-        })
+        return JsonResponse(
+            {
+                "user": user.id,
+                "verified": True,
+                "message": "OTP validated successfully.",
+                "access": tokens["access"],
+                "refresh": tokens["refresh"],
+            }
+        )
     elif response_data.get("responseCode") == 702:
-        return JsonResponse({"status": response_data.get("responseCode"), "message": response_data.get("message")}, status=400)
+        return JsonResponse(
+            {
+                "status": response_data.get("responseCode"),
+                "message": response_data.get("message"),
+            },
+            status=400,
+        )
     elif response_data.get("responseCode") in (705, 505):
-        return JsonResponse({"status": response_data.get("responseCode"), "message": response_data.get("message")}, status=400)
+        return JsonResponse(
+            {
+                "status": response_data.get("responseCode"),
+                "message": response_data.get("message"),
+            },
+            status=400,
+        )
 
-    return JsonResponse({"status": response_data.get("responseCode"), "message": response_data.get("message")}, status=400)
+    return JsonResponse(
+        {
+            "status": response_data.get("responseCode"),
+            "message": response_data.get("message"),
+        },
+        status=400,
+    )
 
 
-
-@api_view(['POST'])
+@api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def update_language(request):
     serializer = LanguageUpdateSerializer(data=request.data)
     if serializer.is_valid():
-        request.user.language = serializer.validated_data['language']
+        request.user.language = serializer.validated_data["language"]
         request.user.save()
         return JsonResponse({"status": "updated"})
     return JsonResponse(serializer.errors, status=400)

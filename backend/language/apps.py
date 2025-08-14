@@ -2,9 +2,9 @@ from django.apps import AppConfig
 
 
 class LanguageConfig(AppConfig):
-    default_auto_field = 'django.db.models.BigAutoField'
-    name = 'language'
-    
+    default_auto_field = "django.db.models.BigAutoField"
+    name = "language"
+
 
 class AppConfig(AppConfig):
     default_auto_field = "django.db.models.BigAutoField"
@@ -17,6 +17,7 @@ class AppConfig(AppConfig):
         @receiver(post_migrate, sender=self)
         def ensure_languages(sender, **kwargs):
             from language.models import Language
+
             rows = [
                 ("ta", "Tamil"),
                 ("te", "Telugu"),

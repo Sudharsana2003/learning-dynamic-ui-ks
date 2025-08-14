@@ -10,13 +10,23 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/5.2/ref/settings/
 """
 
+import os
+from datetime import timedelta
 from pathlib import Path
 
 from dotenv import load_dotenv
-import os
-from datetime import timedelta
 
 load_dotenv()
+
+# Import Cloudflare Stream security settings
+try:
+    from .cloudflare_settings import *
+except ImportError:
+    # Fallback settings if cloudflare_settings.py doesn't exist
+    CLOUDFLARE_STREAM_SECURITY = {
+        "default_ttl": 1800,
+        "allowed_countries": ["US", "CA", "GB", "AU", "IN"],
+    }
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -28,95 +38,95 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # SECURITY WARNING: keep the secret key used in production secret!
 SECRET_KEY = os.environ.get(
     "CUSTOMCONNSTR_DJANGO_SECRET_KEY",
-    'django-insecure-som#&)=4xv2dksm0uw#1%6=^94-dl!7w69muv%#vkz6k&l)1s#',
+    "django-insecure-som#&)=4xv2dksm0uw#1%6=^94-dl!7w69muv%#vkz6k&l)1s#",
 )
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
-ALLOWED_HOSTS = ['*']  # allowed all hosts for development tests.
+ALLOWED_HOSTS = ["*"]  # allowed all hosts for development tests.
 
 REST_FRAMEWORK = {
-    'DEFAULT_AUTHENTICATION_CLASSES': (
-        'rest_framework_simplejwt.authentication.JWTAuthentication',
+    "DEFAULT_AUTHENTICATION_CLASSES": (
+        "rest_framework_simplejwt.authentication.JWTAuthentication",
     ),
-    'DEFAULT_THROTTLE_CLASSES': [
-        'rest_framework.throttling.AnonRateThrottle',
-        'rest_framework.throttling.UserRateThrottle'
+    "DEFAULT_THROTTLE_CLASSES": [
+        "rest_framework.throttling.AnonRateThrottle",
+        "rest_framework.throttling.UserRateThrottle",
     ],
-    'DEFAULT_THROTTLE_RATES': {
-        'anon': '100/hour',
-        'user': '1000/hour',
-        'episode_unlock': '10/min',  # Custom rate for episode unlocks
-    }
+    "DEFAULT_THROTTLE_RATES": {
+        "anon": "100/hour",
+        "user": "1000/hour",
+        "episode_unlock": "10/min",  # Custom rate for episode unlocks
+    },
 }
 
 SIMPLE_JWT = {
-    'ACCESS_TOKEN_LIFETIME': timedelta(days=30),  # Keep user logged in longer
-    'REFRESH_TOKEN_LIFETIME': timedelta(days=60),
-    'AUTH_HEADER_TYPES': ('Bearer',),
+    "ACCESS_TOKEN_LIFETIME": timedelta(days=30),  # Keep user logged in longer
+    "REFRESH_TOKEN_LIFETIME": timedelta(days=60),
+    "AUTH_HEADER_TYPES": ("Bearer",),
 }
 
 
 INSTALLED_APPS = [
     # Django Apps
-    'django.contrib.admin',
-    'django.contrib.auth',
-    'django.contrib.contenttypes',
-    'django.contrib.sessions',
-    'django.contrib.messages',
-    'django.contrib.staticfiles',
+    "django.contrib.admin",
+    "django.contrib.auth",
+    "django.contrib.contenttypes",
+    "django.contrib.sessions",
+    "django.contrib.messages",
+    "django.contrib.staticfiles",
     # Third-party Apps
-    'rest_framework',
+    "rest_framework",
     # Local Apps
-    'contents',
-    'language.apps.AppConfig',
-    'user_management',
-    'user_progress',
-    'coin_management',
-    'bookmark',
-    'notification',
-    'payment_integration',
-    'video_streaming',
-    'episodes',
+    "contents",
+    "language.apps.AppConfig",
+    "user_management",
+    "user_progress",
+    "coin_management",
+    "bookmark",
+    "notification",
+    "payment_integration",
+    "video_streaming",
+    "episodes",
 ]
 
 MIDDLEWARE = [
-    'django.middleware.security.SecurityMiddleware',
-    'django.contrib.sessions.middleware.SessionMiddleware',
-    'django.middleware.common.CommonMiddleware',
-    'django.middleware.csrf.CsrfViewMiddleware',
-    'django.contrib.auth.middleware.AuthenticationMiddleware',
-    'django.contrib.messages.middleware.MessageMiddleware',
-    'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    "django.middleware.security.SecurityMiddleware",
+    "django.contrib.sessions.middleware.SessionMiddleware",
+    "django.middleware.common.CommonMiddleware",
+    "django.middleware.csrf.CsrfViewMiddleware",
+    "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "django.contrib.messages.middleware.MessageMiddleware",
+    "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
 
-ROOT_URLCONF = 'core.urls'
+ROOT_URLCONF = "core.urls"
 
 TEMPLATES = [
     {
-        'BACKEND': 'django.template.backends.django.DjangoTemplates',
-        'DIRS': [],
-        'APP_DIRS': True,
-        'OPTIONS': {
-            'context_processors': [
-                'django.template.context_processors.request',
-                'django.contrib.auth.context_processors.auth',
-                'django.contrib.messages.context_processors.messages',
+        "BACKEND": "django.template.backends.django.DjangoTemplates",
+        "DIRS": [],
+        "APP_DIRS": True,
+        "OPTIONS": {
+            "context_processors": [
+                "django.template.context_processors.request",
+                "django.contrib.auth.context_processors.auth",
+                "django.contrib.messages.context_processors.messages",
             ],
         },
     },
 ]
 
-WSGI_APPLICATION = 'core.wsgi.application'
+WSGI_APPLICATION = "core.wsgi.application"
 
 
 # Database
 # https://docs.djangoproject.com/en/5.2/ref/settings/#databases
 
 DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
+    "default": {
+        "ENGINE": "django.db.backends.sqlite3",
+        "NAME": BASE_DIR / "db.sqlite3",
     }
 }
 
@@ -126,16 +136,16 @@ DATABASES = {
 
 AUTH_PASSWORD_VALIDATORS = [
     {
-        'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator',
+        "NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator",
     },
     {
-        'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator',
+        "NAME": "django.contrib.auth.password_validation.MinimumLengthValidator",
     },
     {
-        'NAME': 'django.contrib.auth.password_validation.CommonPasswordValidator',
+        "NAME": "django.contrib.auth.password_validation.CommonPasswordValidator",
     },
     {
-        'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator',
+        "NAME": "django.contrib.auth.password_validation.NumericPasswordValidator",
     },
 ]
 
@@ -143,9 +153,9 @@ AUTH_PASSWORD_VALIDATORS = [
 # Internationalization
 # https://docs.djangoproject.com/en/5.2/topics/i18n/
 
-LANGUAGE_CODE = 'en-us'
+LANGUAGE_CODE = "en-us"
 
-TIME_ZONE = 'UTC'
+TIME_ZONE = "UTC"
 
 USE_I18N = True
 
@@ -155,29 +165,28 @@ USE_TZ = True
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/5.2/howto/static-files/
 
-STATIC_URL = 'static/'
+STATIC_URL = "static/"
 
-MEDIA_URL = '/media/'
-MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
+MEDIA_URL = "/media/"
+MEDIA_ROOT = os.path.join(BASE_DIR, "media")
 
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
 
-DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 AUTH_USER_MODEL = "user_management.CustomUser"
 
 SECRET_KEY = os.environ.get(
     "CUSTOMCONNSTR_DJANGO_SECRET_KEY",
-    'django-insecure-som#&)=4xv2dksm0uw#1%6=^94-dl!7w69muv%#vkz6k&l)1s#',
+    "django-insecure-som#&)=4xv2dksm0uw#1%6=^94-dl!7w69muv%#vkz6k&l)1s#",
 )
 
 
 # Internal OTP Settings for Development
 AUTH_USE_INTERNAL_OTP = os.environ.get("AUTH_USE_INTERNAL_OTP", default=False)
-AUTH_OTP_EXPIRY_SECONDS = os.environ.get(
-    "AUTH_OTP_EXPIRY_SECONDS", default=300)
+AUTH_OTP_EXPIRY_SECONDS = os.environ.get("AUTH_OTP_EXPIRY_SECONDS", default=300)
 
 # RevenueCat Settings
 REVENUECAT_API_KEY = os.environ.get("REVENUECAT_API_KEY", "")
@@ -185,8 +194,12 @@ REVENUECAT_PUBLIC_KEY = os.environ.get("REVENUECAT_PUBLIC_KEY", "")
 REVENUECAT_WEBHOOK_SECRET = os.environ.get("REVENUECAT_WEBHOOK_SECRET", "")
 
 # Coin Management Settings
-DEFAULT_COIN_GRANT_NEW_USER = int(
-    os.environ.get("DEFAULT_COIN_GRANT_NEW_USER", 10))
+DEFAULT_COIN_GRANT_NEW_USER = int(os.environ.get("DEFAULT_COIN_GRANT_NEW_USER", 10))
 COIN_TRANSACTION_RETENTION_DAYS = int(
-    os.environ.get("COIN_TRANSACTION_RETENTION_DAYS", 365))
+    os.environ.get("COIN_TRANSACTION_RETENTION_DAYS", 365)
+)
 AUTH_OTP_MAX_ATTEMPTS = os.environ.get("AUTH_OTP_MAX_ATTEMPTS", default=5)
+
+# Cloudflare Stream Configuration
+CLOUDFLARE_ACCOUNT_ID = os.environ.get("CLOUDFLARE_ACCOUNT_ID", "")
+CLOUDFLARE_API_TOKEN = os.environ.get("CLOUDFLARE_API_TOKEN", "")

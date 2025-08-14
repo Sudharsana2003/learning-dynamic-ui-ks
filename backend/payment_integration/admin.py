@@ -1,149 +1,177 @@
 from django.contrib import admin
 from django.utils.html import format_html
+
 from .models import (
-    SubscriptionPlan, PurchaseOrder, UserSubscription,
-    RefundRequest, PaymentMethod, CoinPackage, RevenueCatWebhook
+    CoinPackage,
+    PaymentMethod,
+    PurchaseOrder,
+    RefundRequest,
+    RevenueCatWebhook,
+    SubscriptionPlan,
+    UserSubscription,
 )
 
 
 @admin.register(CoinPackage)
 class CoinPackageAdmin(admin.ModelAdmin):
-    list_display = ['name', 'coins', 'bonus_coins', 'total_coins_display',
-                    'price', 'currency', 'coins_per_unit', 'is_active',
-                    'display_order']
-    list_filter = ['is_active', 'currency', 'created_at']
-    search_fields = ['name', 'revenuecat_product_id', 'platform_store_id']
-    ordering = ['display_order', 'price']
-    list_editable = ['is_active', 'display_order']
+    list_display = [
+        "name",
+        "coins",
+        "bonus_coins",
+        "total_coins_display",
+        "price",
+        "currency",
+        "coins_per_unit",
+        "is_active",
+        "display_order",
+    ]
+    list_filter = ["is_active", "currency", "created_at"]
+    search_fields = ["name", "revenuecat_product_id", "platform_store_id"]
+    ordering = ["display_order", "price"]
+    list_editable = ["is_active", "display_order"]
 
     def total_coins_display(self, obj):
         return obj.total_coins
-    total_coins_display.short_description = 'Total Coins'
+
+    total_coins_display.short_description = "Total Coins"
 
     def coins_per_unit(self, obj):
         return f"{obj.coins_per_currency_unit:.2f}"
-    coins_per_unit.short_description = 'Coins per Unit'
+
+    coins_per_unit.short_description = "Coins per Unit"
 
     fieldsets = (
-        ('Package Information', {
-            'fields': ('name', 'coins', 'bonus_coins', 'price', 'currency')
-        }),
-        ('Store Integration', {
-            'fields': ('revenuecat_product_id', 'platform_store_id')
-        }),
-        ('Display Settings', {
-            'fields': ('is_active', 'display_order')
-        }),
-        ('Timestamps', {
-            'fields': ('created_at', 'updated_at'),
-            'classes': ('collapse',)
-        })
+        (
+            "Package Information",
+            {"fields": ("name", "coins", "bonus_coins", "price", "currency")},
+        ),
+        (
+            "Store Integration",
+            {"fields": ("revenuecat_product_id", "platform_store_id")},
+        ),
+        ("Display Settings", {"fields": ("is_active", "display_order")}),
+        (
+            "Timestamps",
+            {"fields": ("created_at", "updated_at"), "classes": ("collapse",)},
+        ),
     )
-    readonly_fields = ['created_at', 'updated_at']
+    readonly_fields = ["created_at", "updated_at"]
 
 
 @admin.register(SubscriptionPlan)
 class SubscriptionPlanAdmin(admin.ModelAdmin):
     list_display = [
-        'name', 'price', 'currency', 'billing_period',
-        'monthly_coin_grant', 'is_active', 'created_at'
+        "name",
+        "price",
+        "currency",
+        "billing_period",
+        "monthly_coin_grant",
+        "is_active",
+        "created_at",
     ]
-    list_filter = ['billing_period', 'is_active', 'created_at']
-    search_fields = ['name', 'revenuecat_product_id']
-    readonly_fields = ['created_at', 'updated_at']
+    list_filter = ["billing_period", "is_active", "created_at"]
+    search_fields = ["name", "revenuecat_product_id"]
+    readonly_fields = ["created_at", "updated_at"]
 
 
 @admin.register(PurchaseOrder)
 class PurchaseOrderAdmin(admin.ModelAdmin):
     list_display = [
-        'id', 'user', 'package', 'amount', 'currency',
-        'platform', 'status', 'created_at'
+        "id",
+        "user",
+        "package",
+        "amount",
+        "currency",
+        "platform",
+        "status",
+        "created_at",
     ]
-    list_filter = ['status', 'platform', 'currency', 'created_at']
-    search_fields = [
-        'user__email', 'transaction_id',
-        'revenuecat_transaction_id'
-    ]
-    readonly_fields = [
-        'created_at', 'updated_at', 'completed_at'
-    ]
-    raw_id_fields = ['user', 'package']
+    list_filter = ["status", "platform", "currency", "created_at"]
+    search_fields = ["user__email", "transaction_id", "revenuecat_transaction_id"]
+    readonly_fields = ["created_at", "updated_at", "completed_at"]
+    raw_id_fields = ["user", "package"]
 
 
 @admin.register(UserSubscription)
 class UserSubscriptionAdmin(admin.ModelAdmin):
-    list_display = [
-        'user', 'plan', 'status', 'started_at', 'expires_at'
-    ]
-    list_filter = [
-        'status', 'started_at', 'expires_at'
-    ]
-    search_fields = [
-        'user__email', 'plan__name', 'revenuecat_subscription_id'
-    ]
-    readonly_fields = ['created_at', 'updated_at']
-    raw_id_fields = ['user', 'plan']
+    list_display = ["user", "plan", "status", "started_at", "expires_at"]
+    list_filter = ["status", "started_at", "expires_at"]
+    search_fields = ["user__email", "plan__name", "revenuecat_subscription_id"]
+    readonly_fields = ["created_at", "updated_at"]
+    raw_id_fields = ["user", "plan"]
 
 
 @admin.register(RefundRequest)
 class RefundRequestAdmin(admin.ModelAdmin):
     list_display = [
-        'user', 'order', 'refund_amount', 'refund_type',
-        'status', 'created_at'
+        "user",
+        "order",
+        "refund_amount",
+        "refund_type",
+        "status",
+        "created_at",
     ]
-    list_filter = ['refund_type', 'status', 'created_at']
-    search_fields = ['user__email', 'order__id', 'reason']
-    readonly_fields = ['created_at', 'updated_at', 'processed_at']
-    raw_id_fields = ['user', 'order']
+    list_filter = ["refund_type", "status", "created_at"]
+    search_fields = ["user__email", "order__id", "reason"]
+    readonly_fields = ["created_at", "updated_at", "processed_at"]
+    raw_id_fields = ["user", "order"]
 
 
 @admin.register(PaymentMethod)
 class PaymentMethodAdmin(admin.ModelAdmin):
-    list_display = [
-        'user', 'payment_type', 'is_default', 'is_active', 'created_at'
-    ]
-    list_filter = ['payment_type', 'is_default', 'is_active', 'created_at']
-    search_fields = ['user__email', 'last_four_digits']
-    readonly_fields = ['created_at', 'updated_at']
-    raw_id_fields = ['user']
+    list_display = ["user", "payment_type", "is_default", "is_active", "created_at"]
+    list_filter = ["payment_type", "is_default", "is_active", "created_at"]
+    search_fields = ["user__email", "last_four_digits"]
+    readonly_fields = ["created_at", "updated_at"]
+    raw_id_fields = ["user"]
 
 
 @admin.register(RevenueCatWebhook)
 class RevenueCatWebhookAdmin(admin.ModelAdmin):
-    list_display = ['event_type', 'app_user_id', 'product_id',
-                    'processed_status', 'purchased_at', 'created_at']
-    list_filter = ['event_type', 'processed', 'purchased_at', 'created_at']
-    search_fields = ['app_user_id', 'original_app_user_id', 'product_id']
-    readonly_fields = ['created_at', 'webhook_data']
-    ordering = ['-created_at']
-    date_hierarchy = 'created_at'
+    list_display = [
+        "event_type",
+        "app_user_id",
+        "product_id",
+        "processed_status",
+        "purchased_at",
+        "created_at",
+    ]
+    list_filter = ["event_type", "processed", "purchased_at", "created_at"]
+    search_fields = ["app_user_id", "original_app_user_id", "product_id"]
+    readonly_fields = ["created_at", "webhook_data"]
+    ordering = ["-created_at"]
+    date_hierarchy = "created_at"
 
     def processed_status(self, obj):
         if obj.processed:
-            color = 'green'
-            text = f'✓ Processed ({obj.processed_at})'
+            color = "green"
+            text = f"✓ Processed ({obj.processed_at})"
         else:
-            color = 'red'
-            text = '✗ Pending'
+            color = "red"
+            text = "✗ Pending"
         return format_html('<span style="color: {};">{}</span>', color, text)
-    processed_status.short_description = 'Status'
+
+    processed_status.short_description = "Status"
 
     fieldsets = (
-        ('Event Information', {
-            'fields': ('event_type', 'app_user_id', 'original_app_user_id',
-                       'product_id', 'purchased_at')
-        }),
-        ('Processing Status', {
-            'fields': ('processed', 'processed_at', 'error_message')
-        }),
-        ('Raw Data', {
-            'fields': ('webhook_data',),
-            'classes': ('collapse',)
-        }),
-        ('Timestamps', {
-            'fields': ('created_at',),
-            'classes': ('collapse',)
-        })
+        (
+            "Event Information",
+            {
+                "fields": (
+                    "event_type",
+                    "app_user_id",
+                    "original_app_user_id",
+                    "product_id",
+                    "purchased_at",
+                )
+            },
+        ),
+        (
+            "Processing Status",
+            {"fields": ("processed", "processed_at", "error_message")},
+        ),
+        ("Raw Data", {"fields": ("webhook_data",), "classes": ("collapse",)}),
+        ("Timestamps", {"fields": ("created_at",), "classes": ("collapse",)}),
     )
 
     def has_delete_permission(self, request, obj=None):

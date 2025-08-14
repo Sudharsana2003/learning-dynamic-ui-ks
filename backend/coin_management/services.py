@@ -1,7 +1,9 @@
 import logging
-from django.db import transaction
 from typing import Optional
-from .models import UserCoin, CoinTransaction
+
+from django.db import transaction
+
+from .models import CoinTransaction, UserCoin
 
 logger = logging.getLogger(__name__)
 
@@ -16,7 +18,7 @@ class CoinAccountService:
             return account.balance >= amount
         except UserCoin.DoesNotExist:
             return False
- 
+
     @staticmethod
     def get_or_create_account(user):
         """Get or create a user's coin account"""
@@ -34,8 +36,14 @@ class CoinAccountService:
 
     @staticmethod
     @transaction.atomic
-    def add_coins(user, amount, transaction_type='purchased', description="",
-                  package=None, revenuecat_transaction_id=None):
+    def add_coins(
+        user,
+        amount,
+        transaction_type="purchased",
+        description="",
+        package=None,
+        revenuecat_transaction_id=None,
+    ):
         """
         Add coins to user account with transaction logging
 
@@ -67,12 +75,11 @@ class CoinAccountService:
             transaction_type=transaction_type,
             description=description,
             package=package,
-            revenuecat_transaction_id=revenuecat_transaction_id
+            revenuecat_transaction_id=revenuecat_transaction_id,
         )
 
         logger.info(
-            f"Added {amount} coins to {user.email}. "
-            f"New balance: {account.balance}"
+            f"Added {amount} coins to {user.email}. " f"New balance: {account.balance}"
         )
         return account.balance, transaction_record
 
@@ -114,14 +121,13 @@ class CoinAccountService:
         transaction_record = CoinTransaction.objects.create(
             user=user,
             amount=-amount,  # Negative for spending
-            transaction_type='spent',
+            transaction_type="spent",
             description=description,
-            episode=episode
+            episode=episode,
         )
 
         logger.info(
-            f"Spent {amount} coins for {user.email}. "
-            f"New balance: {account.balance}"
+            f"Spent {amount} coins for {user.email}. " f"New balance: {account.balance}"
         )
         return account.balance, transaction_record
 
@@ -133,12 +139,11 @@ class CoinAccountService:
         if transaction_type:
             queryset = queryset.filter(transaction_type=transaction_type)
 
-        return queryset.order_by('-created_at')[:limit]
+        return queryset.order_by("-created_at")[:limit]
 
     @staticmethod
     @transaction.atomic
-    def refund_purchase(user, amount, original_transaction_id,
-                        description="Refund"):
+    def refund_purchase(user, amount, original_transaction_id, description="Refund"):
         """
         Refund coins to user account
 
@@ -164,8 +169,8 @@ class CoinAccountService:
         transaction_record = CoinTransaction.objects.create(
             user=user,
             amount=amount,
-            transaction_type='refund',
-            description=f"{description} (Original: {original_transaction_id})"
+            transaction_type="refund",
+            description=f"{description} (Original: {original_transaction_id})",
         )
 
         logger.info(

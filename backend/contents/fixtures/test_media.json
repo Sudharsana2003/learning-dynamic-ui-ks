@@ -1,0 +1,83 @@
+[
+  {
+    "model": "language.language",
+    "pk": 1,
+    "fields": {
+      "code": "hi",
+      "name": "Hindi"
+    }
+  },
+  {
+    "model": "language.language",
+    "pk": 2,
+    "fields": {
+      "code": "en",
+      "name": "English"
+    }
+  },
+  {
+    "model": "contents.genre",
+    "pk": 1,
+    "fields": {
+      "name": "Action"
+    }
+  },
+  {
+    "model": "contents.show",
+    "pk": 1,
+    "fields": {
+      "title": "Test Action Show",
+      "genre": 1,
+      "description": "A test show for development",
+      "is_coming_soon": false,
+      "tags": "action,adventure,test"
+    }
+  },
+  {
+    "model": "contents.episode",
+    "pk": 1,
+    "fields": {
+      "show": 1,
+      "title": "Test Episode 1",
+      "episode_number": 1,
+      "language": 1,
+      "cloudflare_video_id": "test-video-123",
+      "processing_status": "ready",
+      "coin_cost": 50,
+      "is_active": true
+    }
+  },
+  {
+    "model": "contents.episodeaudiotrack",
+    "pk": 1,
+    "fields": {
+      "episode": 1,
+      "language": 1,
+      "track_label": "Hindi Audio",
+      "is_default": true,
+      "is_active": true,
+      "processing_status": "ready"
+    }
+  },
+  {
+    "model": "contents.episodeaudiotrack",
+    "pk": 2,
+    "fields": {
+      "episode": 1,
+      "language": 2,
+      "track_label": "English Audio",
+      "is_default": false,
+      "is_active": true,
+      "processing_status": "ready"
+    }
+  },
+  {
+    "model": "contents.episodemetadata",
+    "pk": 1,
+    "fields": {
+      "episode": 1,
+      "duration_seconds": 1800,
+      "allowed_platforms": ["android", "ios"]
+    }
+  }
+]

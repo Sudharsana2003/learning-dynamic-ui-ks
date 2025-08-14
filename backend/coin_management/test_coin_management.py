@@ -1,12 +1,15 @@
-from django.test import TestCase, TransactionTestCase
+from decimal import Decimal
+
 from django.contrib.auth import get_user_model
 from django.db import transaction as db_transaction
+from django.test import TestCase, TransactionTestCase
 from django.utils import timezone
-from decimal import Decimal
-from .models import UserCoin, CoinTransaction
+
+from contents.models import Episode, Genre, Show
 from payment_integration.models import CoinPackage
-from contents.models import Episode, Show, Genre
 from user_progress.models import UserEpisodeUnlock
+
+from .models import CoinTransaction, UserCoin
 
 User = get_user_model()
 
@@ -16,19 +19,15 @@ class UserCoinModelTest(TestCase):
 
     def setUp(self):
         self.user = User.objects.create_user(
-            username='testuser',
-            email='test@example.com',
-            phone_number='+919876543210'
+            username="testuser", email="test@example.com", phone_number="+919876543210"
         )
-        self.coin_account, created = UserCoin.objects.get_or_create(
-            user=self.user
-        )
+        self.coin_account, created = UserCoin.objects.get_or_create(user=self.user)
         self.package = CoinPackage.objects.create(
             name="Test Package",
             coins=100,
             bonus_coins=20,
             price=Decimal("199.00"),
-            revenuecat_product_id="com.test.coins.package"
+            revenuecat_product_id="com.test.coins.package",
         )
 
     def test_add_coins(self):
@@ -42,9 +41,7 @@ class UserCoinModelTest(TestCase):
         initial_balance = self.coin_account.balance
 
         self.coin_account.add_coins(
-            amount=50,
-            transaction_type='bonus',
-            description='Test bonus'
+            amount=50, transaction_type="bonus", description="Test bonus"
         )
 
         self.coin_account.refresh_from_db()
@@ -55,15 +52,15 @@ class UserCoinModelTest(TestCase):
         transaction = CoinTransaction.objects.filter(user=self.user).first()
         self.assertIsNotNone(transaction)
         self.assertEqual(transaction.amount, 50)
-        self.assertEqual(transaction.transaction_type, 'bonus')
+        self.assertEqual(transaction.transaction_type, "bonus")
 
     def test_spend_coins_success(self):
         """Test spending coins successfully"""
         # Add coins first
-        self.coin_account.add_coins(100, 'bonus', 'Initial coins')
+        self.coin_account.add_coins(100, "bonus", "Initial coins")
 
         initial_balance = self.coin_account.balance
-        self.coin_account.spend_coins(30, 'Test spending')
+        self.coin_account.spend_coins(30, "Test spending")
 
         self.coin_account.refresh_from_db()
         self.assertEqual(self.coin_account.balance, initial_balance - 30)
@@ -71,8 +68,7 @@ class UserCoinModelTest(TestCase):
 
         # Check transaction was created
         spend_transaction = CoinTransaction.objects.filter(
-            user=self.user,
-            transaction_type='spent'
+            user=self.user, transaction_type="spent"
         ).first()
         self.assertIsNotNone(spend_transaction)
         self.assertEqual(spend_transaction.amount, -30)
@@ -80,9 +76,9 @@ class UserCoinModelTest(TestCase):
     def test_spend_coins_insufficient_balance(self):
         """Test spending more coins than available"""
         with self.assertRaises(ValueError) as context:
-            self.coin_account.spend_coins(100, 'Overspending')
+            self.coin_account.spend_coins(100, "Overspending")
 
-        self.assertIn('Insufficient coin balance', str(context.exception))
+        self.assertIn("Insufficient coin balance", str(context.exception))
 
     def test_purchase_coins_from_package(self):
         """Test purchasing coins from a package"""
@@ -94,9 +90,9 @@ class UserCoinModelTest(TestCase):
 
         self.coin_account.add_coins(
             amount=self.package.total_coins,
-            transaction_type='purchased',
-            description=f'Purchased {self.package.name}',
-            package=self.package
+            transaction_type="purchased",
+            description=f"Purchased {self.package.name}",
+            package=self.package,
         )
 
         self.coin_account.refresh_from_db()
@@ -112,9 +108,7 @@ class CoinTransactionModelTest(TestCase):
 
     def setUp(self):
         self.user = User.objects.create_user(
-            username='testuser',
-            email='test@example.com',
-            phone_number='+919876543210'
+            username="testuser", email="test@example.com", phone_number="+919876543210"
         )
 
     def test_transaction_ordering(self):
@@ -127,8 +121,8 @@ class CoinTransactionModelTest(TestCase):
             CoinTransaction.objects.create(
                 user=self.user,
                 amount=10 + i,
-                transaction_type='bonus',
-                description=f'Transaction {i}'
+                transaction_type="bonus",
+                description=f"Transaction {i}",
             )
 
         transactions = CoinTransaction.objects.filter(user=self.user)
@@ -142,25 +136,15 @@ class EpisodeUnlockWithCoinsTest(TransactionTestCase):
 
     def setUp(self):
         self.user = User.objects.create_user(
-            username='testuser',
-            email='test@example.com',
-            phone_number='+919876543210'
+            username="testuser", email="test@example.com", phone_number="+919876543210"
         )
-        self.coin_account, created = UserCoin.objects.get_or_create(
-            user=self.user
-        )
+        self.coin_account, created = UserCoin.objects.get_or_create(user=self.user)
 
         # Create test content
-        self.genre = Genre.objects.create(name='Test Genre')
-        self.show = Show.objects.create(
-            title='Test Show',
-            genre=self.genre
-        )
+        self.genre = Genre.objects.create(name="Test Genre")
+        self.show = Show.objects.create(title="Test Show", genre=self.genre)
         self.episode = Episode.objects.create(
-            show=self.show,
-            title='Test Episode',
-            episode_number=1,
-            coin_cost=10
+            show=self.show, title="Test Episode", episode_number=1, coin_cost=10
         )
 
         # Reset and set initial coins
@@ -168,7 +152,7 @@ class EpisodeUnlockWithCoinsTest(TransactionTestCase):
         self.coin_account.lifetime_earned = 0
         self.coin_account.lifetime_spent = 0
         self.coin_account.save()
-        self.coin_account.add_coins(50, 'bonus', 'Initial coins')
+        self.coin_account.add_coins(50, "bonus", "Initial coins")
 
     def test_unlock_episode_with_coins(self):
         """Test unlocking an episode with coins"""
@@ -176,15 +160,12 @@ class EpisodeUnlockWithCoinsTest(TransactionTestCase):
             # Spend coins for episode
             self.coin_account.spend_coins(
                 amount=self.episode.coin_cost,
-                description=f'Unlocked episode: {self.episode.title}',
-                episode=self.episode
+                description=f"Unlocked episode: {self.episode.title}",
+                episode=self.episode,
             )
 
             # Create unlock record
-            UserEpisodeUnlock.objects.create(
-                user=self.user,
-                episode=self.episode
-            )
+            UserEpisodeUnlock.objects.create(user=self.user, episode=self.episode)
 
         # Verify coin deduction
         self.coin_account.refresh_from_db()
@@ -192,16 +173,13 @@ class EpisodeUnlockWithCoinsTest(TransactionTestCase):
 
         # Verify episode is unlocked
         unlock = UserEpisodeUnlock.objects.filter(
-            user=self.user,
-            episode=self.episode
+            user=self.user, episode=self.episode
         ).first()
         self.assertIsNotNone(unlock)
 
         # Verify transaction was created
         transaction = CoinTransaction.objects.filter(
-            user=self.user,
-            episode=self.episode,
-            transaction_type='spent'
+            user=self.user, episode=self.episode, transaction_type="spent"
         ).first()
         self.assertIsNotNone(transaction)
         self.assertEqual(transaction.amount, -10)
@@ -212,9 +190,9 @@ class CoinManagementIntegrationTest(TestCase):
 
     def setUp(self):
         self.user = User.objects.create_user(
-            username='integrationuser',  # Different username for test isolation
-            email='integration@example.com',
-            phone_number='+919876543211'
+            username="integrationuser",  # Different username for test isolation
+            email="integration@example.com",
+            phone_number="+919876543211",
         )
         # Ensure no coin account exists for this test
         UserCoin.objects.filter(user=self.user).delete()
@@ -224,7 +202,7 @@ class CoinManagementIntegrationTest(TestCase):
             coins=55,
             bonus_coins=10,
             price=Decimal("99.00"),
-            revenuecat_product_id="com.kadhaishorts.coins.starter"
+            revenuecat_product_id="com.kadhaishorts.coins.starter",
         )
 
     def test_complete_purchase_flow(self):
@@ -241,9 +219,9 @@ class CoinManagementIntegrationTest(TestCase):
         # 3. Purchase coins
         coin_account.add_coins(
             amount=self.package.total_coins,
-            transaction_type='purchased',
-            description=f'Purchased {self.package.name}',
-            package=self.package
+            transaction_type="purchased",
+            description=f"Purchased {self.package.name}",
+            package=self.package,
         )
 
         # 4. Verify purchase
@@ -252,7 +230,7 @@ class CoinManagementIntegrationTest(TestCase):
         self.assertEqual(coin_account.lifetime_earned, 65)
 
         # 5. Spend some coins
-        coin_account.spend_coins(25, 'Unlocked premium episode')
+        coin_account.spend_coins(25, "Unlocked premium episode")
 
         # 6. Verify final state
         coin_account.refresh_from_db()
@@ -261,20 +239,20 @@ class CoinManagementIntegrationTest(TestCase):
         self.assertEqual(coin_account.lifetime_earned, 65)
 
         # 7. Verify transaction history
-        transactions = CoinTransaction.objects.filter(
-            user=self.user
-        ).order_by('-created_at')
+        transactions = CoinTransaction.objects.filter(user=self.user).order_by(
+            "-created_at"
+        )
         self.assertEqual(transactions.count(), 2)
 
         # Most recent should be spend transaction
         spend_tx = transactions[0]
         self.assertEqual(spend_tx.amount, -25)
-        self.assertEqual(spend_tx.transaction_type, 'spent')
+        self.assertEqual(spend_tx.transaction_type, "spent")
 
         # Earlier should be purchase transaction
         purchase_tx = transactions[1]
         self.assertEqual(purchase_tx.amount, 65)
-        self.assertEqual(purchase_tx.transaction_type, 'purchased')
+        self.assertEqual(purchase_tx.transaction_type, "purchased")
         self.assertEqual(purchase_tx.package, self.package)
 
 
@@ -283,9 +261,7 @@ class CoinManagementAPITest(TestCase):
 
     def setUp(self):
         self.user = User.objects.create_user(
-            username='testuser',
-            email='test@example.com',
-            phone_number='+919876543210'
+            username="testuser", email="test@example.com", phone_number="+919876543210"
         )
 
     def test_coin_packages_creation(self):
@@ -297,7 +273,7 @@ class CoinManagementAPITest(TestCase):
             bonus_coins=20,
             price=Decimal("199.00"),
             revenuecat_product_id="com.test.coins.package",
-            is_active=True
+            is_active=True,
         )
 
         self.assertEqual(package.name, "Test Package")

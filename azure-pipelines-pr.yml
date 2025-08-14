@@ -1,0 +1,234 @@
+# Azure DevOps Pipeline for PR Validation
+# Django Backend Testing with Coverage
+# Triggers on Pull Requests targeting main/master branch
+
+trigger: none # This pipeline only runs on PRs
+
+pr:
+  branches:
+    include:
+      - main
+      - master
+  paths:
+    include:
+      - backend/*
+    exclude:
+      - README.md
+      - frontend/*
+      - Agent/*
+
+pool:
+  vmImage: 'ubuntu-latest'
+
+variables:
+  pythonVersion: '3.10'
+  workingDirectory: '$(System.DefaultWorkingDirectory)/backend'
+
+stages:
+- stage: Test
+  displayName: 'Backend Testing and Coverage'
+  jobs:
+  - job: TestBackend
+    displayName: 'Run Django Tests with Coverage'
+    
+    steps:
+    - task: UsePythonVersion@0
+      displayName: 'Set Python Version'
+      inputs:
+        versionSpec: '$(pythonVersion)'
+        addToPath: true
+        architecture: 'x64'
+
+    - script: |
+        python -m pip install --upgrade pip
+        pip install -r requirements.txt
+        pip install -r requirements-dev.txt
+      workingDirectory: '$(workingDirectory)'
+      displayName: 'Install Dependencies'
+
+    - script: |
+        echo "Django Version:"
+        python -m django --version
+        echo "Python Version:"
+        python --version
+        echo "Installed Packages:"
+        pip list
+      workingDirectory: '$(workingDirectory)'
+      displayName: 'Environment Information'
+
+    - script: |
+        # Run Django system checks with production settings
+        export DJANGO_ENVIRONMENT=production
+        export DJANGO_SETTINGS_MODULE=core.auto_settings
+        export DJANGO_SECRET_KEY="test-secret-key-for-pipeline-$(Build.BuildId)-minimum-50-chars"
+        export WEBSITE_HOSTNAME="test.azurewebsites.net"
+        export REVENUECAT_API_KEY="test-key"
+        export REVENUECAT_PUBLIC_KEY="test-public-key"
+        export REVENUECAT_WEBHOOK_SECRET="test-webhook-secret"
+        export CLOUDFLARE_ACCOUNT_ID="test-account-id"
+        export CLOUDFLARE_API_TOKEN="test-api-token"
+        python manage.py check --deploy
+      workingDirectory: '$(workingDirectory)'
+      displayName: 'Django System Checks (Production)'
+      continueOnError: false
+
+    - script: |
+        # Run migrations check (dry run) with production settings
+        export DJANGO_ENVIRONMENT=production
+        export DJANGO_SETTINGS_MODULE=core.auto_settings
+        export DJANGO_SECRET_KEY="test-secret-key-for-pipeline-$(Build.BuildId)-minimum-50-chars"
+        export WEBSITE_HOSTNAME="test.azurewebsites.net"
+        export REVENUECAT_API_KEY="test-key"
+        export REVENUECAT_PUBLIC_KEY="test-public-key"
+        export REVENUECAT_WEBHOOK_SECRET="test-webhook-secret"
+        export CLOUDFLARE_ACCOUNT_ID="test-account-id"
+        export CLOUDFLARE_API_TOKEN="test-api-token"
+        python manage.py makemigrations --check --dry-run --verbosity 2
+      workingDirectory: '$(workingDirectory)'
+      displayName: 'Check for Missing Migrations (Production)'
+      continueOnError: false
+
+    - script: |
+        # Run tests with pytest and generate coverage + JUnit XML
+        mkdir -p test-results
+        export DJANGO_SETTINGS_MODULE=core.auto_settings
+        pytest -v \
+          --tb=short \
+          --junitxml=test-results/junit.xml \
+          --cov=. \
+          --cov-report=term-missing \
+          --cov-report=xml:coverage.xml \
+          --cov-report=html:htmlcov \
+          --cov-config=pyproject.toml \
+          --maxfail=10
+      workingDirectory: '$(workingDirectory)'
+      displayName: 'Run Tests (pytest + coverage)'
+
+    - task: PublishTestResults@2
+      displayName: 'Publish Test Results'
+      inputs:
+        testResultsFiles: '**/test-results/junit.xml'
+        testRunTitle: 'Django Backend Tests (pytest)'
+        failTaskOnFailedTests: true
+      condition: succeededOrFailed()
+
+    - task: PublishCodeCoverageResults@2
+      displayName: 'Publish Coverage Results'
+      inputs:
+        summaryFileLocation: '$(System.DefaultWorkingDirectory)/backend/coverage.xml'
+        pathToSources: '$(System.DefaultWorkingDirectory)/backend'
+      condition: succeededOrFailed()
+
+    - script: |
+        # Enforce minimum coverage threshold (65%)
+        export DJANGO_SETTINGS_MODULE=core.auto_settings
+        coverage report --fail-under=65
+      workingDirectory: '$(workingDirectory)'
+      displayName: 'Enforce Coverage Threshold (65%)'
+      continueOnError: false
+
+    - script: |
+        # Security check - production Django security issues
+        export DJANGO_ENVIRONMENT=production
+        export DJANGO_SETTINGS_MODULE=core.auto_settings
+        export DJANGO_SECRET_KEY="test-secret-key-for-pipeline-$(Build.BuildId)-minimum-50-chars"
+        export WEBSITE_HOSTNAME="test.azurewebsites.net"
+        export REVENUECAT_API_KEY="test-key"
+        export REVENUECAT_PUBLIC_KEY="test-public-key"
+        export REVENUECAT_WEBHOOK_SECRET="test-webhook-secret"
+        export CLOUDFLARE_ACCOUNT_ID="test-account-id"
+        export CLOUDFLARE_API_TOKEN="test-api-token"
+        python manage.py check --deploy --fail-level WARNING
+      workingDirectory: '$(workingDirectory)'
+      displayName: 'Security Checks (Production Settings)'
+      continueOnError: false
+
+- stage: CodeQuality
+  displayName: 'Code Quality Checks'
+  dependsOn: Test
+  condition: succeeded()
+
+  jobs:
+  - job: QualityGates
+    displayName: 'Code Quality Gates'
+
+    steps:
+    - task: UsePythonVersion@0
+      displayName: 'Set Python Version'
+      inputs:
+        versionSpec: '$(pythonVersion)'
+        addToPath: true
+
+    - script: |
+        pip install -r backend/requirements-dev.txt
+      workingDirectory: '$(System.DefaultWorkingDirectory)'
+      displayName: 'Install Quality Tools'
+
+    - script: |
+        # Check code formatting with black (root to pick up pyproject/black config if present)
+        black --check --diff backend/
+      workingDirectory: '$(System.DefaultWorkingDirectory)'
+      displayName: 'Check Code Formatting (Black)'
+      continueOnError: true
+
+    - script: |
+        # Check import sorting with isort
+        isort --check-only --diff backend/
+      workingDirectory: '$(System.DefaultWorkingDirectory)'
+      displayName: 'Check Import Sorting (isort)'
+      continueOnError: true
+
+    - script: |
+        # Lint with flake8 using root .flake8
+        flake8 backend/
+      workingDirectory: '$(System.DefaultWorkingDirectory)'
+      displayName: 'Lint Code (Flake8)'
+      continueOnError: true
+
+    - script: |
+        mkdir -p $(Build.ArtifactStagingDirectory)/security
+        # Bandit: JSON to staging
+        bandit -r backend/ -f json -o $(Build.ArtifactStagingDirectory)/security/bandit-report.json || true
+        # Optional non-JSON run for console visibility
+        bandit -r backend/ --severity-level medium || true
+        # Safety: JSON output redirected to file
+        safety check --output json > $(Build.ArtifactStagingDirectory)/security/safety-report.json || true
+        # Optional plain text for console visibility
+        safety check || true
+      displayName: 'Security Scan (Bandit & Safety)'
+      workingDirectory: '$(System.DefaultWorkingDirectory)'
+      continueOnError: true
+
+    - task: PublishBuildArtifacts@1
+      displayName: 'Publish Security Reports'
+      inputs:
+        pathToPublish: '$(Build.ArtifactStagingDirectory)/security'
+        artifactName: 'security-reports'
+      condition: always()
+
+- stage: Summary
+  displayName: 'Pipeline Summary'
+  dependsOn:
+    - Test
+    - CodeQuality
+  condition: always()
+
+  jobs:
+  - job: Summary
+    displayName: 'Build Summary'
+
+    steps:
+    - script: |
+        echo "=== PR Validation Summary ==="
+        echo "✅ Django Backend Tests: $(Agent.JobStatus)"
+        echo "✅ Test Coverage Analysis: Completed"
+        echo "✅ Code Quality Checks: Completed"
+        echo "✅ Security Scans: Completed"
+        echo ""
+        echo "Pipeline Status: $(Agent.JobStatus)"
+        echo "Build ID: $(Build.BuildId)"
+        echo "Source Branch: $(Build.SourceBranch)"
+        echo "Commit: $(Build.SourceVersion)"
+        echo ""
+        echo "Ready for code review! 🚀"
+      displayName: 'Pipeline Summary'

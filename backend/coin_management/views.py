@@ -1,19 +1,25 @@
-from rest_framework import viewsets, status
+from rest_framework import status, viewsets
 from rest_framework.decorators import action
+from rest_framework.permissions import IsAdminUser, IsAuthenticated
 from rest_framework.response import Response
-from rest_framework.permissions import IsAuthenticated, IsAdminUser
-from django.shortcuts import get_object_or_404
+
 from django.db import transaction
+from django.shortcuts import get_object_or_404
+
 from contents.models import Episode
-from .models import UserCoin, CoinTransaction
+
+from .models import CoinTransaction, UserCoin
 from .serializers import (
-    UserCoinSerializer, CoinTransactionSerializer,
-    CoinSpendSerializer, CoinBalanceUpdateSerializer
+    CoinBalanceUpdateSerializer,
+    CoinSpendSerializer,
+    CoinTransactionSerializer,
+    UserCoinSerializer,
 )
 
 
 class UserCoinViewSet(viewsets.ModelViewSet):
     """ViewSet for user coin management"""
+
     serializer_class = UserCoinSerializer
     permission_classes = [IsAuthenticated]
 
@@ -22,42 +28,44 @@ class UserCoinViewSet(viewsets.ModelViewSet):
 
     def get_object(self):
         """Get or create user coin account"""
-        coin_account, created = UserCoin.objects.get_or_create(
-            user=self.request.user
-        )
+        coin_account, created = UserCoin.objects.get_or_create(user=self.request.user)
         return coin_account
 
-    @action(detail=False, methods=['get'])
+    @action(detail=False, methods=["get"])
     def balance(self, request):
         """Get user's current coin balance"""
         coin_account = self.get_object()
-        return Response({
-            'balance': coin_account.balance,
-            'lifetime_earned': coin_account.lifetime_earned,
-            'lifetime_spent': coin_account.lifetime_spent
-        })
+        return Response(
+            {
+                "balance": coin_account.balance,
+                "lifetime_earned": coin_account.lifetime_earned,
+                "lifetime_spent": coin_account.lifetime_spent,
+            }
+        )
 
-    @action(detail=False, methods=['get'])
+    @action(detail=False, methods=["get"])
     def transactions(self, request):
         """Get user's coin transaction history"""
-        transactions = CoinTransaction.objects.filter(
-            user=request.user
-        ).order_by('-created_at')[:50]  # Last 50 transactions
+        transactions = CoinTransaction.objects.filter(user=request.user).order_by(
+            "-created_at"
+        )[
+            :50
+        ]  # Last 50 transactions
         serializer = CoinTransactionSerializer(transactions, many=True)
         return Response(serializer.data)
 
-    @action(detail=False, methods=['post'], permission_classes=[IsAdminUser])
+    @action(detail=False, methods=["post"], permission_classes=[IsAdminUser])
     def spend(self, request):
         """Admin endpoint to spend coins to unlock an episode"""
         serializer = CoinSpendSerializer(data=request.data)
         if serializer.is_valid():
-            episode_id = serializer.validated_data['episode_id']
-            user_id = request.data.get('user_id')
+            episode_id = serializer.validated_data["episode_id"]
+            user_id = request.data.get("user_id")
 
             if not user_id:
                 return Response(
-                    {'error': 'user_id is required for admin coin spending'},
-                    status=status.HTTP_400_BAD_REQUEST
+                    {"error": "user_id is required for admin coin spending"},
+                    status=status.HTTP_400_BAD_REQUEST,
                 )
 
             try:
@@ -71,56 +79,53 @@ class UserCoinViewSet(viewsets.ModelViewSet):
                 unlock = EpisodeUnlockService.unlock_episode(
                     user=user,
                     episode=episode,
-                    unlock_method='admin',
-                    admin_user=request.user
+                    unlock_method="admin",
+                    admin_user=request.user,
                 )
 
-                return Response({
-                    'message': 'Episode unlocked successfully',
-                    'episode_title': episode.title,
-                    'user': user.username,
-                    'coins_spent': unlock.coins_spent,
-                    'unlock_method': unlock.unlock_method,
-                    'unlocked_at': unlock.unlocked_at
-                })
+                return Response(
+                    {
+                        "message": "Episode unlocked successfully",
+                        "episode_title": episode.title,
+                        "user": user.username,
+                        "coins_spent": unlock.coins_spent,
+                        "unlock_method": unlock.unlock_method,
+                        "unlocked_at": unlock.unlocked_at,
+                    }
+                )
 
             except ValueError as e:
-                return Response(
-                    {'error': str(e)},
-                    status=status.HTTP_400_BAD_REQUEST
-                )
+                return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
             except Exception as e:
                 return Response(
-                    {'error': f'Failed to unlock episode: {str(e)}'},
-                    status=status.HTTP_500_INTERNAL_SERVER_ERROR
+                    {"error": f"Failed to unlock episode: {str(e)}"},
+                    status=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 )
 
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
-    @action(detail=False, methods=['post'], permission_classes=[IsAdminUser])
+    @action(detail=False, methods=["post"], permission_classes=[IsAdminUser])
     def add_coins(self, request):
         """Admin endpoint to add coins to a user's account"""
-        user_id = request.data.get('user_id')
-        amount = request.data.get('amount')
-        description = request.data.get('description', 'Admin coin grant')
-        transaction_type = request.data.get(
-            'transaction_type', 'admin_adjustment'
-        )
+        user_id = request.data.get("user_id")
+        amount = request.data.get("amount")
+        description = request.data.get("description", "Admin coin grant")
+        transaction_type = request.data.get("transaction_type", "admin_adjustment")
 
         if not user_id:
             return Response(
-                {'error': 'user_id is required'},
-                status=status.HTTP_400_BAD_REQUEST
+                {"error": "user_id is required"}, status=status.HTTP_400_BAD_REQUEST
             )
 
         if not amount or amount <= 0:
             return Response(
-                {'error': 'amount must be a positive number'},
-                status=status.HTTP_400_BAD_REQUEST
+                {"error": "amount must be a positive number"},
+                status=status.HTTP_400_BAD_REQUEST,
             )
 
         try:
             from user_management.models import CustomUser
+
             user = get_object_or_404(CustomUser, id=user_id)
             coin_account, created = UserCoin.objects.get_or_create(user=user)
 
@@ -128,70 +133,68 @@ class UserCoinViewSet(viewsets.ModelViewSet):
                 coin_account.add_coins(
                     amount=amount,
                     transaction_type=transaction_type,
-                    description=description
+                    description=description,
                 )
 
-            return Response({
-                'message': 'Coins added successfully',
-                'amount_added': amount,
-                'new_balance': coin_account.balance,
-                'user': user.username
-            })
+            return Response(
+                {
+                    "message": "Coins added successfully",
+                    "amount_added": amount,
+                    "new_balance": coin_account.balance,
+                    "user": user.username,
+                }
+            )
 
         except Exception:
             return Response(
-                {'error': 'Failed to add coins'},
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+                {"error": "Failed to add coins"},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
 
-    @action(detail=False, methods=['post'], permission_classes=[IsAdminUser])
+    @action(detail=False, methods=["post"], permission_classes=[IsAdminUser])
     def admin_update(self, request):
         """Admin endpoint to adjust user coin balance"""
-        user_id = request.data.get('user_id')
+        user_id = request.data.get("user_id")
         if not user_id:
             return Response(
-                {'error': 'user_id is required'},
-                status=status.HTTP_400_BAD_REQUEST
+                {"error": "user_id is required"}, status=status.HTTP_400_BAD_REQUEST
             )
 
         try:
             from user_management.models import CustomUser
+
             user = get_object_or_404(CustomUser, id=user_id)
             coin_account, created = UserCoin.objects.get_or_create(user=user)
 
             serializer = CoinBalanceUpdateSerializer(data=request.data)
             if serializer.is_valid():
-                amount = serializer.validated_data['amount']
-                description = serializer.validated_data['description']
-                transaction_type = serializer.validated_data[
-                    'transaction_type'
-                ]
+                amount = serializer.validated_data["amount"]
+                description = serializer.validated_data["description"]
+                transaction_type = serializer.validated_data["transaction_type"]
 
                 with transaction.atomic():
                     if amount > 0:
                         coin_account.add_coins(
                             amount=amount,
                             transaction_type=transaction_type,
-                            description=description
+                            description=description,
                         )
                     else:
                         coin_account.spend_coins(
-                            amount=abs(amount),
-                            description=description
+                            amount=abs(amount), description=description
                         )
 
-                return Response({
-                    'message': 'Balance updated successfully',
-                    'new_balance': coin_account.balance,
-                    'user': user.username
-                })
+                return Response(
+                    {
+                        "message": "Balance updated successfully",
+                        "new_balance": coin_account.balance,
+                        "user": user.username,
+                    }
+                )
 
-            return Response(
-                serializer.errors, status=status.HTTP_400_BAD_REQUEST
-            )
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
         except Exception as e:
             return Response(
-                {'error': str(e)},
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+                {"error": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )

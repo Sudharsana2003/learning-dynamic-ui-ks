@@ -3,10 +3,11 @@ from django.db import models
 
 class UserCoin(models.Model):
     """User's coin balance and statistics"""
+
     user = models.OneToOneField(
-        'user_management.CustomUser',
+        "user_management.CustomUser",
         on_delete=models.CASCADE,
-        related_name='coin_account'
+        related_name="coin_account",
     )
     balance = models.PositiveIntegerField(default=0)
     lifetime_earned = models.PositiveIntegerField(default=0)
@@ -30,15 +31,16 @@ class UserCoin(models.Model):
         CoinTransaction.objects.create(
             user=self.user,
             amount=-amount,
-            transaction_type='spent',
+            transaction_type="spent",
             description=description,
-            episode=episode
+            episode=episode,
         )
 
         return self.balance
 
-    def add_coins(self, amount, transaction_type='earned', description="",
-                  package=None):
+    def add_coins(
+        self, amount, transaction_type="earned", description="", package=None
+    ):
         """Add coins and create transaction record"""
         self.balance += amount
         self.lifetime_earned += amount
@@ -50,7 +52,7 @@ class UserCoin(models.Model):
             amount=amount,
             transaction_type=transaction_type,
             description=description,
-            package=package
+            package=package,
         )
 
         return self.balance
@@ -58,38 +60,39 @@ class UserCoin(models.Model):
 
 class CoinTransaction(models.Model):
     """Record of all coin transactions"""
+
     TRANSACTION_TYPES = [
-        ('earned', 'Earned'),
-        ('spent', 'Spent'),
-        ('purchased', 'Purchased'),
-        ('bonus', 'Bonus'),
-        ('refund', 'Refund'),
-        ('admin_adjustment', 'Admin Adjustment'),
+        ("earned", "Earned"),
+        ("spent", "Spent"),
+        ("purchased", "Purchased"),
+        ("bonus", "Bonus"),
+        ("refund", "Refund"),
+        ("admin_adjustment", "Admin Adjustment"),
     ]
 
     user = models.ForeignKey(
-        'user_management.CustomUser',
+        "user_management.CustomUser",
         on_delete=models.CASCADE,
-        related_name='coin_transactions'
+        related_name="coin_transactions",
     )
     amount = models.IntegerField()  # Positive for earn, negative for spend
-    transaction_type = models.CharField(
-        max_length=20, choices=TRANSACTION_TYPES
-    )
+    transaction_type = models.CharField(max_length=20, choices=TRANSACTION_TYPES)
     description = models.CharField(max_length=255)
 
     # Optional references
     episode = models.ForeignKey(
-        'contents.Episode',
+        "contents.Episode",
         on_delete=models.SET_NULL,
-        null=True, blank=True,
-        related_name='coin_transactions'
+        null=True,
+        blank=True,
+        related_name="coin_transactions",
     )
     package = models.ForeignKey(
-        'payment_integration.CoinPackage',
+        "payment_integration.CoinPackage",
         on_delete=models.SET_NULL,
-        null=True, blank=True,
-        related_name='transactions'
+        null=True,
+        blank=True,
+        related_name="transactions",
     )
 
     # RevenueCat integration
@@ -100,14 +103,16 @@ class CoinTransaction(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        ordering = ['-created_at']
+        ordering = ["-created_at"]
         indexes = [
-            models.Index(fields=['user', '-created_at']),
-            models.Index(fields=['transaction_type', '-created_at']),
-            models.Index(fields=['revenuecat_transaction_id']),
+            models.Index(fields=["user", "-created_at"]),
+            models.Index(fields=["transaction_type", "-created_at"]),
+            models.Index(fields=["revenuecat_transaction_id"]),
         ]
 
     def __str__(self):
         sign = "+" if self.amount > 0 else ""
-        return (f"{self.user.username}: {sign}{self.amount} coins "
-                f"({self.transaction_type})")
+        return (
+            f"{self.user.username}: {sign}{self.amount} coins "
+            f"({self.transaction_type})"
+        )

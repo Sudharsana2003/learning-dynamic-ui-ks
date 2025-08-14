@@ -1,7 +1,8 @@
 # wrappers/internal_otp.py
-import uuid
 import random
+import uuid
 from datetime import datetime, timedelta
+
 from django.conf import settings
 from django.core.cache import cache
 
