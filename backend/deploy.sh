@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/bin/sh
 
 # ----------------------
 # Step 1: Setup Venv
@@ -28,7 +28,7 @@ python manage.py migrate
 # Detect number of CPU cores
 CPU_CORES=$(nproc)
 # Apply Gunicorn rule: (2 x cores) + 1
-WORKERS=$((2 * CPU_CORES + 1))
+WORKERS=$(expr 2 \* "$CPU_CORES" + 1)
 
 echo "Detected $CPU_CORES CPU cores. Starting Gunicorn with $WORKERS workers."
 
@@ -36,7 +36,7 @@ echo "Detected $CPU_CORES CPU cores. Starting Gunicorn with $WORKERS workers."
 # Step 5: Run Gunicorn
 # ----------------------
 gunicorn core.wsgi:application \
-    --bind=0.0.0.0 \
+    --bind=0.0.0.0:8000 \
     --workers=$WORKERS \
     --timeout=600 \
     --access-logfile=-
