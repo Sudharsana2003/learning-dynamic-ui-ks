@@ -4,7 +4,7 @@
 # Step 1: Setup Venv
 # ----------------------
 ([ -d "antenv" ] || python3 -m venv antenv)
-source antenv/bin/activate
+. antenv/bin/activate
 
 # ----------------------
 # Step 2: Install Deps
