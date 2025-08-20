@@ -1,7 +1,7 @@
 export interface Show {
   id: number;
   title: string;
-  thumbnail_url: string;
+  thumbnail: string;
   description: string;
   is_coming_soon: boolean;
   created_at: string;

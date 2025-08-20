@@ -6,15 +6,19 @@ import {
   StyleSheet,
   ListRenderItemInfo,
 } from "react-native";
-import ShowCard from "./ShowCard";
+import ShowCard, { cardMetrics } from "./ShowCard";
 import { Show } from "../../types/types";
+import ComingSoonLock from "@assets/homeScreen/ComingSoonLock.svg";
+import { typography } from "theme/typography";
+
+type Variant = "default" | "comingSoon" | "wide";
 
 type Props = {
   title: string;
   data: Show[];
   onPressCard: (show: Show) => void;
-  variant?: "default" | "comingSoon";
-}
+  variant?: Variant;
+};
 
 const Row = React.memo(function Row({
   title,
@@ -22,6 +26,8 @@ const Row = React.memo(function Row({
   onPressCard,
   variant = "default",
 }: Props) {
+  const metrics = cardMetrics(variant);
+
   const renderCard = useCallback(
     ({ item }: ListRenderItemInfo<Show>) => (
       <ShowCard
@@ -35,14 +41,17 @@ const Row = React.memo(function Row({
 
   return (
     <View style={styles.section}>
-      <View style={styles.sectionHeader}>
-        <Text style={styles.sectionTitle}>{title}</Text>
-        {/* {variant === 'comingSoon' && (
+      <View style={styles.header}>
+        {variant === "comingSoon" ? (
           <View style={styles.lockRow}>
-            <Ionicons name="lock-closed" size={12} color="#9AA0A6" />
-            <Text style={styles.lockText}>Coming Soon</Text>
+            <ComingSoonLock width={14} height={14} />
+            <Text style={[typography.heading2, styles.headerTitle]}>
+              {title}
+            </Text>
           </View>
-        )} */}
+        ) : (
+          <Text style={[typography.heading2, styles.headerTitle]}>{title}</Text>
+        )}
       </View>
 
       <FlatList
@@ -53,8 +62,8 @@ const Row = React.memo(function Row({
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.hList}
         getItemLayout={(_, index) => ({
-          length: CARD.W + CARD.GAP,
-          offset: (CARD.W + CARD.GAP) * index,
+          length: metrics.W + metrics.GAP,
+          offset: (metrics.W + metrics.GAP) * index,
           index,
         })}
       />
@@ -62,18 +71,17 @@ const Row = React.memo(function Row({
   );
 });
 
-const CARD = { W: 150, H: 210, R: 12, GAP: 12 };
-
 const styles = StyleSheet.create({
   section: { marginTop: 8 },
-  sectionHeader: {
+  header: {
     paddingHorizontal: 16,
     paddingVertical: 8,
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
+    justifyContent: "space-between",
   },
-  sectionTitle: { color: "#fff", fontSize: 18, fontWeight: "800" },
+  headerTitle: { color: "#fff", fontSize: 20},
+  lockRow: { flexDirection: "row", alignItems: "center", gap: 5, marginBottom:15},
   hList: { paddingHorizontal: 12 },
 });
 

@@ -7,7 +7,9 @@ import MyListFilled from '../assets/Navbar/MyListFilled.svg';
 import MyListOutlined from '../assets/Navbar/MyListOutlined.svg';
 import ProfileFilled from '../assets/Navbar/ProfileFilled.svg';
 import ProfileOutlined from '../assets/Navbar/ProfileOutlined.svg';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import MyListScreen from '@screens/MyListScreen';
+import { typography } from 'theme/typography';
 
 const Tab = createBottomTabNavigator();
 
@@ -20,7 +22,7 @@ export default function BottomTabNavigator() {
         headerShown: false,
         tabBarActiveTintColor: "#CF2E4E",
         tabBarInactiveTintColor: "gray",
-        tabBarLabelStyle: { fontSize: 12, fontWeight: '600', marginBottom: 2 },
+        tabBarLabelStyle: [typography.smallText, styles.tabLabel],
         tabBarStyle: {
           height: 60,
           paddingBottom: 6,
@@ -47,8 +49,17 @@ export default function BottomTabNavigator() {
       })}
     >
       <Tab.Screen name="Home" component={HomeScreen} />
-      <Tab.Screen name="My List" component={HomeScreen} />
+      <Tab.Screen name="My List" component={MyListScreen} />
       <Tab.Screen name="Profile" component={HomeScreen} />
     </Tab.Navigator>
   );
 }
+
+
+const styles = StyleSheet.create({
+  // override only spacing/size, leave font to typography
+  tabLabel: {
+    fontSize: 12,
+    marginBottom: 2,
+  },
+});

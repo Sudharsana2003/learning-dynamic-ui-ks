@@ -1,104 +1,85 @@
 import React from "react";
-import {
-  View,
-  Text,
-  StyleSheet,
-  Image,
-  Pressable,
-} from "react-native";
-
+import { View, Text, StyleSheet, Image, Pressable } from "react-native";
 import { Show } from "../../types/types";
+import { typography } from "theme/typography";
+import ReserveIcon from "@assets/homeScreen/ReserveButton.svg";
+
+type Variant = "default" | "comingSoon" | "wide";
 
 type Props = {
   show: Show;
   onPress: () => void;
-  variant: "default" | "comingSoon";
-}
+  variant?: Variant;
+};
 
-const CARD = { W: 150, H: 210, R: 12, GAP: 12 };
+const SIZES = {
+  default: { W: 133, H: 272, IMAGE_H: 191, GAP: 10 },
+  comingSoon: { W: 133, H: 272, IMAGE_H: 191, GAP: 10 },
+  wide: { W: 208, H: 253, IMAGE_H: 130, GAP: 10 },
+} as const;
+
+export const cardMetrics = (variant: Variant = "default") => SIZES[variant];
 
 const ShowCard = React.memo(function ShowCard({
   show,
   onPress,
-  variant,
+  variant = "default",
 }: Props) {
-  const poster =
-    (show as any).poster || (show as any).thumbnail || (show as any).image;
+  const { W, H, IMAGE_H } = cardMetrics(variant);
 
   return (
-    <Pressable style={styles.card} onPress={onPress}>
-      <View style={styles.cardImageWrap}>
-        {/* {poster ? ( */}
+    <Pressable style={[styles.card, { width: W, height: H }]} onPress={onPress}>
+      <View style={[styles.imageWrap, { height: IMAGE_H }]}>
         <Image
-          source={{ uri: poster }}
-          style={styles.cardImage}
+          source={{ uri: show.thumbnail }}
+          style={styles.image}
           resizeMode="cover"
         />
-        {/* ) : (
-          <View style={[styles.cardImage, styles.cardPlaceholder]}>
-            <Ionicons name="image" size={22} color="#888" />
-          </View>
-        )} */}
 
-        {/* Top-left badges */}
-        <View style={styles.badgeRow}>
-          {(show as any).is_new ? <Badge text="New" /> : null}
-          {variant === "comingSoon" ? <Badge text="Reserve" subtle /> : null}
-        </View>
+        {variant === "comingSoon" && (
+          <View style={styles.reservePill}>
+            <ReserveIcon width={14} height={14} />
+            <Text style={styles.reserveText}>Reserve</Text>
+          </View>
+        )}
       </View>
 
-      <Text style={styles.cardTitle} numberOfLines={2}>
+      <Text style={[typography.heading2, styles.title]} numberOfLines={2}>
         {show.title}
       </Text>
-      <Text style={styles.cardMeta} numberOfLines={1}>
-        {(show as any).genre || ((show as any).genres || [])[0] || ""}
+      <Text style={[typography.smallText, styles.genre]} numberOfLines={1}>
+        {"Comedy"}
       </Text>
     </Pressable>
   );
 });
 
-const Badge = ({
-  text,
-  subtle = false,
-}: {
-  text: string;
-  subtle?: boolean;
-}) => (
-  <View style={[styles.badge, subtle && styles.badgeSubtle]}>
-    <Text style={[styles.badgeText, subtle && styles.badgeTextSubtle]}>
-      {text}
-    </Text>
-  </View>
-);
-
 const styles = StyleSheet.create({
-  card: { width: 135, marginRight: 12, height: 191 },
-  cardImageWrap: { borderRadius: 12, overflow: "hidden" },
-  cardImage: { width: "100%", height: "100%" },
-  cardPlaceholder: {
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "#202124",
-  },
-  badgeRow: {
-    position: "absolute",
-    top: 8,
-    left: 8,
-    flexDirection: "row",
-    gap: 6,
-  },
-  badge: {
-    backgroundColor: "#ff453a",
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 10,
-  },
-  badgeText: { color: "#fff", fontSize: 11, fontWeight: "700" },
-  badgeSubtle: { backgroundColor: "#e0e0e0" },
-  badgeTextSubtle: { color: "#000" },
+  card: { marginRight: 12 },
+  imageWrap: { borderRadius: 12, overflow: "hidden" },
+  image: { width: "100%", height: "100%" },
+  title: { color: "#fff", marginTop: 6, fontSize: 20},
+  genre: { color: "#fff", marginTop: 3, fontSize: 16},
 
-  cardTitle: { color: "#fff", marginTop: 8, fontSize: 14, fontWeight: "700" },
-  cardMeta: { color: "#9AA0A6", fontSize: 12 },
+  // subtle grey pill like the mock
+  reservePill: {
+    position: "absolute",
+    bottom: 8,
+    left: "50%", // push to center
+    transform: [{ translateX: -50 }], // offset by half its width
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 12,
+    backgroundColor: "rgba(255,255,255,0.25)",
+    marginLeft: 15,
+  },
+  reserveText: {
+    color: "#fff",
+    fontSize: 12,
+    marginLeft: 6,
+  },
 });
 
 export default ShowCard;

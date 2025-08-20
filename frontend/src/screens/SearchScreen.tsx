@@ -12,14 +12,13 @@ import apiClient from "../api/apiClient";
 import BackButton from "../assets/homeScreen/BackButton.svg";
 import SearchIcon from "../assets/topBar/Search.svg";
 import { useNavigation } from "@react-navigation/native";
+import { typography } from "theme/typography";
 
-// Response object:
-// { id: number, title: string, thumbnail: string | null }
 export type Show = {
   id: number;
   title: string;
   thumbnail?: string | null;
-  views?: number; // temporary until backend adds it
+  views?: number;
 };
 
 const SearchScreen = () => {
@@ -33,7 +32,6 @@ const SearchScreen = () => {
     const fetchTrending = async () => {
       try {
         const response = await apiClient.get("contents/search/");
-        // normalize + add dummy views
         const list: Show[] = (response?.data?.trending_searches ?? []).map(
           (s: Show) => ({ ...s, views: 10 })
         );
@@ -53,7 +51,7 @@ const SearchScreen = () => {
         const response = await apiClient.get(`contents/search/?q=${text}`);
         const list: Show[] = (response?.data ?? []).map((s: Show) => ({
           ...s,
-          views: 10, // dummy for now
+          views: 10,
         }));
         setResults(list);
       } catch (error) {
@@ -70,7 +68,7 @@ const SearchScreen = () => {
       <View style={styles.card}>
         {/* Rank badge */}
         <View style={styles.rankWrap}>
-          <Text style={styles.rankText}>{rank}</Text>
+          <Text style={[typography.bodyText, styles.rankText]}>{rank}</Text>
         </View>
 
         {/* Poster */}
@@ -78,28 +76,30 @@ const SearchScreen = () => {
           <Image source={{ uri: item.thumbnail }} style={styles.poster} />
         ) : (
           <View style={[styles.poster, styles.posterPlaceholder]}>
-            <Text style={styles.posterPlaceholderText}>
+            <Text style={[typography.bodyText, styles.posterPlaceholderText]}>
               {item.title?.charAt(0)?.toUpperCase() ?? "•"}
             </Text>
           </View>
         )}
 
-        {/* Title + (optional) subtitle */}
+        {/* Title + subtitle */}
         <View style={styles.meta}>
-          <Text style={styles.title} numberOfLines={1}>
+          <Text style={[typography.bodyText, styles.title]} numberOfLines={1}>
             {item.title}
           </Text>
-          <Text style={styles.subtitle} numberOfLines={1}>
-            {/* Placeholder genre/subtitle to match visual hierarchy */}
-            {/* Replace with real field when available */}
-            {/* e.g., item.genre */}
+          <Text
+            style={[typography.smallText, styles.subtitle]}
+            numberOfLines={1}
+          >
             Comedy
           </Text>
         </View>
 
-        {/* Views pill (right side) */}
+        {/* Views pill */}
         <View style={styles.viewsPill}>
-          <Text style={styles.viewsText}>{`${item.views ?? 10}k views `}</Text>
+          <Text style={[typography.smallText, styles.viewsText]}>
+            {`${item.views ?? 10}k views `}
+          </Text>
         </View>
       </View>
     );
@@ -107,14 +107,17 @@ const SearchScreen = () => {
 
   const Header = (
     <View style={styles.header}>
-      <TouchableOpacity onPress={() => navigation.navigate("Home")} style={{paddingHorizontal:5}}>
+      <TouchableOpacity
+        onPress={() => navigation.navigate("Home")}
+        style={{ paddingHorizontal: 5 }}
+      >
         <BackButton width={13} height={24} />
       </TouchableOpacity>
 
       <View style={styles.searchWrap}>
         <SearchIcon width={16} height={16} />
         <TextInput
-          style={styles.searchInput}
+          style={[typography.smallText, styles.searchInput]}
           placeholder="Search shows"
           placeholderTextColor="#888"
           value={query}
@@ -132,7 +135,9 @@ const SearchScreen = () => {
   return (
     <View style={styles.container}>
       {Header}
-      <Text style={styles.listTitle}>{showListTitle}</Text>
+      <Text style={[typography.smallText, styles.listTitle]}>
+        {showListTitle}
+      </Text>
 
       <FlatList
         data={showList}
@@ -152,21 +157,14 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: "#000",
     paddingHorizontal: 12,
-    paddingTop: 50,
+    paddingTop: 10,
   },
 
-  /* Header / search */
   header: {
     flexDirection: "row",
     alignItems: "center",
     marginBottom: 16,
     gap: 8,
-  },
-  backArrow: {
-    color: "#fff",
-    fontSize: 28,
-    paddingHorizontal: 4,
-    paddingVertical: 2,
   },
   searchWrap: {
     flex: 1,
@@ -177,27 +175,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     height: 40,
   },
-  searchIcon: {
-    color: "#888",
-    fontSize: 16,
-    marginRight: 6,
-  },
   searchInput: {
     flex: 1,
-    color: "#fff",
-    fontSize: 14,
     paddingVertical: 0,
   },
 
-  /* Section title */
   listTitle: {
-    color: "#fff",
-    fontSize: 14,
     opacity: 0.8,
     marginBottom: 10,
   },
 
-  /* Card row */
   card: {
     flexDirection: "row",
     alignItems: "center",
@@ -214,14 +201,12 @@ const styles = StyleSheet.create({
     marginRight: 10,
   },
   rankText: {
-    color: "#fff",
     fontSize: 16,
-    fontWeight: "700",
   },
 
   poster: {
-    width: 63,
-    height: 63,
+    width: 49,
+    height: 66,
     borderRadius: 6,
     backgroundColor: "#333",
     marginRight: 10,
@@ -232,7 +217,6 @@ const styles = StyleSheet.create({
   },
   posterPlaceholderText: {
     color: "#777",
-    fontWeight: "700",
     fontSize: 16,
   },
 
@@ -240,13 +224,9 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   title: {
-    color: "#fff",
     fontSize: 15,
-    fontWeight: "600",
   },
   subtitle: {
-    color: "#aaa",
-    fontSize: 12,
     marginTop: 2,
   },
 
@@ -258,8 +238,7 @@ const styles = StyleSheet.create({
     marginLeft: 8,
   },
   viewsText: {
-    color: "#9AA0A6",
-    fontSize: 12,
+    color: "#929596",
   },
 });
 

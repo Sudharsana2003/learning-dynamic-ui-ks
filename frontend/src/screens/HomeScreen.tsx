@@ -16,7 +16,12 @@ import Topbar from "../components/home/Topbar";
 import GenreTabs from "../components/home/GenreTabs";
 import Row from "../components/home/Row";
 
-type Section = { key: string; title: string; data: Show[] };
+type Section = {
+  key: string;
+  title: string;
+  data: Show[];
+  variant?: "default" | "comingSoon" | "wide";
+};
 
 const GENRES = [
   "New",
@@ -88,11 +93,17 @@ const HomeScreen = ({ navigation }: { navigation: any }) => {
         title: "Latest Releases",
         data: applyGenre(home.latest_releases),
       },
-      { key: "soon", title: "Coming Soon", data: applyGenre(home.coming_soon) },
+      {
+        key: "soon",
+        title: "Coming Soon",
+        data: applyGenre(home.coming_soon),
+        variant: "comingSoon",
+      },
       {
         key: "like",
         title: "You Might Like",
-        data: applyGenre(home.you_might_like),
+        data: applyGenre(home.latest_releases),
+        variant: "wide",
       },
     ],
     [home, applyGenre]
@@ -108,8 +119,8 @@ const HomeScreen = ({ navigation }: { navigation: any }) => {
       <Row
         title={item.title}
         data={item.data}
+        variant={item.variant}
         onPressCard={(show) => navigation.navigate("Details", { id: show.id })}
-        variant={item.key === "soon" ? "comingSoon" : "default"}
       />
     ),
     [navigation]
@@ -133,7 +144,7 @@ const HomeScreen = ({ navigation }: { navigation: any }) => {
 /* --------------------------------- Styles ---------------------------------- */
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#000", paddingTop: 40 },
+  container: { flex: 1, backgroundColor: "#000" },
   content: { paddingBottom: 24 },
 });
 

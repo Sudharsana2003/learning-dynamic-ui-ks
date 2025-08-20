@@ -6,6 +6,7 @@ import {
   Pressable,
   ScrollView,
 } from "react-native";
+import { typography } from "theme/typography";
 
 const GENRES = [
   "New",
@@ -41,12 +42,15 @@ const GenreTabs = React.memo(
                 hitSlop={8}
                 style={styles.tabItem}
               >
-                <Text
-                  numberOfLines={1}
-                  style={[styles.tabLabel, isActive && styles.tabLabelActive]}
-                >
-                  {g}
-                </Text>
+                 <Text
+                numberOfLines={1}
+                style={[
+                  typography.smallText,
+                  styles.tabLabel
+                ]}
+              >
+                {g}
+              </Text>
 
                 {/* short underline under active tab */}
                 <View
@@ -82,10 +86,6 @@ const styles = StyleSheet.create({
     color: "#9AA0A6",
     fontSize: 16,
     fontWeight: "500",
-  },
-  tabLabelActive: {
-    color: "#FFFFFF",
-    fontWeight: "700",
   },
   tabUnderline: {
     height: 3,

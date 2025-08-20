@@ -8,6 +8,7 @@ import {
 import CoinsPurchaseIcon from "../../assets/topBar/CoinsPurchaseIcon.svg";
 import SearchIcon from "../../assets/topBar/Search.svg";
 import Logo from "../../assets/topBar/Logo.svg";
+import { typography } from "theme/typography";
 
 type Props = {
   onPressSearch: () => void;
@@ -25,7 +26,7 @@ const Topbar = React.memo(
             hitSlop={8}
           >
             <SearchIcon width={16} height={16} fill="#fff" />
-            <Text style={styles.headerIconText}>Search</Text>
+            <Text style={[styles.headerIconText, typography.smallText]}>Search </Text>
           </TouchableOpacity>
           <TouchableOpacity style={styles.coinBtn}>
             <CoinsPurchaseIcon width={32} height={32} />

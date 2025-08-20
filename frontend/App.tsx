@@ -1,5 +1,5 @@
-import { useState, useEffect } from "react";
-import { View, ActivityIndicator, Text } from "react-native";
+import { useState, useEffect, useMemo, createContext } from "react";
+import { View, ActivityIndicator, Text, StatusBar, Platform } from "react-native";
 import { NavigationContainer } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import * as SecureStore from "expo-secure-store";
@@ -9,6 +9,11 @@ import {
   Roboto_400Regular,
   Roboto_700Bold,
 } from "@expo-google-fonts/roboto";
+import {
+  SafeAreaProvider,
+  SafeAreaView,
+  useSafeAreaInsets,
+} from "react-native-safe-area-context";
 
 // Screens
 import PhoneNumberVerifyScreen from "./src/screens/PhoneNumberVerifyScreen";
@@ -19,12 +24,37 @@ import VideoFeedScreen from "./src/screens/VideoFeedScreen";
 import SelectLanguageScreen from "./src/screens/SelectLanguageScreen";
 import BottomTabNavigator from "./src/navigation/BottomTabNavigator";
 import SearchScreen from "./src/screens/SearchScreen";
-
-// Splash
 import SplashScreen from "./src/components/SplashScreen";
 import HomeScreen from "./src/screens/HomeScreen";
 
 const Stack = createNativeStackNavigator();
+
+type AuthContextType = {
+  signIn: (token: string) => Promise<void>;
+  signOut: () => Promise<void>;
+};
+
+export const AuthContext = createContext<AuthContextType>({
+  signIn: async () => {},
+  signOut: async () => {},
+});
+
+/**
+ * A small wrapper to ensure loading/Splash also respect safe areas.
+ * You can use this pattern anywhere you render full-screen overlays.
+ */
+function SafeAreaFullscreen({ children }: { children: React.ReactNode }) {
+  // In case you want manual insets for special views:
+  // const insets = useSafeAreaInsets();
+  return (
+    <SafeAreaView
+      style={{ flex: 1, backgroundColor: "#000" }}
+      edges={["top", "bottom"]} // protect top & bottom bars
+    >
+      {children}
+    </SafeAreaView>
+  );
+}
 
 export default function App() {
   const [fontsLoaded] = useFonts({
@@ -43,15 +73,27 @@ export default function App() {
     return () => clearTimeout(timeout);
   }, []);
 
+  const auth = useMemo<AuthContextType>(
+    () => ({
+      signIn: async (token: string) => {
+        await SecureStore.setItemAsync("accessToken", token);
+        setIsAuthenticated(true); // switch stacks
+      },
+      signOut: async () => {
+        await SecureStore.deleteItemAsync("accessToken");
+        setIsAuthenticated(false);
+      },
+    }),
+    []
+  );
+
   // Check token once splash is gone
   useEffect(() => {
     if (!showSplash) {
       const checkAuth = async () => {
         try {
           const token = await SecureStore.getItemAsync("accessToken");
-          if (token) {
-            setIsAuthenticated(true);
-          }
+          if (token) setIsAuthenticated(true);
         } catch (error) {
           console.error("Error reading auth token", error);
         }
@@ -61,27 +103,6 @@ export default function App() {
     }
   }, [showSplash]);
 
-  // Show splash
-  if (showSplash) {
-    return <SplashScreen onAnimationFinish={() => setShowSplash(false)} />;
-  }
-
-  // Show loading screen if fonts are still loading or auth in progress
-  if (!fontsLoaded || loading) {
-    return (
-      <View
-        style={{
-          flex: 1,
-          backgroundColor: "#000",
-          justifyContent: "center",
-          alignItems: "center",
-        }}
-      >
-        <ActivityIndicator size="large" color="#fff" />
-      </View>
-    );
-  }
-
   // Set default font
   (Text as any).defaultProps = {
     ...(Text as any).defaultProps,
@@ -89,35 +110,79 @@ export default function App() {
   };
 
   return (
-    <NavigationContainer>
-      <Stack.Navigator screenOptions={{ headerShown: false }}>
-        {isAuthenticated ? (
-          <>
-            <Stack.Screen name="Root" component={BottomTabNavigator} />
-            <Stack.Screen name="Search" component={SearchScreen} />
-            <Stack.Screen name="Home" component={HomeScreen} />
-          </>
+    <SafeAreaProvider>
+      {/* Keep a consistent status bar that doesn't overlap content */}
+      <StatusBar
+        barStyle="light-content"
+        backgroundColor="#000"       // Android status bar color
+        translucent={false}          // ensure content doesn't go under it
+        animated
+      />
+
+      <AuthContext.Provider value={auth}>
+        {/* Show splash (protected by safe area) */}
+        {showSplash ? (
+          <SafeAreaFullscreen>
+            <SplashScreen onAnimationFinish={() => setShowSplash(false)} />
+          </SafeAreaFullscreen>
+        ) : !fontsLoaded || loading ? (
+          // Loading view (also safe-area aware)
+          <SafeAreaFullscreen>
+            <View
+              style={{
+                flex: 1,
+                backgroundColor: "#000",
+                justifyContent: "center",
+                alignItems: "center",
+              }}
+            >
+              <ActivityIndicator size="large" color="#fff" />
+            </View>
+          </SafeAreaFullscreen>
         ) : (
-          <>
-            <Stack.Screen
-              name="PhoneNumber"
-              component={PhoneNumberVerifyScreen}
-            />
-            <Stack.Screen
-              name="AddUserInfoScreen"
-              component={AddUserInfoScreen}
-            />
-            <Stack.Screen
-              name="OtpVerificationScreen"
-              component={OtpVerificationScreen}
-            />
-            <Stack.Screen
-              name="VerificationSuccessScreen"
-              component={VerificationSuccessScreen}
-            />
-          </>
+          // Main app, fully safe-area wrapped
+          <SafeAreaFullscreen>
+            <NavigationContainer>
+              <Stack.Navigator
+                screenOptions={{
+                  headerShown: false,
+                  // If you ever show headers, this prevents the RN header from
+                  // colliding with OS bars:
+                  // headerTransparent: false,
+                  // contentStyle: { backgroundColor: "#000" },
+                }}
+              >
+                {isAuthenticated ? (
+                  <>
+                    <Stack.Screen name="Root" component={BottomTabNavigator} />
+                    <Stack.Screen name="Search" component={SearchScreen} />
+                    <Stack.Screen name="Home" component={HomeScreen} />
+                  </>
+                ) : (
+                  <>
+                    <Stack.Screen
+                      name="PhoneNumber"
+                      component={PhoneNumberVerifyScreen}
+                    />
+                    <Stack.Screen
+                      name="AddUserInfoScreen"
+                      component={AddUserInfoScreen}
+                    />
+                    <Stack.Screen
+                      name="OtpVerificationScreen"
+                      component={OtpVerificationScreen}
+                    />
+                    <Stack.Screen
+                      name="VerificationSuccessScreen"
+                      component={VerificationSuccessScreen}
+                    />
+                  </>
+                )}
+              </Stack.Navigator>
+            </NavigationContainer>
+          </SafeAreaFullscreen>
         )}
-      </Stack.Navigator>
-    </NavigationContainer>
+      </AuthContext.Provider>
+    </SafeAreaProvider>
   );
 }
