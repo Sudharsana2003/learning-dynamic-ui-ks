@@ -2,7 +2,7 @@ import apiClient from "./apiClient";
 import { LanguageCode } from '../manualData/language';
 
 export const checkUserExists = (phone_number: string) =>
-  apiClient.post("user/check_user_exists/", { phone_number });
+  apiClient.post("/user/check_user_exists/", { phone_number });
 
 export const sendOtp = (
   country_code: string,
@@ -10,7 +10,7 @@ export const sendOtp = (
   full_name?: string,
   date_of_birth?: string
 ) =>
-  apiClient.post("user/send_otp/", {
+  apiClient.post("/user/send_otp/", {
     country_code,
     phone_number,
     ...(full_name && { full_name }),
@@ -22,7 +22,7 @@ export const verifyOtp = (
   phoneNumber: string,
   otp_code: string
 ) =>
-  apiClient.post("user/verify_otp/", {
+  apiClient.post("/user/verify_otp/", {
     verificationId,
     otp_code,
     phoneNumber,

@@ -1,5 +1,11 @@
 import React from "react";
-import { View, TouchableWithoutFeedback, Dimensions, Text } from "react-native";
+import {
+  View,
+  TouchableWithoutFeedback,
+  Dimensions,
+  Text,
+  Image,
+} from "react-native";
 import PlayIcon from "@assets/videoPlayer/Play.svg";
 import { VideoView } from "expo-video";
 import { typography } from "theme/typography";
@@ -10,6 +16,7 @@ const VideoPlayerWrapper: React.FC<any> = ({
   player,
   isPlaying,
   togglePlayback,
+  episodeTitle,
 }) => (
   <>
     {player && (
@@ -28,7 +35,7 @@ const VideoPlayerWrapper: React.FC<any> = ({
           left: 0,
           width,
           height,
-          zIndex: 5,
+          zIndex: 15,
         }}
       >
         {!isPlaying && (
@@ -56,7 +63,7 @@ const VideoPlayerWrapper: React.FC<any> = ({
         paddingVertical: 2,
         borderRadius: 4,
         zIndex: 21,
-        marginLeft: 8
+        marginLeft: 8,
       }}
     >
       <Text style={typography.smallText}>New</Text>
@@ -69,14 +76,10 @@ const VideoPlayerWrapper: React.FC<any> = ({
         flexDirection: "row",
         alignItems: "center",
         zIndex: 20,
-        marginLeft: 8
+        marginLeft: 8,
       }}
     >
-      <Text
-        style={typography.heading2}
-      >
-        Home Turf Hijinks
-      </Text>
+      <Text style={typography.heading2}>{episodeTitle}</Text>
     </View>
   </>
 );

@@ -31,7 +31,7 @@ const SearchScreen = () => {
   useEffect(() => {
     const fetchTrending = async () => {
       try {
-        const response = await apiClient.get("contents/search/");
+        const response = await apiClient.get("/contents/search/");
         const list: Show[] = (response?.data?.trending_searches ?? []).map(
           (s: Show) => ({ ...s, views: 10 })
         );
@@ -48,7 +48,7 @@ const SearchScreen = () => {
     setQuery(text);
     if (text.length > 2) {
       try {
-        const response = await apiClient.get(`contents/search/?q=${text}`);
+        const response = await apiClient.get(`/contents/search/?q=${text}`);
         const list: Show[] = (response?.data ?? []).map((s: Show) => ({
           ...s,
           views: 10,

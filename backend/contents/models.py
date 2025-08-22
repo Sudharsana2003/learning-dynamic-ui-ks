@@ -22,7 +22,9 @@ class Show(models.Model):
     genre = models.ForeignKey(
         Genre, on_delete=models.SET_NULL, null=True, blank=True, related_name="shows"
     )
-    thumbnail = models.ImageField(upload_to="thumbnails/", blank=True, null=True)
+    thumbnail = models.URLField(
+        blank=True, null=True, help_text="Upload thumbnail URL from Cloudflare"
+    )
     description = models.TextField(blank=True)
     is_coming_soon = models.BooleanField(default=False)
     created_at = models.DateTimeField(default=timezone.now)
@@ -65,6 +67,9 @@ class Episode(models.Model):
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
     language = models.ForeignKey(Language, on_delete=models.SET_NULL, null=True)
+    video_duration = models.FloatField(
+        null=True, blank=True, help_text="Duration in seconds for the video"
+    )
 
     class Meta:
         unique_together = ("show", "episode_number")

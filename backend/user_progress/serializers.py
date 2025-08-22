@@ -3,7 +3,7 @@ from rest_framework import serializers
 from django.contrib.auth import get_user_model
 
 from contents.models import Episode
-from contents.serializers import EpisodeSerializer
+from contents.serializers import EpisodeSerializer, GenreSerializer, ShowSerializer
 
 from .models import Reservation, UserEpisodeUnlock
 
@@ -208,3 +208,12 @@ class VideoAccessRequestSerializer(serializers.Serializer):
                 raise serializers.ValidationError(
                     f"Language code '{value}' is not supported"
                 )
+                
+class EpisodeListSerializer(serializers.ModelSerializer):
+    name = serializers.CharField(source="title")
+    genre = GenreSerializer(read_only=True)
+    show = ShowSerializer(read_only=True)
+
+    class Meta:
+        model = Episode
+        fields = ["id", "name", "show", "unlock_time", "episode_number", "genre", "coin_cost", "video_duration"]

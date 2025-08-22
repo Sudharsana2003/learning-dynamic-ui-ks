@@ -1,9 +1,10 @@
 import React, { useState, useRef, useEffect } from "react";
-import { View, Text, Dimensions, Share } from "react-native";
+import { View, Text, Dimensions, Share, ActivityIndicator } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { useEvent } from "expo";
 import { useVideoPlayer } from "expo-video";
 import Slider from "@react-native-community/slider";
+import apiClient from "../api/apiClient";
 
 import VideoPlayerWrapper from "../components/video/VideoPlayerWrappers";
 import OverlayControls from "../components/video/OverlayControls";
@@ -24,57 +25,36 @@ const LANGUAGES = [
   { code: "Kn", native: "ಕನ್ನಡ", english: "Kannada" },
 ];
 
-const EPISODES = [
-  {
-    id: 1,
-    title: "Ep 10 - YouTube Idea Gone Wrong?",
-    duration: "3:15",
-    locked: false,
-    thumbnail: require("@assets/videoPlayer/thumbnails/Image.jpg"),
-  },
-  {
-    id: 2,
-    title: "Ep 11 - Is Earning Really Sweet?",
-    duration: "2:02",
-    locked: false,
-    thumbnail: require("@assets/videoPlayer/thumbnails/Image.jpg"),
-  },
-  {
-    id: 3,
-    title: "Ep 12 - Kitchen Office Hack",
-    locked: true,
-    coinsRequired: 14,
-    thumbnail: require("@assets/videoPlayer/thumbnails/Image.jpg"),
-  },
-];
-
 const PLAYBACK_SPEEDS = [0.5, 1.0, 1.5, 2.0];
 
-const VIDEO_SOURCES: Record<string, string> = {
-  "144p":
-    "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4",
-  "240p":
-    "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4",
-  "360p":
-    "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4",
-  "480p":
-    "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4",
-  "720p":
-    "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4",
-  "1080p":
-    "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4",
-  Auto: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4", // your original link
+type VideoScreenProps = {
+  episodeId: number;                          // NEW: explicit id
+  episodePlayback: any;
+  isActive: boolean;
+  episodesLength: number;
+  currentEpisodeNumber: number;
+  episodes: Array<any>;
+  onSelectEpisode?: (episodeId: number) => void;
+
+  //cache plumbing
+  cachedStream?: any;                          // stream_data if cached
+  onCacheStream?: (episodeId: number, streamData: any) => void;
 };
 
-const VideoScreen: React.FC<{ videoUrl: string; isActive: boolean }> = ({
-  videoUrl,
+const VideoScreen: React.FC<VideoScreenProps> = ({
+  episodeId,
+  episodePlayback,
   isActive,
+  episodesLength,
+  currentEpisodeNumber,
+  episodes,
+  onSelectEpisode,
+  cachedStream,
+  onCacheStream,
 }) => {
-  const [selectedQuality, setSelectedQuality] =
-    useState<keyof typeof VIDEO_SOURCES>("Auto");
   const [playbackSpeed, setPlaybackSpeed] = useState(1.0);
   const [currentTime, setCurrentTime] = useState(0);
-  const [duration, setDuration] = useState(0);
+  const [duration, setDuration] = useState(18);
 
   const [settingsVisible, setSettingsVisible] = useState(false);
   const [speedVisible, setSpeedVisible] = useState(false);
@@ -85,11 +65,80 @@ const VideoScreen: React.FC<{ videoUrl: string; isActive: boolean }> = ({
 
   const [isInList, setIsInList] = useState(false);
 
+  // Prefer cached stream_data first; fallback to playback's stream_data
+  const initialStream = cachedStream ?? episodePlayback?.stream_data ?? null;
+  const [streamData, setStreamData] = useState<any>(initialStream);
+  const [loadingStream, setLoadingStream] = useState(false);
+
   const controlTimeoutRef = useRef<any>(null);
 
-  const player = useVideoPlayer(videoUrl, (p) => {
+  // Derived fields
+  const thumbnailUrl = streamData?.thumbnail_url;
+  const durationSeconds = streamData?.duration_seconds ?? 0;
+  const episodeTitle = episodePlayback?.episode_title || "";
+
+  // Create player from stream_url (can be empty string initially)
+  const player = useVideoPlayer(streamData?.stream_url ?? "", (p) => {
     p.loop = true;
   });
+
+  // Keep streamData in sync with cache/playback changes
+  useEffect(() => {
+    // If we already have cached data for this episode, use it and skip API
+    if (cachedStream) {
+      setStreamData(cachedStream);
+      return;
+    }
+
+    // If no access, or we already have stream_data from playback, just use it and don't call API
+    if (!episodePlayback) return;
+
+    const canAccess = episodePlayback?.has_access === true;
+
+    if (!canAccess) {
+      // fallback to any provided stream_data (preview) or nothing
+      setStreamData(episodePlayback?.stream_data ?? null);
+      return;
+    }
+
+    // If we have a valid stream_url already (from playback), just use it and cache it
+    if (episodePlayback?.stream_data?.stream_url) {
+      setStreamData(episodePlayback.stream_data);
+      onCacheStream?.(episodeId, episodePlayback.stream_data);
+      return;
+    }
+
+    // Otherwise, call API ONCE and cache it
+    let cancelled = false;
+    const fetchStreamUrl = async () => {
+      setLoadingStream(true);
+      try {
+        const response = await apiClient.post("/user_progress/video/stream/", {
+          episode_id: episodePlayback.episode_id ?? episodeId,
+          quality: episodePlayback?.stream_data?.quality || "hls",
+          duration_seconds: episodePlayback?.stream_data?.duration_seconds || 1800,
+          language_code: episodePlayback?.stream_data?.language_code || null,
+          platform: "android",
+        });
+        if (!cancelled) {
+          const sd = response.data.stream_data;
+          setStreamData(sd);
+          onCacheStream?.(episodeId, sd); // cache it so revisits don't re-fetch
+        }
+      } catch (err) {
+        console.error("Error fetching stream URL:", err);
+        if (!cancelled) setStreamData(null);
+      } finally {
+        if (!cancelled) setLoadingStream(false);
+      }
+    };
+
+    fetchStreamUrl();
+    return () => {
+      cancelled = true;
+    };
+    // Re-run when episode changes or a fresh cachedStream arrives
+  }, [episodeId, episodePlayback, cachedStream, onCacheStream]);
 
   const { isPlaying } = useEvent(player, "playingChange", {
     isPlaying: player.playing,
@@ -112,8 +161,8 @@ const VideoScreen: React.FC<{ videoUrl: string; isActive: boolean }> = ({
   }, [player]);
 
   useEffect(() => {
-    if (player?.duration && player.duration > 0) setDuration(player.duration);
-  }, [player?.duration]);
+    setDuration(durationSeconds / 100);
+  }, [durationSeconds]);
 
   useEffect(() => {
     if (player) player.playbackRate = playbackSpeed;
@@ -125,13 +174,11 @@ const VideoScreen: React.FC<{ videoUrl: string; isActive: boolean }> = ({
     if (controlTimeoutRef.current) clearTimeout(controlTimeoutRef.current);
   };
 
-  const handleAddToList = () => {
-    setIsInList((prev) => !prev);
-  };
+  const handleAddToList = () => setIsInList((prev) => !prev);
 
   const handleShare = async () => {
     try {
-      await Share.share({ message: videoUrl });
+      await Share.share({ message: streamData?.stream_url || "" });
     } catch (error) {
       console.error("Error sharing:", error);
     }
@@ -140,22 +187,26 @@ const VideoScreen: React.FC<{ videoUrl: string; isActive: boolean }> = ({
   return (
     <View style={{ flex: 1, backgroundColor: "black" }}>
       {/* Video Player */}
-      <VideoPlayerWrapper
-        player={player}
-        isPlaying={isPlaying}
-        togglePlayback={togglePlayback}
-      />
+      {loadingStream ? (
+        <ActivityIndicator color="#fff" style={{ marginTop: 100 }} />
+      ) : (
+        player && (
+          <VideoPlayerWrapper
+            player={player}
+            isPlaying={isPlaying}
+            togglePlayback={togglePlayback}
+            thumbnailUrl={thumbnailUrl}
+            paused={!isPlaying}
+            duration={duration}
+            episodeTitle={episodeTitle}
+          />
+        )
+      )}
 
       {/* Gradient Overlay */}
       <LinearGradient
         colors={["transparent", "rgba(0,0,0,0.7)"]}
-        style={{
-          position: "absolute",
-          bottom: 0,
-          width: "100%",
-          height: 200,
-          zIndex: 5,
-        }}
+        style={{ position: "absolute", bottom: 0, width: "100%", height: 200, zIndex: 5 }}
       />
 
       {/* Overlay Controls */}
@@ -167,69 +218,50 @@ const VideoScreen: React.FC<{ videoUrl: string; isActive: boolean }> = ({
         onEpisodesPress={() => setEpisodesVisible(true)}
       />
 
-      {/* Settings, Speed, Language, Quality Modals */}
+      {/* Settings / Menus */}
       <SettingsModal
         visible={settingsVisible}
         onClose={() => setSettingsVisible(false)}
-        onLanguagePress={() => {
-          setSettingsVisible(false);
-          setLanguageVisible(true);
-        }}
-        onSpeedPress={() => {
-          setSettingsVisible(false);
-          setSpeedVisible(true);
-        }}
-        onQualityPress={() => {
-          setSettingsVisible(false);
-          setQualityVisible(true);
-        }}
+        onLanguagePress={() => { setSettingsVisible(false); setLanguageVisible(true); }}
+        onSpeedPress={() => { setSettingsVisible(false); setSpeedVisible(true); }}
+        onQualityPress={() => { setSettingsVisible(false); setQualityVisible(true); }}
         playbackSpeed={playbackSpeed}
         selectedLanguage={selectedLanguage}
-        selectedQuality={selectedQuality}
+        selectedQuality={""}
       />
-
       <SpeedSelectionModal
         visible={speedVisible}
         onClose={() => setSpeedVisible(false)}
         speeds={PLAYBACK_SPEEDS}
         selectedSpeed={playbackSpeed}
-        onSelectSpeed={(speed: number) => {
-          setPlaybackSpeed(speed);
-          setSpeedVisible(false);
-        }}
+        onSelectSpeed={(speed: number) => { setPlaybackSpeed(speed); setSpeedVisible(false); }}
       />
-
       <LanguageSelectionModal
         visible={languageVisible}
         onClose={() => setLanguageVisible(false)}
         languages={LANGUAGES}
         selectedLanguage={selectedLanguage}
-        onSelectLanguage={(lang: string) => {
-          setSelectedLanguage(lang);
-          setLanguageVisible(false);
-        }}
+        onSelectLanguage={(lang: string) => { setSelectedLanguage(lang); setLanguageVisible(false); }}
       />
-
       <QualitySelectionModal
         visible={qualityVisible}
         onClose={() => setQualityVisible(false)}
-        qualities={Object.keys(VIDEO_SOURCES)}
-        selectedQuality={selectedQuality}
-        onSelectQuality={(quality: keyof typeof VIDEO_SOURCES) => {
-          setSelectedQuality(quality);
-          setQualityVisible(false);
-        }}
+        qualities={[]}
+        selectedQuality={""}
+        onSelectQuality={() => setQualityVisible(false)}
       />
+
+      {/* Episodes Modal (row click uses cache-aware jump) */}
       <EpisodesModal
         visible={episodesVisible}
         onClose={() => setEpisodesVisible(false)}
-        episodes={EPISODES}
+        episodes={episodes}
         onEpisodePress={(ep) => {
-          console.log("Play episode:", ep.title);
           setEpisodesVisible(false);
+          onSelectEpisode?.(ep.id);
         }}
-        showTitle="Home Turf Hijinks"
-        category="Comedy"
+        showTitle={episodes[0]?.show?.title}
+        genre={episodes[0]?.genre?.name}
       />
 
       {/* Progress Slider */}
@@ -244,9 +276,9 @@ const VideoScreen: React.FC<{ videoUrl: string; isActive: boolean }> = ({
         }}
       >
         <View style={{ flexDirection: "row", alignItems: "center", paddingLeft: 10 }}>
-          <PlaylistIcon width={13} height={13} style={{ marginRight: 3, marginTop: 2 }}/>
+          <PlaylistIcon width={13} height={13} style={{ marginRight: 3, marginTop: 2 }} />
           <Text style={typography.smallText}>
-            EP.1 / EP.50
+            EP.{currentEpisodeNumber} / EP.{episodesLength}
           </Text>
         </View>
         <Slider

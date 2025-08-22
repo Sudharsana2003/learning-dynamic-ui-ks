@@ -8,21 +8,15 @@ import {
 } from "react-native";
 import { typography } from "theme/typography";
 
-const GENRES = [
-  "New",
-  "Comedy",
-  "Thriller",
-  "Slice of Life",
-  "Romance",
-] as const;
-
 type Props = {
-  active: (typeof GENRES)[number];
-  onChange: (g: (typeof GENRES)[number]) => void;
+  genres: string[];
+  active: string;
+  onChange: (genre: string) => void;
 }
 
 const GenreTabs = React.memo(
   ({
+    genres,
     active,
     onChange,
   }: Props) => {
@@ -33,7 +27,7 @@ const GenreTabs = React.memo(
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.tabsContent}
         >
-          {GENRES.map((g) => {
+          {genres.map((g) => {
             const isActive = g === active;
             return (
               <Pressable
@@ -42,17 +36,16 @@ const GenreTabs = React.memo(
                 hitSlop={8}
                 style={styles.tabItem}
               >
-                 <Text
-                numberOfLines={1}
-                style={[
-                  typography.smallText,
-                  styles.tabLabel
-                ]}
-              >
-                {g}
-              </Text>
+                <Text
+                  numberOfLines={1}
+                  style={[
+                    typography.smallText,
+                    styles.tabLabel
+                  ]}
+                >
+                  {g}
+                </Text>
 
-                {/* short underline under active tab */}
                 <View
                   style={[
                     styles.tabUnderline,

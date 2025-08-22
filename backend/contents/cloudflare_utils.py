@@ -6,8 +6,8 @@ Used by contents app for upload and user_progress app for streaming.
 from typing import Dict, Optional
 
 import requests
-
 from django.conf import settings
+import time
 
 
 class CloudflareStreamClient:
@@ -67,97 +67,58 @@ class CloudflareStreamClient:
         response = requests.delete(url, headers=self.headers)
         return response.status_code == 200
 
-    def create_signed_url(
-        self,
-        video_id: str,
-        user_context: Dict = None,
-        expires_in: int = 1800,
-        language_code: str = None,
-    ) -> str:
-        """
-        Create signed URL with enhanced security controls and language support
-        Short TTL (30 min default) for security
-        """
+    def create_signed_url(self, video_id, user_context=None, expires_in=1800, language_code=None):
         url = f"{self.base_url}/{video_id}/token"
 
-        # Default security settings
+        now = int(time.time())
+        if not (1 <= expires_in <= 86400):
+            expires_in = 86400  # expires_in must be within 24 hours
+
         allowed_countries = getattr(
             settings, "ALLOWED_COUNTRIES", ["IN", "US", "CA", "GB", "AU"]
         )
 
+        access_rules = [
+            {
+                "type": "ip.geoip.country",
+                "action": "allow",
+                "country": allowed_countries,
+            }
+        ]
+
+        # REMOVED All UA-based rule: not supported by Stream tokens.
+
+        # Optional IP allow (must be an ARRAY of strings; CIDR or exact IP)
+        if user_context and user_context.get("ip_address"):
+            ip = str(user_context["ip_address"])
+            # Use /32 for single IPv4; if you also have IPv6, include it too
+            access_rules.append(
+                {"type": "ip.src", "action": "allow", "ip": [f"{ip}/32" if ":" not in ip and "/" not in ip else ip]}
+            )
+
+        # If you want strict allowlist behavior, finish with a catch-all block rule
+        access_rules.append({"type": "any", "action": "block"})
+
         payload = {
-            "id": video_id,
-            "exp": expires_in,  # Short TTL for security
-            "downloadable": False,  # Prevent downloads
-            "accessRules": [
-                {
-                    "type": "ip.geoip.country",
-                    "action": "allow",
-                    "country": allowed_countries,
-                }
-            ],
+            "exp": now + expires_in,     # absolute epoch
+            "nbf": now - 60,             # valid immediately
+            "downloadable": False,
+            "accessRules": access_rules,
         }
 
-        # MOBILE-ONLY RESTRICTION: Only allow mobile user agents
-        mobile_user_agents = ["Android", "iPhone", "iPad", "Mobile"]
+        resp = requests.post(url, json=payload, headers=self.headers, timeout=20)
+        try:
+            resp.raise_for_status()
+        except requests.HTTPError as e:
+            raise RuntimeError(f"Cloudflare token API error: {resp.text}") from e
 
-        if user_context and user_context.get("user_agent"):
-            user_agent = user_context["user_agent"]
-            is_mobile = any(mobile_ua in user_agent for mobile_ua in mobile_user_agents)
+        token = resp.json()["result"]["token"]
 
-            if not is_mobile:
-                raise ValueError("Video streaming is restricted to mobile devices only")
-
-            payload["accessRules"].append(
-                {
-                    "type": "http.request.headers.user_agent",
-                    "action": "allow",
-                    "value": user_agent,
-                }
-            )
-        else:
-            # If no user agent provided, add mobile-only restriction
-            payload["accessRules"].extend(
-                [
-                    {
-                        "type": "http.request.headers.user_agent",
-                        "action": "allow",
-                        "value": "*Android*",
-                    },
-                    {
-                        "type": "http.request.headers.user_agent",
-                        "action": "allow",
-                        "value": "*iPhone*",
-                    },
-                    {
-                        "type": "http.request.headers.user_agent",
-                        "action": "allow",
-                        "value": "*iPad*",
-                    },
-                ]
-            )
-
-        # Add IP-based restrictions if user context provided
-        if user_context and user_context.get("ip_address"):
-            payload["accessRules"].append(
-                {"type": "ip.src", "action": "allow", "ip": user_context["ip_address"]}
-            )
-
-        response = requests.post(url, json=payload, headers=self.headers)
-        response.raise_for_status()
-
-        token = response.json()["result"]["token"]
-
-        # Build streaming URL with language support
+        # Build HLS URL (token replaces the video id segment)
         base_url = f"https://videodelivery.net/{video_id}/{token}"
-
-        # For multi-language support, we'll use HLS with language tags
         stream_url = f"{base_url}/manifest/video.m3u8"
-
-        # Add language parameter if specified
         if language_code:
             stream_url += f"?lang={language_code}"
-
         return stream_url
 
     def get_video_metadata(self, video_id: str) -> Dict:
@@ -321,7 +282,7 @@ def create_authenticated_stream_url(
     # Validate platform restrictions
     if request:
         user_agent = request.META.get("HTTP_USER_AGENT", "")
-        mobile_platforms = ["Android", "iPhone", "iPad", "Mobile"]
+        mobile_platforms = ["Android", "iPhone", "iPad", "Mobile", "okhttp"] # okhttp is a expo platform name
         is_mobile = any(platform in user_agent for platform in mobile_platforms)
 
         if not is_mobile:

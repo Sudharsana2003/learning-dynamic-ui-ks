@@ -15,6 +15,7 @@ import { ScrollView } from "react-native";
 import Topbar from "../components/home/Topbar";
 import GenreTabs from "../components/home/GenreTabs";
 import Row from "../components/home/Row";
+import { useNavigation } from "@react-navigation/native";
 
 type Section = {
   key: string;
@@ -23,34 +24,45 @@ type Section = {
   variant?: "default" | "comingSoon" | "wide";
 };
 
-const GENRES = [
-  "New",
-  "Comedy",
-  "Thriller",
-  "Slice of Life",
-  "Romance",
-] as const;
-
-const HomeScreen = ({ navigation }: { navigation: any }) => {
+const HomeScreen = () => {
+  const navigation = useNavigation<any>();
   const [home, setHome] = useState<HomeData>({
     continue_watching: [],
     latest_releases: [],
     coming_soon: [],
     you_might_like: [],
   });
-
-  console.log("====================================");
-  console.log(home);
-  console.log("====================================");
-
-  const [activeGenre, setActiveGenre] =
-    useState<(typeof GENRES)[number]>("New");
+  const [genres, setGenres] = useState<string[]>([]);
+  const [activeGenre, setActiveGenre] = useState<string>("New");
 
   useEffect(() => {
     let mounted = true;
     (async () => {
       try {
-        const res = await apiClient.get("contents/home/");
+        // Fetch genres from API
+        const genreRes = await apiClient.get("/contents/genres/");
+        if (mounted && Array.isArray(genreRes.data)) {
+          setGenres(["New", ...genreRes.data.map((g: any) => g.name)]);
+        }
+      } catch (e) {
+        console.error("Failed to load genres:", e);
+      }
+    })();
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    let mounted = true;
+    (async () => {
+      try {
+        // Pass genre as query param if not "New"
+        const params =
+          activeGenre && activeGenre !== "New"
+            ? { genre: activeGenre }
+            : {};
+        const res = await apiClient.get("/user_progress/home/", { params });
         if (mounted) {
           setHome(res.data);
         }
@@ -61,52 +73,34 @@ const HomeScreen = ({ navigation }: { navigation: any }) => {
     return () => {
       mounted = false;
     };
-  }, []);
-
-  // Filter by active genre (except “New”, which shows everything)
-  const applyGenre = useCallback(
-    (list: Show[]) =>
-      activeGenre === "New"
-        ? list
-        : list.filter(
-            (s) =>
-              // support either `genre` string or `genres: string[]` on Show
-              (Array.isArray((s as any).genres) &&
-                ((s as any).genres as string[]).some((g) =>
-                  equalsIgnoreCase(g, activeGenre)
-                )) ||
-              (typeof (s as any).genre === "string" &&
-                equalsIgnoreCase((s as any).genre, activeGenre))
-          ),
-    [activeGenre]
-  );
+  }, [activeGenre]);
 
   const sections: Section[] = useMemo(
     () => [
       {
         key: "continue",
         title: "Continue Watching",
-        data: applyGenre(home.continue_watching),
+        data: home.continue_watching,
       },
       {
         key: "latest",
         title: "Latest Releases",
-        data: applyGenre(home.latest_releases),
+        data: home.latest_releases,
       },
       {
         key: "soon",
         title: "Coming Soon",
-        data: applyGenre(home.coming_soon),
+        data: home.coming_soon,
         variant: "comingSoon",
       },
       {
         key: "like",
         title: "You Might Like",
-        data: applyGenre(home.latest_releases),
+        data: home.you_might_like,
         variant: "wide",
       },
     ],
-    [home, applyGenre]
+    [home]
   );
 
   const goToSearch = useCallback(
@@ -120,7 +114,7 @@ const HomeScreen = ({ navigation }: { navigation: any }) => {
         title={item.title}
         data={item.data}
         variant={item.variant}
-        onPressCard={(show) => navigation.navigate("Details", { id: show.id })}
+        onPressCard={(show) => navigation.navigate("VideoFeedScreen", { showId: show.id })}
       />
     ),
     [navigation]
@@ -129,7 +123,11 @@ const HomeScreen = ({ navigation }: { navigation: any }) => {
   return (
     <View style={styles.container}>
       <Topbar onPressSearch={goToSearch} />
-      <GenreTabs active={activeGenre} onChange={setActiveGenre} />
+      <GenreTabs
+        genres={genres}
+        active={activeGenre}
+        onChange={setActiveGenre}
+      />
       <FlatList
         data={sections}
         renderItem={renderRow}

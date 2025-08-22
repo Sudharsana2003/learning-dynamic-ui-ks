@@ -157,6 +157,7 @@ export default function App() {
                     <Stack.Screen name="Root" component={BottomTabNavigator} />
                     <Stack.Screen name="Search" component={SearchScreen} />
                     <Stack.Screen name="Home" component={HomeScreen} />
+                    <Stack.Screen name="VideoFeedScreen" component={VideoFeedScreen} />
                   </>
                 ) : (
                   <>

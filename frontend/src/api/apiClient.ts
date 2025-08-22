@@ -4,7 +4,7 @@ import * as SecureStore from "expo-secure-store";
 
 // Create axios instance
 const apiClient = axios.create({
-  baseURL: `${API_BASE_URL}/api/`,
+  baseURL: `${API_BASE_URL}/api`,
   timeout: 10000, // 10 sec
   headers: {
     "Content-Type": "application/json",

@@ -30,7 +30,7 @@ export default function SelectLanguageScreen() {
       setLoading(true);
       await updateUserLanguage(selected);
       await SecureStore.setItemAsync("userLanguage", selected);
-      navigation.navigate("VideoFeed");
+      navigation.navigate("Home");
     } catch (error) {
       console.error(error);
     } finally {

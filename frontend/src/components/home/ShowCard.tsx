@@ -45,10 +45,10 @@ const ShowCard = React.memo(function ShowCard({
       </View>
 
       <Text style={[typography.heading2, styles.title]} numberOfLines={2}>
-        {show.title}
+        {show?.title}
       </Text>
       <Text style={[typography.smallText, styles.genre]} numberOfLines={1}>
-        {"Comedy"}
+        {show?.genre?.name}
       </Text>
     </Pressable>
   );

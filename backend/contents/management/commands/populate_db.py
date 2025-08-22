@@ -1,23 +1,19 @@
 import random
-
 from django.core.management.base import BaseCommand
 from django.utils import timezone
 
-from contents.models import Episode, Genre, Reservation, Show
+from contents.models import Episode, Genre, Show
 from language.models import Language
 from user_management.models import CustomUser as User
 
 
 class Command(BaseCommand):
-    help = (
-        "Populates the database with dummy data for shows, episodes, and reservations."
-    )
+    help = "Populates the database with dummy data for shows, episodes, and genres."
 
     def handle(self, *args, **options):
         self.stdout.write("Starting to populate the database...")
 
         # Clean up existing data
-        Reservation.objects.all().delete()
         Episode.objects.all().delete()
         Show.objects.all().delete()
         Genre.objects.all().delete()
@@ -34,58 +30,63 @@ class Command(BaseCommand):
             "German": "de",
             "Mandarin": "zh",
         }
-        for lang_name, lang_code in languages.items():
-            Language.objects.create(name=lang_name, code=lang_code)
-
-        self.stdout.write(f"{len(languages)} languages created.")
+        language_objs = []
+        for idx, (lang_name, lang_code) in enumerate(languages.items()):
+            lang = Language.objects.create(name=lang_name, code=lang_code)
+            language_objs.append(lang)
+        self.stdout.write(f"{len(language_objs)} languages created.")
 
         # Create Users
         for i in range(10):
             User.objects.create_user(username=f"user{i}", password="password")
-
         self.stdout.write("10 users created.")
 
         # Create Genres
-        genres = ["Action", "Comedy", "Drama", "Sci-Fi", "Horror"]
-        for genre_name in genres:
-            Genre.objects.create(name=genre_name)
-
-        self.stdout.write(f"{len(genres)} genres created.")
+        genre_names = ["Action", "Comedy", "Drama", "Sci-Fi", "Horror"]
+        genre_objs = []
+        for idx, genre_name in enumerate(genre_names):
+            genre = Genre.objects.create(
+                name=genre_name,
+                is_active=True,
+                display_order=idx,
+            )
+            genre_objs.append(genre)
+        self.stdout.write(f"{len(genre_objs)} genres created.")
 
         # Create Shows
         shows = []
         for i in range(5):
             show = Show.objects.create(
                 title=f"Show {i}",
-                genre=Genre.objects.order_by("?").first(),
+                genre=random.choice(genre_objs),
+                thumbnail=None,
                 description=f"This is the description for Show {i}.",
                 is_coming_soon=random.choice([True, False]),
+                created_at=timezone.now(),
                 tags="tag1, tag2, tag3",
             )
             shows.append(show)
-
         self.stdout.write(f"{len(shows)} shows created.")
 
         # Create Episodes
         for show in shows:
             for i in range(10):
-                Episode.objects.create(
+                episode = Episode.objects.create(
                     show=show,
-                    title=f"Episode {i} for {show.title}",
+                    title=f"Episode {i+1} for {show.title}",
                     episode_number=i + 1,
+                    cloudflare_video_id="",
+                    video_upload_url=None,
+                    processing_status="ready",
                     coin_cost=random.randint(0, 100),
-                    language=Language.objects.order_by("?").first(),
+                    unlock_time=timezone.now() + timezone.timedelta(
+                        days=random.randint(0, 10)
+                    ),
+                    genre=show.genre,
+                    is_active=True,
+                    created_at=timezone.now(),
+                    language=random.choice(language_objs),
                 )
-
         self.stdout.write("10 episodes for each show created.")
-
-        # Create Reservations
-        users = User.objects.all()
-        for user in users:
-            for _ in range(random.randint(1, 3)):
-                show_to_reserve = Show.objects.order_by("?").first()
-                Reservation.objects.get_or_create(user=user, show=show_to_reserve)
-
-        self.stdout.write("Reservations created for users.")
 
         self.stdout.write(self.style.SUCCESS("Successfully populated the database."))

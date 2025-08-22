@@ -6,6 +6,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.throttling import UserRateThrottle
 from rest_framework.views import APIView
+from rest_framework.decorators import api_view, permission_classes
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
@@ -14,7 +15,7 @@ from django.shortcuts import get_object_or_404
 from django.utils import timezone
 
 from coin_management.services import CoinAccountService
-from contents.cloudflare_utils import create_authenticated_stream_url
+from contents.cloudflare_utils import CloudflareStreamClient, create_authenticated_stream_url
 from contents.models import Episode, Show
 from contents.serializers import ShowListSerializer
 
@@ -27,7 +28,7 @@ from .serializers import (
     UserEpisodeUnlockSerializer,
     UserProgressStatsSerializer,
     VideoAccessRequestSerializer,
-    VideoStreamSerializer,
+    EpisodeListSerializer,
 )
 from .services import EpisodeUnlockService
 
@@ -202,7 +203,7 @@ class EpisodeVideoStreamView(APIView):
 
             # Validate platform restrictions (mobile only)
             user_agent = request.META.get("HTTP_USER_AGENT", "")
-            mobile_platforms = ["Android", "iPhone", "iPad", "Mobile"]
+            mobile_platforms = ["Android", "iPhone", "iPad", "Mobile", "okhttp"] #okhttp is a expo platform name 
             is_mobile = any(plat in user_agent for plat in mobile_platforms)
 
             if not is_mobile:
@@ -376,13 +377,21 @@ class EpisodePlaybackView(APIView):
                 from contents.cloudflare_utils import get_stream_urls
 
                 video_metadata = get_stream_urls(episode) or {}
+                
+                try:
+                    client = CloudflareStreamClient()
+                    video_details = client.get_video_details(episode.cloudflare_video_id)
+                except Exception as e:
+                    video_details = None
+                    
+                video_duration_seconds = (video_details.get("duration") * 100) if video_details else 0
 
                 stream_data = {
                     "stream_url": None,  # Requires separate authenticated request
                     "thumbnail_url": video_metadata.get("thumbnail"),
                     "poster_url": video_metadata.get("poster"),
                     "expires_at": None,
-                    "duration_seconds": 1800,  # Default 30 min
+                    "duration_seconds": video_duration_seconds,  # Default 30 min
                     "quality": "hls",
                     "is_authenticated": False,  # Not yet authenticated
                     "requires_entitlement": True,
@@ -691,15 +700,20 @@ class HomeScreenView(APIView):
 
     def get(self, request):
         user = request.user
+        genre_name = request.query_params.get("genre")
+        genre_filter = {}
 
-        # Continue Watching: Shows where the user has watched at least one
-        # episode but not all
-        watched_episodes = UserEpisodeUnlock.objects.filter(user=user).values_list(
-            "episode_id", flat=True
-        )
-        watched_shows = Show.objects.filter(
-            episodes__id__in=watched_episodes
-        ).distinct()
+        if genre_name and genre_name.lower() != "new":
+            from contents.models import Genre
+            genre_obj = Genre.objects.filter(name__iexact=genre_name, is_active=True).first()
+            if genre_obj:
+                genre_filter = {"genre": genre_obj}
+
+        # Continue Watching: Shows where the user has watched at least one episode but not all
+        watched_episodes = UserEpisodeUnlock.objects.filter(user=user).values_list("episode", flat=True)
+        watched_shows = Show.objects.filter(episodes__id__in=watched_episodes).distinct()
+        if genre_filter:
+            watched_shows = watched_shows.filter(**genre_filter)
 
         continue_watching = []
         for show in watched_shows:
@@ -709,21 +723,15 @@ class HomeScreenView(APIView):
                 continue_watching.append(show)
 
         # Latest Releases: Recently added shows
-        latest_releases = Show.objects.filter(is_coming_soon=False).order_by(
-            "-created_at"
-        )[:10]
+        latest_releases = Show.objects.filter(is_coming_soon=False, **genre_filter).order_by("-created_at")[:10]
 
         # Coming Soon: Shows that are not yet released
-        coming_soon = Show.objects.filter(is_coming_soon=True).order_by("created_at")[
-            :10
-        ]
+        coming_soon = Show.objects.filter(is_coming_soon=True, **genre_filter).order_by("created_at")[:10]
 
         # You Might Like: Recommended shows based on genre and tags
-        liked_genres = Show.objects.filter(id__in=watched_shows).values_list(
-            "genre_id", flat=True
-        )
+        liked_genres = Show.objects.filter(id__in=watched_shows).values_list("genre_id", flat=True)
         you_might_like = (
-            Show.objects.filter(genre_id__in=liked_genres)
+            Show.objects.filter(genre_id__in=liked_genres, **genre_filter)
             .exclude(id__in=watched_shows)
             .distinct()[:10]
         )
@@ -796,3 +804,15 @@ class SearchView(APIView):
             results, many=True, context={"request": request}
         )
         return Response(serializer.data)
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def get_episodes_list(request, show_id):
+    """
+    Get minimal episode list for a show
+    """
+    episodes = Episode.objects.filter(show_id=show_id, is_active=True).order_by("episode_number")
+    serializer = EpisodeListSerializer(episodes, many=True)
+    return Response(serializer.data)
+

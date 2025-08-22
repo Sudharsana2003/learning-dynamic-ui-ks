@@ -6,7 +6,7 @@ from .models import Episode, Genre, Show
 class GenreSerializer(serializers.ModelSerializer):
     class Meta:
         model = Genre
-        fields = "__all__"
+        fields = ["id", "name"]
 
 
 class ShowSerializer(serializers.ModelSerializer):
@@ -19,6 +19,7 @@ class ShowListSerializer(serializers.ModelSerializer):
     """Optimized serializer for show lists"""
 
     episode_count = serializers.IntegerField(read_only=True)
+    genre = GenreSerializer(read_only=True)  # Return genre as object
 
     class Meta:
         model = Show

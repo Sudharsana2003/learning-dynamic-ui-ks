@@ -22,7 +22,7 @@ const OverlayControls: React.FC<any> = ({
       position: "absolute",
       top: height * 0.46,
       right: 10,
-      zIndex: 10,
+      zIndex: 15,
       alignItems: "center",
     }}
   >
@@ -40,7 +40,7 @@ const OverlayControls: React.FC<any> = ({
     {/* Add to List */}
     <TouchableOpacity
       onPress={onAddToList}
-      style={{ marginVertical: 12, alignItems: "center" }}
+      style={{ marginVertical: 12, alignItems: "center", zIndex: 20 }}
     >
       {isInList ? (
         <AddToListFilledIcon width={30} height={30} />
