@@ -8,24 +8,44 @@ export const ENV = {
 
 export type Environment = typeof ENV[keyof typeof ENV];
 
-// Change this to switch environment
-export const CURRENT_ENV: Environment = ENV.DEVELOPMENT;
+// --- Read from .env ---
+const CURRENT_ENV = (process.env.EXPO_PUBLIC_ENV ??
+  ENV.DEVELOPMENT) as Environment;
 
-// Auto-detect local IP for development
+const RAW = {
+  DEV: process.env.EXPO_PUBLIC_API_URL_DEV,
+  STAGING: process.env.EXPO_PUBLIC_API_URL_STAGING,
+  PROD: process.env.EXPO_PUBLIC_API_URL_PROD,
+  DEV_AUTODETECT: process.env.EXPO_PUBLIC_DEV_API_AUTODETECT,
+};
+
+// --- Dev auto-detect helper ---
 const getLocalApiBaseUrl = () => {
-  const debuggerHost = Constants.expoConfig?.hostUri;
-  if (debuggerHost) {
-    const host = debuggerHost.split(":")[0]; // Extract IP
-    return `http://${host}:8000`; // Local backend port
+  const hostUri = Constants.expoConfig?.hostUri;
+  if (hostUri) {
+    const host = hostUri.split(":")[0];
+    return `http://${host}:8000`;
   }
-  return "http://127.0.0.1:8000"; // Fallback
+  return RAW.DEV ?? "http://127.0.0.1:8000";
 };
 
-// Define base URLs for each environment
-const API_BASE_URLS: Record<Environment, string> = {
-  [ENV.PRODUCTION]: "https://api.kadhaishorts.com",
-  [ENV.STAGING]: "https://staging.kadhaishorts.com",
-  [ENV.DEVELOPMENT]: getLocalApiBaseUrl(),
-};
+// --- Decide URL based on ENV ---
+let API_BASE_URL: string;
 
-export const API_BASE_URL = API_BASE_URLS[CURRENT_ENV];
+switch (CURRENT_ENV) {
+  case ENV.PRODUCTION:
+    API_BASE_URL = RAW.PROD!;
+    break;
+  case ENV.STAGING:
+    API_BASE_URL = RAW.STAGING!;
+    break;
+  case ENV.DEVELOPMENT:
+  default:
+    API_BASE_URL =
+      RAW.DEV_AUTODETECT?.toLowerCase() === "true"
+        ? getLocalApiBaseUrl()
+        : RAW.DEV!;
+    break;
+}
+
+export { CURRENT_ENV, API_BASE_URL };

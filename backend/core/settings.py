@@ -187,6 +187,7 @@ SECRET_KEY = os.environ.get(
 # Internal OTP Settings for Development
 AUTH_USE_INTERNAL_OTP = os.environ.get("AUTH_USE_INTERNAL_OTP", default=False)
 AUTH_OTP_EXPIRY_SECONDS = os.environ.get("AUTH_OTP_EXPIRY_SECONDS", default=300)
+AUTH_OTP_MAX_ATTEMPTS = os.environ.get("AUTH_OTP_MAX_ATTEMPTS", default=5)
 
 # RevenueCat Settings
 REVENUECAT_API_KEY = os.environ.get("REVENUECAT_API_KEY", "")
@@ -198,8 +199,11 @@ DEFAULT_COIN_GRANT_NEW_USER = int(os.environ.get("DEFAULT_COIN_GRANT_NEW_USER", 
 COIN_TRANSACTION_RETENTION_DAYS = int(
     os.environ.get("COIN_TRANSACTION_RETENTION_DAYS", 365)
 )
-AUTH_OTP_MAX_ATTEMPTS = os.environ.get("AUTH_OTP_MAX_ATTEMPTS", default=5)
 
 # Cloudflare Stream Configuration
 CLOUDFLARE_ACCOUNT_ID = os.environ.get("CLOUDFLARE_ACCOUNT_ID", "")
 CLOUDFLARE_API_TOKEN = os.environ.get("CLOUDFLARE_API_TOKEN", "")
+
+MSG_CENTRAL_PASSWORD = os.environ.get("MSG_CENTRAL_PASSWORD", "")
+MSG_CENTRAL_CUSTOMER_ID = os.environ.get("MSG_CENTRAL_CUSTOMER_ID", "")
+

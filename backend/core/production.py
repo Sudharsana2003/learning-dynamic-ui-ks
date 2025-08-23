@@ -23,13 +23,24 @@ if not SECRET_KEY:
 
 # Allowed hosts - restrict to your Azure domain
 ALLOWED_HOSTS = [
-    os.environ.get("WEBSITE_HOSTNAME"),  # Azure App Service hostname
+    os.environ.get("WEBSITE_DEFAULT_HOSTNAME"),  # Azure App Service hostname
     "*.azurewebsites.net",  # Azure subdomain
     "localhost",  # For local testing
+    "testkadhaishorts.azurewebsites.net", 
+    "169.254.137.2",
+    "169.254.137.3",
+    "169.254.137.5"
 ]
 
-# Remove None values and empty strings
-ALLOWED_HOSTS = [host for host in ALLOWED_HOSTS if host]
+CSRF_TRUSTED_ORIGINS = [
+    f"https://{os.environ.get('WEBSITE_DEFAULT_HOSTNAME')}"
+    if os.environ.get("WEBSITE_DEFAULT_HOSTNAME")
+    else "https://testkadhaishorts.azurewebsites.net"
+]
+CSRF_TRUSTED_ORIGINS = [o for o in CSRF_TRUSTED_ORIGINS if o]
+
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+USE_X_FORWARDED_HOST = True
 
 # HTTPS and Security Settings
 SECURE_SSL_REDIRECT = True  # Redirect all HTTP to HTTPS
@@ -250,3 +261,11 @@ if not ADMIN_ENABLED:
         ]
     except NameError:
         pass
+    
+MSG_CENTRAL_PASSWORD = os.environ.get("MSG_CENTRAL_PASSWORD")
+MSG_CENTRAL_CUSTOMER_ID = os.environ.get("MSG_CENTRAL_CUSTOMER_ID")
+
+if not all([MSG_CENTRAL_CUSTOMER_ID, MSG_CENTRAL_PASSWORD]):
+    raise ValueError(
+        "Message Central configuration is incomplete. Check environment variables."
+    )

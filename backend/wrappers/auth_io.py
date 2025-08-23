@@ -1,6 +1,6 @@
 import base64
-import os
 
+from django.conf import settings
 import requests
 from rest_framework_simplejwt.tokens import RefreshToken
 
@@ -8,7 +8,7 @@ MESSAGE_CENTRAL_BASE_URL = "https://cpaas.messagecentral.com"
 
 
 def generate_token(customer_id):
-    password = os.environ.get("MSG_CENTRAL_PASSWORD")
+    password = getattr(settings, "MSG_CENTRAL_PASSWORD")
     base64_string = base64.b64encode(password.encode("utf-8")).decode("utf-8")
     url = f"{MESSAGE_CENTRAL_BASE_URL}/auth/v1/authentication/token?customerId={customer_id}&key={base64_string}&scope=NEW"
     headers = {
@@ -23,7 +23,8 @@ def generate_token(customer_id):
 
 
 def get_otp_from_message_central(country_code, phone_number):
-    auth_token = generate_token(os.environ.get("MSG_CENTRAL_CUSTOMER_ID"))
+    customer_id = getattr(settings, "MSG_CENTRAL_CUSTOMER_ID")
+    auth_token = generate_token(customer_id)
     url = f"{MESSAGE_CENTRAL_BASE_URL}/verification/v3/send"
     print(f"url: {url}")
 
@@ -45,7 +46,8 @@ def get_otp_from_message_central(country_code, phone_number):
 
 
 def validate_otp_by_message_central(verification_id, otp_code):
-    auth_token = generate_token(os.environ.get("MSG_CENTRAL_CUSTOMER_ID"))
+    customer_id = getattr(settings, "MSG_CENTRAL_CUSTOMER_ID")
+    auth_token = generate_token(customer_id)
     url = f"{MESSAGE_CENTRAL_BASE_URL}/verification/v3/validateOtp"
 
     # Build the request parameters
