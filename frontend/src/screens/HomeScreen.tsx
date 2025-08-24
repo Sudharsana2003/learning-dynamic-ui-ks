@@ -1,17 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   View,
-  Text,
-  FlatList,
   StyleSheet,
-  TouchableOpacity,
-  Image,
-  Pressable,
+  FlatList,
   ListRenderItemInfo,
+  Alert,
 } from "react-native";
 import apiClient from "../api/apiClient";
 import { HomeData, Show } from "../types/types";
-import { ScrollView } from "react-native";
 import Topbar from "../components/home/Topbar";
 import GenreTabs from "../components/home/GenreTabs";
 import Row from "../components/home/Row";
@@ -39,7 +35,6 @@ const HomeScreen = () => {
     let mounted = true;
     (async () => {
       try {
-        // Fetch genres from API
         const genreRes = await apiClient.get("/contents/genres/");
         if (mounted && Array.isArray(genreRes.data)) {
           setGenres(["New", ...genreRes.data.map((g: any) => g.name)]);
@@ -57,15 +52,10 @@ const HomeScreen = () => {
     let mounted = true;
     (async () => {
       try {
-        // Pass genre as query param if not "New"
         const params =
-          activeGenre && activeGenre !== "New"
-            ? { genre: activeGenre }
-            : {};
+          activeGenre && activeGenre !== "New" ? { genre: activeGenre } : {};
         const res = await apiClient.get("/user_progress/home/", { params });
-        if (mounted) {
-          setHome(res.data);
-        }
+        if (mounted) setHome(res.data);
       } catch (e) {
         console.error("Failed to load home:", e);
       }
@@ -77,28 +67,10 @@ const HomeScreen = () => {
 
   const sections: Section[] = useMemo(
     () => [
-      {
-        key: "continue",
-        title: "Continue Watching",
-        data: home.continue_watching,
-      },
-      {
-        key: "latest",
-        title: "Latest Releases",
-        data: home.latest_releases,
-      },
-      {
-        key: "soon",
-        title: "Coming Soon",
-        data: home.coming_soon,
-        variant: "comingSoon",
-      },
-      {
-        key: "like",
-        title: "You Might Like",
-        data: home.you_might_like,
-        variant: "wide",
-      },
+      { key: "continue", title: "Continue Watching", data: home.continue_watching },
+      { key: "latest", title: "Latest Releases", data: home.latest_releases },
+      { key: "soon", title: "Coming Soon", data: home.coming_soon, variant: "comingSoon" },
+      { key: "like", title: "You Might Like", data: home.you_might_like, variant: "wide" },
     ],
     [home]
   );
@@ -108,6 +80,17 @@ const HomeScreen = () => {
     [navigation]
   );
 
+  const reserveShow = useCallback(
+    async (show: Show) => {
+      try {
+        await apiClient.post("/user_progress/reserve/", { show_id: show.id });
+      } catch (e) {
+        Alert.alert("Reserve", "Failed to reserve this show.");
+      }
+    },
+    []
+  );
+
   const renderRow = useCallback(
     ({ item }: ListRenderItemInfo<Section>) => (
       <Row
@@ -115,9 +98,10 @@ const HomeScreen = () => {
         data={item.data}
         variant={item.variant}
         onPressCard={(show) => navigation.navigate("VideoFeedScreen", { showId: show.id })}
+        onReservePress={reserveShow}
       />
     ),
-    [navigation]
+    [navigation, reserveShow]
   );
 
   return (
@@ -139,17 +123,9 @@ const HomeScreen = () => {
   );
 };
 
-/* --------------------------------- Styles ---------------------------------- */
-
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: "#000" },
   content: { paddingBottom: 24 },
 });
-
-/* --------------------------------- Utils ----------------------------------- */
-
-function equalsIgnoreCase(a: string, b: string) {
-  return String(a).toLowerCase() === String(b).toLowerCase();
-}
 
 export default HomeScreen;

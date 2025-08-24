@@ -1,5 +1,5 @@
 import React from "react";
-import { View, Text, TouchableOpacity } from "react-native";
+import { View, Text } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import StyledSolidButton from "../components/StyledSolidButton";
 import SecondaryLogo from "@assets/loginVerification/Secondary-logo.svg";
@@ -45,12 +45,7 @@ const VerificationSuccessScreen: React.FC = () => {
         <Text
           style={[
             typography.bodyText,
-            {
-              fontSize: 24,
-              fontWeight: "bold",
-              marginBottom: 10,
-              textAlign: "center",
-            },
+            { fontSize: 24, fontWeight: "bold", marginBottom: 10 },
           ]}
         >
           Verified!!
@@ -65,11 +60,12 @@ const VerificationSuccessScreen: React.FC = () => {
         </Text>
       </View>
 
-      {/* Fixed bottom button */}
       <View style={{ marginBottom: 20 }}>
         <StyledSolidButton
           title="Start Exploring"
-          onPress={() => navigation.navigate("Root")}
+          onPress={() =>
+            navigation.reset({ index: 0, routes: [{ name: "Root" }] })
+          }
         />
       </View>
     </View>

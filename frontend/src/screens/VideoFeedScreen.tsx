@@ -6,10 +6,11 @@ import { useRoute } from "@react-navigation/native";
 
 const { height } = Dimensions.get("window");
 
-// Define episode type
+// Define episode type (minimal fields used by this screen)
 type Episode = {
   id: number;
-  name: string;
+  name?: string;           // for backward compatibility
+  title?: string;          // preferred in new backend
 };
 
 type PlaybackData = {
@@ -26,12 +27,13 @@ type RouteParams = {
 
 const VideoFeedScreen: React.FC = () => {
   const route = useRoute();
-  const { showId } = route.params as RouteParams;  
+  const { showId } = route.params as RouteParams;
+
   const [episodes, setEpisodes] = useState<Episode[]>([]);
   const [playbackData, setPlaybackData] = useState<PlaybackData>({});
   const [activeIndex, setActiveIndex] = useState(0);
 
-  // NEW: cache for stream_data keyed by episodeId
+  // Cache for stream_data keyed by episodeId to avoid re-calling stream API
   const [streamCache, setStreamCache] = useState<StreamCache>({});
 
   const flatListRef = useRef<FlatList<Episode>>(null);
@@ -40,7 +42,7 @@ const VideoFeedScreen: React.FC = () => {
     if (!showId) return;
     apiClient
       .get(`user_progress/show/${showId}/episodes/`)
-      .then((res) => setEpisodes(res.data))
+      .then((res) => setEpisodes(res.data || []))
       .catch(() => setEpisodes([]));
   }, [showId]);
 
@@ -49,6 +51,7 @@ const VideoFeedScreen: React.FC = () => {
     if (episodes.length === 0) return;
     const episodeId = episodes[activeIndex]?.id;
     if (!episodeId) return;
+
     apiClient
       .get(`user_progress/video/playback/${episodeId}/`)
       .then((res) =>
@@ -56,7 +59,10 @@ const VideoFeedScreen: React.FC = () => {
           ...prev,
           [episodeId]: res.data,
         }))
-      );
+      )
+      .catch(() => {
+        /* optional per-episode error handling */
+      });
   }, [episodes, activeIndex]);
 
   const onViewableItemsChanged = useRef(
@@ -67,17 +73,14 @@ const VideoFeedScreen: React.FC = () => {
     }
   );
 
-  // NEW: allow selecting an episode from the EpisodesModal
   const handleSelectEpisode = (episodeId: number) => {
     const index = episodes.findIndex((e) => e.id === episodeId);
     if (index >= 0) {
-      // Scroll and set active index; this will trigger playback fetch + stream
       flatListRef.current?.scrollToIndex({ index, animated: true });
       setActiveIndex(index);
     }
   };
 
-  // NEW: expose a setter to store stream_data in cache
   const handleCacheStream = (episodeId: number, streamData: any) => {
     setStreamCache((prev) => (prev[episodeId] ? prev : { ...prev, [episodeId]: streamData }));
   };
@@ -96,12 +99,11 @@ const VideoFeedScreen: React.FC = () => {
           <VideoScreen
             episodeId={item.id}
             episodePlayback={playbackData[item.id]}
-            episodes={episodes}
+            episodes={episodes as any}
             isActive={index === activeIndex}
             currentEpisodeNumber={index + 1}
             episodesLength={episodes.length}
             onSelectEpisode={handleSelectEpisode}
-            // pass cached stream_data for this episode if present
             cachedStream={streamCache[item.id]}
             onCacheStream={handleCacheStream}
           />

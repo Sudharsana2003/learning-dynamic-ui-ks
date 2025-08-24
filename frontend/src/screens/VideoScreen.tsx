@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from "react";
-import { View, Text, Dimensions, Share, ActivityIndicator } from "react-native";
+import { View, Text, Dimensions, Share, ActivityIndicator, Alert } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { useEvent } from "expo";
 import { useVideoPlayer } from "expo-video";
@@ -28,7 +28,7 @@ const LANGUAGES = [
 const PLAYBACK_SPEEDS = [0.5, 1.0, 1.5, 2.0];
 
 type VideoScreenProps = {
-  episodeId: number;                          // NEW: explicit id
+  episodeId: number;
   episodePlayback: any;
   isActive: boolean;
   episodesLength: number;
@@ -36,8 +36,8 @@ type VideoScreenProps = {
   episodes: Array<any>;
   onSelectEpisode?: (episodeId: number) => void;
 
-  //cache plumbing
-  cachedStream?: any;                          // stream_data if cached
+  // stream cache plumbing
+  cachedStream?: any;
   onCacheStream?: (episodeId: number, streamData: any) => void;
 };
 
@@ -63,11 +63,11 @@ const VideoScreen: React.FC<VideoScreenProps> = ({
   const [languageVisible, setLanguageVisible] = useState(false);
   const [selectedLanguage, setSelectedLanguage] = useState("Ta");
 
+  // --- My List state (server-backed) ---
   const [isInList, setIsInList] = useState(false);
+  const [listBusy, setListBusy] = useState(false);
 
-  // Prefer cached stream_data first; fallback to playback's stream_data
-  const initialStream = cachedStream ?? episodePlayback?.stream_data ?? null;
-  const [streamData, setStreamData] = useState<any>(initialStream);
+  const [streamData, setStreamData] = useState<any>(cachedStream ?? episodePlayback?.stream_data ?? null);
   const [loadingStream, setLoadingStream] = useState(false);
 
   const controlTimeoutRef = useRef<any>(null);
@@ -77,43 +77,90 @@ const VideoScreen: React.FC<VideoScreenProps> = ({
   const durationSeconds = streamData?.duration_seconds ?? 0;
   const episodeTitle = episodePlayback?.episode_title || "";
 
-  // Create player from stream_url (can be empty string initially)
+  // Player
   const player = useVideoPlayer(streamData?.stream_url ?? "", (p) => {
     p.loop = true;
   });
 
-  // Keep streamData in sync with cache/playback changes
+  // ---------- My List: status & toggle ----------
   useEffect(() => {
-    // If we already have cached data for this episode, use it and skip API
+    let cancelled = false;
+    const fetchStatus = async () => {
+      if (!episodeId) return;
+      try {
+        const res = await apiClient.get(`user_progress/mylist/episodes/status/${episodeId}/`);
+        if (!cancelled) setIsInList(!!res.data?.in_list);
+      } catch {
+        if (!cancelled) setIsInList(false);
+      }
+    };
+    fetchStatus();
+    return () => {
+      cancelled = true;
+    };
+  }, [episodeId]);
+
+  const addToList = async () => {
+    setListBusy(true);
+    try {
+      await apiClient.post(`user_progress/mylist/episodes/add/`, { episode_id: episodeId });
+      setIsInList(true);
+    } catch (e) {
+      Alert.alert("My List", "Failed to add episode.");
+    } finally {
+      setListBusy(false);
+    }
+  };
+
+  const removeFromList = async () => {
+    setListBusy(true);
+    try {
+      await apiClient.post(`user_progress/mylist/episodes/remove/`, { episode_id: episodeId });
+      setIsInList(false);
+    } catch {
+      Alert.alert("My List", "Failed to remove episode.");
+    } finally {
+      setListBusy(false);
+    }
+  };
+
+  const handleAddToList = () => {
+    if (listBusy) return;
+    if (isInList) removeFromList();
+    else addToList();
+  };
+  // -----------------------------------------------
+
+  // Stream data fetch/usage (with cache)
+  useEffect(() => {
+    // Use cached stream if present
     if (cachedStream) {
       setStreamData(cachedStream);
       return;
     }
 
-    // If no access, or we already have stream_data from playback, just use it and don't call API
     if (!episodePlayback) return;
 
     const canAccess = episodePlayback?.has_access === true;
 
     if (!canAccess) {
-      // fallback to any provided stream_data (preview) or nothing
       setStreamData(episodePlayback?.stream_data ?? null);
       return;
     }
 
-    // If we have a valid stream_url already (from playback), just use it and cache it
+    // If playback already has a valid URL, use & cache it
     if (episodePlayback?.stream_data?.stream_url) {
       setStreamData(episodePlayback.stream_data);
       onCacheStream?.(episodeId, episodePlayback.stream_data);
       return;
     }
 
-    // Otherwise, call API ONCE and cache it
+    // Else call stream endpoint once and cache
     let cancelled = false;
     const fetchStreamUrl = async () => {
       setLoadingStream(true);
       try {
-        const response = await apiClient.post("/user_progress/video/stream/", {
+        const response = await apiClient.post(`user_progress/video/stream/`, {
           episode_id: episodePlayback.episode_id ?? episodeId,
           quality: episodePlayback?.stream_data?.quality || "hls",
           duration_seconds: episodePlayback?.stream_data?.duration_seconds || 1800,
@@ -123,10 +170,9 @@ const VideoScreen: React.FC<VideoScreenProps> = ({
         if (!cancelled) {
           const sd = response.data.stream_data;
           setStreamData(sd);
-          onCacheStream?.(episodeId, sd); // cache it so revisits don't re-fetch
+          onCacheStream?.(episodeId, sd);
         }
       } catch (err) {
-        console.error("Error fetching stream URL:", err);
         if (!cancelled) setStreamData(null);
       } finally {
         if (!cancelled) setLoadingStream(false);
@@ -137,14 +183,13 @@ const VideoScreen: React.FC<VideoScreenProps> = ({
     return () => {
       cancelled = true;
     };
-    // Re-run when episode changes or a fresh cachedStream arrives
   }, [episodeId, episodePlayback, cachedStream, onCacheStream]);
 
   const { isPlaying } = useEvent(player, "playingChange", {
     isPlaying: player.playing,
   });
 
-  // Handle play/pause based on visibility
+  // Play/pause based on visibility
   useEffect(() => {
     if (isActive) {
       player?.play();
@@ -153,6 +198,7 @@ const VideoScreen: React.FC<VideoScreenProps> = ({
     }
   }, [isActive]);
 
+  // Track current time
   useEffect(() => {
     const interval = setInterval(() => {
       if (player) setCurrentTime(player.currentTime ?? 0);
@@ -160,10 +206,12 @@ const VideoScreen: React.FC<VideoScreenProps> = ({
     return () => clearInterval(interval);
   }, [player]);
 
+  // Derive slider max
   useEffect(() => {
     setDuration(durationSeconds / 100);
   }, [durationSeconds]);
 
+  // Set playback speed
   useEffect(() => {
     if (player) player.playbackRate = playbackSpeed;
   }, [playbackSpeed, player]);
@@ -174,13 +222,11 @@ const VideoScreen: React.FC<VideoScreenProps> = ({
     if (controlTimeoutRef.current) clearTimeout(controlTimeoutRef.current);
   };
 
-  const handleAddToList = () => setIsInList((prev) => !prev);
-
   const handleShare = async () => {
     try {
       await Share.share({ message: streamData?.stream_url || "" });
-    } catch (error) {
-      console.error("Error sharing:", error);
+    } catch {
+      /* ignore */
     }
   };
 
@@ -209,7 +255,7 @@ const VideoScreen: React.FC<VideoScreenProps> = ({
         style={{ position: "absolute", bottom: 0, width: "100%", height: 200, zIndex: 5 }}
       />
 
-      {/* Overlay Controls */}
+      {/* Overlay Controls (My List wired) */}
       <OverlayControls
         onSettingsPress={() => setSettingsVisible(true)}
         onAddToList={handleAddToList}
@@ -218,13 +264,22 @@ const VideoScreen: React.FC<VideoScreenProps> = ({
         onEpisodesPress={() => setEpisodesVisible(true)}
       />
 
-      {/* Settings / Menus */}
+      {/* Settings, Speed, Language, Quality Modals */}
       <SettingsModal
         visible={settingsVisible}
         onClose={() => setSettingsVisible(false)}
-        onLanguagePress={() => { setSettingsVisible(false); setLanguageVisible(true); }}
-        onSpeedPress={() => { setSettingsVisible(false); setSpeedVisible(true); }}
-        onQualityPress={() => { setSettingsVisible(false); setQualityVisible(true); }}
+        onLanguagePress={() => {
+          setSettingsVisible(false);
+          setLanguageVisible(true);
+        }}
+        onSpeedPress={() => {
+          setSettingsVisible(false);
+          setSpeedVisible(true);
+        }}
+        onQualityPress={() => {
+          setSettingsVisible(false);
+          setQualityVisible(true);
+        }}
         playbackSpeed={playbackSpeed}
         selectedLanguage={selectedLanguage}
         selectedQuality={""}
@@ -234,14 +289,20 @@ const VideoScreen: React.FC<VideoScreenProps> = ({
         onClose={() => setSpeedVisible(false)}
         speeds={PLAYBACK_SPEEDS}
         selectedSpeed={playbackSpeed}
-        onSelectSpeed={(speed: number) => { setPlaybackSpeed(speed); setSpeedVisible(false); }}
+        onSelectSpeed={(speed: number) => {
+          setPlaybackSpeed(speed);
+          setSpeedVisible(false);
+        }}
       />
       <LanguageSelectionModal
         visible={languageVisible}
         onClose={() => setLanguageVisible(false)}
         languages={LANGUAGES}
         selectedLanguage={selectedLanguage}
-        onSelectLanguage={(lang: string) => { setSelectedLanguage(lang); setLanguageVisible(false); }}
+        onSelectLanguage={(lang: string) => {
+          setSelectedLanguage(lang);
+          setLanguageVisible(false);
+        }}
       />
       <QualitySelectionModal
         visible={qualityVisible}
@@ -251,7 +312,7 @@ const VideoScreen: React.FC<VideoScreenProps> = ({
         onSelectQuality={() => setQualityVisible(false)}
       />
 
-      {/* Episodes Modal (row click uses cache-aware jump) */}
+      {/* Episodes Drawer */}
       <EpisodesModal
         visible={episodesVisible}
         onClose={() => setEpisodesVisible(false)}

@@ -5,7 +5,7 @@ from django.contrib.auth import get_user_model
 from contents.models import Episode
 from contents.serializers import EpisodeSerializer, GenreSerializer, ShowSerializer
 
-from .models import Reservation, UserEpisodeUnlock
+from .models import Reservation, UserEpisodeUnlock, SavedEpisode
 
 User = get_user_model()
 
@@ -80,10 +80,11 @@ class EpisodeAccessStatusSerializer(serializers.Serializer):
 
 class ReservationSerializer(serializers.ModelSerializer):
     """Serializer for show reservations"""
+    show = ShowSerializer()
 
     class Meta:
         model = Reservation
-        fields = "__all__"
+        fields = ["id", "show", "created_at"]
 
 
 class VideoStreamSerializer(serializers.Serializer):
@@ -217,3 +218,18 @@ class EpisodeListSerializer(serializers.ModelSerializer):
     class Meta:
         model = Episode
         fields = ["id", "name", "show", "unlock_time", "episode_number", "genre", "coin_cost", "video_duration"]
+        
+        
+class EpisodeListFollowRequestSerializer(serializers.Serializer):
+    episode_id = serializers.IntegerField()
+
+class EpisodeInListStatusSerializer(serializers.Serializer):
+    episode_id = serializers.IntegerField()
+    in_list = serializers.BooleanField()
+
+class UserEpisodeListItemSerializer(serializers.ModelSerializer):
+    episode = EpisodeListSerializer(read_only=True)
+
+    class Meta:
+        model = SavedEpisode
+        fields = ("id", "episode", "created_at")

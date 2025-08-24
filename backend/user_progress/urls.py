@@ -15,11 +15,13 @@ from .views import (
     UserVideoHistoryView,
     VideoProgressTrackingView,
     get_episodes_list,
+    MyListViewSet
 )
 
 # DRF Router for ViewSet-based endpoints
 router = DefaultRouter()
 router.register(r"unlocks", EpisodeUnlockViewSet, basename="episode-unlock")
+router.register(r"mylist/episodes", MyListViewSet, basename="mylist-episodes")
 
 urlpatterns = [
     # API endpoints for episode unlocks (ViewSet)
@@ -57,4 +59,5 @@ urlpatterns = [
     ),
     path("home/", HomeScreenView.as_view(), name="home-screen"),
     path('show/<int:show_id>/episodes/', get_episodes_list, name='show-episodes'),
+    
 ]

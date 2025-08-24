@@ -8,14 +8,15 @@ type Variant = "default" | "comingSoon" | "wide";
 
 type Props = {
   show: Show;
-  onPress: () => void;
+  onPress?: () => void;              // ignored for comingSoon
   variant?: Variant;
+  onReservePress?: () => void;
 };
 
 const SIZES = {
-  default: { W: 133, H: 272, IMAGE_H: 191, GAP: 10 },
-  comingSoon: { W: 133, H: 272, IMAGE_H: 191, GAP: 10 },
-  wide: { W: 208, H: 253, IMAGE_H: 130, GAP: 10 },
+  default:     { W: 133, H: 272, IMAGE_H: 191, GAP: 10 },
+  comingSoon:  { W: 133, H: 272, IMAGE_H: 191, GAP: 10 },
+  wide:        { W: 208, H: 253, IMAGE_H: 130, GAP: 10 },
 } as const;
 
 export const cardMetrics = (variant: Variant = "default") => SIZES[variant];
@@ -24,11 +25,18 @@ const ShowCard = React.memo(function ShowCard({
   show,
   onPress,
   variant = "default",
+  onReservePress,
 }: Props) {
   const { W, H, IMAGE_H } = cardMetrics(variant);
 
+  const CardContainer: React.ComponentType<any> =
+    variant === "comingSoon" ? View : Pressable;
+
   return (
-    <Pressable style={[styles.card, { width: W, height: H }]} onPress={onPress}>
+    <CardContainer
+      style={[styles.card, { width: W, height: H }]}
+      {...(variant !== "comingSoon" ? { onPress } : {})} // disable card tap for Coming Soon
+    >
       <View style={[styles.imageWrap, { height: IMAGE_H }]}>
         <Image
           source={{ uri: show.thumbnail }}
@@ -37,10 +45,17 @@ const ShowCard = React.memo(function ShowCard({
         />
 
         {variant === "comingSoon" && (
-          <View style={styles.reservePill}>
+          <Pressable
+            onPress={onReservePress}
+            style={[
+              styles.reservePill
+            ]}
+          >
             <ReserveIcon width={14} height={14} />
-            <Text style={styles.reserveText}>Reserve</Text>
-          </View>
+            <Text style={styles.reserveText}>
+              {"Reserve"}
+            </Text>
+          </Pressable>
         )}
       </View>
 
@@ -50,7 +65,7 @@ const ShowCard = React.memo(function ShowCard({
       <Text style={[typography.smallText, styles.genre]} numberOfLines={1}>
         {show?.genre?.name}
       </Text>
-    </Pressable>
+    </CardContainer>
   );
 });
 
@@ -58,15 +73,15 @@ const styles = StyleSheet.create({
   card: { marginRight: 12 },
   imageWrap: { borderRadius: 12, overflow: "hidden" },
   image: { width: "100%", height: "100%" },
-  title: { color: "#fff", marginTop: 6, fontSize: 20},
-  genre: { color: "#fff", marginTop: 3, fontSize: 16},
+  title: { color: "#fff", marginTop: 6, fontSize: 20 },
+  genre: { color: "#fff", marginTop: 3, fontSize: 16 },
 
-  // subtle grey pill like the mock
+  // centered-ish translucent pill
   reservePill: {
     position: "absolute",
     bottom: 8,
-    left: "50%", // push to center
-    transform: [{ translateX: -50 }], // offset by half its width
+    left: "50%",
+    transform: [{ translateX: -50 }],
     flexDirection: "row",
     alignItems: "center",
     paddingHorizontal: 10,
@@ -75,11 +90,7 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(255,255,255,0.25)",
     marginLeft: 15,
   },
-  reserveText: {
-    color: "#fff",
-    fontSize: 12,
-    marginLeft: 6,
-  },
+  reserveText: { color: "#fff", fontSize: 12, marginLeft: 6 },
 });
 
 export default ShowCard;

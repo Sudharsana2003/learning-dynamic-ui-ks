@@ -58,3 +58,16 @@ class Reservation(models.Model):
 
     def __str__(self):
         return f"{self.user.username} reserved {self.show.title}"
+    
+class SavedEpisode(models.Model):
+    user = models.ForeignKey(CustomUser, on_delete=models.CASCADE, related_name="saved_episodes")
+    episode = models.ForeignKey(Episode, on_delete=models.CASCADE, related_name="saved_by_users")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ("user", "episode")
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.user_id} saved episode {self.episode_id}"
+

@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, createContext } from "react";
-import { View, ActivityIndicator, Text, StatusBar, Platform } from "react-native";
+import { View, ActivityIndicator, Text, StatusBar } from "react-native";
 import { NavigationContainer } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import * as SecureStore from "expo-secure-store";
@@ -12,7 +12,6 @@ import {
 import {
   SafeAreaProvider,
   SafeAreaView,
-  useSafeAreaInsets,
 } from "react-native-safe-area-context";
 
 // Screens
@@ -140,24 +139,26 @@ export default function App() {
             </View>
           </SafeAreaFullscreen>
         ) : (
-          // Main app, fully safe-area wrapped
           <SafeAreaFullscreen>
             <NavigationContainer>
-              <Stack.Navigator
-                screenOptions={{
-                  headerShown: false,
-                  // If you ever show headers, this prevents the RN header from
-                  // colliding with OS bars:
-                  // headerTransparent: false,
-                  // contentStyle: { backgroundColor: "#000" },
-                }}
-              >
+              <Stack.Navigator screenOptions={{ headerShown: false }}>
                 {isAuthenticated ? (
                   <>
                     <Stack.Screen name="Root" component={BottomTabNavigator} />
                     <Stack.Screen name="Search" component={SearchScreen} />
                     <Stack.Screen name="Home" component={HomeScreen} />
-                    <Stack.Screen name="VideoFeedScreen" component={VideoFeedScreen} />
+                    <Stack.Screen
+                      name="VideoFeedScreen"
+                      component={VideoFeedScreen}
+                    />
+                    <Stack.Screen
+                      name="VerificationSuccessScreen"
+                      component={VerificationSuccessScreen}
+                    />
+                    <Stack.Screen
+                      name="SelectLanguageScreen"
+                      component={SelectLanguageScreen}
+                    />
                   </>
                 ) : (
                   <>
@@ -172,10 +173,6 @@ export default function App() {
                     <Stack.Screen
                       name="OtpVerificationScreen"
                       component={OtpVerificationScreen}
-                    />
-                    <Stack.Screen
-                      name="VerificationSuccessScreen"
-                      component={VerificationSuccessScreen}
                     />
                   </>
                 )}

@@ -1,12 +1,10 @@
-import React, { useState, useRef, useEffect } from "react";
+import React, { useState, useRef, useEffect, useContext } from "react";
 import {
   View,
   Text,
   TextInput,
-  TouchableOpacity,
   KeyboardAvoidingView,
   Platform,
-  ActivityIndicator,
 } from "react-native";
 import StyledSolidButton from "../components/StyledSolidButton";
 import { useNavigation, useRoute } from "@react-navigation/native";
@@ -17,11 +15,14 @@ import { verifyOtp, sendOtp } from "api/auth";
 import * as SecureStore from "expo-secure-store";
 import { otpSchema } from "../schemas/validationSchemas";
 import { getErrorMessage } from "utils/error.";
+import { AuthContext } from "../../App";
 
 const OTP_LENGTH = 6;
 
 const OtpVerificationScreen: React.FC = () => {
   const navigation = useNavigation<any>();
+  const { signIn } = useContext(AuthContext);
+
   const [otp, setOtp] = useState<string[]>(Array(OTP_LENGTH).fill(""));
   const [errors, setErrors] = useState<{ otp?: string }>({});
   const inputRefs = useRef<TextInput[]>([]);
@@ -34,7 +35,6 @@ const OtpVerificationScreen: React.FC = () => {
   const [currentVerificationId, setCurrentVerificationId] =
     useState(verificationId);
 
-  // Countdown timer
   useEffect(() => {
     if (timer > 0) {
       const interval = setInterval(() => setTimer((t) => t - 1), 1000);
@@ -116,7 +116,9 @@ const OtpVerificationScreen: React.FC = () => {
         await SecureStore.setItemAsync("accessToken", res.data.access);
         await SecureStore.setItemAsync("refreshToken", res.data.refresh);
         await SecureStore.setItemAsync("userId", String(res.data.user));
-        navigation.replace("VerificationSuccessScreen");
+
+        // Flip authenticated flag
+        await signIn(res.data.access);
       } else {
         setErrors({ otp: res?.data?.message || "Invalid OTP" });
       }
