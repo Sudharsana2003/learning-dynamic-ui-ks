@@ -33,7 +33,7 @@ const OverlayControls: React.FC<any> = ({
     >
       <SettingsIcon width={30} height={30} />
       <Text style={{ color: "white", fontSize: 12, marginTop: 4 }}>
-        Settings
+        Settings {" "}
       </Text>
     </TouchableOpacity>
 
@@ -48,7 +48,7 @@ const OverlayControls: React.FC<any> = ({
         <AddToListIcon width={30} height={30} />
       )}
       <Text style={{ color: "white", fontSize: 12, marginTop: 4 }}>
-        {isInList ? "Added" : "My List"}
+        {isInList ? "Added " : "My List "}
       </Text>
     </TouchableOpacity>
 
@@ -59,7 +59,7 @@ const OverlayControls: React.FC<any> = ({
     >
       <PlaylistIcon width={30} height={30} />
       <Text style={{ color: "white", fontSize: 12, marginTop: 4 }}>
-        Episodes
+        Episodes {" "}
       </Text>
     </TouchableOpacity>
 
@@ -69,7 +69,7 @@ const OverlayControls: React.FC<any> = ({
       style={{ marginVertical: 12, alignItems: "center" }}
     >
       <ShareIcon width={30} height={30} />
-      <Text style={{ color: "white", fontSize: 12, marginTop: 4 }}>Share</Text>
+      <Text style={{ color: "white", fontSize: 12, marginTop: 4 }}>Share{"  "}</Text>
     </TouchableOpacity>
   </View>
 );

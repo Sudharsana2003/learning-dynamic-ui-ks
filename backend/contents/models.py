@@ -29,7 +29,7 @@ class Show(models.Model):
     is_coming_soon = models.BooleanField(default=False)
     created_at = models.DateTimeField(default=timezone.now)
     tags = models.CharField(max_length=255, blank=True)
-
+    trailer_url = models.URLField(blank=True, null=True)
 
 class Episode(models.Model):
     show = models.ForeignKey(Show, on_delete=models.CASCADE, related_name="episodes")
@@ -70,6 +70,7 @@ class Episode(models.Model):
     video_duration = models.FloatField(
         null=True, blank=True, help_text="Duration in seconds for the video"
     )
+    total_views = models.PositiveIntegerField(default=0)
 
     class Meta:
         unique_together = ("show", "episode_number")

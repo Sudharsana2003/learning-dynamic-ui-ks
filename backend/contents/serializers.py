@@ -18,8 +18,9 @@ class ShowSerializer(serializers.ModelSerializer):
 class ShowListSerializer(serializers.ModelSerializer):
     """Optimized serializer for show lists"""
 
-    episode_count = serializers.IntegerField(read_only=True)
+    episode_count = serializers.SerializerMethodField(read_only=True)
     genre = GenreSerializer(read_only=True)  # Return genre as object
+    reserved_count = serializers.SerializerMethodField(read_only=True)
 
     class Meta:
         model = Show
@@ -33,7 +34,17 @@ class ShowListSerializer(serializers.ModelSerializer):
             "created_at",
             "tags",
             "episode_count",
+            "trailer_url",
+            "reserved_count"
         ]
+        
+    
+    def get_reserved_count(self, obj):
+        from user_progress.models import Reservation
+        return Reservation.objects.filter(show=obj).count()
+    
+    def get_episode_count(self, obj):
+        return obj.episodes.count()
 
 
 class EpisodeSerializer(serializers.ModelSerializer):

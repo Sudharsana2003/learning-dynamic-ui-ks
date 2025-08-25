@@ -24,9 +24,9 @@ const getLocalApiBaseUrl = () => {
   const hostUri = Constants.expoConfig?.hostUri;
   if (hostUri) {
     const host = hostUri.split(":")[0];
-    return `http://${host}:8000/`;
+    return `http://${host}:8000`;
   }
-  return RAW.DEV ?? "http://127.0.0.1:8000/";
+  return RAW.DEV ?? "http://127.0.0.1:8000";
 };
 
 // --- Decide URL based on ENV ---

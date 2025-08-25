@@ -53,7 +53,7 @@ const ShowCard = React.memo(function ShowCard({
           >
             <ReserveIcon width={14} height={14} />
             <Text style={styles.reserveText}>
-              {"Reserve"}
+              {"Reserve "}
             </Text>
           </Pressable>
         )}

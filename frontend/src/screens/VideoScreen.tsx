@@ -88,7 +88,7 @@ const VideoScreen: React.FC<VideoScreenProps> = ({
     const fetchStatus = async () => {
       if (!episodeId) return;
       try {
-        const res = await apiClient.get(`user_progress/mylist/episodes/status/${episodeId}/`);
+        const res = await apiClient.get(`/user_progress/mylist/episodes/status/${episodeId}/`);
         if (!cancelled) setIsInList(!!res.data?.in_list);
       } catch {
         if (!cancelled) setIsInList(false);
@@ -103,7 +103,7 @@ const VideoScreen: React.FC<VideoScreenProps> = ({
   const addToList = async () => {
     setListBusy(true);
     try {
-      await apiClient.post(`user_progress/mylist/episodes/add/`, { episode_id: episodeId });
+      await apiClient.post(`/user_progress/mylist/episodes/add/`, { episode_id: episodeId });
       setIsInList(true);
     } catch (e) {
       Alert.alert("My List", "Failed to add episode.");
@@ -115,7 +115,7 @@ const VideoScreen: React.FC<VideoScreenProps> = ({
   const removeFromList = async () => {
     setListBusy(true);
     try {
-      await apiClient.post(`user_progress/mylist/episodes/remove/`, { episode_id: episodeId });
+      await apiClient.post(`/user_progress/mylist/episodes/remove/`, { episode_id: episodeId });
       setIsInList(false);
     } catch {
       Alert.alert("My List", "Failed to remove episode.");
@@ -133,13 +133,13 @@ const VideoScreen: React.FC<VideoScreenProps> = ({
 
   // Stream data fetch/usage (with cache)
   useEffect(() => {
-    // Use cached stream if present
-    if (cachedStream) {
+    if (!episodePlayback) return;
+
+    // Only use cachedStream if it matches the current episodeId
+    if (cachedStream && cachedStream.episode_id === episodeId) {
       setStreamData(cachedStream);
       return;
     }
-
-    if (!episodePlayback) return;
 
     const canAccess = episodePlayback?.has_access === true;
 
@@ -160,7 +160,7 @@ const VideoScreen: React.FC<VideoScreenProps> = ({
     const fetchStreamUrl = async () => {
       setLoadingStream(true);
       try {
-        const response = await apiClient.post(`user_progress/video/stream/`, {
+        const response = await apiClient.post(`/user_progress/video/stream/`, {
           episode_id: episodePlayback.episode_id ?? episodeId,
           quality: episodePlayback?.stream_data?.quality || "hls",
           duration_seconds: episodePlayback?.stream_data?.duration_seconds || 1800,
@@ -170,7 +170,7 @@ const VideoScreen: React.FC<VideoScreenProps> = ({
         if (!cancelled) {
           const sd = response.data.stream_data;
           setStreamData(sd);
-          onCacheStream?.(episodeId, sd);
+          onCacheStream?.(episodeId, sd); // Cache after success
         }
       } catch (err) {
         if (!cancelled) setStreamData(null);
@@ -178,7 +178,6 @@ const VideoScreen: React.FC<VideoScreenProps> = ({
         if (!cancelled) setLoadingStream(false);
       }
     };
-
     fetchStreamUrl();
     return () => {
       cancelled = true;

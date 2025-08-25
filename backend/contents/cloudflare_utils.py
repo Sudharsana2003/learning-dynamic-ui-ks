@@ -8,6 +8,10 @@ from typing import Dict, Optional
 import requests
 from django.conf import settings
 import time
+import logging
+import json
+
+logger = logging.getLogger(__name__)
 
 
 class CloudflareStreamClient:
@@ -74,42 +78,65 @@ class CloudflareStreamClient:
         if not (1 <= expires_in <= 86400):
             expires_in = 86400  # expires_in must be within 24 hours
 
-        allowed_countries = getattr(
-            settings, "ALLOWED_COUNTRIES", ["IN", "US", "CA", "GB", "AU"]
-        )
+        # --- Normalize allowed countries ---
+        allowed_countries = getattr(settings, "ALLOWED_COUNTRIES", ["IN", "US", "CA", "GB", "AU"])
+        if isinstance(allowed_countries, str):
+            allowed_countries = [c.strip().upper() for c in allowed_countries.split(",") if c.strip()]
+        elif isinstance(allowed_countries, (list, tuple, set)):
+            allowed_countries = [str(c).strip().upper() for c in allowed_countries if str(c).strip()]
+        else:
+            allowed_countries = []
 
-        access_rules = [
-            {
+        logger.debug(f"[StreamToken] Allowed countries after normalization: {allowed_countries}")
+
+        access_rules = []
+
+        # --- Country-based rule ---
+        if allowed_countries:
+            access_rules.append({
                 "type": "ip.geoip.country",
                 "action": "allow",
                 "country": allowed_countries,
-            }
-        ]
+            })
 
-        # REMOVED All UA-based rule: not supported by Stream tokens.
-
-        # Optional IP allow (must be an ARRAY of strings; CIDR or exact IP)
+        # --- IP allow rule ---
         if user_context and user_context.get("ip_address"):
-            ip = str(user_context["ip_address"])
-            # Use /32 for single IPv4; if you also have IPv6, include it too
-            access_rules.append(
-                {"type": "ip.src", "action": "allow", "ip": [f"{ip}/32" if ":" not in ip and "/" not in ip else ip]}
-            )
+            ip = str(user_context["ip_address"]).strip()
+            logger.debug(f"[StreamToken] Raw user IP: {ip}")
+            if ip:
+                if "/" not in ip:
+                    ip = f"{ip}/32" if ":" not in ip else f"{ip}/128"
+                logger.debug(f"[StreamToken] Normalized IP for access rule: {ip}")
+                access_rules.append({
+                    "type": "ip.src",
+                    "action": "allow",
+                    "ip": [ip],
+                })
 
-        # If you want strict allowlist behavior, finish with a catch-all block rule
-        access_rules.append({"type": "any", "action": "block"})
+        # --- Add catch-all block rule only if others exist ---
+        if access_rules:
+            access_rules.append({
+                "type": "any",
+                "action": "block",
+            })
 
         payload = {
-            "exp": now + expires_in,     # absolute epoch
-            "nbf": now - 60,             # valid immediately
+            "exp": now + expires_in,
+            "nbf": now - 60,
             "downloadable": False,
             "accessRules": access_rules,
         }
 
-        resp = requests.post(url, json=payload, headers=self.headers, timeout=20)
+        logger.info(f"[StreamToken] Sending payload to Cloudflare:\n{json.dumps(payload, indent=2)}")
+
+        headers = {**self.headers, "Content-Type": "application/json"}
+
         try:
+            resp = requests.post(url, json=payload, headers=headers, timeout=20)
             resp.raise_for_status()
+            logger.info(f"[StreamToken] Response {resp.status_code}: {resp.text}")
         except requests.HTTPError as e:
+            logger.error(f"[StreamToken] Cloudflare token API error: {resp.status_code} {resp.text}")
             raise RuntimeError(f"Cloudflare token API error: {resp.text}") from e
 
         token = resp.json()["result"]["token"]
@@ -119,6 +146,8 @@ class CloudflareStreamClient:
         stream_url = f"{base_url}/manifest/video.m3u8"
         if language_code:
             stream_url += f"?lang={language_code}"
+
+        logger.debug(f"[StreamToken] Final stream URL: {stream_url}")
         return stream_url
 
     def get_video_metadata(self, video_id: str) -> Dict:

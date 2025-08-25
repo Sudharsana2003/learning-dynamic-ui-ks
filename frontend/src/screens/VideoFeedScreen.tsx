@@ -41,7 +41,7 @@ const VideoFeedScreen: React.FC = () => {
   useEffect(() => {
     if (!showId) return;
     apiClient
-      .get(`user_progress/show/${showId}/episodes/`)
+      .get(`/user_progress/show/${showId}/episodes/`)
       .then((res) => setEpisodes(res.data || []))
       .catch(() => setEpisodes([]));
   }, [showId]);
@@ -53,7 +53,7 @@ const VideoFeedScreen: React.FC = () => {
     if (!episodeId) return;
 
     apiClient
-      .get(`user_progress/video/playback/${episodeId}/`)
+      .get(`/user_progress/video/playback/${episodeId}/`)
       .then((res) =>
         setPlaybackData((prev) => ({
           ...prev,

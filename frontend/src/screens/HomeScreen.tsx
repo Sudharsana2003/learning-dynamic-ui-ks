@@ -11,6 +11,7 @@ import { HomeData, Show } from "../types/types";
 import Topbar from "../components/home/Topbar";
 import GenreTabs from "../components/home/GenreTabs";
 import Row from "../components/home/Row";
+import ReserveDrawer from "../components/home/ReserveDrawer";
 import { useNavigation } from "@react-navigation/native";
 
 type Section = {
@@ -30,6 +31,10 @@ const HomeScreen = () => {
   });
   const [genres, setGenres] = useState<string[]>([]);
   const [activeGenre, setActiveGenre] = useState<string>("New");
+  const [drawerVisible, setDrawerVisible] = useState(false);
+  const [selectedShow, setSelectedShow] = useState<Show | null>(null);
+
+  console.log(selectedShow);
 
   useEffect(() => {
     let mounted = true;
@@ -80,16 +85,34 @@ const HomeScreen = () => {
     [navigation]
   );
 
+  // Open drawer instead of reserving directly
+  const handleReservePress = useCallback((show: Show) => {
+    setSelectedShow(show);
+    setDrawerVisible(true);
+  }, []);
+
+  // Reserve API call from drawer
   const reserveShow = useCallback(
-    async (show: Show) => {
+    async () => {
+      if (!selectedShow) return;
       try {
-        await apiClient.post("/user_progress/reserve/", { show_id: show.id });
+        await apiClient.post("/user_progress/reserve/", { show_id: selectedShow.id });
+        setDrawerVisible(false);
+        Alert.alert("Reserved", "Show reserved successfully!");
       } catch (e) {
         Alert.alert("Reserve", "Failed to reserve this show.");
       }
     },
-    []
+    [selectedShow]
   );
+
+  const handleWatchTrailer = useCallback(() => {
+    // Implement trailer navigation if available
+    if (selectedShow) {
+      // Example: navigation.navigate('TrailerScreen', { showId: selectedShow.id });
+      Alert.alert("Watch Trailer", "Trailer feature coming soon!");
+    }
+  }, [selectedShow]);
 
   const renderRow = useCallback(
     ({ item }: ListRenderItemInfo<Section>) => (
@@ -98,10 +121,10 @@ const HomeScreen = () => {
         data={item.data}
         variant={item.variant}
         onPressCard={(show) => navigation.navigate("VideoFeedScreen", { showId: show.id })}
-        onReservePress={reserveShow}
+        onReservePress={handleReservePress}
       />
     ),
-    [navigation, reserveShow]
+    [navigation, handleReservePress]
   );
 
   return (
@@ -118,6 +141,22 @@ const HomeScreen = () => {
         keyExtractor={(s) => s.key}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.content}
+      />
+      <ReserveDrawer
+        visible={drawerVisible}
+        onClose={() => setDrawerVisible(false)}
+        onReserve={reserveShow}
+        onWatchTrailer={handleWatchTrailer}
+        show={selectedShow ? {
+          title: selectedShow.title,
+          genre: selectedShow.genre?.name || "",
+          posterUrl: selectedShow.thumbnail,
+          description: selectedShow.description,
+          episodesCount: selectedShow.episode_count || 0,
+          reservedCount: selectedShow.reserved_count || 0,
+        } : {
+          title: '', genre: '', posterUrl: '', description: '', episodesCount: 0, reservedCount: 0
+        }}
       />
     </View>
   );

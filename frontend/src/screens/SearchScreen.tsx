@@ -15,6 +15,7 @@ import { useNavigation } from "@react-navigation/native";
 import { typography } from "theme/typography";
 
 export type Show = {
+  genre: any;
   id: number;
   title: string;
   thumbnail?: string | null;
@@ -31,7 +32,7 @@ const SearchScreen = () => {
   useEffect(() => {
     const fetchTrending = async () => {
       try {
-        const response = await apiClient.get("/contents/search/");
+        const response = await apiClient.get("/user_progress/search/");
         const list: Show[] = (response?.data?.trending_searches ?? []).map(
           (s: Show) => ({ ...s, views: 10 })
         );
@@ -48,7 +49,7 @@ const SearchScreen = () => {
     setQuery(text);
     if (text.length > 2) {
       try {
-        const response = await apiClient.get(`/contents/search/?q=${text}`);
+        const response = await apiClient.get(`/user_progress/search/?q=${text}`);
         const list: Show[] = (response?.data ?? []).map((s: Show) => ({
           ...s,
           views: 10,
@@ -60,7 +61,7 @@ const SearchScreen = () => {
     } else {
       setResults([]);
     }
-  };
+  };  
 
   const renderShow = ({ item, index }: { item: Show; index: number }) => {
     const rank = index + 1;
@@ -91,7 +92,7 @@ const SearchScreen = () => {
             style={[typography.smallText, styles.subtitle]}
             numberOfLines={1}
           >
-            Comedy
+            {item?.genre?.name}
           </Text>
         </View>
 

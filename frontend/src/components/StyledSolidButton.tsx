@@ -5,17 +5,21 @@ import {
   ActivityIndicator,
   StyleSheet,
   TouchableOpacityProps,
+  StyleProp,
+  ViewStyle,
 } from "react-native";
 
 interface StyledSolidButtonProps extends TouchableOpacityProps {
   title: string;
   loading?: boolean;
+  style?: StyleProp<ViewStyle>;
 }
 
 const StyledSolidButton: React.FC<StyledSolidButtonProps> = ({
   title,
   loading,
   disabled,
+  style,             // <-- grab style
   ...props
 }) => {
   return (
@@ -23,6 +27,7 @@ const StyledSolidButton: React.FC<StyledSolidButtonProps> = ({
       style={[
         styles.button,
         (disabled || loading) && styles.disabledButton,
+        style,             // <-- merge caller styles last
       ]}
       disabled={disabled || loading}
       {...props}
