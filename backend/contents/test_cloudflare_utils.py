@@ -92,21 +92,22 @@ class CloudflareStreamClientTest(TestCase):
         mock_delete.assert_called_once()
 
     @patch("requests.post")
-    def test_create_signed_url_mobile_only(self, mock_post):
-        """Test signed URL creation with mobile-only restrictions"""
+    def test_create_signed_url_standard(self, mock_post):
+        """Test signed URL creation with standard security"""
         mock_response = Mock()
         mock_response.raise_for_status = Mock()
         mock_response.json.return_value = {"result": {"token": "test-token-123"}}
         mock_post.return_value = mock_response
 
-        user_context = {
+        # Test with mobile user agent
+        mobile_context = {
             "user_agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 14_0)",
             "ip_address": "192.168.1.1",
         }
 
         result = self.client.create_signed_url(
             "test-video-123",
-            user_context=user_context,
+            user_context=mobile_context,
             expires_in=1800,
             language_code="hi",
         )
@@ -114,19 +115,26 @@ class CloudflareStreamClientTest(TestCase):
         self.assertIn("test-video-123", result)
         self.assertIn("test-token-123", result)
         self.assertIn("lang=hi", result)
-        mock_post.assert_called_once()
+        # Verify URL format uses standard videodelivery.net format
+        self.assertIn("videodelivery.net", result)
 
-    def test_create_signed_url_blocks_desktop(self):
-        """Test that signed URL creation blocks desktop user agents"""
-        user_context = {
+        # Test with desktop user agent
+        desktop_context = {
             "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
             "ip_address": "192.168.1.1",
         }
 
-        with self.assertRaises(ValueError) as context:
-            self.client.create_signed_url("test-video-123", user_context=user_context)
+        result = self.client.create_signed_url(
+            "test-video-123",
+            user_context=desktop_context,
+            expires_in=1800,
+            language_code="hi",
+        )
 
-        self.assertIn("mobile devices only", str(context.exception))
+        self.assertIn("test-video-123", result)
+        self.assertIn("test-token-123", result)
+        self.assertIn("lang=hi", result)
+        mock_post.assert_called()
 
     @patch("requests.get")
     def test_get_video_metadata(self, mock_get):
@@ -208,7 +216,6 @@ class CloudflareUtilsTest(TestCase):
         self.metadata = EpisodeMetadata.objects.create(
             episode=self.episode,
             duration_seconds=1800,
-            allowed_platforms=["android", "ios"],
         )
 
     def test_get_stream_urls_security_enforcement(self):
@@ -241,7 +248,6 @@ class CloudflareUtilsTest(TestCase):
         self.assertEqual(result["episode_id"], self.episode.id)
         self.assertEqual(result["default_language"], "hi")
         self.assertEqual(len(result["audio_tracks"]), 2)  # From database
-        self.assertTrue(result["is_mobile_only"])
 
     def test_get_episode_metadata_no_cloudflare_id(self):
         """Test metadata retrieval for episode without Cloudflare ID"""
@@ -324,21 +330,16 @@ class CloudflareUtilsTest(TestCase):
         self.hindi_audio.save()
         self.assertFalse(self.hindi_audio.is_ready)
 
-    def test_episode_metadata_is_mobile_only(self):
-        """Test episode metadata's is_mobile_only property"""
-        self.assertTrue(self.metadata.is_mobile_only)
+    def test_episode_metadata(self):
+        """Test episode metadata"""
+        # Episodes support standard video metadata
+        self.assertIsNotNone(self.metadata.episode)
+        self.assertEqual(self.metadata.episode.title, "Test Episode")
 
-        # Should not be mobile-only if web is allowed
-        self.metadata.allowed_platforms = ["android", "ios", "web"]
-        self.metadata.save()
-        self.assertFalse(self.metadata.is_mobile_only)
-
-    def test_episode_metadata_supports_platform(self):
-        """Test episode metadata's supports_platform method"""
-        self.assertTrue(self.metadata.supports_platform("android"))
-        # Case insensitive
-        self.assertTrue(self.metadata.supports_platform("iOS"))
-        self.assertFalse(self.metadata.supports_platform("web"))
+    def test_episode_metadata_availability(self):
+        """Test episode metadata availability"""
+        # Episode metadata should be accessible
+        self.assertIsNotNone(self.metadata.episode)
 
 
 class VideoStreamingIntegrationTest(TestCase):

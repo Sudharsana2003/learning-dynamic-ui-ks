@@ -77,7 +77,6 @@
     "fields": {
       "episode": 1,
       "duration_seconds": 1800,
-      "allowed_platforms": ["android", "ios"]
     }
   }
 ]

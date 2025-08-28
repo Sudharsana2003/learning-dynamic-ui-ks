@@ -102,7 +102,6 @@ class VideoStreamSerializer(serializers.Serializer):
     is_authenticated = serializers.BooleanField(default=True)
     requires_entitlement = serializers.BooleanField(default=True)
     ip_restricted = serializers.BooleanField(default=True)
-    platform_restricted = serializers.BooleanField(default=True)
 
 
 class AudioTrackSerializer(serializers.Serializer):
@@ -128,10 +127,6 @@ class EpisodeMetadataSerializer(serializers.Serializer):
     available_languages = serializers.ListField(child=serializers.CharField())
     default_language = serializers.CharField(allow_null=True)
     audio_tracks = AudioTrackSerializer(many=True)
-
-    # Platform restrictions
-    platform_restrictions = serializers.ListField(child=serializers.CharField())
-    is_mobile_only = serializers.BooleanField()
 
     # Technical metadata (optional fields from Cloudflare)
     thumbnails = serializers.DictField(required=False)
@@ -182,11 +177,6 @@ class VideoAccessRequestSerializer(serializers.Serializer):
         required=False,
         allow_null=True,
         help_text="Language code for audio track (e.g., 'hi', 'en', 'ta')",
-    )
-    platform = serializers.ChoiceField(
-        choices=["android", "ios"],
-        required=False,
-        help_text="Mobile platform for platform-specific optimizations",
     )
 
     def validate_episode_id(self, value):

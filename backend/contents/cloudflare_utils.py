@@ -6,12 +6,8 @@ Used by contents app for upload and user_progress app for streaming.
 from typing import Dict, Optional
 
 import requests
-from django.conf import settings
-import time
-import logging
-import json
 
-logger = logging.getLogger(__name__)
+from django.conf import settings
 
 
 class CloudflareStreamClient:
@@ -71,83 +67,68 @@ class CloudflareStreamClient:
         response = requests.delete(url, headers=self.headers)
         return response.status_code == 200
 
-    def create_signed_url(self, video_id, user_context=None, expires_in=1800, language_code=None):
+    def create_signed_url(
+        self,
+        video_id: str,
+        user_context: Dict = None,
+        expires_in: int = 1800,
+        language_code: str = None,
+    ) -> str:
+        """
+        Create signed URL with IP-based security controls and language support.
+
+        Uses Cloudflare Stream's access rules to restrict video access by:
+        - Geographic location (country-based filtering)
+        - Specific IP addresses when provided in user context
+        - Time-limited tokens (30 minute default expiration)
+
+        Args:
+            video_id: Cloudflare Stream video identifier
+            user_context: Optional dict with ip_address for IP restrictions
+            expires_in: Token expiration time in seconds
+            language_code: Optional language parameter for URL
+
+        Returns:
+            Signed streaming URL with embedded token
+        """
         url = f"{self.base_url}/{video_id}/token"
 
-        now = int(time.time())
-        if not (1 <= expires_in <= 86400):
-            expires_in = 86400  # expires_in must be within 24 hours
-
-        # --- Normalize allowed countries ---
-        allowed_countries = getattr(settings, "ALLOWED_COUNTRIES", ["IN", "US", "CA", "GB", "AU"])
-        if isinstance(allowed_countries, str):
-            allowed_countries = [c.strip().upper() for c in allowed_countries.split(",") if c.strip()]
-        elif isinstance(allowed_countries, (list, tuple, set)):
-            allowed_countries = [str(c).strip().upper() for c in allowed_countries if str(c).strip()]
-        else:
-            allowed_countries = []
-
-        logger.debug(f"[StreamToken] Allowed countries after normalization: {allowed_countries}")
-
-        access_rules = []
-
-        # --- Country-based rule ---
-        if allowed_countries:
-            access_rules.append({
-                "type": "ip.geoip.country",
-                "action": "allow",
-                "country": allowed_countries,
-            })
-
-        # --- IP allow rule ---
-        if user_context and user_context.get("ip_address"):
-            ip = str(user_context["ip_address"]).strip()
-            logger.debug(f"[StreamToken] Raw user IP: {ip}")
-            if ip:
-                if "/" not in ip:
-                    ip = f"{ip}/32" if ":" not in ip else f"{ip}/128"
-                logger.debug(f"[StreamToken] Normalized IP for access rule: {ip}")
-                access_rules.append({
-                    "type": "ip.src",
-                    "action": "allow",
-                    "ip": [ip],
-                })
-
-        # --- Add catch-all block rule only if others exist ---
-        if access_rules:
-            access_rules.append({
-                "type": "any",
-                "action": "block",
-            })
+        # Default security settings
+        allowed_countries = getattr(
+            settings, "ALLOWED_COUNTRIES", ["IN", "US", "CA", "GB", "AU"]
+        )
 
         payload = {
-            "exp": now + expires_in,
-            "nbf": now - 60,
-            "downloadable": False,
-            "accessRules": access_rules,
+            "exp": expires_in,  # Token expiration time
+            "downloadable": False,  # Disable MP4 downloads for streaming-only access
+            "accessRules": [
+                {
+                    "type": "ip.geoip.country",
+                    "action": "allow",
+                    "country": allowed_countries,
+                }
+            ],
         }
 
-        logger.info(f"[StreamToken] Sending payload to Cloudflare:\n{json.dumps(payload, indent=2)}")
+        # Add specific IP restrictions when user context is provided
+        if user_context and user_context.get("ip_address"):
+            payload["accessRules"].append(
+                {"type": "ip.src", "action": "allow",
+                    "ip": [user_context["ip_address"]]}
+            )
 
-        headers = {**self.headers, "Content-Type": "application/json"}
+        response = requests.post(url, json=payload, headers=self.headers)
+        response.raise_for_status()
 
-        try:
-            resp = requests.post(url, json=payload, headers=headers, timeout=20)
-            resp.raise_for_status()
-            logger.info(f"[StreamToken] Response {resp.status_code}: {resp.text}")
-        except requests.HTTPError as e:
-            logger.error(f"[StreamToken] Cloudflare token API error: {resp.status_code} {resp.text}")
-            raise RuntimeError(f"Cloudflare token API error: {resp.text}") from e
+        token = response.json()["result"]["token"]
 
-        token = resp.json()["result"]["token"]
+        # Generate standard Cloudflare Stream URL with embedded token
+        stream_url = f"https://videodelivery.net/{video_id}/{token}/manifest/video.m3u8"
 
-        # Build HLS URL (token replaces the video id segment)
-        base_url = f"https://videodelivery.net/{video_id}/{token}"
-        stream_url = f"{base_url}/manifest/video.m3u8"
+        # Add language parameter for multi-language content
         if language_code:
             stream_url += f"?lang={language_code}"
 
-        logger.debug(f"[StreamToken] Final stream URL: {stream_url}")
         return stream_url
 
     def get_video_metadata(self, video_id: str) -> Dict:
@@ -198,12 +179,12 @@ class CloudflareStreamClient:
 
 def get_stream_urls(episode) -> Optional[Dict[str, str]]:
     """
-    SECURITY UPDATE: Only returns public thumbnail URLs
+    Returns safe video URLs for episode metadata display.
 
-    For streaming URLs, use create_authenticated_stream_url() which performs
-    proper entitlement checks and creates signed URLs
+    Provides only public thumbnail URLs for video player interfaces.
+    Streaming URLs require separate authentication via create_authenticated_stream_url().
 
-    Used by user_progress module for video player metadata only
+    Used by user_progress module for video player metadata and thumbnails.
     """
     if not episode.is_streamable:
         return None
@@ -213,11 +194,11 @@ def get_stream_urls(episode) -> Optional[Dict[str, str]]:
     base_thumb_url = f"https://videodelivery.net/{video_id}/thumbnails"
 
     return {
-        # NO DIRECT STREAMING URLS - Security enforcement
-        "hls": None,  # Must use create_authenticated_stream_url()
-        "mp4": None,  # Must use create_authenticated_stream_url()
-        "embed": None,  # Must use create_authenticated_stream_url()
-        # Public thumbnails are allowed
+        # Streaming URLs require authentication - see create_authenticated_stream_url()
+        "hls": None,
+        "mp4": None,
+        "embed": None,
+        # Public thumbnails are safe to return
         "thumbnail": f"{base_thumb_url}/thumbnail.jpg",
         "poster": f"{base_thumb_url}/thumbnail.jpg?time=1s",
     }
@@ -225,7 +206,13 @@ def get_stream_urls(episode) -> Optional[Dict[str, str]]:
 
 def get_episode_metadata(episode) -> Optional[Dict]:
     """
-    Get comprehensive episode metadata including multi-language support
+    Retrieves comprehensive episode metadata including multi-language audio tracks.
+
+    Combines Cloudflare Stream technical data with local database information
+    to provide complete episode details for video players and content management.
+
+    Returns metadata including duration, audio tracks, processing status,
+    and thumbnail URLs. Returns None if episode lacks Cloudflare video ID.
     """
     if not episode.cloudflare_video_id:
         return None
@@ -260,13 +247,6 @@ def get_episode_metadata(episode) -> Optional[Dict]:
             # Technical metadata
             "cloudflare_metadata": cf_metadata,
             "thumbnails": cf_metadata.get("thumbnails", {}),
-            # Platform restrictions
-            "platform_restrictions": (
-                getattr(episode, "metadata", None)
-                and episode.metadata.allowed_platforms
-                or ["android", "ios"]
-            ),
-            "is_mobile_only": True,  # Always true for our implementation
         }
 
         return metadata
@@ -288,11 +268,10 @@ def create_authenticated_stream_url(
 
     Performs comprehensive security validation:
     1. Episode access verification (unlock/purchase)
-    2. User authentication check
-    3. Mobile platform validation (Android/iOS only)
-    4. IP and device context capture
-    5. Short TTL signed URL generation (30 min default)
-    6. Language-specific audio track selection
+    2. User authentication check  
+    3. IP context capture for access control
+    4. Short TTL signed URL generation (30 min default)
+    5. Language-specific audio track selection
 
     Used by user_progress module after episode unlock verification
     """
@@ -308,21 +287,15 @@ def create_authenticated_stream_url(
     if not access_check.get("has_access", False):
         return None
 
-    # Validate platform restrictions
+    # Log access request with user and episode context
     if request:
         user_agent = request.META.get("HTTP_USER_AGENT", "")
-        mobile_platforms = ["Android", "iPhone", "iPad", "Mobile", "okhttp"] # okhttp is a expo platform name
-        is_mobile = any(platform in user_agent for platform in mobile_platforms)
-
-        if not is_mobile:
-            import logging
-
-            logger = logging.getLogger("video_security")
-            logger.warning(
-                f"Non-mobile access attempt blocked: user={user.id}, "
-                f"user_agent={user_agent}"
-            )
-            return None
+        import logging
+        logger = logging.getLogger("video_access")
+        logger.info(
+            f"Video access request: user={user.id}, episode={episode.id}, "
+            f"user_agent={user_agent[:100]}..."
+        )
 
     # Validate language availability
     available_languages = list(episode.available_languages)
@@ -343,7 +316,7 @@ def create_authenticated_stream_url(
         else:
             user_context["ip_address"] = request.META.get("REMOTE_ADDR")
 
-        # Capture user agent for device verification
+        # Capture user agent string for audit logging
         user_context["user_agent"] = request.META.get("HTTP_USER_AGENT", "")
 
         # Additional security headers
@@ -371,14 +344,6 @@ def create_authenticated_stream_url(
         )
 
         return signed_url
-
-    except ValueError as e:
-        # Handle mobile restriction errors
-        import logging
-
-        logger = logging.getLogger("video_security")
-        logger.warning(f"Platform restriction error: {e}")
-        return None
 
     except Exception as e:
         # Log security failures

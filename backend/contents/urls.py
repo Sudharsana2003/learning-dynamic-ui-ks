@@ -1,5 +1,5 @@
-# All user-facing URLs have been moved to user_progress module
-# This module is now purely for admin/CMS functionality
+# Admin and CMS URL patterns for content management
+# User-facing video streaming URLs are in user_progress module
 # Note: Admin endpoints are accessible via Django admin panel at /admin/
 from django.urls import path
 

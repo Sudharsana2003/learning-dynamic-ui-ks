@@ -695,7 +695,7 @@ class UserEpisodeUnlockEnhancedTest(TestCase):
 
 
 class VideoStreamingAPITest(APITestCase):
-    """Test video streaming API endpoints with mobile-only and multi-language support"""
+    """Test video streaming API endpoints with multi-language support"""
 
     @patch("payment_integration.revenuecat_service.revenuecat_service.create_user")
     def setUp(self, mock_create_user):
@@ -751,7 +751,6 @@ class VideoStreamingAPITest(APITestCase):
         self.metadata = EpisodeMetadata.objects.create(
             episode=self.episode,
             duration_seconds=1800,
-            allowed_platforms=["android", "ios"],
         )
 
         # Unlock the episode for testing
@@ -761,29 +760,6 @@ class VideoStreamingAPITest(APITestCase):
 
         # Authenticate user
         self.client.force_authenticate(user=self.user)
-
-    def test_mobile_only_restriction(self):
-        """Test that streaming is restricted to mobile devices only"""
-        url = "/api/user_progress/video/stream/"
-        data = {"episode_id": self.episode.id, "quality": "hls", "language_code": "hi"}
-
-        # Test with desktop user agent (should be blocked)
-        response = self.client.post(
-            url,
-            data,
-            HTTP_USER_AGENT="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
-        )
-        self.assertEqual(response.status_code, 403)
-        self.assertIn("mobile devices only", response.data["error"])
-
-        # Test with mobile user agent (should be allowed)
-        response = self.client.post(
-            url,
-            data,
-            HTTP_USER_AGENT="Mozilla/5.0 (iPhone; CPU iPhone OS 14_0 like Mac OS X)",
-        )
-        # Note: This will fail without proper Cloudflare mocking, but validates mobile detection
-        self.assertNotEqual(response.status_code, 403)
 
     def test_episode_metadata_api(self):
         """Test episode metadata endpoint with multi-language support"""
@@ -814,8 +790,6 @@ class VideoStreamingAPITest(APITestCase):
                         "is_ready": True,
                     },
                 ],
-                "platform_restrictions": ["android", "ios"],
-                "is_mobile_only": True,
             }
 
             response = self.client.get(url)
@@ -824,7 +798,6 @@ class VideoStreamingAPITest(APITestCase):
             # Verify multi-language data
             self.assertEqual(len(response.data["audio_tracks"]), 2)
             self.assertEqual(response.data["default_language"], "hi")
-            self.assertTrue(response.data["is_mobile_only"])
 
             # Verify basic episode data
             self.assertEqual(response.data["episode_id"], self.episode.id)
@@ -1017,7 +990,6 @@ class VideoStreamingAPITest(APITestCase):
             "episode_id": self.episode.id,
             "quality": "hls",
             "language_code": "hi",
-            "platform": "android",
             "duration_seconds": 1800,
         }
 
@@ -1031,7 +1003,6 @@ class VideoStreamingAPITest(APITestCase):
         self.assertEqual(response.data["episode_id"], self.episode.id)
         self.assertIn("stream_data", response.data)
         self.assertEqual(response.data["stream_data"]["language_code"], "hi")
-        self.assertTrue(response.data["stream_data"]["platform_restricted"])
 
     def test_episode_access_check(self):
         """Test episode access check endpoint"""

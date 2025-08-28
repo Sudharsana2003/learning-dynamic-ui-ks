@@ -21,7 +21,7 @@ from django.urls import include, path
 
 urlpatterns = [
     path("api/user/", include("user_management.urls")),
-    # User-facing content APIs moved to user_progress
+    # User-facing video streaming and progress APIs
     path("api/user_progress/", include("user_progress.urls")),
     path("api/payments/", include("payment_integration.urls")),
     # Admin content management

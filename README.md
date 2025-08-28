@@ -1,6 +1,6 @@
 # 🎬 KadhaiShorts - Video Streaming Platform
 
-**Mobile-first short video streaming platform with multi-language support and coin-based access control.**
+**Cross-platform short video streaming platform with multi-language support and coin-based access control.**
 
 ---
 
@@ -15,7 +15,7 @@ python manage.py runserver
 ```
 
 ### **Key Features**
-- 📱 **Mobile-Only Streaming** - Android/iOS exclusive access
+- 🌐 **Cross-Platform Streaming** - Web, mobile, and desktop access
 - 🌍 **Multi-Language Audio** - Switch audio tracks during playback  
 - 🪙 **Coin-Based Economy** - Episode unlocking system
 - 🔒 **Secure Streaming** - Signed URLs with short TTL
@@ -26,7 +26,7 @@ python manage.py runserver
 ## 🏗️ **Architecture Overview**
 
 ```
-📱 Mobile App (Frontend)
+🌐 Cross-Platform App (Frontend)
     ↓
 🌐 Django REST API (Backend)
     ↓  
@@ -97,19 +97,19 @@ const switchLanguage = async (episodeId, newLanguageCode) => {
 
 ## 🔒 **Security Features**
 
-### **Mobile-Only Enforcement**
+### **Cross-Platform Access**
 ```python
-# User-agent validation
-mobile_platforms = ['Android', 'iPhone', 'iPad', 'Mobile']
-is_mobile = any(plat in user_agent for plat in mobile_platforms)
-
-if not is_mobile:
-    return Response({'error': 'Mobile devices only'}, 403)
+# Platform access logging (cross-platform support enabled)
+user_agent = request.META.get("HTTP_USER_AGENT", "")
+logger.info(
+    f"Video stream request: user={request.user.id}, "
+    f"episode={episode_id}, user_agent={user_agent[:100]}"
+)
 ```
 
 ### **Signed URL Generation**
 ```python
-# Short TTL tokens with platform restrictions
+# Short TTL tokens with enhanced security
 stream_url = create_authenticated_stream_url(
     episode=episode,
     user=user,
@@ -140,7 +140,7 @@ EpisodeAudioTrack
 EpisodeMetadata  
 ├── episode (OneToOne)
 ├── duration_seconds (Player requirement)
-└── allowed_platforms (Mobile enforcement)
+└── allowed_platforms (Cross-platform support)
 ```
 
 ---
@@ -164,15 +164,17 @@ unlock = EpisodeUnlockService.unlock_episode(
 
 ---
 
-## 📱 **Mobile App Integration**
+## 🌐 **Cross-Platform App Integration**
 
 ### **Platform Detection**
 ```javascript
-const detectMobilePlatform = () => {
+const detectUserPlatform = () => {
   const userAgent = navigator.userAgent;
   if (/Android/i.test(userAgent)) return 'android';
   if (/iPhone|iPad|iPod/i.test(userAgent)) return 'ios';
-  return null; // Blocked
+  if (/Windows/i.test(userAgent)) return 'windows';
+  if (/Macintosh/i.test(userAgent)) return 'macos';
+  return 'web'; // Default to web platform
 };
 ```
 
@@ -302,9 +304,9 @@ curl -X POST http://localhost:8000/api/payments/orders/create/ \
 - ✅ **Azure DevOps pipeline ready** - All quality gates satisfied
 - ✅ **Production deployment ready** - Security checks passing
 
-### **Mobile Platform Testing**
-- Test with Android/iOS user agents
-- Verify desktop/web blocking
+### **Cross-Platform Testing**
+- Test with various user agents (mobile, desktop, web)
+- Verify cross-platform access works correctly
 - Test language switching functionality
 
 ---
@@ -357,7 +359,7 @@ POST /user_progress/video/progress/{episode_id}/
 
 ### **Core Features Maintained**
 - ✅ Multi-language audio switching
-- ✅ Mobile-only streaming security
+- ✅ Cross-platform streaming security
 - ✅ Coin-based access control
 - ✅ Cloudflare Stream integration
 - ✅ User journey and progress tracking
@@ -368,18 +370,18 @@ POST /user_progress/video/progress/{episode_id}/
 
 ### **Checklist**
 - [ ] Configure Cloudflare Stream credentials
-- [ ] Set up mobile app with proper user agents
+- [ ] Set up cross-platform apps with proper user agents
 - [ ] Implement language selection UI
-- [ ] Test platform restrictions
+- [ ] Test cross-platform access functionality
 - [ ] Configure payment integration
 - [ ] Set up monitoring and analytics
 
 ### **Performance Optimization**
 - Short TTL tokens (30 minutes) for security
-- Mobile-only validation for reduced server load
+- Cross-platform access with enhanced logging
 - Simplified data models for faster queries
 - Efficient language switching without re-authentication
 
 ---
 
-**🎬 Ready for mobile video streaming with enterprise-grade security! 📱🌍🔒**
+**🎬 Ready for cross-platform video streaming with enterprise-grade security! 🌐🌍🔒**

@@ -1,5 +1,5 @@
-# All user-facing views have been moved to user_progress module
-# This module is now purely for admin/CMS functionality
+# Admin and CMS functionality for content management
+# User-facing video streaming APIs are in user_progress module
 
 from rest_framework.views import APIView
 from rest_framework.response import Response

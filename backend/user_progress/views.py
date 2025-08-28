@@ -6,7 +6,6 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.throttling import UserRateThrottle
 from rest_framework.views import APIView
-from rest_framework.decorators import api_view, permission_classes
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
@@ -15,11 +14,11 @@ from django.shortcuts import get_object_or_404
 from django.utils import timezone
 
 from coin_management.services import CoinAccountService
-from contents.cloudflare_utils import CloudflareStreamClient, create_authenticated_stream_url
+from contents.cloudflare_utils import create_authenticated_stream_url
 from contents.models import Episode, Show
 from contents.serializers import ShowListSerializer
 
-from .models import Reservation, UserEpisodeUnlock, SavedEpisode
+from .models import Reservation, UserEpisodeUnlock
 from .serializers import (
     EpisodeAccessStatusSerializer,
     EpisodePlaybackSerializer,
@@ -28,10 +27,7 @@ from .serializers import (
     UserEpisodeUnlockSerializer,
     UserProgressStatsSerializer,
     VideoAccessRequestSerializer,
-    EpisodeListSerializer,
-    EpisodeInListStatusSerializer,
-    UserEpisodeListItemSerializer,
-    EpisodeListFollowRequestSerializer
+    VideoStreamSerializer,
 )
 from .services import EpisodeUnlockService
 
@@ -199,25 +195,16 @@ class EpisodeVideoStreamView(APIView):
         quality = serializer.validated_data["quality"]
         duration_seconds = serializer.validated_data["duration_seconds"]
         language_code = serializer.validated_data.get("language_code")
-        platform = serializer.validated_data.get("platform")
 
         try:
             episode = get_object_or_404(Episode, id=episode_id, is_active=True)
 
-            # Validate platform restrictions (mobile only)
+            # Access logging
             user_agent = request.META.get("HTTP_USER_AGENT", "")
-            mobile_platforms = ["Android", "iPhone", "iPad", "Mobile", "okhttp"] #okhttp is a expo platform name 
-            is_mobile = any(plat in user_agent for plat in mobile_platforms)
-
-            if not is_mobile:
-                return Response(
-                    {
-                        "error": "Streaming restricted to mobile devices only",
-                        "allowed_platforms": ["Android", "iOS"],
-                        "user_agent": user_agent,
-                    },
-                    status=status.HTTP_403_FORBIDDEN,
-                )
+            logger.info(
+                f"Video stream request: user={request.user.id}, "
+                f"episode={episode_id}, user_agent={user_agent[:100]}"
+            )
 
             # Check if episode is streamable
             if not episode.is_streamable:
@@ -310,14 +297,13 @@ class EpisodeVideoStreamView(APIView):
                 "is_authenticated": True,
                 "requires_entitlement": True,
                 "ip_restricted": True,
-                "platform_restricted": True,
             }
 
             # Log successful access
             logger.info(
                 f"Video access granted: user={request.user.id}, "
                 f"episode={episode_id}, quality={quality}, "
-                f"language={language_code}, platform={platform}, "
+                f"language={language_code}, "
                 f"duration={duration_seconds}"
             )
 
@@ -380,21 +366,13 @@ class EpisodePlaybackView(APIView):
                 from contents.cloudflare_utils import get_stream_urls
 
                 video_metadata = get_stream_urls(episode) or {}
-                
-                try:
-                    client = CloudflareStreamClient()
-                    video_details = client.get_video_details(episode.cloudflare_video_id)
-                except Exception as e:
-                    video_details = None
-                    
-                video_duration_seconds = (video_details.get("duration") * 100) if video_details else 0
 
                 stream_data = {
                     "stream_url": None,  # Requires separate authenticated request
                     "thumbnail_url": video_metadata.get("thumbnail"),
                     "poster_url": video_metadata.get("poster"),
                     "expires_at": None,
-                    "duration_seconds": video_duration_seconds,  # Default 30 min
+                    "duration_seconds": 1800,  # Default 30 min
                     "quality": "hls",
                     "is_authenticated": False,  # Not yet authenticated
                     "requires_entitlement": True,
@@ -576,7 +554,6 @@ class EpisodeMetadataView(APIView):
         This endpoint provides:
         - Available audio tracks and languages
         - Technical metadata (duration, resolution, etc.)
-        - Platform restrictions
         - Processing status
         """
         try:
@@ -703,20 +680,15 @@ class HomeScreenView(APIView):
 
     def get(self, request):
         user = request.user
-        genre_name = request.query_params.get("genre")
-        genre_filter = {}
 
-        if genre_name and genre_name.lower() != "new":
-            from contents.models import Genre
-            genre_obj = Genre.objects.filter(name__iexact=genre_name, is_active=True).first()
-            if genre_obj:
-                genre_filter = {"genre": genre_obj}
-
-        # Continue Watching: Shows where the user has watched at least one episode but not all
-        watched_episodes = UserEpisodeUnlock.objects.filter(user=user).values_list("episode", flat=True)
-        watched_shows = Show.objects.filter(episodes__id__in=watched_episodes).distinct()
-        if genre_filter:
-            watched_shows = watched_shows.filter(**genre_filter)
+        # Continue Watching: Shows where the user has watched at least one
+        # episode but not all
+        watched_episodes = UserEpisodeUnlock.objects.filter(user=user).values_list(
+            "episode_id", flat=True
+        )
+        watched_shows = Show.objects.filter(
+            episodes__id__in=watched_episodes
+        ).distinct()
 
         continue_watching = []
         for show in watched_shows:
@@ -726,15 +698,21 @@ class HomeScreenView(APIView):
                 continue_watching.append(show)
 
         # Latest Releases: Recently added shows
-        latest_releases = Show.objects.filter(is_coming_soon=False, **genre_filter).order_by("-created_at")[:10]
+        latest_releases = Show.objects.filter(is_coming_soon=False).order_by(
+            "-created_at"
+        )[:10]
 
         # Coming Soon: Shows that are not yet released
-        coming_soon = Show.objects.filter(is_coming_soon=True, **genre_filter).order_by("created_at")[:10]
+        coming_soon = Show.objects.filter(is_coming_soon=True).order_by("created_at")[
+            :10
+        ]
 
         # You Might Like: Recommended shows based on genre and tags
-        liked_genres = Show.objects.filter(id__in=watched_shows).values_list("genre_id", flat=True)
+        liked_genres = Show.objects.filter(id__in=watched_shows).values_list(
+            "genre_id", flat=True
+        )
         you_might_like = (
-            Show.objects.filter(genre_id__in=liked_genres, **genre_filter)
+            Show.objects.filter(genre_id__in=liked_genres)
             .exclude(id__in=watched_shows)
             .distinct()[:10]
         )
@@ -760,35 +738,12 @@ class HomeScreenView(APIView):
 class ReserveShowView(APIView):
     permission_classes = [IsAuthenticated]
 
-    def get(self, request):
-        """
-        - If ?show_id=<id> given: return { reserved: bool, reservation: {...}|null }
-        - Else: return list of all reservations for this user
-        """
-        show_id = request.query_params.get("show_id")
-
-        if show_id:
-            try:
-                reservation = Reservation.objects.select_related("show").get(
-                    user=request.user, show_id=show_id
-                )
-                data = ReservationSerializer(reservation).data
-                return Response({"reserved": True, "reservation": data}, status=status.HTTP_200_OK)
-            except Reservation.DoesNotExist:
-                return Response({"reserved": False, "reservation": None}, status=status.HTTP_200_OK)
-
-        # No show_id => list user's reservations
-        qs = (Reservation.objects
-                .filter(user=request.user)
-                .select_related("show")
-                .order_by("-created_at"))
-        ser = ReservationSerializer(qs, many=True)
-        return Response(ser.data, status=status.HTTP_200_OK)
-
     def post(self, request):
         show_id = request.data.get("show_id")
         if not show_id:
-            return Response({"error": "Show ID is required"}, status=status.HTTP_400_BAD_REQUEST)
+            return Response(
+                {"error": "Show ID is required"}, status=status.HTTP_400_BAD_REQUEST
+            )
 
         try:
             show = Show.objects.get(id=show_id, is_coming_soon=True)
@@ -801,47 +756,15 @@ class ReserveShowView(APIView):
         reservation, created = Reservation.objects.get_or_create(
             user=request.user, show=show
         )
-        serializer = ReservationSerializer(reservation)
-        return Response(serializer.data, status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)
-    
-    def delete(self, request):
-        """
-        Unreserve one or many shows in a single call.
-        """
-        # Accept arrays (show_id=5&show_id=7) and CSV (show_ids=5,7)
-        show_ids = request.query_params.getlist("show_id[]")
-        # print show ids
-        print("show_ids:", show_ids)
 
-        if not show_ids:
-            return Response({"error": "show_id or show_ids required"}, status=status.HTTP_400_BAD_REQUEST)
-
-        # de-duplicate and validate ints
-        try:
-            ids = sorted({int(s) for s in show_ids})
-        except ValueError:
-            return Response({"error": "show ids must be integers"}, status=status.HTTP_400_BAD_REQUEST)
-
-        # find which exist before deleting (for per-id statuses)
-        from .models import Reservation
-        existing = set(
-            Reservation.objects.filter(user=request.user, id__in=ids).values_list("id", flat=True)
-        )
-
-        deleted_count, _ = Reservation.objects.filter(user=request.user, id__in=ids).delete()
-
-        removed_ids = sorted(existing)
-        not_found_ids = [i for i in ids if i not in existing]
-
-        return Response(
-            {
-                "requested_ids": ids,
-                "removed_ids": removed_ids,
-                "not_found_ids": not_found_ids,
-                "removed_count": len(removed_ids),
-            },
-            status=status.HTTP_200_OK,
-        )
+        if created:
+            serializer = ReservationSerializer(reservation)
+            return Response(serializer.data, status=status.HTTP_201_CREATED)
+        else:
+            return Response(
+                {"message": "You have already reserved this show"},
+                status=status.HTTP_200_OK,
+            )
 
 
 class SearchView(APIView):
@@ -862,74 +785,3 @@ class SearchView(APIView):
             results, many=True, context={"request": request}
         )
         return Response(serializer.data)
-
-
-@api_view(['GET'])
-@permission_classes([IsAuthenticated])
-def get_episodes_list(request, show_id):
-    """
-    Get minimal episode list for a show
-    """
-    episodes = Episode.objects.filter(show_id=show_id, is_active=True).order_by("episode_number")
-    serializer = EpisodeListSerializer(episodes, many=True)
-    return Response(serializer.data)
-
-
-class MyListViewSet(viewsets.ViewSet):
-    """
-    Manage 'My List' entries for EPISODES.
-    Base URL suggestion: /api/user_progress/mylist/episodes/
-    """
-    permission_classes = [IsAuthenticated]
-
-    # GET /mylist/episodes/
-    def list(self, request):
-        qs = (
-            SavedEpisode.objects
-            .filter(user=request.user)
-            .select_related("episode", "episode__show", "episode__genre")
-            .order_by("-created_at")
-        )
-        ser = UserEpisodeListItemSerializer(qs, many=True, context={"request": request})
-        return Response(ser.data)
-
-    # POST /mylist/episodes/add/
-    @action(detail=False, methods=["post"], url_path="add")
-    def add(self, request):
-        ser = EpisodeListFollowRequestSerializer(data=request.data)
-        ser.is_valid(raise_exception=True)
-        episode_id = ser.validated_data["episode_id"]
-
-        episode = get_object_or_404(Episode, id=episode_id, is_active=True)
-        obj, created = SavedEpisode.objects.get_or_create(
-            user=request.user, episode=episode
-        )
-        return Response(
-            {"episode_id": episode.id, "in_list": True, "created": created},
-            status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
-        )
-
-    # POST /mylist/episodes/remove/
-    @action(detail=False, methods=["post"], url_path="remove")
-    def remove(self, request):
-        ser = EpisodeListFollowRequestSerializer(data=request.data)
-        ser.is_valid(raise_exception=True)
-        episode_id = ser.validated_data["episode_id"]
-
-        deleted = SavedEpisode.objects.filter(
-            user=request.user, episode_id=episode_id
-        ).delete()[0]
-        return Response(
-            {"episode_id": episode_id, "in_list": False, "removed": deleted > 0},
-            status=status.HTTP_200_OK,
-        )
-
-    # GET /mylist/episodes/status/<episode_id>/
-    @action(detail=False, methods=["get"], url_path=r"status/(?P<episode_id>\d+)")
-    def status(self, request, episode_id=None):
-        in_list = SavedEpisode.objects.filter(
-            user=request.user, episode_id=episode_id
-        ).exists()
-        ser = EpisodeInListStatusSerializer({"episode_id": int(episode_id), "in_list": in_list})
-        return Response(ser.data)
-

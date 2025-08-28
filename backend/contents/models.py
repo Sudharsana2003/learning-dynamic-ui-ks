@@ -213,22 +213,8 @@ class EpisodeMetadata(models.Model):
         null=True, blank=True, help_text="Video duration in seconds"
     )
 
-    # Platform restrictions (mobile-only enforcement)
-    allowed_platforms = models.JSONField(
-        default=list, help_text="List of allowed platforms (android, ios)"
-    )
-
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     def __str__(self):
         return f"Metadata for {self.episode.title}"
-
-    @property
-    def is_mobile_only(self):
-        """Check if episode is restricted to mobile platforms only"""
-        return set(self.allowed_platforms).issubset({"android", "ios"})
-
-    def supports_platform(self, platform):
-        """Check if episode supports a specific platform"""
-        return platform.lower() in [p.lower() for p in self.allowed_platforms]
