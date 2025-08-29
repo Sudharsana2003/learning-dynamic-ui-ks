@@ -3,7 +3,8 @@
   "version": "1.0.0",
   "main": "index.ts",
   "scripts": {
-    "dev": "expo start"
+    "dev": "expo start",
+    "start": "expo start --no-dev --minify"
   },
   "dependencies": {
     "@expo-google-fonts/roboto": "^0.4.0",

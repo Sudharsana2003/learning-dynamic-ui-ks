@@ -82,7 +82,7 @@ const VideoFeedScreen: React.FC = () => {
   };
 
   const handleCacheStream = (episodeId: number, streamData: any) => {
-    setStreamCache((prev) => (prev[episodeId] ? prev : { ...prev, [episodeId]: streamData }));
+    setStreamCache((prev) => ({ ...prev, [episodeId]: streamData }));
   };
 
   return (

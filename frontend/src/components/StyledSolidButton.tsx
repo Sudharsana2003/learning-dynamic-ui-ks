@@ -10,7 +10,7 @@ import {
 } from "react-native";
 
 interface StyledSolidButtonProps extends TouchableOpacityProps {
-  title: string;
+  title: any;
   loading?: boolean;
   style?: StyleProp<ViewStyle>;
 }

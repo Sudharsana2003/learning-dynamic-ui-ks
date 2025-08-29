@@ -131,12 +131,13 @@ const VideoScreen: React.FC<VideoScreenProps> = ({
   };
   // -----------------------------------------------
 
-  // Stream data fetch/usage (with cache)
+  // Stream data fetch/usage (with cache) 
   useEffect(() => {
+    if (!isActive) return; // Only fetch for the active episode
     if (!episodePlayback) return;
 
-    // Only use cachedStream if it matches the current episodeId
-    if (cachedStream && cachedStream.episode_id === episodeId) {
+    // Use cachedStream if present
+    if (cachedStream) {
       setStreamData(cachedStream);
       return;
     }
@@ -182,7 +183,7 @@ const VideoScreen: React.FC<VideoScreenProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [episodeId, episodePlayback, cachedStream, onCacheStream]);
+  }, [isActive, episodeId, episodePlayback, cachedStream, onCacheStream]);
 
   const { isPlaying } = useEvent(player, "playingChange", {
     isPlaying: player.playing,

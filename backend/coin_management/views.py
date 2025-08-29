@@ -104,6 +104,38 @@ class UserCoinViewSet(viewsets.ModelViewSet):
 
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
+    @action(detail=False, methods=["post"], url_path="user_spend_coins")
+    def user_spend_coins(self, request):
+        """User endpoint to spend coins to unlock an episode for themselves"""
+        serializer = CoinSpendSerializer(data=request.data)
+        if serializer.is_valid():
+            episode_id = serializer.validated_data["episode_id"]
+            try:
+                from user_progress.services import EpisodeUnlockService
+                episode = get_object_or_404(Episode, id=episode_id)
+                unlock = EpisodeUnlockService.unlock_episode(
+                    user=request.user,
+                    episode=episode,
+                    unlock_method="coins",
+                )
+                return Response(
+                    {
+                        "message": "Episode unlocked successfully",
+                        "episode_title": episode.title,
+                        "coins_spent": unlock.coins_spent,
+                        "unlock_method": unlock.unlock_method,
+                        "unlocked_at": unlock.unlocked_at,
+                    }
+                )
+            except ValueError as e:
+                return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+            except Exception as e:
+                return Response(
+                    {"error": f"Failed to unlock episode: {str(e)}"},
+                    status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                )
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
     @action(detail=False, methods=["post"], permission_classes=[IsAdminUser])
     def add_coins(self, request):
         """Admin endpoint to add coins to a user's account"""

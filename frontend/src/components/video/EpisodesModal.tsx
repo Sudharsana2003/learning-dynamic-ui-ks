@@ -1,4 +1,8 @@
-import React from "react";
+import React, { useState, useEffect } from "react";
+import UnlockEpisodeModal from "./UnlockEpisodeModal";
+import BuyCoinsModal from "./BuyCoinsModal";
+import { getUserPaymentDashboard } from "../../api/payment";
+import { spendCoins } from "../../api/coin";
 import {
   View,
   Text,
@@ -39,9 +43,47 @@ const EpisodesModal: React.FC<Props> = ({
   showTitle,
   genre,
 }) => {
+  const [selectedLockedEpisode, setSelectedLockedEpisode] = useState<Episode | null>(null);
+  const [showUnlockModal, setShowUnlockModal] = useState(false);
+  const [showBuyCoinsModal, setShowBuyCoinsModal] = useState(false);
+  const [userBalance, setUserBalance] = useState(0);
+
+  // Fetch user coin balance when modal opens
+  useEffect(() => {
+    if (visible) {
+      getUserPaymentDashboard()
+        .then((res) => setUserBalance(res.data.current_coins || 0))
+        .catch(() => setUserBalance(0));
+    }
+  }, [visible, showBuyCoinsModal]);
+  // Handle unlock logic (deduct coins, unlock episode)
+  const handleUnlock = async () => {
+    const coinCost = selectedLockedEpisode?.coin_cost ?? 0;
+    if (selectedLockedEpisode && userBalance >= coinCost) {
+      try {
+        await spendCoins(selectedLockedEpisode.id, selectedLockedEpisode.coin_cost || 0);
+        setUserBalance((prev) => prev - coinCost);
+        setShowUnlockModal(false);
+        onEpisodePress(selectedLockedEpisode);
+      } catch (e) {
+        // Optionally show error to user
+        console.error("Failed to unlock episode:", e);
+      }
+    }
+  };
+
+  // Handle after successful coin purchase
+  const handlePurchaseSuccess = () => {
+    // Refresh user balance
+    getUserPaymentDashboard()
+      .then((res) => setUserBalance(res.data.current_coins || 0));
+    setShowBuyCoinsModal(false);
+    setShowUnlockModal(true); // Return to unlock modal
+  };
+
   const formatDuration = (seconds?: string | number) => {
     if (!seconds) return "0:00";
-  // Convert to number, then floor to drop decimals
+    // Convert to number, then floor to drop decimals
     const totalSeconds = Math.floor(
       typeof seconds === "string" ? parseFloat(seconds) : seconds
     );
@@ -50,146 +92,179 @@ const EpisodesModal: React.FC<Props> = ({
     return `${minutes}:${remainingSeconds.toString().padStart(2, "0")}`;
   };
 
-  return (
-    <Modal
-      isVisible={visible}
-      onBackdropPress={onClose}
-      onBackButtonPress={onClose}
-      onSwipeComplete={onClose}
-      swipeDirection={["down"]}
-      backdropOpacity={0.5}
-      animationInTiming={500}
-      animationOutTiming={500}
-      style={{ justifyContent: "flex-end", margin: 0 }}
-      accessibilityLabel="Episodes modal"
-    >
-      <View
-        style={{
-          backgroundColor: "#111",
-          borderTopLeftRadius: 20,
-          borderTopRightRadius: 20,
-          padding: 16,
-          paddingBottom: 30,
-          width: "100%",
-        }}
-      >
-        {/* Drag indicator */}
-        <View
-          style={{
-            alignSelf: "center",
-            width: 40,
-            height: 4,
-            borderRadius: 2,
-            backgroundColor: "#444",
-            marginBottom: 10,
-          }}
-        />
+  const handleEpisodePress = (item: Episode) => {
+    const locked = !item.unlock_time && item.coin_cost !== 0;
+    if (locked) {
+      setSelectedLockedEpisode(item);
+      setShowUnlockModal(true);
+    } else {
+      onEpisodePress(item);
+    }
+  };
 
-        {/* Title + Category + Episode count */}
-        <Text style={{ color: "#fff", fontSize: 18, fontWeight: "bold" }}>
-          {showTitle}
-        </Text>
+  return (
+    <>
+      <Modal
+        isVisible={visible}
+        onBackdropPress={onClose}
+        onBackButtonPress={onClose}
+        onSwipeComplete={onClose}
+        swipeDirection={["down"]}
+        backdropOpacity={0.5}
+        animationInTiming={500}
+        animationOutTiming={500}
+        style={{ justifyContent: "flex-end", margin: 0 }}
+        accessibilityLabel="Episodes modal"
+      >
         <View
           style={{
-            flexDirection: "row",
-            alignItems: "center",
-            marginBottom: 15,
-            marginTop: 4,
+            backgroundColor: "#111",
+            borderTopLeftRadius: 20,
+            borderTopRightRadius: 20,
+            padding: 16,
+            paddingBottom: 30,
+            width: "100%",
           }}
         >
-          <Text style={{ color: "#bbb", fontSize: 14, marginRight: 10 }}>
-            {genre} {""}
+          {/* Drag indicator */}
+          <View
+            style={{
+              alignSelf: "center",
+              width: 40,
+              height: 4,
+              borderRadius: 2,
+              backgroundColor: "#444",
+              marginBottom: 10,
+            }}
+          />
+
+          {/* Title + Category + Episode count */}
+          <Text style={{ color: "#fff", fontSize: 18, fontWeight: "bold" }}>
+            {showTitle}
           </Text>
           <View
             style={{
-              backgroundColor: "#333",
-              borderRadius: 12,
-              paddingHorizontal: 8,
-              paddingVertical: 2,
+              flexDirection: "row",
+              alignItems: "center",
+              marginBottom: 15,
+              marginTop: 4,
             }}
           >
-            <Text style={{ color: "#fff", fontSize: 12 }}>
-              All {episodes.length} episodes{" "}
+            <Text style={{ color: "#bbb", fontSize: 14, marginRight: 10 }}>
+              {genre} {""}
             </Text>
+            <View
+              style={{
+                backgroundColor: "#333",
+                borderRadius: 12,
+                paddingHorizontal: 8,
+                paddingVertical: 2,
+              }}
+            >
+              <Text style={{ color: "#fff", fontSize: 12 }}>
+                All {episodes.length} episodes{" "}
+              </Text>
+            </View>
           </View>
-        </View>
 
-        {/* Episode list */}
-        <FlatList
-          data={episodes}
-          keyExtractor={(item) => item.id.toString()}
-          renderItem={({ item }) => {
-            const locked = !item.unlock_time && item.coin_cost !== 0;
-            return (
-              <TouchableOpacity
-                style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  paddingVertical: 12,
-                  opacity: locked ? 0.6 : 1,
-                }}
-                onPress={() => onEpisodePress(item)}
-                disabled={locked}
-                accessibilityRole="button"
-                accessibilityLabel={`Open episode ${item?.name}`}
-              >
-                {/* Thumbnail */}
-                <Image
-                  source={{ uri: item?.show?.thumbnail || "" }}
+          {/* Episode list */}
+          <FlatList
+            data={episodes}
+            keyExtractor={(item) => item.id.toString()}
+            renderItem={({ item }) => {
+              const locked = !item.unlock_time && item.coin_cost !== 0;
+              return (
+                <TouchableOpacity
                   style={{
-                    width: 60,
-                    height: 60,
-                    borderRadius: 6,
-                    marginRight: 12,
+                    flexDirection: "row",
+                    alignItems: "center",
+                    paddingVertical: 12,
+                    opacity: locked ? 0.6 : 1,
                   }}
-                />
+                  onPress={() => handleEpisodePress(item)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Open episode ${item?.name}`}
+                >
+                  {/* Thumbnail */}
+                  <Image
+                    source={{ uri: item?.show?.thumbnail || "" }}
+                    style={{
+                      width: 60,
+                      height: 60,
+                      borderRadius: 6,
+                      marginRight: 12,
+                    }}
+                  />
 
-                {/* Title & Info */}
-                <View style={{ flex: 1 }}>
-                  <Text
-                    style={{ color: "#fff", fontSize: 15, fontWeight: "500" }}
-                  >
-                    {item?.name}
-                  </Text>
-
-                  {/* Duration or lock info */}
-                  {locked ? (
-                    <View
-                      style={{
-                        flexDirection: "row",
-                        alignItems: "center",
-                        marginTop: 2,
-                      }}
+                  {/* Title & Info */}
+                  <View style={{ flex: 1 }}>
+                    <Text
+                      style={{ color: "#fff", fontSize: 15, fontWeight: "500" }}
                     >
-                      <CoinIcon width={12} height={12} style={{ marginRight: 4 }} />
-                      <Text style={{ color: "#bbb", fontSize: 12 }}>
-                        {item.coin_cost} coins to unlock now
-                      </Text>
-                    </View>
-                  ) : (
-                    <View
-                      style={{
-                        flexDirection: "row",
-                        alignItems: "center",
-                        marginTop: 2,
-                      }}
-                    >
-                      <DurationIcon width={14} height={14} style={{ marginRight: 4 }} />
-                      <Text style={{ color: "#bbb", fontSize: 12 }}>
-                        {formatDuration(item?.video_duration)}{" "}
-                      </Text>
-                    </View>
-                  )}
-                </View>
+                      {item?.name}
+                    </Text>
 
-                {/* Lock icon */}
-                {locked && <LockIcon width={18} height={18} />}
-              </TouchableOpacity>
-            )
-          }}
-        />
-      </View>
-    </Modal>
+                    {/* Duration or lock info */}
+                    {locked ? (
+                      <View
+                        style={{
+                          flexDirection: "row",
+                          alignItems: "center",
+                          marginTop: 2,
+                        }}
+                      >
+                        <CoinIcon width={12} height={12} style={{ marginRight: 4 }} />
+                        <Text style={{ color: "#bbb", fontSize: 12 }}>
+                          {item.coin_cost} coins to unlock now
+                        </Text>
+                      </View>
+                    ) : (
+                      <View
+                        style={{
+                          flexDirection: "row",
+                          alignItems: "center",
+                          marginTop: 2,
+                        }}
+                      >
+                        <DurationIcon width={14} height={14} style={{ marginRight: 4 }} />
+                        <Text style={{ color: "#bbb", fontSize: 12 }}>
+                          {formatDuration(item?.video_duration)}{" "}
+                        </Text>
+                      </View>
+                    )}
+                  </View>
+
+                  {/* Lock icon */}
+                  {locked && <LockIcon width={18} height={18} />}
+                </TouchableOpacity>
+              )
+            }}
+          />
+        </View>
+      </Modal>
+
+      {/* UnlockEpisodeModal integration */}
+      <UnlockEpisodeModal
+        visible={showUnlockModal}
+        episode={selectedLockedEpisode}
+        userBalance={userBalance}
+        onClose={() => setShowUnlockModal(false)}
+        onBuyCoins={() => {
+          setShowUnlockModal(false);
+          setShowBuyCoinsModal(true);
+        }}
+        onUnlock={handleUnlock}
+      />
+
+      {/* BuyCoinsModal integration */}
+      <BuyCoinsModal
+        visible={showBuyCoinsModal}
+        onClose={() => setShowBuyCoinsModal(false)}
+        onPurchaseSuccess={handlePurchaseSuccess}
+        userBalance={userBalance}
+        episodeCost={selectedLockedEpisode?.coin_cost}
+      />
+    </>
   );
 };
 
