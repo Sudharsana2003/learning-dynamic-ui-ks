@@ -9,10 +9,9 @@ import {
   Roboto_400Regular,
   Roboto_700Bold,
 } from "@expo-google-fonts/roboto";
-import {
-  SafeAreaProvider,
-  SafeAreaView,
-} from "react-native-safe-area-context";
+import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
+import Constants from "expo-constants";
+import * as Sentry from "@sentry/react-native";
 
 // Screens
 import PhoneNumberVerifyScreen from "./src/screens/PhoneNumberVerifyScreen";
@@ -66,6 +65,22 @@ export default function App() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [showSplash, setShowSplash] = useState(true);
 
+  // Sentry configuration
+  const appVersion = Constants.expoConfig?.version;
+  const buildNumber =
+    Constants.expoConfig?.android?.versionCode ||
+    Constants.expoConfig?.ios?.buildNumber;
+
+  Sentry.init({
+    dsn:
+      process.env.EXPO_APP_SENTRY_DSN ??
+      "https://158191e94f002220de7c311775b2d1cb@o4508449362411521.ingest.de.sentry.io/4509921469661264",
+    tracesSampleRate: 1.0,
+    release: `kadhaishorts@${appVersion}+${buildNumber}`,
+    environment: process.env.EXPO_PUBLIC_ENV ?? "development",
+    enableAutoSessionTracking: true,
+  });
+
   // Handle Splash animation timeout
   useEffect(() => {
     const timeout = setTimeout(() => setShowSplash(false), 9000);
@@ -113,8 +128,8 @@ export default function App() {
       {/* Keep a consistent status bar that doesn't overlap content */}
       <StatusBar
         barStyle="light-content"
-        backgroundColor="#000"       // Android status bar color
-        translucent={false}          // ensure content doesn't go under it
+        backgroundColor="#000" // Android status bar color
+        translucent={false} // ensure content doesn't go under it
         animated
       />
 
