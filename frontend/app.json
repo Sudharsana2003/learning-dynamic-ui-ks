@@ -1,23 +1,29 @@
 {
-  "plugins": [
-    [
-      "expo-video",
-      {
-        "supportsBackgroundPlayback": true,
-        "supportsPictureInPicture": true
-      }
-    ],
-    "expo-font",
-    "expo-secure-store"
-  ],
-  "extra": {
-    "eas": {
-      "projectId": "8e7220be-31e5-4244-a40f-dcc2b0e50b35"
-    }
-  },
   "expo": {
+    "name": "Kadhaishorts",
+    "slug": "kadhaishorts",
+    "owner": "victopia",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./src/assets/Kadhaishorts_Logo.png",
+    "plugins": [
+      [
+        "expo-video",
+        {
+          "supportsBackgroundPlayback": true,
+          "supportsPictureInPicture": true
+        }
+      ],
+      "expo-font",
+      "expo-secure-store"
+    ],
     "android": {
-      "package": "com.victopialabs.kadhaishorts"
+      "package": "com.victopialabs.kadhaishorts",
+      "adaptiveIcon": {
+        "foregroundImage": "./src/assets/Kadhaishorts_Logo.png",
+        "backgroundColor": "#000000"
+      },
+      "permissions": ["BILLING"]
     },
     "extra": {
       "eas": {
