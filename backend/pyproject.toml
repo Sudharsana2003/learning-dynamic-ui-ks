@@ -59,3 +59,32 @@ exclude_lines = [
 [tool.bandit]
 exclude_dirs = ["migrations", "tests"]
 skips = ["B101", "B601"]
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "core.settings"
+python_files = ["test_*.py", "*_test.py", "tests.py"]
+python_classes = ["Test*", "*Test"]
+python_functions = ["test_*"]
+testpaths = [
+    "tests",
+]
+addopts = [
+    "--verbose",
+    "--tb=short",
+    "--strict-config",
+    "--strict-markers",
+    "--disable-warnings",
+]
+markers = [
+    "unit: Unit tests",
+    "integration: Integration tests", 
+    "functional: Functional tests",
+    "slow: Slow tests that take more than 10 seconds",
+    "cloudflare: Tests that require Cloudflare API access",
+    "payment: Tests that involve payment processing",
+    "security: Security-related tests",
+]
+filterwarnings = [
+    "ignore::DeprecationWarning",
+    "ignore::PendingDeprecationWarning",
+]

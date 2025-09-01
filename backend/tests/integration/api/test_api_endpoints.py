@@ -13,9 +13,8 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 
 from coin_management.models import UserCoin
-
-from .models import CoinPackage, PurchaseOrder
-from .services import PaymentService
+from payment_integration.models import CoinPackage, PurchaseOrder
+from payment_integration.services import PaymentService
 
 User = get_user_model()
 

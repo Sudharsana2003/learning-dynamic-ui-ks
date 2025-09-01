@@ -173,7 +173,7 @@ class EpisodeVideoStreamView(APIView):
     - Entitlement verification
     - Signed URL generation
     - IP and device tracking
-    - Short TTL tokens
+    - Server-determined optimal token duration
     - Audit logging
     """
 
@@ -188,9 +188,10 @@ class EpisodeVideoStreamView(APIView):
         1. Validate request and episode
         2. Check user entitlement (unlock status)
         3. Verify user has access rights
-        4. Generate signed streaming URL
-        5. Log access attempt
-        6. Return streaming data
+        4. Determine optimal token duration based on video length
+        5. Generate signed streaming URL
+        6. Log access attempt
+        7. Return streaming data
         """
         serializer = VideoAccessRequestSerializer(data=request.data)
         if not serializer.is_valid():
@@ -198,7 +199,6 @@ class EpisodeVideoStreamView(APIView):
 
         episode_id = serializer.validated_data["episode_id"]
         quality = serializer.validated_data["quality"]
-        duration_seconds = serializer.validated_data["duration_seconds"]
         language_code = serializer.validated_data.get("language_code")
 
         try:
@@ -221,6 +221,48 @@ class EpisodeVideoStreamView(APIView):
                     },
                     status=status.HTTP_503_SERVICE_UNAVAILABLE,
                 )
+
+            # SECURITY: Calculate safe token duration based on video length
+            video_duration = episode.video_duration or 0
+
+            # Fetch video duration from Cloudflare if not available in database
+            if not video_duration and episode.cloudflare_video_id:
+                try:
+                    client = CloudflareStreamClient()
+                    video_details = client.get_video_details(
+                        episode.cloudflare_video_id)
+                    video_duration = video_details.get('duration', 0)
+
+                    # Store duration in database for future requests
+                    if video_duration:
+                        episode.video_duration = video_duration
+                        episode.save(update_fields=['video_duration'])
+                        logger.info(
+                            f"Updated episode {episode_id} duration: {video_duration}s")
+                except Exception as e:
+                    logger.warning(
+                        f"Could not fetch video duration for episode {episode_id}: {e}")
+                    video_duration = 0
+
+            # SECURITY: Determine safe token expiration time based on video length
+            if video_duration > 0:
+                # Token expires after video length plus reasonable buffer (10 minutes)
+                safe_duration = min(
+                    int(video_duration + 600),  # Video length + 10 minutes buffer
+                    3600  # Maximum 1 hour regardless
+                )
+            else:
+                # Conservative duration when video length is unknown
+                safe_duration = 1800  # 30 minutes default
+                logger.warning(
+                    f"Using fallback duration for episode {episode_id} - video length unknown")
+
+            # Log duration determination for debugging
+            logger.info(
+                f"Token duration determined: user={request.user.id}, "
+                f"episode={episode_id}, granted={safe_duration}, "
+                f"video_length={video_duration}"
+            )
 
             # Validate language availability
             available_languages = list(episode.available_languages)
@@ -262,12 +304,12 @@ class EpisodeVideoStreamView(APIView):
                     status=status.HTTP_403_FORBIDDEN,
                 )
 
-            # Generate authenticated streaming URL with language support
+            # Generate authenticated streaming URL with validated duration
             stream_url = create_authenticated_stream_url(
                 episode=episode,
                 user=request.user,
                 request=request,
-                expires_in=duration_seconds,
+                expires_in=safe_duration,  # Use validated duration
                 language_code=language_code,
             )
 
@@ -289,14 +331,15 @@ class EpisodeVideoStreamView(APIView):
             # Prepare response data
             from django.utils import timezone
 
-            expires_at = timezone.now() + timezone.timedelta(seconds=duration_seconds)
+            expires_at = timezone.now() + timezone.timedelta(seconds=safe_duration)
 
             stream_data = {
                 "stream_url": stream_url,
                 "thumbnail_url": video_metadata.get("thumbnail"),
                 "poster_url": video_metadata.get("poster"),
                 "expires_at": expires_at,
-                "duration_seconds": duration_seconds,
+                "duration_seconds": safe_duration,  # Return validated duration
+                "video_duration_seconds": video_duration,  # Actual video length
                 "quality": quality,
                 "language_code": language_code,
                 "is_authenticated": True,
@@ -304,12 +347,12 @@ class EpisodeVideoStreamView(APIView):
                 "ip_restricted": True,
             }
 
-            # Log successful access
+            # Log successful access with security details
             logger.info(
                 f"Video access granted: user={request.user.id}, "
                 f"episode={episode_id}, quality={quality}, "
                 f"language={language_code}, "
-                f"duration={duration_seconds}"
+                f"token_duration={safe_duration}, video_duration={video_duration}"
             )
 
             return Response(
@@ -318,6 +361,11 @@ class EpisodeVideoStreamView(APIView):
                     "stream_data": stream_data,
                     "access_granted_at": timezone.now(),
                     "message": "Streaming URL generated successfully",
+                    "security_notes": {
+                        "duration_validated": True,
+                        "duration_source": "database" if episode.video_duration else "cloudflare_api",
+                        "token_expires_in": safe_duration,
+                    }
                 }
             )
 

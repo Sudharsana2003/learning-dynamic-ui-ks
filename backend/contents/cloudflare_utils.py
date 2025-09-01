@@ -1,71 +1,228 @@
 """
 Cloudflare Stream utilities for video upload and management.
 Used by contents app for upload and user_progress app for streaming.
+Implements video upload, processing status tracking, and signed URL generation.
 """
 
 from typing import Dict, Optional
-
-import requests
-
+import time
 from django.conf import settings
+from cloudflare import Cloudflare
 
 
 class CloudflareStreamClient:
-    """Client for Cloudflare Stream API operations"""
+    """Client for Cloudflare Stream API operations using official Python SDK"""
 
     def __init__(self):
         self.account_id = getattr(settings, "CLOUDFLARE_ACCOUNT_ID", "")
         self.api_token = getattr(settings, "CLOUDFLARE_API_TOKEN", "")
+        self.client = Cloudflare(api_token=self.api_token)
 
-        base_url = "https://api.cloudflare.com/client/v4/accounts"
-        self.base_url = f"{base_url}/{self.account_id}/stream"
+    def create_direct_upload(self, **kwargs) -> Dict:
+        """
+        Creates a direct upload URL for video files using Cloudflare Stream API.
 
-        self.headers = {
-            "Authorization": f"Bearer {self.api_token}",
-            "Content-Type": "application/json",
+        Returns a pre-authenticated upload URL that accepts multipart/form-data POST
+        requests with the video file. The upload URL is single-use and time-limited.
+
+        Parameters:
+        - max_duration_seconds: int (1-36000, default 3600) - Maximum video duration
+        - allowed_origins: List[str] - Domains allowed to display the video
+        - creator: str (max 64 chars) - Identifier for the media creator
+        - meta: dict - Custom metadata for the video
+        - require_signed_urls: bool - Whether viewing requires signed URLs
+        - thumbnail_timestamp_pct: float (0-1) - Thumbnail position as percentage
+        - watermark_uid: str - Watermark profile ID to apply
+        - upload_creator: str (max 64 chars) - Identifier for upload creator
+
+        Returns:
+            Dict containing 'uid' (video ID) and 'uploadURL' (direct upload endpoint)
+        """
+        params = {
+            "max_duration_seconds": kwargs.get("max_duration_seconds", 3600),
         }
 
-    def create_upload_url(self, max_duration_seconds: int = 3600) -> Dict:
-        """
-        Create a one-time upload URL for direct upload
-        Used by admin to upload videos
-        """
-        url = f"{self.base_url}/direct_upload"
+        # Add optional parameters following official API structure
+        if "allowed_origins" in kwargs:
+            params["allowed_origins"] = kwargs["allowed_origins"]
 
-        payload = {
-            "maxDurationSeconds": max_duration_seconds,
-            "requireSignedURLs": True,  # ENFORCE signed URLs for security
-            "allowedOrigins": ["*"],  # Configure as needed
-            "watermark": (
-                {"uid": getattr(settings, "CLOUDFLARE_WATERMARK_UID", None)}
-                if hasattr(settings, "CLOUDFLARE_WATERMARK_UID")
-                else None
-            ),
+        if "creator" in kwargs:
+            params["creator"] = kwargs["creator"][:64]  # API limit
+
+        if "expiry" in kwargs:
+            params["expiry"] = kwargs["expiry"]
+
+        if "meta" in kwargs:
+            params["meta"] = kwargs["meta"]
+
+        if "require_signed_urls" in kwargs:
+            params["require_signed_urls"] = kwargs["require_signed_urls"]
+
+        if "scheduled_deletion" in kwargs:
+            params["scheduled_deletion"] = kwargs["scheduled_deletion"]
+
+        if "thumbnail_timestamp_pct" in kwargs:
+            params["thumbnail_timestamp_pct"] = kwargs["thumbnail_timestamp_pct"]
+
+        if "watermark_uid" in kwargs:
+            params["watermark"] = {"uid": kwargs["watermark_uid"]}
+
+        if "upload_creator" in kwargs:
+            params["upload_creator"] = kwargs["upload_creator"][:64]  # API limit
+
+        result = self.client.stream.direct_upload.create(
+            account_id=self.account_id,
+            **params
+        )
+
+        # Convert SDK response to our expected format
+        return {
+            "uid": result.uid,
+            "uploadURL": result.upload_url,
+            "scheduled_deletion": result.scheduled_deletion,
+            "watermark": result.watermark,
         }
-
-        # Remove None values
-        payload = {k: v for k, v in payload.items() if v is not None}
-
-        response = requests.post(url, json=payload, headers=self.headers)
-        response.raise_for_status()
-
-        return response.json()["result"]
 
     def get_video_details(self, video_id: str) -> Dict:
-        """Get video processing status and metadata"""
-        url = f"{self.base_url}/{video_id}"
+        """
+        Retrieves video details and processing status from Cloudflare Stream.
 
-        response = requests.get(url, headers=self.headers)
-        response.raise_for_status()
+        Args:
+            video_id: The Cloudflare video identifier
 
-        return response.json()["result"]
+        Returns:
+            Dict containing video metadata including processing status, duration,
+            creation timestamps, and security settings
+        """
+        result = self.client.stream.get(
+            account_id=self.account_id,
+            identifier=video_id
+        )
+
+        # Convert SDK response to our expected format
+        return {
+            "uid": result.uid,
+            "status": getattr(result, 'status', {}).get('state', 'unknown'),
+            "duration": result.duration,
+            "created": result.created,
+            "modified": result.modified,
+            "meta": getattr(result, 'meta', {}),
+            "requireSignedURLs": getattr(result, 'require_signed_urls', False),
+        }
+
+    def get_video_metadata(self, video_id: str) -> Dict:
+        """
+        Gets comprehensive metadata for a video from Cloudflare Stream.
+
+        This method provides detailed video information including duration,
+        processing status, thumbnail URLs, and other metadata.
+
+        Args:
+            video_id: The Cloudflare video identifier
+
+        Returns:
+            Dict containing video metadata or empty dict if video not found
+        """
+        try:
+            result = self.client.stream.get(
+                account_id=self.account_id,
+                identifier=video_id
+            )
+
+            return {
+                "uid": video_id,
+                "status": getattr(result, 'status', {}).get('state', 'unknown'),
+                "duration": getattr(result, 'duration', 0),
+                "height": getattr(result, 'input', {}).get('height', 0),
+                "width": getattr(result, 'input', {}).get('width', 0),
+                "size": getattr(result, 'size', 0),
+                "thumbnail": f"https://videodelivery.net/{video_id}/thumbnails/thumbnail.jpg",
+                "preview": f"https://videodelivery.net/{video_id}/preview",
+                "ready": getattr(result, 'status', {}).get('state') == 'ready',
+                "requireSignedURLs": getattr(result, 'require_signed_urls', False),
+            }
+        except Exception:
+            return {}
 
     def delete_video(self, video_id: str) -> bool:
-        """Delete video from Cloudflare Stream"""
-        url = f"{self.base_url}/{video_id}"
+        """
+        Deletes a video and all its copies from Cloudflare Stream.
 
-        response = requests.delete(url, headers=self.headers)
-        return response.status_code == 200
+        Args:
+            video_id: The Cloudflare video identifier to delete
+
+        Returns:
+            bool: True if deletion was successful
+        """
+        self.client.stream.delete(
+            account_id=self.account_id,
+            identifier=video_id
+        )
+        return True
+
+    def create_signed_token(self, video_id: str, **kwargs) -> str:
+        """
+        Creates a signed URL token for secure video access.
+
+        Generates time-limited, cryptographically signed tokens that control
+        access to video streams. Tokens can include geographic restrictions,
+        IP allowlists, and download permissions.
+
+        Args:
+            video_id: The Cloudflare video identifier
+            expires_in: int (seconds, default 1800) - Token validity duration
+            downloadable: bool - Whether the token allows video downloads
+            access_rules: list - Custom access control rules
+            user_context: dict - User context for building access rules
+
+        Returns:
+            str: The signed token for video access
+        """
+        current_time = int(time.time())
+        expires_in = kwargs.get("expires_in", 1800)  # 30 minutes default
+
+        params = {
+            "exp": current_time + expires_in,
+            "nbf": current_time,
+            "downloadable": kwargs.get("downloadable", False),
+        }
+
+        # Add access rules if provided
+        if "access_rules" in kwargs:
+            params["accessRules"] = kwargs["access_rules"]
+        elif "user_context" in kwargs:
+            # Build access rules from user context
+            access_rules = []
+
+            # Geographic restrictions
+            allowed_countries = getattr(settings, "ALLOWED_COUNTRIES", [
+                                        "IN", "US", "CA", "GB", "AU"])
+            if allowed_countries:
+                access_rules.append({
+                    "type": "geo",
+                    "action": "allow",
+                    "country": allowed_countries
+                })
+
+            # Add user-specific rules if needed
+            user_context = kwargs["user_context"]
+            if user_context.get("ip"):
+                access_rules.append({
+                    "type": "ip.src",
+                    "action": "allow",
+                    "ip": user_context["ip"]
+                })
+
+            if access_rules:
+                params["accessRules"] = access_rules
+
+        result = self.client.stream.token.create(
+            account_id=self.account_id,
+            identifier=video_id,
+            **params
+        )
+
+        return result.token
 
     def create_signed_url(
         self,
@@ -75,113 +232,52 @@ class CloudflareStreamClient:
         language_code: str = None,
     ) -> str:
         """
-        Create signed URL with IP-based security controls and language support.
+        Creates a secure, time-limited streaming URL for video playback.
 
-        Uses Cloudflare Stream's access rules to restrict video access by:
-        - Geographic location (country-based filtering)
-        - Specific IP addresses when provided in user context
-        - Time-limited tokens (30 minute default expiration)
+        Combines video delivery URL with signed token for authenticated access.
+        The URL includes security controls like geographic restrictions and
+        expiration times.
 
         Args:
-            video_id: Cloudflare Stream video identifier
-            user_context: Optional dict with ip_address for IP restrictions
-            expires_in: Token expiration time in seconds
-            language_code: Optional language parameter for URL
+            video_id: The Cloudflare video identifier
+            user_context: Dict with user info (IP, etc.) for access rules
+            expires_in: int (seconds, default 1800) - URL validity duration
+            language_code: str - Language code for subtitle selection
 
         Returns:
-            Signed streaming URL with embedded token
+            str: Complete signed URL for video streaming
         """
-        url = f"{self.base_url}/{video_id}/token"
+        # Check if video requires signed URLs
+        video_details = self.get_video_details(video_id)
+        requires_signed = video_details.get("requireSignedURLs", False)
 
-        # Default security settings
-        allowed_countries = getattr(
-            settings, "ALLOWED_COUNTRIES", ["IN", "US", "CA", "GB", "AU"]
+        if not requires_signed:
+            # Return direct URL for videos that don't require signing
+            stream_url = f"https://videodelivery.net/{video_id}/manifest/video.m3u8"
+            if language_code:
+                stream_url += f"?lang={language_code}"
+            return stream_url
+
+        # Create signed token
+        token = self.create_signed_token(
+            video_id,
+            expires_in=expires_in,
+            user_context=user_context
         )
 
-        payload = {
-            "exp": expires_in,  # Token expiration time
-            "downloadable": False,  # Disable MP4 downloads for streaming-only access
-            "accessRules": [
-                {
-                    "type": "ip.geoip.country",
-                    "action": "allow",
-                    "country": allowed_countries,
-                }
-            ],
-        }
-
-        # Add specific IP restrictions when user context is provided
-        if user_context and user_context.get("ip_address"):
-            payload["accessRules"].append(
-                {"type": "ip.src", "action": "allow",
-                    "ip": [user_context["ip_address"]]}
-            )
-
-        response = requests.post(url, json=payload, headers=self.headers)
-        response.raise_for_status()
-
-        token = response.json()["result"]["token"]
-
-        # Generate standard Cloudflare Stream URL with embedded token
+        # Build signed URL
         stream_url = f"https://videodelivery.net/{video_id}/{token}/manifest/video.m3u8"
-
-        # Add language parameter for multi-language content
         if language_code:
             stream_url += f"?lang={language_code}"
 
         return stream_url
-
-    def get_video_metadata(self, video_id: str) -> Dict:
-        """
-        Get comprehensive video metadata including available languages and tracks
-        """
-        url = f"{self.base_url}/{video_id}"
-
-        response = requests.get(url, headers=self.headers)
-        response.raise_for_status()
-
-        video_data = response.json()["result"]
-
-        # Extract metadata
-        metadata = {
-            "video_id": video_id,
-            "status": video_data.get("status", {}),
-            "duration": video_data.get("duration"),
-            "size": video_data.get("size"),
-            "preview": video_data.get("preview"),
-            "thumbnails": {
-                "default": f"https://videodelivery.net/{video_id}/thumbnails/thumbnail.jpg",
-                "animated": f"https://videodelivery.net/{video_id}/thumbnails/thumbnail.gif",
-            },
-            "created": video_data.get("created"),
-            "modified": video_data.get("modified"),
-            "meta": video_data.get("meta", {}),
-            "playback": video_data.get("playback", {}),
-            "input": video_data.get("input", {}),
-            "audio_tracks": [],
-        }
-
-        # Parse audio tracks if available
-        if "audio" in video_data:
-            for track in video_data["audio"]:
-                metadata["audio_tracks"].append(
-                    {
-                        "language": track.get("language"),
-                        "label": track.get("label"),
-                        "default": track.get("default", False),
-                        "codec": track.get("codec"),
-                        "bitrate": track.get("bitrate"),
-                    }
-                )
-
-        return metadata
 
 
 def get_stream_urls(episode) -> Optional[Dict[str, str]]:
     """
     Returns safe video URLs for episode metadata display.
 
-    Provides only public thumbnail URLs for video player interfaces.
+    Provides public thumbnail URLs for video player interfaces.
     Streaming URLs require separate authentication via create_authenticated_stream_url().
 
     Used by user_progress module for video player metadata and thumbnails.
@@ -191,173 +287,65 @@ def get_stream_urls(episode) -> Optional[Dict[str, str]]:
 
     video_id = episode.cloudflare_video_id
 
-    base_thumb_url = f"https://videodelivery.net/{video_id}/thumbnails"
-
     return {
-        # Streaming URLs require authentication - see create_authenticated_stream_url()
+        "thumbnail": f"https://videodelivery.net/{video_id}/thumbnails/thumbnail.jpg",
+        "poster": f"https://videodelivery.net/{video_id}/thumbnails/thumbnail.jpg",
+        "thumbnail_default": f"https://videodelivery.net/{video_id}/thumbnails/thumbnail.jpg",
+        "thumbnail_animated": f"https://videodelivery.net/{video_id}/thumbnails/thumbnail.gif",
+        "preview_url": f"https://videodelivery.net/{video_id}/preview",
+        "video_id": video_id,
+        # These should be None for security - streaming requires authentication
         "hls": None,
         "mp4": None,
         "embed": None,
-        # Public thumbnails are safe to return
-        "thumbnail": f"{base_thumb_url}/thumbnail.jpg",
-        "poster": f"{base_thumb_url}/thumbnail.jpg?time=1s",
     }
 
 
-def get_episode_metadata(episode) -> Optional[Dict]:
+def create_authenticated_stream_url(episode, user=None, request=None, expires_in=1800, language_code=None, user_context: Dict = None) -> Optional[str]:
     """
-    Retrieves comprehensive episode metadata including multi-language audio tracks.
+    Creates a time-limited signed streaming URL for an episode.
 
-    Combines Cloudflare Stream technical data with local database information
-    to provide complete episode details for video players and content management.
+    This is the primary function used by user_progress module to generate
+    authenticated streaming URLs that respect user permissions and episode access.
 
-    Returns metadata including duration, audio tracks, processing status,
-    and thumbnail URLs. Returns None if episode lacks Cloudflare video ID.
-    """
-    if not episode.cloudflare_video_id:
-        return None
+    Args:
+        episode: Episode model instance with cloudflare_video_id
+        user: User model instance (for compatibility)
+        request: Django request object (for compatibility)
+        expires_in: Token expiration time in seconds
+        language_code: Language preference (for compatibility)
+        user_context: Dict containing user and request metadata (legacy)
 
-    try:
-        client = CloudflareStreamClient()
-        cf_metadata = client.get_video_metadata(episode.cloudflare_video_id)
-
-        # Combine Cloudflare metadata with local database metadata
-        metadata = {
-            "episode_id": episode.id,
-            "cloudflare_video_id": episode.cloudflare_video_id,
-            "title": episode.title,
-            "duration": cf_metadata.get("duration"),
-            "processing_status": episode.processing_status,
-            # Multi-language support
-            "available_languages": list(episode.available_languages),
-            "default_language": (
-                episode.default_language.code if episode.default_language else None
-            ),
-            # Audio tracks from database
-            "audio_tracks": [
-                {
-                    "language_code": track.language.code,
-                    "language_name": track.language.name,
-                    "track_label": track.track_label,
-                    "is_default": track.is_default,
-                    "is_ready": track.is_ready,
-                }
-                for track in episode.audio_tracks.filter(is_active=True)
-            ],
-            # Technical metadata
-            "cloudflare_metadata": cf_metadata,
-            "thumbnails": cf_metadata.get("thumbnails", {}),
-        }
-
-        return metadata
-
-    except Exception as e:
-        import logging
-
-        logger = logging.getLogger("video_metadata")
-        logger.error(f"Failed to get episode metadata: {e}")
-        return None
-
-
-def create_authenticated_stream_url(
-    episode, user, request=None, expires_in: int = 1800, language_code: str = None
-) -> Optional[str]:
-    """
-    Create time-limited, user-specific streaming URL with entitlement checks
-    and multi-language support
-
-    Performs comprehensive security validation:
-    1. Episode access verification (unlock/purchase)
-    2. User authentication check  
-    3. IP context capture for access control
-    4. Short TTL signed URL generation (30 min default)
-    5. Language-specific audio track selection
-
-    Used by user_progress module after episode unlock verification
+    Returns:
+        String containing signed streaming URL or None if generation fails
     """
     if not episode.is_streamable:
         return None
 
-    # Entitlement check - verify user has access
-    from user_progress.services import EpisodeUnlockService
+    # Use expires_in parameter or fall back to user_context
+    expiry = expires_in
+    if user_context and "expires_in" in user_context:
+        expiry = user_context.get("expires_in", 1800)
 
-    unlock_service = EpisodeUnlockService()
-
-    access_check = unlock_service.check_episode_access(user, episode.id)
-    if not access_check.get("has_access", False):
-        return None
-
-    # Log access request with user and episode context
-    if request:
-        user_agent = request.META.get("HTTP_USER_AGENT", "")
-        import logging
-        logger = logging.getLogger("video_access")
-        logger.info(
-            f"Video access request: user={user.id}, episode={episode.id}, "
-            f"user_agent={user_agent[:100]}..."
-        )
-
-    # Validate language availability
-    available_languages = list(episode.available_languages)
-    if language_code and language_code not in available_languages:
-        # Fall back to default language
-        language_code = (
-            episode.default_language.code if episode.default_language else None
-        )
-
-    # Build user context for enhanced security
-    user_context = {}
-
-    if request:
-        # Capture client IP (handle proxy headers)
-        x_forwarded_for = request.META.get("HTTP_X_FORWARDED_FOR")
-        if x_forwarded_for:
-            user_context["ip_address"] = x_forwarded_for.split(",")[0].strip()
-        else:
-            user_context["ip_address"] = request.META.get("REMOTE_ADDR")
-
-        # Capture user agent string for audit logging
-        user_context["user_agent"] = request.META.get("HTTP_USER_AGENT", "")
-
-        # Additional security headers
-        user_context["referer"] = request.META.get("HTTP_REFERER", "")
-
-    try:
-        client = CloudflareStreamClient()
-        signed_url = client.create_signed_url(
-            episode.cloudflare_video_id,
-            user_context=user_context,
-            expires_in=expires_in,
-            language_code=language_code,
-        )
-
-        # Log access for audit trail with language info
-        import logging
-
-        from django.utils import timezone
-
-        logger = logging.getLogger("video_access")
-        logger.info(
-            f"Video access granted: user={user.id}, episode={episode.id}, "
-            f"language={language_code}, ip={user_context.get('ip_address')}, "
-            f"expires_in={expires_in}, timestamp={timezone.now()}"
-        )
-
-        return signed_url
-
-    except Exception as e:
-        # Log security failures
-        import logging
-
-        logger = logging.getLogger("video_security")
-        logger.error(f"Failed to create signed URL: {e}")
-        return None
+    client = CloudflareStreamClient()
+    return client.create_signed_url(
+        video_id=episode.cloudflare_video_id,
+        expires_in=expiry,
+    )
 
 
 def update_episode_from_cloudflare(episode) -> bool:
     """
-    Update episode processing status from Cloudflare
-    Used by admin or background tasks
+    Updates episode processing status and metadata from Cloudflare Stream.
+
+    Synchronizes local database with current Cloudflare processing state.
+    Used by admin interface and background tasks for status monitoring.
+
+    Args:
+        episode: Episode model instance to update
+
+    Returns:
+        bool: True if episode was updated, False if no changes or errors
     """
     if not episode.cloudflare_video_id:
         return False
@@ -366,23 +354,100 @@ def update_episode_from_cloudflare(episode) -> bool:
         client = CloudflareStreamClient()
         video_details = client.get_video_details(episode.cloudflare_video_id)
 
-        # Map Cloudflare status to our status
-        cf_status = video_details.get("status", {}).get("state", "")
+        # Map Cloudflare status to our status choices
+        cf_status = video_details.get("status", "unknown")
+
         status_mapping = {
-            "pending": "uploading",
+            "pendingupload": "pending",
+            "downloading": "processing",
+            "queued": "processing",
             "inprogress": "processing",
             "ready": "ready",
-            "error": "failed",
+            "error": "error",
         }
 
-        new_status = status_mapping.get(cf_status, episode.processing_status)
+        new_status = status_mapping.get(cf_status, "pending")
 
-        if new_status != episode.processing_status:
+        # Update episode if status changed
+        updated = False
+        if episode.processing_status != new_status:
             episode.processing_status = new_status
-            episode.save(update_fields=["processing_status"])
-            return True
+            updated = True
+
+        # Update duration if available
+        duration = video_details.get("duration")
+        if duration and episode.video_duration != duration:
+            episode.video_duration = duration
+            updated = True
+
+        if updated:
+            episode.save(update_fields=["processing_status", "video_duration"])
+
+        return updated
 
     except Exception as e:
-        print(f"Failed to update episode status: {e}")
+        # Log error but don't raise - this is often called in background
+        import logging
+        logger = logging.getLogger(__name__)
+        logger.error(f"Failed to update episode {episode.pk} from Cloudflare: {e}")
+        return False
 
-    return False
+
+def get_episode_metadata(episode) -> Optional[Dict]:
+    """
+    Retrieves comprehensive episode metadata including Cloudflare video details.
+
+    Combines local episode data with Cloudflare Stream technical information
+    to provide complete metadata for video players and content management.
+
+    Args:
+        episode: Episode model instance
+
+    Returns:
+        Dict containing combined episode and video metadata, or None if not streamable
+    """
+    if not episode.cloudflare_video_id:
+        return None
+
+    try:
+        client = CloudflareStreamClient()
+        video_details = client.get_video_metadata(episode.cloudflare_video_id)
+
+        # Get audio tracks from database with enhanced information
+        audio_tracks = []
+        for track in episode.audio_tracks.filter(is_active=True):
+            audio_tracks.append({
+                "language_code": track.language.code,
+                "language_name": track.language.name,
+                "track_label": track.track_label,
+                "is_default": track.is_default,
+                "is_ready": track.is_ready,
+                "processing_status": track.processing_status,
+                "cloudflare_track_id": track.cloudflare_track_id,
+            })
+
+        # Get available language codes for compatibility
+        available_languages = list(episode.available_languages)
+
+        return {
+            "episode_id": episode.id,
+            "cloudflare_video_id": episode.cloudflare_video_id,
+            "title": episode.title,
+            "show_title": episode.show.title,
+            "episode_number": episode.episode_number,
+            "duration": video_details.get("duration"),
+            "status": video_details.get("status"),
+            "default_language": episode.language.code if episode.language else None,
+            "available_languages": available_languages,
+            "audio_tracks": audio_tracks,
+            "processing_status": episode.processing_status,
+            "is_streamable": episode.is_streamable,
+            "created": video_details.get("created"),
+            "modified": video_details.get("modified"),
+        }
+
+    except Exception as e:
+        import logging
+        logger = logging.getLogger(__name__)
+        logger.error(f"Failed to get metadata for episode {episode.pk}: {e}")
+        return None

@@ -7,8 +7,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
 
 from language.models import Language
-
-from .serializers import LanguageUpdateSerializer
+from user_management.serializers import LanguageUpdateSerializer
 
 User = get_user_model()
 

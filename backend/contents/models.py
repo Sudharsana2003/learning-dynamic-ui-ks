@@ -31,6 +31,7 @@ class Show(models.Model):
     tags = models.CharField(max_length=255, blank=True)
     trailer_url = models.URLField(blank=True, null=True)
 
+
 class Episode(models.Model):
     show = models.ForeignKey(Show, on_delete=models.CASCADE, related_name="episodes")
     title = models.CharField(max_length=255)
@@ -139,6 +140,52 @@ class Episode(models.Model):
         # Always return None to force use of signed URLs
         return None
 
+    def generate_upload_url(self, **kwargs):
+        """
+        Generate a new Cloudflare direct upload URL for this episode.
+        Uses the official Cloudflare Stream direct upload API.
+        """
+        from .cloudflare_utils import CloudflareStreamClient
+
+        client = CloudflareStreamClient()
+
+        # Set default parameters for video uploads
+        upload_params = {
+            "max_duration_seconds": kwargs.get("max_duration_seconds", 3600),
+            "require_signed_urls": kwargs.get("require_signed_urls", True),
+            "creator": kwargs.get("creator", f"Episode {self.episode_number}"),
+            "meta": kwargs.get("meta", {
+                "episode_id": str(self.id),
+                "show": self.show.title,
+                "episode_number": str(self.episode_number)
+            })
+        }
+
+        # Add watermark if configured
+        from django.conf import settings
+        watermark_uid = getattr(settings, "CLOUDFLARE_WATERMARK_UID", None)
+        if watermark_uid:
+            upload_params["watermark_uid"] = watermark_uid
+
+        result = client.create_direct_upload(**upload_params)
+
+        # Update episode with new upload details
+        self.video_upload_url = result.get("uploadURL")
+        self.cloudflare_video_id = result.get("uid")
+        self.processing_status = "pending"
+        self.save(update_fields=["video_upload_url",
+                  "cloudflare_video_id", "processing_status"])
+
+        return result
+
+    def refresh_cloudflare_status(self):
+        """
+        Refresh processing status from Cloudflare.
+        Returns True if status was updated.
+        """
+        from .cloudflare_utils import update_episode_from_cloudflare
+        return update_episode_from_cloudflare(self)
+
 
 class EpisodeAudioTrack(models.Model):
     """
@@ -152,6 +199,14 @@ class EpisodeAudioTrack(models.Model):
         Language, on_delete=models.CASCADE, help_text="Language of this audio track"
     )
 
+    # Audio file upload field
+    audio_file = models.FileField(
+        upload_to='audio_tracks/',
+        blank=True,
+        null=True,
+        help_text="Upload audio file (MP3, WAV, etc.)"
+    )
+
     # Cloudflare Stream audio track metadata
     cloudflare_track_id = models.CharField(
         max_length=100,
@@ -159,6 +214,38 @@ class EpisodeAudioTrack(models.Model):
         null=True,
         help_text="Cloudflare Stream audio track identifier",
     )
+
+    def upload_to_cloudflare(self):
+        """
+        Upload this audio track to Cloudflare Stream and update the model with the returned track ID and status.
+        Requires environment variables: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID
+        """
+        import os
+        from cloudflare import Cloudflare
+        if not self.audio_file or not self.episode.cloudflare_video_id:
+            raise ValueError(
+                "audio_file and episode.cloudflare_video_id must be set.")
+        api_token = os.environ.get("CLOUDFLARE_API_TOKEN")
+        account_id = os.environ.get("CLOUDFLARE_ACCOUNT_ID")
+        if not api_token or not account_id:
+            raise EnvironmentError(
+                "CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID must be set in environment.")
+        client = Cloudflare(api_token=api_token)
+
+        # Read the file content
+        self.audio_file.seek(0)  # Ensure we're at the start of the file
+
+        result = client.stream.audio_tracks.copy(
+            identifier=self.episode.cloudflare_video_id,
+            account_id=account_id,
+            label=self.track_label,
+            file=self.audio_file.read(),
+        )
+        # Update model with Cloudflare audio track ID and status
+        self.cloudflare_track_id = result["result"]["uid"]
+        self.processing_status = result["result"].get("status", "processing")
+        self.save(update_fields=["cloudflare_track_id", "processing_status"])
+        return result
 
     # Track metadata
     track_label = models.CharField(
@@ -193,10 +280,128 @@ class EpisodeAudioTrack(models.Model):
     def __str__(self):
         return f"{self.episode.title} - {self.language.name} Audio"
 
+    def save(self, *args, **kwargs):
+        # If this track is being set as default, unset other defaults for this episode
+        if self.is_default:
+            EpisodeAudioTrack.objects.filter(
+                episode=self.episode,
+                is_default=True
+            ).exclude(pk=self.pk).update(is_default=False)
+        super().save(*args, **kwargs)
+
     @property
     def is_ready(self):
         """Check if audio track is ready for streaming"""
         return self.processing_status == "ready" and self.is_active
+
+    def upload_to_cloudflare(self):
+        """
+        Upload this audio track to Cloudflare Stream and update the model with the returned track ID and status.
+        Requires environment variables: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID
+        """
+        import os
+        import requests
+        from cloudflare import Cloudflare
+
+        if not self.audio_file or not self.episode.cloudflare_video_id:
+            raise ValueError(
+                "audio_file and episode.cloudflare_video_id must be set.")
+
+        api_token = os.environ.get("CLOUDFLARE_API_TOKEN")
+        account_id = os.environ.get("CLOUDFLARE_ACCOUNT_ID")
+        if not api_token or not account_id:
+            raise EnvironmentError(
+                "CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID must be set.")
+
+        # Create a unique label to avoid conflicts
+        import uuid
+        unique_suffix = str(uuid.uuid4())[:8]
+        unique_label = f"{self.track_label}_{unique_suffix}"
+
+        # Use direct HTTP request for file upload to Cloudflare Stream
+        url = f"https://api.cloudflare.com/client/v4/accounts/{account_id}/stream/{self.episode.cloudflare_video_id}/audio"
+
+        headers = {
+            "Authorization": f"Bearer {api_token}",
+        }
+
+        # Reset file pointer to beginning
+        self.audio_file.seek(0)
+
+        files = {
+            'file': (self.audio_file.name, self.audio_file, 'audio/mpeg')
+        }
+
+        data = {
+            'label': unique_label
+        }
+
+        try:
+            response = requests.post(url, headers=headers, files=files, data=data)
+            response.raise_for_status()
+            result = response.json()
+
+            # Update model with Cloudflare audio track ID and status
+            self.cloudflare_track_id = result["result"]["uid"]
+            self.processing_status = result["result"].get("status", "processing")
+            self.save(update_fields=["cloudflare_track_id", "processing_status"])
+            return result
+
+        except requests.exceptions.RequestException as e:
+            self.processing_status = "failed"
+            self.save(update_fields=["processing_status"])
+            raise Exception(f"Failed to upload audio track to Cloudflare: {str(e)}")
+
+    def edit_cloudflare_track(self, **kwargs):
+        """Edit audio track in Cloudflare Stream"""
+        import os
+        from cloudflare import Cloudflare
+        if not self.cloudflare_track_id or not self.episode.cloudflare_video_id:
+            raise ValueError(
+                "cloudflare_track_id and episode.cloudflare_video_id must be set.")
+
+        api_token = os.environ.get("CLOUDFLARE_API_TOKEN")
+        account_id = os.environ.get("CLOUDFLARE_ACCOUNT_ID")
+        if not api_token or not account_id:
+            raise EnvironmentError(
+                "CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID must be set.")
+
+        client = Cloudflare(api_token=api_token)
+        result = client.stream.audio_tracks.edit(
+            audio_identifier=self.cloudflare_track_id,
+            account_id=account_id,
+            identifier=self.episode.cloudflare_video_id,
+            default=kwargs.get('default', self.is_default),
+            label=kwargs.get('label', self.track_label),
+        )
+        return result
+
+    def delete_from_cloudflare(self):
+        """Delete audio track from Cloudflare Stream"""
+        import os
+        from cloudflare import Cloudflare
+        if not self.cloudflare_track_id or not self.episode.cloudflare_video_id:
+            raise ValueError(
+                "cloudflare_track_id and episode.cloudflare_video_id must be set.")
+
+        api_token = os.environ.get("CLOUDFLARE_API_TOKEN")
+        account_id = os.environ.get("CLOUDFLARE_ACCOUNT_ID")
+        if not api_token or not account_id:
+            raise EnvironmentError(
+                "CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID must be set.")
+
+        client = Cloudflare(api_token=api_token)
+        result = client.stream.audio_tracks.delete(
+            audio_identifier=self.cloudflare_track_id,
+            account_id=account_id,
+            identifier=self.episode.cloudflare_video_id,
+        )
+
+        # Update local model
+        self.cloudflare_track_id = None
+        self.processing_status = "deleted"
+        self.save(update_fields=['cloudflare_track_id', 'processing_status'])
+        return result
 
 
 class EpisodeMetadata(models.Model):

@@ -5,8 +5,7 @@ from django.db import IntegrityError
 from django.test import TestCase
 
 from contents.models import Episode, Genre, Show
-
-from .models import Language
+from language.models import Language
 
 User = get_user_model()
 

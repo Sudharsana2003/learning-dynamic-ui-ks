@@ -2,7 +2,7 @@
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 
-from .models import Episode, Genre, Show
+from contents.models import Episode, Genre, Show
 
 User = get_user_model()
 

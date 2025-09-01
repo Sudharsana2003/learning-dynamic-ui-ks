@@ -105,13 +105,15 @@ class VideoStreamSerializer(serializers.Serializer):
 
 
 class AudioTrackSerializer(serializers.Serializer):
-    """Serializer for audio track information - simplified"""
+    """Serializer for audio track information - enhanced"""
 
     language_code = serializers.CharField()
     language_name = serializers.CharField()
     track_label = serializers.CharField()
     is_default = serializers.BooleanField()
     is_ready = serializers.BooleanField()
+    processing_status = serializers.CharField()
+    cloudflare_track_id = serializers.CharField(allow_null=True)
 
 
 class EpisodeMetadataSerializer(serializers.Serializer):
@@ -167,11 +169,6 @@ class VideoAccessRequestSerializer(serializers.Serializer):
 
     episode_id = serializers.IntegerField(min_value=1)
     quality = serializers.ChoiceField(choices=["hls", "mp4", "embed"], default="hls")
-    duration_seconds = serializers.IntegerField(
-        min_value=300,  # 5 minutes minimum
-        max_value=3600,  # 1 hour maximum
-        default=1800,  # 30 minutes default
-    )
     language_code = serializers.CharField(
         max_length=10,
         required=False,
@@ -199,7 +196,8 @@ class VideoAccessRequestSerializer(serializers.Serializer):
                 raise serializers.ValidationError(
                     f"Language code '{value}' is not supported"
                 )
-                
+
+
 class EpisodeListSerializer(serializers.ModelSerializer):
     name = serializers.CharField(source="title")
     genre = GenreSerializer(read_only=True)
@@ -207,15 +205,18 @@ class EpisodeListSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Episode
-        fields = ["id", "name", "show", "unlock_time", "episode_number", "genre", "coin_cost", "video_duration"]
-        
-        
+        fields = ["id", "name", "show", "unlock_time",
+                  "episode_number", "genre", "coin_cost", "video_duration"]
+
+
 class EpisodeListFollowRequestSerializer(serializers.Serializer):
     episode_id = serializers.IntegerField()
+
 
 class EpisodeInListStatusSerializer(serializers.Serializer):
     episode_id = serializers.IntegerField()
     in_list = serializers.BooleanField()
+
 
 class UserEpisodeListItemSerializer(serializers.ModelSerializer):
     episode = EpisodeListSerializer(read_only=True)

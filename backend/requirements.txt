@@ -15,3 +15,4 @@ whitenoise==6.8.2
 psycopg2-binary==2.9.10
 django-redis==5.4.0
 gunicorn==23.0.0
+cloudflare==4.3.1

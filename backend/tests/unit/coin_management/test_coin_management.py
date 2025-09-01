@@ -8,8 +8,7 @@ from django.utils import timezone
 from contents.models import Episode, Genre, Show
 from payment_integration.models import CoinPackage
 from user_progress.models import UserEpisodeUnlock
-
-from .models import CoinTransaction, UserCoin
+from coin_management.models import CoinTransaction, UserCoin
 
 User = get_user_model()
 

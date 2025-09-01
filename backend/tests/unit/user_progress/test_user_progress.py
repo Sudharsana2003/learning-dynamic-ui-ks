@@ -11,8 +11,7 @@ from django.utils import timezone
 
 from contents.models import Episode, Genre, Show
 from language.models import Language
-
-from .models import Reservation, UserEpisodeUnlock
+from user_progress.models import Reservation, UserEpisodeUnlock
 
 User = get_user_model()
 
