@@ -26,6 +26,7 @@ import BottomTabNavigator from "./src/navigation/BottomTabNavigator";
 import SearchScreen from "./src/screens/SearchScreen";
 import SplashScreen from "./src/components/SplashScreen";
 import HomeScreen from "./src/screens/HomeScreen";
+import CoinPurchaseScreen from "./src/screens/CoinPurchaseScreen";
 
 const Stack = createNativeStackNavigator();
 
@@ -214,6 +215,7 @@ export default function App() {
                     <Stack.Screen name="Root" component={BottomTabNavigator} />
                     <Stack.Screen name="Search" component={SearchScreen} />
                     <Stack.Screen name="Home" component={HomeScreen} />
+                    <Stack.Screen name="CoinPurchase" component={CoinPurchaseScreen} />
                     <Stack.Screen
                       name="VideoFeedScreen"
                       component={VideoFeedScreen}

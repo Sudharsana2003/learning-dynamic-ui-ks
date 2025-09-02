@@ -1,0 +1,32 @@
+export type RootStackParamList = {
+  // Tab Navigator
+  Root: undefined;
+  
+  // Auth Screens
+  PhoneNumber: undefined;
+  AddUserInfoScreen: undefined;
+  OtpVerificationScreen: { phoneNumber: string };
+  
+  // Main App Screens
+  Home: undefined;
+  Search: undefined;
+  VideoFeedScreen: { showId: number };
+  VerificationSuccessScreen: undefined;
+  SelectLanguageScreen: undefined;
+  
+  // Profile Related Screens
+  Settings: undefined;
+  CoinPurchase: undefined;
+};
+
+export type TabParamList = {
+  Home: undefined;
+  'My List': undefined;
+  Profile: undefined;
+};
+
+declare global {
+  namespace ReactNavigation {
+    interface RootParamList extends RootStackParamList {}
+  }
+}

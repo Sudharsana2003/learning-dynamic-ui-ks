@@ -1,6 +1,7 @@
 import React from 'react';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import HomeScreen from '../screens/HomeScreen';
+import ProfileScreen from '../screens/ProfileScreen';
 import HomeFilled from '../assets/Navbar/HomeFilled.svg';
 import HomeOutlined from '../assets/Navbar/HomeOutlined.svg';
 import MyListFilled from '../assets/Navbar/MyListFilled.svg';
@@ -50,7 +51,7 @@ export default function BottomTabNavigator() {
     >
       <Tab.Screen name="Home" component={HomeScreen} />
       <Tab.Screen name="My List" component={MyListScreen} />
-      <Tab.Screen name="Profile" component={HomeScreen} />
+      <Tab.Screen name="Profile" component={ProfileScreen} />
     </Tab.Navigator>
   );
 }
