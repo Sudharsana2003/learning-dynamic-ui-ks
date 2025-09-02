@@ -102,7 +102,7 @@ class CloudflareStreamClient:
         # Convert SDK response to our expected format
         return {
             "uid": result.uid,
-            "status": getattr(result, 'status', {}).get('state', 'unknown'),
+            "status": result.status.state if result.status else 'unknown',
             "duration": result.duration,
             "created": result.created,
             "modified": result.modified,
