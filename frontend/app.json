@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "Kadhaishorts",
-    "slug": "kadhaishorts",
+    "name": "Kadhai shorts",
+    "slug": "kadhai-shorts",
     "owner": "victopia",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -15,7 +15,8 @@
         }
       ],
       "expo-font",
-      "expo-secure-store"
+      "expo-secure-store",
+      "expo-dev-client"
     ],
     "android": {
       "package": "com.victopialabs.kadhaishorts",
@@ -27,7 +28,7 @@
     },
     "extra": {
       "eas": {
-        "projectId": "8e7220be-31e5-4244-a40f-dcc2b0e50b35"
+        "projectId": "b832c7ad-a387-486d-b206-5f2a3d7c7387"
       }
     }
   }

@@ -1,6 +1,6 @@
-import { useState, useEffect, useMemo, createContext } from "react";
+import { useState, useEffect, useMemo, createContext, useRef } from "react";
 import { View, ActivityIndicator, Text, StatusBar } from "react-native";
-import { NavigationContainer } from "@react-navigation/native";
+import { NavigationContainer, useNavigationContainerRef } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import * as SecureStore from "expo-secure-store";
 import {
@@ -12,6 +12,8 @@ import {
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import Constants from "expo-constants";
 import * as Sentry from "@sentry/react-native";
+import * as Clarity from '@microsoft/react-native-clarity';
+import { setClarityAuthStatus, initializeClarity, isClarityEnabled } from './src/utils/clarityUtils';
 
 // Screens
 import PhoneNumberVerifyScreen from "./src/screens/PhoneNumberVerifyScreen";
@@ -55,6 +57,9 @@ function SafeAreaFullscreen({ children }: { children: React.ReactNode }) {
 }
 
 export default function App() {
+  const navigationRef = useNavigationContainerRef();
+  const routeNameRef = useRef<string | undefined>(undefined);
+  
   const [fontsLoaded] = useFonts({
     Roboto_600SemiBold,
     Roboto_400Regular,
@@ -92,10 +97,16 @@ export default function App() {
       signIn: async (token: string) => {
         await SecureStore.setItemAsync("accessToken", token);
         setIsAuthenticated(true); // switch stacks
+        
+        // Track authentication status in Clarity
+        setClarityAuthStatus(true);
       },
       signOut: async () => {
         await SecureStore.deleteItemAsync("accessToken");
         setIsAuthenticated(false);
+        
+        // Track sign out in Clarity
+        setClarityAuthStatus(false);
       },
     }),
     []
@@ -106,8 +117,23 @@ export default function App() {
     if (!showSplash) {
       const checkAuth = async () => {
         try {
+          // Initialize Microsoft Clarity
+          const clarityInitialized = initializeClarity();
+          
+          if (clarityInitialized) {
+            // Set up session started callback
+            Clarity.setOnSessionStartedCallback((sessionId) => {
+              console.log('Clarity session started:', sessionId);
+            });
+          }
+
           const token = await SecureStore.getItemAsync("accessToken");
-          if (token) setIsAuthenticated(true);
+          if (token) {
+            setIsAuthenticated(true);
+            setClarityAuthStatus(true);
+          } else {
+            setClarityAuthStatus(false);
+          }
         } catch (error) {
           console.error("Error reading auth token", error);
         }
@@ -155,7 +181,33 @@ export default function App() {
           </SafeAreaFullscreen>
         ) : (
           <SafeAreaFullscreen>
-            <NavigationContainer>
+            <NavigationContainer
+              ref={navigationRef}
+              onReady={() => {
+                if (isClarityEnabled()) {
+                  const currentRoute = navigationRef.getCurrentRoute();
+                  if (currentRoute) {
+                    routeNameRef.current = currentRoute.name;
+                    Clarity.setCurrentScreenName(currentRoute.name);
+                  }
+                }
+              }}
+              onStateChange={() => {
+                if (isClarityEnabled()) {
+                  const previousRouteName = routeNameRef.current;
+                  const currentRoute = navigationRef.getCurrentRoute();
+                  const currentRouteName = currentRoute?.name;
+
+                  if (previousRouteName !== currentRouteName && currentRouteName) {
+                    routeNameRef.current = currentRouteName;
+                    Clarity.setCurrentScreenName(currentRouteName);
+                    
+                    // Optional: Send custom event for screen navigation
+                    Clarity.sendCustomEvent(`Screen_${currentRouteName}_Viewed`);
+                  }
+                }
+              }}
+            >
               <Stack.Navigator screenOptions={{ headerShown: false }}>
                 {isAuthenticated ? (
                   <>
