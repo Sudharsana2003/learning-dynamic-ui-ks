@@ -10,7 +10,8 @@ from rest_framework.decorators import api_view, permission_classes
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.db.models import Count, Sum
+from django.db import transaction
+from django.db.models import F, Sum
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 
@@ -354,6 +355,15 @@ class EpisodeVideoStreamView(APIView):
                 f"language={language_code}, "
                 f"token_duration={safe_duration}, video_duration={video_duration}"
             )
+            # Increment view count atomically only after successful stream URL generation
+            with transaction.atomic():
+                Episode.objects.filter(id=episode_id).update(
+                    total_views=F('total_views') + 1
+                )
+                logger.info(
+                    f"View count incremented: user={request.user.id}, "
+                    f"episode={episode_id}, total_views={episode.total_views + 1}"
+                )
 
             return Response(
                 {

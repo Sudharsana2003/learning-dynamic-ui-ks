@@ -21,6 +21,7 @@ class ShowListSerializer(serializers.ModelSerializer):
     episode_count = serializers.SerializerMethodField(read_only=True)
     genre = GenreSerializer(read_only=True)  # Return genre as object
     reserved_count = serializers.SerializerMethodField(read_only=True)
+    total_views = serializers.SerializerMethodField(read_only=True)
 
     class Meta:
         model = Show
@@ -35,7 +36,8 @@ class ShowListSerializer(serializers.ModelSerializer):
             "tags",
             "episode_count",
             "trailer_url",
-            "reserved_count"
+            "reserved_count",
+            "total_views"
         ]
         
     
@@ -45,6 +47,12 @@ class ShowListSerializer(serializers.ModelSerializer):
     
     def get_episode_count(self, obj):
         return obj.episodes.count()
+    
+    def get_total_views(self, obj):
+        """Calculate total views from all episodes of this show"""
+        from django.db.models import Sum
+        total = obj.episodes.aggregate(total_views=Sum('total_views'))['total_views']
+        return total or 0
 
 
 class EpisodeSerializer(serializers.ModelSerializer):

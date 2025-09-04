@@ -19,7 +19,7 @@ export type Show = {
   id: number;
   title: string;
   thumbnail?: string | null;
-  views?: number;
+  total_views: number;
 };
 
 const SearchScreen = () => {
@@ -33,9 +33,7 @@ const SearchScreen = () => {
     const fetchTrending = async () => {
       try {
         const response = await apiClient.get("/user_progress/search/");
-        const list: Show[] = (response?.data?.trending_searches ?? []).map(
-          (s: Show) => ({ ...s, views: 10 })
-        );
+        const list: Show[] = (response?.data?.trending_searches ?? []);
         setTrending(list);
       } catch (error) {
         console.error(error);
@@ -50,10 +48,7 @@ const SearchScreen = () => {
     if (text.length > 2) {
       try {
         const response = await apiClient.get(`/user_progress/search/?q=${text}`);
-        const list: Show[] = (response?.data ?? []).map((s: Show) => ({
-          ...s,
-          views: 10,
-        }));
+        const list: Show[] = (response?.data ?? []);
         setResults(list);
       } catch (error) {
         console.error(error);
@@ -62,6 +57,15 @@ const SearchScreen = () => {
       setResults([]);
     }
   };  
+
+  const formatViews = (views: number): string => {
+    if (views >= 1000000) {
+      return `${(views / 1000000).toFixed(1)}M`;
+    } else if (views >= 1000) {
+      return `${(views / 1000).toFixed(1)}K`;
+    }
+    return views.toString();
+  };
 
   const renderShow = ({ item, index }: { item: Show; index: number }) => {
     const rank = index + 1;
@@ -99,7 +103,7 @@ const SearchScreen = () => {
         {/* Views pill */}
         <View style={styles.viewsPill}>
           <Text style={[typography.smallText, styles.viewsText]}>
-            {`${item.views ?? 10}k views `}
+            {`${formatViews(item.total_views || 0)} views`}
           </Text>
         </View>
       </View>
