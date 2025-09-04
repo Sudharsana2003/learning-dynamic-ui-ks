@@ -9,6 +9,7 @@ class Genre(models.Model):
     name = models.CharField(max_length=50, unique=True)
     is_active = models.BooleanField(default=True)
     display_order = models.PositiveIntegerField(default=0)
+    tag_image = models.ImageField(upload_to="genre_tags/", blank=True, null=True)
 
     class Meta:
         ordering = ["display_order", "name"]

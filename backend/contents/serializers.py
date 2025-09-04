@@ -6,7 +6,7 @@ from .models import Episode, Genre, Show
 class GenreSerializer(serializers.ModelSerializer):
     class Meta:
         model = Genre
-        fields = ["id", "name"]
+        fields = ["id", "name", "tag_image"]
 
 
 class ShowSerializer(serializers.ModelSerializer):

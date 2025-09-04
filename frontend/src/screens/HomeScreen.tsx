@@ -12,6 +12,7 @@ import Topbar from "../components/home/Topbar";
 import GenreTabs from "../components/home/GenreTabs";
 import Row from "../components/home/Row";
 import ReserveDrawer from "../components/home/ReserveDrawer";
+import ComingSoonCarousel from "../components/home/comingSoonCarousel";
 import { useNavigation } from "@react-navigation/native";
 
 type Section = {
@@ -70,14 +71,63 @@ const HomeScreen = () => {
     };
   }, [activeGenre]);
 
+  // Filter coming soon data for the active genre
+  const genreBasedData = useMemo(() => {
+    if (activeGenre === "New") return []; // Don't show carousel for "New" tab
+
+    return home.coming_soon.filter(
+      (show) => show.genre?.name?.toLowerCase() === activeGenre.toLowerCase()
+    );
+  }, [home.coming_soon, activeGenre]);
+
+  // carousel data - only for specific genre
+  const comingSoonCarouselData = useMemo(
+    () =>
+      genreBasedData.map((show) => {
+        return {
+          id: show.id,
+          title: show.title,
+          thumbnail_url: show.thumbnail,
+          genre: {
+            name: show.genre?.name || "Comedy",
+            tag_image: show.genre?.tag_image,
+          },
+          episode_count: show.episode_count,
+          reserved_count: show.reserved_count,
+          description: show.description,
+        };
+      }),
+    [genreBasedData]
+  );
+
   const sections: Section[] = useMemo(
-    () => [
-      { key: "continue", title: "Continue Watching", data: home.continue_watching },
-      { key: "latest", title: "Latest Releases", data: home.latest_releases },
-      { key: "soon", title: "Coming Soon", data: home.coming_soon, variant: "comingSoon" },
-      { key: "like", title: "You Might Like", data: home.you_might_like, variant: "wide" },
-    ],
-    [home]
+    () =>
+      [
+        {
+          key: "continue",
+          title: "Continue Watching",
+          data: home.continue_watching,
+        },
+        { key: "latest", title: "Latest Releases", data: home.latest_releases },
+        // Only include Coming Soon section for "New" tab
+        ...(activeGenre === "New"
+          ? [
+              {
+                key: "soon",
+                title: "Coming Soon",
+                data: home.coming_soon,
+                variant: "comingSoon" as const,
+              },
+            ]
+          : []),
+        {
+          key: "like",
+          title: "You Might Like",
+          data: home.you_might_like,
+          variant: "wide" as const,
+        },
+      ].filter((section) => section.data && section.data.length > 0),
+    [home, activeGenre]
   );
 
   const goToSearch = useCallback(
@@ -92,19 +142,18 @@ const HomeScreen = () => {
   }, []);
 
   // Reserve API call from drawer
-  const reserveShow = useCallback(
-    async () => {
-      if (!selectedShow) return;
-      try {
-        await apiClient.post("/user_progress/reserve/", { show_id: selectedShow.id });
-        setDrawerVisible(false);
-        Alert.alert("Reserved", "Show reserved successfully!");
-      } catch (e) {
-        Alert.alert("Reserve", "Failed to reserve this show.");
-      }
-    },
-    [selectedShow]
-  );
+  const reserveShow = useCallback(async () => {
+    if (!selectedShow) return;
+    try {
+      await apiClient.post("/user_progress/reserve/", {
+        show_id: selectedShow.id,
+      });
+      setDrawerVisible(false);
+      Alert.alert("Reserved", "Show reserved successfully!");
+    } catch (e) {
+      Alert.alert("Reserve", "Failed to reserve this show.");
+    }
+  }, [selectedShow]);
 
   const handleWatchTrailer = useCallback(() => {
     // Implement trailer navigation if available
@@ -120,7 +169,9 @@ const HomeScreen = () => {
         title={item.title}
         data={item.data}
         variant={item.variant}
-        onPressCard={(show) => navigation.navigate("VideoFeedScreen", { showId: show.id })}
+        onPressCard={(show) =>
+          navigation.navigate("VideoFeedScreen", { showId: show.id })
+        }
         onReservePress={handleReservePress}
       />
     ),
@@ -135,6 +186,13 @@ const HomeScreen = () => {
         active={activeGenre}
         onChange={setActiveGenre}
       />
+      {/* Coming Soon Carousel - only show for specific genres with data */}
+      {comingSoonCarouselData.length > 0 && activeGenre !== "New" && (
+        <ComingSoonCarousel
+          data={comingSoonCarouselData}
+          onReservePress={handleReservePress}
+        />
+      )}
       <FlatList
         data={sections}
         renderItem={renderRow}
@@ -147,16 +205,25 @@ const HomeScreen = () => {
         onClose={() => setDrawerVisible(false)}
         onReserve={reserveShow}
         onWatchTrailer={handleWatchTrailer}
-        show={selectedShow ? {
-          title: selectedShow.title,
-          genre: selectedShow.genre?.name || "",
-          posterUrl: selectedShow.thumbnail,
-          description: selectedShow.description,
-          episodesCount: selectedShow.episode_count || 0,
-          reservedCount: selectedShow.reserved_count || 0,
-        } : {
-          title: '', genre: '', posterUrl: '', description: '', episodesCount: 0, reservedCount: 0
-        }}
+        show={
+          selectedShow
+            ? {
+                title: selectedShow.title,
+                genre: selectedShow.genre?.name || "",
+                posterUrl: selectedShow.thumbnail,
+                description: selectedShow.description,
+                episodesCount: selectedShow.episode_count || 0,
+                reservedCount: selectedShow.reserved_count || 0,
+              }
+            : {
+                title: "",
+                genre: "",
+                posterUrl: "",
+                description: "",
+                episodesCount: 0,
+                reservedCount: 0,
+              }
+        }
       />
     </View>
   );

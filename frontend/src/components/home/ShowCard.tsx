@@ -8,15 +8,15 @@ type Variant = "default" | "comingSoon" | "wide";
 
 type Props = {
   show: Show;
-  onPress?: () => void;              // ignored for comingSoon
+  onPress?: () => void; // ignored for comingSoon
   variant?: Variant;
   onReservePress?: () => void;
 };
 
 const SIZES = {
-  default:     { W: 133, H: 272, IMAGE_H: 191, GAP: 10 },
-  comingSoon:  { W: 133, H: 272, IMAGE_H: 191, GAP: 10 },
-  wide:        { W: 208, H: 253, IMAGE_H: 130, GAP: 10 },
+  default: { W: 133, H: 272, IMAGE_H: 191, GAP: 10 },
+  comingSoon: { W: 133, H: 272, IMAGE_H: 191, GAP: 10 },
+  wide: { W: 208, H: 253, IMAGE_H: 130, GAP: 10 },
 } as const;
 
 export const cardMetrics = (variant: Variant = "default") => SIZES[variant];
@@ -29,13 +29,10 @@ const ShowCard = React.memo(function ShowCard({
 }: Props) {
   const { W, H, IMAGE_H } = cardMetrics(variant);
 
-  const CardContainer: React.ComponentType<any> =
-    variant === "comingSoon" ? View : Pressable;
-
   return (
-    <CardContainer
+    <Pressable
       style={[styles.card, { width: W, height: H }]}
-      {...(variant !== "comingSoon" ? { onPress } : {})} // disable card tap for Coming Soon
+      onPress={variant === "comingSoon" ? onReservePress : onPress}
     >
       <View style={[styles.imageWrap, { height: IMAGE_H }]}>
         <Image
@@ -45,16 +42,9 @@ const ShowCard = React.memo(function ShowCard({
         />
 
         {variant === "comingSoon" && (
-          <Pressable
-            onPress={onReservePress}
-            style={[
-              styles.reservePill
-            ]}
-          >
+          <Pressable onPress={onReservePress} style={[styles.reservePill]}>
             <ReserveIcon width={14} height={14} />
-            <Text style={styles.reserveText}>
-              {"Reserve "}
-            </Text>
+            <Text style={styles.reserveText}>{"Reserve "}</Text>
           </Pressable>
         )}
       </View>
@@ -65,7 +55,7 @@ const ShowCard = React.memo(function ShowCard({
       <Text style={[typography.smallText, styles.genre]} numberOfLines={1}>
         {show?.genre?.name}
       </Text>
-    </CardContainer>
+    </Pressable>
   );
 });
 

@@ -29,6 +29,7 @@ export interface Episode {
 export interface Genre {
   id: number;
   name: string;
+  tag_image?: string;
   is_active: boolean;
   display_order: number;
 }
