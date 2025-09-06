@@ -12,6 +12,7 @@ from rest_framework import status
 from django.conf import settings
 from django.http import JsonResponse
 
+from language.models import Language
 from wrappers.auth_io import (
     get_otp_from_message_central,
     get_tokens_for_user,
@@ -200,8 +201,9 @@ def verify_otp_view(request):
 def update_language(request):
     serializer = LanguageUpdateSerializer(data=request.data)
     if serializer.is_valid():
-        request.user.language = serializer.validated_data["language"]
-        request.user.save()
+        language_codes = serializer.validated_data["language_codes"]
+        languages = Language.objects.filter(code__in=language_codes)
+        request.user.audio_languages.set(languages)
         return JsonResponse({"status": "updated"})
     return JsonResponse(serializer.errors, status=400)
 

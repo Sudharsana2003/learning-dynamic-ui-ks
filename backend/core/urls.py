@@ -26,6 +26,7 @@ urlpatterns = [
     path("api/payments/", include("payment_integration.urls")),
     # Admin content management
     path("api/contents/", include("contents.urls")),
+    path("api/languages/", include("language.urls")),
     path("", include("coin_management.urls")),
 ]
 

@@ -1,6 +1,9 @@
 import { useState, useEffect, useMemo, createContext, useRef } from "react";
 import { View, ActivityIndicator, Text, StatusBar } from "react-native";
-import { NavigationContainer, useNavigationContainerRef } from "@react-navigation/native";
+import {
+  NavigationContainer,
+  useNavigationContainerRef,
+} from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import * as SecureStore from "expo-secure-store";
 import {
@@ -12,8 +15,12 @@ import {
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import Constants from "expo-constants";
 import * as Sentry from "@sentry/react-native";
-import * as Clarity from '@microsoft/react-native-clarity';
-import { setClarityAuthStatus, initializeClarity, isClarityEnabled } from './src/utils/clarityUtils';
+import * as Clarity from "@microsoft/react-native-clarity";
+import {
+  setClarityAuthStatus,
+  initializeClarity,
+  isClarityEnabled,
+} from "./src/utils/clarityUtils";
 
 // Screens
 import PhoneNumberVerifyScreen from "./src/screens/PhoneNumberVerifyScreen";
@@ -60,7 +67,7 @@ function SafeAreaFullscreen({ children }: { children: React.ReactNode }) {
 export default function App() {
   const navigationRef = useNavigationContainerRef();
   const routeNameRef = useRef<string | undefined>(undefined);
-  
+
   const [fontsLoaded] = useFonts({
     Roboto_600SemiBold,
     Roboto_400Regular,
@@ -98,14 +105,14 @@ export default function App() {
       signIn: async (token: string) => {
         await SecureStore.setItemAsync("accessToken", token);
         setIsAuthenticated(true); // switch stacks
-        
+
         // Track authentication status in Clarity
         setClarityAuthStatus(true);
       },
       signOut: async () => {
         await SecureStore.deleteItemAsync("accessToken");
         setIsAuthenticated(false);
-        
+
         // Track sign out in Clarity
         setClarityAuthStatus(false);
       },
@@ -120,11 +127,11 @@ export default function App() {
         try {
           // Initialize Microsoft Clarity
           const clarityInitialized = initializeClarity();
-          
+
           if (clarityInitialized) {
             // Set up session started callback
             Clarity.setOnSessionStartedCallback((sessionId) => {
-              console.log('Clarity session started:', sessionId);
+              console.log("Clarity session started:", sessionId);
             });
           }
 
@@ -199,12 +206,17 @@ export default function App() {
                   const currentRoute = navigationRef.getCurrentRoute();
                   const currentRouteName = currentRoute?.name;
 
-                  if (previousRouteName !== currentRouteName && currentRouteName) {
+                  if (
+                    previousRouteName !== currentRouteName &&
+                    currentRouteName
+                  ) {
                     routeNameRef.current = currentRouteName;
                     Clarity.setCurrentScreenName(currentRouteName);
-                    
+
                     // Optional: Send custom event for screen navigation
-                    Clarity.sendCustomEvent(`Screen_${currentRouteName}_Viewed`);
+                    Clarity.sendCustomEvent(
+                      `Screen_${currentRouteName}_Viewed`
+                    );
                   }
                 }
               }}
@@ -215,7 +227,10 @@ export default function App() {
                     <Stack.Screen name="Root" component={BottomTabNavigator} />
                     <Stack.Screen name="Search" component={SearchScreen} />
                     <Stack.Screen name="Home" component={HomeScreen} />
-                    <Stack.Screen name="CoinPurchase" component={CoinPurchaseScreen} />
+                    <Stack.Screen
+                      name="CoinPurchase"
+                      component={CoinPurchaseScreen}
+                    />
                     <Stack.Screen
                       name="VideoFeedScreen"
                       component={VideoFeedScreen}
@@ -242,6 +257,10 @@ export default function App() {
                     <Stack.Screen
                       name="OtpVerificationScreen"
                       component={OtpVerificationScreen}
+                    />
+                    <Stack.Screen
+                      name="VerificationSuccessScreen"
+                      component={VerificationSuccessScreen}
                     />
                   </>
                 )}

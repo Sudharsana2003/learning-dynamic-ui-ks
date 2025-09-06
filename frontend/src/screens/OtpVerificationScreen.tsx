@@ -43,8 +43,8 @@ const OtpVerificationScreen: React.FC = () => {
   }, [timer]);
 
   const handleChange = (text: string, index: number) => {
-    if(otp.every(otp => otp.trim() !== "")){
-      return
+    if (otp.every((otp) => otp.trim() !== "")) {
+      return;
     }
     setErrors({});
     if (text.length > 1) {
@@ -58,11 +58,11 @@ const OtpVerificationScreen: React.FC = () => {
     }
   };
 
-  useEffect(()=>{
-    if(otp.every(otp => otp.trim() !== "")){
-      handleVerify()
+  useEffect(() => {
+    if (otp.every((otp) => otp.trim() !== "")) {
+      handleVerify();
     }
-  },[otp])
+  }, [otp]);
 
   const setOtpFromString = (value: string) => {
     const onlyDigits = value.replace(/\D/g, "");
@@ -119,6 +119,7 @@ const OtpVerificationScreen: React.FC = () => {
 
         // Flip authenticated flag
         await signIn(res.data.access);
+        navigation.navigate("VerificationSuccessScreen", { phoneNumber });
       } else {
         setErrors({ otp: res?.data?.message || "Invalid OTP" });
       }

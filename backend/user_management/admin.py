@@ -28,7 +28,7 @@ class CustomUserAdmin(UserAdmin):
                     "phone_number",
                     "image",
                     "full_name",
-                    "audio_language",
+                    "audio_languages",
                     "date_of_birth",
                 )
             },

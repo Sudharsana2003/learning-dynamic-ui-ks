@@ -1,13 +1,25 @@
 import React from "react";
 import { View, Text } from "react-native";
-import { useNavigation } from "@react-navigation/native";
+import { useNavigation, useRoute } from "@react-navigation/native";
 import StyledSolidButton from "../components/StyledSolidButton";
 import SecondaryLogo from "@assets/loginVerification/Secondary-logo.svg";
 import VerifiedLogo from "@assets/loginVerification/Verified-shield-icon.svg";
 import { typography } from "theme/typography";
+import { checkUserExists } from "api/auth";
 
 const VerificationSuccessScreen: React.FC = () => {
   const navigation = useNavigation<any>();
+  const route = useRoute<any>();
+  const phoneNumber = route.params?.phoneNumber;
+
+  const handleExplorePress = async () => {
+    const exists = await checkUserExists(phoneNumber);
+    if (exists?.data?.exists) {
+      navigation.navigate("Home");
+    } else {
+      navigation.navigate("SelectLanguageScreen");
+    }
+  };
 
   return (
     <View
@@ -16,7 +28,7 @@ const VerificationSuccessScreen: React.FC = () => {
         backgroundColor: "#121212",
         paddingHorizontal: 20,
         paddingTop: 60,
-        justifyContent: "space-between", // Push content & button apart
+        justifyContent: "space-between",
       }}
     >
       {/* Main content */}
@@ -63,9 +75,7 @@ const VerificationSuccessScreen: React.FC = () => {
       <View style={{ marginBottom: 20 }}>
         <StyledSolidButton
           title="Start Exploring"
-          onPress={() =>
-            navigation.reset({ index: 0, routes: [{ name: "Root" }] })
-          }
+          onPress={handleExplorePress}
         />
       </View>
     </View>
