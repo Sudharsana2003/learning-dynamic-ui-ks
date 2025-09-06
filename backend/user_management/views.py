@@ -6,6 +6,8 @@ from rest_framework.decorators import (
     permission_classes,
 )
 from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.response import Response
+from rest_framework import status
 
 from django.conf import settings
 from django.http import JsonResponse
@@ -18,7 +20,7 @@ from wrappers.auth_io import (
 from wrappers.internal_otp import generate_and_store_otp, validate_internal_otp
 
 from .models import CustomUser as User
-from .serializers import LanguageUpdateSerializer
+from .serializers import LanguageUpdateSerializer, UserProfileSerializer
 
 logger = logging.getLogger(__name__)
 
@@ -202,3 +204,27 @@ def update_language(request):
         request.user.save()
         return JsonResponse({"status": "updated"})
     return JsonResponse(serializer.errors, status=400)
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def get_user_profile(request):
+    """Get current user's profile information"""
+    serializer = UserProfileSerializer(request.user, context={'request': request})
+    return Response(serializer.data, status=status.HTTP_200_OK)
+
+
+@api_view(["PUT", "PATCH"])
+@permission_classes([IsAuthenticated])
+def update_user_profile(request):
+    """Update current user's profile information"""
+    serializer = UserProfileSerializer(
+        request.user, 
+        data=request.data, 
+        partial=request.method == 'PATCH',
+        context={'request': request}
+    )
+    if serializer.is_valid():
+        serializer.save()
+        return Response(serializer.data, status=status.HTTP_200_OK)
+    return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)

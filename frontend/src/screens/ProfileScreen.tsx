@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -8,11 +8,14 @@ import {
   Image,
   Alert,
   Clipboard,
+  ActivityIndicator,
 } from 'react-native';
 import { typography } from '../theme/typography';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../types/navigation';
+import { UserProfile } from '../types/types';
+import { getUserProfile } from '../api/auth';
 import Logo from '../assets/topBar/Logo.svg';
 import CoinIcon from '../assets/videoPlayer/episodeDrawerIcons/CoinIcon.svg';
 import DualCoinIcon from '../assets/profilePage/DualCoinIcon.svg';
@@ -28,6 +31,25 @@ type ProfileScreenNavigationProp = NativeStackNavigationProp<RootStackParamList>
 const ProfileScreen = () => {
   const navigation = useNavigation<ProfileScreenNavigationProp>();
   const [isCoinPurchaseModalVisible, setIsCoinPurchaseModalVisible] = useState(false);
+  const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    fetchUserProfile();
+  }, []);
+
+  const fetchUserProfile = async () => {
+    try {
+      setIsLoading(true);
+      const response = await getUserProfile();
+      setUserProfile(response.data);
+    } catch (error) {
+      console.error('Failed to fetch user profile:', error);
+      Alert.alert('Error', 'Failed to load profile data');
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   const handleGetMoreCoins = () => {
     setIsCoinPurchaseModalVisible(true);
@@ -35,6 +57,8 @@ const ProfileScreen = () => {
 
   const handleCloseCoinPurchaseModal = () => {
     setIsCoinPurchaseModalVisible(false);
+    // Refresh profile data to update coin balance
+    fetchUserProfile();
   };
 
   const handleSettings = () => {
@@ -49,12 +73,24 @@ const ProfileScreen = () => {
 
   const handleCopyId = async () => {
     try {
-      await Clipboard.setString('214915422');
-      Alert.alert('Copied', 'ID copied to clipboard');
+      if (userProfile?.id) {
+        await Clipboard.setString(userProfile.id.toString());
+        Alert.alert('Copied', 'ID copied to clipboard');
+      }
     } catch (error) {
       Alert.alert('Error', 'Failed to copy ID');
     }
   };
+
+  if (isLoading) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color="#fff" />
+        </View>
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView style={styles.container}>
@@ -69,14 +105,22 @@ const ProfileScreen = () => {
           <View style={styles.userInfo}>
             <View style={styles.avatarContainer}>
               <Image 
-                source={{ uri: 'https://visafoto.com/img/passport-photo-original7.jpg' }}
+                source={{ 
+                  uri: userProfile?.image || 'https://visafoto.com/img/passport-photo-original7.jpg' 
+                }}
                 style={styles.avatar}
               />
             </View>
             <View style={styles.userDetails}>
-              <Text style={[typography.heading2, styles.userName]}>Karan</Text>
+              <Text style={[typography.heading2, styles.userName]}>
+                {userProfile?.full_name || 'User'}
+              </Text>
               <View>
-                <Text style={[typography.smallText, styles.userId]}>ID <Text  onPress={handleCopyId}>214915422 <CopyIcon width={12} height={12} /></Text></Text>
+                <Text style={[typography.smallText, styles.userId]}>
+                  ID <Text onPress={handleCopyId}>
+                    {userProfile?.id || '000000'} <CopyIcon width={12} height={12} />
+                  </Text>
+                </Text>
               </View>
             </View>
             <TouchableOpacity style={styles.chevronButton}>
@@ -96,7 +140,9 @@ const ProfileScreen = () => {
               <View style={styles.coinsBalance}>
                 <View style={styles.coinsBalanceRow}>
                   <DualCoinIcon width={30} height={30} />
-                  <Text style={[typography.heading2, styles.coinsAmount]}>30</Text>
+                  <Text style={[typography.heading2, styles.coinsAmount]}>
+                    {userProfile?.coin_balance || 0}
+                  </Text>
                   <Text style={[typography.smallText, styles.coinsLabel]}>Coins</Text>
                 </View>
                 <TouchableOpacity 
@@ -156,6 +202,11 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#000',
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   content: {
     flex: 1,

@@ -40,3 +40,11 @@ export interface HomeData {
   coming_soon: Show[];
   you_might_like: Show[];
 }
+
+export interface UserProfile {
+  id: number;
+  full_name: string;
+  phone_number: string;
+  image?: string;
+  coin_balance: number;
+}

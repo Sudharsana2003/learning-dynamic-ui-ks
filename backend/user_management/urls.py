@@ -5,6 +5,8 @@ from .views import (
     send_otp_view,
     update_language,
     verify_otp_view,
+    get_user_profile,
+    update_user_profile,
 )
 
 urlpatterns = [
@@ -12,4 +14,6 @@ urlpatterns = [
     path("verify_otp/", verify_otp_view, name="verify-otp"),
     path("check_user_exists/", check_user_exists_view, name="check-user-exists"),
     path("update_language/", update_language, name="update-language"),
+    path("profile/", get_user_profile, name="get-user-profile"),
+    path("profile/update/", update_user_profile, name="update-user-profile"),
 ]

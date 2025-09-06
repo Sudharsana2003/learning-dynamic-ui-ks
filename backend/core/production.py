@@ -102,19 +102,57 @@ else:
 STATIC_URL = "/static/"
 STATIC_ROOT = os.path.join(BASE_DIR, "staticfiles")
 
+# Static files configuration for Azure
+if "AZURE_STATIC_STORAGE_ACCOUNT_NAME" in os.environ:
+    # Azure storage account for static files
+    STATICFILES_STORAGE = "core.custom_storages.StaticStorage"
+    AZURE_STATIC_ACCOUNT_NAME = os.environ.get("AZURE_STATIC_STORAGE_ACCOUNT_NAME")
+    AZURE_STATIC_ACCOUNT_KEY = os.environ.get("AZURE_STATIC_STORAGE_ACCOUNT_KEY")
+    AZURE_STATIC_CONTAINER = os.environ.get("AZURE_STATIC_STORAGE_CONTAINER", "kadhaishortsstatic")
+    STATIC_URL = f"https://{AZURE_STATIC_ACCOUNT_NAME}.blob.core.windows.net/{AZURE_STATIC_CONTAINER}/"
+else:
+    STATICFILES_STORAGE = "whitenoise.storage.CompressedManifestStaticFilesStorage"
+
 # Media Files - Configure for Azure Blob Storage in production
 if "AZURE_STORAGE_ACCOUNT_NAME" in os.environ:
     # Azure Blob Storage configuration
-    DEFAULT_FILE_STORAGE = "storages.backends.azure_storage.AzureStorage"
     AZURE_ACCOUNT_NAME = os.environ.get("AZURE_STORAGE_ACCOUNT_NAME")
     AZURE_ACCOUNT_KEY = os.environ.get("AZURE_STORAGE_ACCOUNT_KEY")
-    AZURE_CONTAINER = os.environ.get("AZURE_STORAGE_CONTAINER", "media")
+    AZURE_CONTAINER = os.environ.get("AZURE_STORAGE_CONTAINER", "kadhaishortsmedia")
+    
+    if not all([AZURE_ACCOUNT_NAME, AZURE_ACCOUNT_KEY]):
+        raise ValueError(
+            "Azure Blob Storage configuration is incomplete. "
+            "AZURE_STORAGE_ACCOUNT_NAME and AZURE_STORAGE_ACCOUNT_KEY are required."
+        )
+    
     AZURE_CUSTOM_DOMAIN = f"{AZURE_ACCOUNT_NAME}.blob.core.windows.net"
     MEDIA_URL = f"https://{AZURE_CUSTOM_DOMAIN}/{AZURE_CONTAINER}/"
+    
+    # Django 5.x STORAGES setting
+    STORAGES = {
+        "default": {
+            "BACKEND": "core.custom_storages.MediaStorage",
+        },
+        "staticfiles": {
+            "BACKEND": "core.custom_storages.StaticStorage" if "AZURE_STATIC_STORAGE_ACCOUNT_NAME" in os.environ 
+                       else "whitenoise.storage.CompressedManifestStaticFilesStorage",
+        },
+    }
+    
+    DEFAULT_FILE_STORAGE = "core.custom_storages.MediaStorage"
+    
 else:
     # Fallback to local storage
     MEDIA_URL = "/media/"
     MEDIA_ROOT = os.path.join(BASE_DIR, "media")
+
+    import logging
+    logger = logging.getLogger(__name__)
+    logger.warning(
+        "Production environment detected but Azure Blob Storage not configured. "
+        "This is not recommended for production deployments."
+    )
 
 # Logging Configuration for Azure
 LOGGING = {
@@ -225,9 +263,6 @@ MIDDLEWARE = [
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
 
-# WhiteNoise Configuration for Static Files
-STATICFILES_STORAGE = "whitenoise.storage.CompressedManifestStaticFilesStorage"
-
 # Performance Settings
 CONN_MAX_AGE = 60  # Database connection pooling
 
@@ -270,7 +305,6 @@ if not all([CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_API_TOKEN]):
     raise ValueError(
         "Cloudflare Stream configuration is incomplete. Check environment variables."
     )
-
 # Security: Disable unnecessary features
 ADMIN_ENABLED = os.environ.get("DJANGO_ADMIN_ENABLED", "False").lower() == "true"
 if not ADMIN_ENABLED:

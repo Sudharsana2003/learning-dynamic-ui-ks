@@ -31,3 +31,12 @@ export const verifyOtp = (
 export async function updateUserLanguage(language: LanguageCode): Promise<void> {
   return apiClient.post('/user/update_language/', { language });
 }
+
+export const getUserProfile = () =>
+  apiClient.get("/user/profile/");
+
+export const updateUserProfile = (profileData: {
+  full_name?: string;
+  image?: string;
+}) =>
+  apiClient.patch("/user/profile/update/", profileData);

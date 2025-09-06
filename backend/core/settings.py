@@ -139,6 +139,7 @@ SIMPLE_JWT = {
 
 
 INSTALLED_APPS = [
+    "storages",
     # Django Apps
     "django.contrib.admin",
     "django.contrib.auth",

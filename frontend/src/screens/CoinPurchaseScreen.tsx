@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -11,17 +11,23 @@ import {
 import Modal from 'react-native-modal';
 import { LinearGradient } from 'expo-linear-gradient';
 import { typography } from '../theme/typography';
+import {
+  getCoinPackages,
+  createPurchaseOrder,
+  verifyPurchaseOrder,
+} from '../api/payment';
 import SecurePaymentBg from '../assets/profilePage/SecurePaymentBg.svg';
 import CoinIcon from '../assets/videoPlayer/episodeDrawerIcons/CoinIcon.svg';
 import CancelIcon from '../assets/profilePage/Cancel.svg';
 import CelebrationIcon from '../assets/profilePage/Celebration.svg';
 
 interface CoinPackage {
-  id: string;
+  id: number;
   coins: number;
-  bonus: number;
-  price: string;
-  pricePerCoin: string;
+  bonus_coins?: number;
+  price: number;
+  currency: string;
+  description?: string;
 }
 
 interface CoinPurchaseModalProps {
@@ -33,60 +39,83 @@ const { width: screenWidth, height: screenHeight } = Dimensions.get('window');
 
 const CoinPurchaseModal: React.FC<CoinPurchaseModalProps> = ({ isVisible, onClose }) => {
   const [showSuccessToast, setShowSuccessToast] = useState(false);
+  const [coinPackages, setCoinPackages] = useState<CoinPackage[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [purchasedPackage, setPurchasedPackage] = useState<CoinPackage | null>(null);
   const toastOpacity = useState(new Animated.Value(0))[0];
 
-  const coinPackages: CoinPackage[] = [
-    {
-      id: 'small',
-      coins: 120,
-      bonus: 20,
-      price: '₹100',
-      pricePerCoin: '₹0.83/coin',
-    },
-    {
-      id: 'medium',
-      coins: 250,
-      bonus: 50,
-      price: '₹200',
-      pricePerCoin: '₹0.80/coin',
-    },
-    {
-      id: 'large',
-      coins: 450,
-      bonus: 100,
-      price: '₹350',
-      pricePerCoin: '₹0.78/coin',
-    },
-    {
-      id: 'xl',
-      coins: 600,
-      bonus: 100,
-      price: '₹500',
-      pricePerCoin: '₹0.83/coin',
-    },
-  ];
+  useEffect(() => {
+    if (isVisible) {
+      fetchCoinPackages();
+    }
+  }, [isVisible]);
 
-  const handlePurchase = () => {
-    // Simulate purchase success
-    setShowSuccessToast(true);
-    
-    // Animate toast in
-    Animated.timing(toastOpacity, {
-      toValue: 1,
-      duration: 300,
-      useNativeDriver: true,
-    }).start();
+  const fetchCoinPackages = async () => {
+    try {
+      setLoading(true);
+      setError(null);
+      const response = await getCoinPackages();
+      setCoinPackages(response.data);
+    } catch (error) {
+      console.error('Failed to fetch coin packages:', error);
+      setError('Failed to load coin packages');
+    } finally {
+      setLoading(false);
+    }
+  };
 
-    // Hide toast after 3 seconds
-    setTimeout(() => {
-      Animated.timing(toastOpacity, {
-        toValue: 0,
-        duration: 300,
-        useNativeDriver: true,
-      }).start(() => {
-        setShowSuccessToast(false);
-      });
-    }, 3000);
+  const handlePurchase = async (pkg: CoinPackage) => {
+    try {
+      setLoading(true);
+      setError(null);
+      
+      // Create purchase order
+      const orderResponse = await createPurchaseOrder(pkg.id, 'android');
+      const orderId = orderResponse.data.order_id;
+
+      // TODO: Replace with real IAP SDK integration
+      // For now, simulate a successful receipt
+      const receiptData = 'test_receipt_data';
+
+      // Verify purchase
+      const verifyResponse = await verifyPurchaseOrder(orderId, receiptData);
+
+      if (verifyResponse.data.success) {
+        // Store purchased package for success message
+        setPurchasedPackage(pkg);
+        
+        // Show success toast
+        setShowSuccessToast(true);
+        
+        // Animate toast in
+        Animated.timing(toastOpacity, {
+          toValue: 1,
+          duration: 300,
+          useNativeDriver: true,
+        }).start();
+
+        // Hide toast after 3 seconds and close modal
+        setTimeout(() => {
+          Animated.timing(toastOpacity, {
+            toValue: 0,
+            duration: 300,
+            useNativeDriver: true,
+          }).start(() => {
+            setShowSuccessToast(false);
+            setPurchasedPackage(null);
+            onClose(); // This will trigger profile refresh in parent
+          });
+        }, 3000);
+      } else {
+        setError('Purchase verification failed');
+      }
+    } catch (error) {
+      console.error('Purchase failed:', error);
+      setError('Purchase failed. Please try again.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -120,7 +149,10 @@ const CoinPurchaseModal: React.FC<CoinPurchaseModalProps> = ({ isVisible, onClos
             >
               <Text style={[typography.smallText, styles.successToastText]}>Purchase Successful!<CelebrationIcon /></Text>
               <Text style={[typography.smallText, styles.successToastSubtext]}>
-                You've successfully purchased 700 coins for ₹500
+                {purchasedPackage ? 
+                  `You've successfully purchased ${purchasedPackage.coins + (purchasedPackage.bonus_coins || 0)} coins for ${purchasedPackage.currency === 'INR' ? '₹' : '$'}${purchasedPackage.price}` :
+                  "You've successfully purchased coins!"
+                }
               </Text>
             </Animated.View>
           )}
@@ -137,6 +169,19 @@ const CoinPurchaseModal: React.FC<CoinPurchaseModalProps> = ({ isVisible, onClos
             Choose a coin package to purchase with INR
           </Text>
 
+          {/* Loading/Error States */}
+          {loading && (
+            <View style={styles.loadingContainer}>
+              <Text style={[typography.bodyText]}>Loading packages...</Text>
+            </View>
+          )}
+          
+          {error && (
+            <View style={styles.errorContainer}>
+              <Text style={[typography.smallText, styles.errorText]}>{error}</Text>
+            </View>
+          )}
+
           {/* Coin Packages */}
           <ScrollView style={styles.packagesContainer} showsVerticalScrollIndicator={false}>
             {coinPackages.map((pkg) => (
@@ -145,7 +190,8 @@ const CoinPurchaseModal: React.FC<CoinPurchaseModalProps> = ({ isVisible, onClos
                 style={[
                   styles.packageItem
                 ]}
-                onPress={() => handlePurchase()}
+                onPress={() => handlePurchase(pkg)}
+                disabled={loading}
               >
                 <LinearGradient
                   colors={['#FFE99E', '#FED974']}
@@ -161,16 +207,18 @@ const CoinPurchaseModal: React.FC<CoinPurchaseModalProps> = ({ isVisible, onClos
                         {pkg.coins} coins
                       </Text>
                       <Text style={[typography.heading2, styles.price]}>
-                        {pkg.price}
+                        {pkg.currency === 'INR' ? '₹' : '$'}{pkg.price}
                       </Text>
                     </View>
                     
                     <View style={styles.packageDetails}>
-                      <Text style={[typography.heading2, styles.bonusText]}>
-                        + {pkg.bonus} bonus coins
-                      </Text>
+                      {pkg.bonus_coins && (
+                        <Text style={[typography.heading2, styles.bonusText]}>
+                          + {pkg.bonus_coins} bonus coins
+                        </Text>
+                      )}
                       <Text style={[typography.heading2, styles.pricePerCoin]}>
-                        {pkg.pricePerCoin}
+                        {pkg.currency === 'INR' ? '₹' : '$'}{(pkg.price / (pkg.coins + (pkg.bonus_coins || 0))).toFixed(2)}/coin
                       </Text>
                     </View>
                   </View>
@@ -315,6 +363,20 @@ const styles = StyleSheet.create({
     fontSize: 14,
     opacity: 0.9,
     color: '#000',
+  },
+  loadingContainer: {
+    padding: 20,
+    alignItems: 'center',
+  },
+  errorContainer: {
+    padding: 10,
+    backgroundColor: '#ff444420',
+    borderRadius: 8,
+    marginBottom: 10,
+  },
+  errorText: {
+    color: '#ff4444',
+    textAlign: 'center',
   },
 });
 
