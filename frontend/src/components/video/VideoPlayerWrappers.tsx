@@ -12,12 +12,27 @@ import { typography } from "theme/typography";
 
 const { width, height } = Dimensions.get("window");
 
-const VideoPlayerWrapper: React.FC<any> = ({
+interface VideoPlayerWrapperProps {
+  player: any;
+  isPlaying: boolean;
+  togglePlayback: () => void;
+  episodeTitle: string;
+  thumbnailUrl?: string;
+  showThumbnailOverlay?: boolean;
+  paused?: boolean;
+  duration?: number;
+}
+
+const VideoPlayerWrapper: React.FC<VideoPlayerWrapperProps> = ({
   player,
   isPlaying,
   togglePlayback,
   episodeTitle,
-}) => (
+  thumbnailUrl,
+  showThumbnailOverlay = false,
+}) => {
+  
+  return (
   <>
     {player && (
       <VideoView
@@ -27,6 +42,36 @@ const VideoPlayerWrapper: React.FC<any> = ({
         nativeControls={false}
       />
     )}
+    
+    {/* Thumbnail overlay for locked videos */}
+    {showThumbnailOverlay && thumbnailUrl && (
+      <>
+        <Image
+          source={{ uri: thumbnailUrl }}
+          style={{
+            position: "absolute",
+            top: 0,
+            left: 0,
+            width,
+            height,
+            zIndex: 5, // Lower than touch overlay but above video
+          }}
+          resizeMode="cover"
+        />
+        {/* Dark overlay to make content more visible */}
+        <View
+          style={{
+            position: "absolute",
+            top: 0,
+            left: 0,
+            width,
+            height,
+            zIndex: 6, // Above thumbnail but below touch overlay
+          }}
+        />
+      </>
+    )}
+    
     <TouchableWithoutFeedback onPress={togglePlayback}>
       <View
         style={{
@@ -82,6 +127,7 @@ const VideoPlayerWrapper: React.FC<any> = ({
       <Text style={typography.heading2}>{episodeTitle}</Text>
     </View>
   </>
-);
+  );
+};
 
 export default VideoPlayerWrapper;

@@ -202,11 +202,35 @@ class EpisodeListSerializer(serializers.ModelSerializer):
     name = serializers.CharField(source="title")
     genre = GenreSerializer(read_only=True)
     show = ShowSerializer(read_only=True)
+    locked = serializers.SerializerMethodField()
 
     class Meta:
         model = Episode
         fields = ["id", "name", "show", "unlock_time",
-                  "episode_number", "genre", "coin_cost", "video_duration"]
+                  "episode_number", "genre", "coin_cost", "video_duration", "locked"]
+    
+    def get_locked(self, obj):
+        """
+        Determine if episode is locked for the current user.
+        Returns False if:
+        - Episode coin_cost is 0 (free episode)
+        - User has unlocked this episode (exists in UserEpisodeUnlock)
+        """
+        # If coin_cost is 0, episode is free (unlocked)
+        if obj.coin_cost == 0:
+            return False
+        
+        # Check if user has unlocked this episode
+        request = self.context.get('request')
+        if request and hasattr(request, 'user') and request.user.is_authenticated:
+            from .models import UserEpisodeUnlock
+            return not UserEpisodeUnlock.objects.filter(
+                user=request.user, 
+                episode=obj
+            ).exists()
+        
+        # If no authenticated user context, assume locked if coin_cost > 0
+        return True
 
 
 class EpisodeListFollowRequestSerializer(serializers.Serializer):

@@ -37,13 +37,40 @@ const VideoFeedScreen: React.FC = () => {
   const [streamCache, setStreamCache] = useState<StreamCache>({});
 
   const flatListRef = useRef<FlatList<Episode>>(null);
+  // Fetch episodes for the show
+  const fetchEpisodes = async () => {
+    if (!showId) return;
+    try {
+      const res = await apiClient.get(`/user_progress/show/${showId}/episodes/`);
+      setEpisodes(res.data || []);
+    } catch (error) {
+      setEpisodes([]);
+    }
+  };
+
+  // Function to refresh episodes data (used after unlock)
+  const refreshEpisodes = async () => {
+    await fetchEpisodes();
+    
+    // Also refresh playback data for the current episode to update unlock status
+    if (episodes.length > 0) {
+      const currentEpisodeId = episodes[activeIndex]?.id;
+      if (currentEpisodeId) {
+        try {
+          const res = await apiClient.get(`/user_progress/video/playback/${currentEpisodeId}/`);
+          setPlaybackData((prev) => ({
+            ...prev,
+            [currentEpisodeId]: res.data,
+          }));
+        } catch (error) {
+          console.error("Failed to refresh playback data:", error);
+        }
+      }
+    }
+  };
 
   useEffect(() => {
-    if (!showId) return;
-    apiClient
-      .get(`/user_progress/show/${showId}/episodes/`)
-      .then((res) => setEpisodes(res.data || []))
-      .catch(() => setEpisodes([]));
+    fetchEpisodes();
   }, [showId]);
 
   // Fetch playback data for visible episode
@@ -106,6 +133,7 @@ const VideoFeedScreen: React.FC = () => {
             onSelectEpisode={handleSelectEpisode}
             cachedStream={streamCache[item.id]}
             onCacheStream={handleCacheStream}
+            onRefreshEpisodes={refreshEpisodes}
           />
         </View>
       )}

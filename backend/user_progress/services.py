@@ -172,8 +172,8 @@ class EpisodeUnlockService:
         access_reason = "Can unlock" if can_afford else "Insufficient coins"
 
         return {
-            "has_access": can_afford,
-            "access_reason": access_reason,
+            "has_access": False,
+            "access_reason": "Episode is not Unlocked - " + access_reason,
             "user_balance": user_balance,
             "can_afford": can_afford,
             "already_unlocked": False,

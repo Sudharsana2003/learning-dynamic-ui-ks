@@ -33,7 +33,7 @@ const SettingsModal: React.FC<Props> = ({
   return (
     <Modal
       onSwipeComplete={onClose}
-      backdropOpacity={0.5}
+      backdropOpacity={0}
       animationInTiming={500}
       animationOutTiming={500}
       isVisible={visible}

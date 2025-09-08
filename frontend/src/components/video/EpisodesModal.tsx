@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import UnlockEpisodeModal from "./UnlockEpisodeModal";
+import UnlockSuccessModal from "./UnlockSuccessModal";
 import BuyCoinsModal from "./BuyCoinsModal";
 import { getUserPaymentDashboard } from "../../api/payment";
 import { spendCoins } from "../../api/coin";
@@ -17,6 +18,7 @@ type Episode = {
   video_duration?: string;
   unlock_time?: any;
   coin_cost?: number;
+  locked?: boolean;
   show?: any;
   genre?: any;
 };
@@ -28,6 +30,7 @@ type Props = {
   onEpisodePress: (episode: Episode) => void;
   showTitle: string;
   genre: string;
+  onRefreshEpisodes?: () => void; // New callback to refresh episodes data
 };
 
 const EpisodesModal: React.FC<Props> = ({
@@ -37,10 +40,12 @@ const EpisodesModal: React.FC<Props> = ({
   onEpisodePress,
   showTitle,
   genre,
+  onRefreshEpisodes,
 }) => {
   const [selectedLockedEpisode, setSelectedLockedEpisode] =
     useState<Episode | null>(null);
   const [showUnlockModal, setShowUnlockModal] = useState(false);
+  const [showUnlockSuccessModal, setShowUnlockSuccessModal] = useState(false);
   const [showBuyCoinsModal, setShowBuyCoinsModal] = useState(false);
   const [userBalance, setUserBalance] = useState(0);
 
@@ -63,11 +68,22 @@ const EpisodesModal: React.FC<Props> = ({
         );
         setUserBalance((prev) => prev - coinCost);
         setShowUnlockModal(false);
-        onEpisodePress(selectedLockedEpisode);
+        setShowUnlockSuccessModal(true);
+
+        // Refresh episodes data to update locked status
+        onRefreshEpisodes?.();
       } catch (e) {
         // Optionally show error to user
         console.error("Failed to unlock episode:", e);
       }
+    }
+  };
+
+  // Handle success modal close and navigate to unlocked episode
+  const handleSuccessModalClose = () => {
+    setShowUnlockSuccessModal(false);
+    if (selectedLockedEpisode) {
+      onEpisodePress(selectedLockedEpisode);
     }
   };
 
@@ -93,7 +109,7 @@ const EpisodesModal: React.FC<Props> = ({
   };
 
   const handleEpisodePress = (item: Episode) => {
-    const locked = !item.unlock_time && item.coin_cost !== 0;
+    const locked = item.locked ?? false; // Use locked field from backend
     if (locked) {
       setSelectedLockedEpisode(item);
       setShowUnlockModal(true);
@@ -110,7 +126,7 @@ const EpisodesModal: React.FC<Props> = ({
         onBackButtonPress={onClose}
         onSwipeComplete={onClose}
         swipeDirection={["down"]}
-        backdropOpacity={0.5}
+        backdropOpacity={0}
         animationInTiming={500}
         animationOutTiming={500}
         style={{ justifyContent: "flex-end", margin: 0 }}
@@ -177,7 +193,7 @@ const EpisodesModal: React.FC<Props> = ({
             data={episodes}
             keyExtractor={(item) => item.id.toString()}
             renderItem={({ item }) => {
-              const locked = !item.unlock_time && item.coin_cost !== 0;
+              const locked = item.locked ?? false; // Use locked field from backend
               return (
                 <TouchableOpacity
                   style={{
@@ -267,6 +283,19 @@ const EpisodesModal: React.FC<Props> = ({
           setShowBuyCoinsModal(true);
         }}
         onUnlock={handleUnlock}
+        onCloseEpisodesModal={onClose}
+        onOpenEpisodesList={() => {
+          setShowUnlockModal(false);
+        }}
+      />
+
+      {/* UnlockSuccessModal integration */}
+      <UnlockSuccessModal
+        visible={showUnlockSuccessModal}
+        episode={selectedLockedEpisode}
+        coinsSpent={selectedLockedEpisode?.coin_cost || 0}
+        newBalance={userBalance}
+        onClose={handleSuccessModalClose}
       />
 
       {/* BuyCoinsModal integration */}

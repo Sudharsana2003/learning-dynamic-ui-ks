@@ -11,7 +11,7 @@ from rest_framework.decorators import api_view, permission_classes
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import transaction
-from django.db.models import F, Sum
+from django.db.models import F, Sum, Count
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 
@@ -926,11 +926,11 @@ class SearchView(APIView):
 @permission_classes([IsAuthenticated])
 def get_episodes_list(request, show_id):
     """
-    Get minimal episode list for a show
+    Get minimal episode list for a show with locked status for current user
     """
     episodes = Episode.objects.filter(
         show_id=show_id, is_active=True).order_by("episode_number")
-    serializer = EpisodeListSerializer(episodes, many=True)
+    serializer = EpisodeListSerializer(episodes, many=True, context={"request": request})
     return Response(serializer.data)
 
 

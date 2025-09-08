@@ -5,6 +5,8 @@ import { useEvent } from "expo";
 import { useVideoPlayer } from "expo-video";
 import Slider from "@react-native-community/slider";
 import apiClient from "../api/apiClient";
+import { getUserPaymentDashboard } from "../api/payment";
+import { spendCoins } from "../api/coin";
 
 import VideoPlayerWrapper from "../components/video/VideoPlayerWrappers";
 import OverlayControls from "../components/video/OverlayControls";
@@ -14,6 +16,8 @@ import LanguageSelectionModal from "../components/video/LanguageSelectionModal";
 import QualitySelectionModal from "../components/video/QualitySelectionModal";
 import PlaylistIcon from "@assets/videoPlayer/episodPlayIcon.svg";
 import EpisodesModal from "@components/video/EpisodesModal";
+import UnlockEpisodeModal from "@components/video/UnlockEpisodeModal";
+import BuyCoinsModal from "@components/video/BuyCoinsModal";
 import { typography } from "theme/typography";
 
 const { width } = Dimensions.get("window");
@@ -39,6 +43,9 @@ type VideoScreenProps = {
   // stream cache plumbing
   cachedStream?: any;
   onCacheStream?: (episodeId: number, streamData: any) => void;
+  
+  // refresh episodes data after unlock
+  onRefreshEpisodes?: () => void;
 };
 
 const VideoScreen: React.FC<VideoScreenProps> = ({
@@ -51,6 +58,7 @@ const VideoScreen: React.FC<VideoScreenProps> = ({
   onSelectEpisode,
   cachedStream,
   onCacheStream,
+  onRefreshEpisodes,
 }) => {
   const [playbackSpeed, setPlaybackSpeed] = useState(1.0);
   const [currentTime, setCurrentTime] = useState(0);
@@ -62,6 +70,12 @@ const VideoScreen: React.FC<VideoScreenProps> = ({
   const [episodesVisible, setEpisodesVisible] = useState(false);
   const [languageVisible, setLanguageVisible] = useState(false);
   const [selectedLanguage, setSelectedLanguage] = useState("Ta");
+
+  // --- Unlock Episode Modal state ---
+  const [unlockModalVisible, setUnlockModalVisible] = useState(false);
+  const [userBalance, setUserBalance] = useState(0);
+  const [currentEpisode, setCurrentEpisode] = useState<any>(null);
+  const [showBuyCoinsModal, setShowBuyCoinsModal] = useState(false);
 
   // --- My List state (server-backed) ---
   const [isInList, setIsInList] = useState(false);
@@ -76,6 +90,23 @@ const VideoScreen: React.FC<VideoScreenProps> = ({
   const thumbnailUrl = streamData?.thumbnail_url;
   const durationSeconds = streamData?.duration_seconds ?? 0;
   const episodeTitle = episodePlayback?.episode_title || "";
+  
+  // Check if current episode is locked
+  const currentEp = episodes.find(ep => ep.id === episodeId);
+  const isLocked = currentEp?.locked === true;
+  
+  // Use show thumbnail as background for locked videos
+  const showThumbnail = currentEp?.show?.thumbnail;
+  const displayThumbnail = isLocked ? showThumbnail : thumbnailUrl;
+
+  // Debug logging
+  console.log('VideoScreen Debug:', {
+    episodeId,
+    isLocked,
+    showThumbnail,
+    displayThumbnail,
+    currentEp: currentEp?.name,
+  });
 
   // Player
   const player = useVideoPlayer(streamData?.stream_url ?? "", (p) => {
@@ -185,6 +216,38 @@ const VideoScreen: React.FC<VideoScreenProps> = ({
     };
   }, [isActive, episodeId, episodePlayback, cachedStream, onCacheStream]);
 
+  // Check if episode is locked and show unlock modal
+  useEffect(() => {
+    if (!isActive) return;
+    
+    const currentEp = episodes.find(ep => ep.id === episodeId);
+    if (!currentEp) return;
+
+    // Check if episode is locked based on either:
+    // 1. Episode data has locked: true
+    // 2. Playback data shows has_access: false
+    const isLocked = currentEp.locked === true;
+    console.log('Unlock Modal Check:', {
+      episodeId,
+      isActive,
+      isLocked,
+      currentEp: currentEp.name,
+      locked: currentEp.locked,
+      hasAccess: episodePlayback?.has_access
+    });
+    
+    if (isLocked) {
+      setCurrentEpisode(currentEp);
+      setUnlockModalVisible(true);
+      // Fetch user balance for unlock modal
+      getUserPaymentDashboard()
+        .then((res: any) => setUserBalance(res.data.current_coins || 0))
+        .catch(() => setUserBalance(0));
+    } else {
+      setUnlockModalVisible(false);
+    }
+  }, [isActive, episodeId, episodePlayback, episodes]);
+
   const { isPlaying } = useEvent(player, "playingChange", {
     isPlaying: player.playing,
   });
@@ -216,6 +279,46 @@ const VideoScreen: React.FC<VideoScreenProps> = ({
     if (player) player.playbackRate = playbackSpeed;
   }, [playbackSpeed, player]);
 
+  // Unlock episode handlers
+  const handleUnlock = async () => {
+    if (!currentEpisode) return;
+    
+    try {
+      await spendCoins(currentEpisode.id, currentEpisode.coin_cost || 0);
+      setUserBalance((prev) => prev - (currentEpisode.coin_cost || 0));
+      setUnlockModalVisible(false);
+      
+      // Refresh episodes data
+      onRefreshEpisodes?.();
+    } catch (error) {
+      console.error("Failed to unlock episode:", error);
+    }
+  };
+
+  const handleUnlockModalClose = () => {
+    setUnlockModalVisible(false);
+  };
+
+  // Handle after successful coin purchase
+  const handlePurchaseSuccess = () => {
+    // Refresh user balance
+    getUserPaymentDashboard().then((res) =>
+      setUserBalance(res.data.current_coins || 0)
+    );
+    setShowBuyCoinsModal(false);
+    setUnlockModalVisible(true); // Return to unlock modal
+  };
+
+  const handleOpenEpisodesList = () => {
+    setEpisodesVisible(true);
+  };
+
+  const handleEpisodesModalClose = () => {
+    setEpisodesVisible(false);
+    // Don't automatically show unlock modal again - let the useEffect handle it
+    // This prevents conflicts when user navigates to different episodes
+  };
+
   const togglePlayback = () => {
     if (!player) return;
     player.playing ? player.pause() : player.play();
@@ -239,12 +342,13 @@ const VideoScreen: React.FC<VideoScreenProps> = ({
         player && (
           <VideoPlayerWrapper
             player={player}
-            isPlaying={isPlaying}
-            togglePlayback={togglePlayback}
-            thumbnailUrl={thumbnailUrl}
-            paused={!isPlaying}
+            isPlaying={isPlaying && !isLocked} // Don't play if locked
+            togglePlayback={isLocked ? () => {} : togglePlayback} // Disable toggle if locked
+            thumbnailUrl={displayThumbnail}
+            paused={!isPlaying || isLocked} // Always paused if locked
             duration={duration}
             episodeTitle={episodeTitle}
+            showThumbnailOverlay={isLocked} // Show thumbnail overlay for locked videos
           />
         )
       )}
@@ -315,7 +419,7 @@ const VideoScreen: React.FC<VideoScreenProps> = ({
       {/* Episodes Drawer */}
       <EpisodesModal
         visible={episodesVisible}
-        onClose={() => setEpisodesVisible(false)}
+        onClose={handleEpisodesModalClose}
         episodes={episodes}
         onEpisodePress={(ep) => {
           setEpisodesVisible(false);
@@ -323,6 +427,30 @@ const VideoScreen: React.FC<VideoScreenProps> = ({
         }}
         showTitle={episodes[0]?.show?.title}
         genre={episodes[0]?.genre?.name}
+        onRefreshEpisodes={onRefreshEpisodes}
+      />
+
+      {/* Unlock Episode Modal */}
+      <UnlockEpisodeModal
+        visible={unlockModalVisible}
+        episode={currentEpisode}
+        userBalance={userBalance}
+        onClose={handleUnlockModalClose}
+        onBuyCoins={() => {
+          setUnlockModalVisible(false);
+          setShowBuyCoinsModal(true);
+        }}
+        onUnlock={handleUnlock}
+        onOpenEpisodesList={handleOpenEpisodesList}
+      />
+
+      {/* BuyCoinsModal integration */}
+      <BuyCoinsModal
+        visible={showBuyCoinsModal}
+        onClose={() => setShowBuyCoinsModal(false)}
+        onPurchaseSuccess={handlePurchaseSuccess}
+        userBalance={userBalance}
+        episodeCost={currentEpisode?.coin_cost}
       />
 
       {/* Progress Slider */}
