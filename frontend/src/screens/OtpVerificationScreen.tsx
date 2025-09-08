@@ -169,40 +169,33 @@ const OtpVerificationScreen: React.FC = () => {
       <View style={{ flex: 1, justifyContent: "space-between" }}>
         <View>
           {/* Logo */}
-          <View style={{ marginBottom: 30, alignItems: "center" }}>
+          <View style={{ marginBottom: 16, alignItems: "center" }}>
             <SecondaryLogo width={480} height={80} />
           </View>
 
           <View
             style={{
               height: 1,
-              backgroundColor: "rgba(255, 255, 255, 0.2)",
-              marginBottom: 30,
+              backgroundColor: "#5C5C5C",
+              marginBottom: 32,
             }}
           />
 
           {/* Icon */}
-          <View style={{ marginBottom: 20, alignItems: "center" }}>
+          <View style={{ marginBottom: 24, alignItems: "center" }}>
             <MobileIcon width={115} height={115} />
           </View>
 
           {/* Title */}
-          <Text
-            style={[
-              typography.bodyText,
-              { fontSize: 24, fontWeight: "bold", marginBottom: 10 },
-            ]}
-          >
+          <Text style={[typography.heading1, { marginBottom: 12 }]}>
             OTP Verification
           </Text>
-          <Text style={[typography.smallText, { marginBottom: 10 }]}>
+          <Text style={[typography.smallText, { marginBottom: 24 }]}>
             OTP has been sent to your mobile number
           </Text>
 
           {/* Label */}
-          <Text
-            style={[typography.heading2, { fontSize: 20, marginBottom: 10 }]}
-          >
+          <Text style={[typography.heading2, { marginBottom: 15 }]}>
             Verification Code *
           </Text>
 
@@ -218,8 +211,8 @@ const OtpVerificationScreen: React.FC = () => {
                   borderColor: errors.otp ? "red" : "#555",
                   borderRadius: 8,
                   textAlign: "center",
-                  color: "#1E1E1E",
-                  fontSize: 17,
+                  color: "#5C5C5C",
+                  fontSize: 16,
                   marginHorizontal: 3,
                   backgroundColor: "#fff",
                 }}
@@ -243,7 +236,12 @@ const OtpVerificationScreen: React.FC = () => {
 
           {/* Error Message */}
           {errors.otp && (
-            <Text style={{ color: "red", fontSize: 12, marginBottom: 8 }}>
+            <Text
+              style={[
+                typography.smallText,
+                { color: "#FF2D55", marginBottom: 10 },
+              ]}
+            >
               {errors.otp}
             </Text>
           )}
@@ -256,22 +254,20 @@ const OtpVerificationScreen: React.FC = () => {
               marginBottom: 8,
             }}
           >
-            <Text style={[typography.smallText, { fontSize: 14 }]}>
+            <Text style={typography.smallText}>
               Enter 6 digit code sent to your mobile number
             </Text>
-            <Text style={[typography.smallText, { fontSize: 16 }]}>
+            <Text style={typography.smallText}>
               0:{timer.toString().padStart(2, "0")}
             </Text>
           </View>
 
           {/* Resend Link */}
-          <Text style={[typography.smallText, { fontSize: 14 }]}>
+          <Text style={typography.smallText}>
             Didn’t receive OTP?{" "}
             <Text
               style={{
-                color: timer === 0 ? "#E53935" : "#999",
-                fontWeight: "bold",
-                fontSize: 14,
+                color: timer === 0 ? "#CF2E4E" : "#999",
               }}
               onPress={handleResendOtp}
             >

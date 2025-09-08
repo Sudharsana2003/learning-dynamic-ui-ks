@@ -1,5 +1,11 @@
 import React, { useCallback } from "react";
-import { View, Text, StyleSheet, FlatList, ListRenderItemInfo } from "react-native";
+import {
+  View,
+  Text,
+  StyleSheet,
+  FlatList,
+  ListRenderItemInfo,
+} from "react-native";
 import ShowCard, { cardMetrics } from "./ShowCard";
 import { Show } from "../../types/types";
 import ComingSoonLock from "@assets/homeScreen/ComingSoonLock.svg";
@@ -46,10 +52,10 @@ const Row = React.memo(function Row({
         {variant === "comingSoon" ? (
           <View style={styles.lockRow}>
             <ComingSoonLock width={14} height={14} />
-            <Text style={[typography.heading2, styles.headerTitle]}>{title}</Text>
+            <Text style={typography.heading2}>{title}</Text>
           </View>
         ) : (
-          <Text style={[typography.heading2, styles.headerTitle]}>{title}</Text>
+          <Text style={typography.heading2}>{title}</Text>
         )}
       </View>
 
@@ -79,8 +85,12 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
   },
-  headerTitle: { color: "#fff", fontSize: 20 },
-  lockRow: { flexDirection: "row", alignItems: "center", gap: 5, marginBottom: 15 },
+  lockRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    marginBottom: 15,
+  },
   hList: { paddingHorizontal: 12 },
 });
 

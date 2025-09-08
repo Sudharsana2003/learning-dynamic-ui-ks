@@ -28,25 +28,24 @@ export default function SelectLanguageScreen() {
 
   useEffect(() => {
     const fetchLanguages = async () => {
-    try {
-      setFetchingLanguages(true);
-      const response = await getLanguages();
-      setLanguages(response.data);
-    } catch (error) {
-      console.error("Failed to fetch languages:", error);
-      Alert.alert("Error", "Failed to load languages. Please try again.");
-    } finally {
-      setFetchingLanguages(false);
-    }
-  };
+      try {
+        setFetchingLanguages(true);
+        const response = await getLanguages();
+        setLanguages(response.data);
+      } catch (error) {
+        console.error("Failed to fetch languages:", error);
+        Alert.alert("Error", "Failed to load languages. Please try again.");
+      } finally {
+        setFetchingLanguages(false);
+      }
+    };
     fetchLanguages();
   }, []);
-  
 
   const toggleLanguageSelection = (languageCode: string) => {
-    setSelectedLanguages(prev => {
+    setSelectedLanguages((prev) => {
       if (prev.includes(languageCode)) {
-        return prev.filter(code => code !== languageCode);
+        return prev.filter((code) => code !== languageCode);
       } else {
         return [...prev, languageCode];
       }
@@ -58,11 +57,14 @@ export default function SelectLanguageScreen() {
       Alert.alert("Selection Required", "Please select at least one language.");
       return;
     }
-    
+
     try {
       setLoading(true);
       await updateUserLanguages(selectedLanguages);
-      await SecureStore.setItemAsync("userLanguages", JSON.stringify(selectedLanguages));
+      await SecureStore.setItemAsync(
+        "userLanguages",
+        JSON.stringify(selectedLanguages)
+      );
       navigation.navigate("Home");
     } catch (error) {
       console.error(error);
@@ -74,9 +76,18 @@ export default function SelectLanguageScreen() {
 
   if (fetchingLanguages) {
     return (
-      <View style={{ flex: 1, backgroundColor: "#1C1C1E", justifyContent: "center", alignItems: "center" }}>
+      <View
+        style={{
+          flex: 1,
+          backgroundColor: "#1C1C1E",
+          justifyContent: "center",
+          alignItems: "center",
+        }}
+      >
         <ActivityIndicator size="large" color="#007AFF" />
-        <Text style={[typography.bodyText, { marginTop: 16, color: "#aaa" }]}>Loading languages...</Text>
+        <Text style={[typography.bodyText, { marginTop: 16, color: "#aaa" }]}>
+          Loading languages...
+        </Text>
       </View>
     );
   }
@@ -85,8 +96,8 @@ export default function SelectLanguageScreen() {
     <View
       style={{
         flex: 1,
-        backgroundColor: "#1C1C1E",
-        paddingHorizontal: 20,
+        backgroundColor: "#212121",
+        paddingHorizontal: 34,
         paddingTop: 60,
       }}
     >
@@ -98,26 +109,17 @@ export default function SelectLanguageScreen() {
       >
         {/* Header */}
         <View style={{ alignItems: "center", marginBottom: 32 }}>
-          <View
-            style={{
-              borderRadius: 40,
-              padding: 12,
-            }}
-          >
-            <GlobeIcon width={50} height={50} />
-          </View>
-
-          <Text style={[typography.heading2, { marginTop: 16, fontSize: 24 }]}>
+          <GlobeIcon width={59} height={59} />
+          <Text style={[typography.heading1, { marginTop: 16 }]}>
             Select Language
           </Text>
 
           <Text
             style={[
-              typography.smallText,
+              typography.bodyText,
               {
                 textAlign: "center",
-                color: "#aaa",
-                marginTop: 8,
+                marginTop: 18,
                 paddingHorizontal: 16,
               },
             ]}
@@ -149,7 +151,6 @@ export default function SelectLanguageScreen() {
                   overflow: "hidden",
                   marginBottom: 16,
                   position: "relative",
-
                 }}
               >
                 {lang.image ? (
@@ -213,7 +214,7 @@ export default function SelectLanguageScreen() {
       <View
         style={{
           paddingBottom: 24,
-          backgroundColor: "#1C1C1E",
+          backgroundColor: "#212121",
           marginBottom: 50,
         }}
       >
@@ -232,12 +233,12 @@ export default function SelectLanguageScreen() {
             marginTop: 12,
           }}
         >
-          <InfoIcon width={12} height={12} style={{ marginRight: 6 }} />
+          <InfoIcon width={19} height={19} style={{ marginRight: 6 }} />
           <Text
             style={[
               typography.smallText,
               {
-                color: "#6C6C70",
+                color: "#5C5C5C",
                 fontSize: 12,
               },
             ]}

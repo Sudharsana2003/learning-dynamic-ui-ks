@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect } from "react";
 import {
   View,
   Text,
@@ -9,28 +9,30 @@ import {
   Alert,
   Clipboard,
   ActivityIndicator,
-} from 'react-native';
-import { typography } from '../theme/typography';
-import { useNavigation } from '@react-navigation/native';
-import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { RootStackParamList } from '../types/navigation';
-import { UserProfile } from '../types/types';
-import { getUserProfile } from '../api/auth';
-import Logo from '../assets/topBar/Logo.svg';
-import CoinIcon from '../assets/videoPlayer/episodeDrawerIcons/CoinIcon.svg';
-import DualCoinIcon from '../assets/profilePage/DualCoinIcon.svg';
-import CopyIcon from '../assets/profilePage/CopyIcon.svg';
-import SettingsIcon from '../assets/profilePage/Settings.svg';
-import QuestionMark from '../assets/profilePage/QuestionMark.svg';
-import RightArrow from '../assets/profilePage/RightArrow.svg';
-import MyCoinsCardBG from '../assets/profilePage/MyCoinsCardBG.svg';
-import CoinPurchaseModal from './CoinPurchaseScreen';
+} from "react-native";
+import { typography } from "../theme/typography";
+import { useNavigation } from "@react-navigation/native";
+import { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import { RootStackParamList } from "../types/navigation";
+import { UserProfile } from "../types/types";
+import { getUserProfile } from "../api/auth";
+import Logo from "../assets/topBar/Logo.svg";
+import CoinIcon from "../assets/videoPlayer/episodeDrawerIcons/CoinIcon.svg";
+import DualCoinIcon from "../assets/profilePage/DualCoinIcon.svg";
+import CopyIcon from "../assets/profilePage/CopyIcon.svg";
+import SettingsIcon from "../assets/profilePage/Settings.svg";
+import QuestionMark from "../assets/profilePage/QuestionMark.svg";
+import RightArrow from "../assets/profilePage/RightArrow.svg";
+import MyCoinsCardBG from "../assets/profilePage/MyCoinsCardBG.svg";
+import CoinPurchaseModal from "./CoinPurchaseScreen";
 
-type ProfileScreenNavigationProp = NativeStackNavigationProp<RootStackParamList>;
+type ProfileScreenNavigationProp =
+  NativeStackNavigationProp<RootStackParamList>;
 
 const ProfileScreen = () => {
   const navigation = useNavigation<ProfileScreenNavigationProp>();
-  const [isCoinPurchaseModalVisible, setIsCoinPurchaseModalVisible] = useState(false);
+  const [isCoinPurchaseModalVisible, setIsCoinPurchaseModalVisible] =
+    useState(false);
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -44,8 +46,8 @@ const ProfileScreen = () => {
       const response = await getUserProfile();
       setUserProfile(response.data);
     } catch (error) {
-      console.error('Failed to fetch user profile:', error);
-      Alert.alert('Error', 'Failed to load profile data');
+      console.error("Failed to fetch user profile:", error);
+      Alert.alert("Error", "Failed to load profile data");
     } finally {
       setIsLoading(false);
     }
@@ -63,22 +65,22 @@ const ProfileScreen = () => {
 
   const handleSettings = () => {
     // Navigate to settings screen
-    console.log('called Settings Route');
+    console.log("called Settings Route");
   };
 
   const handleHelpAndFeedback = () => {
     // Navigate to help and feedback screen
-    console.log('called HelpAndFeedback Route');
+    console.log("called HelpAndFeedback Route");
   };
 
   const handleCopyId = async () => {
     try {
       if (userProfile?.id) {
         await Clipboard.setString(userProfile.id.toString());
-        Alert.alert('Copied', 'ID copied to clipboard');
+        Alert.alert("Copied", "ID copied to clipboard");
       }
     } catch (error) {
-      Alert.alert('Error', 'Failed to copy ID');
+      Alert.alert("Error", "Failed to copy ID");
     }
   };
 
@@ -104,27 +106,31 @@ const ProfileScreen = () => {
         <View style={styles.profileSection}>
           <View style={styles.userInfo}>
             <View style={styles.avatarContainer}>
-              <Image 
-                source={{ 
-                  uri: userProfile?.image || 'https://visafoto.com/img/passport-photo-original7.jpg' 
+              <Image
+                source={{
+                  uri:
+                    userProfile?.image ||
+                    "https://visafoto.com/img/passport-photo-original7.jpg",
                 }}
                 style={styles.avatar}
               />
             </View>
             <View style={styles.userDetails}>
               <Text style={[typography.heading2, styles.userName]}>
-                {userProfile?.full_name || 'User'}
+                {userProfile?.full_name || "User"}
               </Text>
               <View>
                 <Text style={[typography.smallText, styles.userId]}>
-                  ID <Text onPress={handleCopyId}>
-                    {userProfile?.id || '000000'} <CopyIcon width={12} height={12} />
+                  ID{" "}
+                  <Text onPress={handleCopyId}>
+                    {userProfile?.id || "000000"}{" "}
+                    <CopyIcon width={12} height={12} />
                   </Text>
                 </Text>
               </View>
             </View>
             <TouchableOpacity style={styles.chevronButton}>
-              <RightArrow width={6} height={10}/>
+              <RightArrow width={6} height={10} />
             </TouchableOpacity>
           </View>
         </View>
@@ -135,25 +141,37 @@ const ProfileScreen = () => {
             <MyCoinsCardBG width="100%" height={150} style={styles.coinsBg} />
             <View style={styles.coinsContent}>
               <View style={styles.coinsHeader}>
-                <Text style={[typography.heading2, styles.coinsTitle]}>My Coins</Text>
+                <Text style={[typography.heading2, { color: "#5D3208" }]}>
+                  My Coins
+                </Text>
               </View>
               <View style={styles.coinsBalance}>
                 <View style={styles.coinsBalanceRow}>
                   <DualCoinIcon width={30} height={30} />
-                  <Text style={[typography.heading2, styles.coinsAmount]}>
+                  <Text
+                    style={[
+                      typography.heading2,
+                      { color: "#5D3208", marginHorizontal: 5 },
+                    ]}
+                  >
                     {userProfile?.coin_balance || 0}
                   </Text>
-                  <Text style={[typography.smallText, styles.coinsLabel]}>Coins</Text>
+                  <Text style={[typography.smallText, { color: "#5D3208" }]}>
+                    Coins
+                  </Text>
                 </View>
-                <TouchableOpacity 
+                <TouchableOpacity
                   style={styles.getMoreCoinsButton}
                   onPress={handleGetMoreCoins}
                 >
                   <CoinIcon width={20} height={20} />
-                  <Text style={[typography.heading2, styles.getMoreCoinsText]}> Get More Coins</Text>
+                  <Text style={[typography.heading2, styles.getMoreCoinsText]}>
+                    {" "}
+                    Get More Coins
+                  </Text>
                 </TouchableOpacity>
               </View>
-              <Text style={[typography.smallText, styles.currentBalance]}>
+              <Text style={[typography.smallText, { color: "#5D3208" }]}>
                 Current coin balance
               </Text>
             </View>
@@ -162,20 +180,19 @@ const ProfileScreen = () => {
 
         {/* Menu Options */}
         <View style={styles.menuSection}>
-          <TouchableOpacity 
-            style={styles.menuItem}
-            onPress={handleSettings}
-          >
+          <TouchableOpacity style={styles.menuItem} onPress={handleSettings}>
             <View style={styles.menuItemLeft}>
               <View style={styles.menuIcon}>
                 <SettingsIcon width={20} height={20} />
               </View>
-              <Text style={[typography.bodyText, styles.menuText]}>Settings</Text>
+              <Text style={[typography.bodyText, styles.menuText]}>
+                Settings
+              </Text>
             </View>
-           <RightArrow width={6} height={10} stroke="#929596" />
+            <RightArrow width={6} height={10} stroke="#929596" />
           </TouchableOpacity>
 
-          <TouchableOpacity 
+          <TouchableOpacity
             style={styles.menuItem}
             onPress={handleHelpAndFeedback}
           >
@@ -183,14 +200,16 @@ const ProfileScreen = () => {
               <View style={styles.menuIcon}>
                 <QuestionMark width={20} height={20} />
               </View>
-              <Text style={[typography.bodyText, styles.menuText]}>Helps & feedback</Text>
+              <Text style={[typography.bodyText, styles.menuText]}>
+                Helps & feedback
+              </Text>
             </View>
-            <RightArrow width={6} height={10} stroke="#929596"/>
+            <RightArrow width={6} height={10} stroke="#929596" />
           </TouchableOpacity>
         </View>
       </View>
-      
-      <CoinPurchaseModal 
+
+      <CoinPurchaseModal
         isVisible={isCoinPurchaseModalVisible}
         onClose={handleCloseCoinPurchaseModal}
       />
@@ -201,12 +220,12 @@ const ProfileScreen = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#000',
+    backgroundColor: "#000",
   },
   loadingContainer: {
     flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
+    justifyContent: "center",
+    alignItems: "center",
   },
   content: {
     flex: 1,
@@ -214,28 +233,28 @@ const styles = StyleSheet.create({
     paddingTop: 20,
   },
   logoContainer: {
-    alignSelf: 'flex-start',
+    alignSelf: "flex-start",
     marginBottom: 30,
   },
   profileSection: {
     marginBottom: 30,
   },
   userInfo: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     paddingVertical: 15,
   },
   avatarContainer: {
     width: 50,
     height: 50,
     borderRadius: 25,
-    overflow: 'hidden',
+    overflow: "hidden",
     marginRight: 15,
   },
   avatar: {
-    width: '100%',
-    height: '100%',
-    backgroundColor: '#666',
+    width: "100%",
+    height: "100%",
+    backgroundColor: "#666",
   },
   userDetails: {
     flex: 1,
@@ -244,11 +263,11 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   userId: {
-    color: '#929596',
+    color: "#929596",
   },
   chevronButton: {
     padding: 5,
-    color: '#929596',
+    color: "#929596",
   },
   coinsSection: {
     marginBottom: 40,
@@ -256,11 +275,11 @@ const styles = StyleSheet.create({
   },
   coinsContainer: {
     borderRadius: 12,
-    position: 'relative',
-    overflow: 'hidden',
+    position: "relative",
+    overflow: "hidden",
   },
   coinsBg: {
-    position: 'absolute',
+    position: "absolute",
     top: 0,
     left: 0,
     right: 0,
@@ -271,80 +290,63 @@ const styles = StyleSheet.create({
     zIndex: 1,
   },
   coinsHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
     marginBottom: 5,
-    marginTop: 10
-  },
-  coinsTitle: {
-    color: '#5D3208',
-    fontSize: 20,
+    marginTop: 10,
   },
   coinsBalance: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
     marginBottom: 8,
   },
   coinsBalanceRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
   },
   coinsAmount: {
-    color: '#5D3208',
-    fontSize: 28,
     marginHorizontal: 8,
   },
-  coinsLabel: {
-    color: '#5D3208',
-    fontSize: 16,
-  },
   getMoreCoinsButton: {
-    backgroundColor: '#5D3208',
+    backgroundColor: "#5D3208",
     borderRadius: 10,
     paddingHorizontal: 16,
     paddingVertical: 8,
     width: 160,
     height: 40,
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
   },
   getMoreCoinsText: {
-    color: '#fff',
+    color: "#fff",
     fontSize: 15,
-  },
-  currentBalance: {
-    color: '#5D3208',
-    fontSize: 12,
   },
   menuSection: {
     marginTop: 20,
   },
   menuItem: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: 20
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingVertical: 20,
   },
   menuItemLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
   },
   menuIcon: {
     width: 23,
     height: 23,
     borderRadius: 12,
-    justifyContent: 'center',
-    alignItems: 'center',
+    justifyContent: "center",
+    alignItems: "center",
     marginRight: 15,
   },
-  menuIconText: {
-    color: '#929596',
-    fontSize: 16,
-  },
   menuText: {
-    color: '#929596',
+    color: "#929596",
   },
 });
 

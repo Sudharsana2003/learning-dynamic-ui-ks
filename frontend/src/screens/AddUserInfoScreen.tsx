@@ -6,12 +6,12 @@ import {
   TouchableOpacity,
   KeyboardAvoidingView,
   Platform,
-  ActivityIndicator,
 } from "react-native";
 import StyledSolidButton from "../components/StyledSolidButton";
 import { useNavigation, useRoute } from "@react-navigation/native";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { AntDesign } from "@expo/vector-icons";
+import Feather from "@expo/vector-icons/Feather";
 import SecondaryLogo from "@assets/loginVerification/Secondary-logo.svg";
 import { typography } from "theme/typography";
 import { sendOtp } from "api/auth";
@@ -34,7 +34,10 @@ const AddUserInfoScreen: React.FC = () => {
     setErrors({});
     try {
       // Frontend validation
-      await addUserInfoSchema.validate({ fullName, dob }, { abortEarly: false });
+      await addUserInfoSchema.validate(
+        { fullName, dob },
+        { abortEarly: false }
+      );
     } catch (err: any) {
       const fieldErrors: Record<string, string> = {};
       err.inner.forEach((e: any) => {
@@ -58,7 +61,7 @@ const AddUserInfoScreen: React.FC = () => {
       navigation.navigate("OtpVerificationScreen", {
         verificationId: String(SendOTPRes?.data?.data?.verificationId),
         phoneNumber,
-        countryCode
+        countryCode,
       });
     } catch (err) {
       // Backend error message displayed under the relevant field (dob here)
@@ -93,27 +96,29 @@ const AddUserInfoScreen: React.FC = () => {
     >
       <View style={{ flex: 1, justifyContent: "space-between" }}>
         <View>
-          <View style={{ marginBottom: 30, alignItems: "center" }}>
+          <View style={{ marginBottom: 16, alignItems: "center" }}>
             <SecondaryLogo width={480} height={80} />
           </View>
 
           <View
             style={{
               height: 1,
-              backgroundColor: "rgba(255, 255, 255, 0.2)",
-              marginBottom: 30,
+              backgroundColor: "#929596",
+              marginBottom: 32,
             }}
           />
 
-          <Text style={[typography.bodyText, { fontSize: 24, marginBottom: 10 }]}>
+          <Text style={[typography.heading1, { marginBottom: 12 }]}>
             Tell us a bit about you
           </Text>
-          <Text style={[typography.smallText, { marginBottom: 20 }]}>
+          <Text style={[typography.bodyText, { marginBottom: 24 }]}>
             So we can tailor your experience
           </Text>
 
           {/* Full Name */}
-          <Text style={[typography.heading2, { marginBottom: 8 }]}>Full Name</Text>
+          <Text style={[typography.heading2, { marginBottom: 8 }]}>
+            Full Name
+          </Text>
           <TextInput
             style={{
               backgroundColor: "#fff",
@@ -125,19 +130,26 @@ const AddUserInfoScreen: React.FC = () => {
               borderWidth: errors.fullName ? 1 : 0,
               borderColor: errors.fullName ? "red" : "transparent",
             }}
-            placeholder="Enter your full name"
-            placeholderTextColor="#999"
+            placeholder="Enter your name"
+            placeholderTextColor="#5C5C5C"
             value={fullName}
             onChangeText={(text) => setFullName(text)}
           />
           {errors.fullName && (
-            <Text style={{ color: "red", fontSize: 12, marginBottom: 15 }}>
+            <Text
+              style={[
+                typography.smallText,
+                { color: "#FF2D55", marginBottom: 15 },
+              ]}
+            >
               {errors.fullName}
             </Text>
           )}
 
           {/* DOB */}
-          <Text style={[typography.heading2, { marginBottom: 8 }]}>Birth of date</Text>
+          <Text style={[typography.heading2, { marginBottom: 8 }]}>
+            Birth of date
+          </Text>
           <View
             style={{
               flexDirection: "row",
@@ -147,7 +159,7 @@ const AddUserInfoScreen: React.FC = () => {
               borderWidth: 1,
               borderColor: errors.dob ? "red" : "#ddd",
               height: 50,
-              marginBottom: errors.dob ? 5 : 10,
+              marginBottom: 12,
               overflow: "hidden",
             }}
           >
@@ -159,7 +171,7 @@ const AddUserInfoScreen: React.FC = () => {
                 color: "#1E1E1E",
               }}
               placeholder="DD/MM/YYYY"
-              placeholderTextColor="#999"
+              placeholderTextColor="#5C5C5C"
               keyboardType="numeric"
               value={dob}
               onChangeText={(text) => setDob(text)}
@@ -177,15 +189,41 @@ const AddUserInfoScreen: React.FC = () => {
               <AntDesign name="calendar" size={18} color="#555" />
             </TouchableOpacity>
           </View>
-          {errors.dob && (
-            <Text style={{ color: "red", fontSize: 12, marginBottom: 15 }}>
-              {errors.dob}
+
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "flex-start",
+            }}
+          >
+            <Feather
+              name="info"
+              size={12}
+              color={errors.dob ? "#FF2D55" : "#fff"}
+              style={{ marginRight: 6, alignSelf: "center" }}
+            />
+            <Text
+              style={[
+                typography.smallText,
+                {
+                  color: errors.dob ? "#FF2D55" : "#fff",
+                  fontSize: 12,
+                  textAlign: "left",
+                  flex: 1,
+                },
+              ]}
+            >
+              {errors.dob ||
+                "To tailor your experience appropriately (must be 13+)"}
             </Text>
-          )}
+          </View>
 
           {showDatePicker && (
             <DateTimePicker
-              value={dob ? new Date(dob.split("/").reverse().join("-")) : new Date()}
+              value={
+                dob ? new Date(dob.split("/").reverse().join("-")) : new Date()
+              }
               mode="date"
               display={Platform.OS === "ios" ? "spinner" : "default"}
               maximumDate={new Date()}

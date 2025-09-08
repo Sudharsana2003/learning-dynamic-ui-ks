@@ -1,10 +1,5 @@
 import React from "react";
-import {
-  View,
-  Text,
-  TouchableOpacity,
-  FlatList,
-} from "react-native";
+import { View, Text, TouchableOpacity, FlatList } from "react-native";
 import Modal from "react-native-modal";
 import HDVideoIconWhite from "@assets/videoPlayer/SettingsDrawerIcons/hd-video-icon-white.svg";
 import TickIcon from "@assets/videoPlayer/SettingsDrawerIcons/Selected tick-icon.svg";
@@ -61,7 +56,9 @@ const QualitySelectionModal: React.FC<Props> = ({
       />
 
       {/* Header */}
-      <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 20 }}>
+      <View
+        style={{ flexDirection: "row", alignItems: "center", marginBottom: 20 }}
+      >
         <HDVideoIconWhite width={22} height={22} style={{ marginRight: 8 }} />
         <Text style={typography.heading2}>Video Quality</Text>
       </View>
@@ -92,7 +89,7 @@ const QualitySelectionModal: React.FC<Props> = ({
                 style={[
                   typography.bodyText,
                   { color: "#929596" },
-                  isSelected && { fontWeight: "bold" },
+                  isSelected && { fontWeight: "bold", color: "#FFF" },
                 ]}
               >
                 {item}

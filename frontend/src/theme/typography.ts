@@ -1,7 +1,12 @@
 export const typography = {
+  heading1: {
+    color: "#fff",
+    fontSize: 24,
+    fontFamily: "Roboto_700Bold",
+  },
   heading2: {
     color: "#fff",
-    fontSize: 18,
+    fontSize: 20,
     fontFamily: "Roboto_600SemiBold",
   },
   smallText: {
@@ -11,7 +16,7 @@ export const typography = {
   },
   bodyText: {
     color: "#fff",
-    fontFamily: "Roboto_700Bold",
+    fontFamily: "Roboto_400Regular",
     fontSize: 16,
   },
 };

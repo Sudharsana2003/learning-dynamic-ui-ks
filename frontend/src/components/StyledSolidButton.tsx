@@ -19,7 +19,7 @@ const StyledSolidButton: React.FC<StyledSolidButtonProps> = ({
   title,
   loading,
   disabled,
-  style,             // <-- grab style
+  style, // <-- grab style
   ...props
 }) => {
   return (
@@ -27,7 +27,7 @@ const StyledSolidButton: React.FC<StyledSolidButtonProps> = ({
       style={[
         styles.button,
         (disabled || loading) && styles.disabledButton,
-        style,             // <-- merge caller styles last
+        style, // <-- merge caller styles last
       ]}
       disabled={disabled || loading}
       {...props}
@@ -43,8 +43,8 @@ const StyledSolidButton: React.FC<StyledSolidButtonProps> = ({
 
 const styles = StyleSheet.create({
   button: {
-    backgroundColor: "#CF2E4E",
-    paddingVertical: 14,
+    backgroundColor: "#FF2D55",
+    paddingVertical: 12,
     borderRadius: 6,
     alignItems: "center",
   },
@@ -53,8 +53,8 @@ const styles = StyleSheet.create({
   },
   buttonText: {
     color: "#fff",
-    fontSize: 16,
-    fontWeight: "bold",
+    fontSize: 15,
+    fontWeight: "500",
   },
 });
 

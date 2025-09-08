@@ -3,18 +3,13 @@ import UnlockEpisodeModal from "./UnlockEpisodeModal";
 import BuyCoinsModal from "./BuyCoinsModal";
 import { getUserPaymentDashboard } from "../../api/payment";
 import { spendCoins } from "../../api/coin";
-import {
-  View,
-  Text,
-  TouchableOpacity,
-  FlatList,
-  Image,
-} from "react-native";
+import { View, Text, TouchableOpacity, FlatList, Image } from "react-native";
 import Modal from "react-native-modal";
 
 import CoinIcon from "@assets/videoPlayer/episodeDrawerIcons/CoinIcon.svg";
 import DurationIcon from "@assets/videoPlayer/episodeDrawerIcons/Duration-icon.svg";
 import LockIcon from "@assets/videoPlayer/episodeDrawerIcons/Lock-icon.svg";
+import { typography } from "theme/typography";
 
 type Episode = {
   id: number;
@@ -43,7 +38,8 @@ const EpisodesModal: React.FC<Props> = ({
   showTitle,
   genre,
 }) => {
-  const [selectedLockedEpisode, setSelectedLockedEpisode] = useState<Episode | null>(null);
+  const [selectedLockedEpisode, setSelectedLockedEpisode] =
+    useState<Episode | null>(null);
   const [showUnlockModal, setShowUnlockModal] = useState(false);
   const [showBuyCoinsModal, setShowBuyCoinsModal] = useState(false);
   const [userBalance, setUserBalance] = useState(0);
@@ -61,7 +57,10 @@ const EpisodesModal: React.FC<Props> = ({
     const coinCost = selectedLockedEpisode?.coin_cost ?? 0;
     if (selectedLockedEpisode && userBalance >= coinCost) {
       try {
-        await spendCoins(selectedLockedEpisode.id, selectedLockedEpisode.coin_cost || 0);
+        await spendCoins(
+          selectedLockedEpisode.id,
+          selectedLockedEpisode.coin_cost || 0
+        );
         setUserBalance((prev) => prev - coinCost);
         setShowUnlockModal(false);
         onEpisodePress(selectedLockedEpisode);
@@ -75,8 +74,9 @@ const EpisodesModal: React.FC<Props> = ({
   // Handle after successful coin purchase
   const handlePurchaseSuccess = () => {
     // Refresh user balance
-    getUserPaymentDashboard()
-      .then((res) => setUserBalance(res.data.current_coins || 0));
+    getUserPaymentDashboard().then((res) =>
+      setUserBalance(res.data.current_coins || 0)
+    );
     setShowBuyCoinsModal(false);
     setShowUnlockModal(true); // Return to unlock modal
   };
@@ -139,7 +139,7 @@ const EpisodesModal: React.FC<Props> = ({
           />
 
           {/* Title + Category + Episode count */}
-          <Text style={{ color: "#fff", fontSize: 18, fontWeight: "bold" }}>
+          <Text style={[typography.heading2, { marginBottom: 4 }]}>
             {showTitle}
           </Text>
           <View
@@ -150,18 +150,23 @@ const EpisodesModal: React.FC<Props> = ({
               marginTop: 4,
             }}
           >
-            <Text style={{ color: "#bbb", fontSize: 14, marginRight: 10 }}>
-              {genre} {""}
+            <Text
+              style={[
+                typography.bodyText,
+                { color: "#929596", marginRight: 8 },
+              ]}
+            >
+              {genre}
             </Text>
             <View
               style={{
-                backgroundColor: "#333",
+                backgroundColor: "#5C5C5C",
                 borderRadius: 12,
                 paddingHorizontal: 8,
                 paddingVertical: 2,
               }}
             >
-              <Text style={{ color: "#fff", fontSize: 12 }}>
+              <Text style={typography.bodyText}>
                 All {episodes.length} episodes{" "}
               </Text>
             </View>
@@ -198,11 +203,7 @@ const EpisodesModal: React.FC<Props> = ({
 
                   {/* Title & Info */}
                   <View style={{ flex: 1 }}>
-                    <Text
-                      style={{ color: "#fff", fontSize: 15, fontWeight: "500" }}
-                    >
-                      {item?.name}
-                    </Text>
+                    <Text style={typography.bodyText}>{item?.name}</Text>
 
                     {/* Duration or lock info */}
                     {locked ? (
@@ -213,8 +214,14 @@ const EpisodesModal: React.FC<Props> = ({
                           marginTop: 2,
                         }}
                       >
-                        <CoinIcon width={12} height={12} style={{ marginRight: 4 }} />
-                        <Text style={{ color: "#bbb", fontSize: 12 }}>
+                        <CoinIcon
+                          width={12}
+                          height={12}
+                          style={{ marginRight: 4 }}
+                        />
+                        <Text
+                          style={[typography.smallText, { color: "#929596" }]}
+                        >
                           {item.coin_cost} coins to unlock now
                         </Text>
                       </View>
@@ -226,9 +233,15 @@ const EpisodesModal: React.FC<Props> = ({
                           marginTop: 2,
                         }}
                       >
-                        <DurationIcon width={14} height={14} style={{ marginRight: 4 }} />
-                        <Text style={{ color: "#bbb", fontSize: 12 }}>
-                          {formatDuration(item?.video_duration)}{" "}
+                        <DurationIcon
+                          width={14}
+                          height={14}
+                          style={{ marginRight: 4 }}
+                        />
+                        <Text
+                          style={[typography.smallText, { color: "#929596" }]}
+                        >
+                          {formatDuration(item?.video_duration)}
                         </Text>
                       </View>
                     )}
@@ -237,7 +250,7 @@ const EpisodesModal: React.FC<Props> = ({
                   {/* Lock icon */}
                   {locked && <LockIcon width={18} height={18} />}
                 </TouchableOpacity>
-              )
+              );
             }}
           />
         </View>

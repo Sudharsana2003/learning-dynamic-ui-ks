@@ -42,7 +42,7 @@ const VerificationSuccessScreen: React.FC = () => {
         <View
           style={{
             height: 1,
-            backgroundColor: "rgba(255,255,255,0.2)", // stronger than 0.2
+            backgroundColor: "#929596",
             marginBottom: 30,
             alignSelf: "stretch",
           }}
@@ -54,18 +54,13 @@ const VerificationSuccessScreen: React.FC = () => {
         </View>
 
         {/* Title */}
-        <Text
-          style={[
-            typography.bodyText,
-            { fontSize: 24, fontWeight: "bold", marginBottom: 10 },
-          ]}
-        >
+        <Text style={[typography.heading1, { marginBottom: 16 }]}>
           Verified!!
         </Text>
         <Text
           style={[
             typography.heading2,
-            { fontSize: 16, marginBottom: 10, textAlign: "center" },
+            { marginBottom: 10, textAlign: "center" },
           ]}
         >
           Your account has been verified successfully

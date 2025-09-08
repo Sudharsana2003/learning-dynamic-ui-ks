@@ -1,16 +1,16 @@
-import React from 'react';
-import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import HomeScreen from '../screens/HomeScreen';
-import ProfileScreen from '../screens/ProfileScreen';
-import HomeFilled from '../assets/Navbar/HomeFilled.svg';
-import HomeOutlined from '../assets/Navbar/HomeOutlined.svg';
-import MyListFilled from '../assets/Navbar/MyListFilled.svg';
-import MyListOutlined from '../assets/Navbar/MyListOutlined.svg';
-import ProfileFilled from '../assets/Navbar/ProfileFilled.svg';
-import ProfileOutlined from '../assets/Navbar/ProfileOutlined.svg';
-import { StyleSheet, View } from 'react-native';
-import MyListScreen from '@screens/MyListScreen';
-import { typography } from 'theme/typography';
+import React from "react";
+import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
+import HomeScreen from "../screens/HomeScreen";
+import ProfileScreen from "../screens/ProfileScreen";
+import HomeFilled from "../assets/Navbar/HomeFilled.svg";
+import HomeOutlined from "../assets/Navbar/HomeOutlined.svg";
+import MyListFilled from "../assets/Navbar/MyListFilled.svg";
+import MyListOutlined from "../assets/Navbar/MyListOutlined.svg";
+import ProfileFilled from "../assets/Navbar/ProfileFilled.svg";
+import ProfileOutlined from "../assets/Navbar/ProfileOutlined.svg";
+import { StyleSheet, View } from "react-native";
+import MyListScreen from "@screens/MyListScreen";
+import { typography } from "theme/typography";
 
 const Tab = createBottomTabNavigator();
 
@@ -22,28 +22,28 @@ export default function BottomTabNavigator() {
       screenOptions={({ route }) => ({
         headerShown: false,
         tabBarActiveTintColor: "#CF2E4E",
-        tabBarInactiveTintColor: "gray",
-        tabBarLabelStyle: [typography.smallText, styles.tabLabel],
+        tabBarInactiveTintColor: "#5C5C5C",
+        tabBarLabelStyle: [typography.bodyText, styles.tabLabel],
         tabBarStyle: {
           height: 60,
           paddingBottom: 6,
           paddingTop: 6,
-          backgroundColor:"black", 
-          borderBlockStartColor: "black"
+          backgroundColor: "black",
+          borderBlockStartColor: "black",
         },
         tabBarIcon: ({ focused }) => {
           let Icon;
-          if (route.name === 'Home') {
+          if (route.name === "Home") {
             Icon = focused ? HomeFilled : HomeOutlined;
-          } else if (route.name === 'My List') {
+          } else if (route.name === "My List") {
             Icon = focused ? MyListFilled : MyListOutlined;
-          } else if (route.name === 'Profile') {
+          } else if (route.name === "Profile") {
             Icon = focused ? ProfileFilled : ProfileOutlined;
           }
 
           return (
-            <View style={{ width: iconSize, height: iconSize}}>
-              {Icon ? <Icon width={iconSize} height={iconSize}/> : null}
+            <View style={{ width: iconSize, height: iconSize }}>
+              {Icon ? <Icon width={iconSize} height={iconSize} /> : null}
             </View>
           );
         },
@@ -56,11 +56,10 @@ export default function BottomTabNavigator() {
   );
 }
 
-
 const styles = StyleSheet.create({
   // override only spacing/size, leave font to typography
   tabLabel: {
-    fontSize: 12,
+    color: "#5C5C5C",
     marginBottom: 2,
   },
 });

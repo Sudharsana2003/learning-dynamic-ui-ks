@@ -40,7 +40,7 @@ const SettingsModal: React.FC<Props> = ({
       onBackdropPress={onClose}
       onBackButtonPress={onClose}
       swipeDirection={["down"]}
-      style={{ justifyContent: "flex-end", margin:0 }}
+      style={{ justifyContent: "flex-end", margin: 0 }}
       accessibilityLabel="Settings modal"
     >
       <View
@@ -60,7 +60,7 @@ const SettingsModal: React.FC<Props> = ({
             width: 40,
             height: 4,
             borderRadius: 2,
-            backgroundColor: "#444",
+            backgroundColor: "#0F0F0F",
             marginBottom: 10,
           }}
         />
@@ -70,68 +70,102 @@ const SettingsModal: React.FC<Props> = ({
 
         {/* Audio Language */}
         <TouchableOpacity
-          style={{ flexDirection: "row", alignItems: "center", paddingVertical: 14 }}
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            paddingVertical: 14,
+          }}
           onPress={onLanguagePress}
           accessibilityRole="button"
           accessibilityLabel={`Audio language ${selectedLanguage}`}
         >
           <AudioIcon width={22} height={22} style={{ marginRight: 12 }} />
           <View style={{ flexDirection: "row", alignItems: "center" }}>
-            <Text style={[typography.smallText, { color: "#929596" }]}>Audio Language:</Text>
+            <Text style={[typography.bodyText, { color: "#929596" }]}>
+              Audio Language:
+            </Text>
             <Text
               style={[
-                typography.smallText,
+                typography.bodyText,
                 { marginLeft: 6, color: "#929596", fontWeight: "bold" },
               ]}
             >
               {selectedLanguage}
             </Text>
           </View>
-          <RightArrowIcon width={22} height={22} style={{ marginLeft: "auto" }} />
+          <RightArrowIcon
+            width={22}
+            height={22}
+            style={{ marginLeft: "auto" }}
+          />
         </TouchableOpacity>
 
         {/* Video Quality */}
         <TouchableOpacity
-          style={{ flexDirection: "row", alignItems: "center", paddingVertical: 14 }}
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            paddingVertical: 14,
+          }}
           onPress={onQualityPress}
           accessibilityRole="button"
           accessibilityLabel={`Video quality ${selectedQuality}`}
         >
           <HdVideoIcon width={22} height={22} style={{ marginRight: 12 }} />
           <View style={{ flexDirection: "row", alignItems: "center" }}>
-            <Text style={[typography.smallText, { color: "#929596" }]}>Video Quality:</Text>
+            <Text style={[typography.bodyText, { color: "#929596" }]}>
+              Video Quality:
+            </Text>
             <Text
               style={[
-                typography.smallText,
+                typography.bodyText,
                 { marginLeft: 6, color: "#929596", fontWeight: "bold" },
               ]}
             >
-              {selectedQuality}
+              hshj
             </Text>
           </View>
-          <RightArrowIcon width={22} height={22} style={{ marginLeft: "auto" }} />
+          <RightArrowIcon
+            width={22}
+            height={22}
+            style={{ marginLeft: "auto" }}
+          />
         </TouchableOpacity>
 
         {/* Playback Speed */}
         <TouchableOpacity
-          style={{ flexDirection: "row", alignItems: "center", paddingVertical: 14 }}
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            paddingVertical: 14,
+          }}
           onPress={onSpeedPress}
           accessibilityRole="button"
           accessibilityLabel={`Playback speed ${playbackSpeed.toFixed(1)}x`}
         >
-          <PlaybackSpeedIcon width={22} height={22} style={{ marginRight: 12 }} />
+          <PlaybackSpeedIcon
+            width={22}
+            height={22}
+            style={{ marginRight: 12 }}
+          />
           <View style={{ flexDirection: "row", alignItems: "center" }}>
-            <Text style={[typography.smallText, { color: "#929596" }]}>Playback Speed:</Text>
+            <Text style={[typography.bodyText, { color: "#929596" }]}>
+              Playback Speed:
+            </Text>
             <Text
               style={[
-                typography.smallText,
+                typography.bodyText,
                 { marginLeft: 6, color: "#929596", fontWeight: "bold" },
               ]}
             >
               {playbackSpeed.toFixed(1)}x
             </Text>
           </View>
-          <RightArrowIcon width={22} height={22} style={{ marginLeft: "auto" }} />
+          <RightArrowIcon
+            width={20}
+            height={20}
+            style={{ marginLeft: "auto" }}
+          />
         </TouchableOpacity>
       </View>
     </Modal>

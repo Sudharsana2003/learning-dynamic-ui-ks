@@ -14,6 +14,7 @@ import {
   verifyPurchaseOrder,
 } from "../../api/payment";
 import { LinearGradient } from "expo-linear-gradient";
+import { typography } from "theme/typography";
 
 interface BuyCoinsModalProps {
   visible: boolean;
@@ -88,25 +89,63 @@ const BuyCoinsModal: React.FC<BuyCoinsModalProps> = ({
       <View style={styles.container}>
         {/* Drag Handle */}
         <View style={styles.dragHandle} />
-        <Text style={styles.title}>Buy Coins</Text>
+        <Text style={[typography.heading1, { marginBottom: 20 }]}>
+          Buy Coins
+        </Text>
 
         {/* Episode & Balance Info */}
         <View style={styles.infoRowWrapper}>
           <View style={[styles.infoRow, { marginRight: 20 }]}>
-            <Text style={styles.infoLabel}>This Episode: </Text>
+            <Text style={[typography.smallText, { marginRight: 4 }]}>
+              This Episode:{" "}
+            </Text>
             <CoinIcon style={{ marginTop: 3 }} width={16} height={16} />
-            <Text style={styles.infoValue}>{episodeCost}</Text>
+            <Text
+              style={[
+                typography.smallText,
+                { fontWeight: "bold", marginLeft: 4 },
+              ]}
+            >
+              {episodeCost}
+            </Text>
           </View>
           <View style={styles.infoRow}>
-            <Text style={styles.infoLabel}>Balance: </Text>
+            <Text style={[typography.smallText, { marginRight: 4 }]}>
+              Balance:{" "}
+            </Text>
             <CoinIcon style={{ marginTop: 3 }} width={16} height={16} />
-            <Text style={styles.infoValue}>{userBalance}</Text>
+            <Text
+              style={[
+                typography.smallText,
+                { fontWeight: "bold", marginLeft: 4 },
+              ]}
+            >
+              {userBalance}
+            </Text>
           </View>
         </View>
 
         {/* Loading/Error */}
-        {loading && <Text style={styles.loading}>Loading...</Text>}
-        {error ? <Text style={styles.error}>{error}</Text> : null}
+        {loading && (
+          <Text
+            style={[
+              typography.smallText,
+              { color: "#bbb", textAlign: "center", marginBottom: 8 },
+            ]}
+          >
+            Loading...
+          </Text>
+        )}
+        {error ? (
+          <Text
+            style={[
+              typography.smallText,
+              { color: "#E23D3D", marginBottom: 8 },
+            ]}
+          >
+            {error}
+          </Text>
+        ) : null}
 
         {/* Coin Packages Grid */}
         <FlatList
@@ -128,12 +167,16 @@ const BuyCoinsModal: React.FC<BuyCoinsModalProps> = ({
               >
                 <View style={styles.coinRow}>
                   <CoinIcon style={{ marginTop: 4 }} width={20} height={20} />
-                  <Text style={styles.coinText}>{item.coins}</Text>
+                  <Text style={[typography.heading2, { marginLeft: 6 }]}>
+                    {item.coins}
+                  </Text>
                   {item.bonus_coins ? (
-                    <Text style={styles.bonusText}>+{item.bonus_coins}</Text>
+                    <Text style={[typography.smallText, { marginLeft: 6 }]}>
+                      +{item.bonus_coins}
+                    </Text>
                   ) : null}
                 </View>
-                <Text style={styles.priceText}>
+                <Text style={typography.smallText}>
                   {item.currency === "INR" ? "₹" : "$"} {item.price}
                 </Text>
               </LinearGradient>
@@ -162,19 +205,11 @@ const styles = StyleSheet.create({
     backgroundColor: "#555",
     marginBottom: 12,
   },
-  title: {
-    color: "#fff",
-    fontSize: 18,
-    fontWeight: "bold",
-    marginBottom: 16,
-  },
   infoRowWrapper: {
     flexDirection: "row",
     marginBottom: 16,
   },
   infoRow: { flexDirection: "row" },
-  infoLabel: { color: "#fff", fontSize: 14, marginRight: 4 },
-  infoValue: { color: "#fff", fontSize: 15, fontWeight: "bold", marginLeft: 4 },
   loading: {
     color: "#bbb",
     fontSize: 15,
@@ -200,9 +235,6 @@ const styles = StyleSheet.create({
     padding: 8,
   },
   coinRow: { flexDirection: "row", alignItems: "center", marginBottom: 6 },
-  coinText: { color: "#fff", fontSize: 18, fontWeight: "bold", marginLeft: 6 },
-  bonusText: { color: "#fff", fontSize: 14, marginLeft: 6 },
-  priceText: { color: "#fff", fontSize: 16, fontWeight: "500" },
 });
 
 export default BuyCoinsModal;

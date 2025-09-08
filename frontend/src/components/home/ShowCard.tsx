@@ -1,5 +1,6 @@
 import React from "react";
 import { View, Text, StyleSheet, Image, Pressable } from "react-native";
+import { LinearGradient } from "expo-linear-gradient";
 import { Show } from "../../types/types";
 import { typography } from "theme/typography";
 import ReserveIcon from "@assets/homeScreen/ReserveButton.svg";
@@ -42,9 +43,21 @@ const ShowCard = React.memo(function ShowCard({
         />
 
         {variant === "comingSoon" && (
-          <Pressable onPress={onReservePress} style={[styles.reservePill]}>
-            <ReserveIcon width={14} height={14} />
-            <Text style={styles.reserveText}>{"Reserve "}</Text>
+          <Pressable
+            onPress={onReservePress}
+            style={[styles.reservePillContainer]}
+          >
+            <LinearGradient
+              colors={["#C2C2C2", "#8C8C8CE5"]}
+              style={styles.reservePill}
+            >
+              <ReserveIcon width={14} height={14} />
+              <Text
+                style={[typography.smallText, { fontSize: 12, marginLeft: 6 }]}
+              >
+                Reserve
+              </Text>
+            </LinearGradient>
           </Pressable>
         )}
       </View>
@@ -52,7 +65,7 @@ const ShowCard = React.memo(function ShowCard({
       <Text style={[typography.heading2, styles.title]} numberOfLines={2}>
         {show?.title}
       </Text>
-      <Text style={[typography.smallText, styles.genre]} numberOfLines={1}>
+      <Text style={[typography.bodyText, styles.genre]} numberOfLines={1}>
         {show?.genre?.name}
       </Text>
     </Pressable>
@@ -63,24 +76,23 @@ const styles = StyleSheet.create({
   card: { marginRight: 12 },
   imageWrap: { borderRadius: 12, overflow: "hidden" },
   image: { width: "100%", height: "100%" },
-  title: { color: "#fff", marginTop: 6, fontSize: 20 },
-  genre: { color: "#fff", marginTop: 3, fontSize: 16 },
+  title: { marginTop: 6, fontSize: 20 },
+  genre: { marginTop: 3 },
 
-  // centered-ish translucent pill
-  reservePill: {
+  reservePillContainer: {
     position: "absolute",
     bottom: 8,
     left: "50%",
     transform: [{ translateX: -50 }],
+    marginLeft: 15,
+  },
+  reservePill: {
     flexDirection: "row",
     alignItems: "center",
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 12,
-    backgroundColor: "rgba(255,255,255,0.25)",
-    marginLeft: 15,
   },
-  reserveText: { color: "#fff", fontSize: 12, marginLeft: 6 },
 });
 
 export default ShowCard;

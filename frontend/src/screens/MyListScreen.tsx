@@ -128,8 +128,8 @@ export default function MyListScreen() {
         setShowConfirm(false);
         exitChoose();
       } else if (tab === "reserved") {
-        const showIds =
-          keys.filter((k) => k.startsWith("reservation:"))
+        const showIds = keys
+          .filter((k) => k.startsWith("reservation:"))
           .map((k) => Number(k.split(":")[1]));
 
         // ONE request: DELETE /user_progress/reserve/?show_id=1&show_id=2...
@@ -137,7 +137,6 @@ export default function MyListScreen() {
           params: { show_id: showIds },
         });
         console.log(res);
-        
 
         await fetchReserved();
         setShowConfirm(false);
@@ -189,7 +188,7 @@ export default function MyListScreen() {
                   <Text
                     style={[
                       typography.heading2,
-                      { fontSize: 18, opacity: focused ? 1 : 0.6 },
+                      { opacity: focused ? 1 : 0.6 },
                     ]}
                   >
                     {label}
@@ -244,15 +243,15 @@ export default function MyListScreen() {
         </View>
 
         <View style={{ flex: 1 }}>
-          <Text style={[typography.heading2, styles.title]}>
+          <Text style={[typography.bodyText]}>
             {episode?.show?.title ?? "Untitled Show"}
           </Text>
-          <Text style={[typography.smallText, styles.genre]}>
+          <Text style={[typography.bodyText, styles.genre]}>
             {episode?.title
               ? `Ep.${episode.episode_number}: ${episode.title}`
               : `Ep.${episode.episode_number}`}
           </Text>
-          <Text style={[typography.smallText, styles.ep]}>
+          <Text style={[typography.bodyText, styles.ep]}>
             {episode?.genre?.name || episode?.show?.genre?.name || "—"}
           </Text>
         </View>
@@ -292,7 +291,7 @@ export default function MyListScreen() {
         </View>
 
         <View style={{ flex: 1 }}>
-          <Text style={[typography.heading2, styles.title]}>
+          <Text style={[typography.bodyText]}>
             {show?.title ?? "Untitled Show"}
           </Text>
           <Text style={[typography.smallText, styles.genre]}>
@@ -335,7 +334,7 @@ export default function MyListScreen() {
         }}
         ListFooterComponent={
           <View style={{ alignItems: "center", paddingVertical: 24 }}>
-            <Text style={[typography.bodyText, styles.noMore]}>
+            <Text style={[typography.bodyText, { color: "#5C5C5C" }]}>
               {(tab === "following" && loadingFollowing) ||
               (tab === "reserved" && loadingReserved)
                 ? "Loading..."
@@ -356,7 +355,7 @@ export default function MyListScreen() {
             onPress={() => setShowConfirm(true)}
           >
             <RemoveIcon width={24} height={20} fill="#fff" />
-            <Text style={[typography.bodyText, styles.removeText]}>Remove</Text>
+            <Text style={typography.bodyText}>Remove</Text>
           </TouchableOpacity>
         </View>
       )}
@@ -365,9 +364,12 @@ export default function MyListScreen() {
       <Modal visible={showConfirm} transparent animationType="fade">
         <View style={styles.modalBackdrop}>
           <View style={styles.modalCard}>
-            <Text style={[typography.heading2, styles.modalTitle]}>Remove Videos</Text>
-            <Text style={[typography.smallText, styles.modalBody]}>
-              Are you sure you want to remove the selected content from the list?
+            <Text style={[typography.heading2, styles.modalTitle]}>
+              Remove Videos
+            </Text>
+            <Text style={[typography.bodyText, styles.modalBody]}>
+              Are you sure you want to remove the selected content from the
+              list?
             </Text>
             <View style={styles.modalActions}>
               <Pressable
@@ -423,10 +425,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  title: { color: "white", fontSize: 16 },
-  genre: { color: "#5C5C5C", marginTop: 2, fontSize: 16 },
-  ep: { color: "#929596", marginTop: 4, fontSize: 14 },
-  noMore: { color: "#5C5C5C", fontSize: 16 },
+  genre: { color: "#929596", marginTop: 2 },
+  ep: { color: "#929596", marginTop: 4 },
 
   removeBarWrap: { position: "absolute", right: 16, bottom: 20 },
   removeBarBtn: {
@@ -437,7 +437,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     borderColor: "#2a2a2a",
   },
-  removeText: { color: "white", fontSize: 16 },
 
   modalBackdrop: {
     flex: 1,
@@ -454,12 +453,11 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "#2b2b2b",
   },
-  modalTitle: { color: "white", fontSize: 20, textAlign: "center" },
+  modalTitle: { textAlign: "center" },
   modalBody: {
     color: "#929596",
     marginTop: 8,
     lineHeight: 20,
-    fontSize: 16,
     textAlign: "center",
   },
   modalActions: {
@@ -482,7 +480,7 @@ const styles = StyleSheet.create({
     borderRadius: 30,
     alignItems: "center",
   },
-  cancelText: { color: "#CF2E4E", fontWeight: "600" },
+  cancelText: { color: "#CF2E4E" },
   confirmText: { color: "white" },
   image: { width: "100%", height: "100%", borderRadius: 8 },
 });

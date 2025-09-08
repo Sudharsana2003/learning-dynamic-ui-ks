@@ -56,8 +56,14 @@ const SpeedSelectionModal: React.FC<Props> = ({
       />
 
       {/* Header */}
-      <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 20 }}>
-        <PlaybackSpeedIconWhite width={22} height={22} style={{ marginRight: 8 }} />
+      <View
+        style={{ flexDirection: "row", alignItems: "center", marginBottom: 20 }}
+      >
+        <PlaybackSpeedIconWhite
+          width={22}
+          height={22}
+          style={{ marginRight: 8 }}
+        />
         <Text style={typography.heading2}>Playback Speed</Text>
       </View>
 
@@ -69,7 +75,11 @@ const SpeedSelectionModal: React.FC<Props> = ({
           const isSelected = item === selectedSpeed;
           return (
             <TouchableOpacity
-              style={{ flexDirection: "row", alignItems: "center", paddingVertical: 14 }}
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                paddingVertical: 14,
+              }}
               onPress={() => onSelectSpeed(item)}
               accessibilityRole="button"
               accessibilityLabel={`Select playback speed ${item}x`}
@@ -83,7 +93,7 @@ const SpeedSelectionModal: React.FC<Props> = ({
                 style={[
                   typography.bodyText,
                   { color: "#929596" },
-                  isSelected && { fontWeight: "bold" },
+                  isSelected && { fontWeight: "bold", color: "#FFF" },
                 ]}
               >
                 {item}x

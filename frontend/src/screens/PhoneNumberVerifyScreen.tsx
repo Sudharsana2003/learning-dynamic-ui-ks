@@ -40,7 +40,10 @@ const PhoneNumberVerifyScreen: React.FC = () => {
     setErrors({});
 
     try {
-      await phoneNumberSchema.validate({ phone, callingCode }, { abortEarly: false });
+      await phoneNumberSchema.validate(
+        { phone, callingCode },
+        { abortEarly: false }
+      );
     } catch (err: any) {
       const fieldErrors: Record<string, string> = {};
       err.inner.forEach((e: any) => {
@@ -61,7 +64,7 @@ const PhoneNumberVerifyScreen: React.FC = () => {
         navigation.navigate("OtpVerificationScreen", {
           verificationId: String(SendOTPRes?.data?.data?.verificationId),
           phoneNumber: phone,
-          countryCode: callingCode
+          countryCode: callingCode,
         });
       } else {
         navigation.navigate("AddUserInfoScreen", {
@@ -70,7 +73,9 @@ const PhoneNumberVerifyScreen: React.FC = () => {
         });
       }
     } catch (err) {
-      setErrors({ phone: getErrorMessage(err) || "Unable to verify phone number" });
+      setErrors({
+        phone: getErrorMessage(err) || "Unable to verify phone number",
+      });
     } finally {
       setLoading(false);
     }
@@ -88,16 +93,22 @@ const PhoneNumberVerifyScreen: React.FC = () => {
     >
       <View style={{ flex: 1, justifyContent: "space-between" }}>
         <View>
-          <View style={{ marginBottom: 20, alignItems: "center" }}>
+          <View style={{ marginBottom: 16, alignItems: "center" }}>
             <SecondaryLogo width={480} height={80} />
           </View>
 
-          <View style={{ height: 1, backgroundColor: "rgba(255,255,255,0.2)", marginBottom: 30 }} />
+          <View
+            style={{
+              height: 1,
+              backgroundColor: "#929596",
+              marginBottom: 32,
+            }}
+          />
 
-          <Text style={[typography.bodyText, { fontSize: 24, marginBottom: 10 }]}>
+          <Text style={[typography.heading1, { marginBottom: 12 }]}>
             Enter your mobile number
           </Text>
-          <Text style={[typography.smallText, { marginBottom: 20 }]}>
+          <Text style={[typography.bodyText, { marginBottom: 16 }]}>
             To send important updates & verify your identity
           </Text>
 
@@ -107,7 +118,7 @@ const PhoneNumberVerifyScreen: React.FC = () => {
               flexDirection: "row",
               alignItems: "center",
               borderWidth: 1,
-              borderColor: errors.phone ? "red" : "#444",
+              borderColor: errors.phone ? "#FF2D55" : "#929596",
               borderRadius: 8,
               backgroundColor: "#fff",
               height: 50,
@@ -123,12 +134,21 @@ const PhoneNumberVerifyScreen: React.FC = () => {
               }}
               onPress={() => setModalVisible(!modalVisible)}
             >
-              <Text style={{ fontSize: 16, color: "#000" }}>{callingCode}</Text>
-              <AntDesign name="down" size={14} color="#555" style={{ marginLeft: 6 }} />
+              <Text style={[typography.bodyText, { color: "#000" }]}>
+                {callingCode}
+              </Text>
+              <AntDesign
+                name="down"
+                size={14}
+                color="#5C5C5C"
+                style={{ marginLeft: 6 }}
+              />
             </TouchableOpacity>
 
             {/* Divider */}
-            <View style={{ width: 1, backgroundColor: "#ccc", height: "60%" }} />
+            <View
+              style={{ width: 1, backgroundColor: "#929596", height: "60%" }}
+            />
 
             {/* Phone Input */}
             <TextInput
@@ -146,7 +166,12 @@ const PhoneNumberVerifyScreen: React.FC = () => {
           </View>
 
           {errors.phone && (
-            <Text style={{ color: "red", fontSize: 12, marginTop: 5 }}>
+            <Text
+              style={[
+                typography.smallText,
+                { color: "#FF2D55", marginTop: 12 },
+              ]}
+            >
               {errors.phone}
             </Text>
           )}
@@ -179,7 +204,7 @@ const PhoneNumberVerifyScreen: React.FC = () => {
                       setModalVisible(false);
                     }}
                   >
-                    <Text style={{ fontSize: 16 }}>
+                    <Text style={[typography.bodyText, { color: "#000" }]}>
                       {item.name} ({item.dial_code})
                     </Text>
                   </TouchableOpacity>
