@@ -56,19 +56,10 @@ class Episode(models.Model):
         ],
         default="pending",
     )
-
     coin_cost = models.IntegerField(default=0)
     unlock_time = models.DateTimeField(null=True, blank=True)
-    genre = models.ForeignKey(
-        Genre,
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        related_name="episodes_by_genre",
-    )
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
-    language = models.ForeignKey(Language, on_delete=models.SET_NULL, null=True)
     video_duration = models.FloatField(
         null=True, blank=True, help_text="Duration in seconds for the video"
     )

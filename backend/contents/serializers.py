@@ -10,6 +10,7 @@ class GenreSerializer(serializers.ModelSerializer):
 
 
 class ShowSerializer(serializers.ModelSerializer):
+    genre = GenreSerializer(read_only=True)
     class Meta:
         model = Show
         fields = "__all__"

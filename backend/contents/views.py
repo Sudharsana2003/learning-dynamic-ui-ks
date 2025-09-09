@@ -1,6 +1,3 @@
-# Admin and CMS functionality for content management
-# User-facing video streaming APIs are in user_progress module
-
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from .models import Genre

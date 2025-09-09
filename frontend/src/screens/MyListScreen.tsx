@@ -32,7 +32,6 @@ type FollowingItem = {
       thumbnail?: string | null;
       genre?: { name?: string } | null;
     } | null;
-    genre?: { name?: string } | null;
   };
   created_at: string;
 };
@@ -252,7 +251,7 @@ export default function MyListScreen() {
               : `Ep.${episode.episode_number}`}
           </Text>
           <Text style={[typography.bodyText, styles.ep]}>
-            {episode?.genre?.name || episode?.show?.genre?.name || "—"}
+            {episode?.show?.genre?.name || "—"}
           </Text>
         </View>
       </TouchableOpacity>

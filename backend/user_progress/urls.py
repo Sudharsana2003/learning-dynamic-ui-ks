@@ -57,7 +57,6 @@ urlpatterns = [
         EpisodeMetadataView.as_view(),
         name="episode_metadata",
     ),
-    path("home/", HomeScreenView.as_view(), name="home-screen"),
     path('show/<int:show_id>/episodes/', get_episodes_list, name='show-episodes'),
     
 ]

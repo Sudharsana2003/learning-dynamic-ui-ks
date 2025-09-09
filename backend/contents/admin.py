@@ -86,14 +86,14 @@ class EpisodeAdmin(admin.ModelAdmin):
         "coin_cost",
         "is_active"
     )
-    list_filter = ("show", "genre", "is_active", "processing_status")
+    list_filter = ("show", "is_active", "processing_status")
     search_fields = ("title", "show__title")
     readonly_fields = ("cloudflare_video_id", "video_upload_url",
                        "created_at", "upload_action_buttons", "audio_tracks_summary")
 
     fieldsets = (
         ("Episode Information", {
-            "fields": ("show", "title", "episode_number", "genre", "language")
+            "fields": ("show", "title", "episode_number")
         }),
         ("Video Management", {
             "fields": (

@@ -786,11 +786,11 @@ class HomeScreenView(APIView):
         coming_soon = Show.objects.filter(
             is_coming_soon=True, **genre_filter).order_by("created_at")[:10]
 
-        # You Might Like: Recommended shows based on genre and tags
+        # You Might Like: Recommended shows based on genre
         liked_genres = Show.objects.filter(
-            id__in=watched_shows).values_list("genre_id", flat=True)
+            id__in=watched_shows, is_coming_soon=False).values_list("genre_id", flat=True)
         you_might_like = (
-            Show.objects.filter(genre_id__in=liked_genres, **genre_filter)
+            Show.objects.filter(genre_id__in=liked_genres, is_coming_soon=False, **genre_filter)
             .exclude(id__in=watched_shows)
             .distinct()[:10]
         )
@@ -866,8 +866,6 @@ class ReserveShowView(APIView):
         """
         # Accept arrays (show_id=5&show_id=7) and CSV (show_ids=5,7)
         show_ids = request.query_params.getlist("show_id[]")
-        # print show ids
-        print("show_ids:", show_ids)
 
         if not show_ids:
             return Response({"error": "show_id or show_ids required"}, status=status.HTTP_400_BAD_REQUEST)
@@ -908,12 +906,11 @@ class SearchView(APIView):
     def get(self, request):
         query = request.query_params.get("q", "")
         if not query:
-            # Return trending searches if no query is provided
             trending = Show.objects.order_by("-created_at")[:5]  # simple trending logic
             serializer = ShowListSerializer(
                 trending, many=True, context={"request": request}
             )
-            return Response({"trending_searches": serializer.data})
+            return Response(serializer.data)
 
         results = Show.objects.filter(title__icontains=query)
         serializer = ShowListSerializer(
@@ -929,7 +926,7 @@ def get_episodes_list(request, show_id):
     Get minimal episode list for a show with locked status for current user
     """
     episodes = Episode.objects.filter(
-        show_id=show_id, is_active=True).order_by("episode_number")
+        show_id=show_id, is_active=True, processing_status="ready").order_by("episode_number")
     serializer = EpisodeListSerializer(episodes, many=True, context={"request": request})
     return Response(serializer.data)
 
@@ -946,7 +943,7 @@ class MyListViewSet(viewsets.ViewSet):
         qs = (
             SavedEpisode.objects
             .filter(user=request.user)
-            .select_related("episode", "episode__show", "episode__genre")
+            .select_related("episode", "episode__show")
             .order_by("-created_at")
         )
         ser = UserEpisodeListItemSerializer(qs, many=True, context={"request": request})

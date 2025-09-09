@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useRef } from "react";
 import {
   View,
   Text,
@@ -25,27 +25,29 @@ export type Show = {
 const SearchScreen = () => {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<Show[]>([]);
-  const [trending, setTrending] = useState<Show[]>([]);
+  const searchTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   const navigation = useNavigation<any>();
 
+  // Cleanup timeout on component unmount
   useEffect(() => {
-    const fetchTrending = async () => {
-      try {
-        const response = await apiClient.get("/user_progress/search/");
-        const list: Show[] = (response?.data?.trending_searches ?? []);
-        setTrending(list);
-      } catch (error) {
-        console.error(error);
+    return () => {
+      if (searchTimeoutRef.current) {
+        clearTimeout(searchTimeoutRef.current);
       }
     };
-
-    fetchTrending();
   }, []);
 
   const handleSearch = async (text: string) => {
     setQuery(text);
-    if (text.length > 2) {
+    
+    // Clear the previous timeout if user is still typing
+    if (searchTimeoutRef.current) {
+      clearTimeout(searchTimeoutRef.current);
+    }
+    
+    // Set a timeout for 0.5 seconds
+    searchTimeoutRef.current = setTimeout(async () => {
       try {
         const response = await apiClient.get(`/user_progress/search/?q=${text}`);
         const list: Show[] = (response?.data ?? []);
@@ -53,10 +55,17 @@ const SearchScreen = () => {
       } catch (error) {
         console.error(error);
       }
-    } else {
-      setResults([]);
-    }
+    }, 500);
   };  
+
+  const handleShowPress = (show: Show) => {
+    navigation.navigate("VideoFeedScreen", { showId: show.id });
+  };
+
+  useEffect(() => {
+    // Initial fetch
+    handleSearch("");
+  }, []);
 
   const formatViews = (views: number): string => {
     if (views >= 1000000) {
@@ -70,7 +79,11 @@ const SearchScreen = () => {
   const renderShow = ({ item, index }: { item: Show; index: number }) => {
     const rank = index + 1;
     return (
-      <View style={styles.card}>
+      <TouchableOpacity
+        style={styles.card}
+        onPress={() => handleShowPress(item)}
+        activeOpacity={0.7}
+      >
         {/* Rank badge */}
         <View style={styles.rankWrap}>
           <Text style={[typography.bodyText, styles.rankText]}>{rank}</Text>
@@ -106,7 +119,7 @@ const SearchScreen = () => {
             {`${formatViews(item.total_views || 0)} views`}
           </Text>
         </View>
-      </View>
+      </TouchableOpacity>
     );
   };
 
@@ -133,9 +146,7 @@ const SearchScreen = () => {
       </View>
     </View>
   );
-
-  const showList = results.length > 0 ? results : trending;
-  const showListTitle = results.length > 0 ? "Results" : "Trending Searches";
+  const showListTitle = query ? "Results" : "Trending Searches";
 
   return (
     <View style={styles.container}>
@@ -145,7 +156,7 @@ const SearchScreen = () => {
       </Text>
 
       <FlatList
-        data={showList}
+        data={results}
         renderItem={renderShow}
         keyExtractor={(item) => String(item.id)}
         ItemSeparatorComponent={() => <View style={{ height: 12 }} />}
