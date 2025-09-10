@@ -8,11 +8,11 @@ import {
   Image,
   TouchableOpacity,
 } from "react-native";
-import apiClient from "../api/apiClient";
 import BackButton from "../assets/homeScreen/BackButton.svg";
 import SearchIcon from "../assets/topBar/Search.svg";
 import { useNavigation } from "@react-navigation/native";
 import { typography } from "theme/typography";
+import { searchUserProgress } from "api/search";
 
 export type Show = {
   genre: any;
@@ -40,23 +40,23 @@ const SearchScreen = () => {
 
   const handleSearch = async (text: string) => {
     setQuery(text);
-    
+
     // Clear the previous timeout if user is still typing
     if (searchTimeoutRef.current) {
       clearTimeout(searchTimeoutRef.current);
     }
-    
+
     // Set a timeout for 0.5 seconds
     searchTimeoutRef.current = setTimeout(async () => {
       try {
-        const response = await apiClient.get(`/user_progress/search/?q=${text}`);
-        const list: Show[] = (response?.data ?? []);
+        const response = await searchUserProgress(text);
+        const list: Show[] = response?.data ?? [];
         setResults(list);
       } catch (error) {
         console.error(error);
       }
     }, 500);
-  };  
+  };
 
   const handleShowPress = (show: Show) => {
     navigation.navigate("VideoFeedScreen", { showId: show.id });

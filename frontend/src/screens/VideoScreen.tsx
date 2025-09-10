@@ -1,10 +1,16 @@
 import React, { useState, useRef, useEffect } from "react";
-import { View, Text, Dimensions, Share, ActivityIndicator, Alert } from "react-native";
+import {
+  View,
+  Text,
+  Dimensions,
+  Share,
+  ActivityIndicator,
+  Alert,
+} from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { useEvent } from "expo";
 import { useVideoPlayer } from "expo-video";
 import Slider from "@react-native-community/slider";
-import apiClient from "../api/apiClient";
 import { getUserPaymentDashboard } from "../api/payment";
 import { spendCoins } from "../api/coin";
 
@@ -19,6 +25,12 @@ import EpisodesModal from "@components/video/EpisodesModal";
 import UnlockEpisodeModal from "@components/video/UnlockEpisodeModal";
 import BuyCoinsModal from "@components/video/BuyCoinsModal";
 import { typography } from "theme/typography";
+import {
+  addEpisodeToMyList,
+  getMyListEpisodeStatus,
+  getVideoStream,
+} from "api/video";
+import { removeEpisodeFromMyList } from "api/mylist";
 
 const { width } = Dimensions.get("window");
 
@@ -43,7 +55,7 @@ type VideoScreenProps = {
   // stream cache plumbing
   cachedStream?: any;
   onCacheStream?: (episodeId: number, streamData: any) => void;
-  
+
   // refresh episodes data after unlock
   onRefreshEpisodes?: () => void;
 };
@@ -81,7 +93,9 @@ const VideoScreen: React.FC<VideoScreenProps> = ({
   const [isInList, setIsInList] = useState(false);
   const [listBusy, setListBusy] = useState(false);
 
-  const [streamData, setStreamData] = useState<any>(cachedStream ?? episodePlayback?.stream_data ?? null);
+  const [streamData, setStreamData] = useState<any>(
+    cachedStream ?? episodePlayback?.stream_data ?? null
+  );
   const [loadingStream, setLoadingStream] = useState(false);
 
   const controlTimeoutRef = useRef<any>(null);
@@ -90,17 +104,17 @@ const VideoScreen: React.FC<VideoScreenProps> = ({
   const thumbnailUrl = streamData?.thumbnail_url;
   const durationSeconds = streamData?.duration_seconds ?? 0;
   const episodeTitle = episodePlayback?.episode_title || "";
-  
+
   // Check if current episode is locked
-  const currentEp = episodes.find(ep => ep.id === episodeId);
+  const currentEp = episodes.find((ep) => ep.id === episodeId);
   const isLocked = currentEp?.locked === true;
-  
+
   // Use show thumbnail as background for locked videos
   const showThumbnail = currentEp?.show?.thumbnail;
   const displayThumbnail = isLocked ? showThumbnail : thumbnailUrl;
 
   // Debug logging
-  console.log('VideoScreen Debug:', {
+  console.log("VideoScreen Debug:", {
     episodeId,
     isLocked,
     showThumbnail,
@@ -119,7 +133,7 @@ const VideoScreen: React.FC<VideoScreenProps> = ({
     const fetchStatus = async () => {
       if (!episodeId) return;
       try {
-        const res = await apiClient.get(`/user_progress/mylist/episodes/status/${episodeId}/`);
+        const res = await getMyListEpisodeStatus(episodeId);
         if (!cancelled) setIsInList(!!res.data?.in_list);
       } catch {
         if (!cancelled) setIsInList(false);
@@ -134,7 +148,7 @@ const VideoScreen: React.FC<VideoScreenProps> = ({
   const addToList = async () => {
     setListBusy(true);
     try {
-      await apiClient.post(`/user_progress/mylist/episodes/add/`, { episode_id: episodeId });
+      await addEpisodeToMyList(episodeId);
       setIsInList(true);
     } catch (e) {
       Alert.alert("My List", "Failed to add episode.");
@@ -146,7 +160,7 @@ const VideoScreen: React.FC<VideoScreenProps> = ({
   const removeFromList = async () => {
     setListBusy(true);
     try {
-      await apiClient.post(`/user_progress/mylist/episodes/remove/`, { episode_id: episodeId });
+      await removeEpisodeFromMyList(episodeId);
       setIsInList(false);
     } catch {
       Alert.alert("My List", "Failed to remove episode.");
@@ -162,7 +176,7 @@ const VideoScreen: React.FC<VideoScreenProps> = ({
   };
   // -----------------------------------------------
 
-  // Stream data fetch/usage (with cache) 
+  // Stream data fetch/usage (with cache)
   useEffect(() => {
     if (!isActive) return; // Only fetch for the active episode
     if (!episodePlayback) return;
@@ -192,10 +206,11 @@ const VideoScreen: React.FC<VideoScreenProps> = ({
     const fetchStreamUrl = async () => {
       setLoadingStream(true);
       try {
-        const response = await apiClient.post(`/user_progress/video/stream/`, {
+        const response = await getVideoStream({
           episode_id: episodePlayback.episode_id ?? episodeId,
           quality: episodePlayback?.stream_data?.quality || "hls",
-          duration_seconds: episodePlayback?.stream_data?.duration_seconds || 1800,
+          duration_seconds:
+            episodePlayback?.stream_data?.duration_seconds || 1800,
           language_code: episodePlayback?.stream_data?.language_code || null,
           platform: "android",
         });
@@ -219,30 +234,37 @@ const VideoScreen: React.FC<VideoScreenProps> = ({
   // Check if episode is locked and show unlock modal
   useEffect(() => {
     if (!isActive) return;
-    
-    const currentEp = episodes.find(ep => ep.id === episodeId);
+
+    const currentEp = episodes.find((ep) => ep.id === episodeId);
     if (!currentEp) return;
 
     // Check if episode is locked based on either:
     // 1. Episode data has locked: true
     // 2. Playback data shows has_access: false
     const isLocked = currentEp.locked === true;
-    console.log('Unlock Modal Check:', {
+    console.log("Unlock Modal Check:", {
       episodeId,
       isActive,
       isLocked,
       currentEp: currentEp.name,
       locked: currentEp.locked,
-      hasAccess: episodePlayback?.has_access
+      hasAccess: episodePlayback?.has_access,
     });
-    
+
+    const fetchUserBalance = async () => {
+      try {
+        const res = await getUserPaymentDashboard();
+        setUserBalance(res.data.current_coins || 0);
+      } catch {
+        setUserBalance(0);
+      }
+    };
+
     if (isLocked) {
       setCurrentEpisode(currentEp);
       setUnlockModalVisible(true);
       // Fetch user balance for unlock modal
-      getUserPaymentDashboard()
-        .then((res: any) => setUserBalance(res.data.current_coins || 0))
-        .catch(() => setUserBalance(0));
+      fetchUserBalance();
     } else {
       setUnlockModalVisible(false);
     }
@@ -282,12 +304,12 @@ const VideoScreen: React.FC<VideoScreenProps> = ({
   // Unlock episode handlers
   const handleUnlock = async () => {
     if (!currentEpisode) return;
-    
+
     try {
       await spendCoins(currentEpisode.id, currentEpisode.coin_cost || 0);
       setUserBalance((prev) => prev - (currentEpisode.coin_cost || 0));
       setUnlockModalVisible(false);
-      
+
       // Refresh episodes data
       onRefreshEpisodes?.();
     } catch (error) {
@@ -356,7 +378,13 @@ const VideoScreen: React.FC<VideoScreenProps> = ({
       {/* Gradient Overlay */}
       <LinearGradient
         colors={["transparent", "rgba(0,0,0,0.7)"]}
-        style={{ position: "absolute", bottom: 0, width: "100%", height: 200, zIndex: 5 }}
+        style={{
+          position: "absolute",
+          bottom: 0,
+          width: "100%",
+          height: 200,
+          zIndex: 5,
+        }}
       />
 
       {/* Overlay Controls (My List wired) */}
@@ -464,8 +492,18 @@ const VideoScreen: React.FC<VideoScreenProps> = ({
           zIndex: 15,
         }}
       >
-        <View style={{ flexDirection: "row", alignItems: "center", paddingLeft: 10 }}>
-          <PlaylistIcon width={13} height={13} style={{ marginRight: 3, marginTop: 2 }} />
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            paddingLeft: 10,
+          }}
+        >
+          <PlaylistIcon
+            width={13}
+            height={13}
+            style={{ marginRight: 3, marginTop: 2 }}
+          />
           <Text style={typography.smallText}>
             EP.{currentEpisodeNumber} / EP.{episodesLength}
           </Text>

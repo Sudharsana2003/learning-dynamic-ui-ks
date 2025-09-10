@@ -6,7 +6,7 @@ import {
   ListRenderItemInfo,
   Alert,
 } from "react-native";
-import apiClient from "../api/apiClient";
+import { getGenres, getHomeData, reserveShowApi } from "../api/home";
 import { HomeData, Show } from "../types/types";
 import Topbar from "../components/home/Topbar";
 import GenreTabs from "../components/home/GenreTabs";
@@ -41,7 +41,7 @@ const HomeScreen = () => {
     let mounted = true;
     (async () => {
       try {
-        const genreRes = await apiClient.get("/contents/genres/");
+        const genreRes = await getGenres();
         if (mounted && Array.isArray(genreRes.data)) {
           setGenres(["New", ...genreRes.data.map((g: any) => g.name)]);
         }
@@ -58,9 +58,9 @@ const HomeScreen = () => {
     let mounted = true;
     (async () => {
       try {
-        const params =
-          activeGenre && activeGenre !== "New" ? { genre: activeGenre } : {};
-        const res = await apiClient.get("/user_progress/home/", { params });
+        const genreParam =
+          activeGenre && activeGenre !== "New" ? activeGenre : undefined;
+        const res = await getHomeData(genreParam);
         if (mounted) setHome(res.data);
       } catch (e) {
         console.error("Failed to load home:", e);
@@ -145,9 +145,7 @@ const HomeScreen = () => {
   const reserveShow = useCallback(async () => {
     if (!selectedShow) return;
     try {
-      await apiClient.post("/user_progress/reserve/", {
-        show_id: selectedShow.id,
-      });
+      await reserveShowApi(selectedShow.id);
       setDrawerVisible(false);
       Alert.alert("Reserved", "Show reserved successfully!");
     } catch (e) {

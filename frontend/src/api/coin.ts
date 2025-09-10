@@ -1,8 +1,7 @@
-import apiClient from "./apiClient";
+import apiClient from "api/apiClient";
 
 // Get user's current coin balance
-export const getCoinBalance = () =>
-  apiClient.get("/coins/account/balance/");
+export const getCoinBalance = () => apiClient.get("/coins/account/balance/");
 
 // Get user's coin transaction history
 export const getCoinTransactions = () =>
@@ -10,7 +9,10 @@ export const getCoinTransactions = () =>
 
 // User: Spend coins to unlock an episode
 export const spendCoins = (episode_id: number, coin_cost: number) =>
-  apiClient.post("/coins/account/user_spend_coins/", { episode_id, amount: coin_cost });
+  apiClient.post("/coins/account/user_spend_coins/", {
+    episode_id,
+    amount: coin_cost,
+  });
 
 // User: Add coins to own account
 export const addCoins = (amount: number, description?: string) =>
@@ -23,4 +25,9 @@ export const adminUpdateBalance = (
   description: string,
   transaction_type: string
 ) =>
-  apiClient.post("/coins/account/admin_update/", { user_id, amount, description, transaction_type });
+  apiClient.post("/coins/account/admin_update/", {
+    user_id,
+    amount,
+    description,
+    transaction_type,
+  });

@@ -16,7 +16,12 @@ import MenuIcon from "@assets/MyList/MultiselectIcon.svg";
 import CircleTickIcon from "@assets/MyList/CircleTickIcon.svg";
 import UnTickIcon from "@assets/MyList/CircleUncheckIcon.svg";
 import { LinearGradient } from "expo-linear-gradient";
-import apiClient from "../api/apiClient";
+import {
+  deleteReservedShows,
+  getMyListEpisodes,
+  getReservedShows,
+  removeEpisodeFromMyList,
+} from "api/mylist";
 
 type TabKey = "following" | "history" | "reserved";
 
@@ -70,7 +75,7 @@ export default function MyListScreen() {
   const fetchFollowing = useCallback(async () => {
     setLoadingFollowing(true);
     try {
-      const res = await apiClient.get(`/user_progress/mylist/episodes/`);
+      const res = await getMyListEpisodes();
       setFollowing(res.data || []);
     } catch {
       Alert.alert("My List", "Failed to load your saved episodes.");
@@ -82,7 +87,7 @@ export default function MyListScreen() {
   const fetchReserved = useCallback(async () => {
     setLoadingReserved(true);
     try {
-      const res = await apiClient.get(`/user_progress/reserve/`);
+      const res = await getReservedShows();
       setReserved(res.data || []);
     } catch {
       Alert.alert("Reserved", "Failed to load your reservations.");
@@ -118,9 +123,7 @@ export default function MyListScreen() {
           keys.map((k) => {
             const [, episodeIdStr] = k.split(":"); // episode:<id>
             const episode_id = Number(episodeIdStr);
-            return apiClient.post(`/user_progress/mylist/episodes/remove/`, {
-              episode_id,
-            });
+            return removeEpisodeFromMyList(episode_id);
           })
         );
         await fetchFollowing();
@@ -132,9 +135,7 @@ export default function MyListScreen() {
           .map((k) => Number(k.split(":")[1]));
 
         // ONE request: DELETE /user_progress/reserve/?show_id=1&show_id=2...
-        const res = await apiClient.delete(`/user_progress/reserve/`, {
-          params: { show_id: showIds },
-        });
+        const res = await deleteReservedShows(showIds);
         console.log(res);
 
         await fetchReserved();

@@ -1,4 +1,4 @@
-import apiClient from "./apiClient";
+import apiClient from "api/apiClient";
 
 export const checkUserExists = (phone_number: string) =>
   apiClient.post("/user/check_user_exists/", { phone_number });

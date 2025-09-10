@@ -1,16 +1,16 @@
 import React, { useEffect, useState, useRef } from "react";
 import { View, FlatList, Dimensions, ViewToken } from "react-native";
 import VideoScreen from "./VideoScreen";
-import apiClient from "../api/apiClient";
 import { useRoute } from "@react-navigation/native";
+import { getEpisodesForShow, getVideoPlayback } from "api/video";
 
 const { height } = Dimensions.get("window");
 
 // Define episode type (minimal fields used by this screen)
 type Episode = {
   id: number;
-  name?: string;           // for backward compatibility
-  title?: string;          // preferred in new backend
+  name?: string; // for backward compatibility
+  title?: string; // preferred in new backend
 };
 
 type PlaybackData = {
@@ -41,7 +41,7 @@ const VideoFeedScreen: React.FC = () => {
   const fetchEpisodes = async () => {
     if (!showId) return;
     try {
-      const res = await apiClient.get(`/user_progress/show/${showId}/episodes/`);
+      const res = await getEpisodesForShow(showId);
       setEpisodes(res.data || []);
     } catch (error) {
       setEpisodes([]);
@@ -51,13 +51,13 @@ const VideoFeedScreen: React.FC = () => {
   // Function to refresh episodes data (used after unlock)
   const refreshEpisodes = async () => {
     await fetchEpisodes();
-    
+
     // Also refresh playback data for the current episode to update unlock status
     if (episodes.length > 0) {
       const currentEpisodeId = episodes[activeIndex]?.id;
       if (currentEpisodeId) {
         try {
-          const res = await apiClient.get(`/user_progress/video/playback/${currentEpisodeId}/`);
+          const res = await getVideoPlayback(currentEpisodeId);
           setPlaybackData((prev) => ({
             ...prev,
             [currentEpisodeId]: res.data,
@@ -78,23 +78,30 @@ const VideoFeedScreen: React.FC = () => {
     if (episodes.length === 0) return;
     const episodeId = episodes[activeIndex]?.id;
     if (!episodeId) return;
-
-    apiClient
-      .get(`/user_progress/video/playback/${episodeId}/`)
-      .then((res) =>
+    const fetchPlaybackData = async () => {
+      try {
+        const res = await getVideoPlayback(episodeId);
         setPlaybackData((prev) => ({
           ...prev,
           [episodeId]: res.data,
-        }))
-      )
-      .catch(() => {
-        /* optional per-episode error handling */
-      });
+        }));
+      } catch (error) {
+        // optional per-episode error handling
+        console.error("Failed to fetch playback data:", error);
+      }
+    };
+    fetchPlaybackData();
   }, [episodes, activeIndex]);
 
   const onViewableItemsChanged = useRef(
-    (info: { viewableItems: ViewToken<Episode>[]; changed: ViewToken<Episode>[] }) => {
-      if (info.viewableItems.length > 0 && info.viewableItems[0].index !== undefined) {
+    (info: {
+      viewableItems: ViewToken<Episode>[];
+      changed: ViewToken<Episode>[];
+    }) => {
+      if (
+        info.viewableItems.length > 0 &&
+        info.viewableItems[0].index !== undefined
+      ) {
         setActiveIndex(info.viewableItems[0].index!);
       }
     }
@@ -139,7 +146,11 @@ const VideoFeedScreen: React.FC = () => {
       )}
       onViewableItemsChanged={onViewableItemsChanged.current}
       viewabilityConfig={{ itemVisiblePercentThreshold: 80 }}
-      getItemLayout={(_, i) => ({ length: height, offset: height * i, index: i })}
+      getItemLayout={(_, i) => ({
+        length: height,
+        offset: height * i,
+        index: i,
+      })}
       initialNumToRender={2}
       windowSize={3}
       removeClippedSubviews
