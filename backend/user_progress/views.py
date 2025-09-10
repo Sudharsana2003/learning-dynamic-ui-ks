@@ -232,17 +232,29 @@ class EpisodeVideoStreamView(APIView):
                     client = CloudflareStreamClient()
                     video_details = client.get_video_details(
                         episode.cloudflare_video_id)
-                    video_duration = video_details.get('duration', 0)
-
-                    # Store duration in database for future requests
-                    if video_duration:
-                        episode.video_duration = video_duration
-                        episode.save(update_fields=['video_duration'])
-                        logger.info(
-                            f"Updated episode {episode_id} duration: {video_duration}s")
+                    
+                    # Add null check for video_details
+                    if video_details and isinstance(video_details, dict):
+                        video_duration = video_details.get('duration', 0)
+                        
+                        # Validate duration is a reasonable number
+                        if isinstance(video_duration, (int, float)) and video_duration > 0:
+                            episode.video_duration = video_duration
+                            episode.save(update_fields=['video_duration'])
+                            logger.info(
+                                f"Updated episode {episode_id} duration: {video_duration}s")
+                        else:
+                            logger.warning(
+                                f"Invalid video duration received for episode {episode_id}: {video_duration}")
+                            video_duration = 0
+                    else:
+                        logger.warning(
+                            f"No valid video details returned for episode {episode_id}: {video_details}")
+                        video_duration = 0
+                        
                 except Exception as e:
-                    logger.warning(
-                        f"Could not fetch video duration for episode {episode_id}: {e}")
+                    logger.error(
+                        f"Failed to fetch video duration for episode {episode_id}: {str(e)}")
                     video_duration = 0
 
             # SECURITY: Determine safe token expiration time based on video length
@@ -283,7 +295,17 @@ class EpisodeVideoStreamView(APIView):
 
             # Perform entitlement check
             unlock_service = EpisodeUnlockService()
-            access_check = unlock_service.check_episode_access(request.user, episode_id)
+            try:
+                access_check = unlock_service.check_episode_access(request.user, episode_id)
+            except Exception as e:
+                logger.error(
+                    f"Failed to check episode access: user={request.user.id}, "
+                    f"episode={episode_id}, error={str(e)}"
+                )
+                return Response(
+                    {"error": "Access verification failed", "detail": "Please try again later"},
+                    status=status.HTTP_503_SERVICE_UNAVAILABLE,
+                )
 
             if not access_check.get("has_access", False):
                 # Log access denial
@@ -306,17 +328,25 @@ class EpisodeVideoStreamView(APIView):
                 )
 
             # Generate authenticated streaming URL with validated duration
-            stream_url = create_authenticated_stream_url(
-                episode=episode,
-                user=request.user,
-                request=request,
-                expires_in=safe_duration,  # Use validated duration
-                language_code=language_code,
-            )
+            try:
+                stream_url = create_authenticated_stream_url(
+                    episode=episode,
+                    expires_in=safe_duration,
+                    language_code=language_code
+                )
+            except Exception as e:
+                logger.error(
+                    f"Failed to create stream URL: user={request.user.id}, "
+                    f"episode={episode_id}, language={language_code}, error={str(e)}"
+                )
+                return Response(
+                    {"error": "Failed to generate streaming URL", "detail": str(e)},
+                    status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                )
 
             if not stream_url:
                 logger.error(
-                    f"Failed to generate stream URL: user={request.user.id}, "
+                    f"Stream URL is empty: user={request.user.id}, "
                     f"episode={episode_id}, language={language_code}"
                 )
                 return Response(
@@ -325,14 +355,24 @@ class EpisodeVideoStreamView(APIView):
                 )
 
             # Get thumbnail URLs (public, safe to return)
-            from contents.cloudflare_utils import get_stream_urls
-
-            video_metadata = get_stream_urls(episode) or {}
+            try:
+                from contents.cloudflare_utils import get_stream_urls
+                video_metadata = get_stream_urls(episode) or {}
+            except Exception as e:
+                logger.warning(
+                    f"Failed to get video metadata for episode {episode_id}: {str(e)}"
+                )
+                video_metadata = {}
 
             # Prepare response data
-            from django.utils import timezone
-
-            expires_at = timezone.now() + timezone.timedelta(seconds=safe_duration)
+            try:
+                from django.utils import timezone
+                expires_at = timezone.now() + timezone.timedelta(seconds=safe_duration)
+            except Exception as e:
+                logger.error(
+                    f"Failed to calculate expiration time: {str(e)}"
+                )
+                expires_at = None
 
             stream_data = {
                 "stream_url": stream_url,
@@ -356,29 +396,64 @@ class EpisodeVideoStreamView(APIView):
                 f"token_duration={safe_duration}, video_duration={video_duration}"
             )
             # Increment view count atomically only after successful stream URL generation
-            with transaction.atomic():
-                Episode.objects.filter(id=episode_id).update(
-                    total_views=F('total_views') + 1
+            try:
+                with transaction.atomic():
+                    Episode.objects.filter(id=episode_id).update(
+                        total_views=F('total_views') + 1
+                    )
+                    logger.info(
+                        f"View count incremented: user={request.user.id}, "
+                        f"episode={episode_id}, total_views={episode.total_views + 1}"
+                    )
+            except Exception as e:
+                logger.warning(
+                    f"Failed to increment view count: user={request.user.id}, "
+                    f"episode={episode_id}, error={str(e)}"
                 )
-                logger.info(
-                    f"View count incremented: user={request.user.id}, "
-                    f"episode={episode_id}, total_views={episode.total_views + 1}"
-                )
+                # Don't fail the entire request if view count update fails
 
-            return Response(
-                {
-                    "episode_id": episode_id,
-                    "stream_data": stream_data,
-                    "access_granted_at": timezone.now(),
-                    "message": "Streaming URL generated successfully",
-                    "security_notes": {
-                        "duration_validated": True,
-                        "duration_source": "database" if episode.video_duration else "cloudflare_api",
-                        "token_expires_in": safe_duration,
+            try:
+                return Response(
+                    {
+                        "episode_id": episode_id,
+                        "stream_data": stream_data,
+                        "access_granted_at": timezone.now(),
+                        "message": "Streaming URL generated successfully",
+                        "security_notes": {
+                            "duration_validated": True,
+                            "duration_source": "database" if episode.video_duration else "cloudflare_api",
+                            "token_expires_in": safe_duration,
+                        }
                     }
-                }
-            )
+                )
+            except Exception as e:
+                logger.error(
+                    f"Failed to build response: user={request.user.id}, "
+                    f"episode={episode_id}, error={str(e)}"
+                )
+                return Response(
+                    {"error": "Failed to prepare response data"},
+                    status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                )
 
+        except Episode.DoesNotExist:
+            logger.error(
+                f"Episode not found: user={request.user.id}, "
+                f"episode_id={episode_id}"
+            )
+            return Response(
+                {"error": "Episode not found", "episode_id": episode_id},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        except ValidationError as e:
+            logger.error(
+                f"Validation error: user={request.user.id}, "
+                f"episode={episode_id}, error={str(e)}"
+            )
+            return Response(
+                {"error": "Invalid request data", "detail": str(e)},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
         except Exception as e:
             logger.error(
                 f"Video streaming error: user={request.user.id}, "

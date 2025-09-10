@@ -94,20 +94,62 @@ class CloudflareStreamClient:
             Dict containing video metadata including processing status, duration,
             creation timestamps, and security settings
         """
-        result = self.client.stream.get(
-            account_id=self.account_id,
-            identifier=video_id
-        )
+        import logging
+        logger = logging.getLogger(__name__)
+        
+        try:
+            result = self.client.stream.get(
+                account_id=self.account_id,
+                identifier=video_id
+            )
+            
+            # Log successful API response for debugging
+            logger.debug(f"Cloudflare API response for {video_id}: type={type(result)}")
+            
+            if result is None:
+                logger.warning(f"Cloudflare API returned None for video {video_id}")
+                return self._get_default_video_details(video_id)
 
-        # Convert SDK response to our expected format
+            # Convert SDK response to our expected format with safe attribute access
+            video_details = {
+                "uid": getattr(result, 'uid', video_id),
+                "status": self._safe_get_status(result),
+                "duration": getattr(result, 'duration', 0),
+                "created": getattr(result, 'created', None),
+                "modified": getattr(result, 'modified', None),
+                "meta": getattr(result, 'meta', {}),
+                "requireSignedURLs": getattr(result, 'require_signed_urls', False),
+            }
+            
+            logger.debug(f"Parsed video details for {video_id}: {video_details}")
+            return video_details
+            
+        except Exception as e:
+            logger.error(f"Failed to get video details for {video_id}: {e}")
+            return self._get_default_video_details(video_id)
+    
+    def _safe_get_status(self, result):
+        """Safely extract status from Cloudflare API result"""
+        try:
+            if hasattr(result, 'status') and result.status:
+                if hasattr(result.status, 'state'):
+                    return result.status.state
+                elif isinstance(result.status, dict):
+                    return result.status.get('state', 'unknown')
+            return 'unknown'
+        except Exception:
+            return 'unknown'
+    
+    def _get_default_video_details(self, video_id: str) -> Dict:
+        """Return safe default video details when API fails"""
         return {
-            "uid": result.uid,
-            "status": result.status.state if result.status else 'unknown',
-            "duration": result.duration,
-            "created": result.created,
-            "modified": result.modified,
-            "meta": getattr(result, 'meta', {}),
-            "requireSignedURLs": getattr(result, 'require_signed_urls', False),
+            "uid": video_id,
+            "status": "unknown",
+            "duration": 0,
+            "created": None,
+            "modified": None,
+            "meta": {},
+            "requireSignedURLs": False,
         }
 
     def get_video_metadata(self, video_id: str) -> Dict:
@@ -129,19 +171,26 @@ class CloudflareStreamClient:
                 identifier=video_id
             )
 
+            # Safe attribute access with fallbacks
+            status_info = getattr(result, 'status', {})
+            input_info = getattr(result, 'input', {})
+            
             return {
                 "uid": video_id,
-                "status": getattr(result, 'status', {}).get('state', 'unknown'),
+                "status": status_info.get('state', 'unknown') if status_info else 'unknown',
                 "duration": getattr(result, 'duration', 0),
-                "height": getattr(result, 'input', {}).get('height', 0),
-                "width": getattr(result, 'input', {}).get('width', 0),
+                "height": input_info.get('height', 0) if input_info else 0,
+                "width": input_info.get('width', 0) if input_info else 0,
                 "size": getattr(result, 'size', 0),
                 "thumbnail": f"https://videodelivery.net/{video_id}/thumbnails/thumbnail.jpg",
                 "preview": f"https://videodelivery.net/{video_id}/preview",
-                "ready": getattr(result, 'status', {}).get('state') == 'ready',
+                "ready": status_info.get('state') == 'ready' if status_info else False,
                 "requireSignedURLs": getattr(result, 'require_signed_urls', False),
             }
-        except Exception:
+        except Exception as e:
+            import logging
+            logger = logging.getLogger(__name__)
+            logger.error(f"Failed to get video metadata for {video_id}: {e}")
             return {}
 
     def delete_video(self, video_id: str) -> bool:
@@ -172,8 +221,6 @@ class CloudflareStreamClient:
             video_id: The Cloudflare video identifier
             expires_in: int (seconds, default 1800) - Token validity duration
             downloadable: bool - Whether the token allows video downloads
-            access_rules: list - Custom access control rules
-            user_context: dict - User context for building access rules
 
         Returns:
             str: The signed token for video access
@@ -187,47 +234,31 @@ class CloudflareStreamClient:
             "downloadable": kwargs.get("downloadable", False),
         }
 
-        # Add access rules if provided
-        if "access_rules" in kwargs:
-            params["accessRules"] = kwargs["access_rules"]
-        elif "user_context" in kwargs:
-            # Build access rules from user context
-            access_rules = []
 
-            # Geographic restrictions
-            allowed_countries = getattr(settings, "ALLOWED_COUNTRIES", [
-                                        "IN", "US", "CA", "GB", "AU"])
-            if allowed_countries:
-                access_rules.append({
-                    "type": "geo",
-                    "action": "allow",
-                    "country": allowed_countries
-                })
-
-            # Add user-specific rules if needed
-            user_context = kwargs["user_context"]
-            if user_context.get("ip"):
-                access_rules.append({
-                    "type": "ip.src",
-                    "action": "allow",
-                    "ip": user_context["ip"]
-                })
-
-            if access_rules:
-                params["accessRules"] = access_rules
-
-        result = self.client.stream.token.create(
-            account_id=self.account_id,
-            identifier=video_id,
-            **params
-        )
-
-        return result.token
+        try:
+            result = self.client.stream.token.create(
+                account_id=self.account_id,
+                identifier=video_id,
+                **params
+            )
+            
+            if result and hasattr(result, 'token'):
+                return result.token
+            else:
+                import logging
+                logger = logging.getLogger(__name__)
+                logger.error(f"Invalid token response for video {video_id}: {result}")
+                raise Exception("Invalid token response from Cloudflare")
+                
+        except Exception as e:
+            import logging
+            logger = logging.getLogger(__name__)
+            logger.error(f"Failed to create signed token for video {video_id}: {e}")
+            raise
 
     def create_signed_url(
         self,
         video_id: str,
-        user_context: Dict = None,
         expires_in: int = 1800,
         language_code: str = None,
     ) -> str:
@@ -249,7 +280,21 @@ class CloudflareStreamClient:
         """
         # Check if video requires signed URLs
         video_details = self.get_video_details(video_id)
-        requires_signed = video_details.get("requireSignedURLs", False)
+        
+        # Handle case where video details are unavailable with multiple safety checks
+        if not video_details or video_details is None or not isinstance(video_details, dict):
+            import logging
+            logger = logging.getLogger(__name__)
+            logger.warning(f"Could not get valid video details for {video_id}, assuming signed URLs required. Details: {video_details}")
+            requires_signed = True
+        else:
+            try:
+                requires_signed = video_details.get("requireSignedURLs", False)
+            except AttributeError as e:
+                import logging
+                logger = logging.getLogger(__name__)
+                logger.error(f"AttributeError when accessing video_details.get() for {video_id}: {e}, Details: {video_details}")
+                requires_signed = True
 
         if not requires_signed:
             # Return direct URL for videos that don't require signing
@@ -259,11 +304,16 @@ class CloudflareStreamClient:
             return stream_url
 
         # Create signed token
-        token = self.create_signed_token(
-            video_id,
-            expires_in=expires_in,
-            user_context=user_context
-        )
+        try:
+            token_kwargs = {
+                "expires_in": expires_in,
+            }
+            token = self.create_signed_token(video_id, **token_kwargs)
+        except Exception as e:
+            import logging
+            logger = logging.getLogger(__name__)
+            logger.error(f"Failed to create signed token for video {video_id}: {e}")
+            raise Exception(f"Failed to create signed token: {e}")
 
         # Build signed URL
         stream_url = f"https://videodelivery.net/{video_id}/{token}/manifest/video.m3u8"
@@ -301,7 +351,7 @@ def get_stream_urls(episode) -> Optional[Dict[str, str]]:
     }
 
 
-def create_authenticated_stream_url(episode, user=None, request=None, expires_in=1800, language_code=None, user_context: Dict = None) -> Optional[str]:
+def create_authenticated_stream_url(episode, language_code, expires_in=1800) -> Optional[str]:
     """
     Creates a time-limited signed streaming URL for an episode.
 
@@ -322,16 +372,19 @@ def create_authenticated_stream_url(episode, user=None, request=None, expires_in
     if not episode.is_streamable:
         return None
 
-    # Use expires_in parameter or fall back to user_context
-    expiry = expires_in
-    if user_context and "expires_in" in user_context:
-        expiry = user_context.get("expires_in", 1800)
 
     client = CloudflareStreamClient()
-    return client.create_signed_url(
-        video_id=episode.cloudflare_video_id,
-        expires_in=expiry,
-    )
+    try:
+        return client.create_signed_url(
+            video_id=episode.cloudflare_video_id,
+            expires_in=expires_in,
+            language_code=language_code
+        )
+    except Exception as e:
+        import logging
+        logger = logging.getLogger(__name__)
+        logger.error(f"Failed to create signed URL for episode {episode.id}: {e}")
+        return None
 
 
 def update_episode_from_cloudflare(episode) -> bool:
