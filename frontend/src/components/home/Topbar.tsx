@@ -7,9 +7,10 @@ import { typography } from "theme/typography";
 
 type Props = {
   onPressSearch: () => void;
+  onPressCoinPurchase: () => void;
 };
 
-const Topbar = React.memo(({ onPressSearch }: Props) => {
+const Topbar = React.memo(({ onPressSearch, onPressCoinPurchase }: Props) => {
   return (
     <View style={styles.header}>
       <Logo width={26} height={36} />
@@ -22,7 +23,7 @@ const Topbar = React.memo(({ onPressSearch }: Props) => {
           <SearchIcon width={16} height={16} fill="#fff" />
           <Text style={typography.smallText}>Search </Text>
         </TouchableOpacity>
-        <TouchableOpacity style={styles.coinBtn}>
+        <TouchableOpacity style={styles.coinBtn} onPress={onPressCoinPurchase}>
           <CoinsPurchaseIcon width={32} height={32} />
         </TouchableOpacity>
       </View>

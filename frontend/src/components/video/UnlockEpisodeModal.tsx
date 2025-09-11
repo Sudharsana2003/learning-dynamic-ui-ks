@@ -156,7 +156,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  closeIcon: { color: "#fff", fontSize: 16, opacity: 0.9 },
 
   epRow: {
     flexDirection: "row",

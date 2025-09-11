@@ -13,6 +13,7 @@ import GenreTabs from "../components/home/GenreTabs";
 import Row from "../components/home/Row";
 import ReserveDrawer from "../components/home/ReserveDrawer";
 import ComingSoonCarousel from "../components/home/comingSoonCarousel";
+import CoinPurchaseModal from "../components/home/CoinPurchaseModal";
 import { useNavigation } from "@react-navigation/native";
 
 type Section = {
@@ -141,6 +142,21 @@ const HomeScreen = () => {
     setDrawerVisible(true);
   }, []);
 
+  // State for modal visibility
+  const [modalVisible, setModalVisible] = useState(false);
+
+  // Function to open the modal
+  const openModal = useCallback(() => {
+    setModalVisible(true);
+  }, []);
+
+  // Function to close the modal
+  const closeModal = useCallback(() => {
+    setModalVisible(false);
+  }, []);
+
+  const handleCoinPurchase = openModal;
+
   // Reserve API call from drawer
   const reserveShow = useCallback(async () => {
     if (!selectedShow) return;
@@ -178,7 +194,10 @@ const HomeScreen = () => {
 
   return (
     <View style={styles.container}>
-      <Topbar onPressSearch={goToSearch} />
+      <Topbar
+        onPressSearch={goToSearch}
+        onPressCoinPurchase={handleCoinPurchase}
+      />
       <GenreTabs
         genres={genres}
         active={activeGenre}
@@ -223,6 +242,8 @@ const HomeScreen = () => {
               }
         }
       />
+
+      <CoinPurchaseModal visible={modalVisible} onClose={closeModal} />
     </View>
   );
 };
