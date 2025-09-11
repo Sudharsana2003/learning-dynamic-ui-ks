@@ -72,6 +72,7 @@ class PaymentService:
         verification_result = self.revenuecat.verify_purchase(
             app_user_id=str(order.user.id),
             receipt_data=receipt_data,
+            product_id=order.package.platform_store_id,
             platform=order.platform,
         )
 
@@ -182,19 +183,25 @@ class PaymentService:
             return {"success": False, "error": str(e)}
 
     def _extract_transaction_id(self, verification_result):
-        """Extract transaction ID from RevenueCat verification result"""
-        # This depends on the RevenueCat response structure
+        """Extract latest store transaction ID from RevenueCat verification result"""
         subscriber = verification_result.get("subscriber", {})
-        transactions = subscriber.get("non_subscriptions", {})
+        non_subscriptions = subscriber.get("non_subscriptions", {})
 
-        if transactions:
-            # Get the most recent transaction
-            latest_transaction = max(
-                transactions.items(), key=lambda x: x[1].get("purchase_date", "")
-            )
-            return latest_transaction[0]
+        # Flatten all transactions from all products
+        all_transactions = []
+        for product_id, tx_list in non_subscriptions.items():
+            all_transactions.extend(tx_list)
 
-        return None
+        if not all_transactions:
+            return None
+
+        # Get the most recent transaction by purchase_date
+        latest_transaction = max(
+            all_transactions, key=lambda tx: tx.get("purchase_date", "")
+        )
+
+        return latest_transaction.get("store_transaction_id")
+
 
     def get_purchase_history(self, user, limit=10):
         """

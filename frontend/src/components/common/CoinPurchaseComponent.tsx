@@ -7,6 +7,7 @@ import {
   Animated,
   ScrollView,
 } from "react-native";
+import Purchases from "react-native-purchases";
 import { LinearGradient } from "expo-linear-gradient";
 import CoinIcon from "../../assets/homeScreen/SingleCoin.svg";
 import SecurePaymentBg from "../../assets/profilePage/SecurePaymentBg.svg";
@@ -25,9 +26,14 @@ interface CoinPackage {
   price: number;
   currency: string;
   description?: string;
+  platform_store_id: string; // RevenueCat product identifier
 }
 
-const CoinPurchaseComponent = () => {
+interface CoinPurchaseComponentProps {
+  fetchCallback: () => void;
+}
+
+const CoinPurchaseComponent: React.FC<CoinPurchaseComponentProps> = ({ fetchCallback }) => {
   const [coinPackages, setCoinPackages] = useState<CoinPackage[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -57,25 +63,50 @@ const CoinPurchaseComponent = () => {
     try {
       setLoading(true);
       setError(null);
-
-      // Create purchase order
+      
+      // Create purchase order in backend
       const orderResponse = await createPurchaseOrder(pkg.id, "android");
       const orderId = orderResponse.data.order_id;
+      // RevenueCat purchase flow
+      const productIdentifier = pkg.platform_store_id;
+      const offerings = await Purchases.getOfferings();
+      console.log(offerings);
 
-      // TODO: Replace with real IAP SDK integration
-      // For now, simulate a successful receipt
-      const receiptData = "test_receipt_data";
+      let targetPackage = null;
+      if (offerings.current && offerings.current.availablePackages) {
+        targetPackage = offerings.current.availablePackages.find(
+          (p) => p.product.identifier === productIdentifier
+        );
+      }
+      if (!targetPackage) {
+        setError("Selected coin package is not available for purchase.");
+        setLoading(false);
+        return;
+      }
 
-      // Verify purchase
+      const purchaseResult = await Purchases.purchasePackage(targetPackage);
+
+      // Use transactionIdentifier (iOS) or purchaseToken (Android) for backend verification
+      const receiptData =
+        purchaseResult.transaction?.transactionIdentifier ||
+        purchaseResult.customerInfo.originalAppUserId;
+
+      if (!receiptData) {
+        setError("Could not get RevenueCat receipt");
+        setLoading(false);
+        return;
+      }
+
+      // Verify purchase with backend
       const verifyResponse = await verifyPurchaseOrder(orderId, receiptData);
 
       if (verifyResponse.data.success) {
         // Store purchased package for success message
         setPurchasedPackage(pkg);
-
+        
         // Show success toast
         setShowSuccessToast(true);
-
+        
         // Animate toast in
         Animated.timing(toastOpacity, {
           toValue: 1,
@@ -94,6 +125,7 @@ const CoinPurchaseComponent = () => {
             setPurchasedPackage(null);
           });
         }, 3000);
+        fetchCallback();
       } else {
         setError("Purchase verification failed");
       }

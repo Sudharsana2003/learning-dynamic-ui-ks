@@ -212,6 +212,7 @@ const ProfileScreen = () => {
       <CoinPurchaseModal
         isVisible={isCoinPurchaseModalVisible}
         onClose={handleCloseCoinPurchaseModal}
+        fetchCallback={fetchUserProfile}
       />
     </SafeAreaView>
   );

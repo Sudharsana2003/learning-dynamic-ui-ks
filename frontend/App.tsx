@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, createContext, useRef } from "react";
-import { View, ActivityIndicator, Text, StatusBar } from "react-native";
+import { View, ActivityIndicator, Text, StatusBar, Platform } from "react-native";
 import {
   NavigationContainer,
   useNavigationContainerRef,
@@ -21,6 +21,7 @@ import {
   initializeClarity,
   isClarityEnabled,
 } from "./src/utils/clarityUtils";
+import Purchases from 'react-native-purchases';
 
 // Screens
 import PhoneNumberVerifyScreen from "./src/screens/PhoneNumberVerifyScreen";
@@ -156,6 +157,15 @@ export default function App() {
     ...(Text as any).defaultProps,
     style: { fontFamily: "Roboto_400Regular" },
   };
+
+  useEffect(() => {
+    Purchases.setLogLevel(Purchases.LOG_LEVEL.DEBUG)
+    if (Platform.OS === 'ios') {
+    	Purchases.configure({ apiKey: process.env.EXPO_PUBLIC_REVENUECAT_IOS_API_KEY });
+    } else if (Platform.OS === 'android') {
+    	Purchases.configure({ apiKey: process.env.EXPO_PUBLIC_REVENUECAT_API_KEY_ANDROID });
+    }
+  }, []);
 
   return (
     <SafeAreaProvider>

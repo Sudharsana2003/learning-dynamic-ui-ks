@@ -81,7 +81,7 @@ const CoinPurchaseModal: React.FC<CoinPurchaseModalProps> = ({
           </Text>
         </View>
 
-        <CoinPurchaseComponent />
+        <CoinPurchaseComponent fetchCallback={fetchUserBalance}/>
       </ScrollView>
     </Modal>
   );

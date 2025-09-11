@@ -14,6 +14,7 @@ import CoinPurchaseComponent from "components/common/CoinPurchaseComponent";
 interface CoinPurchaseModalProps {
   isVisible: boolean;
   onClose: () => void;
+  fetchCallback: () => void;
 }
 
 const { height: screenHeight } = Dimensions.get("window");
@@ -21,6 +22,7 @@ const { height: screenHeight } = Dimensions.get("window");
 const CoinPurchaseModal: React.FC<CoinPurchaseModalProps> = ({
   isVisible,
   onClose,
+  fetchCallback
 }) => {
   return (
     <>
@@ -48,7 +50,7 @@ const CoinPurchaseModal: React.FC<CoinPurchaseModalProps> = ({
           </Text>
 
           {/* Coin Purchase Component */}
-          <CoinPurchaseComponent />
+          <CoinPurchaseComponent fetchCallback={fetchCallback}/>
         </View>
       </Modal>
     </>
