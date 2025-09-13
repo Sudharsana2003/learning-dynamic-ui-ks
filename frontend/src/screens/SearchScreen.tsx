@@ -126,7 +126,7 @@ const SearchScreen = () => {
   const Header = (
     <View style={styles.header}>
       <TouchableOpacity
-        onPress={() => navigation.navigate("Home")}
+        onPress={() => navigation.navigate("Root")}
         style={{ paddingHorizontal: 5 }}
       >
         <BackButton width={13} height={24} />

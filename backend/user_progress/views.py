@@ -20,7 +20,7 @@ from contents.cloudflare_utils import CloudflareStreamClient, create_authenticat
 from contents.models import Episode, Show
 from contents.serializers import ShowListSerializer
 
-from .models import Reservation, UserEpisodeUnlock, SavedEpisode
+from .models import Reservation, UserEpisodeUnlock, SavedEpisode, VideoWatchHistory
 from .serializers import (
     EpisodeAccessStatusSerializer,
     EpisodePlaybackSerializer,
@@ -33,7 +33,8 @@ from .serializers import (
     EpisodeInListStatusSerializer,
     UserEpisodeListItemSerializer,
     EpisodeListFollowRequestSerializer,
-    VideoStreamSerializer
+    VideoStreamSerializer,
+    VideoWatchHistorySerializer
 )
 from .services import EpisodeUnlockService
 
@@ -593,14 +594,20 @@ class VideoProgressTrackingView(APIView):
         try:
             episode = get_object_or_404(Episode, id=episode_id, is_active=True)
 
-            # Verify user has access to this episode
-            unlock = UserEpisodeUnlock.objects.filter(
-                user=request.user, episode=episode
-            ).first()
-
-            if not unlock:
+            # Verify user has access to this episode using the service
+            unlock_service = EpisodeUnlockService()
+            access_check = unlock_service.check_episode_access(request.user, episode_id)
+            
+            if not access_check.get("has_access", False):
                 return Response(
-                    {"error": "No access to this episode"},
+                    {
+                        "error": "No access to this episode",
+                        "access_reason": access_check.get("access_reason"),
+                        "episode_id": episode_id,
+                        "has_access": False,
+                        "coin_cost": episode.coin_cost or 0,
+                        "user_balance": access_check.get("user_balance", 0),
+                    },
                     status=status.HTTP_403_FORBIDDEN,
                 )
 
@@ -616,8 +623,26 @@ class VideoProgressTrackingView(APIView):
                 f"percentage={percentage_watched}, session={session_id}"
             )
 
-            # TODO: Store progress in database for resume functionality
-            # Could create a ViewingProgress model for this
+            # Create or update watch history record
+            watch_history, created = VideoWatchHistory.objects.get_or_create(
+                user=request.user,
+                episode=episode,
+                defaults={
+                    'last_position': current_time,
+                    'total_duration': total_duration,
+                    'watch_percentage': percentage_watched,
+                    'completed': percentage_watched >= 90.0
+                }
+            )
+            
+            if not created:
+                # Update existing record with latest progress
+                watch_history.last_position = current_time
+                watch_history.total_duration = total_duration
+                watch_history.watch_percentage = max(watch_history.watch_percentage, percentage_watched)
+                watch_history.completed = watch_history.watch_percentage >= 90.0
+                watch_history.watched_at = timezone.now()  # Update timestamp
+                watch_history.save()
 
             return Response(
                 {
@@ -625,6 +650,7 @@ class VideoProgressTrackingView(APIView):
                     "episode_id": episode_id,
                     "current_time": current_time,
                     "percentage_watched": percentage_watched,
+                    "completed": watch_history.completed,
                 }
             )
 
@@ -646,45 +672,26 @@ class UserVideoHistoryView(APIView):
     def get(self, request):
         """Get user's video viewing history with access to re-watch"""
 
-        # Get all user's unlocked episodes
-        unlocks = (
-            UserEpisodeUnlock.objects.filter(user=request.user)
+        # Get all user's watch history
+        watch_history = (
+            VideoWatchHistory.objects.filter(user=request.user)
             .select_related("episode", "episode__show")
-            .order_by("-unlocked_at")
+            .order_by("-watched_at")
         )
 
         # Paginate results
         from django.core.paginator import Paginator
 
-        paginator = Paginator(unlocks, 20)  # 20 episodes per page
+        paginator = Paginator(watch_history, 20)  # 20 episodes per page
         page_number = request.query_params.get("page", 1)
         page_obj = paginator.get_page(page_number)
 
-        # Prepare response data
-        history_data = []
-        for unlock in page_obj:
-            episode = unlock.episode
-
-            # Check if episode is still streamable
-            can_rewatch = episode.is_active and episode.is_streamable
-
-            history_data.append(
-                {
-                    "unlock_id": unlock.id,
-                    "episode_id": episode.id,
-                    "episode_title": episode.title,
-                    "show_title": episode.show.title,
-                    "unlocked_at": unlock.unlocked_at,
-                    "unlock_method": unlock.unlock_method,
-                    "coins_spent": unlock.coins_spent,
-                    "can_rewatch": can_rewatch,
-                    "processing_status": episode.processing_status,
-                }
-            )
+        # Serialize the data
+        serializer = VideoWatchHistorySerializer(page_obj, many=True)
 
         return Response(
             {
-                "history": history_data,
+                "history": serializer.data,
                 "pagination": {
                     "current_page": page_obj.number,
                     "total_pages": paginator.num_pages,
@@ -694,6 +701,39 @@ class UserVideoHistoryView(APIView):
                 },
             }
         )
+
+    def delete(self, request):
+        """Remove episodes from watch history"""
+        episode_ids = request.query_params.getlist('episode_id[]')
+        
+        if not episode_ids:
+            return Response(
+                {"error": "Must provide episode_id parameters"},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        
+        try:
+            deleted_count = 0
+            
+            if episode_ids:
+                # Delete by episode IDs
+                deleted_count += VideoWatchHistory.objects.filter(
+                    user=request.user,
+                    episode_id__in=episode_ids
+                ).delete()[0]
+            
+            return Response(
+                {
+                    "message": f"Removed {deleted_count} episodes from watch history",
+                    "deleted_count": deleted_count
+                }
+            )
+            
+        except Exception as e:
+            return Response(
+                {"error": "Failed to remove episodes from history"},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
 
 
 class EpisodeMetadataView(APIView):
@@ -848,20 +888,31 @@ class HomeScreenView(APIView):
             if genre_obj:
                 genre_filter = {"genre": genre_obj}
 
-        # Continue Watching: Shows where the user has watched at least one episode but not all
-        watched_episodes = UserEpisodeUnlock.objects.filter(
-            user=user).values_list("episode", flat=True)
-        watched_shows = Show.objects.filter(
-            episodes__id__in=watched_episodes).distinct()
+        # Continue Watching: Shows with recent viewing history (last watched shows)
+        # Get recently watched episodes from watch history, ordered by last watched
+        recent_watch_history = (
+            VideoWatchHistory.objects.filter(user=user)
+            .select_related('episode', 'episode__show')
+            .order_by('-watched_at')
+            .values('episode__show_id', 'episode__show')
+            .distinct()[:10]  # Get last 10 shows watched
+        )
+        
+        # Get the show objects from recent watch history
+        recent_show_ids = [history['episode__show_id'] for history in recent_watch_history]
+        continue_watching = Show.objects.filter(id__in=recent_show_ids, is_coming_soon=False)
+        
         if genre_filter:
-            watched_shows = watched_shows.filter(**genre_filter)
+            continue_watching = continue_watching.filter(**genre_filter)
 
-        continue_watching = []
-        for show in watched_shows:
-            total_episodes = show.episodes.count()
-            watched_count = show.episodes.filter(id__in=watched_episodes).count()
-            if watched_count < total_episodes:
-                continue_watching.append(show)
+        # Sort by most recent watch activity
+        continue_watching = list(continue_watching)
+        continue_watching.sort(
+            key=lambda show: VideoWatchHistory.objects.filter(
+                user=user, episode__show=show
+            ).order_by('-watched_at').first().watched_at,
+            reverse=True
+        )
 
         # Latest Releases: Recently added shows
         latest_releases = Show.objects.filter(
@@ -871,13 +922,21 @@ class HomeScreenView(APIView):
         coming_soon = Show.objects.filter(
             is_coming_soon=True, **genre_filter).order_by("created_at")[:10]
 
-        # You Might Like: Recommended shows based on genre
-        liked_genres = Show.objects.filter(
-            id__in=watched_shows, is_coming_soon=False).values_list("genre_id", flat=True)
+        # You Might Like: Recommended shows based on watched genres from history
+        watched_show_ids = [show.id for show in continue_watching] + [
+            history['episode__show_id'] for history in recent_watch_history
+        ]
+        watched_genre_ids = Show.objects.filter(
+            id__in=watched_show_ids, is_coming_soon=False
+        ).values_list("genre_id", flat=True)
+        
         you_might_like = (
-            Show.objects.filter(genre_id__in=liked_genres,
-                                is_coming_soon=False, **genre_filter)
-            .exclude(id__in=watched_shows)
+            Show.objects.filter(
+                genre_id__in=watched_genre_ids, 
+                is_coming_soon=False, 
+                **genre_filter
+            )
+            .exclude(id__in=watched_show_ids)
             .distinct()[:10]
         )
 

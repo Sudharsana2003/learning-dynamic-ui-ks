@@ -71,3 +71,26 @@ class SavedEpisode(models.Model):
     def __str__(self):
         return f"{self.user_id} saved episode {self.episode_id}"
 
+
+class VideoWatchHistory(models.Model):
+    """Track actual video viewing history when users watch episodes"""
+    
+    user = models.ForeignKey(CustomUser, on_delete=models.CASCADE, related_name="watch_history")
+    episode = models.ForeignKey(Episode, on_delete=models.CASCADE, related_name="watch_history")
+    watched_at = models.DateTimeField(auto_now_add=True)
+    last_position = models.FloatField(default=0)  # Last watched position in seconds
+    total_duration = models.FloatField(default=0)  # Total video duration
+    watch_percentage = models.FloatField(default=0)  # Percentage watched (0-100)
+    completed = models.BooleanField(default=False)  # True if watched >90%
+    
+    class Meta:
+        unique_together = ("user", "episode")
+        ordering = ["-watched_at"]
+        indexes = [
+            models.Index(fields=["user", "-watched_at"]),
+            models.Index(fields=["episode", "-watched_at"]),
+        ]
+
+    def __str__(self):
+        return f"{self.user.username} watched {self.episode.title} ({self.watch_percentage:.1f}%)"
+

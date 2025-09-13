@@ -5,7 +5,7 @@ from django.contrib.auth import get_user_model
 from contents.models import Episode
 from contents.serializers import EpisodeSerializer, GenreSerializer, ShowSerializer
 
-from .models import Reservation, UserEpisodeUnlock, SavedEpisode
+from .models import Reservation, UserEpisodeUnlock, SavedEpisode, VideoWatchHistory
 
 User = get_user_model()
 
@@ -200,14 +200,13 @@ class VideoAccessRequestSerializer(serializers.Serializer):
 
 class EpisodeListSerializer(serializers.ModelSerializer):
     name = serializers.CharField(source="title")
-    genre = GenreSerializer(read_only=True)
     show = ShowSerializer(read_only=True)
     locked = serializers.SerializerMethodField()
 
     class Meta:
         model = Episode
         fields = ["id", "name", "show", "unlock_time",
-                  "episode_number", "genre", "coin_cost", "video_duration", "locked"]
+                  "episode_number", "coin_cost", "video_duration", "locked"]
     
     def get_locked(self, obj):
         """
@@ -248,3 +247,20 @@ class UserEpisodeListItemSerializer(serializers.ModelSerializer):
     class Meta:
         model = SavedEpisode
         fields = ("id", "episode", "created_at")
+
+
+class VideoWatchHistorySerializer(serializers.ModelSerializer):
+    """Serializer for video watch history records"""
+    episode = EpisodeListSerializer(read_only=True)
+    class Meta:
+        model = VideoWatchHistory
+        fields = [
+            "id",
+            "episode",
+            "watched_at",
+            "last_position",
+            "total_duration", 
+            "watch_percentage",
+            "completed"
+        ]
+        read_only_fields = ["watched_at"]

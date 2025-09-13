@@ -2,7 +2,6 @@ import React, { useState, useRef, useEffect } from "react";
 import {
   View,
   Text,
-  Dimensions,
   Share,
   ActivityIndicator,
   Alert,
@@ -24,15 +23,14 @@ import PlaylistIcon from "@assets/videoPlayer/episodPlayIcon.svg";
 import EpisodesModal from "@components/video/EpisodesModal";
 import UnlockEpisodeModal from "@components/video/UnlockEpisodeModal";
 import BuyCoinsModal from "@components/video/BuyCoinsModal";
+import VideoProgressTracker from "../components/video/VideoProgressTracker";
 import { typography } from "theme/typography";
 import {
   addEpisodeToMyList,
   getMyListEpisodeStatus,
   getVideoStream,
 } from "api/video";
-import { removeEpisodeFromMyList } from "api/mylist";
-
-const { width } = Dimensions.get("window");
+import { removeEpisodeFromMyList } from "api/mylist"
 
 const LANGUAGES = [
   { code: "Ta", native: "தமிழ்", english: "Tamil" },
@@ -108,26 +106,17 @@ const VideoScreen: React.FC<VideoScreenProps> = ({
   // Check if current episode is locked
   const currentEp = episodes.find((ep) => ep.id === episodeId);
   const isLocked = currentEp?.locked === true;
-
-  // Use show thumbnail as background for locked videos
+  
+  // Display thumbnail for locked episodes, otherwise use video thumbnail
   const showThumbnail = currentEp?.show?.thumbnail;
   const displayThumbnail = isLocked ? showThumbnail : thumbnailUrl;
 
-  // Debug logging
-  console.log("VideoScreen Debug:", {
-    episodeId,
-    isLocked,
-    showThumbnail,
-    displayThumbnail,
-    currentEp: currentEp?.name,
-  });
-
-  // Player
+  // Initialize video player with stream URL
   const player = useVideoPlayer(streamData?.stream_url ?? "", (p) => {
     p.loop = true;
   });
 
-  // ---------- My List: status & toggle ----------
+  // Manages episode status in user's saved list
   useEffect(() => {
     let cancelled = false;
     const fetchStatus = async () => {
@@ -174,14 +163,13 @@ const VideoScreen: React.FC<VideoScreenProps> = ({
     if (isInList) removeFromList();
     else addToList();
   };
-  // -----------------------------------------------
 
-  // Stream data fetch/usage (with cache)
+  // Fetches and caches video stream data for active episodes
   useEffect(() => {
     if (!isActive) return; // Only fetch for the active episode
     if (!episodePlayback) return;
 
-    // Use cachedStream if present
+    // Use cached stream data if available
     if (cachedStream) {
       setStreamData(cachedStream);
       return;
@@ -194,7 +182,7 @@ const VideoScreen: React.FC<VideoScreenProps> = ({
       return;
     }
 
-    // If playback already has a valid URL, use & cache it
+    // Cache existing stream URL if available
     if (episodePlayback?.stream_data?.stream_url) {
       setStreamData(episodePlayback.stream_data);
       onCacheStream?.(episodeId, episodePlayback.stream_data);
@@ -274,7 +262,7 @@ const VideoScreen: React.FC<VideoScreenProps> = ({
     isPlaying: player.playing,
   });
 
-  // Play/pause based on visibility
+  // Controls video playback based on screen visibility
   useEffect(() => {
     if (isActive) {
       player?.play();
@@ -283,25 +271,22 @@ const VideoScreen: React.FC<VideoScreenProps> = ({
     }
   }, [isActive]);
 
-  // Track current time
-  useEffect(() => {
-    const interval = setInterval(() => {
-      if (player) setCurrentTime(player.currentTime ?? 0);
-    }, 500);
-    return () => clearInterval(interval);
-  }, [player]);
+  // Updates current time state from progress tracker
+  const handleCurrentTimeUpdate = (time: number) => {
+    setCurrentTime(time);
+  };
 
-  // Derive slider max
+  // Calculates video duration for UI slider
   useEffect(() => {
     setDuration(durationSeconds / 100);
   }, [durationSeconds]);
 
-  // Set playback speed
+  // Updates player speed when user changes setting
   useEffect(() => {
     if (player) player.playbackRate = playbackSpeed;
   }, [playbackSpeed, player]);
 
-  // Unlock episode handlers
+  // Handles episode unlock with coin payment
   const handleUnlock = async () => {
     if (!currentEpisode) return;
 
@@ -357,6 +342,15 @@ const VideoScreen: React.FC<VideoScreenProps> = ({
 
   return (
     <View style={{ flex: 1, backgroundColor: "black" }}>
+      {/* Video Progress Tracker Component */}
+      <VideoProgressTracker
+        player={player}
+        episodeId={episodeId}
+        duration={duration}
+        isActive={isActive}
+        onCurrentTimeUpdate={handleCurrentTimeUpdate}
+      />
+      
       {/* Video Player */}
       {loadingStream ? (
         <ActivityIndicator color="#fff" style={{ marginTop: 100 }} />

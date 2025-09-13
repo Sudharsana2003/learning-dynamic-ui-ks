@@ -19,3 +19,13 @@ export const deleteReservedShows = (showIds: number[]) =>
   apiClient.delete("/user_progress/reserve/", {
     params: { show_id: showIds },
   });
+
+// Get user's watch history
+export const getWatchHistory = () =>
+  apiClient.get("/user_progress/video/history/");
+
+// Delete episodes from watch history
+export const deleteWatchHistory = (episodeIds: number[]) =>
+  apiClient.delete("/user_progress/video/history/", {
+    params: { episode_id: episodeIds },
+  });
