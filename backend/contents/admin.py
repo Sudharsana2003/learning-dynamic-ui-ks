@@ -236,11 +236,16 @@ class EpisodeAdmin(admin.ModelAdmin):
                 <h3 style="margin-top: 0; color: #27ae60; border-bottom: 2px solid #27ae60; padding-bottom: 10px;">📹 Video Upload Center</h3>
                 
                 <div style="background-color: #e8f5e8; padding: 15px; border-radius: 5px; margin-bottom: 15px;">
-                    <p style="margin: 0;"><strong>📎 Upload URL Ready:</strong></p>
+                    <p style="margin: 0;"><strong>📎 Direct Upload URL Ready:</strong></p>
                     <p style="margin: 5px 0 0 0; font-size: 12px; color: #666;">
                         <a href="{obj.video_upload_url}" target="_blank" style="color: #417690; word-break: break-all;">
                             {obj.video_upload_url[:50]}...
                         </a>
+                    </p>
+                    <p style="margin: 10px 0 0 0; font-size: 12px; color: #666;">
+                        ✅ Optimized for large files (up to 5GB)<br>
+                        ✅ Direct upload to Cloudflare (bypasses server)<br>
+                        ✅ Progress tracking and error recovery
                     </p>
                 </div>
                 
@@ -250,10 +255,13 @@ class EpisodeAdmin(admin.ModelAdmin):
                         Choose Video File to Upload
                     </label>
                     <input type="file" id="video-file-{obj.pk}" accept="video/*" 
-                           style="margin-bottom: 15px; padding: 10px; border: 2px solid #27ae60; border-radius: 5px; background-color: white; font-size: 14px;" />
+                           style="margin-bottom: 15px; padding: 10px; border: 2px solid #27ae60; border-radius: 5px; background-color: white; font-size: 14px;" 
+                           onchange="validateVideoFile{obj.pk}(this)" />
+                    <div id="file-info-{obj.pk}" style="margin-bottom: 15px; font-size: 14px; color: #666; display: none;"></div>
                     <br>
-                    <button type="button" onclick="uploadVideo{obj.pk}()" 
-                            style="background-color: #27ae60; color: white; padding: 15px 30px; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; font-size: 16px; box-shadow: 0 2px 4px rgba(0,0,0,0.2);">
+                    <button type="button" id="upload-btn-{obj.pk}" onclick="uploadVideo{obj.pk}()" 
+                            style="background-color: #27ae60; color: white; padding: 15px 30px; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; font-size: 16px; box-shadow: 0 2px 4px rgba(0,0,0,0.2);" 
+                            disabled>
                         🚀 Start Upload
                     </button>
                 </div>
@@ -267,6 +275,53 @@ class EpisodeAdmin(admin.ModelAdmin):
                 </div>
                 
                 <script>
+                // File validation function
+                function validateVideoFile{obj.pk}(input) {{
+                    const file = input.files[0];
+                    const fileInfo = document.getElementById('file-info-{obj.pk}');
+                    const uploadBtn = document.getElementById('upload-btn-{obj.pk}');
+                    
+                    if (!file) {{
+                        fileInfo.style.display = 'none';
+                        uploadBtn.disabled = true;
+                        uploadBtn.style.backgroundColor = '#cccccc';
+                        return;
+                    }}
+                    
+                    // Check file type
+                    if (!file.type.startsWith('video/')) {{
+                        fileInfo.innerHTML = '<span style="color: #e74c3c;">❌ Please select a valid video file</span>';
+                        fileInfo.style.display = 'block';
+                        uploadBtn.disabled = true;
+                        uploadBtn.style.backgroundColor = '#cccccc';
+                        return;
+                    }}
+                    
+                    // Check file size (warn if over 1GB, error if over 5GB)
+                    const sizeMB = (file.size / 1024 / 1024).toFixed(1);
+                    const sizeGB = (file.size / 1024 / 1024 / 1024).toFixed(2);
+                    
+                    let sizeWarning = '';
+                    if (file.size > 5 * 1024 * 1024 * 1024) {{ // 5GB
+                        fileInfo.innerHTML = '<span style="color: #e74c3c;">❌ File too large ({{sizeGB}}GB). Maximum size is 5GB.</span>';
+                        fileInfo.style.display = 'block';
+                        uploadBtn.disabled = true;
+                        uploadBtn.style.backgroundColor = '#cccccc';
+                        return;
+                    }} else if (file.size > 1024 * 1024 * 1024) {{ // 1GB
+                        sizeWarning = '<br><span style="color: #f39c12;">⚠️ Large file ({{sizeGB}}GB) - upload may take several minutes</span>';
+                    }}
+                    
+                    fileInfo.innerHTML = `
+                        <span style="color: #27ae60;">✅ {{file.name}}</span><br>
+                        <span style="color: #666;">Size: {{sizeMB}}MB | Type: {{file.type}}</span>
+                        ${{sizeWarning}}
+                    `;
+                    fileInfo.style.display = 'block';
+                    uploadBtn.disabled = false;
+                    uploadBtn.style.backgroundColor = '#27ae60';
+                }}
+                
                 function uploadVideo{obj.pk}() {{
                     const fileInput = document.getElementById('video-file-{obj.pk}');
                     const file = fileInput.files[0];
@@ -284,6 +339,12 @@ class EpisodeAdmin(admin.ModelAdmin):
                     const progressDiv = document.getElementById('upload-progress-{obj.pk}');
                     const progressBar = document.getElementById('progress-bar-{obj.pk}');
                     const progressText = document.getElementById('progress-text-{obj.pk}');
+                    const uploadBtn = document.getElementById('upload-btn-{obj.pk}');
+                    
+                    // Disable upload button during upload
+                    uploadBtn.disabled = true;
+                    uploadBtn.style.backgroundColor = '#cccccc';
+                    uploadBtn.textContent = '⏳ Uploading...';
                     
                     progressDiv.style.display = 'block';
                     progressText.textContent = 'Starting upload...';
@@ -293,12 +354,17 @@ class EpisodeAdmin(admin.ModelAdmin):
                     
                     const xhr = new XMLHttpRequest();
                     
+                    // Enhanced progress tracking
                     xhr.upload.addEventListener('progress', function(e) {{
                         if (e.lengthComputable) {{
                             const percentComplete = (e.loaded / e.total) * 100;
+                            const loadedMB = (e.loaded / 1024 / 1024).toFixed(1);
+                            const totalMB = (e.total / 1024 / 1024).toFixed(1);
+                            const speedKBps = Math.round(e.loaded / ((Date.now() - startTime) / 1000) / 1024);
+                            
                             progressBar.style.width = percentComplete + '%';
                             progressBar.textContent = Math.round(percentComplete) + '%';
-                            progressText.textContent = `Uploading... ${{Math.round(percentComplete)}}% (${{(e.loaded / 1024 / 1024).toFixed(1)}}MB of ${{(e.total / 1024 / 1024).toFixed(1)}}MB)`;
+                            progressText.textContent = `Uploading... ${{Math.round(percentComplete)}}% (${{loadedMB}}MB of ${{totalMB}}MB) - ${{speedKBps}} KB/s`;
                         }}
                     }});
                     
@@ -306,7 +372,8 @@ class EpisodeAdmin(admin.ModelAdmin):
                         if (xhr.status === 200 || xhr.status === 201) {{
                             progressBar.style.backgroundColor = '#27ae60';
                             progressBar.textContent = '✓ Upload Complete!';
-                            progressText.textContent = 'Video uploaded successfully! The page will refresh to show the updated status...';
+                            progressText.textContent = 'Video uploaded successfully! Processing will begin shortly. The page will refresh...';
+                            uploadBtn.textContent = '✅ Upload Complete';
                             setTimeout(() => {{
                                 location.reload();
                             }}, 3000);
@@ -314,6 +381,9 @@ class EpisodeAdmin(admin.ModelAdmin):
                             progressBar.style.backgroundColor = '#e74c3c';
                             progressBar.textContent = '✗ Upload Failed';
                             progressText.textContent = `Upload failed with status ${{xhr.status}}. Please try again.`;
+                            uploadBtn.disabled = false;
+                            uploadBtn.style.backgroundColor = '#27ae60';
+                            uploadBtn.textContent = '🚀 Start Upload';
                         }}
                     }});
                     
@@ -321,8 +391,24 @@ class EpisodeAdmin(admin.ModelAdmin):
                         progressBar.style.backgroundColor = '#e74c3c';
                         progressBar.textContent = '✗ Network Error';
                         progressText.textContent = 'Upload failed due to network error. Please check your connection and try again.';
+                        uploadBtn.disabled = false;
+                        uploadBtn.style.backgroundColor = '#27ae60';
+                        uploadBtn.textContent = '🚀 Start Upload';
                     }});
                     
+                    xhr.addEventListener('timeout', function() {{
+                        progressBar.style.backgroundColor = '#e74c3c';
+                        progressBar.textContent = '✗ Timeout';
+                        progressText.textContent = 'Upload timed out. Please try again or check your network connection.';
+                        uploadBtn.disabled = false;
+                        uploadBtn.style.backgroundColor = '#27ae60';
+                        uploadBtn.textContent = '🚀 Start Upload';
+                    }});
+                    
+                    // Set timeout for large files (30 minutes)
+                    xhr.timeout = 30 * 60 * 1000;
+                    
+                    const startTime = Date.now();
                     xhr.open('POST', '{obj.video_upload_url}');
                     xhr.send(formData);
                 }}

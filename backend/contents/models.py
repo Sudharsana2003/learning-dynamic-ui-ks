@@ -135,21 +135,36 @@ class Episode(models.Model):
     def generate_upload_url(self, **kwargs):
         """
         Generate a new Cloudflare direct upload URL for this episode.
-        Uses the official Cloudflare Stream direct upload API.
+
+        Uses Cloudflare's direct upload API which is optimized for large files.
+        The generated URL allows client-side uploads directly to Cloudflare's
+        servers, bypassing the Django backend for better performance.
+
+        Returns:
+            Dict containing upload information and status
         """
         from .cloudflare_utils import CloudflareStreamClient
+        from core.cloudflare_settings import get_cloudflare_config
+        import logging
 
+        logger = logging.getLogger(__name__)
+        config = get_cloudflare_config()
         client = CloudflareStreamClient()
 
-        # Set default parameters for video uploads
+        # Set parameters optimized for large file uploads
         upload_params = {
-            "max_duration_seconds": kwargs.get("max_duration_seconds", 3600),
+            # Extended duration for large files (2 hours max)
+            "max_duration_seconds": kwargs.get("max_duration_seconds", config.max_video_duration),
+            # Require signed URLs for security
             "require_signed_urls": kwargs.get("require_signed_urls", True),
+            # Set creator attribution
             "creator": kwargs.get("creator", f"Episode {self.episode_number}"),
+            # Include metadata for tracking
             "meta": kwargs.get("meta", {
                 "episode_id": str(self.id),
                 "show": self.show.title,
-                "episode_number": str(self.episode_number)
+                "episode_number": str(self.episode_number),
+                "upload_type": "admin_panel"
             })
         }
 
@@ -159,16 +174,39 @@ class Episode(models.Model):
         if watermark_uid:
             upload_params["watermark_uid"] = watermark_uid
 
-        result = client.create_direct_upload(**upload_params)
+        # Add expiry for upload URL (24 hours)
+        upload_params["expiry"] = kwargs.get("expiry", "24h")
+
+        response = client.create_direct_upload(**upload_params)
+
+        if not response.success:
+            logger.error(
+                f"Failed to generate upload URL for episode {self.id}: {response.error}")
+            return {
+                "success": False,
+                "error": response.error,
+                "error_code": getattr(response, 'error_code', 'UNKNOWN_ERROR')
+            }
+
+        result_data = response.data
 
         # Update episode with new upload details
-        self.video_upload_url = result.get("uploadURL")
-        self.cloudflare_video_id = result.get("uid")
+        self.video_upload_url = result_data.get("uploadURL")
+        self.cloudflare_video_id = result_data.get("uid")
         self.processing_status = "pending"
         self.save(update_fields=["video_upload_url",
                   "cloudflare_video_id", "processing_status"])
 
-        return result
+        logger.info(
+            f"Generated upload URL for episode {self.id}, video ID: {self.cloudflare_video_id}")
+
+        return {
+            "success": True,
+            "video_id": self.cloudflare_video_id,
+            "upload_url": self.video_upload_url,
+            "message": f"Upload URL generated for episode: {self.title}",
+            "expires": upload_params.get("expiry", "24h")
+        }
 
     def refresh_cloudflare_status(self):
         """

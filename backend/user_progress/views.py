@@ -230,13 +230,13 @@ class EpisodeVideoStreamView(APIView):
             if not video_duration and episode.cloudflare_video_id:
                 try:
                     client = CloudflareStreamClient()
-                    video_details = client.get_video_details(
+                    details_response = client.get_video_details(
                         episode.cloudflare_video_id)
-                    
-                    # Add null check for video_details
-                    if video_details and isinstance(video_details, dict):
+
+                    if details_response.success:
+                        video_details = details_response.data
                         video_duration = video_details.get('duration', 0)
-                        
+
                         # Validate duration is a reasonable number
                         if isinstance(video_duration, (int, float)) and video_duration > 0:
                             episode.video_duration = video_duration
@@ -245,13 +245,13 @@ class EpisodeVideoStreamView(APIView):
                                 f"Updated episode {episode_id} duration: {video_duration}s")
                         else:
                             logger.warning(
-                                f"Invalid video duration received for episode {episode_id}: {video_duration}")
+                                f"Invalid video duration for episode {episode_id}: {video_duration}")
                             video_duration = 0
                     else:
                         logger.warning(
-                            f"No valid video details returned for episode {episode_id}: {video_details}")
+                            f"Failed to get video details for episode {episode_id}: {details_response.error}")
                         video_duration = 0
-                        
+
                 except Exception as e:
                     logger.error(
                         f"Failed to fetch video duration for episode {episode_id}: {str(e)}")
@@ -296,14 +296,16 @@ class EpisodeVideoStreamView(APIView):
             # Perform entitlement check
             unlock_service = EpisodeUnlockService()
             try:
-                access_check = unlock_service.check_episode_access(request.user, episode_id)
+                access_check = unlock_service.check_episode_access(
+                    request.user, episode_id)
             except Exception as e:
                 logger.error(
                     f"Failed to check episode access: user={request.user.id}, "
                     f"episode={episode_id}, error={str(e)}"
                 )
                 return Response(
-                    {"error": "Access verification failed", "detail": "Please try again later"},
+                    {"error": "Access verification failed",
+                        "detail": "Please try again later"},
                     status=status.HTTP_503_SERVICE_UNAVAILABLE,
                 )
 
@@ -507,13 +509,21 @@ class EpisodePlaybackView(APIView):
 
                 try:
                     client = CloudflareStreamClient()
-                    video_details = client.get_video_details(
+                    details_response = client.get_video_details(
                         episode.cloudflare_video_id)
-                except Exception as e:
-                    video_details = None
 
-                video_duration_seconds = (video_details.get(
-                    "duration") * 100) if video_details else 0
+                    if details_response.success:
+                        video_details = details_response.data
+                        video_duration_seconds = video_details.get("duration", 0) * 100
+                    else:
+                        logger.warning(
+                            f"Failed to get video details: {details_response.error}")
+                        video_details = {}
+                        video_duration_seconds = 0
+                except Exception as e:
+                    logger.error(f"Exception getting video details: {e}")
+                    video_details = {}
+                    video_duration_seconds = 0
 
                 stream_data = {
                     "stream_url": None,  # Requires separate authenticated request
@@ -865,7 +875,8 @@ class HomeScreenView(APIView):
         liked_genres = Show.objects.filter(
             id__in=watched_shows, is_coming_soon=False).values_list("genre_id", flat=True)
         you_might_like = (
-            Show.objects.filter(genre_id__in=liked_genres, is_coming_soon=False, **genre_filter)
+            Show.objects.filter(genre_id__in=liked_genres,
+                                is_coming_soon=False, **genre_filter)
             .exclude(id__in=watched_shows)
             .distinct()[:10]
         )
@@ -1002,7 +1013,8 @@ def get_episodes_list(request, show_id):
     """
     episodes = Episode.objects.filter(
         show_id=show_id, is_active=True, processing_status="ready").order_by("episode_number")
-    serializer = EpisodeListSerializer(episodes, many=True, context={"request": request})
+    serializer = EpisodeListSerializer(
+        episodes, many=True, context={"request": request})
     return Response(serializer.data)
 
 

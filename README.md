@@ -109,7 +109,7 @@ logger.info(
 
 ### **Signed URL Generation**
 ```python
-# Short TTL tokens with enhanced security
+# Short TTL tokens with comprehensive security
 stream_url = create_authenticated_stream_url(
     episode=episode,
     user=user,

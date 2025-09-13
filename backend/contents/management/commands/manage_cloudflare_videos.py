@@ -50,27 +50,53 @@ class Command(BaseCommand):
             )
 
     def generate_upload_urls(self, client, queryset):
-        """Generate upload URLs for episodes"""
+        """Generate upload URLs for episodes using enhanced error handling"""
         episodes_without_video = queryset.filter(cloudflare_video_id__isnull=True)
 
         self.stdout.write(
             f"Found {episodes_without_video.count()} episodes without Cloudflare video IDs")
 
+        success_count = 0
+        error_count = 0
+
         for episode in episodes_without_video:
             try:
                 result = episode.generate_upload_url()
-                self.stdout.write(
-                    self.style.SUCCESS(
-                        f"✓ Generated upload URL for '{episode.title}'"
-                        f"\n  Video ID: {episode.cloudflare_video_id}"
-                        f"\n  Upload URL: {episode.video_upload_url[:80]}..."
+
+                if result.get("success", False):
+                    success_count += 1
+                    self.stdout.write(
+                        self.style.SUCCESS(
+                            f"✓ Generated upload URL for '{episode.title}'"
+                            f"\n  Video ID: {episode.cloudflare_video_id}"
+                            f"\n  Upload URL: {result.get('upload_url', '')[:80]}..."
+                            f"\n  Expires: {result.get('expires', 'Unknown')}"
+                        )
                     )
-                )
+                else:
+                    error_count += 1
+                    error_msg = result.get("error", "Unknown error")
+                    error_code = result.get("error_code", "UNKNOWN")
+                    self.stdout.write(
+                        self.style.ERROR(
+                            f"✗ Failed to generate upload URL for '{episode.title}'"
+                            f"\n  Error: {error_msg}"
+                            f"\n  Code: {error_code}")
+                    )
+
             except Exception as e:
+                error_count += 1
                 self.stdout.write(
                     self.style.ERROR(
-                        f"✗ Failed to generate upload URL for '{episode.title}': {e}")
+                        f"✗ Exception generating upload URL for '{episode.title}': {e}")
                 )
+
+        # Summary
+        self.stdout.write(
+            self.style.SUCCESS(
+                f"\n📊 Summary: {success_count} successful, {error_count} failed"
+            )
+        )
 
     def refresh_status(self, queryset):
         """Refresh Cloudflare status for episodes"""
