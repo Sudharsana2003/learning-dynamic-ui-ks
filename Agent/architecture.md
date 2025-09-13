@@ -97,7 +97,7 @@ backend/
 │   ├── models.py          # Show, Episode, Genre models
 │   ├── views.py           # Admin-only content management  
 │   ├── serializers.py     # DRF serializers (ShowListSerializer fixed)
-│   ├── admin.py           # Enhanced admin interface with analytics
+│   ├── admin.py           # Administrative interface with analytics
 │   └── urls.py            # Admin content management routes
 ├── user_progress/         # User interaction tracking (IMPLEMENTED ✅)
 │   ├── models.py          # UserEpisodeUnlock, Reservation models
@@ -109,7 +109,7 @@ backend/
 │   ├── models.py          # CustomUser with phone auth
 │   ├── views.py           # Auth APIs, OTP verification
 │   ├── serializers.py     # User profile serializers
-│   ├── admin.py           # Enhanced user management admin
+│   ├── admin.py           # User management administrative interface
 │   └── urls.py            # User API routes
 ├── language/              # Language support (IMPLEMENTED ✅)
 │   ├── models.py          # Language model with audio preferences
@@ -140,7 +140,7 @@ backend/
 │   └── language/          # Multi-language support
 └── [PENDING APPS]         # Future enhancements 📋
     ├── bookmark/          # User favorites (basic structure exists)
-    ├── payment_integration/ # Enhanced payment features 
+    ├── payment_integration/ # Payment and billing features 
     ├── notification/      # Push notifications (basic structure exists)
     ├── episodes/          # Advanced episode management (basic structure exists)
     └── video_streaming/   # Advanced video delivery (basic structure exists)
@@ -185,7 +185,7 @@ erDiagram
     PurchaseOrder }o--|| CoinPackage : for_package
 ```
 
-#### Enhanced Model Features ✅
+#### Advanced Model Features ✅
 - **UserEpisodeUnlock**: Tracks unlock methods (free, coins, admin, promotion) and coin costs
 - **Reservation**: User reservations for coming-soon shows with proper constraints
 - **CoinTransaction**: Immutable transaction records for audit trail

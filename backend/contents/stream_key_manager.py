@@ -164,6 +164,20 @@ class StreamKeyManager:
         env_private_key = getattr(settings, 'CLOUDFLARE_SIGNING_PRIVATE_KEY', None)
 
         if env_key_id and env_private_key:
+
+            # The private key from Cloudflare is base64-encoded, decode it
+            try:
+                import base64
+                # Check if it's base64 encoded (doesn't start with -----BEGIN)
+                if not env_private_key.strip().startswith('-----BEGIN'):
+                    decoded_key = base64.b64decode(env_private_key).decode('utf-8')
+                    env_private_key = decoded_key
+                    logger.info("Decoded base64-encoded private key from environment")
+            except Exception as decode_error:
+                logger.warning(
+                    f"Could not decode private key as base64: {decode_error}")
+                # Continue with original key - might already be in PEM format
+
             keys = {
                 'key_id': env_key_id,
                 'private_key': env_private_key,
@@ -171,6 +185,7 @@ class StreamKeyManager:
             }
             # Cache the keys
             cache.set(f"{self.cache_prefix}_signing_keys", keys, self.key_cache_timeout)
+            logger.info(f"Loaded signing keys from environment. Key ID: {env_key_id}")
             return keys
 
         # Generate new keys and register with Cloudflare if possible
@@ -255,6 +270,12 @@ class StreamKeyManager:
 
         # Create JWT token with proper headers
         try:
+            # Debug: Log key information (without exposing the actual key)
+            logger.debug(f"Creating JWT with key ID: {keys['key_id']}")
+            logger.debug(f"Private key starts with: {keys['private_key'][:50]}...")
+            logger.debug(
+                f"Private key format check: {'PEM' if keys['private_key'].strip().startswith('-----BEGIN') else 'Unknown'}")
+
             token = jwt.encode(
                 payload=payload,
                 key=keys['private_key'],
@@ -270,7 +291,11 @@ class StreamKeyManager:
             return token
         except Exception as e:
             logger.error(f"Failed to create JWT token: {e}")
-            raise Exception("Failed to create signed token")
+            logger.error(f"Key ID: {keys['key_id']}")
+            logger.error(
+                f"Private key format: {'PEM' if keys['private_key'].strip().startswith('-----BEGIN') else 'Base64 or other'}")
+            logger.error(f"Private key length: {len(keys['private_key'])}")
+            raise Exception(f"Failed to create signed token: {str(e)}")
 
 
 # Global instance
