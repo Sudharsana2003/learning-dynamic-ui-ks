@@ -1,5 +1,6 @@
 import json
 import logging
+from datetime import datetime
 
 from rest_framework import status
 from rest_framework.decorators import api_view
@@ -92,9 +93,21 @@ class VerifyPurchaseView(APIView):
             order_id = request.data.get("order_id")
             receipt_data = request.data.get("receipt_data")
 
+            # Log the received data for debugging
+            logger.info(f"Verification request - Order ID: {order_id}, Receipt Data Type: {type(receipt_data)}")
+
             if not all([order_id, receipt_data]):
+                logger.warning(f"Missing required fields - Order ID: {order_id}, Receipt Data: {'Present' if receipt_data else 'Missing'}")
                 return Response(
                     {"error": "Order ID and receipt data are required"},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            # Validate receipt_data format
+            if not isinstance(receipt_data, str) or len(receipt_data.strip()) == 0:
+                logger.warning(f"Invalid receipt data format - Type: {type(receipt_data)}, Value: {receipt_data}")
+                return Response(
+                    {"error": "Receipt data must be a non-empty string"},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 
@@ -318,6 +331,26 @@ def revenuecat_webhook(request):
 
         # Store webhook for audit
         from .models import RevenueCatWebhook
+        
+        # Handle purchased_at timestamp properly
+        purchased_at_raw = webhook_data.get("event", {}).get("purchased_at_ms")
+        if purchased_at_raw:
+            if isinstance(purchased_at_raw, str):
+                # If it's already a string, try to parse it
+                try:
+                    from datetime import datetime
+                    purchased_at = datetime.fromisoformat(purchased_at_raw.replace('Z', '+00:00'))
+                except ValueError:
+                    # If parsing fails, use current time
+                    purchased_at = timezone.now()
+            elif isinstance(purchased_at_raw, (int, float)):
+                # If it's milliseconds timestamp, convert it
+                from datetime import datetime
+                purchased_at = datetime.fromtimestamp(purchased_at_raw / 1000, tz=timezone.utc)
+            else:
+                purchased_at = timezone.now()
+        else:
+            purchased_at = timezone.now()
 
         webhook_record = RevenueCatWebhook.objects.create(
             event_type=webhook_data.get("event", {}).get("type", ""),
@@ -326,9 +359,7 @@ def revenuecat_webhook(request):
                 "original_app_user_id", ""
             ),
             product_id=webhook_data.get("event", {}).get("product_id", ""),
-            purchased_at=webhook_data.get("event", {}).get(
-                "purchased_at_ms", timezone.now()
-            ),
+            purchased_at=purchased_at,
             webhook_data=webhook_data,
         )
 

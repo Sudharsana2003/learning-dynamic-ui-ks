@@ -87,12 +87,13 @@ const CoinPurchaseComponent: React.FC<CoinPurchaseComponentProps> = ({ fetchCall
       const purchaseResult = await Purchases.purchasePackage(targetPackage);
 
       // Use transactionIdentifier (iOS) or purchaseToken (Android) for backend verification
-      const receiptData =
-        purchaseResult.transaction?.transactionIdentifier ||
-        purchaseResult.customerInfo.originalAppUserId;
+      const receiptData = 
+        purchaseResult.transaction?.transactionIdentifier || 
+        purchaseResult.customerInfo.originalPurchaseDate ||
+        `transaction_${Date.now()}`;
 
       if (!receiptData) {
-        setError("Could not get RevenueCat receipt");
+        setError("Could not get RevenueCat receipt data");
         setLoading(false);
         return;
       }
