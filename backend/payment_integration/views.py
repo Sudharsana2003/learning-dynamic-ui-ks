@@ -93,31 +93,61 @@ class VerifyPurchaseView(APIView):
             order_id = request.data.get("order_id")
             receipt_data = request.data.get("receipt_data")
 
-            # Log the received data for debugging
-            logger.info(f"Verification request - Order ID: {order_id}, Receipt Data Type: {type(receipt_data)}")
+            # Enhanced logging for production debugging
+            logger.info(f"Verification request received - User: {request.user.email if request.user else 'Anonymous'}")
+            logger.info(f"Order ID: {order_id} (type: {type(order_id)})")
+            logger.info(f"Receipt Data: {receipt_data[:50] if receipt_data else 'None'}... (type: {type(receipt_data)})")
 
-            if not all([order_id, receipt_data]):
-                logger.warning(f"Missing required fields - Order ID: {order_id}, Receipt Data: {'Present' if receipt_data else 'Missing'}")
+            # Comprehensive validation
+            if not order_id:
+                logger.error("Missing order_id in verification request")
                 return Response(
-                    {"error": "Order ID and receipt data are required"},
+                    {"error": "Order ID is required", "field": "order_id"},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 
-            # Validate receipt_data format
-            if not isinstance(receipt_data, str) or len(receipt_data.strip()) == 0:
-                logger.warning(f"Invalid receipt data format - Type: {type(receipt_data)}, Value: {receipt_data}")
+            if not receipt_data:
+                logger.error("Missing receipt_data in verification request")
                 return Response(
-                    {"error": "Receipt data must be a non-empty string"},
+                    {"error": "Receipt data is required", "field": "receipt_data"},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            # Validate data types
+            if not isinstance(receipt_data, str):
+                logger.error(f"Invalid receipt data type: {type(receipt_data)}")
+                return Response(
+                    {"error": "Receipt data must be a string", "field": "receipt_data"},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            if len(receipt_data.strip()) == 0:
+                logger.error("Empty receipt data provided")
+                return Response(
+                    {"error": "Receipt data cannot be empty", "field": "receipt_data"},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            # Validate order_id format (should be UUID)
+            try:
+                import uuid
+                uuid.UUID(str(order_id))
+            except (ValueError, TypeError) as e:
+                logger.error(f"Invalid order_id format: {order_id}, error: {e}")
+                return Response(
+                    {"error": "Invalid order ID format", "field": "order_id"},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 
             # Use PaymentService to verify and complete purchase
+            logger.info(f"Starting payment verification for order: {order_id}")
             payment_service = PaymentService()
             result = payment_service.verify_and_complete_purchase(
-                order_id=order_id, receipt_data=receipt_data
+                order_id=order_id, receipt_data=receipt_data.strip()
             )
 
             if result["success"]:
+                logger.info(f"Payment verification successful for order: {order_id}")
                 return Response(
                     {
                         "success": True,
@@ -128,14 +158,18 @@ class VerifyPurchaseView(APIView):
                     }
                 )
             else:
+                logger.error(f"Payment verification failed for order: {order_id}, error: {result.get('error')}")
                 return Response(
-                    {"error": result["error"]}, status=status.HTTP_400_BAD_REQUEST
+                    {"error": result["error"]}, 
+                    status=status.HTTP_400_BAD_REQUEST
                 )
 
         except Exception as e:
-            logger.error(f"Failed to verify purchase: {str(e)}")
+            logger.error(f"Payment verification exception - Order: {order_id}, User: {getattr(request, 'user', 'Unknown')}, Error: {str(e)}")
+            import traceback
+            logger.error(f"Full traceback: {traceback.format_exc()}")
             return Response(
-                {"error": "Failed to verify purchase"},
+                {"error": "Internal server error during verification"},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
 
@@ -325,59 +359,83 @@ class RevenueCatPurchaseVerifyView(APIView):
 @csrf_exempt
 @api_view(["POST"])
 def revenuecat_webhook(request):
-    """Unified RevenueCat webhook handler"""
+    """Production-ready RevenueCat webhook handler"""
     try:
-        webhook_data = json.loads(request.body)
+        # Parse webhook data
+        try:
+            webhook_data = json.loads(request.body)
+        except json.JSONDecodeError as e:
+            logger.error(f"Invalid JSON in webhook: {str(e)}")
+            return JsonResponse({"error": "Invalid JSON"}, status=400)
 
         # Store webhook for audit
         from .models import RevenueCatWebhook
         
-        # Handle purchased_at timestamp properly
+        # Robust timestamp handling for production
         purchased_at_raw = webhook_data.get("event", {}).get("purchased_at_ms")
+        purchased_at = timezone.now()  # Default fallback
+        
         if purchased_at_raw:
-            if isinstance(purchased_at_raw, str):
-                # If it's already a string, try to parse it
-                try:
-                    from datetime import datetime
-                    purchased_at = datetime.fromisoformat(purchased_at_raw.replace('Z', '+00:00'))
-                except ValueError:
-                    # If parsing fails, use current time
-                    purchased_at = timezone.now()
-            elif isinstance(purchased_at_raw, (int, float)):
-                # If it's milliseconds timestamp, convert it
-                from datetime import datetime
-                purchased_at = datetime.fromtimestamp(purchased_at_raw / 1000, tz=timezone.utc)
-            else:
-                purchased_at = timezone.now()
-        else:
-            purchased_at = timezone.now()
+            try:
+                if isinstance(purchased_at_raw, str):
+                    # Handle ISO format strings
+                    if purchased_at_raw.endswith('Z'):
+                        purchased_at_raw = purchased_at_raw.replace('Z', '+00:00')
+                    purchased_at = datetime.fromisoformat(purchased_at_raw)
+                elif isinstance(purchased_at_raw, (int, float)):
+                    # Handle millisecond timestamps
+                    import datetime as dt
+                    purchased_at = dt.datetime.fromtimestamp(
+                        purchased_at_raw / 1000, 
+                        tz=dt.timezone.utc
+                    )
+                else:
+                    logger.warning(f"Unexpected timestamp format: {type(purchased_at_raw)} - {purchased_at_raw}")
+            except (ValueError, OSError) as e:
+                logger.error(f"Failed to parse timestamp {purchased_at_raw}: {str(e)}")
+                # Keep default timezone.now()
 
-        webhook_record = RevenueCatWebhook.objects.create(
-            event_type=webhook_data.get("event", {}).get("type", ""),
-            app_user_id=webhook_data.get("event", {}).get("app_user_id", ""),
-            original_app_user_id=webhook_data.get("event", {}).get(
-                "original_app_user_id", ""
-            ),
-            product_id=webhook_data.get("event", {}).get("product_id", ""),
-            purchased_at=purchased_at,
-            webhook_data=webhook_data,
-        )
+        # Create webhook record with comprehensive error handling
+        try:
+            webhook_record = RevenueCatWebhook.objects.create(
+                event_type=webhook_data.get("event", {}).get("type", ""),
+                app_user_id=webhook_data.get("event", {}).get("app_user_id", ""),
+                original_app_user_id=webhook_data.get("event", {}).get("original_app_user_id", ""),
+                product_id=webhook_data.get("event", {}).get("product_id", ""),
+                purchased_at=purchased_at,
+                webhook_data=webhook_data,
+            )
+            logger.info(f"Created webhook record: {webhook_record.id}")
+        except Exception as e:
+            logger.error(f"Failed to create webhook record: {str(e)}")
+            return JsonResponse({"error": "Database error"}, status=500)
 
         # Process webhook
-        result = _process_revenuecat_webhook(webhook_record)
-
-        if result["success"]:
-            webhook_record.processed = True
-            webhook_record.processed_at = timezone.now()
-        else:
-            webhook_record.error_message = result["error"]
-
-        webhook_record.save()
+        try:
+            result = _process_revenuecat_webhook(webhook_record)
+            
+            if result["success"]:
+                webhook_record.processed = True
+                webhook_record.processed_at = timezone.now()
+                logger.info(f"Webhook processed successfully: {webhook_record.id}")
+            else:
+                webhook_record.error_message = result.get("error", "Unknown error")
+                logger.error(f"Webhook processing failed: {webhook_record.id}, error: {result.get('error')}")
+                
+            webhook_record.save()
+            
+        except Exception as e:
+            webhook_record.error_message = f"Processing exception: {str(e)}"
+            webhook_record.save()
+            logger.error(f"Webhook processing exception: {str(e)}")
+            
         return JsonResponse({"status": "success"})
 
     except Exception as e:
-        logger.error(f"Webhook processing failed: {e}")
-        return JsonResponse({"error": str(e)}, status=500)
+        logger.error(f"Webhook handler critical error: {str(e)}")
+        import traceback
+        logger.error(f"Full traceback: {traceback.format_exc()}")
+        return JsonResponse({"error": "Internal server error"}, status=500)
 
 
 def _process_revenuecat_webhook(webhook_event):

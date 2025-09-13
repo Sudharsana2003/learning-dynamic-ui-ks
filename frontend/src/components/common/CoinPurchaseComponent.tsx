@@ -64,13 +64,28 @@ const CoinPurchaseComponent: React.FC<CoinPurchaseComponentProps> = ({ fetchCall
       setLoading(true);
       setError(null);
       
-      // Create purchase order in backend
+      // Step 1: Create purchase order in backend
+      console.log("Creating purchase order for package:", pkg.id);
       const orderResponse = await createPurchaseOrder(pkg.id, "android");
-      const orderId = orderResponse.data.order_id;
-      // RevenueCat purchase flow
+      
+      // Robust order ID extraction with multiple fallbacks
+      const orderId = orderResponse?.data?.id || orderResponse?.data?.order_id;
+      console.log("Order response:", orderResponse?.data);
+      console.log("Extracted order ID:", orderId);
+      
+      if (!orderId) {
+        console.error("No order ID received from backend");
+        setError("Failed to create purchase order. Please try again.");
+        setLoading(false);
+        return;
+      }
+
+      // Step 2: RevenueCat purchase flow
       const productIdentifier = pkg.platform_store_id;
+      console.log("Looking for product identifier:", productIdentifier);
+      
       const offerings = await Purchases.getOfferings();
-      console.log(offerings);
+      console.log("RevenueCat offerings:", offerings);
 
       let targetPackage = null;
       if (offerings.current && offerings.current.availablePackages) {
@@ -78,31 +93,46 @@ const CoinPurchaseComponent: React.FC<CoinPurchaseComponentProps> = ({ fetchCall
           (p) => p.product.identifier === productIdentifier
         );
       }
+      
       if (!targetPackage) {
+        console.error("Package not found in RevenueCat offerings");
         setError("Selected coin package is not available for purchase.");
         setLoading(false);
         return;
       }
 
+      console.log("Found target package:", targetPackage);
+
+      // Step 3: Execute RevenueCat purchase
       const purchaseResult = await Purchases.purchasePackage(targetPackage);
+      console.log("RevenueCat purchase result:", purchaseResult);
 
-      // Use transactionIdentifier (iOS) or purchaseToken (Android) for backend verification
+      // Step 4: Extract receipt data with comprehensive fallbacks
       const receiptData = 
-        purchaseResult.transaction?.transactionIdentifier || 
-        purchaseResult.customerInfo.originalPurchaseDate ||
-        `transaction_${Date.now()}`;
+        purchaseResult?.transaction?.transactionIdentifier || 
+        purchaseResult?.transaction?.productIdentifier ||
+        purchaseResult?.customerInfo?.originalPurchaseDate ||
+        purchaseResult?.customerInfo?.requestDate ||
+        `fallback_transaction_${orderId}_${Date.now()}`;
 
-      if (!receiptData) {
-        setError("Could not get RevenueCat receipt data");
+      console.log("Final receipt data:", receiptData);
+
+      // Validate receipt data
+      if (!receiptData || typeof receiptData !== 'string' || receiptData.trim().length === 0) {
+        console.error("Invalid receipt data extracted");
+        setError("Could not get valid purchase receipt. Please contact support.");
         setLoading(false);
         return;
       }
 
-      // Verify purchase with backend
+      // Step 5: Verify purchase with backend
+      console.log("Verifying purchase - Order ID:", orderId, "Receipt:", receiptData);
       const verifyResponse = await verifyPurchaseOrder(orderId, receiptData);
+      console.log("Verification response:", verifyResponse?.data);
 
-      if (verifyResponse.data.success) {
-        // Store purchased package for success message
+      if (verifyResponse?.data?.success) {
+        // Step 6: Success handling
+        console.log("Purchase verification successful!");
         setPurchasedPackage(pkg);
         
         // Show success toast
@@ -126,13 +156,30 @@ const CoinPurchaseComponent: React.FC<CoinPurchaseComponentProps> = ({ fetchCall
             setPurchasedPackage(null);
           });
         }, 3000);
+        
+        // Refresh coin balance
         fetchCallback();
       } else {
-        setError("Purchase verification failed");
+        console.error("Purchase verification failed:", verifyResponse?.data);
+        setError(verifyResponse?.data?.error || "Purchase verification failed. Please contact support.");
       }
     } catch (error) {
-      console.error("Purchase failed:", error);
-      setError("Purchase failed. Please try again.");
+      console.error("Purchase failed with error:", error);
+      
+      // Enhanced error handling
+      let errorMessage = "Purchase failed. Please try again.";
+      
+      if (error instanceof Error) {
+        if (error.message.includes('network') || error.message.includes('timeout')) {
+          errorMessage = "Network error. Please check your connection and try again.";
+        } else if (error.message.includes('cancelled') || error.message.includes('user')) {
+          errorMessage = "Purchase was cancelled.";
+        } else if (error.message.includes('billing')) {
+          errorMessage = "Billing error. Please check your payment method.";
+        }
+      }
+      
+      setError(errorMessage);
     } finally {
       setLoading(false);
     }
