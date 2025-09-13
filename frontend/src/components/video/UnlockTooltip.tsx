@@ -1,0 +1,116 @@
+import React, { useEffect, useRef, useState } from "react";
+import { View, Text, StyleSheet, Animated } from "react-native";
+import Modal from "react-native-modal";
+import Feather from "@expo/vector-icons/Feather";
+import { typography } from "theme/typography";
+
+interface UnlockTooltipProps {
+  visible: boolean;
+  onClose?: () => void;
+}
+
+const UnlockTooltip: React.FC<UnlockTooltipProps> = ({ visible, onClose }) => {
+  const opacity = useRef(new Animated.Value(0)).current;
+  const translateY = useRef(new Animated.Value(-8)).current;
+  const [mounted, setMounted] = useState(visible);
+
+  const autoHideDuration = 3000; // Auto hide after 3 seconds
+  useEffect(() => {
+    let hideTimer: any;
+    if (visible) {
+      setMounted(true);
+      Animated.parallel([
+        Animated.timing(opacity, {
+          toValue: 1,
+          duration: 160,
+          useNativeDriver: true,
+        }),
+        Animated.spring(translateY, {
+          toValue: 0,
+          friction: 6,
+          useNativeDriver: true,
+        }),
+      ]).start();
+      if (autoHideDuration > 0) {
+        hideTimer = setTimeout(() => handleClose(), autoHideDuration);
+      }
+    } else if (mounted) {
+      handleClose();
+    }
+    return () => hideTimer && clearTimeout(hideTimer);
+  }, [visible]);
+
+  const handleClose = () => {
+    Animated.parallel([
+      Animated.timing(opacity, {
+        toValue: 0,
+        duration: 140,
+        useNativeDriver: true,
+      }),
+      Animated.timing(translateY, {
+        toValue: -6,
+        duration: 140,
+        useNativeDriver: true,
+      }),
+    ]).start(() => {
+      setMounted(false);
+      onClose?.();
+    });
+  };
+
+  if (!mounted) return null;
+
+  return (
+    <Modal
+      isVisible={visible}
+      animationIn="fadeIn"
+      animationOut="fadeOut"
+      backdropOpacity={0.5}
+      onBackdropPress={handleClose}
+      onBackButtonPress={handleClose}
+      style={styles.modal}
+    >
+      <View>
+        <Animated.View
+          style={[
+            styles.container,
+            {
+              opacity,
+              transform: [{ translateY }],
+            },
+          ]}
+        >
+          <View style={styles.contentRow}>
+            <Feather name="info" size={24} color="#FFFFFF" />
+            <View style={{ marginLeft: 10 }}>
+              <Text style={typography.bodyText}>
+                Unlock previous episodes first
+              </Text>
+              <Text style={[typography.smallText, { marginTop: 4 }]}>
+                The stories in between are also so interesting, Don’t miss out!
+              </Text>
+            </View>
+          </View>
+        </Animated.View>
+      </View>
+    </Modal>
+  );
+};
+
+const styles = StyleSheet.create({
+  modal: { justifyContent: "center", alignItems: "center" },
+  container: {
+    backgroundColor: "#5C5C5C",
+    borderRadius: 8,
+    maxWidth: "100%",
+    flexDirection: "column",
+    paddingHorizontal: 10,
+    paddingVertical: 14,
+  },
+  contentRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+  },
+});
+
+export default UnlockTooltip;

@@ -1,7 +1,8 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import UnlockEpisodeModal from "./UnlockEpisodeModal";
 import UnlockSuccessModal from "./UnlockSuccessModal";
 import BuyCoinsModal from "./BuyCoinsModal";
+import UnlockTooltip from "./UnlockTooltip";
 import { getUserPaymentDashboard } from "../../api/payment";
 import { spendCoins } from "../../api/coin";
 import { View, Text, TouchableOpacity, FlatList, Image } from "react-native";
@@ -48,6 +49,12 @@ const EpisodesModal: React.FC<Props> = ({
   const [showUnlockSuccessModal, setShowUnlockSuccessModal] = useState(false);
   const [showBuyCoinsModal, setShowBuyCoinsModal] = useState(false);
   const [userBalance, setUserBalance] = useState(0);
+  const [showUnlockTooltip, setShowUnlockTooltip] = useState(false);
+
+  const earliestLockedEpisode = useMemo(
+    () => episodes.find((e) => e.locked),
+    [episodes]
+  );
 
   // Fetch user coin balance when modal opens
   useEffect(() => {
@@ -111,6 +118,11 @@ const EpisodesModal: React.FC<Props> = ({
   const handleEpisodePress = (item: Episode) => {
     const locked = item.locked ?? false; // Use locked field from backend
     if (locked) {
+      // If this is not the earliest locked episode, show tooltip instead of unlock modal
+      if (earliestLockedEpisode && item.id !== earliestLockedEpisode.id) {
+        setShowUnlockTooltip(true);
+        return;
+      }
       setSelectedLockedEpisode(item);
       setShowUnlockModal(true);
     } else {
@@ -305,6 +317,10 @@ const EpisodesModal: React.FC<Props> = ({
         onPurchaseSuccess={handlePurchaseSuccess}
         userBalance={userBalance}
         episodeCost={selectedLockedEpisode?.coin_cost}
+      />
+      <UnlockTooltip
+        visible={visible && showUnlockTooltip}
+        onClose={() => setShowUnlockTooltip(false)}
       />
     </>
   );
