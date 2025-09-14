@@ -63,6 +63,8 @@ class Episode(models.Model):
     video_duration = models.FloatField(
         null=True, blank=True, help_text="Duration in seconds for the video"
     )
+    metadata_synced = models.BooleanField(
+        default=False, help_text="True if video metadata has been loaded from Cloudflare")
     total_views = models.PositiveIntegerField(default=0)
 
     class Meta:
@@ -107,6 +109,50 @@ class Episode(models.Model):
             is_default=True, is_active=True
         ).first()
         return default_track.language if default_track else self.language
+
+    def sync_metadata_from_cloudflare(self):
+        """Load and cache metadata from Cloudflare on first stream request"""
+        if self.metadata_synced or not self.cloudflare_video_id:
+            return True
+
+        try:
+            from .cloudflare_utils import CloudflareStreamClient
+            import logging
+
+            logger = logging.getLogger(__name__)
+            client = CloudflareStreamClient()
+            details_response = client.get_video_details(self.cloudflare_video_id)
+
+            if details_response.success:
+                video_details = details_response.data
+
+                # Update duration if missing
+                if not self.video_duration:
+                    duration = video_details.get('duration', 0)
+                    if duration and duration > 0:
+                        self.video_duration = duration
+
+                # Mark as synced
+                self.metadata_synced = True
+                self.save(update_fields=["video_duration", "metadata_synced"])
+
+                logger.info(f"Synced metadata for episode {self.id}")
+                return True
+            else:
+                logger.warning(
+                    f"Failed to sync metadata for episode {self.id}: {details_response.error}")
+                return False
+
+        except Exception as e:
+            import logging
+            logger = logging.getLogger(__name__)
+            logger.error(f"Error syncing metadata for episode {self.id}: {e}")
+            return False
+
+    def invalidate_metadata(self):
+        """Invalidate cached metadata to force refresh on next stream"""
+        self.metadata_synced = False
+        self.save(update_fields=["metadata_synced"])
 
     def get_stream_url(self, quality="auto"):
         """

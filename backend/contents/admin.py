@@ -120,8 +120,16 @@ class EpisodeAdmin(admin.ModelAdmin):
     actions = [
         "generate_upload_urls",
         "refresh_cloudflare_status",
-        "test_stream_access"
+        "test_stream_access",
+        "invalidate_metadata"
     ]
+
+    @admin.action(description="Invalidate metadata cache for selected episodes")
+    def invalidate_metadata(self, request, queryset):
+        for episode in queryset:
+            episode.invalidate_metadata()
+            self.message_user(
+                request, f"Invalidated metadata cache for '{episode.title}'.")
 
     def cloudflare_video_status(self, obj):
         """Display Cloudflare video status with action buttons"""

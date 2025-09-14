@@ -225,38 +225,13 @@ class EpisodeVideoStreamView(APIView):
                 )
 
             # SECURITY: Calculate safe token duration based on video length
+
+            # On first stream, sync metadata and cache it
+            if not episode.metadata_synced:
+                episode.sync_metadata_from_cloudflare()
+                episode.refresh_from_db()
+
             video_duration = episode.video_duration or 0
-
-            # Fetch video duration from Cloudflare if not available in database
-            if not video_duration and episode.cloudflare_video_id:
-                try:
-                    client = CloudflareStreamClient()
-                    details_response = client.get_video_details(
-                        episode.cloudflare_video_id)
-
-                    if details_response.success:
-                        video_details = details_response.data
-                        video_duration = video_details.get('duration', 0)
-
-                        # Validate duration is a reasonable number
-                        if isinstance(video_duration, (int, float)) and video_duration > 0:
-                            episode.video_duration = video_duration
-                            episode.save(update_fields=['video_duration'])
-                            logger.info(
-                                f"Updated episode {episode_id} duration: {video_duration}s")
-                        else:
-                            logger.warning(
-                                f"Invalid video duration for episode {episode_id}: {video_duration}")
-                            video_duration = 0
-                    else:
-                        logger.warning(
-                            f"Failed to get video details for episode {episode_id}: {details_response.error}")
-                        video_duration = 0
-
-                except Exception as e:
-                    logger.error(
-                        f"Failed to fetch video duration for episode {episode_id}: {str(e)}")
-                    video_duration = 0
 
             # SECURITY: Determine safe token expiration time based on video length
             if video_duration > 0:
