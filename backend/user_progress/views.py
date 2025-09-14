@@ -203,14 +203,31 @@ class EpisodeVideoStreamView(APIView):
         quality = serializer.validated_data["quality"]
         language_code = serializer.validated_data.get("language_code")
 
+        return self._handle_stream_request(
+            request, episode_id, quality, language_code
+        )
+
+    def _handle_stream_request(self, request, episode_id, quality, language_code):
+        """Handle the actual stream request with performance tracking"""
+
         try:
             episode = get_object_or_404(Episode, id=episode_id, is_active=True)
 
-            # Access logging
+            # Access logging with user context
             user_agent = request.META.get("HTTP_USER_AGENT", "")
+            client_ip = self._get_client_ip(request)
+
             logger.info(
                 f"Video stream request: user={request.user.id}, "
-                f"episode={episode_id}, user_agent={user_agent[:100]}"
+                f"episode={episode_id}, user_agent={user_agent[:100]}, ip={client_ip}",
+                extra={
+                    "user_id": request.user.id,
+                    "episode_id": episode_id,
+                    "quality": quality,
+                    "language_code": language_code,
+                    "client_ip": client_ip,
+                    "user_agent": user_agent[:100]
+                }
             )
 
             # Check if episode is streamable
@@ -224,10 +241,9 @@ class EpisodeVideoStreamView(APIView):
                     status=status.HTTP_503_SERVICE_UNAVAILABLE,
                 )
 
-            # SECURITY: Calculate safe token duration based on video length
-
             # On first stream, sync metadata and cache it
             if not episode.metadata_synced:
+
                 episode.sync_metadata_from_cloudflare()
                 episode.refresh_from_db()
 
@@ -442,6 +458,15 @@ class EpisodeVideoStreamView(APIView):
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
 
+    def _get_client_ip(self, request):
+        """Get the real client IP address"""
+        x_forwarded_for = request.META.get('HTTP_X_FORWARDED_FOR')
+        if x_forwarded_for:
+            ip = x_forwarded_for.split(',')[0]
+        else:
+            ip = request.META.get('REMOTE_ADDR')
+        return ip
+
 
 class EpisodePlaybackView(APIView):
     """
@@ -483,23 +508,21 @@ class EpisodePlaybackView(APIView):
 
                 video_metadata = get_stream_urls(episode) or {}
 
-                try:
-                    client = CloudflareStreamClient()
-                    details_response = client.get_video_details(
-                        episode.cloudflare_video_id)
+                # Use cached metadata if available, otherwise sync from Cloudflare
+                if not episode.metadata_synced:
+                    logger.info(
+                        f"Syncing metadata for playback view - episode {episode_id}")
+                    episode.sync_metadata_from_cloudflare()
+                    episode.refresh_from_db()
 
-                    if details_response.success:
-                        video_details = details_response.data
-                        video_duration_seconds = video_details.get("duration", 0) * 100
-                    else:
-                        logger.warning(
-                            f"Failed to get video details: {details_response.error}")
-                        video_details = {}
-                        video_duration_seconds = 0
-                except Exception as e:
-                    logger.error(f"Exception getting video details: {e}")
-                    video_details = {}
-                    video_duration_seconds = 0
+                # Use cached video duration (optimized path)
+                video_duration_seconds = episode.video_duration or 0
+
+                logger.debug(
+                    f"Playback metadata - episode {episode_id}, "
+                    f"duration: {video_duration_seconds}s, "
+                    f"cached: {episode.metadata_synced}"
+                )
 
                 stream_data = {
                     "stream_url": None,  # Requires separate authenticated request
