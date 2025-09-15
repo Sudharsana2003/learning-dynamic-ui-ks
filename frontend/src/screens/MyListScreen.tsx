@@ -24,6 +24,8 @@ import {
   getWatchHistory,
   deleteWatchHistory,
 } from "api/mylist";
+import { useNavigation } from "@react-navigation/native";
+import AntDesign from "@expo/vector-icons/AntDesign";
 
 type TabKey = "following" | "history" | "reserved";
 
@@ -95,6 +97,7 @@ export default function MyListScreen() {
   const [selected, setSelected] = useState<Record<string, boolean>>({});
   const [showConfirm, setShowConfirm] = useState(false);
 
+  const navigation = useNavigation<any>();
   const fetchFollowing = useCallback(async () => {
     setLoadingFollowing(true);
     try {
@@ -237,10 +240,10 @@ export default function MyListScreen() {
                     ]}
                   >
                     {label}
-              </Text>
+                  </Text>
                   {focused && <View style={styles.tabUnderline} />}
                 </View>
-            </TouchableOpacity>
+              </TouchableOpacity>
             );
           })}
           {/* Allow multi-select removal on both Following and Reserved */}
@@ -265,8 +268,20 @@ export default function MyListScreen() {
 
     return (
       <TouchableOpacity
-        onPress={() => inChoose && toggleSelect(key)}
-        activeOpacity={inChoose ? 0.8 : 1}
+        onPress={() => {
+          if (inChoose) {
+            toggleSelect(key);
+          } else {
+            const showId = episode?.show?.id;
+            if (showId) {
+              navigation.navigate("VideoFeedScreen", {
+                showId,
+                episodeId: episode.id,
+              });
+            }
+          }
+        }}
+        activeOpacity={0.8}
         style={styles.row}
       >
         {inChoose && (
@@ -291,7 +306,7 @@ export default function MyListScreen() {
           <Text style={[typography.bodyText]}>
             {episode?.show?.title ?? "Untitled Show"}
           </Text>
-        <Text style={[typography.bodyText, styles.genre]}>
+          <Text style={[typography.bodyText, styles.genre]}>
             {episode?.title
               ? `Ep.${episode.episode_number}: ${episode.title}`
               : `Ep.${episode.episode_number}`}
@@ -312,8 +327,20 @@ export default function MyListScreen() {
 
     return (
       <TouchableOpacity
-        onPress={() => inChoose && toggleSelect(key)}
-        activeOpacity={inChoose ? 0.8 : 1}
+        onPress={() => {
+          if (inChoose) {
+            toggleSelect(key);
+          } else {
+            const showId = episode?.show?.id;
+            if (showId) {
+              navigation.navigate("VideoFeedScreen", {
+                showId,
+                episodeId: episode.id,
+              });
+            }
+          }
+        }}
+        activeOpacity={0.8}
         style={styles.row}
       >
         {inChoose && (
@@ -338,7 +365,7 @@ export default function MyListScreen() {
           <Text style={[typography.bodyText]}>
             {episode?.show?.title ?? "Untitled Show"}
           </Text>
-        <Text style={[typography.bodyText, styles.genre]}>
+          <Text style={[typography.bodyText, styles.genre]}>
             {episode?.title
               ? `Ep.${episode.episode_number}: ${episode.title}`
               : `Ep.${episode.episode_number}`}
@@ -350,7 +377,7 @@ export default function MyListScreen() {
       </TouchableOpacity>
     );
   };
-  
+
   const renderReservedItem = ({ item }: { item: ReservationItem }) => {
     const show = item.show;
     const key = `reservation:${item.id}`;
@@ -358,8 +385,16 @@ export default function MyListScreen() {
     const isChecked = !!selected[key];
     return (
       <TouchableOpacity
-        onPress={() => inChoose && toggleSelect(key)}
-        activeOpacity={inChoose ? 0.8 : 1}
+        onPress={() => {
+          if (inChoose) {
+            toggleSelect(key);
+          } else {
+            if (show?.id && !show?.is_coming_soon) {
+              navigation.navigate("VideoFeedScreen", { showId: show.id });
+            }
+          }
+        }}
+        activeOpacity={inChoose ? 0.8 : 0.8}
         style={styles.row}
       >
         {inChoose && (
@@ -384,10 +419,23 @@ export default function MyListScreen() {
           <Text style={[typography.bodyText]}>
             {show?.title ?? "Untitled Show"}
           </Text>
-          <Text style={[typography.smallText, styles.genre]}>
-            {show?.genre?.name || "Coming Soon"}
+          <Text style={[typography.bodyText, styles.genre]}>
+            {show?.genre?.name || "—"}
           </Text>
-          <Text style={[typography.smallText, styles.ep]}>Reserved</Text>
+          {show?.is_coming_soon ? (
+            <Text
+              style={[typography.bodyText, { color: "#929596", marginTop: 10 }]}
+            >
+              Coming Soon
+            </Text>
+          ) : (
+            <View style={styles.onlineContainer}>
+              <Text style={[typography.bodyText, { color: "#929596" }]}>
+                Online • Watch Now
+              </Text>
+              <AntDesign name="right" size={10} color="#929596" />
+            </View>
+          )}
         </View>
       </TouchableOpacity>
     );
@@ -434,8 +482,8 @@ export default function MyListScreen() {
               (tab === "history" && loadingHistory)
                 ? "Loading..."
                 : "No more content"}
-              </Text>
-            </View>
+            </Text>
+          </View>
         }
       />
 
@@ -481,7 +529,7 @@ export default function MyListScreen() {
                   start={{ x: 1.5, y: 0.5 }}
                   end={{ x: 0, y: 0 }}
                   style={styles.confirmBtn}
-              >
+                >
                   <Text style={[typography.bodyText, styles.confirmText]}>
                     Remove
                   </Text>
@@ -532,7 +580,18 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     borderColor: "#2a2a2a",
   },
-
+  onlineContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 4,
+    backgroundColor: "#2D2D2D",
+    borderRadius: 15,
+    alignSelf: "flex-start",
+    paddingHorizontal: 6,
+    paddingVertical: 4,
+    marginTop: 10,
+  },
   modalBackdrop: {
     flex: 1,
     backgroundColor: "rgba(0,0,0,0.6)",

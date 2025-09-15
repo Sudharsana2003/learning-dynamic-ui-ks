@@ -23,11 +23,12 @@ type StreamCache = {
 
 type RouteParams = {
   showId: number;
+  episodeId?: number;
 };
 
 const VideoFeedScreen: React.FC = () => {
   const route = useRoute();
-  const { showId } = route.params as RouteParams;
+  const { showId, episodeId: initialEpisodeId } = route.params as RouteParams;
 
   const [episodes, setEpisodes] = useState<Episode[]>([]);
   const [playbackData, setPlaybackData] = useState<PlaybackData>({});
@@ -37,6 +38,9 @@ const VideoFeedScreen: React.FC = () => {
   const [streamCache, setStreamCache] = useState<StreamCache>({});
 
   const flatListRef = useRef<FlatList<Episode>>(null);
+
+  const initialEpisodeIdRef = useRef<number | undefined>(initialEpisodeId);
+
   // Fetch episodes for the show
   const fetchEpisodes = async () => {
     if (!showId) return;
@@ -72,6 +76,25 @@ const VideoFeedScreen: React.FC = () => {
   useEffect(() => {
     fetchEpisodes();
   }, [showId]);
+
+  useEffect(() => {
+    if (!episodes.length) return;
+    if (!initialEpisodeIdRef.current) return;
+    const idx = episodes.findIndex((e) => e.id === initialEpisodeIdRef.current);
+    if (idx >= 0) {
+      setActiveIndex(idx);
+
+      try {
+        flatListRef.current?.scrollToIndex({ index: idx, animated: false });
+      } catch {
+        // fallback: timeout if item not yet measured
+        setTimeout(() => {
+          flatListRef.current?.scrollToIndex({ index: idx, animated: false });
+        }, 50);
+      }
+    }
+    initialEpisodeIdRef.current = undefined;
+  }, [episodes]);
 
   // Fetch playback data for visible episode
   useEffect(() => {
