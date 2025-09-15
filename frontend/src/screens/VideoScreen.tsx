@@ -1,11 +1,5 @@
 import React, { useState, useRef, useEffect } from "react";
-import {
-  View,
-  Text,
-  Share,
-  ActivityIndicator,
-  Alert,
-} from "react-native";
+import { View, Text, Share, ActivityIndicator, Alert } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { useEvent } from "expo";
 import { useVideoPlayer } from "expo-video";
@@ -30,7 +24,7 @@ import {
   getMyListEpisodeStatus,
   getVideoStream,
 } from "api/video";
-import { removeEpisodeFromMyList } from "api/mylist"
+import { removeEpisodeFromMyList } from "api/mylist";
 
 const LANGUAGES = [
   { code: "Ta", native: "தமிழ்", english: "Tamil" },
@@ -110,7 +104,7 @@ const VideoScreen: React.FC<VideoScreenProps> = ({
   // Check if current episode is locked
   const currentEp = episodes.find((ep) => ep.id === episodeId);
   const isLocked = currentEp?.locked === true;
-  
+
   // Display thumbnail for locked episodes, otherwise use video thumbnail
   const showThumbnail = currentEp?.show?.thumbnail;
   const displayThumbnail = isLocked ? showThumbnail : thumbnailUrl;
@@ -118,6 +112,7 @@ const VideoScreen: React.FC<VideoScreenProps> = ({
   // Initialize video player with stream URL
   const player = useVideoPlayer(streamData?.stream_url ?? "", (p) => {
     p.loop = true;
+    p.play();
   });
 
   // Manages episode status in user's saved list
@@ -304,6 +299,13 @@ const VideoScreen: React.FC<VideoScreenProps> = ({
     if (player) player.playbackRate = playbackSpeed;
   }, [playbackSpeed, player]);
 
+  // Autoplay when active, unlocked, and stream URL is ready
+  useEffect(() => {
+    if (player && isActive && !isLocked && streamData?.stream_url) {
+      player.play();
+    }
+  }, [player, isActive, isLocked, streamData?.stream_url]);
+
   // Handles episode unlock with coin payment
   const handleUnlock = async () => {
     if (!currentEpisode) return;
@@ -368,7 +370,7 @@ const VideoScreen: React.FC<VideoScreenProps> = ({
         isActive={isActive}
         onCurrentTimeUpdate={handleCurrentTimeUpdate}
       />
-      
+
       {/* Video Player */}
       {loadingStream ? (
         <ActivityIndicator color="#fff" style={{ marginTop: 100 }} />
