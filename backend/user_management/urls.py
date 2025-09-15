@@ -7,6 +7,7 @@ from .views import (
     verify_otp_view,
     get_user_profile,
     update_user_profile,
+    validate_token_view,
 )
 
 urlpatterns = [
@@ -16,4 +17,5 @@ urlpatterns = [
     path("update_language/", update_language, name="update-language"),
     path("profile/", get_user_profile, name="get-user-profile"),
     path("profile/update/", update_user_profile, name="update-user-profile"),
+    path("validate_token/", validate_token_view, name="validate-token"),
 ]

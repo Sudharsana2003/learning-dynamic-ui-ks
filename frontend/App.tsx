@@ -21,6 +21,12 @@ import {
   initializeClarity,
   isClarityEnabled,
 } from "./src/utils/clarityUtils";
+import {
+  setNavigationRef,
+  setSignOutFunction,
+  isTokenExpired,
+} from "./src/utils/sessionUtils";
+import { validateToken } from "./src/api/auth";
 import Purchases from 'react-native-purchases';
 
 // Screens
@@ -34,7 +40,6 @@ import BottomTabNavigator from "./src/navigation/BottomTabNavigator";
 import SearchScreen from "./src/screens/SearchScreen";
 import SplashScreen from "./src/components/SplashScreen";
 import HomeScreen from "./src/screens/HomeScreen";
-import CoinPurchaseScreen from "./src/screens/CoinPurchaseScreen";
 
 const Stack = createNativeStackNavigator();
 
@@ -112,6 +117,8 @@ export default function App() {
       },
       signOut: async () => {
         await SecureStore.deleteItemAsync("accessToken");
+        await SecureStore.deleteItemAsync("refreshToken");
+        await SecureStore.deleteItemAsync("userId");
         setIsAuthenticated(false);
 
         // Track sign out in Clarity
@@ -120,6 +127,12 @@ export default function App() {
     }),
     []
   );
+
+  // Set up session management references
+  useEffect(() => {
+    setNavigationRef(navigationRef);
+    setSignOutFunction(auth.signOut);
+  }, [auth.signOut]);
 
   // Check token once splash is gone
   useEffect(() => {
@@ -138,19 +151,42 @@ export default function App() {
 
           const token = await SecureStore.getItemAsync("accessToken");
           if (token) {
-            setIsAuthenticated(true);
-            setClarityAuthStatus(true);
+            // Check if token is expired before making API call
+            if (isTokenExpired(token)) {
+              console.log("Token is expired, clearing authentication");
+              await auth.signOut();
+              setClarityAuthStatus(false);
+            } else {
+              // Validate token with backend
+              try {
+                const response = await validateToken();
+                if (response.data?.is_valid) {
+                  setIsAuthenticated(true);
+                  setClarityAuthStatus(true);
+                } else {
+                  console.log("Token validation failed");
+                  await auth.signOut();
+                  setClarityAuthStatus(false);
+                }
+              } catch (error) {
+                console.log("Token validation error:", error);
+                // Token is invalid or network error - sign out
+                await auth.signOut();
+                setClarityAuthStatus(false);
+              }
+            }
           } else {
             setClarityAuthStatus(false);
           }
         } catch (error) {
-          console.error("Error reading auth token", error);
+          console.error("Error checking auth token", error);
+          setClarityAuthStatus(false);
         }
         setLoading(false);
       };
       checkAuth();
     }
-  }, [showSplash]);
+  }, [showSplash, auth.signOut]);
 
   // Set default font
   (Text as any).defaultProps = {
@@ -237,10 +273,6 @@ export default function App() {
                     <Stack.Screen name="Root" component={BottomTabNavigator} />
                     <Stack.Screen name="Search" component={SearchScreen} />
                     <Stack.Screen name="Home" component={HomeScreen} />
-                    <Stack.Screen
-                      name="CoinPurchase"
-                      component={CoinPurchaseScreen}
-                    />
                     <Stack.Screen
                       name="VideoFeedScreen"
                       component={VideoFeedScreen}

@@ -230,3 +230,25 @@ def update_user_profile(request):
         serializer.save()
         return Response(serializer.data, status=status.HTTP_200_OK)
     return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def validate_token_view(request):
+    """Validate JWT token and return user info if valid"""
+    try:
+        # If we reach here, the token is valid (verified by IsAuthenticated)
+        # Return minimal user data to confirm authentication
+        user_data = {
+            "id": request.user.id,
+            "phone_number": request.user.phone_number,
+            "full_name": request.user.full_name,
+            "is_valid": True
+        }
+        return Response(user_data, status=status.HTTP_200_OK)
+    except Exception as e:
+        logger.error(f"Token validation error: {str(e)}")
+        return Response(
+            {"error": "Token validation failed", "is_valid": False}, 
+            status=status.HTTP_401_UNAUTHORIZED
+        )

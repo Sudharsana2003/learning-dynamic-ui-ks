@@ -1,6 +1,7 @@
 import axios from "axios";
 import { API_BASE_URL } from "../config/apiConfig";
 import * as SecureStore from "expo-secure-store";
+import { handleSessionExpired } from "../utils/sessionUtils";
 
 // Create axios instance
 const apiClient = axios.create({
@@ -32,8 +33,25 @@ apiClient.interceptors.request.use(async (config) => {
 // Response Interceptor → Handle errors globally
 apiClient.interceptors.response.use(
   (response) => response,
-  (error) => {
+  async (error) => {
     console.error("API Error:", error?.response || error.message);
+    
+    // Handle 401 Unauthorized errors (token expired/invalid)
+    if (error.response?.status === 401) {
+      // Avoid handling session expiry for login/auth endpoints
+      const url = error.config?.url || "";
+      const isAuthEndpoint = [
+        "/user/send_otp/",
+        "/user/verify_otp/",
+        "/user/check_user_exists/"
+      ].some(endpoint => url.includes(endpoint));
+      
+      if (!isAuthEndpoint) {
+        console.log("Token expired or invalid, handling session expiry...");
+        await handleSessionExpired();
+      }
+    }
+    
     return Promise.reject(error);
   }
 );
