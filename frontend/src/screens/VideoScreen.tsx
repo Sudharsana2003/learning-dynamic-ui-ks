@@ -56,6 +56,9 @@ type VideoScreenProps = {
 
   // refresh episodes data after unlock
   onRefreshEpisodes?: () => void;
+  
+  // function to get valid stream data with expiration handling
+  getValidStreamData?: (episodeId: number, quality?: string, language_code?: string) => Promise<any>;
 };
 
 const VideoScreen: React.FC<VideoScreenProps> = ({
@@ -69,6 +72,7 @@ const VideoScreen: React.FC<VideoScreenProps> = ({
   cachedStream,
   onCacheStream,
   onRefreshEpisodes,
+  getValidStreamData,
 }) => {
   const [playbackSpeed, setPlaybackSpeed] = useState(1.0);
   const [currentTime, setCurrentTime] = useState(0);
@@ -189,25 +193,39 @@ const VideoScreen: React.FC<VideoScreenProps> = ({
       return;
     }
 
-    // Else call stream endpoint once and cache
+    // Fetch stream data with automatic expiration handling
     let cancelled = false;
     const fetchStreamUrl = async () => {
       setLoadingStream(true);
       try {
-        const response = await getVideoStream({
-          episode_id: episodePlayback.episode_id ?? episodeId,
-          quality: episodePlayback?.stream_data?.quality || "hls",
-          duration_seconds:
-            episodePlayback?.stream_data?.duration_seconds || 1800,
-          language_code: episodePlayback?.stream_data?.language_code || null,
-          platform: "android",
-        });
-        if (!cancelled) {
-          const sd = response.data.stream_data;
-          setStreamData(sd);
-          onCacheStream?.(episodeId, sd); // Cache after success
+        let streamData;
+        
+        // Use expiration-aware stream data fetching if available
+        if (getValidStreamData) {
+          streamData = await getValidStreamData(
+            episodeId,
+            episodePlayback?.stream_data?.quality || "hls",
+            episodePlayback?.stream_data?.language_code || null
+          );
+        } else {
+          // Fallback to direct API call for backward compatibility
+          const response = await getVideoStream({
+            episode_id: episodePlayback.episode_id ?? episodeId,
+            quality: episodePlayback?.stream_data?.quality || "hls",
+            duration_seconds:
+              episodePlayback?.stream_data?.duration_seconds || 1800,
+            language_code: episodePlayback?.stream_data?.language_code || null,
+            platform: "android",
+          });
+          streamData = response.data.stream_data;
+        }
+        
+        if (!cancelled && streamData) {
+          setStreamData(streamData);
+          onCacheStream?.(episodeId, streamData); // Cache after success
         }
       } catch (err) {
+        console.error(`Failed to fetch stream for episode ${episodeId}:`, err);
         if (!cancelled) setStreamData(null);
       } finally {
         if (!cancelled) setLoadingStream(false);
@@ -217,7 +235,7 @@ const VideoScreen: React.FC<VideoScreenProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [isActive, episodeId, episodePlayback, cachedStream, onCacheStream]);
+  }, [isActive, episodeId, episodePlayback, cachedStream, onCacheStream, getValidStreamData]);
 
   // Check if episode is locked and show unlock modal
   useEffect(() => {
@@ -271,7 +289,7 @@ const VideoScreen: React.FC<VideoScreenProps> = ({
     }
   }, [isActive]);
 
-  // Updates current time state from progress tracker
+  // Receives playback position updates from VideoProgressTracker component
   const handleCurrentTimeUpdate = (time: number) => {
     setCurrentTime(time);
   };
@@ -281,7 +299,7 @@ const VideoScreen: React.FC<VideoScreenProps> = ({
     setDuration(durationSeconds / 100);
   }, [durationSeconds]);
 
-  // Updates player speed when user changes setting
+  // Applies playback speed changes to the video player instance
   useEffect(() => {
     if (player) player.playbackRate = playbackSpeed;
   }, [playbackSpeed, player]);
