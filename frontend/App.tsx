@@ -14,8 +14,7 @@ import {
 } from "@expo-google-fonts/roboto";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import Constants from "expo-constants";
-import * as Sentry from "@sentry/react-native";
-import * as Clarity from "@microsoft/react-native-clarity";
+import { safeSentry, safeClarity, safePurchases } from "./src/utils/nativeModuleGuards";
 import {
   setClarityAuthStatus,
   initializeClarity,
@@ -27,7 +26,21 @@ import {
   isTokenExpired,
 } from "./src/utils/sessionUtils";
 import { validateToken } from "./src/api/auth";
-import Purchases from 'react-native-purchases';
+
+/**
+ * Native Module Development Protection
+ * 
+ * This app uses __DEV__ checks to prevent native modules from initializing
+ * in Expo Go development environment where they may not be available:
+ * 
+ * - Sentry: Error tracking (production only)
+ * - Microsoft Clarity: Analytics and user behavior (production only)  
+ * - RevenueCat: In-app purchases (production only)
+ * - Expo Haptics: Tactile feedback (production only)
+ * 
+ * These modules will only initialize and run in production builds,
+ * preventing runtime errors in Expo Go during development.
+ */
 
 // Screens
 import PhoneNumberVerifyScreen from "./src/screens/PhoneNumberVerifyScreen";
@@ -84,21 +97,24 @@ export default function App() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [showSplash, setShowSplash] = useState(true);
 
-  // Sentry configuration
+  // Sentry configuration - only in production builds
   const appVersion = Constants.expoConfig?.version;
   const buildNumber =
     Constants.expoConfig?.android?.versionCode ||
     Constants.expoConfig?.ios?.buildNumber;
 
-  Sentry.init({
-    dsn:
-      process.env.EXPO_APP_SENTRY_DSN ??
-      "https://158191e94f002220de7c311775b2d1cb@o4508449362411521.ingest.de.sentry.io/4509921469661264",
-    tracesSampleRate: 1.0,
-    release: `kadhaishorts@${appVersion}+${buildNumber}`,
-    environment: process.env.EXPO_PUBLIC_ENV ?? "development",
-    enableAutoSessionTracking: true,
-  });
+  // Initialize Sentry only in production builds to avoid Expo Go issues
+  if (!__DEV__) {
+    safeSentry.init({
+      dsn:
+        process.env.EXPO_APP_SENTRY_DSN ??
+        "https://158191e94f002220de7c311775b2d1cb@o4508449362411521.ingest.de.sentry.io/4509921469661264",
+      tracesSampleRate: 1.0,
+      release: `kadhaishorts@${appVersion}+${buildNumber}`,
+      environment: process.env.EXPO_PUBLIC_ENV ?? "development",
+      enableAutoSessionTracking: true,
+    });
+  }
 
   // Handle Splash animation timeout
   useEffect(() => {
@@ -112,8 +128,10 @@ export default function App() {
         await SecureStore.setItemAsync("accessToken", token);
         setIsAuthenticated(true); // switch stacks
 
-        // Track authentication status in Clarity
-        setClarityAuthStatus(true);
+        // Track authentication status in Clarity only in production
+        if (!__DEV__) {
+          setClarityAuthStatus(true);
+        }
       },
       signOut: async () => {
         await SecureStore.deleteItemAsync("accessToken");
@@ -121,8 +139,10 @@ export default function App() {
         await SecureStore.deleteItemAsync("userId");
         setIsAuthenticated(false);
 
-        // Track sign out in Clarity
-        setClarityAuthStatus(false);
+        // Track sign out in Clarity only in production
+        if (!__DEV__) {
+          setClarityAuthStatus(false);
+        }
       },
     }),
     []
@@ -139,14 +159,17 @@ export default function App() {
     if (!showSplash) {
       const checkAuth = async () => {
         try {
-          // Initialize Microsoft Clarity
-          const clarityInitialized = initializeClarity();
+          // Initialize Microsoft Clarity only in production builds
+          let clarityInitialized = false;
+          if (!__DEV__) {
+            clarityInitialized = initializeClarity();
 
-          if (clarityInitialized) {
-            // Set up session started callback
-            Clarity.setOnSessionStartedCallback((sessionId) => {
-              console.log("Clarity session started:", sessionId);
-            });
+            if (clarityInitialized) {
+              // Set up session started callback
+              safeClarity.setOnSessionStartedCallback((sessionId: string) => {
+                console.log("Clarity session started:", sessionId);
+              });
+            }
           }
 
           const token = await SecureStore.getItemAsync("accessToken");
@@ -155,32 +178,44 @@ export default function App() {
             if (isTokenExpired(token)) {
               console.log("Token is expired, clearing authentication");
               await auth.signOut();
-              setClarityAuthStatus(false);
+              if (!__DEV__) {
+                setClarityAuthStatus(false);
+              }
             } else {
               // Validate token with backend
               try {
                 const response = await validateToken();
                 if (response.data?.is_valid) {
                   setIsAuthenticated(true);
-                  setClarityAuthStatus(true);
+                  if (!__DEV__) {
+                    setClarityAuthStatus(true);
+                  }
                 } else {
                   console.log("Token validation failed");
                   await auth.signOut();
-                  setClarityAuthStatus(false);
+                  if (!__DEV__) {
+                    setClarityAuthStatus(false);
+                  }
                 }
               } catch (error) {
                 console.log("Token validation error:", error);
                 // Token is invalid or network error - sign out
                 await auth.signOut();
-                setClarityAuthStatus(false);
+                if (!__DEV__) {
+                  setClarityAuthStatus(false);
+                }
               }
             }
           } else {
-            setClarityAuthStatus(false);
+            if (!__DEV__) {
+              setClarityAuthStatus(false);
+            }
           }
         } catch (error) {
           console.error("Error checking auth token", error);
-          setClarityAuthStatus(false);
+          if (!__DEV__) {
+            setClarityAuthStatus(false);
+          }
         }
         setLoading(false);
       };
@@ -195,11 +230,14 @@ export default function App() {
   };
 
   useEffect(() => {
-    Purchases.setLogLevel(Purchases.LOG_LEVEL.DEBUG)
-    if (Platform.OS === 'ios') {
-    	Purchases.configure({ apiKey: process.env.EXPO_PUBLIC_REVENUECAT_IOS_API_KEY });
-    } else if (Platform.OS === 'android') {
-    	Purchases.configure({ apiKey: process.env.EXPO_PUBLIC_REVENUECAT_API_KEY_ANDROID });
+    // Configure RevenueCat only in production builds to avoid Expo Go issues
+    if (!__DEV__) {
+      safePurchases.setLogLevel('DEBUG');
+      if (Platform.OS === 'ios') {
+      	safePurchases.configure({ apiKey: process.env.EXPO_PUBLIC_REVENUECAT_IOS_API_KEY });
+      } else if (Platform.OS === 'android') {
+      	safePurchases.configure({ apiKey: process.env.EXPO_PUBLIC_REVENUECAT_API_KEY_ANDROID });
+      }
     }
   }, []);
 
@@ -238,16 +276,16 @@ export default function App() {
             <NavigationContainer
               ref={navigationRef}
               onReady={() => {
-                if (isClarityEnabled()) {
+                if (!__DEV__ && isClarityEnabled()) {
                   const currentRoute = navigationRef.getCurrentRoute();
                   if (currentRoute) {
                     routeNameRef.current = currentRoute.name;
-                    Clarity.setCurrentScreenName(currentRoute.name);
+                    safeClarity.setCurrentScreenName(currentRoute.name);
                   }
                 }
               }}
               onStateChange={() => {
-                if (isClarityEnabled()) {
+                if (!__DEV__ && isClarityEnabled()) {
                   const previousRouteName = routeNameRef.current;
                   const currentRoute = navigationRef.getCurrentRoute();
                   const currentRouteName = currentRoute?.name;
@@ -257,10 +295,10 @@ export default function App() {
                     currentRouteName
                   ) {
                     routeNameRef.current = currentRouteName;
-                    Clarity.setCurrentScreenName(currentRouteName);
+                    safeClarity.setCurrentScreenName(currentRouteName);
 
                     // Optional: Send custom event for screen navigation
-                    Clarity.sendCustomEvent(
+                    safeClarity.sendCustomEvent(
                       `Screen_${currentRouteName}_Viewed`
                     );
                   }

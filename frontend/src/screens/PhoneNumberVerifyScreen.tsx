@@ -10,6 +10,7 @@ import {
   ActivityIndicator,
   Keyboard,
 } from "react-native";
+import { parsePhoneNumberFromString } from 'libphonenumber-js';
 import StyledSolidButton from "../components/StyledSolidButton";
 import { useNavigation } from "@react-navigation/native";
 import SecondaryLogo from "@assets/loginVerification/Secondary-logo.svg";
@@ -20,17 +21,18 @@ import { phoneNumberSchema } from "../schemas/validationSchemas";
 import { getErrorMessage } from "utils/error.";
 
 const COUNTRY_CODES = [
-  { code: "IN", name: "India", dial_code: "+91" },
-  { code: "US", name: "United States", dial_code: "+1" },
-  { code: "GB", name: "United Kingdom", dial_code: "+44" },
-  { code: "AE", name: "United Arab Emirates", dial_code: "+971" },
-  { code: "AU", name: "Australia", dial_code: "+61" },
+  { code: "IN", name: "India", dial_code: "+91", iso: "IN" },
+  { code: "US", name: "United States", dial_code: "+1", iso: "US" },
+  { code: "GB", name: "United Kingdom", dial_code: "+44", iso: "GB" },
+  { code: "AE", name: "United Arab Emirates", dial_code: "+971", iso: "AE" },
+  { code: "AU", name: "Australia", dial_code: "+61", iso: "AU" },
 ];
 
 const PhoneNumberVerifyScreen: React.FC = () => {
   const navigation = useNavigation<any>();
   const [phone, setPhone] = useState("");
   const [callingCode, setCallingCode] = useState("+91");
+  const [selectedCountry, setSelectedCountry] = useState(COUNTRY_CODES[0]); // Default to India
   const [modalVisible, setModalVisible] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState<{ phone?: string }>({});
@@ -160,8 +162,65 @@ const PhoneNumberVerifyScreen: React.FC = () => {
               placeholder="Mobile number"
               placeholderTextColor="#999"
               keyboardType="phone-pad"
+              textContentType="telephoneNumber"
+              autoComplete="tel"
               value={phone}
-              onChangeText={setPhone}
+              onChangeText={(text) => {
+                // Allow digits and + symbol
+                const cleaned = text.replace(/[^0-9+]/g, "");
+                
+                try {
+                  // Handle case where user types full international number
+                  // e.g., +917373072285 when +91 is already selected
+                  let processedInput = cleaned;
+                  
+                  // If input starts with +, try to parse it as international number
+                  if (cleaned.startsWith('+')) {
+                    const phoneNumber = parsePhoneNumberFromString(cleaned);
+                    if (phoneNumber && phoneNumber.isValid()) {
+                      // Extract just the national number
+                      setPhone(phoneNumber.nationalNumber);
+                      return;
+                    }
+                  }
+                  
+                  // If input starts with the selected country code (without +)
+                  const selectedCountryCode = selectedCountry.dial_code.replace('+', '');
+                  if (cleaned.startsWith(selectedCountryCode)) {
+                    // Remove the country code from input since it's already in dropdown
+                    processedInput = cleaned.slice(selectedCountryCode.length);
+                  }
+                  
+                  // Try to parse with selected country context
+                  const fullNumber = `${selectedCountry.dial_code}${processedInput}`;
+                  const phoneNumber = parsePhoneNumberFromString(fullNumber);
+                  
+                  if (phoneNumber && phoneNumber.isValid()) {
+                    // Use the national number (without country code)
+                    setPhone(phoneNumber.nationalNumber);
+                  } else {
+                    // Fallback: use processed input (cleaned, country code removed)
+                    setPhone(processedInput);
+                  }
+                } catch (error) {
+                  // If all parsing fails, just use digits without country code
+                  const selectedCountryCode = selectedCountry.dial_code.replace('+', '');
+                  let fallback = cleaned.replace(/^\+/, ''); // Remove leading +
+                  
+                  // Remove country code if it appears at the start
+                  if (fallback.startsWith(selectedCountryCode)) {
+                    fallback = fallback.slice(selectedCountryCode.length);
+                  }
+                  
+                  setPhone(fallback);
+                }
+              }}
+              returnKeyType="done"
+              onSubmitEditing={() => {
+                if (phone) {
+                  handleContinue();
+                }
+              }}
             />
           </View>
 
@@ -201,6 +260,7 @@ const PhoneNumberVerifyScreen: React.FC = () => {
                     }}
                     onPress={() => {
                       setCallingCode(item.dial_code);
+                      setSelectedCountry(item);
                       setModalVisible(false);
                     }}
                   >

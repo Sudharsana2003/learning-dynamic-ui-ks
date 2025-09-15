@@ -6,18 +6,20 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./src/assets/Kadhaishorts_Logo.png",
-    "plugins": [
-      [
-        "expo-video",
-        {
-          "supportsBackgroundPlayback": true,
-          "supportsPictureInPicture": true
-        }
-      ],
-      "expo-font",
-      "expo-secure-store",
-      "expo-dev-client"
+    "userInterfaceStyle": "dark",
+    "splash": {
+      "image": "./src/assets/Kadhaishorts_Logo.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#000000"
+    },
+    "assetBundlePatterns": [
+      "**/*"
     ],
+    "scheme": "kadhaishorts",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.victopialabs.kadhaishorts"
+    },
     "android": {
       "package": "com.victopialabs.kadhaishorts",
       "adaptiveIcon": {
@@ -26,6 +28,15 @@
       },
       "permissions": ["BILLING"]
     },
+    "web": {
+      "favicon": "./src/assets/Kadhaishorts_Logo.png"
+    },
+    "plugins": [
+      "expo-font",
+      "expo-secure-store",
+      "expo-dev-client",
+      "expo-video"
+    ],
     "extra": {
       "eas": {
         "projectId": "b832c7ad-a387-486d-b206-5f2a3d7c7387"

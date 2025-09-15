@@ -7,7 +7,7 @@ import {
   Animated,
   ScrollView,
 } from "react-native";
-import Purchases from "react-native-purchases";
+import { safePurchases } from "../../utils/nativeModuleGuards";
 import { LinearGradient } from "expo-linear-gradient";
 import CoinIcon from "../../assets/homeScreen/SingleCoin.svg";
 import SecurePaymentBg from "../../assets/profilePage/SecurePaymentBg.svg";
@@ -80,17 +80,24 @@ const CoinPurchaseComponent: React.FC<CoinPurchaseComponentProps> = ({ fetchCall
         return;
       }
 
-      // Step 2: RevenueCat purchase flow
+      // Step 2: RevenueCat purchase flow (skip in development/Expo Go)
+      if (__DEV__) {
+        console.log("RevenueCat purchase skipped in development mode (Expo Go)");
+        setError("Purchases are not available in development mode. Please test on a production build.");
+        setLoading(false);
+        return;
+      }
+
       const productIdentifier = pkg.platform_store_id;
       console.log("Looking for product identifier:", productIdentifier);
       
-      const offerings = await Purchases.getOfferings();
+      const offerings = await safePurchases.getOfferings();
       console.log("RevenueCat offerings:", offerings);
 
       let targetPackage = null;
       if (offerings.current && offerings.current.availablePackages) {
         targetPackage = offerings.current.availablePackages.find(
-          (p) => p.product.identifier === productIdentifier
+          (p: any) => p.product.identifier === productIdentifier
         );
       }
       
@@ -104,7 +111,7 @@ const CoinPurchaseComponent: React.FC<CoinPurchaseComponentProps> = ({ fetchCall
       console.log("Found target package:", targetPackage);
 
       // Step 3: Execute RevenueCat purchase
-      const purchaseResult = await Purchases.purchasePackage(targetPackage);
+      const purchaseResult = await safePurchases.purchasePackage(targetPackage);
       console.log("RevenueCat purchase result:", purchaseResult);
 
       // Step 4: Extract receipt data with comprehensive fallbacks

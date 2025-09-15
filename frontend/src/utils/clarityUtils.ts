@@ -1,7 +1,6 @@
-import * as Clarity from '@microsoft/react-native-clarity';
-
 /**
  * Utility functions for Microsoft Clarity integration
+ * Uses dynamic imports to avoid loading native modules in Expo Go
  */
 
 /**
@@ -21,9 +20,15 @@ export const isClarityEnabled = (): boolean => {
 
 /**
  * Initialize Clarity with environment configuration
- * Only initializes if EXPO_PUBLIC_CLARITY_ENABLED is true
+ * Only initializes if EXPO_PUBLIC_CLARITY_ENABLED is true and not in development mode
  */
 export const initializeClarity = (additionalConfig?: Partial<any>) => {
+  // Skip initialization in development mode (Expo Go)
+  if (__DEV__) {
+    console.log('Clarity initialization skipped in development mode (Expo Go)');
+    return false;
+  }
+
   // Check if Clarity is enabled in environment
   if (!isClarityEnabled()) {
     console.log('Clarity is disabled in environment (EXPO_PUBLIC_CLARITY_ENABLED=false). Skipping initialization.');
@@ -37,13 +42,16 @@ export const initializeClarity = (additionalConfig?: Partial<any>) => {
     return false;
   }
 
-  const defaultConfig = {
-    logLevel: __DEV__ ? Clarity.LogLevel.Verbose : Clarity.LogLevel.None
-  };
-
-  const config = { ...defaultConfig, ...additionalConfig };
-
   try {
+    // Dynamic import to avoid loading native module in Expo Go
+    const Clarity = require('@microsoft/react-native-clarity');
+    
+    const defaultConfig = {
+      logLevel: !__DEV__ ? Clarity.LogLevel.None : Clarity.LogLevel.Verbose
+    };
+
+    const config = { ...defaultConfig, ...additionalConfig };
+
     Clarity.initialize(projectId, config);
     console.log('Clarity initialized successfully with project ID:', projectId);
     return true;
@@ -58,9 +66,10 @@ export const initializeClarity = (additionalConfig?: Partial<any>) => {
  * This helps identify users across sessions
  */
 export const setClarityUserId = (userId: string) => {
-  if (!isClarityEnabled()) return;
+  if (__DEV__ || !isClarityEnabled()) return;
   
   try {
+    const Clarity = require('@microsoft/react-native-clarity');
     Clarity.setCustomUserId(userId);
     console.log('Clarity user ID set:', userId);
   } catch (error) {
@@ -73,9 +82,10 @@ export const setClarityUserId = (userId: string) => {
  * Useful for filtering sessions in the Clarity dashboard
  */
 export const setClarityTag = (key: string, value: string) => {
-  if (!isClarityEnabled()) return;
+  if (__DEV__ || !isClarityEnabled()) return;
   
   try {
+    const Clarity = require('@microsoft/react-native-clarity');
     Clarity.setCustomTag(key, value);
     console.log(`Clarity tag set: ${key} = ${value}`);
   } catch (error) {
@@ -88,9 +98,10 @@ export const setClarityTag = (key: string, value: string) => {
  * Track specific user interactions
  */
 export const sendClarityEvent = (eventName: string) => {
-  if (!isClarityEnabled()) return;
+  if (__DEV__ || !isClarityEnabled()) return;
   
   try {
+    const Clarity = require('@microsoft/react-native-clarity');
     Clarity.sendCustomEvent(eventName);
     console.log('Clarity event sent:', eventName);
   } catch (error) {
@@ -102,9 +113,10 @@ export const sendClarityEvent = (eventName: string) => {
  * Get the current Clarity session ID
  */
 export const getClaritySessionId = async (): Promise<string | null> => {
-  if (!isClarityEnabled()) return null;
+  if (__DEV__ || !isClarityEnabled()) return null;
   
   try {
+    const Clarity = require('@microsoft/react-native-clarity');
     const sessionId = await Clarity.getCurrentSessionId();
     return sessionId || null;
   } catch (error) {
@@ -117,9 +129,10 @@ export const getClaritySessionId = async (): Promise<string | null> => {
  * Get the current Clarity session URL for debugging
  */
 export const getClaritySessionUrl = async (): Promise<string | null> => {
-  if (!isClarityEnabled()) return null;
+  if (__DEV__ || !isClarityEnabled()) return null;
   
   try {
+    const Clarity = require('@microsoft/react-native-clarity');
     const sessionUrl = await Clarity.getCurrentSessionUrl();
     return sessionUrl || null;
   } catch (error) {
@@ -133,7 +146,7 @@ export const getClaritySessionUrl = async (): Promise<string | null> => {
  * Call this when user logs in/out
  */
 export const setClarityAuthStatus = (isAuthenticated: boolean, userId?: string) => {
-  if (!isClarityEnabled()) return;
+  if (__DEV__ || !isClarityEnabled()) return;
   
   try {
     setClarityTag('authenticated', isAuthenticated.toString());
