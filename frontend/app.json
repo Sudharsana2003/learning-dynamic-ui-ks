@@ -3,7 +3,7 @@
     "name": "Kadhai shorts",
     "slug": "kadhai-shorts",
     "owner": "victopia",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "orientation": "portrait",
     "icon": "./src/assets/Kadhaishorts_Logo.png",
     "userInterfaceStyle": "dark",
@@ -26,7 +26,9 @@
         "foregroundImage": "./src/assets/Kadhaishorts_Logo.png",
         "backgroundColor": "#000000"
       },
-      "permissions": ["BILLING"]
+      "permissions": [
+        "BILLING"
+      ]
     },
     "web": {
       "favicon": "./src/assets/Kadhaishorts_Logo.png"
