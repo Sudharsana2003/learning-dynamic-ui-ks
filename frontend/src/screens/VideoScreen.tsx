@@ -354,9 +354,26 @@ const VideoScreen: React.FC<VideoScreenProps> = ({
 
   const handleShare = async () => {
     try {
-      await Share.share({ message: streamData?.stream_url || "" });
+      // Create enhanced deep link with episode-specific URL
+      let shareUrl: string;
+
+      shareUrl = `https://kadhaishorts.app/video/${episodeId}`;
+
+      const episodeName = episodeTitle || "this KadhaiShorts episode";
+      const episodeInfo = currentEpisodeNumber
+        ? `Episode ${currentEpisodeNumber}: ${episodeName}`
+        : episodeName;
+
+      const shareMessage = `Check out ${episodeInfo}!\n\n${shareUrl}`;
+
+      await Share.share({
+        message: shareMessage,
+        title: episodeTitle || "KadhaiShorts Episode",
+        url: shareUrl, // For platforms that support separate URL sharing
+      });
     } catch {
-      /* ignore */
+      // Handle share error
+      Alert.alert("Share", "Failed to share episode.");
     }
   };
 

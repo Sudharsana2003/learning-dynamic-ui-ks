@@ -1,5 +1,11 @@
 import { useState, useEffect, useMemo, createContext, useRef } from "react";
-import { View, ActivityIndicator, Text, StatusBar, Platform } from "react-native";
+import {
+  View,
+  ActivityIndicator,
+  Text,
+  StatusBar,
+  Platform,
+} from "react-native";
 import {
   NavigationContainer,
   useNavigationContainerRef,
@@ -14,7 +20,11 @@ import {
 } from "@expo-google-fonts/roboto";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import Constants from "expo-constants";
-import { safeSentry, safeClarity, safePurchases } from "./src/utils/nativeModuleGuards";
+import {
+  safeSentry,
+  safeClarity,
+  safePurchases,
+} from "./src/utils/nativeModuleGuards";
 import {
   setClarityAuthStatus,
   initializeClarity,
@@ -29,15 +39,15 @@ import { validateToken } from "./src/api/auth";
 
 /**
  * Native Module Development Protection
- * 
+ *
  * This app uses __DEV__ checks to prevent native modules from initializing
  * in Expo Go development environment where they may not be available:
- * 
+ *
  * - Sentry: Error tracking (production only)
- * - Microsoft Clarity: Analytics and user behavior (production only)  
+ * - Microsoft Clarity: Analytics and user behavior (production only)
  * - RevenueCat: In-app purchases (production only)
  * - Expo Haptics: Tactile feedback (production only)
- * 
+ *
  * These modules will only initialize and run in production builds,
  * preventing runtime errors in Expo Go during development.
  */
@@ -232,11 +242,15 @@ export default function App() {
   useEffect(() => {
     // Configure RevenueCat only in production builds to avoid Expo Go issues
     if (!__DEV__) {
-      safePurchases.setLogLevel('DEBUG');
-      if (Platform.OS === 'ios') {
-      	safePurchases.configure({ apiKey: process.env.EXPO_PUBLIC_REVENUECAT_IOS_API_KEY });
-      } else if (Platform.OS === 'android') {
-      	safePurchases.configure({ apiKey: process.env.EXPO_PUBLIC_REVENUECAT_API_KEY_ANDROID });
+      safePurchases.setLogLevel("DEBUG");
+      if (Platform.OS === "ios") {
+        safePurchases.configure({
+          apiKey: process.env.EXPO_PUBLIC_REVENUECAT_IOS_API_KEY,
+        });
+      } else if (Platform.OS === "android") {
+        safePurchases.configure({
+          apiKey: process.env.EXPO_PUBLIC_REVENUECAT_API_KEY_ANDROID,
+        });
       }
     }
   }, []);
@@ -275,6 +289,21 @@ export default function App() {
           <SafeAreaFullscreen>
             <NavigationContainer
               ref={navigationRef}
+              linking={{
+                prefixes: ["kadhaishorts://", "https://kadhaishorts.app"],
+                config: {
+                  screens: {
+                    VideoFeedScreen: {
+                      path: "video/:showId",
+                      parse: {
+                        showId: (showId: string) => parseInt(showId, 10),
+                        episode: (episode: string) => parseInt(episode, 10),
+                      },
+                    },
+                    CoinPurchaseScreen: "coins",
+                  } as any,
+                },
+              }}
               onReady={() => {
                 if (!__DEV__ && isClarityEnabled()) {
                   const currentRoute = navigationRef.getCurrentRoute();
