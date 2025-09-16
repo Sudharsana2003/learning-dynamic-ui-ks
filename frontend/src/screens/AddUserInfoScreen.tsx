@@ -148,7 +148,7 @@ const AddUserInfoScreen: React.FC = () => {
 
           {/* DOB */}
           <Text style={[typography.heading2, { marginBottom: 8 }]}>
-            Birth of date
+            Date of Birth
           </Text>
           <View
             style={{

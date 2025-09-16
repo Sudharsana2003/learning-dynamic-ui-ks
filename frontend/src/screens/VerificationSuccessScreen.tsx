@@ -15,7 +15,7 @@ const VerificationSuccessScreen: React.FC = () => {
   const handleExplorePress = async () => {
     const exists = await checkUserExists(phoneNumber);
     if (exists?.data?.exists) {
-      navigation.navigate("Home");
+      navigation.navigate("Root");
     } else {
       navigation.navigate("SelectLanguageScreen");
     }

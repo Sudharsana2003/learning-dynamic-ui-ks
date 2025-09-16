@@ -65,7 +65,7 @@ export default function SelectLanguageScreen() {
         "userLanguages",
         JSON.stringify(selectedLanguages)
       );
-      navigation.navigate("Home");
+      navigation.navigate("Root");
     } catch (error) {
       console.error(error);
       Alert.alert("Error", "Failed to update languages. Please try again.");
