@@ -23,17 +23,10 @@ import {
   addEpisodeToMyList,
   getMyListEpisodeStatus,
   getVideoStream,
+  getVideoQualities,
 } from "api/video";
 import { removeEpisodeFromMyList } from "api/mylist";
-
-const LANGUAGES = [
-  { code: "Ta", native: "தமிழ்", english: "Tamil" },
-  { code: "Te", native: "తెలుగు", english: "Telugu" },
-  { code: "Ml", native: "മലയാളം", english: "Malayalam" },
-  { code: "Kn", native: "ಕನ್ನಡ", english: "Kannada" },
-];
-
-const PLAYBACK_SPEEDS = [0.5, 1.0, 1.5, 2.0];
+import { LANGUAGES, PLAYBACK_SPEEDS, DEFAULT_QUALITY } from "manualData/VideoPlayer";
 
 type VideoScreenProps = {
   episodeId: number;
@@ -78,6 +71,8 @@ const VideoScreen: React.FC<VideoScreenProps> = ({
   const [episodesVisible, setEpisodesVisible] = useState(false);
   const [languageVisible, setLanguageVisible] = useState(false);
   const [selectedLanguage, setSelectedLanguage] = useState("Ta");
+  const [selectedQuality, setSelectedQuality] = useState(DEFAULT_QUALITY);
+  const [availableQualities, setAvailableQualities] = useState<string[]>([]);
 
   // --- Unlock Episode Modal state ---
   const [unlockModalVisible, setUnlockModalVisible] = useState(false);
@@ -114,6 +109,28 @@ const VideoScreen: React.FC<VideoScreenProps> = ({
     p.loop = true;
     p.play();
   });
+
+  // Load available video qualities on component mount
+  useEffect(() => {
+    const loadQualities = async () => {
+      try {
+        const response = await getVideoQualities();
+        const qualities = response.data.qualities || [];
+        setAvailableQualities(qualities.map((q: any) => q.key));
+        
+        // Set default quality if not already set
+        if (!selectedQuality && response.data.default) {
+          setSelectedQuality(response.data.default);
+        }
+      } catch (error) {
+        console.error("Failed to load video qualities:", error);
+        // Set fallback qualities
+        setAvailableQualities(["auto", "1080p", "720p", "480p", "360p"]);
+      }
+    };
+
+    loadQualities();
+  }, []);
 
   // Manages episode status in user's saved list
   useEffect(() => {
@@ -199,14 +216,14 @@ const VideoScreen: React.FC<VideoScreenProps> = ({
         if (getValidStreamData) {
           streamData = await getValidStreamData(
             episodeId,
-            episodePlayback?.stream_data?.quality || "hls",
+            selectedQuality || "auto",
             episodePlayback?.stream_data?.language_code || null
           );
         } else {
           // Fallback to direct API call for backward compatibility
           const response = await getVideoStream({
             episode_id: episodePlayback.episode_id ?? episodeId,
-            quality: episodePlayback?.stream_data?.quality || "hls",
+            quality: selectedQuality || "auto",
             duration_seconds:
               episodePlayback?.stream_data?.duration_seconds || 1800,
             language_code: episodePlayback?.stream_data?.language_code || null,
@@ -346,6 +363,42 @@ const VideoScreen: React.FC<VideoScreenProps> = ({
     // This prevents conflicts when user navigates to different episodes
   };
 
+  const handleQualityChange = async (newQuality: string) => {
+    if (newQuality === selectedQuality) return;
+    
+    setSelectedQuality(newQuality);
+    setQualityVisible(false);
+    
+    // If we have access to the episode, refetch stream with new quality
+    if (streamData && !isLocked) {
+      setLoadingStream(true);
+      try {
+        const response = await getVideoStream({
+          episode_id: episodeId,
+          quality: newQuality,
+          duration_seconds: streamData.duration_seconds || 1800,
+          language_code: streamData.language_code || null,
+          platform: "android",
+        });
+        
+        const newStreamData = response.data.stream_data;
+        setStreamData(newStreamData);
+        onCacheStream?.(episodeId, newStreamData);
+        
+        // Update player source
+        if (player && newStreamData?.stream_url) {
+          player.replace(newStreamData.stream_url);
+        }
+      } catch (error) {
+        console.error("Failed to change video quality:", error);
+        // Revert quality selection on error
+        setSelectedQuality(selectedQuality);
+      } finally {
+        setLoadingStream(false);
+      }
+    }
+  };
+
   const togglePlayback = () => {
     if (!player) return;
     player.playing ? player.pause() : player.play();
@@ -354,9 +407,26 @@ const VideoScreen: React.FC<VideoScreenProps> = ({
 
   const handleShare = async () => {
     try {
-      await Share.share({ message: streamData?.stream_url || "" });
+      // Create enhanced deep link with episode-specific URL
+      let shareUrl: string;
+
+      shareUrl = `https://kadhaishorts.app/video/${episodeId}`;
+
+      const episodeName = episodeTitle || "this KadhaiShorts episode";
+      const episodeInfo = currentEpisodeNumber
+        ? `Episode ${currentEpisodeNumber}: ${episodeName}`
+        : episodeName;
+
+      const shareMessage = `Check out ${episodeInfo}!\n\n${shareUrl}`;
+
+      await Share.share({
+        message: shareMessage,
+        title: episodeTitle || "KadhaiShorts Episode",
+        url: shareUrl, // For platforms that support separate URL sharing
+      });
     } catch {
-      /* ignore */
+      // Handle share error
+      Alert.alert("Share", "Failed to share episode.");
     }
   };
 
@@ -428,7 +498,7 @@ const VideoScreen: React.FC<VideoScreenProps> = ({
         }}
         playbackSpeed={playbackSpeed}
         selectedLanguage={selectedLanguage}
-        selectedQuality={""}
+        selectedQuality={selectedQuality}
       />
       <SpeedSelectionModal
         visible={speedVisible}
@@ -453,9 +523,9 @@ const VideoScreen: React.FC<VideoScreenProps> = ({
       <QualitySelectionModal
         visible={qualityVisible}
         onClose={() => setQualityVisible(false)}
-        qualities={[]}
-        selectedQuality={""}
-        onSelectQuality={() => setQualityVisible(false)}
+        qualities={availableQualities}
+        selectedQuality={selectedQuality}
+        onSelectQuality={handleQualityChange}
       />
 
       {/* Episodes Drawer */}

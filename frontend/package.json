@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "main": "index.ts",
   "scripts": {
-    "dev": "expo start",
+    "dev": "expo start --go -c",
     "start": "expo start --no-dev --minify"
   },
   "dependencies": {
@@ -17,12 +17,14 @@
     "@sentry/react-native": "^6.20.0",
     "axios": "^1.11.0",
     "expo": "^54.0.0",
+    "expo-constants": "~18.0.8",
     "expo-dev-client": "~6.0.12",
     "expo-font": "~14.0.8",
     "expo-haptics": "^15.0.7",
     "expo-linear-gradient": "~15.0.7",
     "expo-secure-store": "~15.0.7",
     "expo-status-bar": "~3.0.8",
+    "expo-updates": "~29.0.10",
     "expo-video": "~3.0.11",
     "libphonenumber-js": "^1.12.17",
     "lottie-react-native": "~7.3.1",

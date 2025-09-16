@@ -8,6 +8,7 @@ import HdVideoIcon from "@assets/videoPlayer/SettingsDrawerIcons/hd-video-Icon.s
 import PlaybackSpeedIcon from "@assets/videoPlayer/SettingsDrawerIcons/playback-speed-Icon.svg";
 import RightArrowIcon from "@assets/videoPlayer/SettingsDrawerIcons/right-arrow-icon.svg";
 import { typography } from "theme/typography";
+import { getQualityLabel } from "manualData/VideoPlayer";
 
 type Props = {
   visible: boolean;
@@ -122,7 +123,7 @@ const SettingsModal: React.FC<Props> = ({
                 { marginLeft: 6, color: "#929596", fontWeight: "bold" },
               ]}
             >
-              hshj
+              {getQualityLabel(selectedQuality)}
             </Text>
           </View>
           <RightArrowIcon

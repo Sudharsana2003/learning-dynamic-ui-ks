@@ -323,10 +323,15 @@ class EpisodeVideoStreamView(APIView):
 
             # Generate authenticated streaming URL with validated duration
             try:
+                # Import quality utilities
+                from contents.quality_utils import VideoQualityManager
+                validated_quality = VideoQualityManager.validate_quality(quality)
+                
                 stream_url = create_authenticated_stream_url(
                     episode=episode,
                     expires_in=safe_duration,
-                    language_code=language_code
+                    language_code=language_code,
+                    quality=validated_quality
                 )
             except Exception as e:
                 logger.error(
@@ -375,7 +380,7 @@ class EpisodeVideoStreamView(APIView):
                 "expires_at": expires_at,
                 "duration_seconds": safe_duration,  # Return validated duration
                 "video_duration_seconds": video_duration,  # Actual video length
-                "quality": quality,
+                "quality": validated_quality,
                 "language_code": language_code,
                 "is_authenticated": True,
                 "requires_entitlement": True,
@@ -530,7 +535,7 @@ class EpisodePlaybackView(APIView):
                     "poster_url": video_metadata.get("poster"),
                     "expires_at": None,
                     "duration_seconds": video_duration_seconds,
-                    "quality": "hls",
+                    "quality": "auto",
                     "is_authenticated": False,  # Not yet authenticated
                     "requires_entitlement": True,
                     "ip_restricted": True,
@@ -730,6 +735,30 @@ class UserVideoHistoryView(APIView):
         except Exception as e:
             return Response(
                 {"error": "Failed to remove episodes from history"},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+
+
+class VideoQualitiesView(APIView):
+    """Get available video quality options"""
+    
+    permission_classes = [IsAuthenticated]
+    
+    def get(self, request):
+        """Get list of available video quality levels"""
+        try:
+            from contents.quality_utils import VideoQualityManager
+            qualities = VideoQualityManager.get_available_qualities()
+            
+            return Response({
+                "qualities": qualities,
+                "default": "auto"
+            })
+            
+        except Exception as e:
+            logger.error(f"Failed to get video qualities: {str(e)}")
+            return Response(
+                {"error": "Failed to get video qualities"},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
 

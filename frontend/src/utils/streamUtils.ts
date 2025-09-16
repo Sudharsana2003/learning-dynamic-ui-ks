@@ -6,7 +6,9 @@
  * and optimal performance.
  */
 
+import apiClient from "api/apiClient";
 import { getVideoStream } from "api/video";
+import { DEFAULT_QUALITY } from "manualData/VideoPlayer";
 
 export interface StreamCacheEntry {
   /** The complete stream data object returned from the API */
@@ -78,14 +80,14 @@ export const getTimeUntilExpiration = (cacheEntry: StreamCacheEntry): number | n
  * handling for different failure scenarios.
  * 
  * @param episodeId - The episode to generate a stream URL for
- * @param quality - Video quality preference (default: "hls")
+ * @param quality - Video quality preference (default from VideoPlayer constants)
  * @param language_code - Audio language preference for multi-language content
  * @param platform - Platform identifier for analytics (default: "mobile")
  * @returns Promise resolving to fresh stream data, or null if request fails
  */
 export const refreshStreamUrl = async (
   episodeId: number,
-  quality: string = "hls",
+  quality: string = DEFAULT_QUALITY,
   language_code?: string,
   platform: string = "mobile"
 ): Promise<any | null> => {

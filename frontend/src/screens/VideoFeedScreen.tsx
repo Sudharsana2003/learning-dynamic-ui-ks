@@ -2,16 +2,20 @@ import React, { useEffect, useState, useRef, useCallback } from "react";
 import { View, FlatList, Dimensions, ViewToken } from "react-native";
 import VideoScreen from "./VideoScreen";
 import { useRoute } from "@react-navigation/native";
-import { getEpisodesForShow, getVideoPlayback, getVideoStream } from "api/video";
-import { 
-  isStreamExpired, 
-  refreshStreamUrl, 
-  cleanupStreamCache, 
+import {
+  getEpisodesForShow,
+  getVideoPlayback,
+  getVideoStream,
+} from "api/video";
+import {
+  isStreamExpired,
+  refreshStreamUrl,
+  cleanupStreamCache,
   removeExpiredEntries,
   createCacheEntry,
   getCacheStats,
   type StreamCache,
-  type StreamCacheEntry 
+  type StreamCacheEntry,
 } from "utils/streamUtils";
 
 const { height } = Dimensions.get("window");
@@ -34,7 +38,7 @@ type RouteParams = {
 
 const VideoFeedScreen: React.FC = () => {
   const route = useRoute();
-  const { showId, episodeId: initialEpisodeId  } = route.params as RouteParams;
+  const { showId, episodeId: selectedEpisodeId } = route.params as RouteParams;
 
   const [episodes, setEpisodes] = useState<Episode[]>([]);
   const [playbackData, setPlaybackData] = useState<PlaybackData>({});
@@ -45,16 +49,22 @@ const VideoFeedScreen: React.FC = () => {
 
   const flatListRef = useRef<FlatList<Episode>>(null);
 
-  const initialEpisodeIdRef = useRef<number | undefined>(initialEpisodeId);
-  
+  const selectedEpisodeIdRef = useRef<number | undefined>(selectedEpisodeId);
+
   // Initialize cache cleanup mechanisms for memory management
   useEffect(() => {
     // Set up periodic cleanup of expired entries
     const cleanupInterval = setInterval(() => {
-      setStreamCache(prevCache => {
+      setStreamCache((prevCache) => {
         const cleanedCache = removeExpiredEntries(prevCache);
-        if (Object.keys(cleanedCache).length !== Object.keys(prevCache).length) {
-          console.log(`Cleaned up expired cache entries. Before: ${Object.keys(prevCache).length}, After: ${Object.keys(cleanedCache).length}`);
+        if (
+          Object.keys(cleanedCache).length !== Object.keys(prevCache).length
+        ) {
+          console.log(
+            `Cleaned up expired cache entries. Before: ${
+              Object.keys(prevCache).length
+            }, After: ${Object.keys(cleanedCache).length}`
+          );
         }
         return cleanedCache;
       });
@@ -68,65 +78,91 @@ const VideoFeedScreen: React.FC = () => {
   }, []);
 
   // Clean up cache entries for episodes that are no longer in the list
-useEffect(() => {
-  if (episodes.length === 0) return;
+  useEffect(() => {
+    if (episodes.length === 0) return;
 
-  const currentEpisodeIds = new Set(episodes.map(ep => ep.id));
+    const currentEpisodeIds = new Set(episodes.map((ep) => ep.id));
 
-  setStreamCache(prevCache => {
-    const cleaned = cleanupStreamCache(prevCache, currentEpisodeIds);
+    setStreamCache((prevCache) => {
+      const cleaned = cleanupStreamCache(prevCache, currentEpisodeIds);
 
-    // Log stats after cleaning
-    const stats = getCacheStats(cleaned);
-    if (stats.totalEntries > 0) {
-      console.log("Stream cache stats:", stats);
-    }
+      // Log stats after cleaning
+      const stats = getCacheStats(cleaned);
+      if (stats.totalEntries > 0) {
+        console.log("Stream cache stats:", stats);
+      }
 
-    return cleaned;
-  });
-}, [episodes]);
+      return cleaned;
+    });
+  }, [episodes]);
 
   // Check if a cached stream URL has expired
-  const isStreamExpiredLocal = useCallback((cacheEntry: StreamCacheEntry): boolean => {
-    return isStreamExpired(cacheEntry, 5); // 5 minute buffer
-  }, []);
+  const isStreamExpiredLocal = useCallback(
+    (cacheEntry: StreamCacheEntry): boolean => {
+      return isStreamExpired(cacheEntry, 5); // 5 minute buffer
+    },
+    []
+  );
 
   // Refresh expired stream URL
-  const refreshStreamUrlLocal = useCallback(async (episodeId: number, quality: string = "hls", language_code?: string) => {
-    try {
-      const streamData = await refreshStreamUrl(episodeId, quality, language_code, "mobile");
-      
-      if (streamData) {
-        const newCacheEntry = createCacheEntry(episodeId, streamData, quality, language_code);
-        setStreamCache(prev => ({
-          ...prev,
-          [episodeId]: newCacheEntry
-        }));
-        return streamData;
+  const refreshStreamUrlLocal = useCallback(
+    async (
+      episodeId: number,
+      quality: string = "hls",
+      language_code?: string
+    ) => {
+      try {
+        const streamData = await refreshStreamUrl(
+          episodeId,
+          quality,
+          language_code,
+          "mobile"
+        );
+
+        if (streamData) {
+          const newCacheEntry = createCacheEntry(
+            episodeId,
+            streamData,
+            quality,
+            language_code
+          );
+          setStreamCache((prev) => ({
+            ...prev,
+            [episodeId]: newCacheEntry,
+          }));
+          return streamData;
+        }
+      } catch (error) {
+        console.error(
+          `Failed to refresh stream URL for episode ${episodeId}:`,
+          error
+        );
+        // Clear failed entry to prevent stale data issues
+        setStreamCache((prev) => {
+          const newCache = { ...prev };
+          delete newCache[episodeId];
+          return newCache;
+        });
       }
-    } catch (error) {
-      console.error(`Failed to refresh stream URL for episode ${episodeId}:`, error);
-      // Clear failed entry to prevent stale data issues
-      setStreamCache(prev => {
-        const newCache = { ...prev };
-        delete newCache[episodeId];
-        return newCache;
-      });
-    }
-    return null;
-  }, []);
+      return null;
+    },
+    []
+  );
 
   // Get valid stream data, refreshing if expired
-  const getValidStreamData = useCallback(async (episodeId: number, quality?: string, language_code?: string) => {
-    const cacheEntry = streamCache[episodeId];
-    
-    // If no cache entry or expired, refresh
-    if (!cacheEntry || isStreamExpiredLocal(cacheEntry)) {
-      return await refreshStreamUrlLocal(episodeId, quality, language_code);
-    }
-    
-    return cacheEntry.stream_data;
-  }, [streamCache, isStreamExpiredLocal, refreshStreamUrlLocal]);
+  const getValidStreamData = useCallback(
+    async (episodeId: number, quality?: string, language_code?: string) => {
+      const cacheEntry = streamCache[episodeId];
+
+      // If no cache entry or expired, refresh
+      if (!cacheEntry || isStreamExpiredLocal(cacheEntry)) {
+        return await refreshStreamUrlLocal(episodeId, quality, language_code);
+      }
+
+      return cacheEntry.stream_data;
+    },
+    [streamCache, isStreamExpiredLocal, refreshStreamUrlLocal]
+  );
   // Fetch episodes for the show
   const fetchEpisodes = async () => {
     if (!showId) return;
@@ -163,23 +199,34 @@ useEffect(() => {
     fetchEpisodes();
   }, [showId]);
 
-     useEffect(() => {
-    if (!episodes.length) return;
-    if (!initialEpisodeIdRef.current) return;
-    const idx = episodes.findIndex((e) => e.id === initialEpisodeIdRef.current);
-    if (idx >= 0) {
-      setActiveIndex(idx);
+  useEffect(() => {
+    if (episodes.length === 0 || !selectedEpisodeIdRef.current) return;
+    const selectedIndex = episodes.findIndex(
+      (e) => e.id === selectedEpisodeIdRef.current
+    );
+    if (selectedIndex >= 0 && selectedIndex !== activeIndex) {
+      setActiveIndex(selectedIndex);
+
       try {
-        flatListRef.current?.scrollToIndex({ index: idx, animated: false });
+        flatListRef.current?.scrollToIndex({
+          index: selectedIndex,
+          animated: false,
+        });
       } catch {
         // fallback: timeout if item not yet measured
         setTimeout(() => {
-          flatListRef.current?.scrollToIndex({ index: idx, animated: false });
-        }, 50);
+          flatListRef.current?.scrollToIndex({
+            index: selectedIndex,
+            animated: false,
+          });
+        }, 100);
       }
+    } else if (selectedEpisodeId && selectedIndex === -1) {
+      console.warn(
+        `Deep link: Episode ${selectedEpisodeId} not found in show ${showId}`
+      );
     }
-    initialEpisodeIdRef.current = undefined;
-  }, [episodes]);
+  }, [episodes, activeIndex]);
 
   // Fetch playback data for visible episode
   useEffect(() => {
@@ -223,36 +270,42 @@ useEffect(() => {
     }
   };
 
-  const handleCacheStream = useCallback((episodeId: number, streamData: any) => {
-    const cacheEntry = createCacheEntry(
-      episodeId,
-      streamData,
-      streamData.quality || "hls",
-      streamData.language_code
-    );
-    
-    setStreamCache((prev) => ({ ...prev, [episodeId]: cacheEntry }));
-  }, []);
+  const handleCacheStream = useCallback(
+    (episodeId: number, streamData: any) => {
+      const cacheEntry = createCacheEntry(
+        episodeId,
+        streamData,
+        streamData.quality || "hls",
+        streamData.language_code
+      );
+
+      setStreamCache((prev) => ({ ...prev, [episodeId]: cacheEntry }));
+    },
+    []
+  );
 
   // Retrieves cached stream data with automatic expiration validation
-  const getCachedStream = useCallback((episodeId: number) => {
-    const cacheEntry = streamCache[episodeId];
-    
-    if (!cacheEntry) return null;
-    
-    // If expired, return null to trigger refresh
-    if (isStreamExpiredLocal(cacheEntry)) {
-      // Clean up expired entry to maintain cache health
-      setStreamCache(prev => {
-        const newCache = { ...prev };
-        delete newCache[episodeId];
-        return newCache;
-      });
-      return null;
-    }
-    
-    return cacheEntry.stream_data;
-  }, [streamCache, isStreamExpiredLocal]);
+  const getCachedStream = useCallback(
+    (episodeId: number) => {
+      const cacheEntry = streamCache[episodeId];
+
+      if (!cacheEntry) return null;
+
+      // If expired, return null to trigger refresh
+      if (isStreamExpiredLocal(cacheEntry)) {
+        // Clean up expired entry to maintain cache health
+        setStreamCache((prev) => {
+          const newCache = { ...prev };
+          delete newCache[episodeId];
+          return newCache;
+        });
+        return null;
+      }
+
+      return cacheEntry.stream_data;
+    },
+    [streamCache, isStreamExpiredLocal]
+  );
 
   return (
     <FlatList

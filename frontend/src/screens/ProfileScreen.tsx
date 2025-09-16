@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useContext } from "react";
 import {
   View,
   Text,
@@ -16,6 +16,7 @@ import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { RootStackParamList } from "../types/navigation";
 import { UserProfile } from "../types/types";
 import { getUserProfile } from "../api/auth";
+import { AuthContext } from "../../App";
 import Logo from "../assets/topBar/Logo.svg";
 import CoinIcon from "../assets/videoPlayer/episodeDrawerIcons/CoinIcon.svg";
 import DualCoinIcon from "../assets/profilePage/DualCoinIcon.svg";
@@ -31,6 +32,7 @@ type ProfileScreenNavigationProp =
 
 const ProfileScreen = () => {
   const navigation = useNavigation<ProfileScreenNavigationProp>();
+  const { signOut } = useContext(AuthContext);
   const [isCoinPurchaseModalVisible, setIsCoinPurchaseModalVisible] =
     useState(false);
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
@@ -71,6 +73,29 @@ const ProfileScreen = () => {
   const handleHelpAndFeedback = () => {
     // Navigate to help and feedback screen
     console.log("called HelpAndFeedback Route");
+  };
+
+  const handleLogout = () => {
+    Alert.alert(
+      "Logout",
+      "Are you sure you want to logout?",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Logout",
+          style: "destructive",
+          onPress: async () => {
+            try {
+              await signOut();
+            } catch (error) {
+              console.error("Logout error:", error);
+              Alert.alert("Error", "Failed to logout. Please try again.");
+            }
+          },
+        },
+      ],
+      { cancelable: true }
+    );
   };
 
   const handleCopyId = async () => {
@@ -205,6 +230,18 @@ const ProfileScreen = () => {
               </Text>
             </View>
             <RightArrow width={6} height={10} stroke="#929596" />
+          </TouchableOpacity>
+
+          <TouchableOpacity style={styles.menuItem} onPress={handleLogout}>
+            <View style={styles.menuItemLeft}>
+              <View style={styles.menuIcon}>
+                <SettingsIcon width={20} height={20} />
+              </View>
+              <Text style={[typography.bodyText, styles.logoutText]}>
+                Logout
+              </Text>
+            </View>
+            <RightArrow width={6} height={10} stroke="#812020FF" />
           </TouchableOpacity>
         </View>
       </View>
@@ -348,6 +385,9 @@ const styles = StyleSheet.create({
   },
   menuText: {
     color: "#929596",
+  },
+  logoutText: {
+    color: "#FF4444",
   },
 });
 

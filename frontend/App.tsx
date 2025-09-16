@@ -1,5 +1,11 @@
 import { useState, useEffect, useMemo, createContext, useRef } from "react";
-import { View, ActivityIndicator, Text, StatusBar, Platform } from "react-native";
+import {
+  View,
+  ActivityIndicator,
+  Text,
+  StatusBar,
+  Platform,
+} from "react-native";
 import {
   NavigationContainer,
   useNavigationContainerRef,
@@ -14,7 +20,11 @@ import {
 } from "@expo-google-fonts/roboto";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import Constants from "expo-constants";
-import { safeSentry, safeClarity, safePurchases } from "./src/utils/nativeModuleGuards";
+import {
+  safeSentry,
+  safeClarity,
+  safePurchases,
+} from "./src/utils/nativeModuleGuards";
 import {
   setClarityAuthStatus,
   initializeClarity,
@@ -29,15 +39,15 @@ import { validateToken } from "./src/api/auth";
 
 /**
  * Native Module Development Protection
- * 
+ *
  * This app uses __DEV__ checks to prevent native modules from initializing
  * in Expo Go development environment where they may not be available:
- * 
+ *
  * - Sentry: Error tracking (production only)
- * - Microsoft Clarity: Analytics and user behavior (production only)  
+ * - Microsoft Clarity: Analytics and user behavior (production only)
  * - RevenueCat: In-app purchases (production only)
  * - Expo Haptics: Tactile feedback (production only)
- * 
+ *
  * These modules will only initialize and run in production builds,
  * preventing runtime errors in Expo Go during development.
  */
@@ -53,6 +63,7 @@ import BottomTabNavigator from "./src/navigation/BottomTabNavigator";
 import SearchScreen from "./src/screens/SearchScreen";
 import SplashScreen from "./src/components/SplashScreen";
 import HomeScreen from "./src/screens/HomeScreen";
+import ForcedUpdateScreen from "@components/ForcedUpdateScreen";
 
 const Stack = createNativeStackNavigator();
 
@@ -96,6 +107,7 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [showSplash, setShowSplash] = useState(true);
+  const [forceUpdate, setForceUpdate] = useState(false);
 
   // Sentry configuration - only in production builds
   const appVersion = Constants.expoConfig?.version;
@@ -122,6 +134,35 @@ export default function App() {
     return () => clearTimeout(timeout);
   }, []);
 
+  // Expo OTA update check on startup (only in production builds)
+  useEffect(() => {
+    async function checkForUpdates() {
+      try {
+        // Skip updates in development or Expo Go
+        if (__DEV__) {
+          console.log("OTA updates disabled in development");
+          return;
+        }
+
+        // Dynamic import to avoid module errors in Expo Go
+        const Updates = await import("expo-updates").catch(() => null);
+        if (!Updates || !Updates.isEnabled) {
+          console.log("OTA updates not available or disabled");
+          return;
+        }
+
+        const update = await Updates.checkForUpdateAsync();
+        if (update.isAvailable) {
+          await Updates.fetchUpdateAsync();
+          await Updates.reloadAsync();
+        }
+      } catch (e) {
+        // Optionally log OTA update errors
+        console.log("OTA update check failed:", e);
+      }
+    }
+    checkForUpdates();
+  }, []);
   const auth = useMemo<AuthContextType>(
     () => ({
       signIn: async (token: string) => {
@@ -154,7 +195,7 @@ export default function App() {
     setSignOutFunction(auth.signOut);
   }, [auth.signOut]);
 
-  // Check token once splash is gone
+  // Check token and handle forced updatesonce splash is gone
   useEffect(() => {
     if (!showSplash) {
       const checkAuth = async () => {
@@ -228,18 +269,56 @@ export default function App() {
     ...(Text as any).defaultProps,
     style: { fontFamily: "Roboto_400Regular" },
   };
+  // Global forced update handler (listen for custom event)
+  useEffect(() => {
+    const handler = (event: any) => {
+      if (event?.type === "FORCE_UPDATE") {
+        setForceUpdate(true);
+      }
+    };
+    // Listen for custom event (window or global event bus)
+    // You may use an event emitter or context for real apps
+    // For demo, attach to window
+    if (typeof window !== "undefined") {
+      (window as any).onForceUpdate = handler;
+    }
+    return () => {
+      if (typeof window !== "undefined") {
+        (window as any).onForceUpdate = undefined;
+      }
+    };
+  }, []);
 
   useEffect(() => {
     // Configure RevenueCat only in production builds to avoid Expo Go issues
     if (!__DEV__) {
-      safePurchases.setLogLevel('DEBUG');
-      if (Platform.OS === 'ios') {
-      	safePurchases.configure({ apiKey: process.env.EXPO_PUBLIC_REVENUECAT_IOS_API_KEY });
-      } else if (Platform.OS === 'android') {
-      	safePurchases.configure({ apiKey: process.env.EXPO_PUBLIC_REVENUECAT_API_KEY_ANDROID });
+      safePurchases.setLogLevel("DEBUG");
+      if (Platform.OS === "ios") {
+        safePurchases.configure({
+          apiKey: process.env.EXPO_PUBLIC_REVENUECAT_IOS_API_KEY,
+        });
+      } else if (Platform.OS === "android") {
+        safePurchases.configure({
+          apiKey: process.env.EXPO_PUBLIC_REVENUECAT_API_KEY_ANDROID,
+        });
       }
     }
   }, []);
+
+  // After logout enforce the first unauthenticated screen explicitly once navigator remounts
+  useEffect(() => {
+    if (!isAuthenticated && navigationRef.isReady()) {
+      const current = navigationRef.getCurrentRoute()?.name;
+      if (current !== "PhoneNumber") {
+        navigationRef.reset({ index: 0, routes: [{ name: "PhoneNumber" }] });
+      }
+    }
+  }, [isAuthenticated, navigationRef]);
+
+  // Show forced update screen if required
+  if (forceUpdate) {
+    return <ForcedUpdateScreen />;
+  }
 
   return (
     <SafeAreaProvider>
@@ -275,6 +354,21 @@ export default function App() {
           <SafeAreaFullscreen>
             <NavigationContainer
               ref={navigationRef}
+              linking={{
+                prefixes: ["kadhaishorts://", "https://kadhaishorts.app"],
+                config: {
+                  screens: {
+                    VideoFeedScreen: {
+                      path: "video/:showId",
+                      parse: {
+                        showId: (showId: string) => parseInt(showId, 10),
+                        episode: (episode: string) => parseInt(episode, 10),
+                      },
+                    },
+                    CoinPurchaseScreen: "coins",
+                  } as any,
+                },
+              }}
               onReady={() => {
                 if (!__DEV__ && isClarityEnabled()) {
                   const currentRoute = navigationRef.getCurrentRoute();
@@ -305,7 +399,12 @@ export default function App() {
                 }
               }}
             >
-              <Stack.Navigator screenOptions={{ headerShown: false }}>
+              {/* Force remount on auth boundary change and explicitly set initial route */}
+              <Stack.Navigator
+                key={isAuthenticated ? "auth-stack" : "guest-stack"}
+                screenOptions={{ headerShown: false }}
+                initialRouteName={isAuthenticated ? "Root" : "PhoneNumber"}
+              >
                 {isAuthenticated ? (
                   <>
                     <Stack.Screen name="Root" component={BottomTabNavigator} />
