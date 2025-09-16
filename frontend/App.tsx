@@ -305,6 +305,16 @@ export default function App() {
     }
   }, []);
 
+  // After logout enforce the first unauthenticated screen explicitly once navigator remounts
+  useEffect(() => {
+    if (!isAuthenticated && navigationRef.isReady()) {
+      const current = navigationRef.getCurrentRoute()?.name;
+      if (current !== "PhoneNumber") {
+        navigationRef.reset({ index: 0, routes: [{ name: "PhoneNumber" }] });
+      }
+    }
+  }, [isAuthenticated, navigationRef]);
+
   // Show forced update screen if required
   if (forceUpdate) {
     return <ForcedUpdateScreen />;
@@ -389,7 +399,12 @@ export default function App() {
                 }
               }}
             >
-              <Stack.Navigator screenOptions={{ headerShown: false }}>
+              {/* Force remount on auth boundary change and explicitly set initial route */}
+              <Stack.Navigator
+                key={isAuthenticated ? "auth-stack" : "guest-stack"}
+                screenOptions={{ headerShown: false }}
+                initialRouteName={isAuthenticated ? "Root" : "PhoneNumber"}
+              >
                 {isAuthenticated ? (
                   <>
                     <Stack.Screen name="Root" component={BottomTabNavigator} />
