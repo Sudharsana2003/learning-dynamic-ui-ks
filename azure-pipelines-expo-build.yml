@@ -1,0 +1,113 @@
+parameters:
+  - name: bumpType
+    displayName: "Version bump type"
+    type: string
+    default: patch
+    values:
+      - patch
+      - minor
+      - major
+
+trigger:
+  branches:
+    include:
+      - test
+  paths:
+    exclude:
+      - backend/*
+
+pool:
+  vmImage: "ubuntu-latest"
+
+variables:
+  - group: expo-authentication-token
+
+jobs:
+  - job: SetupAndDeploy
+    displayName: "Safe Version Bump and Build to Android"
+    steps:
+      - checkout: self
+
+      - script: |
+          FILE="frontend/app.json"
+
+          # Read current version
+          VERSION=$(jq -r '.expo.version' $FILE)
+          echo "Current version: $VERSION"
+
+          BUMP_TYPE="${{ parameters.bumpType }}"
+          IFS='.' read -r MAJOR MINOR PATCH <<< "$VERSION"
+          case "$BUMP_TYPE" in
+            major)
+              MAJOR=$((MAJOR + 1)); MINOR=0; PATCH=0 ;;
+            minor)
+              MINOR=$((MINOR + 1)); PATCH=0 ;;
+            patch|*)
+              PATCH=$((PATCH + 1)) ;;
+          esac 
+
+          NEW_VERSION="$MAJOR.$MINOR.$PATCH"
+          echo "New version: $NEW_VERSION"
+          TAG="v$NEW_VERSION"
+
+          # Check for android.versionCode
+          HAS_ANDROID=$(jq 'has("expo") and (.expo | has("android") and .android | has("versionCode"))' $FILE)
+          if [ "$HAS_ANDROID" = "true" ]; then
+            ANDROID_CODE=$(jq -r '.expo.android.versionCode' $FILE)
+            NEW_ANDROID_CODE=$((ANDROID_CODE + 1))
+            echo "Bumping android.versionCode: $ANDROID_CODE → $NEW_ANDROID_CODE"
+            ANDROID_BUMP=".expo.android.versionCode = $NEW_ANDROID_CODE |"
+          else
+            ANDROID_BUMP=""
+          fi
+
+          jq --arg v "$NEW_VERSION" "$ANDROID_BUMP .expo.version = \$v" $FILE > tmp.json && mv tmp.json $FILE
+
+          git config user.name "Azure DevOps CI"
+          git config user.email "devopsci@victopialabs.com"
+
+          BRANCH_NAME=${BUILD_SOURCEBRANCH##refs/heads/}
+          echo "📦 Pushing to branch: $BRANCH_NAME"
+
+          git config --global http.extraheader "Authorization: Bearer ${SYSTEM_ACCESSTOKEN}"
+          git add frontend/app.json
+          git commit -m "CI: bump version to $NEW_VERSION [skip ci]" || echo "No changes to commit"
+          git tag "$TAG" || true
+          git push https://dev.azure.com/victopialabs/Victopia%20Labs%20Software%20Development/_git/kadhaishorts HEAD:$BRANCH_NAME $TAG
+          git config --global --unset http.extraheader
+        env:
+          SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+          BUILD_SOURCEBRANCH: $(Build.SourceBranch)
+        displayName: "✅ Final Commit and Push Version Bump"
+
+      - task: Cache@2
+        inputs:
+          key: "npm | $(Agent.OS) | frontend/package-lock.json"
+          restoreKeys: |
+            npm | $(Agent.OS)
+          path: frontend/node_modules
+        displayName: "Cache npm dependencies"
+
+      - script: |
+          cd frontend
+          npm ci
+        displayName: "Install Dependencies"
+
+      - script: |
+          cd frontend
+          npm install -g eas-cli
+        displayName: "Install Expo EAS CLI"
+
+      - script: |
+          cd frontend
+          eas whoami || eas login --token $(EXPO_TOKEN)
+        displayName: "Authenticate with Expo"
+        env:
+          EXPO_TOKEN: $(EXPO_TOKEN)
+
+      - script: |
+          cd frontend
+          eas build --profile production --platform android --auto-submit-with-profile internal --non-interactive --json --no-wait
+        displayName: "🤖 Build & Submit Android"
+        env:
+          EXPO_TOKEN: $(EXPO_TOKEN)
