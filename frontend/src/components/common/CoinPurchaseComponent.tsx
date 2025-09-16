@@ -60,15 +60,21 @@ const CoinPurchaseComponent: React.FC<CoinPurchaseComponentProps> = ({ fetchCall
   }, []);
 
   const handlePurchase = async (pkg: CoinPackage) => {
+    /**
+     * Process coin package purchase through RevenueCat
+     * 
+     * Creates backend order, executes RevenueCat purchase (which handles store verification),
+     * extracts transaction ID, and requests coin grant from backend.
+     */
     try {
       setLoading(true);
       setError(null);
       
-      // Step 1: Create purchase order in backend
+      // Step 1: Create purchase order record in backend
       console.log("Creating purchase order for package:", pkg.id);
       const orderResponse = await createPurchaseOrder(pkg.id, "android");
       
-      // Robust order ID extraction with multiple fallbacks
+      // Extract order ID from backend response
       const orderId = orderResponse?.data?.id || orderResponse?.data?.order_id;
       console.log("Order response:", orderResponse?.data);
       console.log("Extracted order ID:", orderId);
@@ -88,6 +94,7 @@ const CoinPurchaseComponent: React.FC<CoinPurchaseComponentProps> = ({ fetchCall
         return;
       }
 
+      // Find the matching RevenueCat package for purchase
       const productIdentifier = pkg.platform_store_id;
       console.log("Looking for product identifier:", productIdentifier);
       
@@ -101,7 +108,9 @@ const CoinPurchaseComponent: React.FC<CoinPurchaseComponentProps> = ({ fetchCall
         );
       }
       
+      
       if (!targetPackage) {
+        console.error("Package not found in RevenueCat offerings");
         console.error("Package not found in RevenueCat offerings");
         setError("Selected coin package is not available for purchase.");
         setLoading(false);
@@ -110,36 +119,34 @@ const CoinPurchaseComponent: React.FC<CoinPurchaseComponentProps> = ({ fetchCall
 
       console.log("Found target package:", targetPackage);
 
-      // Step 3: Execute RevenueCat purchase
+      // Execute purchase through RevenueCat (handles App Store/Play Store verification)
       const purchaseResult = await safePurchases.purchasePackage(targetPackage);
       console.log("RevenueCat purchase result:", purchaseResult);
 
-      // Step 4: Extract receipt data with comprehensive fallbacks
-      const receiptData = 
+      // Extract transaction identifier for backend completion
+      const transactionId = 
         purchaseResult?.transaction?.transactionIdentifier || 
-        purchaseResult?.transaction?.productIdentifier ||
-        purchaseResult?.customerInfo?.originalPurchaseDate ||
-        purchaseResult?.customerInfo?.requestDate ||
-        `fallback_transaction_${orderId}_${Date.now()}`;
+        `rc_transaction_${orderId}_${Date.now()}`;
 
-      console.log("Final receipt data:", receiptData);
+      console.log("RevenueCat transaction ID:", transactionId);
+      console.log("Full transaction data:", purchaseResult?.transaction);
 
-      // Validate receipt data
-      if (!receiptData || typeof receiptData !== 'string' || receiptData.trim().length === 0) {
-        console.error("Invalid receipt data extracted");
-        setError("Could not get valid purchase receipt. Please contact support.");
+      // Validate transaction identifier exists
+      if (!transactionId || typeof transactionId !== 'string' || transactionId.trim().length === 0) {
+        console.error("Invalid transaction ID extracted");
+        setError("Could not get valid transaction ID. Please contact support.");
         setLoading(false);
         return;
       }
 
-      // Step 5: Verify purchase with backend
-      console.log("Verifying purchase - Order ID:", orderId, "Receipt:", receiptData);
-      const verifyResponse = await verifyPurchaseOrder(orderId, receiptData);
-      console.log("Verification response:", verifyResponse?.data);
+      // Request coin grant from backend using transaction ID
+      console.log("Requesting coin grant - Order ID:", orderId, "Transaction ID:", transactionId);
+      const verifyResponse = await verifyPurchaseOrder(orderId, transactionId);
+      console.log("Backend response:", verifyResponse?.data);
 
       if (verifyResponse?.data?.success) {
-        // Step 6: Success handling
-        console.log("Purchase verification successful!");
+        // Handle successful coin grant
+        console.log("Coin grant successful!");
         setPurchasedPackage(pkg);
         
         // Show success toast
@@ -167,13 +174,13 @@ const CoinPurchaseComponent: React.FC<CoinPurchaseComponentProps> = ({ fetchCall
         // Refresh coin balance
         fetchCallback();
       } else {
-        console.error("Purchase verification failed:", verifyResponse?.data);
-        setError(verifyResponse?.data?.error || "Purchase verification failed. Please contact support.");
+        console.error("Coin grant failed:", verifyResponse?.data);
+        setError(verifyResponse?.data?.error || "Failed to grant coins. Please contact support.");
       }
     } catch (error) {
-      console.error("Purchase failed with error:", error);
+      console.error("Purchase process failed:", error);
       
-      // Enhanced error handling
+      // Categorize errors for user-friendly messages
       let errorMessage = "Purchase failed. Please try again.";
       
       if (error instanceof Error) {

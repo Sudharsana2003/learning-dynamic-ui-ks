@@ -83,48 +83,48 @@ class CreatePurchaseOrderView(APIView):
 
 
 class VerifyPurchaseView(APIView):
-    """Verify purchase with RevenueCat and complete the order"""
+    """Complete purchase order after RevenueCat verification (done on frontend)"""
 
     permission_classes = [IsAuthenticated]
 
     def post(self, request):
-        """Verify purchase receipt and complete order"""
+        """Complete purchase order after RevenueCat verification (done on frontend)"""
         try:
             order_id = request.data.get("order_id")
-            receipt_data = request.data.get("receipt_data")
+            receipt_data = request.data.get("receipt_data")  # Actually transaction_id from RevenueCat
 
             # Enhanced logging for production debugging
-            logger.info(f"Verification request received - User: {request.user.email if request.user else 'Anonymous'}")
+            logger.info(f"Purchase completion request received - User: {request.user.email if request.user else 'Anonymous'}")
             logger.info(f"Order ID: {order_id} (type: {type(order_id)})")
-            logger.info(f"Receipt Data: {receipt_data[:50] if receipt_data else 'None'}... (type: {type(receipt_data)})")
+            logger.info(f"Transaction ID: {receipt_data} (type: {type(receipt_data)})")
 
             # Comprehensive validation
             if not order_id:
-                logger.error("Missing order_id in verification request")
+                logger.error("Missing order_id in completion request")
                 return Response(
                     {"error": "Order ID is required", "field": "order_id"},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 
             if not receipt_data:
-                logger.error("Missing receipt_data in verification request")
+                logger.error("Missing transaction_id in completion request")
                 return Response(
-                    {"error": "Receipt data is required", "field": "receipt_data"},
+                    {"error": "Transaction ID is required", "field": "receipt_data"},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 
             # Validate data types
             if not isinstance(receipt_data, str):
-                logger.error(f"Invalid receipt data type: {type(receipt_data)}")
+                logger.error(f"Invalid transaction ID type: {type(receipt_data)}")
                 return Response(
-                    {"error": "Receipt data must be a string", "field": "receipt_data"},
+                    {"error": "Transaction ID must be a string", "field": "receipt_data"},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 
             if len(receipt_data.strip()) == 0:
-                logger.error("Empty receipt data provided")
+                logger.error("Empty transaction ID provided")
                 return Response(
-                    {"error": "Receipt data cannot be empty", "field": "receipt_data"},
+                    {"error": "Transaction ID cannot be empty", "field": "receipt_data"},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 
@@ -139,15 +139,15 @@ class VerifyPurchaseView(APIView):
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 
-            # Use PaymentService to verify and complete purchase
-            logger.info(f"Starting payment verification for order: {order_id}")
+            # Use PaymentService to complete purchase (RevenueCat verification already done)
+            logger.info(f"Completing purchase for order: {order_id}")
             payment_service = PaymentService()
             result = payment_service.verify_and_complete_purchase(
                 order_id=order_id, receipt_data=receipt_data.strip()
             )
 
             if result["success"]:
-                logger.info(f"Payment verification successful for order: {order_id}")
+                logger.info(f"Purchase completion successful for order: {order_id}")
                 return Response(
                     {
                         "success": True,
@@ -158,7 +158,7 @@ class VerifyPurchaseView(APIView):
                     }
                 )
             else:
-                logger.error(f"Payment verification failed for order: {order_id}, error: {result.get('error')}")
+                logger.error(f"Purchase completion failed for order: {order_id}, error: {result.get('error')}")
                 return Response(
                     {"error": result["error"]}, 
                     status=status.HTTP_400_BAD_REQUEST

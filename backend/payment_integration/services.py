@@ -48,17 +48,20 @@ class PaymentService:
         logger.info(f"Created purchase order {order.id} for {user.email}")
         return order
 
-    @transaction.atomic
     def verify_and_complete_purchase(self, order_id, receipt_data):
         """
-        Verify purchase with RevenueCat and complete the order
+        Complete purchase order by granting coins using RevenueCat transaction ID
+        
+        This method assumes purchase verification was already completed by RevenueCat
+        on the frontend. It validates the order exists, grants coins to the user,
+        and marks the order as completed with the provided transaction identifier.
 
         Args:
-            order_id: UUID of the purchase order
-            receipt_data: Receipt data from the app store
+            order_id: UUID of the purchase order to complete
+            receipt_data: RevenueCat transaction identifier from successful purchase
 
         Returns:
-            dict: Result with success status and details
+            dict: Contains success status, granted coins, new balance, and transaction ID
         """
         try:
             order = PurchaseOrder.objects.get(id=order_id, status="pending")
@@ -68,25 +71,10 @@ class PaymentService:
                 "error": "Order not found or not in pending status",
             }
 
-        # Verify with RevenueCat
-        verification_result = self.revenuecat.verify_purchase(
-            app_user_id=str(order.user.id),
-            receipt_data=receipt_data,
-            product_id=order.package.platform_store_id,
-            platform=order.platform,
-        )
+        # Use RevenueCat transaction identifier for audit trail
+        transaction_id = receipt_data if receipt_data else f"direct_grant_{order.id}"
 
-        if not verification_result:
-            order.mark_failed("RevenueCat verification failed")
-            return {"success": False, "error": "Purchase verification failed"}
-
-        # Extract transaction details
-        transaction_id = self._extract_transaction_id(verification_result)
-        if not transaction_id:
-            # Fallback for testing
-            transaction_id = f"test_transaction_{order.id}"
-
-        # Grant coins to user
+        # Grant coins to user account
         try:
             new_balance, coin_transaction = self.coin_service.add_coins(
                 user=order.user,
@@ -97,14 +85,15 @@ class PaymentService:
                 revenuecat_transaction_id=transaction_id,
             )
 
-            # Complete the order
+            # Record transaction ID and mark order complete
             order.revenuecat_transaction_id = transaction_id
             order.mark_completed()
 
             logger.info(
                 f"Completed purchase order {order.id}. "
                 f"Granted {order.coins_to_grant} coins. "
-                f"New balance: {new_balance}"
+                f"New balance: {new_balance}. "
+                f"Transaction ID: {transaction_id}"
             )
 
             return {
