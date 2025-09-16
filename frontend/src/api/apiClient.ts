@@ -2,6 +2,7 @@ import axios from "axios";
 import { API_BASE_URL } from "../config/apiConfig";
 import * as SecureStore from "expo-secure-store";
 import { handleSessionExpired } from "../utils/sessionUtils";
+import Constants from "expo-constants";
 
 // Create axios instance
 const apiClient = axios.create({
@@ -18,7 +19,14 @@ apiClient.interceptors.request.use(async (config) => {
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }
-
+  // Add app version header for forced update support
+  try {
+    const version = Constants?.expoConfig?.version || "1.0.0";
+    config.headers["X-App-Version"] = version;
+  } catch (e) {
+    // Fallback version if Constants fails
+    config.headers["X-App-Version"] = "1.0.0";
+  }
   console.log("API Request:", {
     url: `${config.baseURL}${config.url}`,
     method: config.method?.toUpperCase(),
@@ -35,7 +43,7 @@ apiClient.interceptors.response.use(
   (response) => response,
   async (error) => {
     console.error("API Error:", error?.response || error.message);
-    
+
     // Handle 401 Unauthorized errors (token expired/invalid)
     if (error.response?.status === 401) {
       // Avoid handling session expiry for login/auth endpoints
@@ -43,15 +51,15 @@ apiClient.interceptors.response.use(
       const isAuthEndpoint = [
         "/user/send_otp/",
         "/user/verify_otp/",
-        "/user/check_user_exists/"
-      ].some(endpoint => url.includes(endpoint));
-      
+        "/user/check_user_exists/",
+      ].some((endpoint) => url.includes(endpoint));
+
       if (!isAuthEndpoint) {
         console.log("Token expired or invalid, handling session expiry...");
         await handleSessionExpired();
       }
     }
-    
+
     return Promise.reject(error);
   }
 );

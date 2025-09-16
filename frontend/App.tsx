@@ -63,6 +63,7 @@ import BottomTabNavigator from "./src/navigation/BottomTabNavigator";
 import SearchScreen from "./src/screens/SearchScreen";
 import SplashScreen from "./src/components/SplashScreen";
 import HomeScreen from "./src/screens/HomeScreen";
+import ForcedUpdateScreen from "@components/ForcedUpdateScreen";
 
 const Stack = createNativeStackNavigator();
 
@@ -106,6 +107,7 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [showSplash, setShowSplash] = useState(true);
+  const [forceUpdate, setForceUpdate] = useState(false);
 
   // Sentry configuration - only in production builds
   const appVersion = Constants.expoConfig?.version;
@@ -132,6 +134,35 @@ export default function App() {
     return () => clearTimeout(timeout);
   }, []);
 
+  // Expo OTA update check on startup (only in production builds)
+  useEffect(() => {
+    async function checkForUpdates() {
+      try {
+        // Skip updates in development or Expo Go
+        if (__DEV__) {
+          console.log("OTA updates disabled in development");
+          return;
+        }
+
+        // Dynamic import to avoid module errors in Expo Go
+        const Updates = await import("expo-updates").catch(() => null);
+        if (!Updates || !Updates.isEnabled) {
+          console.log("OTA updates not available or disabled");
+          return;
+        }
+
+        const update = await Updates.checkForUpdateAsync();
+        if (update.isAvailable) {
+          await Updates.fetchUpdateAsync();
+          await Updates.reloadAsync();
+        }
+      } catch (e) {
+        // Optionally log OTA update errors
+        console.log("OTA update check failed:", e);
+      }
+    }
+    checkForUpdates();
+  }, []);
   const auth = useMemo<AuthContextType>(
     () => ({
       signIn: async (token: string) => {
@@ -164,7 +195,7 @@ export default function App() {
     setSignOutFunction(auth.signOut);
   }, [auth.signOut]);
 
-  // Check token once splash is gone
+  // Check token and handle forced updatesonce splash is gone
   useEffect(() => {
     if (!showSplash) {
       const checkAuth = async () => {
@@ -238,6 +269,25 @@ export default function App() {
     ...(Text as any).defaultProps,
     style: { fontFamily: "Roboto_400Regular" },
   };
+  // Global forced update handler (listen for custom event)
+  useEffect(() => {
+    const handler = (event: any) => {
+      if (event?.type === "FORCE_UPDATE") {
+        setForceUpdate(true);
+      }
+    };
+    // Listen for custom event (window or global event bus)
+    // You may use an event emitter or context for real apps
+    // For demo, attach to window
+    if (typeof window !== "undefined") {
+      (window as any).onForceUpdate = handler;
+    }
+    return () => {
+      if (typeof window !== "undefined") {
+        (window as any).onForceUpdate = undefined;
+      }
+    };
+  }, []);
 
   useEffect(() => {
     // Configure RevenueCat only in production builds to avoid Expo Go issues
@@ -254,6 +304,11 @@ export default function App() {
       }
     }
   }, []);
+
+  // Show forced update screen if required
+  if (forceUpdate) {
+    return <ForcedUpdateScreen />;
+  }
 
   return (
     <SafeAreaProvider>
