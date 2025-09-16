@@ -20,7 +20,7 @@ pool:
   vmImage: "ubuntu-latest"
 
 variables:
-  - group: expo-authentication-token
+  - group: kadhaishorts-expo-authentication-token
 
 jobs:
   - job: SetupAndDeploy
