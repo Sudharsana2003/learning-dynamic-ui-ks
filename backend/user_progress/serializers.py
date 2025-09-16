@@ -95,7 +95,7 @@ class VideoStreamSerializer(serializers.Serializer):
     poster_url = serializers.URLField(allow_null=True)
     expires_at = serializers.DateTimeField(allow_null=True)
     duration_seconds = serializers.IntegerField(default=1800)
-    quality = serializers.CharField(default="hls")
+    quality = serializers.CharField(default="auto")
     language_code = serializers.CharField(allow_null=True, required=False)
 
     # Security metadata
@@ -168,13 +168,18 @@ class VideoAccessRequestSerializer(serializers.Serializer):
     """Serializer for video access requests with multi-language support"""
 
     episode_id = serializers.IntegerField(min_value=1)
-    quality = serializers.ChoiceField(choices=["hls", "mp4", "embed"], default="hls")
+    quality = serializers.CharField(max_length=10, default="auto")  # Allow dynamic quality values
     language_code = serializers.CharField(
         max_length=10,
         required=False,
         allow_null=True,
         help_text="Language code for audio track (e.g., 'hi', 'en', 'ta')",
     )
+
+    def validate_quality(self, value):
+        """Validate that quality is supported"""
+        from contents.quality_utils import VideoQualityManager
+        return VideoQualityManager.validate_quality(value)
 
     def validate_episode_id(self, value):
         """Validate that episode exists and is active"""

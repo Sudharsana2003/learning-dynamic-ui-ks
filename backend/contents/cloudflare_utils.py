@@ -426,6 +426,7 @@ class CloudflareStreamClient:
         video_id: str,
         expires_in: int = None,
         language_code: str = None,
+        quality: str = "auto",
     ) -> CloudflareResponse:
         """
         Creates a secure, time-limited streaming URL for video playback.
@@ -438,6 +439,7 @@ class CloudflareStreamClient:
             video_id: The Cloudflare video identifier
             expires_in: Token validity duration in seconds (default: from config)
             language_code: Language code for subtitle selection
+            quality: Video quality preference ("auto", "720p", "1080p", etc.)
 
         Returns:
             CloudflareResponse containing the signed URL or error information
@@ -457,14 +459,27 @@ class CloudflareStreamClient:
             if not requires_signed:
                 # Return direct URL for videos that don't require signing
                 stream_url = f"https://videodelivery.net/{video_id}/manifest/video.m3u8"
+                
+                # Apply quality and language parameters
+                params = []
                 if language_code:
-                    stream_url += f"?lang={language_code}"
+                    params.append(f"lang={language_code}")
+                
+                # Import quality utilities here to avoid circular imports
+                from .quality_utils import VideoQualityManager
+                quality_bandwidth = VideoQualityManager.get_bandwidth_hint(quality)
+                if quality_bandwidth:
+                    params.append(f"clientBandwidthHint={quality_bandwidth}")
+                
+                if params:
+                    stream_url += "?" + "&".join(params)
 
-                logger.debug(f"Generated direct URL for public video {video_id}")
+                logger.debug(f"Generated direct URL for public video {video_id} with quality {quality}")
                 return CloudflareResponse.success_response({
                     "url": stream_url,
                     "type": "direct",
-                    "expires_in": None
+                    "expires_in": None,
+                    "quality": quality
                 })
 
             # Create signed token for protected videos
@@ -477,15 +492,28 @@ class CloudflareStreamClient:
 
             # Build signed URL using JWT token format for Option 2
             stream_url = f"https://videodelivery.net/{token}/manifest/video.m3u8"
+            
+            # Apply quality and language parameters
+            params = []
             if language_code:
-                stream_url += f"?lang={language_code}"
+                params.append(f"lang={language_code}")
+            
+            # Import quality utilities here to avoid circular imports
+            from .quality_utils import VideoQualityManager
+            quality_bandwidth = VideoQualityManager.get_bandwidth_hint(quality)
+            if quality_bandwidth:
+                params.append(f"clientBandwidthHint={quality_bandwidth}")
+            
+            if params:
+                stream_url += "?" + "&".join(params)
 
             logger.info(
-                f"Generated signed URL for video {video_id}, expires in {expires_in}s")
+                f"Generated signed URL for video {video_id} with quality {quality}, expires in {expires_in}s")
             return CloudflareResponse.success_response({
                 "url": stream_url,
                 "type": "signed",
                 "expires_in": expires_in,
+                "quality": quality,
                 "language_code": language_code
             })
 
@@ -537,7 +565,7 @@ def get_stream_urls(episode) -> Optional[Dict[str, str]]:
     }
 
 
-def create_authenticated_stream_url(episode, language_code: str, expires_in: int = None) -> Optional[str]:
+def create_authenticated_stream_url(episode, language_code: str, expires_in: int = None, quality: str = "auto") -> Optional[str]:
     """
     Creates a time-limited signed streaming URL for an episode.
 
@@ -547,6 +575,7 @@ def create_authenticated_stream_url(episode, language_code: str, expires_in: int
         episode: Episode model instance with cloudflare_video_id
         language_code: Language preference for video subtitles
         expires_in: Token expiration time in seconds (default: from config)
+        quality: Video quality preference ("auto", "720p", "1080p", etc.)
 
     Returns:
         Signed streaming URL string or None if episode is not streamable or error occurs
@@ -564,7 +593,8 @@ def create_authenticated_stream_url(episode, language_code: str, expires_in: int
         url_response = client.create_signed_url(
             video_id=episode.cloudflare_video_id,
             expires_in=expires_in,
-            language_code=language_code
+            language_code=language_code,
+            quality=quality
         )
 
         if url_response.success:

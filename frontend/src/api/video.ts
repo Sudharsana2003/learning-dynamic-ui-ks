@@ -24,8 +24,12 @@ export const getVideoStream = (streamData: {
   quality: string;
   duration_seconds: number;
   language_code?: string;
-  platform: string;
-}) => apiClient.post("/user_progress/video/stream/", streamData);
+  platform?: string;
+}) => apiClient.post(`/user_progress/video/stream/`, streamData);
+
+// Get available video quality options
+export const getVideoQualities = () =>
+  apiClient.get(`/user_progress/video/qualities/`);
 
 // Get show episodes
 export const getShowEpisodes = (showId: number) =>

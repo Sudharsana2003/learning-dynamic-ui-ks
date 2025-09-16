@@ -14,6 +14,7 @@ from .views import (
     UserProgressStatsView,
     UserVideoHistoryView,
     VideoProgressTrackingView,
+    VideoQualitiesView,
     get_episodes_list,
     MyListViewSet
 )
@@ -51,6 +52,8 @@ urlpatterns = [
     ),
     # User video history (GET: viewing history)
     path("video/history/", UserVideoHistoryView.as_view(), name="user_video_history"),
+    # Video quality options (GET: available qualities)
+    path("video/qualities/", VideoQualitiesView.as_view(), name="video_qualities"),
     # Episode metadata (GET: multi-language metadata)
     path(
         "video/metadata/<int:episode_id>/",

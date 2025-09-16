@@ -4,6 +4,7 @@ import Modal from "react-native-modal";
 import HDVideoIconWhite from "@assets/videoPlayer/SettingsDrawerIcons/hd-video-icon-white.svg";
 import TickIcon from "@assets/videoPlayer/SettingsDrawerIcons/Selected tick-icon.svg";
 import { typography } from "theme/typography";
+import { getQualityLabel } from "manualData/VideoPlayer";
 
 type Props = {
   visible: boolean;
@@ -92,7 +93,7 @@ const QualitySelectionModal: React.FC<Props> = ({
                   isSelected && { fontWeight: "bold", color: "#FFF" },
                 ]}
               >
-                {item}
+                {getQualityLabel(item)}
               </Text>
             </TouchableOpacity>
           );
