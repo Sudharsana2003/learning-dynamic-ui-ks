@@ -6,7 +6,7 @@ import Modal from "react-native-modal";
 import AudioIcon from "@assets/videoPlayer/SettingsDrawerIcons/audio-icon.svg";
 import HdVideoIcon from "@assets/videoPlayer/SettingsDrawerIcons/hd-video-Icon.svg";
 import PlaybackSpeedIcon from "@assets/videoPlayer/SettingsDrawerIcons/playback-speed-Icon.svg";
-import RightArrowIcon from "@assets/videoPlayer/SettingsDrawerIcons/right-arrow-icon.svg";
+import RightArrowIcon from "@assets/videoPlayer/SettingsDrawerIcons/rightArrowIcon.svg";
 import { typography } from "theme/typography";
 import { getQualityLabel } from "manualData/VideoPlayer";
 

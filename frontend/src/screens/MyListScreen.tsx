@@ -25,7 +25,7 @@ import {
   deleteWatchHistory,
 } from "api/mylist";
 import { useNavigation } from "@react-navigation/native";
-import AntDesign from "@expo/vector-icons/AntDesign";
+import RightArrowIcon from "@assets/videoPlayer/SettingsDrawerIcons/rightArrowIcon.svg";
 
 type TabKey = "following" | "history" | "reserved";
 
@@ -429,11 +429,16 @@ export default function MyListScreen() {
               Coming Soon
             </Text>
           ) : (
-            <View style={styles.onlineContainer}>
+            <View
+              style={[
+                styles.onlineContainer,
+                { flexDirection: "row", alignItems: "center" },
+              ]}
+            >
               <Text style={[typography.bodyText, { color: "#929596" }]}>
                 Online • Watch Now
               </Text>
-              <AntDesign name="right" size={10} color="#929596" />
+              <RightArrowIcon width={14} height={14} fill="#929596" />
             </View>
           )}
         </View>

@@ -4,7 +4,7 @@ import Modal from "react-native-modal";
 import LottieView from "lottie-react-native";
 import CoinIcon from "@assets/videoPlayer/episodeDrawerIcons/CoinIcon.svg";
 import { typography } from "../../theme/typography";
-import Feather from "@expo/vector-icons/Feather";
+import RightFullArrowIcon from "@assets/videoPlayer/RightFullArrowIcon.svg";
 interface UnlockSuccessModalProps {
   visible: boolean;
   episode?: { name?: string; title?: string } | null;
@@ -61,7 +61,7 @@ const UnlockSuccessModal: React.FC<UnlockSuccessModalProps> = ({
           </Text>
           <CoinIcon width={16} height={16} />
           <Text style={typography.bodyText}> {previousBalance}</Text>
-          <Feather name="arrow-right" size={16} color="#929596" />
+          <RightFullArrowIcon width={16} height={16} color="#929596" />
           <CoinIcon width={16} height={16} />
           <Text style={typography.bodyText}> {newBalance}</Text>
         </View>

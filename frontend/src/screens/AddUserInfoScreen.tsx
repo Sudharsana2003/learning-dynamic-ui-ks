@@ -9,13 +9,13 @@ import {
 } from "react-native";
 import StyledSolidButton from "../components/StyledSolidButton";
 import { useNavigation, useRoute } from "@react-navigation/native";
-import { AntDesign } from "@expo/vector-icons";
-import Feather from "@expo/vector-icons/Feather";
 import SecondaryLogo from "@assets/loginVerification/Secondary-logo.svg";
 import { typography } from "theme/typography";
 import { sendOtp } from "api/auth";
 import { getErrorMessage } from "utils/error.";
 import { addUserInfoSchema } from "../schemas/validationSchemas";
+import InfoIcon from "@assets/videoPlayer/episodeDrawerIcons/InfoIcon";
+import CalendarIcon from "@assets/loginVerification/calendarMonth.svg";
 import StyledCalendar from "../components/StyledCalendar";
 
 const AddUserInfoScreen: React.FC = () => {
@@ -171,7 +171,7 @@ const AddUserInfoScreen: React.FC = () => {
             >
               {dob || "DD/MM/YYYY"}
             </Text>
-            <AntDesign name="calendar" size={18} color="#555" />
+            <CalendarIcon width={18} height={18} color="#212121" />{" "}
           </TouchableOpacity>
 
           <View
@@ -181,8 +181,7 @@ const AddUserInfoScreen: React.FC = () => {
               justifyContent: "flex-start",
             }}
           >
-            <Feather
-              name="info"
+            <InfoIcon
               size={12}
               color={errors.dob ? "#FF2D55" : "#fff"}
               style={{ marginRight: 6, alignSelf: "center" }}
