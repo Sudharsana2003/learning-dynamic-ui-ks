@@ -55,6 +55,29 @@ def send_otp_view(request):
 
     phone_number_str = country_code + phone_number
 
+    demo_full_number = country_code + phone_number if country_code and phone_number else None
+
+    # Demo phone shortcut: create user if missing and immediately return mock success
+    if demo_full_number and demo_full_number == settings.DEMO_PHONE_NUMBER:
+        user, created = User.objects.get_or_create(
+            phone_number=demo_full_number,
+            defaults={
+                "username": demo_full_number,
+                # Provide a safe default DOB 18 years ago if not supplied
+                "date_of_birth": __import__("datetime").date.today().replace(year=__import__("datetime").date.today().year - 18),
+                "full_name": full_name or "Demo User",
+            },
+        )
+        if full_name and user.full_name != full_name:
+            user.full_name = full_name
+            user.save(update_fields=["full_name"])
+        # Return shape consistent with external provider success
+        return JsonResponse({
+            "status": "success",
+            "message": "Demo OTP bypass successful",
+            "verificationId": "demo-verification-id",
+            "demo": True,
+        })
     # If user is new, validate DOB & full name
     if not User.objects.filter(phone_number=phone_number_str).exists():
         if not date_of_birth or not full_name:
@@ -119,12 +142,32 @@ def verify_otp_view(request):
             status=400,
         )
 
+    # Demo phone shortcut: accept any OTP
+    if phone_number == settings.DEMO_PHONE_NUMBER:
+        user, created = User.objects.get_or_create(
+            phone_number=phone_number,
+            defaults={
+                "username": phone_number,
+                "date_of_birth": __import__("datetime").date.today().replace(year=__import__("datetime").date.today().year - 18),
+                "full_name": "Demo User",
+            },
+        )
+        tokens = get_tokens_for_user(user)
+        return JsonResponse(
+            {
+                "user": user.id,
+                "verified": True,
+                "message": "Demo OTP accepted.",
+                "access": tokens["access"],
+                "refresh": tokens["refresh"],
+                "demo": True,
+            }
+        )
+
     try:
         user = User.objects.get(phone_number=phone_number)
     except User.DoesNotExist:
-        return JsonResponse(
-            {"error": "User with this phone number does not exist."}, status=404
-        )
+        return JsonResponse({"error": "User with this phone number does not exist."}, status=404)
 
     # Internal verification path
     if getattr(settings, "AUTH_USE_INTERNAL_OTP", False):

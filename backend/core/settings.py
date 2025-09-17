@@ -30,6 +30,7 @@ except ImportError:
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
+DEMO_PHONE_NUMBER = os.getenv("DEMO_PHONE_NUMBER", "916578943210")
 
 # Logging configuration for development
 LOGGING = {
