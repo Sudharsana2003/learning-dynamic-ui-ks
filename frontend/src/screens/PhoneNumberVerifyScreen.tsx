@@ -7,17 +7,16 @@ import {
   KeyboardAvoidingView,
   Platform,
   FlatList,
-  ActivityIndicator,
   Keyboard,
 } from "react-native";
 import StyledSolidButton from "../components/StyledSolidButton";
 import { useNavigation } from "@react-navigation/native";
 import SecondaryLogo from "@assets/loginVerification/Secondary-logo.svg";
 import { typography } from "theme/typography";
-import { AntDesign } from "@expo/vector-icons";
 import { checkUserExists, sendOtp } from "../api/auth";
 import { phoneNumberSchema } from "../schemas/validationSchemas";
 import { getErrorMessage } from "utils/error.";
+import DownArrowIcon from "@assets/loginVerification/downArrow.svg";
 
 const COUNTRY_CODES = [
   { code: "IN", name: "India", dial_code: "+91" },
@@ -137,9 +136,9 @@ const PhoneNumberVerifyScreen: React.FC = () => {
               <Text style={[typography.bodyText, { color: "#000" }]}>
                 {callingCode}
               </Text>
-              <AntDesign
-                name="down"
-                size={14}
+              <DownArrowIcon
+                width={14}
+                height={14}
                 color="#5C5C5C"
                 style={{ marginLeft: 6 }}
               />

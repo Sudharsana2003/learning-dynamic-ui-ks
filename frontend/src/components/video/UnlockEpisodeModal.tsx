@@ -3,7 +3,7 @@ import { View, Text, StyleSheet, Pressable, Image } from "react-native";
 import Modal from "react-native-modal";
 import CoinIcon from "@assets/videoPlayer/episodeDrawerIcons/CoinIcon.svg";
 import { typography } from "theme/typography";
-import Feather from "@expo/vector-icons/Feather";
+import CloseIcon from "@assets/CloseIcon";
 interface UnlockEpisodeModalProps {
   visible: boolean;
   episode: any;
@@ -66,7 +66,9 @@ const UnlockEpisodeModal: React.FC<UnlockEpisodeModalProps> = ({
               Unlock Episode
             </Text>
           </View>
-          <Feather name="x" size={18} color="#929596" onPress={handleClose} />
+          <Pressable onPress={handleClose} style={{ marginLeft: 8 }}>
+            <CloseIcon size={18} color="#929596" />
+          </Pressable>
         </View>
         {/* Episode */}
         <View style={styles.epRow}>

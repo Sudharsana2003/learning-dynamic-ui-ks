@@ -1,8 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
 import { View, Text, StyleSheet, Animated } from "react-native";
 import Modal from "react-native-modal";
-import Feather from "@expo/vector-icons/Feather";
 import { typography } from "theme/typography";
+import InfoIcon from "@assets/videoPlayer/episodeDrawerIcons/InfoIcon";
 
 interface UnlockTooltipProps {
   visible: boolean;
@@ -81,7 +81,7 @@ const UnlockTooltip: React.FC<UnlockTooltipProps> = ({ visible, onClose }) => {
           ]}
         >
           <View style={styles.contentRow}>
-            <Feather name="info" size={24} color="#FFFFFF" />
+            <InfoIcon size={24} color="#FFFFFF" />
             <View style={{ marginLeft: 10 }}>
               <Text style={typography.bodyText}>
                 Unlock previous episodes first

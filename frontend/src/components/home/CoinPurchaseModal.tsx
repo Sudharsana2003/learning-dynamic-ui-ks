@@ -1,12 +1,12 @@
 import React, { useEffect, useState } from "react";
 import { View, StyleSheet, Text, Pressable, ScrollView } from "react-native";
 import Modal from "react-native-modal";
-import Feather from "@expo/vector-icons/Feather";
 import CoinsPurchaseIcon from "../../assets/topBar/CoinsPurchaseIcon.svg";
 import { typography } from "../../theme/typography";
 import CoinPurchaseComponent from "components/common/CoinPurchaseComponent";
 import CoinIcon from "../../assets/homeScreen/SingleCoin.svg";
 import { getCoinBalance } from "api/coin";
+import CloseIcon from "@assets/CloseIcon";
 
 interface CoinPurchaseModalProps {
   visible: boolean;
@@ -48,7 +48,7 @@ const CoinPurchaseModal: React.FC<CoinPurchaseModalProps> = ({
       <ScrollView style={styles.container}>
         {/* Close Button - Top Right */}
         <Pressable style={styles.closeButton} onPress={onClose}>
-          <Feather name="x" size={24} color="#FFFFFF" />
+          <CloseIcon size={24} color="#FFFFFF" />
         </Pressable>
 
         {/* Header - Centered */}
@@ -81,7 +81,7 @@ const CoinPurchaseModal: React.FC<CoinPurchaseModalProps> = ({
           </Text>
         </View>
 
-        <CoinPurchaseComponent fetchCallback={fetchUserBalance}/>
+        <CoinPurchaseComponent fetchCallback={fetchUserBalance} />
       </ScrollView>
     </Modal>
   );
@@ -110,7 +110,8 @@ const styles = StyleSheet.create({
   },
   closeButton: {
     position: "absolute",
-    right: 5,
+    right: 0,
+    top: 0,
   },
   balanceRow: {
     flexDirection: "column",

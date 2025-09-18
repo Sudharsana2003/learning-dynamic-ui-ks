@@ -9,14 +9,14 @@ import {
 } from "react-native";
 import StyledSolidButton from "../components/StyledSolidButton";
 import { useNavigation, useRoute } from "@react-navigation/native";
-import DateTimePicker from "@react-native-community/datetimepicker";
-import { AntDesign } from "@expo/vector-icons";
-import Feather from "@expo/vector-icons/Feather";
 import SecondaryLogo from "@assets/loginVerification/Secondary-logo.svg";
 import { typography } from "theme/typography";
 import { sendOtp } from "api/auth";
 import { getErrorMessage } from "utils/error.";
 import { addUserInfoSchema } from "../schemas/validationSchemas";
+import InfoIcon from "@assets/videoPlayer/episodeDrawerIcons/InfoIcon";
+import CalendarIcon from "@assets/loginVerification/calendarMonth.svg";
+import StyledCalendar from "../components/StyledCalendar";
 
 const AddUserInfoScreen: React.FC = () => {
   const navigation = useNavigation<any>();
@@ -28,7 +28,7 @@ const AddUserInfoScreen: React.FC = () => {
 
   const [fullName, setFullName] = useState("");
   const [dob, setDob] = useState("");
-  const [showDatePicker, setShowDatePicker] = useState(false);
+  const [calendarVisible, setCalendarVisible] = useState(false);
 
   const handleContinue = async () => {
     setErrors({});
@@ -74,13 +74,10 @@ const AddUserInfoScreen: React.FC = () => {
     }
   };
 
-  const onDateChange = (event: any, selectedDate?: Date) => {
-    setShowDatePicker(false);
-    if (selectedDate) {
-      const day = String(selectedDate.getDate()).padStart(2, "0");
-      const month = String(selectedDate.getMonth() + 1).padStart(2, "0");
-      const year = selectedDate.getFullYear();
-      setDob(`${day}/${month}/${year}`);
+  const handleDobChange = (formatted: string) => {
+    setDob(formatted);
+    if (errors.dob) {
+      setErrors((prev) => ({ ...prev, dob: undefined }));
     }
   };
 
@@ -150,7 +147,9 @@ const AddUserInfoScreen: React.FC = () => {
           <Text style={[typography.heading2, { marginBottom: 8 }]}>
             Date of Birth
           </Text>
-          <View
+          <TouchableOpacity
+            activeOpacity={0.8}
+            onPress={() => setCalendarVisible(true)}
             style={{
               flexDirection: "row",
               alignItems: "center",
@@ -160,35 +159,20 @@ const AddUserInfoScreen: React.FC = () => {
               borderColor: errors.dob ? "red" : "#ddd",
               height: 50,
               marginBottom: 12,
-              overflow: "hidden",
+              paddingHorizontal: 12,
             }}
           >
-            <TextInput
+            <Text
               style={{
                 flex: 1,
-                paddingHorizontal: 12,
                 fontSize: 16,
-                color: "#1E1E1E",
+                color: dob ? "#1E1E1E" : "#5C5C5C",
               }}
-              placeholder="DD/MM/YYYY"
-              placeholderTextColor="#5C5C5C"
-              keyboardType="numeric"
-              value={dob}
-              onChangeText={(text) => setDob(text)}
-              maxLength={10}
-            />
-            <TouchableOpacity
-              style={{
-                paddingHorizontal: 12,
-                height: "100%",
-                justifyContent: "center",
-                alignItems: "center",
-              }}
-              onPress={() => setShowDatePicker(true)}
             >
-              <AntDesign name="calendar" size={18} color="#555" />
-            </TouchableOpacity>
-          </View>
+              {dob || "DD/MM/YYYY"}
+            </Text>
+            <CalendarIcon width={18} height={18} color="#212121" />{" "}
+          </TouchableOpacity>
 
           <View
             style={{
@@ -197,8 +181,7 @@ const AddUserInfoScreen: React.FC = () => {
               justifyContent: "flex-start",
             }}
           >
-            <Feather
-              name="info"
+            <InfoIcon
               size={12}
               color={errors.dob ? "#FF2D55" : "#fff"}
               style={{ marginRight: 6, alignSelf: "center" }}
@@ -219,17 +202,14 @@ const AddUserInfoScreen: React.FC = () => {
             </Text>
           </View>
 
-          {showDatePicker && (
-            <DateTimePicker
-              value={
-                dob ? new Date(dob.split("/").reverse().join("-")) : new Date()
-              }
-              mode="date"
-              display={Platform.OS === "ios" ? "spinner" : "default"}
-              maximumDate={new Date()}
-              onChange={onDateChange}
-            />
-          )}
+          <StyledCalendar
+            visible={calendarVisible}
+            value={dob}
+            onClose={() => setCalendarVisible(false)}
+            onChange={handleDobChange}
+            maxYearsAgo={13}
+            minYearsAgo={100}
+          />
         </View>
 
         {/* Continue */}

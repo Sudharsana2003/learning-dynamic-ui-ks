@@ -8,8 +8,8 @@ import {
 } from "react-native";
 import Modal from "react-native-modal";
 import { typography } from "../theme/typography";
-import CancelIcon from "../assets/profilePage/Cancel.svg";
 import CoinPurchaseComponent from "components/common/CoinPurchaseComponent";
+import CloseIcon from "@assets/CloseIcon";
 
 interface CoinPurchaseModalProps {
   isVisible: boolean;
@@ -22,7 +22,7 @@ const { height: screenHeight } = Dimensions.get("window");
 const CoinPurchaseModal: React.FC<CoinPurchaseModalProps> = ({
   isVisible,
   onClose,
-  fetchCallback
+  fetchCallback,
 }) => {
   return (
     <>
@@ -41,7 +41,7 @@ const CoinPurchaseModal: React.FC<CoinPurchaseModalProps> = ({
           <View style={styles.header}>
             <Text style={[typography.bodyText, styles.title]}>Buy Coins</Text>
             <TouchableOpacity onPress={onClose} style={styles.closeButton}>
-              <CancelIcon style={{ padding: 5 }} width={27} height={27} />
+              <CloseIcon size={27} color="#5C5C5C" />
             </TouchableOpacity>
           </View>
 
@@ -50,7 +50,7 @@ const CoinPurchaseModal: React.FC<CoinPurchaseModalProps> = ({
           </Text>
 
           {/* Coin Purchase Component */}
-          <CoinPurchaseComponent fetchCallback={fetchCallback}/>
+          <CoinPurchaseComponent fetchCallback={fetchCallback} />
         </View>
       </Modal>
     </>
