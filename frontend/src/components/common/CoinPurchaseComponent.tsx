@@ -6,8 +6,10 @@ import {
   StyleSheet,
   Animated,
   ScrollView,
+  Alert,
 } from "react-native";
 import { safePurchases } from "../../utils/nativeModuleGuards";
+import PaymentStateManager from "../../utils/paymentStateManager";
 import { LinearGradient } from "expo-linear-gradient";
 import CoinIcon from "../../assets/homeScreen/SingleCoin.svg";
 import SecurePaymentBg from "../../assets/profilePage/SecurePaymentBg.svg";
@@ -61,16 +63,14 @@ const CoinPurchaseComponent: React.FC<CoinPurchaseComponentProps> = ({ fetchCall
 
   const handlePurchase = async (pkg: CoinPackage) => {
     /**
-     * Process coin package purchase through RevenueCat
-     * 
-     * Creates backend order, executes RevenueCat purchase (which handles store verification),
-     * extracts transaction ID, and requests coin grant from backend.
+     * Processes coin package purchase through RevenueCat with automatic recovery
+     * for interrupted payments on older devices
      */
     try {
       setLoading(true);
       setError(null);
       
-      // Step 1: Create purchase order record in backend
+      // Step 1: Create purchase order in backend system
       console.log("Creating purchase order for package:", pkg.id);
       const orderResponse = await createPurchaseOrder(pkg.id, "android");
       
@@ -86,10 +86,15 @@ const CoinPurchaseComponent: React.FC<CoinPurchaseComponentProps> = ({ fetchCall
         return;
       }
 
-      // Step 2: RevenueCat purchase flow (skip in development/Expo Go)
+      // Step 2: Enable payment tracking for automatic recovery
+      const paymentManager = PaymentStateManager.getInstance();
+      paymentManager.startPayment(orderId);
+
+      // Step 3: Execute RevenueCat purchase flow
       if (__DEV__) {
         console.log("RevenueCat purchase skipped in development mode (Expo Go)");
         setError("Purchases are not available in development mode. Please test on a production build.");
+        paymentManager.completePayment(); // Stop tracking
         setLoading(false);
         return;
       }
@@ -108,74 +113,95 @@ const CoinPurchaseComponent: React.FC<CoinPurchaseComponentProps> = ({ fetchCall
         );
       }
       
-      
       if (!targetPackage) {
         console.error("Package not found in RevenueCat offerings");
-        console.error("Package not found in RevenueCat offerings");
         setError("Selected coin package is not available for purchase.");
+        paymentManager.completePayment(); // Stop tracking
         setLoading(false);
         return;
       }
 
       console.log("Found target package:", targetPackage);
 
-      // Execute purchase through RevenueCat (handles App Store/Play Store verification)
-      const purchaseResult = await safePurchases.purchasePackage(targetPackage);
-      console.log("RevenueCat purchase result:", purchaseResult);
+      try {
+        // Execute purchase through RevenueCat (handles App Store/Play Store verification)
+        const purchaseResult = await safePurchases.purchasePackage(targetPackage);
+        console.log("RevenueCat purchase result:", purchaseResult);
 
-      // Extract transaction identifier for backend completion
-      const transactionId = 
-        purchaseResult?.transaction?.transactionIdentifier || 
-        `rc_transaction_${orderId}_${Date.now()}`;
+        // Extract transaction identifier for backend completion
+        const transactionId = 
+          purchaseResult?.transaction?.transactionIdentifier || 
+          purchaseResult?.transaction?.originalTransactionIdentifier ||
+          `rc_transaction_${orderId}_${Date.now()}`;
 
-      console.log("RevenueCat transaction ID:", transactionId);
-      console.log("Full transaction data:", purchaseResult?.transaction);
+        console.log("RevenueCat transaction ID:", transactionId);
+        console.log("Full transaction data:", purchaseResult?.transaction);
 
-      // Validate transaction identifier exists
-      if (!transactionId || typeof transactionId !== 'string' || transactionId.trim().length === 0) {
-        console.error("Invalid transaction ID extracted");
-        setError("Could not get valid transaction ID. Please contact support.");
-        setLoading(false);
-        return;
-      }
+        // Validate transaction identifier exists
+        if (!transactionId || typeof transactionId !== 'string' || transactionId.trim().length === 0) {
+          console.error("Invalid transaction ID extracted");
+          setError("Could not get valid transaction ID. Please contact support.");
+          paymentManager.completePayment();
+          setLoading(false);
+          return;
+        }
 
-      // Request coin grant from backend using transaction ID
-      console.log("Requesting coin grant - Order ID:", orderId, "Transaction ID:", transactionId);
-      const verifyResponse = await verifyPurchaseOrder(orderId, transactionId);
-      console.log("Backend response:", verifyResponse?.data);
+        // Step 4: Complete backend coin granting with transaction ID
+        console.log("Requesting coin grant - Order ID:", orderId, "Transaction ID:", transactionId);
+        const verifyResponse = await verifyPurchaseOrder(orderId, transactionId);
+        console.log("Backend response:", verifyResponse?.data);
 
-      if (verifyResponse?.data?.success) {
-        // Handle successful coin grant
-        console.log("Coin grant successful!");
-        setPurchasedPackage(pkg);
-        
-        // Show success toast
-        setShowSuccessToast(true);
-        
-        // Animate toast in
-        Animated.timing(toastOpacity, {
-          toValue: 1,
-          duration: 300,
-          useNativeDriver: true,
-        }).start();
-
-        // Hide toast after 3 seconds and close modal
-        setTimeout(() => {
+        if (verifyResponse?.data?.success) {
+          // Payment completed successfully - grant coins and show confirmation
+          console.log("Coin grant successful!");
+          paymentManager.completePayment();
+          
+          setPurchasedPackage(pkg);
+          
+          // Show success toast
+          setShowSuccessToast(true);
+          
+          // Animate toast in
           Animated.timing(toastOpacity, {
-            toValue: 0,
+            toValue: 1,
             duration: 300,
             useNativeDriver: true,
-          }).start(() => {
-            setShowSuccessToast(false);
-            setPurchasedPackage(null);
-          });
-        }, 3000);
+          }).start();
+
+          // Hide toast after 3 seconds and close modal
+          setTimeout(() => {
+            Animated.timing(toastOpacity, {
+              toValue: 0,
+              duration: 300,
+              useNativeDriver: true,
+            }).start(() => {
+              setShowSuccessToast(false);
+              setPurchasedPackage(null);
+            });
+          }, 3000);
+          
+          // Refresh coin balance
+          fetchCallback();
+        } else {
+          console.error("Coin grant failed:", verifyResponse?.data);
+          setError(verifyResponse?.data?.error || "Failed to grant coins. Please contact support.");
+          paymentManager.completePayment();
+        }
+      } catch (purchaseError: any) {
+        console.error("RevenueCat purchase failed:", purchaseError);
         
-        // Refresh coin balance
-        fetchCallback();
-      } else {
-        console.error("Coin grant failed:", verifyResponse?.data);
-        setError(verifyResponse?.data?.error || "Failed to grant coins. Please contact support.");
+        // Distinguish between user cancellation and system interruption
+        if (purchaseError.userCancelled || 
+            purchaseError.message?.includes('cancelled') || 
+            purchaseError.message?.includes('cancel')) {
+          console.log("Purchase was cancelled by user");
+          setError("Purchase was cancelled.");
+          paymentManager.completePayment(); // Stop tracking cancelled payments
+        } else {
+          // Keep payment tracking active for potential automatic recovery
+          console.log("Purchase interrupted, keeping tracking for recovery");
+          setError("Purchase interrupted. Check back in a moment or restart the app if payment completed.");
+        }
       }
     } catch (error) {
       console.error("Purchase process failed:", error);
