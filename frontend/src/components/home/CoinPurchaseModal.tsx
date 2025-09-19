@@ -9,13 +9,21 @@ import { getCoinBalance } from "api/coin";
 import CloseIcon from "@assets/CloseIcon";
 
 interface CoinPurchaseModalProps {
-  visible: boolean;
+  isVisible: boolean;
   onClose: () => void;
+  fetchCallback: () => void;
+  onPurchaseSuccess?: (
+    coinAmount: number,
+    price: number,
+    currency: string
+  ) => void;
 }
 
 const CoinPurchaseModal: React.FC<CoinPurchaseModalProps> = ({
-  visible,
+  isVisible,
   onClose,
+  fetchCallback,
+  onPurchaseSuccess,
 }) => {
   const [userBalance, setUserBalance] = useState<number>(0);
 
@@ -29,14 +37,14 @@ const CoinPurchaseModal: React.FC<CoinPurchaseModalProps> = ({
   };
 
   useEffect(() => {
-    if (visible) {
+    if (isVisible) {
       fetchUserBalance();
     }
-  }, [visible]);
+  }, [isVisible]);
 
   return (
     <Modal
-      isVisible={visible}
+      isVisible={isVisible}
       onBackdropPress={onClose}
       onBackButtonPress={onClose}
       backdropOpacity={0.5}
@@ -81,7 +89,10 @@ const CoinPurchaseModal: React.FC<CoinPurchaseModalProps> = ({
           </Text>
         </View>
 
-        <CoinPurchaseComponent fetchCallback={fetchUserBalance} />
+        <CoinPurchaseComponent
+          fetchCallback={fetchUserBalance}
+          onPurchaseSuccess={onPurchaseSuccess}
+        />
       </ScrollView>
     </Modal>
   );
