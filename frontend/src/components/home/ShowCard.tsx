@@ -41,7 +41,17 @@ const ShowCard = React.memo(function ShowCard({
           style={styles.image}
           resizeMode="cover"
         />
-
+        {/* Top-left genre tag*/}
+        {show.genre.tag_image && (
+          <View style={styles.genreTag}>
+            <Image
+              source={{ uri: show.genre.tag_image }}
+              width={40}
+              height={40}
+              resizeMode="cover"
+            />
+          </View>
+        )}
         {variant === "comingSoon" && (
           <Pressable
             onPress={onReservePress}
@@ -92,6 +102,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 12,
+  },
+  genreTag: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    zIndex: 10,
+    overflow: "hidden",
   },
 });
 
