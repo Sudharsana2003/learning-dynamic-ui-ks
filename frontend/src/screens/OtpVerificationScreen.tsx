@@ -119,7 +119,8 @@ const OtpVerificationScreen: React.FC = () => {
 
         // Flip authenticated flag
         await signIn(res.data.access);
-        navigation.navigate("VerificationSuccessScreen", { phoneNumber });
+
+        navigation.navigate("VerificationSuccessScreen");
       } else {
         setErrors({ otp: res?.data?.message || "Invalid OTP" });
       }

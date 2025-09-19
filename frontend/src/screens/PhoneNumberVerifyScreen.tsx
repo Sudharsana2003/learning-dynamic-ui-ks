@@ -17,6 +17,7 @@ import { checkUserExists, sendOtp } from "../api/auth";
 import { phoneNumberSchema } from "../schemas/validationSchemas";
 import { getErrorMessage } from "utils/error.";
 import DownArrowIcon from "@assets/loginVerification/downArrow.svg";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 
 const COUNTRY_CODES = [
   { code: "IN", name: "India", dial_code: "+91" },
@@ -66,6 +67,7 @@ const PhoneNumberVerifyScreen: React.FC = () => {
           countryCode: callingCode,
         });
       } else {
+        await AsyncStorage.setItem("isNewUser", "true");
         navigation.navigate("AddUserInfoScreen", {
           phoneNumber: phone,
           countryCode: callingCode,

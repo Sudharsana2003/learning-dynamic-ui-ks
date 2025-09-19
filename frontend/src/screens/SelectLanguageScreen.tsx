@@ -94,17 +94,11 @@ export default function SelectLanguageScreen() {
 
   return (
     <View
-      style={{
-        flex: 1,
-        backgroundColor: "#212121",
-        paddingHorizontal: 34,
-        paddingTop: 60,
-      }}
+      style={{ flex: 1, backgroundColor: "#212121", paddingHorizontal: 34 }}
     >
       {/* Top scrollable content */}
       <ScrollView
-        style={{ flex: 1 }}
-        contentContainerStyle={{ paddingBottom: 100 }}
+        style={{ marginTop: 30 }}
         showsVerticalScrollIndicator={false}
       >
         {/* Header */}
