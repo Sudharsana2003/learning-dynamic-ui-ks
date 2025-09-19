@@ -17,6 +17,8 @@ import { RootStackParamList } from "../types/navigation";
 import { UserProfile } from "../types/types";
 import { getUserProfile } from "../api/auth";
 import { AuthContext } from "../../App";
+import { usePurchaseToast } from "../hooks/usePurchaseToast";
+import StyledPurchaseSuccessfulToast from "../components/common/StyledPurchaseSuccessfulToast";
 import Logo from "../assets/topBar/Logo.svg";
 import CoinIcon from "../assets/videoPlayer/episodeDrawerIcons/CoinIcon.svg";
 import DualCoinIcon from "../assets/profilePage/DualCoinIcon.svg";
@@ -25,7 +27,7 @@ import SettingsIcon from "../assets/profilePage/Settings.svg";
 import QuestionMark from "../assets/profilePage/QuestionMark.svg";
 import RightArrow from "../assets/profilePage/RightArrow.svg";
 import MyCoinsCardBG from "../assets/profilePage/MyCoinsCardBG.svg";
-import CoinPurchaseModal from "./CoinPurchaseScreen";
+import CoinPurchaseModal from "../components/home/CoinPurchaseModal";
 
 type ProfileScreenNavigationProp =
   NativeStackNavigationProp<RootStackParamList>;
@@ -37,6 +39,10 @@ const ProfileScreen = () => {
     useState(false);
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+
+  // Toast hook for purchase success
+  const { toastOpacity, toastMessage, toastSubMessage, showToast } =
+    usePurchaseToast();
 
   useEffect(() => {
     fetchUserProfile();
@@ -61,6 +67,25 @@ const ProfileScreen = () => {
 
   const handleCloseCoinPurchaseModal = () => {
     setIsCoinPurchaseModalVisible(false);
+    // Refresh profile data to update coin balance
+    fetchUserProfile();
+  };
+
+  const handlePurchaseSuccess = (
+    coinAmount: number,
+    price: number,
+    currency: string
+  ) => {
+    // Show success toast with purchase details
+    const currencySymbol = currency === "INR" ? "₹" : "$";
+    showToast(
+      "Purchase Successful!",
+      `You've successfully purchased ${coinAmount} coins for ${currencySymbol}${price}`
+    );
+
+    // Close the modal after successful purchase
+    setIsCoinPurchaseModalVisible(false);
+
     // Refresh profile data to update coin balance
     fetchUserProfile();
   };
@@ -250,7 +275,17 @@ const ProfileScreen = () => {
         isVisible={isCoinPurchaseModalVisible}
         onClose={handleCloseCoinPurchaseModal}
         fetchCallback={fetchUserProfile}
+        onPurchaseSuccess={handlePurchaseSuccess}
       />
+
+      {/* Purchase Success Toast */}
+      {toastMessage && (
+        <StyledPurchaseSuccessfulToast
+          opacity={toastOpacity}
+          message={toastMessage}
+          subMessage={toastSubMessage}
+        />
+      )}
     </SafeAreaView>
   );
 };

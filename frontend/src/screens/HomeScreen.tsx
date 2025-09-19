@@ -15,6 +15,8 @@ import ReserveDrawer from "../components/home/ReserveDrawer";
 import ComingSoonCarousel from "../components/home/comingSoonCarousel";
 import CoinPurchaseModal from "../components/home/CoinPurchaseModal";
 import { useNavigation } from "@react-navigation/native";
+import { usePurchaseToast } from "../hooks/usePurchaseToast";
+import StyledPurchaseSuccessfulToast from "../components/common/StyledPurchaseSuccessfulToast";
 
 type Section = {
   key: string;
@@ -25,6 +27,11 @@ type Section = {
 
 const HomeScreen = () => {
   const navigation = useNavigation<any>();
+
+  // Toast hook for purchase success
+  const { toastOpacity, toastMessage, toastSubMessage, showToast } =
+    usePurchaseToast();
+
   const [home, setHome] = useState<HomeData>({
     continue_watching: [],
     latest_releases: [],
@@ -243,7 +250,38 @@ const HomeScreen = () => {
         }
       />
 
-      <CoinPurchaseModal visible={modalVisible} onClose={closeModal} />
+      <CoinPurchaseModal
+        isVisible={modalVisible}
+        onClose={closeModal}
+        fetchCallback={() => {}}
+        onPurchaseSuccess={(coinAmount, price, currency) => {
+          console.log("HomeScreen: Purchase success triggered:", {
+            coinAmount,
+            price,
+            currency,
+          });
+
+          // Show success toast
+          const currencySymbol = currency === "INR" ? "₹" : "$";
+          showToast(
+            "Purchase Successful!",
+            `You've successfully purchased ${coinAmount} coins for ${currencySymbol}${price}`
+          );
+
+          // Close modal
+          console.log("HomeScreen: Closing modal");
+          setModalVisible(false);
+        }}
+      />
+
+      {/* Purchase Success Toast */}
+      {toastMessage && (
+        <StyledPurchaseSuccessfulToast
+          opacity={toastOpacity}
+          message={toastMessage}
+          subMessage={toastSubMessage}
+        />
+      )}
     </View>
   );
 };

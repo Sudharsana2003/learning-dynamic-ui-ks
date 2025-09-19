@@ -1,22 +1,25 @@
 import React from "react";
 import { View, Text } from "react-native";
-import { useNavigation, useRoute } from "@react-navigation/native";
+import { useNavigation } from "@react-navigation/native";
 import StyledSolidButton from "../components/StyledSolidButton";
 import SecondaryLogo from "@assets/loginVerification/Secondary-logo.svg";
 import VerifiedLogo from "@assets/loginVerification/Verified-shield-icon.svg";
 import { typography } from "theme/typography";
-import { checkUserExists } from "api/auth";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 
 const VerificationSuccessScreen: React.FC = () => {
   const navigation = useNavigation<any>();
-  const route = useRoute<any>();
-  const phoneNumber = route.params?.phoneNumber;
 
   const handleExplorePress = async () => {
-    const exists = await checkUserExists(phoneNumber);
-    if (exists?.data?.exists) {
-      navigation.navigate("Root");
-    } else {
+    try {
+      const isNewUser = await AsyncStorage.getItem("isNewUser");
+      if (isNewUser === "true") {
+        navigation.navigate("SelectLanguageScreen");
+        await AsyncStorage.removeItem("isNewUser");
+      } else {
+        navigation.navigate("Root");
+      }
+    } catch {
       navigation.navigate("SelectLanguageScreen");
     }
   };
