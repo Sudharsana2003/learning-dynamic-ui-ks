@@ -707,36 +707,45 @@ class UserVideoHistoryView(APIView):
 
     def delete(self, request):
         """Remove episodes from watch history"""
-        episode_ids = request.query_params.getlist('episode_id[]')
+        episode_ids = request.data.get("episode_ids", [])
         
-        if not episode_ids:
+        if not episode_ids or not isinstance(episode_ids, list):
             return Response(
-                {"error": "Must provide episode_id parameters"},
+                {"error": "episode_ids array is required"},
                 status=status.HTTP_400_BAD_REQUEST
             )
         
         try:
-            deleted_count = 0
-            
-            if episode_ids:
-                # Delete by episode IDs
-                deleted_count += VideoWatchHistory.objects.filter(
-                    user=request.user,
-                    episode_id__in=episode_ids
-                ).delete()[0]
-            
+            # Convert to integers and validate
+            episode_ids = [int(eid) for eid in episode_ids]
+        except (ValueError, TypeError):
             return Response(
-                {
-                    "message": f"Removed {deleted_count} episodes from watch history",
-                    "deleted_count": deleted_count
-                }
+                {"error": "episode_ids must be an array of integers"},
+                status=status.HTTP_400_BAD_REQUEST
             )
             
-        except Exception as e:
-            return Response(
-                {"error": "Failed to remove episodes from history"},
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR
-            )
+        # Find existing history entries before deletion
+        existing = set(
+            VideoWatchHistory.objects.filter(
+                user=request.user,
+                episode_id__in=episode_ids
+            ).values_list("episode_id", flat=True)
+        )
+        
+        # Perform bulk deletion
+        deleted_count, _ = VideoWatchHistory.objects.filter(
+            user=request.user,
+            episode_id__in=episode_ids
+        ).delete()
+        
+        removed_ids = sorted(existing)
+        
+        return Response(
+            {
+                "message": f"Removed {len(removed_ids)} episodes from watch history"
+            },
+            status=status.HTTP_200_OK
+        )
 
 
 class VideoQualitiesView(APIView):
@@ -1035,18 +1044,24 @@ class ReserveShowView(APIView):
     def delete(self, request):
         """
         Unreserve one or many shows in a single call.
+        Expected request body: {"show_ids": [1, 2, 3, ...]}
         """
-        # Accept arrays (show_id=5&show_id=7) and CSV (show_ids=5,7)
-        show_ids = request.query_params.getlist("show_id[]")
+        show_ids = request.data.get("show_ids", [])
 
-        if not show_ids:
-            return Response({"error": "show_id or show_ids required"}, status=status.HTTP_400_BAD_REQUEST)
+        if not show_ids or not isinstance(show_ids, list):
+            return Response(
+                {"error": "show_ids array is required"}, 
+                status=status.HTTP_400_BAD_REQUEST
+            )
 
         # de-duplicate and validate ints
         try:
             ids = sorted({int(s) for s in show_ids})
-        except ValueError:
-            return Response({"error": "show ids must be integers"}, status=status.HTTP_400_BAD_REQUEST)
+        except (ValueError, TypeError):
+            return Response(
+                {"error": "show_ids must be an array of integers"}, 
+                status=status.HTTP_400_BAD_REQUEST
+            )
 
         # find which exist before deleting (for per-id statuses)
         from .models import Reservation
@@ -1104,7 +1119,7 @@ def get_episodes_list(request, show_id):
     return Response(serializer.data)
 
 
-class MyListViewSet(viewsets.ViewSet):
+class MyListView(APIView):
     """
     Manage 'My List' entries for EPISODES.
     Base URL suggestion: /api/user_progress/mylist/episodes/
@@ -1112,7 +1127,7 @@ class MyListViewSet(viewsets.ViewSet):
     permission_classes = [IsAuthenticated]
 
     # GET /mylist/episodes/
-    def list(self, request):
+    def get(self, request):
         qs = (
             SavedEpisode.objects
             .filter(user=request.user)
@@ -1121,6 +1136,59 @@ class MyListViewSet(viewsets.ViewSet):
         )
         ser = UserEpisodeListItemSerializer(qs, many=True, context={"request": request})
         return Response(ser.data)
+    
+    # DELETE /mylist/episodes/ (bulk removal)
+    def delete(self, request):
+        """
+        Bulk remove episodes from user's list.
+        Expected request body: {"episode_ids": [1, 2, 3, ...]}
+        """
+        episode_ids = request.data.get("episode_ids", [])
+        
+        if not episode_ids or not isinstance(episode_ids, list):
+            return Response(
+                {"error": "episode_ids array is required"},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        
+        try:
+            # Convert to integers and validate
+            episode_ids = [int(eid) for eid in episode_ids]
+        except (ValueError, TypeError):
+            return Response(
+                {"error": "episode_ids must be an array of integers"},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        
+        # Find existing saved episodes before deletion
+        existing = set(
+            SavedEpisode.objects.filter(
+                user=request.user, 
+                episode_id__in=episode_ids
+            ).values_list("episode_id", flat=True)
+        )
+        
+        # Perform bulk deletion
+        deleted_count, _ = SavedEpisode.objects.filter(
+            user=request.user,
+            episode_id__in=episode_ids
+        ).delete()
+        
+        removed_ids = sorted(existing)
+        
+        return Response(
+            {
+                "message": f"Removed {len(removed_ids)} episodes from My List"
+            },
+            status=status.HTTP_200_OK
+        )
+
+
+class MyListActionsViewSet(viewsets.ViewSet):
+    """
+    Action-based endpoints for MyList operations (add, remove, status)
+    """
+    permission_classes = [IsAuthenticated]
 
     # POST /mylist/episodes/add/
     @action(detail=False, methods=["post"], url_path="add")
@@ -1136,21 +1204,6 @@ class MyListViewSet(viewsets.ViewSet):
         return Response(
             {"episode_id": episode.id, "in_list": True, "created": created},
             status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
-        )
-
-    # POST /mylist/episodes/remove/
-    @action(detail=False, methods=["post"], url_path="remove")
-    def remove(self, request):
-        ser = EpisodeListFollowRequestSerializer(data=request.data)
-        ser.is_valid(raise_exception=True)
-        episode_id = ser.validated_data["episode_id"]
-
-        deleted = SavedEpisode.objects.filter(
-            user=request.user, episode_id=episode_id
-        ).delete()[0]
-        return Response(
-            {"episode_id": episode_id, "in_list": False, "removed": deleted > 0},
-            status=status.HTTP_200_OK,
         )
 
     # GET /mylist/episodes/status/<episode_id>/

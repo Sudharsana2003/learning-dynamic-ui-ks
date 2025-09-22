@@ -8,16 +8,16 @@ export const getMyListEpisodes = () =>
 export const getReservedShows = () =>
   apiClient.get("/user_progress/reserve/");
 
-// Remove episode from my list
-export const removeEpisodeFromMyList = (episodeId: number) =>
-  apiClient.post("/user_progress/mylist/episodes/remove/", {
-    episode_id: episodeId,
+// Remove episode(s) from my list - handles both single episode and arrays
+export const removeEpisodesFromMyList = (episodeIds: number[]) =>
+  apiClient.delete("/user_progress/mylist/episodes/", {
+    data: [episodeIds],
   });
 
 // Delete reserved shows
 export const deleteReservedShows = (showIds: number[]) =>
   apiClient.delete("/user_progress/reserve/", {
-    params: { show_id: showIds },
+    data: { show_ids: showIds },
   });
 
 // Get user's watch history
@@ -27,5 +27,5 @@ export const getWatchHistory = () =>
 // Delete episodes from watch history
 export const deleteWatchHistory = (episodeIds: number[]) =>
   apiClient.delete("/user_progress/video/history/", {
-    params: { episode_id: episodeIds },
+    data: { episode_ids: episodeIds },
   });
