@@ -16,6 +16,7 @@ import QualitySelectionModal from "../components/video/QualitySelectionModal";
 import PlaylistIcon from "@assets/videoPlayer/episodPlayIcon.svg";
 import EpisodesModal from "@components/video/EpisodesModal";
 import UnlockEpisodeModal from "@components/video/UnlockEpisodeModal";
+import UnlockSuccessModal from "@components/video/UnlockSuccessModal";
 import BuyCoinsModal from "@components/video/BuyCoinsModal";
 import VideoProgressTracker from "../components/video/VideoProgressTracker";
 import { typography } from "theme/typography";
@@ -26,7 +27,11 @@ import {
   getVideoQualities,
 } from "api/video";
 import { removeEpisodeFromMyList } from "api/mylist";
-import { LANGUAGES, PLAYBACK_SPEEDS, DEFAULT_QUALITY } from "manualData/VideoPlayer";
+import {
+  LANGUAGES,
+  PLAYBACK_SPEEDS,
+  DEFAULT_QUALITY,
+} from "manualData/VideoPlayer";
 
 type VideoScreenProps = {
   episodeId: number;
@@ -43,9 +48,13 @@ type VideoScreenProps = {
 
   // refresh episodes data after unlock
   onRefreshEpisodes?: () => void;
-  
+
   // function to get valid stream data with expiration handling
-  getValidStreamData?: (episodeId: number, quality?: string, language_code?: string) => Promise<any>;
+  getValidStreamData?: (
+    episodeId: number,
+    quality?: string,
+    language_code?: string
+  ) => Promise<any>;
 };
 
 const VideoScreen: React.FC<VideoScreenProps> = ({
@@ -76,6 +85,8 @@ const VideoScreen: React.FC<VideoScreenProps> = ({
 
   // --- Unlock Episode Modal state ---
   const [unlockModalVisible, setUnlockModalVisible] = useState(false);
+  const [unlockSuccessModalVisible, setUnlockSuccessModalVisible] =
+    useState(false);
   const [userBalance, setUserBalance] = useState(0);
   const [currentEpisode, setCurrentEpisode] = useState<any>(null);
   const [showBuyCoinsModal, setShowBuyCoinsModal] = useState(false);
@@ -117,7 +128,7 @@ const VideoScreen: React.FC<VideoScreenProps> = ({
         const response = await getVideoQualities();
         const qualities = response.data.qualities || [];
         setAvailableQualities(qualities.map((q: any) => q.key));
-        
+
         // Set default quality if not already set
         if (!selectedQuality && response.data.default) {
           setSelectedQuality(response.data.default);
@@ -211,7 +222,7 @@ const VideoScreen: React.FC<VideoScreenProps> = ({
       setLoadingStream(true);
       try {
         let streamData;
-        
+
         // Use expiration-aware stream data fetching if available
         if (getValidStreamData) {
           streamData = await getValidStreamData(
@@ -231,7 +242,7 @@ const VideoScreen: React.FC<VideoScreenProps> = ({
           });
           streamData = response.data.stream_data;
         }
-        
+
         if (!cancelled && streamData) {
           setStreamData(streamData);
           onCacheStream?.(episodeId, streamData); // Cache after success
@@ -247,7 +258,14 @@ const VideoScreen: React.FC<VideoScreenProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [isActive, episodeId, episodePlayback, cachedStream, onCacheStream, getValidStreamData]);
+  }, [
+    isActive,
+    episodeId,
+    episodePlayback,
+    cachedStream,
+    onCacheStream,
+    getValidStreamData,
+  ]);
 
   // Check if episode is locked and show unlock modal
   useEffect(() => {
@@ -332,6 +350,11 @@ const VideoScreen: React.FC<VideoScreenProps> = ({
       setUserBalance((prev) => prev - (currentEpisode.coin_cost || 0));
       setUnlockModalVisible(false);
 
+      // Small delay to ensure smooth transition and avoid modal overlap
+      setTimeout(() => {
+        setUnlockSuccessModalVisible(true);
+      }, 100);
+
       // Refresh episodes data
       onRefreshEpisodes?.();
     } catch (error) {
@@ -341,6 +364,10 @@ const VideoScreen: React.FC<VideoScreenProps> = ({
 
   const handleUnlockModalClose = () => {
     setUnlockModalVisible(false);
+  };
+
+  const handleUnlockSuccessModalClose = () => {
+    setUnlockSuccessModalVisible(false);
   };
 
   // Handle after successful coin purchase
@@ -365,10 +392,10 @@ const VideoScreen: React.FC<VideoScreenProps> = ({
 
   const handleQualityChange = async (newQuality: string) => {
     if (newQuality === selectedQuality) return;
-    
+
     setSelectedQuality(newQuality);
     setQualityVisible(false);
-    
+
     // If we have access to the episode, refetch stream with new quality
     if (streamData && !isLocked) {
       setLoadingStream(true);
@@ -380,11 +407,11 @@ const VideoScreen: React.FC<VideoScreenProps> = ({
           language_code: streamData.language_code || null,
           platform: "android",
         });
-        
+
         const newStreamData = response.data.stream_data;
         setStreamData(newStreamData);
         onCacheStream?.(episodeId, newStreamData);
-        
+
         // Update player source
         if (player && newStreamData?.stream_url) {
           player.replace(newStreamData.stream_url);
@@ -554,6 +581,15 @@ const VideoScreen: React.FC<VideoScreenProps> = ({
         }}
         onUnlock={handleUnlock}
         onOpenEpisodesList={handleOpenEpisodesList}
+      />
+
+      {/* UnlockSuccessModal integration */}
+      <UnlockSuccessModal
+        visible={unlockSuccessModalVisible}
+        episode={currentEpisode}
+        coinsSpent={currentEpisode?.coin_cost || 0}
+        newBalance={userBalance}
+        onClose={handleUnlockSuccessModalClose}
       />
 
       {/* BuyCoinsModal integration */}

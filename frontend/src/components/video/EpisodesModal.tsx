@@ -75,7 +75,10 @@ const EpisodesModal: React.FC<Props> = ({
         );
         setUserBalance((prev) => prev - coinCost);
         setShowUnlockModal(false);
-        setShowUnlockSuccessModal(true);
+        onClose();
+        setTimeout(() => {
+          setShowUnlockSuccessModal(true);
+        }, 100);
 
         // Refresh episodes data to update locked status
         onRefreshEpisodes?.();

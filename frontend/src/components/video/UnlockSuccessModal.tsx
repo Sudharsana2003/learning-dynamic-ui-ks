@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo } from "react";
+import React, { useEffect, useMemo, useRef } from "react";
 import { View, Text, StyleSheet } from "react-native";
 import Modal from "react-native-modal";
 import LottieView from "lottie-react-native";
@@ -25,21 +25,28 @@ const UnlockSuccessModal: React.FC<UnlockSuccessModalProps> = ({
     [newBalance, coinsSpent]
   );
 
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
   // Auto-close after 3s
   useEffect(() => {
     if (!visible) return;
-    const t = setTimeout(onClose, 3000);
+    const t = setTimeout(() => {
+      onCloseRef.current();
+    }, 3000);
     return () => clearTimeout(t);
-  }, [visible, onClose]);
+  }, [visible]);
 
   return (
     <Modal
       isVisible={visible}
-      hasBackdrop={false}
+      hasBackdrop={true}
+      backdropOpacity={0.5}
       animationIn="fadeIn"
       animationOut="fadeOut"
       style={styles.modal}
       onBackButtonPress={onClose}
+      onBackdropPress={onClose}
     >
       <View style={styles.squareContainer}>
         {/* Lottie Animation */}
