@@ -27,10 +27,8 @@ export const verifyOtp = (
     phoneNumber,
   });
 
-export async function updateUserLanguages(
-  language_codes: string[]
-): Promise<void> {
-  return apiClient.post("/user/update_language/", { language_codes });
+export async function updateUserLanguage(language_code: string): Promise<void> {
+  return apiClient.post("/user/update_language/", { language_code });
 }
 
 export async function getLanguages(): Promise<any> {

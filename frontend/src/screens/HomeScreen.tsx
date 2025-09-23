@@ -88,11 +88,19 @@ const HomeScreen = () => {
 
   // Filter coming soon data for the active genre
   const genreBasedData = useMemo(() => {
-    if (activeGenre === t("home_screen.new_genre")) return []; // Don't show carousel for "New" tab
+    try {
+      if (activeGenre === "New") return []; // Don't show carousel for "New" tab
 
-    return home.coming_soon.filter(
-      (show) => show.genre?.name?.toLowerCase() === activeGenre.toLowerCase()
-    );
+      if (!home?.coming_soon || !Array.isArray(home.coming_soon)) return [];
+      if (!activeGenre) return [];
+
+      return home.coming_soon.filter(
+        (show) => show?.genre?.name?.toLowerCase() === activeGenre.toLowerCase()
+      );
+    } catch (error) {
+      console.error("Error filtering genre-based data:", error);
+      return [];
+    }
   }, [home.coming_soon, activeGenre]);
 
   // carousel data - only for specific genre

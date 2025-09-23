@@ -524,7 +524,10 @@ const VideoScreen: React.FC<VideoScreenProps> = ({
           setQualityVisible(true);
         }}
         playbackSpeed={playbackSpeed}
-        selectedLanguage={selectedLanguage}
+        selectedLanguage={
+          LANGUAGES.find((l) => l.code === selectedLanguage)?.english ||
+          selectedLanguage
+        }
         selectedQuality={selectedQuality}
       />
       <SpeedSelectionModal
