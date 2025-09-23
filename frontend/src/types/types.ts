@@ -34,11 +34,30 @@ export interface Genre {
   display_order: number;
 }
 
+export interface PaginationInfo {
+  has_next_page: boolean;
+  total_count: number;
+  current_page: number;
+  items_per_page: number;
+}
+
+export interface PaginatedSection {
+  items: Show[];
+  pagination: PaginationInfo;
+}
+
 export interface HomeData {
   continue_watching: Show[];
   latest_releases: Show[];
   coming_soon: Show[];
   you_might_like: Show[];
+}
+
+export interface PaginatedHomeData {
+  continue_watching: PaginatedSection;
+  latest_releases: PaginatedSection;
+  coming_soon: PaginatedSection;
+  you_might_like: PaginatedSection;
 }
 
 export interface UserProfile {

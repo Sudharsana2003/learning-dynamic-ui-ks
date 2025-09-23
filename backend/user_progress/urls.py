@@ -32,6 +32,7 @@ urlpatterns = [
     path("mylist/episodes/", MyListView.as_view(), name="mylist_episodes"),
     # User-facing content discovery endpoints
     path("home/", HomeScreenView.as_view(), name="home_screen"),
+    path("home/section/", HomeScreenView.as_view(), name="home_section"),
     path("reserve/", ReserveShowView.as_view(), name="reserve_show"),
     path("search/", SearchView.as_view(), name="search"),
     # User progress analytics

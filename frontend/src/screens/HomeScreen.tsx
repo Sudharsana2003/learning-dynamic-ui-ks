@@ -6,8 +6,8 @@ import {
   ListRenderItemInfo,
   Alert,
 } from "react-native";
-import { getGenres, getHomeData, reserveShowApi } from "../api/home";
-import { HomeData, Show } from "../types/types";
+import { getGenres, getPaginatedHomeData, loadMoreSectionData, reserveShowApi } from "../api/home";
+import { Show, PaginationInfo, PaginatedHomeData } from "../types/types";
 import Topbar from "../components/home/Topbar";
 import GenreTabs from "../components/home/GenreTabs";
 import Row from "../components/home/Row";
@@ -24,7 +24,12 @@ type Section = {
   title: string;
   data: Show[];
   variant?: "default" | "comingSoon" | "wide";
+  pagination?: PaginationInfo;
 };
+
+interface SectionLoadingState {
+  [key: string]: boolean;
+}
 
 const HomeScreen = () => {
   const navigation = useNavigation<any>();
@@ -34,18 +39,17 @@ const HomeScreen = () => {
   const { toastOpacity, toastMessage, toastSubMessage, showToast } =
     usePurchaseToast();
 
-  const [home, setHome] = useState<HomeData>({
-    continue_watching: [],
-    latest_releases: [],
-    coming_soon: [],
-    you_might_like: [],
+  const [home, setHome] = useState<PaginatedHomeData>({
+    continue_watching: { items: [], pagination: { has_next_page: false, total_count: 0, current_page: 1, items_per_page: 10 } },
+    latest_releases: { items: [], pagination: { has_next_page: false, total_count: 0, current_page: 1, items_per_page: 10 } },
+    coming_soon: { items: [], pagination: { has_next_page: false, total_count: 0, current_page: 1, items_per_page: 10 } },
+    you_might_like: { items: [], pagination: { has_next_page: false, total_count: 0, current_page: 1, items_per_page: 10 } },
   });
   const [genres, setGenres] = useState<string[]>([]);
   const [activeGenre, setActiveGenre] = useState<string>("New");
   const [drawerVisible, setDrawerVisible] = useState(false);
   const [selectedShow, setSelectedShow] = useState<Show | null>(null);
-
-  console.log(selectedShow);
+  const [sectionLoading, setSectionLoading] = useState<SectionLoadingState>({});
 
   useEffect(() => {
     let mounted = true;
@@ -72,10 +76,8 @@ const HomeScreen = () => {
     (async () => {
       try {
         const genreParam =
-          activeGenre && activeGenre !== t("home_screen.new_genre")
-            ? activeGenre
-            : undefined;
-        const res = await getHomeData(genreParam);
+          activeGenre && activeGenre !== "New" ? activeGenre : undefined;
+        const res = await getPaginatedHomeData(1, 10, genreParam);
         if (mounted) setHome(res.data);
       } catch (e) {
         console.error("Failed to load home:", e);
@@ -86,6 +88,40 @@ const HomeScreen = () => {
     };
   }, [activeGenre]);
 
+  // Load more items for a specific section
+  const loadMoreForSection = useCallback(async (sectionKey: string) => {
+    const sectionMap: { [key: string]: keyof PaginatedHomeData } = {
+      continue: 'continue_watching',
+      latest: 'latest_releases', 
+      soon: 'coming_soon',
+      like: 'you_might_like',
+    };
+
+    const sectionName = sectionMap[sectionKey];
+    if (!sectionName || !home[sectionName].pagination.has_next_page) return;
+
+    setSectionLoading(prev => ({ ...prev, [sectionKey]: true }));
+
+    try {
+      const nextPage = home[sectionName].pagination.current_page + 1;
+      const genreParam = activeGenre !== "New" ? activeGenre : undefined;
+      
+      const res = await loadMoreSectionData(sectionName, nextPage, 10, genreParam);
+      
+      setHome(prev => ({
+        ...prev,
+        [sectionName]: {
+          items: [...prev[sectionName].items, ...res.data.items],
+          pagination: res.data.pagination,
+        }
+      }));
+    } catch (e) {
+      console.error(`Failed to load more for ${sectionKey}:`, e);
+    } finally {
+      setSectionLoading(prev => ({ ...prev, [sectionKey]: false }));
+    }
+  }, [activeGenre, home]);
+
   // Filter coming soon data for the active genre
   const genreBasedData = useMemo(() => {
     try {
@@ -94,19 +130,19 @@ const HomeScreen = () => {
       if (!home?.coming_soon || !Array.isArray(home.coming_soon)) return [];
       if (!activeGenre) return [];
 
-      return home.coming_soon.filter(
-        (show) => show?.genre?.name?.toLowerCase() === activeGenre.toLowerCase()
+      return home.coming_soon.items.filter(
+        (show: Show) => show?.genre?.name?.toLowerCase() === activeGenre.toLowerCase()
       );
     } catch (error) {
       console.error("Error filtering genre-based data:", error);
       return [];
     }
-  }, [home.coming_soon, activeGenre]);
+  }, [home.coming_soon.items, activeGenre]);
 
   // carousel data - only for specific genre
   const comingSoonCarouselData = useMemo(
     () =>
-      genreBasedData.map((show) => {
+      genreBasedData.map((show: Show) => {
         return {
           id: show.id,
           title: show.title,
@@ -129,12 +165,14 @@ const HomeScreen = () => {
         {
           key: "continue",
           title: t("home_screen.continue_watching"),
-          data: home.continue_watching,
+          data: home.continue_watching.items,
+          pagination: home.latest_releases.pagination,
         },
         {
           key: "latest",
           title: t("home_screen.latest_releases"),
-          data: home.latest_releases,
+          data: home.latest_releases.items,
+          pagination: home.latest_releases.pagination,
         },
         // Only include Coming Soon section for "New" tab
         ...(activeGenre === t("home_screen.new_genre")
@@ -142,7 +180,8 @@ const HomeScreen = () => {
               {
                 key: "soon",
                 title: t("home_screen.coming_soon"),
-                data: home.coming_soon,
+                data: home.coming_soon.items,
+                pagination: home.coming_soon.pagination,
                 variant: "comingSoon" as const,
               },
             ]
@@ -150,7 +189,8 @@ const HomeScreen = () => {
         {
           key: "like",
           title: t("home_screen.you_might_like"),
-          data: home.you_might_like,
+          data: home.you_might_like.items,
+          pagination: home.you_might_like.pagination,
           variant: "wide" as const,
         },
       ].filter((section) => section.data && section.data.length > 0),
@@ -218,13 +258,16 @@ const HomeScreen = () => {
         title={item.title}
         data={item.data}
         variant={item.variant}
+        pagination={item.pagination}
+        onLoadMore={() => loadMoreForSection(item.key)}
+        isLoading={sectionLoading[item.key] || false}
         onPressCard={(show) =>
           navigation.navigate("VideoFeedScreen", { showId: show.id })
         }
         onReservePress={handleReservePress}
       />
     ),
-    [navigation, handleReservePress]
+    [navigation, handleReservePress, loadMoreForSection, sectionLoading]
   );
 
   return (

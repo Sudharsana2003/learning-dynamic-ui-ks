@@ -11,7 +11,7 @@ from rest_framework.decorators import api_view, permission_classes
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import transaction
-from django.db.models import F, Sum, Count
+from django.db.models import F, Sum, Count, Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 
@@ -915,8 +915,11 @@ class HomeScreenView(APIView):
     def get(self, request):
         user = request.user
         genre_name = request.query_params.get("genre")
+        page = int(request.query_params.get("page", 1))
+        limit = int(request.query_params.get("limit", 10))
+        section = request.query_params.get("section")  # Load specific section
+        
         genre_filter = {}
-
         if genre_name and genre_name.lower() != "new":
             from contents.models import Genre
             genre_obj = Genre.objects.filter(
@@ -924,74 +927,252 @@ class HomeScreenView(APIView):
             if genre_obj:
                 genre_filter = {"genre": genre_obj}
 
-        # Continue Watching: Shows with recent viewing history (last watched shows)
-        # Get recently watched episodes from watch history, ordered by last watched
+        # Calculate pagination offset
+        offset = (page - 1) * limit
+
+        # If loading specific section
+        if section:
+            return self._get_section_data(user, section, genre_filter, offset, limit, request)
+
+        # Continue Watching: Shows with recent viewing history (optimized query)
         recent_watch_history = (
             VideoWatchHistory.objects.filter(user=user)
-            .select_related('episode', 'episode__show')
+            .select_related('episode', 'episode__show', 'episode__show__genre')
             .order_by('-watched_at')
             .values('episode__show_id', 'episode__show')
-            .distinct()[:10]  # Get last 10 shows watched
+            .distinct()
         )
         
-        # Get the show objects from recent watch history
         recent_show_ids = [history['episode__show_id'] for history in recent_watch_history]
-        continue_watching = Show.objects.filter(id__in=recent_show_ids, is_coming_soon=False)
-        
+        continue_watching_qs = (
+            Show.objects.filter(id__in=recent_show_ids, is_coming_soon=False)
+            .select_related('genre')
+        )
         if genre_filter:
-            continue_watching = continue_watching.filter(**genre_filter)
-
+            continue_watching_qs = continue_watching_qs.filter(**genre_filter)
+        
         # Sort by most recent watch activity
-        continue_watching = list(continue_watching)
-        continue_watching.sort(
+        continue_watching_list = list(continue_watching_qs)
+        continue_watching_list.sort(
             key=lambda show: VideoWatchHistory.objects.filter(
                 user=user, episode__show=show
             ).order_by('-watched_at').first().watched_at,
             reverse=True
         )
-
-        # Latest Releases: Recently added shows
-        latest_releases = Show.objects.filter(
-            is_coming_soon=False, **genre_filter).order_by("-created_at")[:10]
-
-        # Coming Soon: Shows that are not yet released
-        coming_soon = Show.objects.filter(
-            is_coming_soon=True, **genre_filter).order_by("created_at")[:10]
-
-        # You Might Like: Recommended shows based on watched genres from history
-        watched_show_ids = [show.id for show in continue_watching] + [
-            history['episode__show_id'] for history in recent_watch_history
-        ]
-        watched_genre_ids = Show.objects.filter(
-            id__in=watched_show_ids, is_coming_soon=False
-        ).values_list("genre_id", flat=True)
         
-        you_might_like = (
+        continue_watching_paginated = self._paginate_list(continue_watching_list, offset, limit)
+
+        # Latest Releases (optimized query)
+        latest_releases_qs = (
+            Show.objects.filter(is_coming_soon=False, **genre_filter)
+            .select_related('genre')
+            .order_by("-created_at")
+        )
+        latest_releases_paginated = self._paginate_queryset(latest_releases_qs, offset, limit)
+
+        # Coming Soon (optimized query)
+        coming_soon_qs = (
+            Show.objects.filter(is_coming_soon=True, **genre_filter)
+            .select_related('genre')
+            .order_by("created_at")
+        )
+        coming_soon_paginated = self._paginate_queryset(coming_soon_qs, offset, limit)
+
+        # You Might Like (optimized query)
+        watched_show_ids = [show.id for show in continue_watching_list] + recent_show_ids
+        watched_genre_ids = (
+            Show.objects.filter(id__in=watched_show_ids, is_coming_soon=False)
+            .values_list("genre_id", flat=True)
+        )
+        
+        you_might_like_qs = (
             Show.objects.filter(
                 genre_id__in=watched_genre_ids, 
                 is_coming_soon=False, 
                 **genre_filter
             )
             .exclude(id__in=watched_show_ids)
-            .distinct()[:10]
+            .select_related('genre')
+            .distinct()
         )
+        you_might_like_paginated = self._paginate_queryset(you_might_like_qs, offset, limit)
 
         data = {
-            "continue_watching": ShowListSerializer(
-                continue_watching, many=True, context={"request": request}
-            ).data,
-            "latest_releases": ShowListSerializer(
-                latest_releases, many=True, context={"request": request}
-            ).data,
-            "coming_soon": ShowListSerializer(
-                coming_soon, many=True, context={"request": request}
-            ).data,
-            "you_might_like": ShowListSerializer(
-                you_might_like, many=True, context={"request": request}
-            ).data,
+            "continue_watching": {
+                "items": ShowListSerializer(
+                    continue_watching_paginated['items'], 
+                    many=True, 
+                    context={"request": request}
+                ).data,
+                "pagination": {
+                    "has_next_page": continue_watching_paginated['has_next_page'],
+                    "total_count": continue_watching_paginated['total_count'],
+                    "current_page": page,
+                    "items_per_page": limit
+                }
+            },
+            "latest_releases": {
+                "items": ShowListSerializer(
+                    latest_releases_paginated['items'], 
+                    many=True, 
+                    context={"request": request}
+                ).data,
+                "pagination": {
+                    "has_next_page": latest_releases_paginated['has_next_page'],
+                    "total_count": latest_releases_paginated['total_count'],
+                    "current_page": page,
+                    "items_per_page": limit
+                }
+            },
+            "coming_soon": {
+                "items": ShowListSerializer(
+                    coming_soon_paginated['items'], 
+                    many=True, 
+                    context={"request": request}
+                ).data,
+                "pagination": {
+                    "has_next_page": coming_soon_paginated['has_next_page'],
+                    "total_count": coming_soon_paginated['total_count'],
+                    "current_page": page,
+                    "items_per_page": limit
+                }
+            },
+            "you_might_like": {
+                "items": ShowListSerializer(
+                    you_might_like_paginated['items'], 
+                    many=True, 
+                    context={"request": request}
+                ).data,
+                "pagination": {
+                    "has_next_page": you_might_like_paginated['has_next_page'],
+                    "total_count": you_might_like_paginated['total_count'],
+                    "current_page": page,
+                    "items_per_page": limit
+                }
+            },
         }
 
         return Response(data)
+
+    def _paginate_list(self, items_list, offset, limit):
+        """Helper to paginate a Python list"""
+        total_count = len(items_list)
+        paginated_items = items_list[offset:offset + limit]
+        has_next = offset + limit < total_count
+        
+        return {
+            'items': paginated_items,
+            'has_next_page': has_next,
+            'total_count': total_count
+        }
+
+    def _paginate_queryset(self, queryset, offset, limit):
+        """Helper to paginate Django queryset"""
+        total_count = queryset.count()
+        items = list(queryset[offset:offset + limit])
+        has_next = offset + limit < total_count
+        
+        return {
+            'items': items,
+            'has_next_page': has_next,
+            'total_count': total_count
+        }
+
+    def _get_section_data(self, user, section_name, genre_filter, offset, limit, request):
+        """Load more data for a specific section"""
+        
+        if section_name == "continue_watching":
+            recent_watch_history = (
+                VideoWatchHistory.objects.filter(user=user)
+                .select_related('episode', 'episode__show', 'episode__show__genre')
+                .order_by('-watched_at')
+                .values('episode__show_id', 'episode__show')
+                .distinct()
+            )
+            
+            recent_show_ids = [history['episode__show_id'] for history in recent_watch_history]
+            queryset = (
+                Show.objects.filter(id__in=recent_show_ids, is_coming_soon=False)
+                .select_related('genre')
+            )
+            if genre_filter:
+                queryset = queryset.filter(**genre_filter)
+            
+            # Sort by most recent watch activity
+            shows_list = list(queryset)
+            shows_list.sort(
+                key=lambda show: VideoWatchHistory.objects.filter(
+                    user=user, episode__show=show
+                ).order_by('-watched_at').first().watched_at,
+                reverse=True
+            )
+            
+            paginated = self._paginate_list(shows_list, offset, limit)
+            
+        elif section_name == "latest_releases":
+            queryset = (
+                Show.objects.filter(is_coming_soon=False, **genre_filter)
+                .select_related('genre')
+                .order_by("-created_at")
+            )
+            paginated = self._paginate_queryset(queryset, offset, limit)
+            
+        elif section_name == "coming_soon":
+            queryset = (
+                Show.objects.filter(is_coming_soon=True, **genre_filter)
+                .select_related('genre')
+                .order_by("created_at")
+            )
+            paginated = self._paginate_queryset(queryset, offset, limit)
+            
+        elif section_name == "you_might_like":
+            # Get user's watch history for recommendations
+            recent_watch_history = (
+                VideoWatchHistory.objects.filter(user=user)
+                .select_related('episode', 'episode__show')
+                .order_by('-watched_at')
+                .values('episode__show_id', 'episode__show')
+                .distinct()
+            )
+            
+            recent_show_ids = [history['episode__show_id'] for history in recent_watch_history]
+            watched_genre_ids = (
+                Show.objects.filter(id__in=recent_show_ids, is_coming_soon=False)
+                .values_list("genre_id", flat=True)
+            )
+            
+            queryset = (
+                Show.objects.filter(
+                    genre_id__in=watched_genre_ids, 
+                    is_coming_soon=False, 
+                    **genre_filter
+                )
+                .exclude(id__in=recent_show_ids)
+                .select_related('genre')
+                .distinct()
+            )
+            paginated = self._paginate_queryset(queryset, offset, limit)
+            
+        else:
+            return Response(
+                {"error": f"Unknown section: {section_name}"}, 
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        return Response({
+            "section": section_name,
+            "items": ShowListSerializer(
+                paginated['items'], 
+                many=True, 
+                context={"request": request}
+            ).data,
+            "pagination": {
+                "has_next_page": paginated['has_next_page'],
+                "total_count": paginated['total_count'],
+                "current_page": (offset // limit) + 1,
+                "items_per_page": limit
+            }
+        })
 
 
 class ReserveShowView(APIView):
@@ -1088,22 +1269,81 @@ class ReserveShowView(APIView):
 
 
 class SearchView(APIView):
+    """
+    Provides paginated search and discovery for shows.
+    
+    Returns search results when query is provided, or trending shows when browsing.
+    Results include pagination metadata and view count statistics.
+    """
     permission_classes = [IsAuthenticated]
+    throttle_classes = [UserRateThrottle]
 
     def get(self, request):
-        query = request.query_params.get("q", "")
-        if not query:
-            trending = Show.objects.order_by("-created_at")[:5]  # simple trending logic
-            serializer = ShowListSerializer(
-                trending, many=True, context={"request": request}
+        query = request.query_params.get("q", "").strip()
+        page = int(request.query_params.get("page", 1))
+        limit = int(request.query_params.get("limit", 20))
+        
+        # Calculate pagination offset
+        offset = (page - 1) * limit
+        
+        if query:
+            # Filter shows by title/description and rank by popularity
+            shows_qs = (
+                Show.objects.filter(
+                    Q(title__icontains=query) | Q(description__icontains=query),
+                    is_coming_soon=False
+                )
+                .select_related('genre')
+                .annotate(
+                    total_views=Count('episodes__watch_history')
+                )
+                .order_by('-total_views', 'title')
             )
-            return Response(serializer.data)
-
-        results = Show.objects.filter(title__icontains=query)
-        serializer = ShowListSerializer(
-            results, many=True, context={"request": request}
-        )
-        return Response(serializer.data)
+        else:
+            # Return newest shows for discovery/trending section
+            trending = Show.objects.order_by("-created_at")
+            shows_qs = trending
+            # Add episode count for consistency with search results
+            shows_qs = shows_qs.select_related('genre').annotate(
+                total_views=Count('episodes')
+            )
+        
+        # Count total results for pagination metadata
+        total_count = shows_qs.count()
+        
+        # Apply pagination slice
+        shows = list(shows_qs[offset:offset + limit])
+        
+        # Determine if more results exist beyond current page
+        has_next_page = offset + limit < total_count
+        
+        # Transform queryset results into API response format
+        serialized_shows = []
+        for show in shows:
+            serialized_shows.append({
+                'id': show.id,
+                'title': show.title,
+                'thumbnail': show.thumbnail if show.thumbnail else None,
+                'description': show.description,
+                'genre': {
+                    'id': show.genre.id if show.genre else None,
+                    'name': show.genre.name if show.genre else None,
+                } if show.genre else None,
+                'total_views': show.total_views,
+                'is_coming_soon': show.is_coming_soon,
+            })
+        
+        return Response({
+            'results': serialized_shows,
+            'pagination': {
+                'has_next_page': has_next_page,
+                'total_count': total_count,
+                'current_page': page,
+                'items_per_page': limit,
+                'total_pages': (total_count + limit - 1) // limit
+            },
+            'query': query
+        })
 
 
 @api_view(['GET'])

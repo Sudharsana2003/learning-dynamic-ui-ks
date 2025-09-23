@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useRef } from "react";
+import React, { useEffect, useState, useRef, useCallback } from "react";
 import {
   View,
   Text,
@@ -7,12 +7,13 @@ import {
   StyleSheet,
   Image,
   TouchableOpacity,
+  ActivityIndicator,
 } from "react-native";
 import BackButton from "../assets/homeScreen/BackButton.svg";
 import SearchIcon from "../assets/topBar/Search.svg";
 import { useNavigation } from "@react-navigation/native";
 import { typography } from "theme/typography";
-import { searchUserProgress } from "api/search";
+import { searchUserProgress, SearchPaginationInfo } from "api/search";
 import { useTranslation } from "react-i18next";
 
 export type Show = {
@@ -26,6 +27,15 @@ export type Show = {
 const SearchScreen = () => {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<Show[]>([]);
+  const [pagination, setPagination] = useState<SearchPaginationInfo>({
+    has_next_page: false,
+    total_count: 0,
+    current_page: 1,
+    items_per_page: 20,
+    total_pages: 1
+  });
+  const [isLoading, setIsLoading] = useState(false);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
   const searchTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   const navigation = useNavigation<any>();
@@ -40,6 +50,43 @@ const SearchScreen = () => {
     };
   }, []);
 
+  /**
+   * Performs search or fetches trending shows with pagination support.
+   * Handles both search queries and browsing scenarios.
+   */
+  const performSearch = async (searchQuery: string, page: number = 1, append: boolean = false) => {
+    try {
+      if (page === 1) {
+        setIsLoading(true);
+      } else {
+        setIsLoadingMore(true);
+      }
+
+      const response = await searchUserProgress(searchQuery, page, 20);
+      const searchData = response?.data;
+      
+      if (searchData) {
+        if (append) {
+          // Append new results for pagination
+          setResults(prev => [...prev, ...searchData.results]);
+        } else {
+          // Replace results for new search
+          setResults(searchData.results);
+        }
+        setPagination(searchData.pagination);
+      }
+    } catch (error) {
+      console.error('Search error:', error);
+    } finally {
+      setIsLoading(false);
+      setIsLoadingMore(false);
+    }
+  };
+
+  /**
+   * Handles search input with debouncing to prevent excessive API calls.
+   * Waits 500ms after user stops typing before triggering search.
+   */
   const handleSearch = async (text: string) => {
     setQuery(text);
 
@@ -49,24 +96,38 @@ const SearchScreen = () => {
     }
 
     // Set a timeout for 0.5 seconds
-    searchTimeoutRef.current = setTimeout(async () => {
-      try {
-        const response = await searchUserProgress(text);
-        const list: Show[] = response?.data ?? [];
-        setResults(list);
-      } catch (error) {
-        console.error(error);
-      }
+    searchTimeoutRef.current = setTimeout(() => {
+      performSearch(text, 1, false);
     }, 500);
   };
+
+  const handleLoadMore = useCallback(() => {
+    if (pagination.has_next_page && !isLoadingMore && !isLoading) {
+      const nextPage = pagination.current_page + 1;
+      performSearch(query, nextPage, true);
+    }
+  }, [pagination.has_next_page, pagination.current_page, isLoadingMore, isLoading, query]);
+
+  const handleEndReached = useCallback(() => {
+    handleLoadMore();
+  }, [handleLoadMore]);
 
   const handleShowPress = (show: Show) => {
     navigation.navigate("VideoFeedScreen", { showId: show.id });
   };
 
   useEffect(() => {
-    // Initial fetch
-    handleSearch("");
+    // Initial fetch for trending shows
+    performSearch("", 1, false);
+  }, []);
+
+  // Cleanup timeout on component unmount
+  useEffect(() => {
+    return () => {
+      if (searchTimeoutRef.current) {
+        clearTimeout(searchTimeoutRef.current);
+      }
+    };
   }, []);
 
   const formatViews = (views: number): string => {
@@ -79,7 +140,9 @@ const SearchScreen = () => {
   };
 
   const renderShow = ({ item, index }: { item: Show; index: number }) => {
-    const rank = index + 1;
+    // Calculate global rank based on current page
+    const globalIndex = (pagination.current_page - 1) * pagination.items_per_page + index;
+    const rank = globalIndex + 1;
     return (
       <TouchableOpacity
         style={styles.card}
@@ -126,6 +189,19 @@ const SearchScreen = () => {
       </TouchableOpacity>
     );
   };
+  // Temporary adding for user tracking, Will be replaced once got UI from design team
+  const renderFooter = () => {
+    if (!isLoadingMore) return null;
+    
+    return (
+      <View style={styles.footerLoader}>
+        <ActivityIndicator size="small" color="#007AFF" />
+        <Text style={[typography.smallText, styles.loadingText]}> 
+          Loading more results...
+        </Text>
+      </View>
+    );
+  };
 
   const Header = (
     <View style={styles.header}>
@@ -161,13 +237,26 @@ const SearchScreen = () => {
         {showListTitle}
       </Text>
 
-      <FlatList
-        data={results}
-        renderItem={renderShow}
-        keyExtractor={(item) => String(item.id)}
-        ItemSeparatorComponent={() => <View style={{ height: 12 }} />}
-        contentContainerStyle={{ paddingBottom: 24 }}
-      />
+      {isLoading ? (
+        <View style={styles.initialLoader}>
+          <ActivityIndicator size="large" color="#007AFF" />
+          <Text style={[typography.bodyText, styles.loadingText]}>
+            {query ? "Searching..." : "Loading trending shows..."}
+          </Text>
+        </View>
+      ) : (
+        <FlatList
+          data={results}
+          renderItem={renderShow}
+          keyExtractor={(item) => String(item.id)}
+          ItemSeparatorComponent={() => <View style={{ height: 12 }} />}
+          contentContainerStyle={{ paddingBottom: 24 }}
+          onEndReached={handleEndReached}
+          onEndReachedThreshold={0.3}
+          ListFooterComponent={renderFooter}
+          showsVerticalScrollIndicator={false}
+        />
+      )}
     </View>
   );
 };
@@ -261,6 +350,23 @@ const styles = StyleSheet.create({
   },
   viewsText: {
     color: "#929596",
+  },
+
+  // New styles for pagination
+  initialLoader: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    gap: 12,
+  },
+  footerLoader: {
+    paddingVertical: 20,
+    alignItems: "center",
+    gap: 8,
+  },
+  loadingText: {
+    color: "#888",
+    textAlign: "center",
   },
 });
 
