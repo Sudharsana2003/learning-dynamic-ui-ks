@@ -18,6 +18,7 @@ import { phoneNumberSchema } from "../schemas/validationSchemas";
 import { getErrorMessage } from "utils/error.";
 import DownArrowIcon from "@assets/loginVerification/downArrow.svg";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { useTranslation } from "react-i18next";
 
 const COUNTRY_CODES = [
   { code: "IN", name: "India", dial_code: "+91" },
@@ -29,6 +30,7 @@ const COUNTRY_CODES = [
 
 const PhoneNumberVerifyScreen: React.FC = () => {
   const navigation = useNavigation<any>();
+  const { t } = useTranslation();
   const [phone, setPhone] = useState("");
   const [callingCode, setCallingCode] = useState("+91");
   const [modalVisible, setModalVisible] = useState(false);
@@ -38,7 +40,11 @@ const PhoneNumberVerifyScreen: React.FC = () => {
   const handleContinue = async () => {
     Keyboard.dismiss();
     setErrors({});
-
+    console.log(
+      "verify_btn typeof In continue",
+      typeof t("otp_verification_screen.verify_otp_button"),
+      t("otp_verification_screen.verify_otp_button")
+    );
     try {
       await phoneNumberSchema.validate(
         { phone, callingCode },
@@ -75,7 +81,9 @@ const PhoneNumberVerifyScreen: React.FC = () => {
       }
     } catch (err) {
       setErrors({
-        phone: getErrorMessage(err) || "Unable to verify phone number",
+        phone:
+          getErrorMessage(err) ||
+          t("phone_number_verify_screen.unable_to_verify_phone"),
       });
     } finally {
       setLoading(false);
@@ -107,13 +115,12 @@ const PhoneNumberVerifyScreen: React.FC = () => {
           />
 
           <Text style={[typography.heading1, { marginBottom: 12 }]}>
-            Enter your mobile number
+            {t("phone_number_verify_screen.title")}
           </Text>
           <Text style={[typography.bodyText, { marginBottom: 16 }]}>
-            To send important updates & verify your identity
+            {t("phone_number_verify_screen.subtitle")}
           </Text>
 
-          {/* Input Row */}
           <View
             style={{
               flexDirection: "row",
@@ -125,7 +132,6 @@ const PhoneNumberVerifyScreen: React.FC = () => {
               height: 50,
             }}
           >
-            {/* Country Picker */}
             <TouchableOpacity
               style={{
                 flexDirection: "row",
@@ -146,19 +152,19 @@ const PhoneNumberVerifyScreen: React.FC = () => {
               />
             </TouchableOpacity>
 
-            {/* Divider */}
             <View
               style={{ width: 1, backgroundColor: "#929596", height: "60%" }}
             />
 
-            {/* Phone Input */}
             <TextInput
               style={{
                 flex: 1,
                 paddingHorizontal: 10,
                 fontSize: 16,
               }}
-              placeholder="Mobile number"
+              placeholder={t(
+                "phone_number_verify_screen.mobile_number_placeholder"
+              )}
               placeholderTextColor="#999"
               keyboardType="phone-pad"
               value={phone}
@@ -177,7 +183,6 @@ const PhoneNumberVerifyScreen: React.FC = () => {
             </Text>
           )}
 
-          {/* Modal List */}
           {modalVisible && (
             <View
               style={{
@@ -215,10 +220,9 @@ const PhoneNumberVerifyScreen: React.FC = () => {
           )}
         </View>
 
-        {/* Continue Button */}
         <View style={{ marginBottom: 20 }}>
           <StyledSolidButton
-            title="Continue"
+            title={"Continue"}
             onPress={handleContinue}
             loading={loading}
             disabled={!phone}

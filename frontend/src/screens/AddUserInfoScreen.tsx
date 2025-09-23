@@ -17,11 +17,13 @@ import { addUserInfoSchema } from "../schemas/validationSchemas";
 import InfoIcon from "@assets/videoPlayer/episodeDrawerIcons/InfoIcon";
 import CalendarIcon from "@assets/loginVerification/calendarMonth.svg";
 import StyledCalendar from "../components/StyledCalendar";
+import { useTranslation } from "react-i18next";
 
 const AddUserInfoScreen: React.FC = () => {
   const navigation = useNavigation<any>();
   const route = useRoute<any>();
   const { phoneNumber, countryCode } = route.params;
+  const { t } = useTranslation();
 
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState<{ fullName?: string; dob?: string }>({});
@@ -67,7 +69,9 @@ const AddUserInfoScreen: React.FC = () => {
       // Backend error message displayed under the relevant field (dob here)
       setErrors((prev) => ({
         ...prev,
-        dob: getErrorMessage(err) || "Something went wrong",
+        dob:
+          getErrorMessage(err) ||
+          t("add_user_info_screen.something_went_wrong"),
       }));
     } finally {
       setLoading(false);
@@ -106,15 +110,15 @@ const AddUserInfoScreen: React.FC = () => {
           />
 
           <Text style={[typography.heading1, { marginBottom: 12 }]}>
-            Tell us a bit about you
+            {t("add_user_info_screen.title")}
           </Text>
           <Text style={[typography.bodyText, { marginBottom: 24 }]}>
-            So we can tailor your experience
+            {t("add_user_info_screen.subtitle")}
           </Text>
 
           {/* Full Name */}
           <Text style={[typography.heading2, { marginBottom: 8 }]}>
-            Full Name
+            {t("add_user_info_screen.full_name_label")}
           </Text>
           <TextInput
             style={{
@@ -127,7 +131,7 @@ const AddUserInfoScreen: React.FC = () => {
               borderWidth: errors.fullName ? 1 : 0,
               borderColor: errors.fullName ? "red" : "transparent",
             }}
-            placeholder="Enter your name"
+            placeholder={t("add_user_info_screen.full_name_placeholder")}
             placeholderTextColor="#5C5C5C"
             value={fullName}
             onChangeText={(text) => setFullName(text)}
@@ -145,7 +149,7 @@ const AddUserInfoScreen: React.FC = () => {
 
           {/* DOB */}
           <Text style={[typography.heading2, { marginBottom: 8 }]}>
-            Date of Birth
+            {t("add_user_info_screen.dob_label")}
           </Text>
           <TouchableOpacity
             activeOpacity={0.8}
@@ -169,9 +173,9 @@ const AddUserInfoScreen: React.FC = () => {
                 color: dob ? "#1E1E1E" : "#5C5C5C",
               }}
             >
-              {dob || "DD/MM/YYYY"}
+              {dob || t("add_user_info_screen.dob_placeholder")}
             </Text>
-            <CalendarIcon width={18} height={18} color="#212121" />{" "}
+            <CalendarIcon width={18} height={18} color="#212121" />
           </TouchableOpacity>
 
           <View
@@ -197,8 +201,7 @@ const AddUserInfoScreen: React.FC = () => {
                 },
               ]}
             >
-              {errors.dob ||
-                "To tailor your experience appropriately (must be 13+)"}
+              {errors.dob || t("add_user_info_screen.dob_info")}
             </Text>
           </View>
 
@@ -215,7 +218,7 @@ const AddUserInfoScreen: React.FC = () => {
         {/* Continue */}
         <View style={{ marginBottom: 20 }}>
           <StyledSolidButton
-            title="Continue"
+            title={t("add_user_info_screen.continue_button")}
             onPress={handleContinue}
             loading={loading}
             disabled={!fullName || !dob}

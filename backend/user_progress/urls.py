@@ -16,19 +16,23 @@ from .views import (
     VideoProgressTrackingView,
     VideoQualitiesView,
     get_episodes_list,
-    MyListViewSet
+    MyListView,
+    MyListActionsViewSet
 )
 
 # DRF Router for ViewSet-based endpoints
 router = DefaultRouter()
 router.register(r"unlocks", EpisodeUnlockViewSet, basename="episode-unlock")
-router.register(r"mylist/episodes", MyListViewSet, basename="mylist-episodes")
+router.register(r"mylist/actions", MyListActionsViewSet, basename="mylist-actions")
 
 urlpatterns = [
     # API endpoints for episode unlocks (ViewSet)
     path("", include(router.urls)),
+    # MyList main endpoint (APIView for GET/DELETE)
+    path("mylist/episodes/", MyListView.as_view(), name="mylist_episodes"),
     # User-facing content discovery endpoints
     path("home/", HomeScreenView.as_view(), name="home_screen"),
+    path("home/section/", HomeScreenView.as_view(), name="home_section"),
     path("reserve/", ReserveShowView.as_view(), name="reserve_show"),
     path("search/", SearchView.as_view(), name="search"),
     # User progress analytics

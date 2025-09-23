@@ -130,6 +130,9 @@ REST_FRAMEWORK = {
         "user": "1000/hour",
         "episode_unlock": "10/min",  # Custom rate for episode unlocks
     },
+    # Pagination settings for consistent API responses
+    "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.LimitOffsetPagination",
+    "PAGE_SIZE": 20,  # Default page size for APIs that use DRF's built-in pagination
 }
 
 SIMPLE_JWT = {
@@ -200,6 +203,22 @@ DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.sqlite3",
         "NAME": BASE_DIR / "db.sqlite3",
+        # Basic SQLite optimizations for better pagination performance
+        "OPTIONS": {
+            "init_command": "PRAGMA foreign_keys=1; PRAGMA journal_mode=WAL;",
+        },
+    }
+}
+
+# Simple caching configuration to improve pagination performance
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+        "LOCATION": "unique-snowflake",
+        "TIMEOUT": 300,  # 5 minutes default timeout
+        "OPTIONS": {
+            "MAX_ENTRIES": 1000,
+        },
     }
 }
 
@@ -283,3 +302,10 @@ CLOUDFLARE_SIGNING_PRIVATE_KEY = os.environ.get("CLOUDFLARE_SIGNING_PRIVATE_KEY"
 
 MSG_CENTRAL_PASSWORD = os.environ.get("MSG_CENTRAL_PASSWORD", "")
 MSG_CENTRAL_CUSTOMER_ID = os.environ.get("MSG_CENTRAL_CUSTOMER_ID", "")
+
+# Simple Pagination Settings for Home Screen
+HOME_SCREEN_PAGINATION = {
+    "DEFAULT_PAGE_SIZE": int(os.environ.get("HOME_PAGE_SIZE", 10)),
+    "MAX_PAGE_SIZE": int(os.environ.get("HOME_MAX_PAGE_SIZE", 50)),
+    "CACHE_TIMEOUT": int(os.environ.get("HOME_CACHE_TIMEOUT", 300)),  # 5 minutes
+}

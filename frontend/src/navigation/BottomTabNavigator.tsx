@@ -10,6 +10,7 @@ import ProfileFilled from "../assets/Navbar/ProfileFilled.svg";
 import ProfileOutlined from "../assets/Navbar/ProfileOutlined.svg";
 import { StyleSheet, View } from "react-native";
 import MyListScreen from "@screens/MyListScreen";
+import { useTranslation } from "react-i18next";
 import { typography } from "theme/typography";
 
 const Tab = createBottomTabNavigator();
@@ -17,6 +18,7 @@ const Tab = createBottomTabNavigator();
 const iconSize = 25;
 
 export default function BottomTabNavigator() {
+  const { t } = useTranslation();
   return (
     <Tab.Navigator
       screenOptions={({ route }) => ({
@@ -49,9 +51,27 @@ export default function BottomTabNavigator() {
         },
       })}
     >
-      <Tab.Screen name="Home" component={HomeScreen} />
-      <Tab.Screen name="My List" component={MyListScreen} />
-      <Tab.Screen name="Profile" component={ProfileScreen} />
+      <Tab.Screen
+        name="Home"
+        component={HomeScreen}
+        options={{
+          tabBarLabel: t("bottom_tabs.home"),
+        }}
+      />
+      <Tab.Screen
+        name="My List"
+        component={MyListScreen}
+        options={{
+          tabBarLabel: t("bottom_tabs.my_list"),
+        }}
+      />
+      <Tab.Screen
+        name="Profile"
+        component={ProfileScreen}
+        options={{
+          tabBarLabel: t("bottom_tabs.profile"),
+        }}
+      />
     </Tab.Navigator>
   );
 }

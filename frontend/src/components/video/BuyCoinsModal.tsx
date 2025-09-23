@@ -15,6 +15,7 @@ import {
 } from "../../api/payment";
 import { LinearGradient } from "expo-linear-gradient";
 import { typography } from "theme/typography";
+import { useTranslation } from "react-i18next";
 
 interface BuyCoinsModalProps {
   visible: boolean;
@@ -31,6 +32,7 @@ const BuyCoinsModal: React.FC<BuyCoinsModalProps> = ({
   onClose,
   onPurchaseSuccess,
 }) => {
+  const { t } = useTranslation();
   const [packages, setPackages] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -40,10 +42,10 @@ const BuyCoinsModal: React.FC<BuyCoinsModalProps> = ({
       setLoading(true);
       getCoinPackages()
         .then((res) => setPackages(res.data))
-        .catch(() => setError("Failed to load packages"))
+        .catch(() => setError(t("buy_coins_modal.failed_to_load_packages")))
         .finally(() => setLoading(false));
     }
-  }, [visible]);
+  }, [visible, t]);
 
   const handleBuy = async (pkg: any) => {
     setLoading(true);
@@ -61,10 +63,14 @@ const BuyCoinsModal: React.FC<BuyCoinsModalProps> = ({
         onPurchaseSuccess();
         onClose();
       } else {
-        setError("Verification failed: " + (verifyRes.data.error || ""));
+        setError(
+          t("buy_coins_modal.verification_failed", {
+            error: verifyRes.data.error || "",
+          })
+        );
       }
     } catch (e) {
-      setError("Purchase failed");
+      setError(t("buy_coins_modal.purchase_failed"));
     } finally {
       setLoading(false);
     }
@@ -84,20 +90,20 @@ const BuyCoinsModal: React.FC<BuyCoinsModalProps> = ({
       animationInTiming={500}
       animationOutTiming={500}
       style={{ justifyContent: "flex-end", margin: 0 }}
-      accessibilityLabel="Purchase coin modal"
+      accessibilityLabel={t("buy_coins_modal.accessibility_label")}
     >
       <View style={styles.container}>
         {/* Drag Handle */}
         <View style={styles.dragHandle} />
         <Text style={[typography.heading1, { marginBottom: 20 }]}>
-          Buy Coins
+          {t("buy_coins_modal.title")}
         </Text>
 
         {/* Episode & Balance Info */}
         <View style={styles.infoRowWrapper}>
           <View style={[styles.infoRow, { marginRight: 20 }]}>
             <Text style={[typography.smallText, { marginRight: 4 }]}>
-              This Episode:{" "}
+              {t("buy_coins_modal.this_episode")}{" "}
             </Text>
             <CoinIcon style={{ marginTop: 3 }} width={16} height={16} />
             <Text
@@ -111,7 +117,7 @@ const BuyCoinsModal: React.FC<BuyCoinsModalProps> = ({
           </View>
           <View style={styles.infoRow}>
             <Text style={[typography.smallText, { marginRight: 4 }]}>
-              Balance:{" "}
+              {t("buy_coins_modal.balance")}{" "}
             </Text>
             <CoinIcon style={{ marginTop: 3 }} width={16} height={16} />
             <Text
@@ -133,7 +139,7 @@ const BuyCoinsModal: React.FC<BuyCoinsModalProps> = ({
               { color: "#bbb", textAlign: "center", marginBottom: 8 },
             ]}
           >
-            Loading...
+            {t("buy_coins_modal.loading")}
           </Text>
         )}
         {error ? (

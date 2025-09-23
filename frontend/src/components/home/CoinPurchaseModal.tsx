@@ -7,6 +7,7 @@ import CoinPurchaseComponent from "components/common/CoinPurchaseComponent";
 import CoinIcon from "../../assets/homeScreen/SingleCoin.svg";
 import { getCoinBalance } from "api/coin";
 import CloseIcon from "@assets/CloseIcon";
+import { useTranslation } from "react-i18next";
 
 interface CoinPurchaseModalProps {
   isVisible: boolean;
@@ -25,6 +26,7 @@ const CoinPurchaseModal: React.FC<CoinPurchaseModalProps> = ({
   fetchCallback,
   onPurchaseSuccess,
 }) => {
+  const { t } = useTranslation();
   const [userBalance, setUserBalance] = useState<number>(0);
 
   const fetchUserBalance = async () => {
@@ -51,7 +53,7 @@ const CoinPurchaseModal: React.FC<CoinPurchaseModalProps> = ({
       animationInTiming={300}
       animationOutTiming={300}
       style={styles.modal}
-      accessibilityLabel="Purchase coin modal"
+      accessibilityLabel={t("coin_purchase_modal.accessibility_label")}
     >
       <ScrollView style={styles.container}>
         {/* Close Button - Top Right */}
@@ -63,10 +65,12 @@ const CoinPurchaseModal: React.FC<CoinPurchaseModalProps> = ({
         <View style={styles.header}>
           <CoinsPurchaseIcon width={24} height={24} />
           <View style={styles.balanceRow}>
-            <Text style={typography.bodyText}>Buy Coins</Text>
+            <Text style={typography.bodyText}>
+              {t("coin_purchase_modal.title")}
+            </Text>
             <View style={{ flexDirection: "row", alignItems: "center" }}>
               <Text style={[typography.smallText, { color: "#929596" }]}>
-                Balance:{" "}
+                {t("coin_purchase_modal.balance")}{" "}
               </Text>
               <CoinIcon width={16} height={16} />
               <Text
@@ -85,7 +89,7 @@ const CoinPurchaseModal: React.FC<CoinPurchaseModalProps> = ({
 
         <View style={styles.messageContainer}>
           <Text style={styles.messageText}>
-            Buy coins to watch your favorite series
+            {t("coin_purchase_modal.message")}
           </Text>
         </View>
 

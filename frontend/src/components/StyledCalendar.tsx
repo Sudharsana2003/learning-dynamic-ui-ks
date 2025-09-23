@@ -3,6 +3,7 @@ import { Modal, View, TouchableOpacity, Text, FlatList } from "react-native";
 import { Calendar } from "react-native-calendars";
 import { AntDesign } from "@expo/vector-icons";
 import { typography } from "theme/typography";
+import { useTranslation } from "react-i18next";
 
 interface StyledCalendarProps {
   visible: boolean;
@@ -43,6 +44,7 @@ const StyledCalendar: React.FC<StyledCalendarProps> = ({
   minYearsAgo = 100,
   maxYearsAgo = 13,
 }) => {
+  const { t } = useTranslation();
   const today = useMemo(() => new Date(), []);
   const maxSelectable = useMemo(
     () =>
@@ -84,18 +86,18 @@ const StyledCalendar: React.FC<StyledCalendarProps> = ({
   }, [value]);
 
   const monthNames = [
-    "January",
-    "February",
-    "March",
-    "April",
-    "May",
-    "June",
-    "July",
-    "August",
-    "September",
-    "October",
-    "November",
-    "December",
+    t("styled_calendar.months.january"),
+    t("styled_calendar.months.february"),
+    t("styled_calendar.months.march"),
+    t("styled_calendar.months.april"),
+    t("styled_calendar.months.may"),
+    t("styled_calendar.months.june"),
+    t("styled_calendar.months.july"),
+    t("styled_calendar.months.august"),
+    t("styled_calendar.months.september"),
+    t("styled_calendar.months.october"),
+    t("styled_calendar.months.november"),
+    t("styled_calendar.months.december"),
   ];
 
   const years: number[] = useMemo(() => {
@@ -158,7 +160,7 @@ const StyledCalendar: React.FC<StyledCalendarProps> = ({
           <Text
             style={[typography.heading2, { color: "#fff", marginBottom: 12 }]}
           >
-            Select Year
+            {t("styled_calendar.select_year")}
           </Text>
           <FlatList
             data={years}
@@ -210,7 +212,7 @@ const StyledCalendar: React.FC<StyledCalendarProps> = ({
             style={{ marginTop: 12, alignSelf: "flex-end" }}
           >
             <Text style={[typography.bodyText, { color: "#929596" }]}>
-              Close
+              {t("styled_calendar.close")}
             </Text>
           </TouchableOpacity>
         </View>
@@ -239,7 +241,7 @@ const StyledCalendar: React.FC<StyledCalendarProps> = ({
           <Text
             style={[typography.heading2, { color: "#fff", marginBottom: 12 }]}
           >
-            Select Month
+            {t("styled_calendar.select_month")}
           </Text>
           <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
             {monthNames.map((mName, idx) => {
@@ -298,7 +300,7 @@ const StyledCalendar: React.FC<StyledCalendarProps> = ({
             style={{ marginTop: 16, alignSelf: "flex-end" }}
           >
             <Text style={[typography.bodyText, { color: "#929596" }]}>
-              Close
+              {t("styled_calendar.close")}
             </Text>
           </TouchableOpacity>
         </View>
@@ -501,7 +503,7 @@ const StyledCalendar: React.FC<StyledCalendarProps> = ({
               style={{ paddingVertical: 6, paddingHorizontal: 14 }}
             >
               <Text style={[typography.bodyText, { color: "#929596" }]}>
-                Close
+                {t("styled_calendar.close")}
               </Text>
             </TouchableOpacity>
           </View>
@@ -513,7 +515,11 @@ const StyledCalendar: React.FC<StyledCalendarProps> = ({
               textAlign: "center",
             }}
           >
-            Select a date between {minYear} and {maxYear} (age ≥ {maxYearsAgo})
+            {t("styled_calendar.date_range_info", {
+              minYear,
+              maxYear,
+              maxYearsAgo,
+            })}
           </Text>
         </View>
         {yearPicker()}

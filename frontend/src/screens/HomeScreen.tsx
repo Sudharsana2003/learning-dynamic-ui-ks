@@ -6,8 +6,8 @@ import {
   ListRenderItemInfo,
   Alert,
 } from "react-native";
-import { getGenres, getHomeData, reserveShowApi } from "../api/home";
-import { HomeData, Show } from "../types/types";
+import { getGenres, getPaginatedHomeData, loadMoreSectionData, reserveShowApi } from "../api/home";
+import { Show, PaginationInfo, PaginatedHomeData } from "../types/types";
 import Topbar from "../components/home/Topbar";
 import GenreTabs from "../components/home/GenreTabs";
 import Row from "../components/home/Row";
@@ -17,33 +17,39 @@ import CoinPurchaseModal from "../components/home/CoinPurchaseModal";
 import { useNavigation } from "@react-navigation/native";
 import { usePurchaseToast } from "../hooks/usePurchaseToast";
 import StyledPurchaseSuccessfulToast from "../components/common/StyledPurchaseSuccessfulToast";
+import { useTranslation } from "react-i18next";
 
 type Section = {
   key: string;
   title: string;
   data: Show[];
   variant?: "default" | "comingSoon" | "wide";
+  pagination?: PaginationInfo;
 };
+
+interface SectionLoadingState {
+  [key: string]: boolean;
+}
 
 const HomeScreen = () => {
   const navigation = useNavigation<any>();
+  const { t } = useTranslation();
 
   // Toast hook for purchase success
   const { toastOpacity, toastMessage, toastSubMessage, showToast } =
     usePurchaseToast();
 
-  const [home, setHome] = useState<HomeData>({
-    continue_watching: [],
-    latest_releases: [],
-    coming_soon: [],
-    you_might_like: [],
+  const [home, setHome] = useState<PaginatedHomeData>({
+    continue_watching: { items: [], pagination: { has_next_page: false, total_count: 0, current_page: 1, items_per_page: 10 } },
+    latest_releases: { items: [], pagination: { has_next_page: false, total_count: 0, current_page: 1, items_per_page: 10 } },
+    coming_soon: { items: [], pagination: { has_next_page: false, total_count: 0, current_page: 1, items_per_page: 10 } },
+    you_might_like: { items: [], pagination: { has_next_page: false, total_count: 0, current_page: 1, items_per_page: 10 } },
   });
   const [genres, setGenres] = useState<string[]>([]);
   const [activeGenre, setActiveGenre] = useState<string>("New");
   const [drawerVisible, setDrawerVisible] = useState(false);
   const [selectedShow, setSelectedShow] = useState<Show | null>(null);
-
-  console.log(selectedShow);
+  const [sectionLoading, setSectionLoading] = useState<SectionLoadingState>({});
 
   useEffect(() => {
     let mounted = true;
@@ -51,7 +57,10 @@ const HomeScreen = () => {
       try {
         const genreRes = await getGenres();
         if (mounted && Array.isArray(genreRes.data)) {
-          setGenres(["New", ...genreRes.data.map((g: any) => g.name)]);
+          setGenres([
+            t("home_screen.new_genre"),
+            ...genreRes.data.map((g: any) => g.name),
+          ]);
         }
       } catch (e) {
         console.error("Failed to load genres:", e);
@@ -68,7 +77,7 @@ const HomeScreen = () => {
       try {
         const genreParam =
           activeGenre && activeGenre !== "New" ? activeGenre : undefined;
-        const res = await getHomeData(genreParam);
+        const res = await getPaginatedHomeData(1, 10, genreParam);
         if (mounted) setHome(res.data);
       } catch (e) {
         console.error("Failed to load home:", e);
@@ -79,19 +88,61 @@ const HomeScreen = () => {
     };
   }, [activeGenre]);
 
+  // Load more items for a specific section
+  const loadMoreForSection = useCallback(async (sectionKey: string) => {
+    const sectionMap: { [key: string]: keyof PaginatedHomeData } = {
+      continue: 'continue_watching',
+      latest: 'latest_releases', 
+      soon: 'coming_soon',
+      like: 'you_might_like',
+    };
+
+    const sectionName = sectionMap[sectionKey];
+    if (!sectionName || !home[sectionName].pagination.has_next_page) return;
+
+    setSectionLoading(prev => ({ ...prev, [sectionKey]: true }));
+
+    try {
+      const nextPage = home[sectionName].pagination.current_page + 1;
+      const genreParam = activeGenre !== "New" ? activeGenre : undefined;
+      
+      const res = await loadMoreSectionData(sectionName, nextPage, 10, genreParam);
+      
+      setHome(prev => ({
+        ...prev,
+        [sectionName]: {
+          items: [...prev[sectionName].items, ...res.data.items],
+          pagination: res.data.pagination,
+        }
+      }));
+    } catch (e) {
+      console.error(`Failed to load more for ${sectionKey}:`, e);
+    } finally {
+      setSectionLoading(prev => ({ ...prev, [sectionKey]: false }));
+    }
+  }, [activeGenre, home]);
+
   // Filter coming soon data for the active genre
   const genreBasedData = useMemo(() => {
-    if (activeGenre === "New") return []; // Don't show carousel for "New" tab
+    try {
+      if (activeGenre === "New") return []; // Don't show carousel for "New" tab
 
-    return home.coming_soon.filter(
-      (show) => show.genre?.name?.toLowerCase() === activeGenre.toLowerCase()
-    );
-  }, [home.coming_soon, activeGenre]);
+      if (!home?.coming_soon || !Array.isArray(home.coming_soon)) return [];
+      if (!activeGenre) return [];
+
+      return home.coming_soon.items.filter(
+        (show: Show) => show?.genre?.name?.toLowerCase() === activeGenre.toLowerCase()
+      );
+    } catch (error) {
+      console.error("Error filtering genre-based data:", error);
+      return [];
+    }
+  }, [home.coming_soon.items, activeGenre]);
 
   // carousel data - only for specific genre
   const comingSoonCarouselData = useMemo(
     () =>
-      genreBasedData.map((show) => {
+      genreBasedData.map((show: Show) => {
         return {
           id: show.id,
           title: show.title,
@@ -113,29 +164,37 @@ const HomeScreen = () => {
       [
         {
           key: "continue",
-          title: "Continue Watching",
-          data: home.continue_watching,
+          title: t("home_screen.continue_watching"),
+          data: home.continue_watching.items,
+          pagination: home.latest_releases.pagination,
         },
-        { key: "latest", title: "Latest Releases", data: home.latest_releases },
+        {
+          key: "latest",
+          title: t("home_screen.latest_releases"),
+          data: home.latest_releases.items,
+          pagination: home.latest_releases.pagination,
+        },
         // Only include Coming Soon section for "New" tab
-        ...(activeGenre === "New"
+        ...(activeGenre === t("home_screen.new_genre")
           ? [
               {
                 key: "soon",
-                title: "Coming Soon",
-                data: home.coming_soon,
+                title: t("home_screen.coming_soon"),
+                data: home.coming_soon.items,
+                pagination: home.coming_soon.pagination,
                 variant: "comingSoon" as const,
               },
             ]
           : []),
         {
           key: "like",
-          title: "You Might Like",
-          data: home.you_might_like,
+          title: t("home_screen.you_might_like"),
+          data: home.you_might_like.items,
+          pagination: home.you_might_like.pagination,
           variant: "wide" as const,
         },
       ].filter((section) => section.data && section.data.length > 0),
-    [home, activeGenre]
+    [home, activeGenre, t]
   );
 
   const goToSearch = useCallback(
@@ -170,19 +229,28 @@ const HomeScreen = () => {
     try {
       await reserveShowApi(selectedShow.id);
       setDrawerVisible(false);
-      Alert.alert("Reserved", "Show reserved successfully!");
+      Alert.alert(
+        t("home_screen.reserved_alert_title"),
+        t("home_screen.reserved_alert_message")
+      );
     } catch (e) {
-      Alert.alert("Reserve", "Failed to reserve this show.");
+      Alert.alert(
+        t("home_screen.reserve_failed_alert_title"),
+        t("home_screen.reserve_failed_alert_message")
+      );
     }
-  }, [selectedShow]);
+  }, [selectedShow, t]);
 
   const handleWatchTrailer = useCallback(() => {
     // Implement trailer navigation if available
     if (selectedShow) {
       // Example: navigation.navigate('TrailerScreen', { showId: selectedShow.id });
-      Alert.alert("Watch Trailer", "Trailer feature coming soon!");
+      Alert.alert(
+        t("home_screen.watch_trailer_alert_title"),
+        t("home_screen.watch_trailer_alert_message")
+      );
     }
-  }, [selectedShow]);
+  }, [selectedShow, t]);
 
   const renderRow = useCallback(
     ({ item }: ListRenderItemInfo<Section>) => (
@@ -190,13 +258,16 @@ const HomeScreen = () => {
         title={item.title}
         data={item.data}
         variant={item.variant}
+        pagination={item.pagination}
+        onLoadMore={() => loadMoreForSection(item.key)}
+        isLoading={sectionLoading[item.key] || false}
         onPressCard={(show) =>
           navigation.navigate("VideoFeedScreen", { showId: show.id })
         }
         onReservePress={handleReservePress}
       />
     ),
-    [navigation, handleReservePress]
+    [navigation, handleReservePress, loadMoreForSection, sectionLoading]
   );
 
   return (
@@ -211,12 +282,13 @@ const HomeScreen = () => {
         onChange={setActiveGenre}
       />
       {/* Coming Soon Carousel - only show for specific genres with data */}
-      {comingSoonCarouselData.length > 0 && activeGenre !== "New" && (
-        <ComingSoonCarousel
-          data={comingSoonCarouselData}
-          onReservePress={handleReservePress}
-        />
-      )}
+      {comingSoonCarouselData.length > 0 &&
+        activeGenre !== t("home_screen.new_genre") && (
+          <ComingSoonCarousel
+            data={comingSoonCarouselData}
+            onReservePress={handleReservePress}
+          />
+        )}
       <FlatList
         data={sections}
         renderItem={renderRow}
@@ -264,8 +336,12 @@ const HomeScreen = () => {
           // Show success toast
           const currencySymbol = currency === "INR" ? "₹" : "$";
           showToast(
-            "Purchase Successful!",
-            `You've successfully purchased ${coinAmount} coins for ${currencySymbol}${price}`
+            t("home_screen.purchase_successful_toast_message"),
+            t("home_screen.purchase_successful_toast_sub_message", {
+              coinAmount,
+              currencySymbol,
+              price,
+            })
           );
 
           // Close modal

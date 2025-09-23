@@ -7,6 +7,7 @@ import { getUserPaymentDashboard } from "../../api/payment";
 import { spendCoins } from "../../api/coin";
 import { View, Text, TouchableOpacity, FlatList, Image } from "react-native";
 import Modal from "react-native-modal";
+import { useTranslation } from "react-i18next";
 
 import CoinIcon from "@assets/videoPlayer/episodeDrawerIcons/CoinIcon.svg";
 import DurationIcon from "@assets/videoPlayer/episodeDrawerIcons/Duration-icon.svg";
@@ -43,6 +44,7 @@ const EpisodesModal: React.FC<Props> = ({
   genre,
   onRefreshEpisodes,
 }) => {
+  const { t } = useTranslation();
   const [selectedLockedEpisode, setSelectedLockedEpisode] =
     useState<Episode | null>(null);
   const [showUnlockModal, setShowUnlockModal] = useState(false);
@@ -75,7 +77,10 @@ const EpisodesModal: React.FC<Props> = ({
         );
         setUserBalance((prev) => prev - coinCost);
         setShowUnlockModal(false);
-        setShowUnlockSuccessModal(true);
+        onClose();
+        setTimeout(() => {
+          setShowUnlockSuccessModal(true);
+        }, 100);
 
         // Refresh episodes data to update locked status
         onRefreshEpisodes?.();
@@ -139,10 +144,14 @@ const EpisodesModal: React.FC<Props> = ({
         onSwipeComplete={onClose}
         swipeDirection={["down"]}
         backdropOpacity={0}
-        animationInTiming={500}
-        animationOutTiming={500}
+        animationInTiming={200}
+        animationOutTiming={200}
+        animationIn="slideInUp"
+        animationOut="slideOutDown"
         style={{ justifyContent: "flex-end", margin: 0 }}
-        accessibilityLabel="Episodes modal"
+        accessibilityLabel={t("episodes_modal.accessibility_label")}
+        useNativeDriver={true}
+        hideModalContentWhileAnimating={false}
       >
         <View
           style={{
@@ -195,7 +204,7 @@ const EpisodesModal: React.FC<Props> = ({
               }}
             >
               <Text style={typography.bodyText}>
-                All {episodes.length} episodes{" "}
+                {t("episodes_modal.all_episodes", { count: episodes.length })}
               </Text>
             </View>
           </View>
@@ -216,7 +225,10 @@ const EpisodesModal: React.FC<Props> = ({
                   }}
                   onPress={() => handleEpisodePress(item)}
                   accessibilityRole="button"
-                  accessibilityLabel={`Open episode ${item?.name}`}
+                  accessibilityLabel={t(
+                    "episodes_modal.open_episode_accessibility_label",
+                    { name: item?.name }
+                  )}
                 >
                   {/* Thumbnail */}
                   <Image
@@ -250,7 +262,9 @@ const EpisodesModal: React.FC<Props> = ({
                         <Text
                           style={[typography.smallText, { color: "#929596" }]}
                         >
-                          {item.coin_cost} coins to unlock now
+                          {t("episodes_modal.unlock_now_message", {
+                            cost: item.coin_cost,
+                          })}
                         </Text>
                       </View>
                     ) : (

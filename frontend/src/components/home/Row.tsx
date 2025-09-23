@@ -1,13 +1,14 @@
-import React, { useCallback } from "react";
+import React, { useCallback, useState } from "react";
 import {
   View,
   Text,
   StyleSheet,
   FlatList,
   ListRenderItemInfo,
+  ActivityIndicator,
 } from "react-native";
 import ShowCard, { cardMetrics } from "./ShowCard";
-import { Show } from "../../types/types";
+import { Show, PaginationInfo } from "../../types/types";
 import ComingSoonLock from "@assets/homeScreen/ComingSoonLock.svg";
 import { typography } from "theme/typography";
 
@@ -19,9 +20,14 @@ type Props = {
   onPressCard: (show: Show) => void;
   variant?: Variant;
 
-  // NEW: reservation integration
+  // Show reservation functionality
   reservedIds?: Set<number>;
   onReservePress?: (show: Show) => void;
+
+  // Infinite scroll pagination support
+  pagination?: PaginationInfo;
+  onLoadMore?: () => void;
+  isLoading?: boolean;
 };
 
 const Row = React.memo(function Row({
@@ -31,6 +37,9 @@ const Row = React.memo(function Row({
   variant = "default",
   reservedIds,
   onReservePress,
+  pagination,
+  onLoadMore,
+  isLoading = false,
 }: Props) {
   const metrics = cardMetrics(variant);
 
@@ -45,6 +54,22 @@ const Row = React.memo(function Row({
     ),
     [onPressCard, onReservePress, reservedIds, variant]
   );
+
+  const handleEndReached = useCallback(() => {
+    if (pagination?.has_next_page && onLoadMore && !isLoading) {
+      onLoadMore();
+    }
+  }, [pagination?.has_next_page, onLoadMore, isLoading]);
+
+  const renderFooter = () => {
+    if (!isLoading || !pagination?.has_next_page) return null;
+    
+    return (
+      <View style={styles.footerLoader}>
+        <ActivityIndicator size="small" color="#007AFF" />
+      </View>
+    );
+  };
 
   return (
     <View style={styles.section}>
@@ -71,6 +96,9 @@ const Row = React.memo(function Row({
           offset: (metrics.W + metrics.GAP) * index,
           index,
         })}
+        onEndReached={handleEndReached}
+        onEndReachedThreshold={0.5}
+        ListFooterComponent={renderFooter}
       />
     </View>
   );
@@ -92,6 +120,12 @@ const styles = StyleSheet.create({
     marginBottom: 15,
   },
   hList: { paddingHorizontal: 12 },
+  footerLoader: {
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    alignItems: "center",
+    justifyContent: "center",
+  }
 });
 
 export default Row;

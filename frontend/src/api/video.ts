@@ -10,11 +10,11 @@ export const getVideoPlayback = (episodeId: number) =>
 
 // Get episode status in my list
 export const getMyListEpisodeStatus = (episodeId: number) =>
-  apiClient.get(`/user_progress/mylist/episodes/status/${episodeId}/`);
+  apiClient.get(`/user_progress/mylist/actions/status/${episodeId}/`);
 
 // Add episode to my list
 export const addEpisodeToMyList = async (episodeId: number) =>
-  apiClient.post(`/user_progress/mylist/episodes/add/`, {
+  apiClient.post(`/user_progress/mylist/actions/add/`, {
     episode_id: episodeId,
   });
 

@@ -25,6 +25,7 @@ type Episode = {
   id: number;
   name?: string; // for backward compatibility
   title?: string; // preferred in new backend
+  coin_cost?: number; // cost in coins to unlock this episode
 };
 
 type PlaybackData = {
@@ -306,6 +307,47 @@ const VideoFeedScreen: React.FC = () => {
     },
     [streamCache, isStreamExpiredLocal]
   );
+
+  useEffect(() => {
+    const activeEpisode = episodes[activeIndex];
+    const isCurrentEpisodePaid =
+      activeEpisode && (activeEpisode.coin_cost || 0) > 0;
+
+    if (__DEV__) {
+      console.log(
+        `Capture protection for episode ${activeEpisode?.id}: ${
+          isCurrentEpisodePaid ? "ENABLED" : "DISABLED"
+        } (Dev Mode)`
+      );
+      return;
+    }
+
+    const toggleCaptureProtection = async (protect: boolean) => {
+      try {
+        const { CaptureProtection } = await import(
+          "react-native-capture-protection"
+        );
+        if (protect) {
+          await CaptureProtection.prevent({
+            screenshot: true,
+            record: true,
+            appSwitcher: true,
+          });
+        } else {
+          await CaptureProtection.allow();
+        }
+      } catch (error) {
+        console.log("Capture protection not available:", error);
+      }
+    };
+
+    toggleCaptureProtection(isCurrentEpisodePaid);
+
+  
+    return () => {
+      toggleCaptureProtection(false);
+    };
+  }, [episodes, activeIndex]);
 
   return (
     <FlatList

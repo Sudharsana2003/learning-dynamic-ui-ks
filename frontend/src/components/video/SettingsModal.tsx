@@ -35,14 +35,18 @@ const SettingsModal: React.FC<Props> = ({
     <Modal
       onSwipeComplete={onClose}
       backdropOpacity={0}
-      animationInTiming={500}
-      animationOutTiming={500}
+      animationInTiming={200}
+      animationOutTiming={200}
+      animationIn="slideInUp"
+      animationOut="slideOutDown"
       isVisible={visible}
       onBackdropPress={onClose}
       onBackButtonPress={onClose}
       swipeDirection={["down"]}
       style={{ justifyContent: "flex-end", margin: 0 }}
       accessibilityLabel="Settings modal"
+      useNativeDriver={true}
+      hideModalContentWhileAnimating={false}
     >
       <View
         style={{

@@ -16,10 +16,12 @@ import * as SecureStore from "expo-secure-store";
 import { otpSchema } from "../schemas/validationSchemas";
 import { getErrorMessage } from "utils/error.";
 import { AuthContext } from "../../App";
+import { useTranslation } from "react-i18next";
 
 const OTP_LENGTH = 6;
 
 const OtpVerificationScreen: React.FC = () => {
+  const { t } = useTranslation();
   const navigation = useNavigation<any>();
   const { signIn } = useContext(AuthContext);
 
@@ -122,10 +124,16 @@ const OtpVerificationScreen: React.FC = () => {
 
         navigation.navigate("VerificationSuccessScreen");
       } else {
-        setErrors({ otp: res?.data?.message || "Invalid OTP" });
+        setErrors({
+          otp: res?.data?.message || t("otp_verification_screen.invalid_otp"),
+        });
       }
     } catch (err) {
-      setErrors({ otp: getErrorMessage(err) || "OTP verification failed" });
+      setErrors({
+        otp:
+          getErrorMessage(err) ||
+          t("otp_verification_screen.otp_verification_failed"),
+      });
     } finally {
       setLoading(false);
     }
@@ -148,10 +156,18 @@ const OtpVerificationScreen: React.FC = () => {
         inputRefs.current[0]?.focus();
         setTimer(59);
       } else {
-        setErrors({ otp: res?.data?.message || "Failed to resend OTP" });
+        setErrors({
+          otp:
+            res?.data?.message ||
+            t("otp_verification_screen.failed_to_resend_otp"),
+        });
       }
     } catch (err) {
-      setErrors({ otp: getErrorMessage(err) || "Failed to resend OTP" });
+      setErrors({
+        otp:
+          getErrorMessage(err) ||
+          t("otp_verification_screen.failed_to_resend_otp"),
+      });
     } finally {
       setResending(false);
     }
@@ -169,7 +185,6 @@ const OtpVerificationScreen: React.FC = () => {
     >
       <View style={{ flex: 1, justifyContent: "space-between" }}>
         <View>
-          {/* Logo */}
           <View style={{ marginBottom: 16, alignItems: "center" }}>
             <SecondaryLogo width={480} height={80} />
           </View>
@@ -182,25 +197,21 @@ const OtpVerificationScreen: React.FC = () => {
             }}
           />
 
-          {/* Icon */}
           <View style={{ marginBottom: 24, alignItems: "center" }}>
             <MobileIcon width={115} height={115} />
           </View>
 
-          {/* Title */}
           <Text style={[typography.heading1, { marginBottom: 12 }]}>
-            OTP Verification
+            {t("otp_verification_screen.title")}
           </Text>
           <Text style={[typography.smallText, { marginBottom: 24 }]}>
-            OTP has been sent to your mobile number
+            {t("otp_verification_screen.subtitle")}
           </Text>
 
-          {/* Label */}
           <Text style={[typography.heading2, { marginBottom: 15 }]}>
-            Verification Code *
+            {t("otp_verification_screen.verification_code_label")}
           </Text>
 
-          {/* OTP Inputs */}
           <View style={{ flexDirection: "row", marginBottom: 5 }}>
             {otp.map((digit, index) => (
               <TextInput
@@ -235,7 +246,6 @@ const OtpVerificationScreen: React.FC = () => {
             ))}
           </View>
 
-          {/* Error Message */}
           {errors.otp && (
             <Text
               style={[
@@ -247,7 +257,6 @@ const OtpVerificationScreen: React.FC = () => {
             </Text>
           )}
 
-          {/* Info Row */}
           <View
             style={{
               flexDirection: "row",
@@ -256,31 +265,33 @@ const OtpVerificationScreen: React.FC = () => {
             }}
           >
             <Text style={typography.smallText}>
-              Enter 6 digit code sent to your mobile number
+              {t("otp_verification_screen.info_text")}
             </Text>
             <Text style={typography.smallText}>
-              0:{timer.toString().padStart(2, "0")}
+              {t("otp_verification_screen.timer", {
+                timer: timer.toString().padStart(2, "0"),
+              })}
             </Text>
           </View>
 
-          {/* Resend Link */}
           <Text style={typography.smallText}>
-            Didn’t receive OTP?{" "}
+            {t("otp_verification_screen.didnt_receive_otp")}
             <Text
               style={{
                 color: timer === 0 ? "#CF2E4E" : "#999",
               }}
               onPress={handleResendOtp}
             >
-              {resending ? "Sending..." : "Resend OTP"}
+              {resending
+                ? t("otp_verification_screen.sending_otp")
+                : t("otp_verification_screen.resend_otp")}
             </Text>
           </Text>
         </View>
 
-        {/* Verify Button */}
         <View style={{ marginBottom: 20 }}>
           <StyledSolidButton
-            title="Verify OTP"
+            title={String(t("otp_verification_screen.verify_otp_button"))}
             onPress={handleVerify}
             loading={loading}
             disabled={otp.some((d) => !d)}

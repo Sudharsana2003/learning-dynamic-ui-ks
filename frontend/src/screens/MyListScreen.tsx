@@ -20,12 +20,13 @@ import {
   deleteReservedShows,
   getMyListEpisodes,
   getReservedShows,
-  removeEpisodeFromMyList,
+  removeEpisodesFromMyList,
   getWatchHistory,
   deleteWatchHistory,
 } from "api/mylist";
 import { useNavigation } from "@react-navigation/native";
 import RightArrowIcon from "@assets/videoPlayer/SettingsDrawerIcons/rightArrowIcon.svg";
+import { useTranslation } from "react-i18next";
 
 type TabKey = "following" | "history" | "reserved";
 
@@ -94,21 +95,27 @@ export default function MyListScreen() {
 
   // choose mode
   const [isChoosing, setChoosing] = useState(false);
-  const [selected, setSelected] = useState<Record<string, boolean>>({});
+  const [selectedEpisodes, setSelectedEpisodes] = useState<number[]>([]);
+  const [selectedShows, setSelectedShows] = useState<number[]>([]);
+  const [selectedHistory, setSelectedHistory] = useState<number[]>([]);
   const [showConfirm, setShowConfirm] = useState(false);
 
   const navigation = useNavigation<any>();
+  const { t } = useTranslation();
   const fetchFollowing = useCallback(async () => {
     setLoadingFollowing(true);
     try {
       const res = await getMyListEpisodes();
       setFollowing(res.data || []);
     } catch {
-      Alert.alert("My List", "Failed to load your saved episodes.");
+      Alert.alert(
+        t("my_list_screen.my_list_alert_title"),
+        t("my_list_screen.failed_to_load_saved_episodes")
+      );
     } finally {
       setLoadingFollowing(false);
     }
-  }, []);
+  }, [t]);
 
   const fetchReserved = useCallback(async () => {
     setLoadingReserved(true);
@@ -116,11 +123,14 @@ export default function MyListScreen() {
       const res = await getReservedShows();
       setReserved(res.data || []);
     } catch {
-      Alert.alert("Reserved", "Failed to load your reservations.");
+      Alert.alert(
+        t("my_list_screen.reserved_alert_title"),
+        t("my_list_screen.failed_to_load_reservations")
+      );
     } finally {
       setLoadingReserved(false);
     }
-  }, []);
+  }, [t]);
 
   const fetchHistory = useCallback(async () => {
     setLoadingHistory(true);
@@ -128,11 +138,14 @@ export default function MyListScreen() {
       const res = await getWatchHistory();
       setHistory(res.data?.history || []);
     } catch {
-      Alert.alert("History", "Failed to load your history.");
+      Alert.alert(
+        t("my_list_screen.history_alert_title"),
+        t("my_list_screen.failed_to_load_history")
+      );
     } finally {
       setLoadingHistory(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     if (tab === "following") fetchFollowing();
@@ -140,66 +153,71 @@ export default function MyListScreen() {
     if (tab === "history") fetchHistory();
   }, [tab, fetchFollowing, fetchReserved, fetchHistory]);
 
-  const toggleSelect = (key: string) => {
-    setSelected((prev) => ({ ...prev, [key]: !prev[key] }));
+  const toggleSelect = (id: number) => {
+    if (tab === "following") {
+      setSelectedEpisodes(prev => 
+        prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]
+      );
+    } else if (tab === "reserved") {
+      setSelectedShows(prev => 
+        prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]
+      );
+    } else if (tab === "history") {
+      setSelectedHistory(prev => 
+        prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]
+      );
+    }
   };
 
   const enterChoose = () => {
     setChoosing(true);
-    setSelected({});
+    setSelectedEpisodes([]);
+    setSelectedShows([]);
+    setSelectedHistory([]);
   };
   const exitChoose = () => {
     setChoosing(false);
-    setSelected({});
+    setSelectedEpisodes([]);
+    setSelectedShows([]);
+    setSelectedHistory([]);
   };
 
   const onRemoveConfirmed = async () => {
-    const keys = Object.keys(selected).filter((k) => selected[k]);
-    if (!keys.length) return;
     try {
       if (tab === "following") {
-        await Promise.all(
-          keys.map((k) => {
-            const [, episodeIdStr] = k.split(":"); // episode:<id>
-            const episode_id = Number(episodeIdStr);
-            return removeEpisodeFromMyList(episode_id);
-          })
-        );
+        if (!selectedEpisodes.length) return;
+        // Direct API call with episode IDs array
+        await removeEpisodesFromMyList(selectedEpisodes);
         await fetchFollowing();
         setShowConfirm(false);
         exitChoose();
       } else if (tab === "reserved") {
-        const showIds = keys
-          .filter((k) => k.startsWith("reservation:"))
-          .map((k) => Number(k.split(":")[1]));
-
-        // ONE request: DELETE /user_progress/reserve/?show_id=1&show_id=2...
-        const res = await deleteReservedShows(showIds);
+        if (!selectedShows.length) return;
+        // Direct API call with show IDs array
+        await deleteReservedShows(selectedShows);
         await fetchReserved();
         setShowConfirm(false);
         exitChoose();
-        return;
       } else if (tab === "history") {
-        const episodeIds = keys
-          .filter((k) => k.startsWith("history:"))
-          .map((k) => Number(k.split(":")[1]));
-        // Delete from watch history
-        await deleteWatchHistory(episodeIds);
-
+        if (!selectedHistory.length) return;
+        // Direct API call with episode IDs array
+        await deleteWatchHistory(selectedHistory);
         await fetchHistory();
         setShowConfirm(false);
         exitChoose();
-        return;
       }
     } catch {
-      Alert.alert("Remove", "Failed to remove items.");
+      Alert.alert(
+        t("my_list_screen.remove_alert_title"),
+        t("my_list_screen.failed_to_remove_items")
+      );
     }
   };
 
   const TABS: { key: TabKey; label: string }[] = [
-    { key: "following", label: "Following" },
-    { key: "history", label: "Watch History" },
-    { key: "reserved", label: "Reserved" },
+    { key: "following", label: t("my_list_screen.following_tab") },
+    { key: "history", label: t("my_list_screen.watch_history_tab") },
+    { key: "reserved", label: t("my_list_screen.reserved_tab") },
   ];
 
   const filtered = useMemo(() => {
@@ -213,13 +231,15 @@ export default function MyListScreen() {
       return (
         <View style={styles.header}>
           <Text style={[typography.heading2, { textAlign: "center", flex: 1 }]}>
-            Choose
+            {t("my_list_screen.choose_header")}
           </Text>
           <TouchableOpacity
             style={{ position: "absolute", right: 16 }}
             onPress={exitChoose}
           >
-            <Text style={typography.heading2}>Cancel</Text>
+            <Text style={typography.heading2}>
+              {t("my_list_screen.cancel_button")}
+            </Text>
           </TouchableOpacity>
         </View>
       );
@@ -262,15 +282,14 @@ export default function MyListScreen() {
 
   const renderFollowingItem = ({ item }: { item: FollowingItem }) => {
     const episode = item.episode;
-    const key = `episode:${episode.id}`;
     const inChoose = isChoosing;
-    const isChecked = !!selected[key];
+    const isChecked = selectedEpisodes.includes(episode.id);
 
     return (
       <TouchableOpacity
         onPress={() => {
           if (inChoose) {
-            toggleSelect(key);
+            toggleSelect(episode?.id);
           } else {
             const showId = episode?.show?.id;
             if (showId) {
@@ -285,7 +304,7 @@ export default function MyListScreen() {
         style={styles.row}
       >
         {inChoose && (
-          <TouchableOpacity onPress={() => toggleSelect(key)}>
+          <TouchableOpacity onPress={() => toggleSelect(episode?.id)}>
             {isChecked ? (
               <CircleTickIcon width={22} height={22} />
             ) : (
@@ -304,12 +323,14 @@ export default function MyListScreen() {
 
         <View style={{ flex: 1 }}>
           <Text style={[typography.bodyText]}>
-            {episode?.show?.title ?? "Untitled Show"}
+            {episode?.show?.title ?? t("my_list_screen.untitled_show")}
           </Text>
           <Text style={[typography.bodyText, styles.genre]}>
             {episode?.title
-              ? `Ep.${episode.episode_number}: ${episode.title}`
-              : `Ep.${episode.episode_number}`}
+              ? `${t("my_list_screen.ep_prefix")}${episode.episode_number}: ${
+                  episode.title
+                }`
+              : `${t("my_list_screen.ep_prefix")}${episode.episode_number}`}
           </Text>
           <Text style={[typography.bodyText, styles.ep]}>
             {episode?.show?.genre?.name || "—"}
@@ -321,15 +342,14 @@ export default function MyListScreen() {
 
   const renderHistoryItem = ({ item }: { item: HistoryItem }) => {
     const episode = item.episode;
-    const key = `history:${episode.id}`;
     const inChoose = isChoosing;
-    const isChecked = !!selected[key];
+    const isChecked = selectedHistory.includes(episode?.id);
 
     return (
       <TouchableOpacity
         onPress={() => {
           if (inChoose) {
-            toggleSelect(key);
+            toggleSelect(episode.id);
           } else {
             const showId = episode?.show?.id;
             if (showId) {
@@ -344,7 +364,7 @@ export default function MyListScreen() {
         style={styles.row}
       >
         {inChoose && (
-          <TouchableOpacity onPress={() => toggleSelect(key)}>
+          <TouchableOpacity onPress={() => toggleSelect(episode?.id)}>
             {isChecked ? (
               <CircleTickIcon width={22} height={22} />
             ) : (
@@ -363,12 +383,14 @@ export default function MyListScreen() {
 
         <View style={{ flex: 1 }}>
           <Text style={[typography.bodyText]}>
-            {episode?.show?.title ?? "Untitled Show"}
+            {episode?.show?.title ?? t("my_list_screen.untitled_show")}
           </Text>
           <Text style={[typography.bodyText, styles.genre]}>
             {episode?.title
-              ? `Ep.${episode.episode_number}: ${episode.title}`
-              : `Ep.${episode.episode_number}`}
+              ? `${t("my_list_screen.ep_prefix")}${episode.episode_number}: ${
+                  episode.title
+                }`
+              : `${t("my_list_screen.ep_prefix")}${episode.episode_number}`}
           </Text>
           <Text style={[typography.bodyText, styles.ep]}>
             {episode?.show?.genre?.name || "—"}
@@ -380,14 +402,13 @@ export default function MyListScreen() {
 
   const renderReservedItem = ({ item }: { item: ReservationItem }) => {
     const show = item.show;
-    const key = `reservation:${item.id}`;
     const inChoose = isChoosing;
-    const isChecked = !!selected[key];
+    const isChecked = selectedShows.includes(item?.id);
     return (
       <TouchableOpacity
         onPress={() => {
           if (inChoose) {
-            toggleSelect(key);
+            toggleSelect(item?.id);
           } else {
             if (show?.id && !show?.is_coming_soon) {
               navigation.navigate("VideoFeedScreen", { showId: show.id });
@@ -398,7 +419,7 @@ export default function MyListScreen() {
         style={styles.row}
       >
         {inChoose && (
-          <TouchableOpacity onPress={() => toggleSelect(key)}>
+          <TouchableOpacity onPress={() => toggleSelect(item?.id)}>
             {isChecked ? (
               <CircleTickIcon width={22} height={22} />
             ) : (
@@ -417,7 +438,7 @@ export default function MyListScreen() {
 
         <View style={{ flex: 1 }}>
           <Text style={[typography.bodyText]}>
-            {show?.title ?? "Untitled Show"}
+            {show?.title ?? t("my_list_screen.untitled_show")}
           </Text>
           <Text style={[typography.bodyText, styles.genre]}>
             {show?.genre?.name || "—"}
@@ -426,7 +447,7 @@ export default function MyListScreen() {
             <Text
               style={[typography.bodyText, { color: "#929596", marginTop: 10 }]}
             >
-              Coming Soon
+              {t("my_list_screen.coming_soon")}
             </Text>
           ) : (
             <View
@@ -436,7 +457,7 @@ export default function MyListScreen() {
               ]}
             >
               <Text style={[typography.bodyText, { color: "#929596" }]}>
-                Online • Watch Now
+                {t("my_list_screen.online_watch_now")}
               </Text>
               <RightArrowIcon width={14} height={14} fill="#929596" />
             </View>
@@ -446,8 +467,15 @@ export default function MyListScreen() {
     );
   };
 
-  const removeDisabled =
-    !isChoosing || Object.values(selected).every((v) => !v);
+  const removeDisabled = () => {
+    if (!isChoosing) return true;
+    
+    if (tab === "following") return selectedEpisodes?.length === 0;
+    if (tab === "reserved") return selectedShows?.length === 0;
+    if (tab === "history") return selectedHistory?.length === 0;
+    
+    return true;
+  };
 
   return (
     <View style={styles.container}>
@@ -485,8 +513,8 @@ export default function MyListScreen() {
               {(tab === "following" && loadingFollowing) ||
               (tab === "reserved" && loadingReserved) ||
               (tab === "history" && loadingHistory)
-                ? "Loading..."
-                : "No more content"}
+                ? t("my_list_screen.loading")
+                : t("my_list_screen.no_more_content")}
             </Text>
           </View>
         }
@@ -495,15 +523,17 @@ export default function MyListScreen() {
       {/* Bottom Remove bar */}
       {isChoosing && (
         <View
-          pointerEvents={removeDisabled ? "none" : "auto"}
+          pointerEvents={removeDisabled() ? "none" : "auto"}
           style={styles.removeBarWrap}
         >
           <TouchableOpacity
-            style={[styles.removeBarBtn, removeDisabled && { opacity: 0.3 }]}
+            style={[styles.removeBarBtn, removeDisabled() && { opacity: 0.3 }]}
             onPress={() => setShowConfirm(true)}
           >
             <RemoveIcon width={24} height={20} fill="#fff" />
-            <Text style={typography.bodyText}>Remove</Text>
+            <Text style={typography.bodyText}>
+              {t("my_list_screen.remove_button")}
+            </Text>
           </TouchableOpacity>
         </View>
       )}
@@ -513,11 +543,10 @@ export default function MyListScreen() {
         <View style={styles.modalBackdrop}>
           <View style={styles.modalCard}>
             <Text style={[typography.heading2, styles.modalTitle]}>
-              Remove Videos
+              {t("my_list_screen.remove_videos_modal_title")}
             </Text>
             <Text style={[typography.bodyText, styles.modalBody]}>
-              Are you sure you want to remove the selected content from the
-              list?
+              {t("my_list_screen.remove_videos_modal_body")}
             </Text>
             <View style={styles.modalActions}>
               <Pressable
@@ -525,7 +554,7 @@ export default function MyListScreen() {
                 onPress={() => setShowConfirm(false)}
               >
                 <Text style={[typography.bodyText, styles.cancelText]}>
-                  Cancel
+                  {t("my_list_screen.cancel_button")}
                 </Text>
               </Pressable>
               <Pressable onPress={onRemoveConfirmed}>
@@ -536,7 +565,7 @@ export default function MyListScreen() {
                   style={styles.confirmBtn}
                 >
                   <Text style={[typography.bodyText, styles.confirmText]}>
-                    Remove
+                    {t("my_list_screen.remove_button")}
                   </Text>
                 </LinearGradient>
               </Pressable>

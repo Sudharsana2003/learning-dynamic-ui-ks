@@ -10,8 +10,9 @@ import {
 } from "react-native";
 import StyledSolidButton from "../components/StyledSolidButton";
 import { useNavigation } from "@react-navigation/native";
+import { CommonActions } from "@react-navigation/native";
 import * as SecureStore from "expo-secure-store";
-import { updateUserLanguages, getLanguages } from "../api/auth";
+import { updateUserLanguage, getLanguages } from "../api/auth";
 import { Language } from "../types/language";
 import { typography } from "theme/typography";
 
@@ -20,7 +21,7 @@ import TickIcon from "@assets/audioSelection/tick icon.svg";
 import InfoIcon from "@assets/audioSelection/info-icon.svg";
 
 export default function SelectLanguageScreen() {
-  const [selectedLanguages, setSelectedLanguages] = useState<string[]>([]);
+  const [selectedLanguage, setSelectedLanguage] = useState<string>("");
   const [loading, setLoading] = useState(false);
   const [languages, setLanguages] = useState<Language[]>([]);
   const [fetchingLanguages, setFetchingLanguages] = useState(true);
@@ -43,32 +44,30 @@ export default function SelectLanguageScreen() {
   }, []);
 
   const toggleLanguageSelection = (languageCode: string) => {
-    setSelectedLanguages((prev) => {
-      if (prev.includes(languageCode)) {
-        return prev.filter((code) => code !== languageCode);
-      } else {
-        return [...prev, languageCode];
-      }
-    });
+    setSelectedLanguage(languageCode);
   };
 
   const handleContinue = async () => {
-    if (selectedLanguages.length === 0) {
-      Alert.alert("Selection Required", "Please select at least one language.");
+    if (!selectedLanguage) {
+      Alert.alert("Selection Required", "Please select a language.");
       return;
     }
 
     try {
       setLoading(true);
-      await updateUserLanguages(selectedLanguages);
-      await SecureStore.setItemAsync(
-        "userLanguages",
-        JSON.stringify(selectedLanguages)
+      await updateUserLanguage(selectedLanguage);
+      await SecureStore.setItemAsync("userLanguages", selectedLanguage);
+
+      // Reset navigation stack to prevent going back to verification screens
+      navigation.dispatch(
+        CommonActions.reset({
+          index: 0,
+          routes: [{ name: "Root" }],
+        })
       );
-      navigation.navigate("Root");
     } catch (error) {
       console.error(error);
-      Alert.alert("Error", "Failed to update languages. Please try again.");
+      Alert.alert("Error", "Failed to update language. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -133,7 +132,7 @@ export default function SelectLanguageScreen() {
           }}
         >
           {languages.map((lang) => {
-            const isSelected = selectedLanguages.includes(lang.code);
+            const isSelected = selectedLanguage === lang.code;
             return (
               <TouchableOpacity
                 key={lang.code}
@@ -216,7 +215,7 @@ export default function SelectLanguageScreen() {
           title="Continue"
           onPress={handleContinue}
           loading={loading}
-          disabled={selectedLanguages.length === 0}
+          disabled={!selectedLanguage}
         />
 
         <View
@@ -237,7 +236,7 @@ export default function SelectLanguageScreen() {
               },
             ]}
           >
-            Audio languages can be changed anytime in Settings.
+            Audio language can be changed anytime in Settings.
           </Text>
         </View>
       </View>

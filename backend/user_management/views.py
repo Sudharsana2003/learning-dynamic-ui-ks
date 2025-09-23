@@ -244,9 +244,12 @@ def verify_otp_view(request):
 def update_language(request):
     serializer = LanguageUpdateSerializer(data=request.data)
     if serializer.is_valid():
-        language_codes = serializer.validated_data["language_codes"]
-        languages = Language.objects.filter(code__in=language_codes)
-        request.user.audio_languages.set(languages)
+        primary_code = serializer.validated_data["language_code"]
+        lang = Language.objects.get(code=primary_code)
+
+        # Assign and persist
+        request.user.audio_language = lang
+        request.user.save(update_fields=["audio_language"])
         return JsonResponse({"status": "updated"})
     return JsonResponse(serializer.errors, status=400)
 
