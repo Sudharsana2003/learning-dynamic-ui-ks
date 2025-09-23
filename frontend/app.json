@@ -3,7 +3,7 @@
     "name": "Kadhai shorts",
     "slug": "kadhai-shorts",
     "owner": "victopia",
-    "version": "1.0.3",
+    "version": "1.0.4",
     "orientation": "portrait",
     "icon": "./src/assets/Kadhaishorts_Logo.png",
     "userInterfaceStyle": "dark",
@@ -12,7 +12,9 @@
       "resizeMode": "contain",
       "backgroundColor": "#000000"
     },
-    "assetBundlePatterns": ["**/*"],
+    "assetBundlePatterns": [
+      "**/*"
+    ],
     "scheme": "kadhaishorts",
     "ios": {
       "supportsTablet": true,
@@ -24,7 +26,10 @@
         "foregroundImage": "./src/assets/Kadhaishorts_Logo.png",
         "backgroundColor": "#000000"
       },
-      "permissions": ["BILLING", "READ_MEDIA_IMAGES"]
+      "permissions": [
+        "BILLING",
+        "READ_MEDIA_IMAGES"
+      ]
     },
     "web": {
       "favicon": "./src/assets/Kadhaishorts_Logo.png"
