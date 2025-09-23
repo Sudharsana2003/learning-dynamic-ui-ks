@@ -36,6 +36,7 @@ import {
   isTokenExpired,
 } from "./src/utils/sessionUtils";
 import { validateToken } from "./src/api/auth";
+import "./src/i18n";
 
 /**
  * Native Module Development Protection

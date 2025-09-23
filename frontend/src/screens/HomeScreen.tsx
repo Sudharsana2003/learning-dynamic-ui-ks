@@ -17,6 +17,7 @@ import CoinPurchaseModal from "../components/home/CoinPurchaseModal";
 import { useNavigation } from "@react-navigation/native";
 import { usePurchaseToast } from "../hooks/usePurchaseToast";
 import StyledPurchaseSuccessfulToast from "../components/common/StyledPurchaseSuccessfulToast";
+import { useTranslation } from "react-i18next";
 
 type Section = {
   key: string;
@@ -27,6 +28,7 @@ type Section = {
 
 const HomeScreen = () => {
   const navigation = useNavigation<any>();
+  const { t } = useTranslation();
 
   // Toast hook for purchase success
   const { toastOpacity, toastMessage, toastSubMessage, showToast } =
@@ -51,7 +53,10 @@ const HomeScreen = () => {
       try {
         const genreRes = await getGenres();
         if (mounted && Array.isArray(genreRes.data)) {
-          setGenres(["New", ...genreRes.data.map((g: any) => g.name)]);
+          setGenres([
+            t("home_screen.new_genre"),
+            ...genreRes.data.map((g: any) => g.name),
+          ]);
         }
       } catch (e) {
         console.error("Failed to load genres:", e);
@@ -67,7 +72,9 @@ const HomeScreen = () => {
     (async () => {
       try {
         const genreParam =
-          activeGenre && activeGenre !== "New" ? activeGenre : undefined;
+          activeGenre && activeGenre !== t("home_screen.new_genre")
+            ? activeGenre
+            : undefined;
         const res = await getHomeData(genreParam);
         if (mounted) setHome(res.data);
       } catch (e) {
@@ -81,7 +88,7 @@ const HomeScreen = () => {
 
   // Filter coming soon data for the active genre
   const genreBasedData = useMemo(() => {
-    if (activeGenre === "New") return []; // Don't show carousel for "New" tab
+    if (activeGenre === t("home_screen.new_genre")) return []; // Don't show carousel for "New" tab
 
     return home.coming_soon.filter(
       (show) => show.genre?.name?.toLowerCase() === activeGenre.toLowerCase()
@@ -113,16 +120,20 @@ const HomeScreen = () => {
       [
         {
           key: "continue",
-          title: "Continue Watching",
+          title: t("home_screen.continue_watching"),
           data: home.continue_watching,
         },
-        { key: "latest", title: "Latest Releases", data: home.latest_releases },
+        {
+          key: "latest",
+          title: t("home_screen.latest_releases"),
+          data: home.latest_releases,
+        },
         // Only include Coming Soon section for "New" tab
-        ...(activeGenre === "New"
+        ...(activeGenre === t("home_screen.new_genre")
           ? [
               {
                 key: "soon",
-                title: "Coming Soon",
+                title: t("home_screen.coming_soon"),
                 data: home.coming_soon,
                 variant: "comingSoon" as const,
               },
@@ -130,12 +141,12 @@ const HomeScreen = () => {
           : []),
         {
           key: "like",
-          title: "You Might Like",
+          title: t("home_screen.you_might_like"),
           data: home.you_might_like,
           variant: "wide" as const,
         },
       ].filter((section) => section.data && section.data.length > 0),
-    [home, activeGenre]
+    [home, activeGenre, t]
   );
 
   const goToSearch = useCallback(
@@ -170,19 +181,28 @@ const HomeScreen = () => {
     try {
       await reserveShowApi(selectedShow.id);
       setDrawerVisible(false);
-      Alert.alert("Reserved", "Show reserved successfully!");
+      Alert.alert(
+        t("home_screen.reserved_alert_title"),
+        t("home_screen.reserved_alert_message")
+      );
     } catch (e) {
-      Alert.alert("Reserve", "Failed to reserve this show.");
+      Alert.alert(
+        t("home_screen.reserve_failed_alert_title"),
+        t("home_screen.reserve_failed_alert_message")
+      );
     }
-  }, [selectedShow]);
+  }, [selectedShow, t]);
 
   const handleWatchTrailer = useCallback(() => {
     // Implement trailer navigation if available
     if (selectedShow) {
       // Example: navigation.navigate('TrailerScreen', { showId: selectedShow.id });
-      Alert.alert("Watch Trailer", "Trailer feature coming soon!");
+      Alert.alert(
+        t("home_screen.watch_trailer_alert_title"),
+        t("home_screen.watch_trailer_alert_message")
+      );
     }
-  }, [selectedShow]);
+  }, [selectedShow, t]);
 
   const renderRow = useCallback(
     ({ item }: ListRenderItemInfo<Section>) => (
@@ -211,12 +231,13 @@ const HomeScreen = () => {
         onChange={setActiveGenre}
       />
       {/* Coming Soon Carousel - only show for specific genres with data */}
-      {comingSoonCarouselData.length > 0 && activeGenre !== "New" && (
-        <ComingSoonCarousel
-          data={comingSoonCarouselData}
-          onReservePress={handleReservePress}
-        />
-      )}
+      {comingSoonCarouselData.length > 0 &&
+        activeGenre !== t("home_screen.new_genre") && (
+          <ComingSoonCarousel
+            data={comingSoonCarouselData}
+            onReservePress={handleReservePress}
+          />
+        )}
       <FlatList
         data={sections}
         renderItem={renderRow}
@@ -264,8 +285,12 @@ const HomeScreen = () => {
           // Show success toast
           const currencySymbol = currency === "INR" ? "₹" : "$";
           showToast(
-            "Purchase Successful!",
-            `You've successfully purchased ${coinAmount} coins for ${currencySymbol}${price}`
+            t("home_screen.purchase_successful_toast_message"),
+            t("home_screen.purchase_successful_toast_sub_message", {
+              coinAmount,
+              currencySymbol,
+              price,
+            })
           );
 
           // Close modal

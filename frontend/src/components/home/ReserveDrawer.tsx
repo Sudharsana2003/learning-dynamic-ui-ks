@@ -5,6 +5,7 @@ import StyledSolidButton from "../StyledSolidButton";
 import { typography } from "../../theme/typography";
 import LockIcon from "@assets/homeScreen/ComingSoonLock.svg";
 import TeamIcon from "@assets/homeScreen/Team.svg";
+import { useTranslation } from "react-i18next";
 
 interface ReserveDrawerProps {
   visible: boolean;
@@ -27,75 +28,80 @@ const ReserveDrawer: React.FC<ReserveDrawerProps> = ({
   onReserve,
   onWatchTrailer,
   show,
-}) => (
-  <Modal
-    isVisible={visible}
-    onBackdropPress={onClose}
-    onBackButtonPress={onClose}
-    onSwipeComplete={onClose}
-    swipeDirection={["down"]}
-    backdropOpacity={0.5}
-    animationInTiming={500}
-    animationOutTiming={500}
-    style={{ justifyContent: "flex-end", margin: 0 }}
-    accessibilityLabel="Reserve drawer modal"
-  >
-    <View style={styles.drawer}>
-      {/* Drag indicator */}
-      <View style={styles.dragIndicator} />
-      <View style={{ flexDirection: "row" }}>
-        <Image
-          source={{ uri: show.posterUrl }}
-          style={styles.poster}
-          resizeMode="cover"
-        />
-        <View style={{ flex: 1, marginLeft: 12 }}>
-          <Text style={typography.heading2}>{show.title}</Text>
-          <Text style={[typography.smallText, { marginTop: 2 }]}>
-            {show.genre}
-          </Text>
-          <View style={styles.episodesBadge}>
-            <Text style={[typography.smallText, { color: "#999" }]}>
-              {show.episodesCount} episodes
+}) => {
+  const { t } = useTranslation();
+  return (
+    <Modal
+      isVisible={visible}
+      onBackdropPress={onClose}
+      onBackButtonPress={onClose}
+      onSwipeComplete={onClose}
+      swipeDirection={["down"]}
+      backdropOpacity={0.5}
+      animationInTiming={500}
+      animationOutTiming={500}
+      style={{ justifyContent: "flex-end", margin: 0 }}
+      accessibilityLabel={t("reserve_drawer.accessibility_label")}
+    >
+      <View style={styles.drawer}>
+        {/* Drag indicator */}
+        <View style={styles.dragIndicator} />
+        <View style={{ flexDirection: "row" }}>
+          <Image
+            source={{ uri: show.posterUrl }}
+            style={styles.poster}
+            resizeMode="cover"
+          />
+          <View style={{ flex: 1, marginLeft: 12 }}>
+            <Text style={typography.heading2}>{show.title}</Text>
+            <Text style={[typography.smallText, { marginTop: 2 }]}>
+              {show.genre}
+            </Text>
+            <View style={styles.episodesBadge}>
+              <Text style={[typography.smallText, { color: "#999" }]}>
+                {t("reserve_drawer.episodes", { count: show.episodesCount })}
+              </Text>
+            </View>
+          </View>
+        </View>
+        <View style={styles.row}>
+          <View style={{ flexDirection: "row", alignItems: "center", flex: 1 }}>
+            <LockIcon height={16} width={16} />
+            <Text style={typography.bodyText}>
+              {t("reserve_drawer.coming_soon")}
+            </Text>
+          </View>
+          <View style={{ flexDirection: "row", alignItems: "center" }}>
+            <TeamIcon height={20} width={20} />
+            <Text style={typography.bodyText}>
+              {t("reserve_drawer.reserved", { count: show.reservedCount })}
             </Text>
           </View>
         </View>
-      </View>
-      <View style={styles.row}>
-        <View style={{ flexDirection: "row", alignItems: "center", flex: 1 }}>
-          <LockIcon height={16} width={16} />
-          <Text style={typography.bodyText}>Coming Soon</Text>
+        <View style={styles.buttonRow}>
+          <StyledSolidButton
+            title={t("reserve_drawer.watch_trailer_button")}
+            onPress={onWatchTrailer}
+            style={{
+              flex: 1,
+              marginRight: 8,
+              backgroundColor: "#6f6a6aff",
+              width: "50%",
+            }}
+          />
+          <StyledSolidButton
+            title={t("reserve_drawer.reserve_button")}
+            onPress={onReserve}
+            style={{ flex: 1, width: "50%" }}
+          />
         </View>
-        <View style={{ flexDirection: "row", alignItems: "center" }}>
-          <TeamIcon height={20} width={20} />
-          <Text style={typography.bodyText}>
-            {show.reservedCount} Reserved
-          </Text>
-        </View>
+        <Text style={[typography.smallText, { marginTop: 16 }]}>
+          {show.description}
+        </Text>
       </View>
-      <View style={styles.buttonRow}>
-        <StyledSolidButton
-          title="Watch Trailer"
-          onPress={onWatchTrailer}
-          style={{
-            flex: 1,
-            marginRight: 8,
-            backgroundColor: "#6f6a6aff",
-            width: "50%",
-          }}
-        />
-        <StyledSolidButton
-          title="Reserve"
-          onPress={onReserve}
-          style={{ flex: 1, width: "50%" }}
-        />
-      </View>
-      <Text style={[typography.smallText, { marginTop: 16 }]}>
-        {show.description}
-      </Text>
-    </View>
-  </Modal>
-);
+    </Modal>
+  );
+};
 
 const styles = StyleSheet.create({
   drawer: {

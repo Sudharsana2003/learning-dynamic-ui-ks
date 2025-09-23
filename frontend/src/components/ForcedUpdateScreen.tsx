@@ -7,12 +7,14 @@ import {
   Platform,
   TouchableOpacity,
 } from "react-native";
+import { useTranslation } from "react-i18next";
 
 const APP_STORE_URL = "https://apps.apple.com/app/idYOUR_APP_ID"; // Replace with your app's App Store URL
 const PLAY_STORE_URL =
   "https://play.google.com/store/apps/details?id=YOUR_PACKAGE_NAME"; // Replace with your app's Play Store URL
 
 export default function ForcedUpdateScreen() {
+  const { t } = useTranslation();
   const handleUpdate = () => {
     const url = Platform.OS === "ios" ? APP_STORE_URL : PLAY_STORE_URL;
     Linking.openURL(url);
@@ -20,13 +22,12 @@ export default function ForcedUpdateScreen() {
 
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>Update Required</Text>
-      <Text style={styles.message}>
-        A new version of the app is required to continue. Please update to the
-        latest version from the store.
-      </Text>
+      <Text style={styles.title}>{t("forced_update_screen.title")}</Text>
+      <Text style={styles.message}>{t("forced_update_screen.message")}</Text>
       <TouchableOpacity style={styles.button} onPress={handleUpdate}>
-        <Text style={styles.buttonText}>Update Now</Text>
+        <Text style={styles.buttonText}>
+          {t("forced_update_screen.update_button")}
+        </Text>
       </TouchableOpacity>
     </View>
   );

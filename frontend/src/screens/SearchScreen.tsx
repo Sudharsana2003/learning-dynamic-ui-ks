@@ -13,6 +13,7 @@ import SearchIcon from "../assets/topBar/Search.svg";
 import { useNavigation } from "@react-navigation/native";
 import { typography } from "theme/typography";
 import { searchUserProgress } from "api/search";
+import { useTranslation } from "react-i18next";
 
 export type Show = {
   genre: any;
@@ -28,6 +29,7 @@ const SearchScreen = () => {
   const searchTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   const navigation = useNavigation<any>();
+  const { t } = useTranslation();
 
   // Cleanup timeout on component unmount
   useEffect(() => {
@@ -116,7 +118,9 @@ const SearchScreen = () => {
         {/* Views pill */}
         <View style={styles.viewsPill}>
           <Text style={[typography.smallText, styles.viewsText]}>
-            {`${formatViews(item.total_views || 0)} views`}
+            {`${formatViews(item.total_views || 0)} ${t(
+              "search_screen.views_suffix"
+            )}`}
           </Text>
         </View>
       </TouchableOpacity>
@@ -136,7 +140,7 @@ const SearchScreen = () => {
         <SearchIcon width={16} height={16} />
         <TextInput
           style={[typography.smallText, styles.searchInput]}
-          placeholder="Search shows"
+          placeholder={t("search_screen.search_placeholder")}
           placeholderTextColor="#888"
           value={query}
           onChangeText={handleSearch}
@@ -146,7 +150,9 @@ const SearchScreen = () => {
       </View>
     </View>
   );
-  const showListTitle = query ? "Results" : "Trending Searches";
+  const showListTitle = query
+    ? t("search_screen.results_title")
+    : t("search_screen.trending_searches_title");
 
   return (
     <View style={styles.container}>

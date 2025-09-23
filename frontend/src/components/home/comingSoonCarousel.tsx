@@ -12,6 +12,7 @@ import {
 } from "react-native";
 import ComingSoonLock from "@assets/homeScreen/ComingSoonLock.svg";
 import { typography } from "../../theme/typography";
+import { useTranslation } from "react-i18next";
 
 const { width: screenWidth } = Dimensions.get("window");
 const CARD_WIDTH = screenWidth - 24;
@@ -36,6 +37,7 @@ type Props = {
 };
 
 const ComingSoonCarousel: React.FC<Props> = ({ data, onReservePress }) => {
+  const { t } = useTranslation();
   const [activeIndex, setActiveIndex] = useState(0);
   const flatListRef = useRef<FlatList>(null);
 
@@ -96,7 +98,9 @@ const ComingSoonCarousel: React.FC<Props> = ({ data, onReservePress }) => {
             <View style={styles.comingSoonBadge}>
               <View style={styles.lockRow}>
                 <ComingSoonLock width={16} height={16} />
-                <Text style={typography.smallText}>Coming Soon</Text>
+                <Text style={typography.smallText}>
+                  {t("coming_soon_carousel.coming_soon")}
+                </Text>
               </View>
             </View>
             {/* Bottom gradient bar */}

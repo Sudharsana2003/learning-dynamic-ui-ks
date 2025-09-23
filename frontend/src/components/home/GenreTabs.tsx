@@ -1,4 +1,5 @@
 import React from "react";
+import { useTranslation } from "react-i18next";
 import { View, Text, StyleSheet, Pressable, ScrollView } from "react-native";
 import { typography } from "theme/typography";
 
@@ -9,6 +10,7 @@ type Props = {
 };
 
 const GenreTabs = React.memo(({ genres, active, onChange }: Props) => {
+  const { t } = useTranslation();
   return (
     <View style={styles.tabs}>
       <ScrollView
@@ -29,7 +31,7 @@ const GenreTabs = React.memo(({ genres, active, onChange }: Props) => {
                 numberOfLines={1}
                 style={[typography.bodyText, styles.tabLabel]}
               >
-                {g}
+                {t(`genres.${g.toLowerCase()}`, { defaultValue: g })}
               </Text>
 
               <View

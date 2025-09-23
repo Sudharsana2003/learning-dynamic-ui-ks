@@ -5,6 +5,7 @@ import HDVideoIconWhite from "@assets/videoPlayer/SettingsDrawerIcons/hd-video-i
 import TickIcon from "@assets/videoPlayer/SettingsDrawerIcons/Selected tick-icon.svg";
 import { typography } from "theme/typography";
 import { getQualityLabel } from "manualData/VideoPlayer";
+import { useTranslation } from "react-i18next";
 
 type Props = {
   visible: boolean;
@@ -20,87 +21,103 @@ const QualitySelectionModal: React.FC<Props> = ({
   qualities,
   selectedQuality,
   onSelectQuality,
-}) => (
-  <Modal
-    isVisible={visible}
-    onBackdropPress={onClose}
-    onBackButtonPress={onClose}
-    onSwipeComplete={onClose}
-    swipeDirection={["down"]}
-    backdropOpacity={0}
-    animationInTiming={500}
-    animationOutTiming={500}
-    style={{ justifyContent: "flex-end", margin: 0 }}
-    accessibilityLabel="Quality selection modal"
-  >
-    <View
-      style={{
-        backgroundColor: "#000",
-        borderTopLeftRadius: 20,
-        borderTopRightRadius: 20,
-        paddingHorizontal: 20,
-        paddingTop: 20,
-        paddingBottom: 35,
-        width: "100%",
-      }}
+}) => {
+  const { t } = useTranslation();
+  return (
+    <Modal
+      isVisible={visible}
+      onBackdropPress={onClose}
+      onBackButtonPress={onClose}
+      onSwipeComplete={onClose}
+      swipeDirection={["down"]}
+      backdropOpacity={0}
+      animationInTiming={500}
+      animationOutTiming={500}
+      style={{ justifyContent: "flex-end", margin: 0 }}
+      accessibilityLabel={t("quality_selection_modal.accessibility_label")}
     >
-      {/* Drag handle */}
       <View
         style={{
-          alignSelf: "center",
-          width: 40,
-          height: 4,
-          borderRadius: 2,
-          backgroundColor: "#666",
-          marginBottom: 12,
+          backgroundColor: "#000",
+          borderTopLeftRadius: 20,
+          borderTopRightRadius: 20,
+          paddingHorizontal: 20,
+          paddingTop: 20,
+          paddingBottom: 35,
+          width: "100%",
         }}
-      />
-
-      {/* Header */}
-      <View
-        style={{ flexDirection: "row", alignItems: "center", marginBottom: 20 }}
       >
-        <HDVideoIconWhite width={22} height={22} style={{ marginRight: 8 }} />
-        <Text style={typography.heading2}>Video Quality</Text>
-      </View>
+        {/* Drag handle */}
+        <View
+          style={{
+            alignSelf: "center",
+            width: 40,
+            height: 4,
+            borderRadius: 2,
+            backgroundColor: "#666",
+            marginBottom: 12,
+          }}
+        />
 
-      {/* Quality options */}
-      <FlatList
-        data={qualities}
-        keyExtractor={(item) => item}
-        renderItem={({ item }) => {
-          const isSelected = item === selectedQuality;
-          return (
-            <TouchableOpacity
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                paddingVertical: 14,
-              }}
-              onPress={() => onSelectQuality(item)}
-              accessibilityRole="button"
-              accessibilityLabel={`Select video quality ${item}`}
-            >
-              {isSelected ? (
-                <TickIcon width={20} height={20} style={{ marginRight: 10 }} />
-              ) : (
-                <View style={{ width: 20, marginRight: 10 }} />
-              )}
-              <Text
-                style={[
-                  typography.bodyText,
-                  { color: "#929596" },
-                  isSelected && { fontWeight: "bold", color: "#FFF" },
-                ]}
+        {/* Header */}
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            marginBottom: 20,
+          }}
+        >
+          <HDVideoIconWhite width={22} height={22} style={{ marginRight: 8 }} />
+          <Text style={typography.heading2}>
+            {t("quality_selection_modal.title")}
+          </Text>
+        </View>
+
+        {/* Quality options */}
+        <FlatList
+          data={qualities}
+          keyExtractor={(item) => item}
+          renderItem={({ item }) => {
+            const isSelected = item === selectedQuality;
+            return (
+              <TouchableOpacity
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  paddingVertical: 14,
+                }}
+                onPress={() => onSelectQuality(item)}
+                accessibilityRole="button"
+                accessibilityLabel={t(
+                  "quality_selection_modal.select_quality_accessibility_label",
+                  { quality: item }
+                )}
               >
-                {getQualityLabel(item)}
-              </Text>
-            </TouchableOpacity>
-          );
-        }}
-      />
-    </View>
-  </Modal>
-);
+                {isSelected ? (
+                  <TickIcon
+                    width={20}
+                    height={20}
+                    style={{ marginRight: 10 }}
+                  />
+                ) : (
+                  <View style={{ width: 20, marginRight: 10 }} />
+                )}
+                <Text
+                  style={[
+                    typography.bodyText,
+                    { color: "#929596" },
+                    isSelected && { fontWeight: "bold", color: "#FFF" },
+                  ]}
+                >
+                  {getQualityLabel(item)}
+                </Text>
+              </TouchableOpacity>
+            );
+          }}
+        />
+      </View>
+    </Modal>
+  );
+};
 
 export default QualitySelectionModal;

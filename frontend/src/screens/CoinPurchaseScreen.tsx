@@ -10,6 +10,7 @@ import Modal from "react-native-modal";
 import { typography } from "../theme/typography";
 import CoinPurchaseComponent from "components/common/CoinPurchaseComponent";
 import CloseIcon from "@assets/CloseIcon";
+import { useTranslation } from "react-i18next";
 
 interface CoinPurchaseModalProps {
   isVisible: boolean;
@@ -24,6 +25,7 @@ const CoinPurchaseModal: React.FC<CoinPurchaseModalProps> = ({
   onClose,
   fetchCallback,
 }) => {
+  const { t } = useTranslation();
   return (
     <>
       <Modal
@@ -39,14 +41,16 @@ const CoinPurchaseModal: React.FC<CoinPurchaseModalProps> = ({
         <View style={styles.container}>
           {/* Header */}
           <View style={styles.header}>
-            <Text style={[typography.bodyText, styles.title]}>Buy Coins</Text>
+            <Text style={[typography.bodyText, styles.title]}>
+              {t("coin_purchase_screen.title")}
+            </Text>
             <TouchableOpacity onPress={onClose} style={styles.closeButton}>
               <CloseIcon size={27} color="#5C5C5C" />
             </TouchableOpacity>
           </View>
 
           <Text style={[typography.smallText, styles.subtitle]}>
-            Choose a coin package to purchase with INR
+            {t("coin_purchase_screen.subtitle")}
           </Text>
 
           {/* Coin Purchase Component */}
