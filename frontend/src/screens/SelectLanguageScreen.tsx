@@ -10,6 +10,7 @@ import {
 } from "react-native";
 import StyledSolidButton from "../components/StyledSolidButton";
 import { useNavigation } from "@react-navigation/native";
+import { CommonActions } from "@react-navigation/native";
 import * as SecureStore from "expo-secure-store";
 import { updateUserLanguages, getLanguages } from "../api/auth";
 import { Language } from "../types/language";
@@ -65,7 +66,14 @@ export default function SelectLanguageScreen() {
         "userLanguages",
         JSON.stringify(selectedLanguages)
       );
-      navigation.navigate("Root");
+
+      // Reset navigation stack to prevent going back to verification screens
+      navigation.dispatch(
+        CommonActions.reset({
+          index: 0,
+          routes: [{ name: "Root" }],
+        })
+      );
     } catch (error) {
       console.error(error);
       Alert.alert("Error", "Failed to update languages. Please try again.");

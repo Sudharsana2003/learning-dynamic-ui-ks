@@ -6,6 +6,7 @@ import SecondaryLogo from "@assets/loginVerification/Secondary-logo.svg";
 import VerifiedLogo from "@assets/loginVerification/Verified-shield-icon.svg";
 import { typography } from "theme/typography";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { CommonActions } from "@react-navigation/native";
 
 const VerificationSuccessScreen: React.FC = () => {
   const navigation = useNavigation<any>();
@@ -14,13 +15,30 @@ const VerificationSuccessScreen: React.FC = () => {
     try {
       const isNewUser = await AsyncStorage.getItem("isNewUser");
       if (isNewUser === "true") {
-        navigation.navigate("SelectLanguageScreen");
+        navigation.dispatch(
+          CommonActions.reset({
+            index: 0,
+            routes: [{ name: "SelectLanguageScreen" }],
+          })
+        );
         await AsyncStorage.removeItem("isNewUser");
       } else {
-        navigation.navigate("Root");
+        // Navigate to main app and completely reset the navigation stack
+        navigation.dispatch(
+          CommonActions.reset({
+            index: 0,
+            routes: [{ name: "Root" }],
+          })
+        );
       }
     } catch {
-      navigation.navigate("SelectLanguageScreen");
+      // Fallback to language selection with reset
+      navigation.dispatch(
+        CommonActions.reset({
+          index: 0,
+          routes: [{ name: "SelectLanguageScreen" }],
+        })
+      );
     }
   };
 
