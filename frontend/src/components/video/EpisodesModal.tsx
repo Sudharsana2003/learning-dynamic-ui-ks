@@ -144,10 +144,14 @@ const EpisodesModal: React.FC<Props> = ({
         onSwipeComplete={onClose}
         swipeDirection={["down"]}
         backdropOpacity={0}
-        animationInTiming={500}
-        animationOutTiming={500}
+        animationInTiming={200}
+        animationOutTiming={200}
+        animationIn="slideInUp"
+        animationOut="slideOutDown"
         style={{ justifyContent: "flex-end", margin: 0 }}
         accessibilityLabel={t("episodes_modal.accessibility_label")}
+        useNativeDriver={true}
+        hideModalContentWhileAnimating={false}
       >
         <View
           style={{
