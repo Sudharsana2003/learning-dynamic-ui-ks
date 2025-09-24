@@ -26,7 +26,7 @@ import {
   getVideoStream,
   getVideoQualities,
 } from "api/video";
-import { removeEpisodeFromMyList } from "api/mylist";
+import { removeEpisodesFromMyList } from "api/mylist";
 import {
   LANGUAGES,
   PLAYBACK_SPEEDS,
@@ -176,7 +176,7 @@ const VideoScreen: React.FC<VideoScreenProps> = ({
   const removeFromList = async () => {
     setListBusy(true);
     try {
-      await removeEpisodeFromMyList(episodeId);
+      await removeEpisodesFromMyList([episodeId]);
       setIsInList(false);
     } catch {
       Alert.alert("My List", "Failed to remove episode.");
