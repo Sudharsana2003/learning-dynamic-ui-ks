@@ -156,14 +156,18 @@ const ProfileScreen = () => {
         <View style={styles.profileSection}>
           <View style={styles.userInfo}>
             <View style={styles.avatarContainer}>
-              <Image
-                source={{
-                  uri:
-                    userProfile?.image ||
-                    "https://visafoto.com/img/passport-photo-original7.jpg",
-                }}
-                style={styles.avatar}
-              />
+              {userProfile?.image ? (
+                <Image
+                  source={{ uri: userProfile.image }}
+                  style={styles.avatarImage}
+                />
+              ) : (
+                <View style={styles.avatarPlaceholder}>
+                  <Text style={[typography.heading2, { color: "#000000" }]}>
+                    {userProfile?.full_name?.charAt(0).toUpperCase()}
+                  </Text>
+                </View>
+              )}
             </View>
             <View style={styles.userDetails}>
               <Text style={[typography.heading2, styles.userName]}>
@@ -324,10 +328,19 @@ const styles = StyleSheet.create({
     overflow: "hidden",
     marginRight: 15,
   },
-  avatar: {
+  avatarImage: {
     width: "100%",
     height: "100%",
     backgroundColor: "#666",
+  },
+  avatarPlaceholder: {
+    width: "100%",
+    height: "100%",
+    backgroundColor: "#F5F5F5",
+    justifyContent: "center",
+    alignItems: "center",
+    borderWidth: 2,
+    borderColor: "#FFFFFF",
   },
   userDetails: {
     flex: 1,
