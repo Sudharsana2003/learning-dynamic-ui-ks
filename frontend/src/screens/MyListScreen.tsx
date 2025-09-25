@@ -155,16 +155,16 @@ export default function MyListScreen() {
 
   const toggleSelect = (id: number) => {
     if (tab === "following") {
-      setSelectedEpisodes(prev => 
-        prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]
+      setSelectedEpisodes((prev) =>
+        prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
       );
     } else if (tab === "reserved") {
-      setSelectedShows(prev => 
-        prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]
+      setSelectedShows((prev) =>
+        prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
       );
     } else if (tab === "history") {
-      setSelectedHistory(prev => 
-        prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]
+      setSelectedHistory((prev) =>
+        prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
       );
     }
   };
@@ -247,7 +247,15 @@ export default function MyListScreen() {
 
     return (
       <View style={styles.header}>
-        <View style={{ flexDirection: "row", gap: 24, alignItems: "center" }}>
+        <View
+          style={{
+            flexDirection: "row",
+            gap: 24,
+            alignItems: "center",
+            width: "100%",
+            justifyContent: "space-between",
+          }}
+        >
           {TABS.map(({ key, label }) => {
             const focused = key === tab;
             return (
@@ -255,7 +263,7 @@ export default function MyListScreen() {
                 <View style={styles.tabBtn}>
                   <Text
                     style={[
-                      typography.heading2,
+                      typography.bodyText,
                       { opacity: focused ? 1 : 0.6 },
                     ]}
                   >
@@ -469,11 +477,11 @@ export default function MyListScreen() {
 
   const removeDisabled = () => {
     if (!isChoosing) return true;
-    
+
     if (tab === "following") return selectedEpisodes?.length === 0;
     if (tab === "reserved") return selectedShows?.length === 0;
     if (tab === "history") return selectedHistory?.length === 0;
-    
+
     return true;
   };
 
