@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from "react";
 import { View, Text, Share, ActivityIndicator, Alert } from "react-native";
+import { useNavigation } from "@react-navigation/native";
 import { LinearGradient } from "expo-linear-gradient";
 import { useEvent } from "expo";
 import { useVideoPlayer } from "expo-video";
@@ -20,6 +21,7 @@ import UnlockSuccessModal from "@components/video/UnlockSuccessModal";
 import BuyCoinsModal from "@components/video/BuyCoinsModal";
 import VideoProgressTracker from "../components/video/VideoProgressTracker";
 import { typography } from "theme/typography";
+import BackButton from "@/components/StyledBackButton";
 import {
   addEpisodeToMyList,
   getMyListEpisodeStatus,
@@ -53,7 +55,7 @@ type VideoScreenProps = {
   getValidStreamData?: (
     episodeId: number,
     quality?: string,
-    language_code?: string
+    language_code?: string,
   ) => Promise<any>;
 };
 
@@ -70,6 +72,7 @@ const VideoScreen: React.FC<VideoScreenProps> = ({
   onRefreshEpisodes,
   getValidStreamData,
 }) => {
+  const navigation = useNavigation<any>();
   const [playbackSpeed, setPlaybackSpeed] = useState(1.0);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(18);
@@ -82,6 +85,7 @@ const VideoScreen: React.FC<VideoScreenProps> = ({
   const [selectedLanguage, setSelectedLanguage] = useState("Ta");
   const [selectedQuality, setSelectedQuality] = useState(DEFAULT_QUALITY);
   const [availableQualities, setAvailableQualities] = useState<string[]>([]);
+  const showTitle = episodes?.[0]?.show?.title || "";
 
   // --- Unlock Episode Modal state ---
   const [unlockModalVisible, setUnlockModalVisible] = useState(false);
@@ -96,7 +100,7 @@ const VideoScreen: React.FC<VideoScreenProps> = ({
   const [listBusy, setListBusy] = useState(false);
 
   const [streamData, setStreamData] = useState<any>(
-    cachedStream ?? episodePlayback?.stream_data ?? null
+    cachedStream ?? episodePlayback?.stream_data ?? null,
   );
   const [loadingStream, setLoadingStream] = useState(false);
 
@@ -228,7 +232,7 @@ const VideoScreen: React.FC<VideoScreenProps> = ({
           streamData = await getValidStreamData(
             episodeId,
             selectedQuality || "auto",
-            episodePlayback?.stream_data?.language_code || null
+            episodePlayback?.stream_data?.language_code || null,
           );
         } else {
           // Fallback to direct API call for backward compatibility
@@ -374,7 +378,7 @@ const VideoScreen: React.FC<VideoScreenProps> = ({
   const handlePurchaseSuccess = () => {
     // Refresh user balance
     getUserPaymentDashboard().then((res) =>
-      setUserBalance(res.data.current_coins || 0)
+      setUserBalance(res.data.current_coins || 0),
     );
     setShowBuyCoinsModal(false);
     setUnlockModalVisible(true); // Return to unlock modal
@@ -459,6 +463,28 @@ const VideoScreen: React.FC<VideoScreenProps> = ({
 
   return (
     <View style={{ flex: 1, backgroundColor: "black" }}>
+      {/* Back Button - absolute top-left */}
+      <View
+        style={{
+          position: "absolute",
+          top: 48,
+          left: 16,
+          zIndex: 99,
+        }}
+        pointerEvents="box-none"
+      >
+        <BackButton
+          onPress={() => {
+            if (episodesVisible) {
+              setEpisodesVisible(false);
+            } else {
+              navigation.goBack?.();
+            }
+          }}
+          label={episodesVisible ? showTitle : " "}
+          color="#FFFFFF"
+        />
+      </View>
       {/* Video Progress Tracker Component */}
       <VideoProgressTracker
         player={player}
