@@ -1,25 +1,13 @@
 import React, { use, useEffect, useState } from "react";
 import { View, Text, Pressable, StyleSheet, ScrollView } from "react-native";
-import { safePurchases } from "../../utils/nativeModuleGuards";
 import { LinearGradient } from "expo-linear-gradient";
 import CoinIcon from "../../assets/homeScreen/SingleCoin.svg";
 import SecurePaymentBg from "../../assets/profilePage/SecurePaymentBg.svg";
-import {
-  getCoinPackages,
-  createPurchaseOrder,
-  verifyPurchaseOrder,
-} from "../../api/payment";
+import { getCoinPackages } from "../../api/payment";
+import { PurchaseService, CoinPackage } from "../../services/PurchaseService";
 import { typography } from "../../theme/typography";
-
-interface CoinPackage {
-  id: number;
-  coins: number;
-  bonus_coins?: number;
-  price: number;
-  currency: string;
-  description?: string;
-  platform_store_id: string; // RevenueCat product identifier
-}
+import { useCommerceAnalytics } from "../../hooks/useAnalytics";
+import AnalyticsService from "../../services/AnalyticsService";
 
 interface CoinPurchaseComponentProps {
   fetchCallback: () => void;
@@ -37,6 +25,9 @@ const CoinPurchaseComponent: React.FC<CoinPurchaseComponentProps> = ({
   const [coinPackages, setCoinPackages] = useState<CoinPackage[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  
+  // Initialize commerce analytics
+  const { logPurchaseStart, logPurchaseComplete, logPurchaseFailed } = useCommerceAnalytics();
   const fetchCoinPackages = async () => {
     try {
       setLoading(true);
@@ -55,147 +46,59 @@ const CoinPurchaseComponent: React.FC<CoinPurchaseComponentProps> = ({
   }, []);
 
   const handlePurchase = async (pkg: CoinPackage) => {
-    /**
-     * Process coin package purchase through RevenueCat
-     *
-     * Creates backend order, executes RevenueCat purchase (which handles store verification),
-     * extracts transaction ID, and requests coin grant from backend.
-     */
-    try {
-      setLoading(true);
-      setError(null);
-
-      // Step 1: Create purchase order record in backend
-      console.log("Creating purchase order for package:", pkg.id);
-      const orderResponse = await createPurchaseOrder(pkg.id, "android");
-
-      // Extract order ID from backend response
-      const orderId = orderResponse?.data?.id || orderResponse?.data?.order_id;
-      console.log("Order response:", orderResponse?.data);
-      console.log("Extracted order ID:", orderId);
-
-      if (!orderId) {
-        console.error("No order ID received from backend");
-        setError("Failed to create purchase order. Please try again.");
-        setLoading(false);
-        return;
-      }
-
-      // Step 2: RevenueCat purchase flow (skip in development/Expo Go)
-      if (__DEV__) {
-        console.log(
-          "RevenueCat purchase skipped in development mode (Expo Go)"
-        );
-        setError(
-          "Purchases are not available in development mode. Please test on a production build."
-        );
-        setLoading(false);
-        return;
-      }
-
-      // Find the matching RevenueCat package for purchase
-      const productIdentifier = pkg.platform_store_id;
-      console.log("Looking for product identifier:", productIdentifier);
-
-      const offerings = await safePurchases.getOfferings();
-      console.log("RevenueCat offerings:", offerings);
-
-      let targetPackage = null;
-      if (offerings.current && offerings.current.availablePackages) {
-        targetPackage = offerings.current.availablePackages.find(
-          (p: any) => p.product.identifier === productIdentifier
-        );
-      }
-
-      if (!targetPackage) {
-        console.error("Package not found in RevenueCat offerings");
-        console.error("Package not found in RevenueCat offerings");
-        setError("Selected coin package is not available for purchase.");
-        setLoading(false);
-        return;
-      }
-
-      console.log("Found target package:", targetPackage);
-
-      // Execute purchase through RevenueCat (handles App Store/Play Store verification)
-      const purchaseResult = await safePurchases.purchasePackage(targetPackage);
-      console.log("RevenueCat purchase result:", purchaseResult);
-
-      // Extract transaction identifier for backend completion
-      const transactionId =
-        purchaseResult?.transaction?.transactionIdentifier ||
-        `rc_transaction_${orderId}_${Date.now()}`;
-
-      console.log("RevenueCat transaction ID:", transactionId);
-      console.log("Full transaction data:", purchaseResult?.transaction);
-
-      // Validate transaction identifier exists
-      if (
-        !transactionId ||
-        typeof transactionId !== "string" ||
-        transactionId.trim().length === 0
-      ) {
-        console.error("Invalid transaction ID extracted");
-        setError("Could not get valid transaction ID. Please contact support.");
-        setLoading(false);
-        return;
-      }
-
-      // Request coin grant from backend using transaction ID
-      console.log(
-        "Requesting coin grant - Order ID:",
-        orderId,
-        "Transaction ID:",
-        transactionId
-      );
-      const verifyResponse = await verifyPurchaseOrder(orderId, transactionId);
-      console.log("Backend response:", verifyResponse?.data);
-
-      if (verifyResponse?.data?.success) {
-        // Handle successful coin grant
-        console.log("Coin grant successful!");
-
-        // Calculate total coins including bonus
-        const totalCoins = pkg.coins + (pkg.bonus_coins || 0);
-
+    // Track purchase start
+    logPurchaseStart(pkg.id.toString(), pkg.coins, pkg.price);
+    
+    // Track additional purchase metadata
+    AnalyticsService.logEvent('coin_purchase_initiated', {
+      package_id: pkg.id,
+      coin_amount: pkg.coins,
+      price: pkg.price,
+      currency: pkg.currency,
+      description: pkg.description,
+      platform_store_id: pkg.platform_store_id,
+      initiated_timestamp: new Date().toISOString()
+    });
+    
+    const result = await PurchaseService.purchaseCoinPackage(pkg, {
+      onLoading: setLoading,
+      onError: (error) => {
+        setError(error);
+        
+        // Track purchase failure
+        logPurchaseFailed(pkg.id.toString(), error || 'Unknown error');
+        
+        AnalyticsService.logEvent('coin_purchase_failed', {
+          package_id: pkg.id,
+          coin_amount: pkg.coins,
+          price: pkg.price,
+          currency: pkg.currency,
+          error_reason: error || 'Unknown error',
+          failure_timestamp: new Date().toISOString()
+        });
+      },
+      onSuccess: (totalCoins, price, currency) => {
+        // Track successful purchase
+        logPurchaseComplete(pkg.id.toString(), pkg.coins, pkg.price, 'in_app_purchase');
+        
+        AnalyticsService.logEvent('coin_purchase_completed', {
+          package_id: pkg.id,
+          coin_amount: pkg.coins,
+          price: pkg.price,
+          currency: currency,
+          total_coins_after: totalCoins,
+          completion_timestamp: new Date().toISOString()
+        });
+        
         // Trigger external success callback if provided
         if (onPurchaseSuccess) {
-          onPurchaseSuccess(totalCoins, pkg.price, pkg.currency);
+          onPurchaseSuccess(totalCoins, price, currency);
         }
 
         // Refresh coin balance
         fetchCallback();
-      } else {
-        console.error("Coin grant failed:", verifyResponse?.data);
-        setError(verifyResponse?.data?.error || "Failed to grant coins. Please contact support.");
       }
-    } catch (error) {
-      console.error("Purchase process failed:", error);
-
-      // Categorize errors for user-friendly messages
-      let errorMessage = "Purchase failed. Please try again.";
-
-      if (error instanceof Error) {
-        if (
-          error.message.includes("network") ||
-          error.message.includes("timeout")
-        ) {
-          errorMessage =
-            "Network error. Please check your connection and try again.";
-        } else if (
-          error.message.includes("cancelled") ||
-          error.message.includes("user")
-        ) {
-          errorMessage = "Purchase was cancelled.";
-        } else if (error.message.includes("billing")) {
-          errorMessage = "Billing error. Please check your payment method.";
-        }
-      }
-
-      setError(errorMessage);
-    } finally {
-      setLoading(false);
-    }
+    });
   };
   return (
     <View style={styles.container}>

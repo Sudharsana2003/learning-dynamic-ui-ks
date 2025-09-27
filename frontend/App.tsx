@@ -36,6 +36,10 @@ import {
   isTokenExpired,
 } from "./src/utils/sessionUtils";
 import { validateToken } from "./src/api/auth";
+import { useAnalyticsInitialization, useAppLifecycleAnalytics } from "./src/hooks/useAnalytics";
+import AnalyticsDebugMenu from "./src/components/AnalyticsDebugMenu";
+import { usePerformanceAnalytics } from "./src/hooks/usePerformanceAnalytics";
+import { useErrorBoundary } from "./src/hooks/useErrorBoundary";
 import "./src/i18n";
 
 /**
@@ -109,6 +113,26 @@ export default function App() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [showSplash, setShowSplash] = useState(true);
   const [forceUpdate, setForceUpdate] = useState(false);
+
+  // Initialize analytics system
+  useAnalyticsInitialization();
+  
+  // Track app lifecycle events
+  useAppLifecycleAnalytics();
+  
+  // Initialize performance monitoring
+  const { trackMemoryUsage, trackNetworkPerformance } = usePerformanceAnalytics();
+  const { logCriticalError } = useErrorBoundary();
+  
+  // Track periodic performance metrics
+  useEffect(() => {
+    const performanceInterval = setInterval(() => {
+      trackMemoryUsage();
+      trackNetworkPerformance();
+    }, 30000); // Every 30 seconds
+    
+    return () => clearInterval(performanceInterval);
+  }, [trackMemoryUsage, trackNetworkPerformance]);
 
   // Sentry configuration - only in production builds
   const appVersion = Constants.expoConfig?.version;
@@ -448,6 +472,9 @@ export default function App() {
             </NavigationContainer>
           </SafeAreaFullscreen>
         )}
+        
+        {/* Analytics Debug Menu - Development Only */}
+        <AnalyticsDebugMenu />
       </AuthContext.Provider>
     </SafeAreaProvider>
   );

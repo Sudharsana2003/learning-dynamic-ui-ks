@@ -76,43 +76,6 @@ export const safePurchases = {
       console.log('RevenueCat not available:', error);
       throw error;
     }
-  },
-  // New method for purchase recovery
-  restorePurchases: async () => {
-    if (__DEV__) {
-      throw new Error('Purchases are not available in development mode');
-    }
-    try {
-      const Purchases = require('react-native-purchases').default;
-      return await Purchases.restorePurchases();
-    } catch (error) {
-      console.log('RevenueCat restore not available:', error);
-      throw error;
-    }
-  },
-  // Retrieve customer purchase info and transaction history
-  getCustomerInfo: async () => {
-    if (__DEV__) {
-      throw new Error('Purchases are not available in development mode');
-    }
-    try {
-      const Purchases = require('react-native-purchases').default;
-      return await Purchases.getCustomerInfo();
-    } catch (error) {
-      console.log('RevenueCat customer info not available:', error);
-      throw error;
-    }
-  },
-  // Set up listener for real-time purchase updates
-  addCustomerInfoUpdateListener: (listener: (customerInfo: any) => void) => {
-    if (__DEV__) return () => {};
-    try {
-      const Purchases = require('react-native-purchases').default;
-      return Purchases.addCustomerInfoUpdateListener(listener);
-    } catch (error) {
-      console.log('RevenueCat listener not available:', error);
-      return () => {};
-    }
   }
 };
 

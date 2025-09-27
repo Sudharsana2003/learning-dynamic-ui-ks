@@ -15,6 +15,8 @@ import { useNavigation } from "@react-navigation/native";
 import { typography } from "theme/typography";
 import { searchUserProgress, SearchPaginationInfo } from "api/search";
 import { useTranslation } from "react-i18next";
+import { useScreenAnalytics, useContentAnalytics } from "../hooks/useAnalytics";
+import AnalyticsService from "../services/AnalyticsService";
 
 export type Show = {
   genre: any;
@@ -40,6 +42,10 @@ const SearchScreen = () => {
 
   const navigation = useNavigation<any>();
   const { t } = useTranslation();
+  
+  // Initialize analytics
+  useScreenAnalytics('SearchScreen');
+  const { logSearch, logContentInteraction } = useContentAnalytics();
 
   // Cleanup timeout on component unmount
   useEffect(() => {
@@ -64,13 +70,41 @@ const SearchScreen = () => {
 
       const response = await searchUserProgress(searchQuery, page, 20);
       const searchData = response?.data;
-      
+
       if (searchData) {
+      
+        const resultsCount = searchData.results?.length || 0;
+
+        // Track search analytics for new searches (not pagination)
+        if (!append && page === 1) {
+          logSearch(searchQuery, resultsCount);
+
+          // Track additional search metadata
+          AnalyticsService.logEvent('search_performed', {
+            query: searchQuery,
+            results_count: resultsCount,
+            total_count: searchData.pagination?.total_count || 0,
+            search_timestamp: new Date().toISOString(),
+            has_results: resultsCount > 0
+
+          }); 
+
+        } 
+
         if (append) {
-          // Append new results for pagination
+        
+        // Append new results for pagination
           setResults(prev => [...prev, ...searchData.results]);
+        // Track pagination usage
+          AnalyticsService.logEvent('search_pagination', {
+            query: searchQuery,
+            page: page,
+            results_loaded: resultsCount
+          }); 
+
         } else {
-          // Replace results for new search
+        
+        // Replace results for new search
           setResults(searchData.results);
         }
         setPagination(searchData.pagination);
@@ -113,6 +147,19 @@ const SearchScreen = () => {
   }, [handleLoadMore]);
 
   const handleShowPress = (show: Show) => {
+    // Track search result interaction
+    logContentInteraction('show_click_from_search', show.id.toString(), 'show');
+    
+    // Track additional search result click analytics
+    AnalyticsService.logEvent('search_result_clicked', {
+      query: query,
+      show_id: show.id,
+      show_title: show.title,
+      result_position: results.findIndex(r => r.id === show.id) + 1,
+      total_results: results.length,
+      click_timestamp: new Date().toISOString()
+    });
+    
     navigation.navigate("VideoFeedScreen", { showId: show.id });
   };
 

@@ -9,6 +9,7 @@ import {
 import PlayIcon from "@assets/videoPlayer/Play.svg";
 import { VideoView } from "expo-video";
 import { typography } from "theme/typography";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 const { width, height } = Dimensions.get("window");
 
@@ -31,11 +32,20 @@ const VideoPlayerWrapper: React.FC<VideoPlayerWrapperProps> = ({
   thumbnailUrl,
   showThumbnailOverlay = false,
 }) => {
+  const insets = useSafeAreaInsets();
+
+  const safeHeight = height - insets.top - insets.bottom;
+
   return (
     <>
       {player && (
         <VideoView
-          style={{ width, height, backgroundColor: "black" }}
+          style={{
+            width: width,
+            height: safeHeight,
+            backgroundColor: "black",
+            alignSelf: "center",
+          }}
           player={player}
           nativeControls={false}
         />
@@ -50,8 +60,8 @@ const VideoPlayerWrapper: React.FC<VideoPlayerWrapperProps> = ({
               position: "absolute",
               top: 0,
               left: 0,
-              width,
-              height,
+              width: width,
+              height: safeHeight,
               zIndex: 5, // Lower than touch overlay but above video
             }}
             resizeMode="cover"
@@ -62,8 +72,8 @@ const VideoPlayerWrapper: React.FC<VideoPlayerWrapperProps> = ({
               position: "absolute",
               top: 0,
               left: 0,
-              width,
-              height,
+              width: width,
+              height: safeHeight,
               zIndex: 6, // Above thumbnail but below touch overlay
             }}
           />
@@ -76,8 +86,8 @@ const VideoPlayerWrapper: React.FC<VideoPlayerWrapperProps> = ({
             position: "absolute",
             top: 0,
             left: 0,
-            width,
-            height,
+            width: width,
+            height: safeHeight,
             zIndex: 15,
           }}
         >
@@ -85,7 +95,7 @@ const VideoPlayerWrapper: React.FC<VideoPlayerWrapperProps> = ({
             <View
               style={{
                 position: "absolute",
-                top: height / 2 - 32,
+                top: safeHeight / 2 - 32,
                 left: width / 2 - 32,
               }}
             >

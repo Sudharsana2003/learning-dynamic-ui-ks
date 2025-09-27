@@ -5,13 +5,12 @@ export const getMyListEpisodes = () =>
   apiClient.get("/user_progress/mylist/episodes/");
 
 // Get user's reserved shows
-export const getReservedShows = () =>
-  apiClient.get("/user_progress/reserve/");
+export const getReservedShows = () => apiClient.get("/user_progress/reserve/");
 
 // Remove episode(s) from my list - handles both single episode and arrays
 export const removeEpisodesFromMyList = (episodeIds: number[]) =>
   apiClient.delete("/user_progress/mylist/episodes/", {
-    data: [episodeIds],
+    data: { episode_ids: episodeIds },
   });
 
 // Delete reserved shows

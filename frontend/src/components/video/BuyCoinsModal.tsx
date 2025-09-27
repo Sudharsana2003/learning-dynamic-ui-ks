@@ -8,11 +8,8 @@ import {
 } from "react-native";
 import Modal from "react-native-modal";
 import CoinIcon from "@assets/videoPlayer/episodeDrawerIcons/CoinIcon.svg";
-import {
-  getCoinPackages,
-  createPurchaseOrder,
-  verifyPurchaseOrder,
-} from "../../api/payment";
+import { getCoinPackages } from "../../api/payment";
+import { PurchaseService, CoinPackage } from "../../services/PurchaseService";
 import { LinearGradient } from "expo-linear-gradient";
 import { typography } from "theme/typography";
 import { useTranslation } from "react-i18next";
@@ -33,47 +30,40 @@ const BuyCoinsModal: React.FC<BuyCoinsModalProps> = ({
   onPurchaseSuccess,
 }) => {
   const { t } = useTranslation();
-  const [packages, setPackages] = useState<any[]>([]);
+  const [packages, setPackages] = useState<CoinPackage[]>([]);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (visible) {
-      setLoading(true);
-      getCoinPackages()
-        .then((res) => setPackages(res.data))
-        .catch(() => setError(t("buy_coins_modal.failed_to_load_packages")))
-        .finally(() => setLoading(false));
-    }
-  }, [visible, t]);
-
-  const handleBuy = async (pkg: any) => {
-    setLoading(true);
-    setError("");
+  const fetchCoinPackages = async () => {
     try {
-      const orderRes = await createPurchaseOrder(pkg.id, "android");
-      const orderId = orderRes.data.order_id;
-
-      // TODO: Replace with real IAP SDK
-      const receiptData = "test_receipt_data";
-
-      const verifyRes = await verifyPurchaseOrder(orderId, receiptData);
-
-      if (verifyRes.data.success) {
-        onPurchaseSuccess();
-        onClose();
-      } else {
-        setError(
-          t("buy_coins_modal.verification_failed", {
-            error: verifyRes.data.error || "",
-          })
-        );
-      }
-    } catch (e) {
-      setError(t("buy_coins_modal.purchase_failed"));
+      setLoading(true);
+      setError(null);
+      const response = await getCoinPackages();
+      setPackages(response.data);
+    } catch (error) {
+      console.error("Failed to fetch coin packages:", error);
+      setError(t("buy_coins_modal.failed_to_load_packages"));
     } finally {
       setLoading(false);
     }
+  };
+
+  useEffect(() => {
+    if (visible) {
+      fetchCoinPackages();
+    }
+  }, [visible]);
+
+  const handleBuy = async (pkg: CoinPackage) => {
+    await PurchaseService.purchaseCoinPackage(pkg, {
+      onLoading: setLoading,
+      onError: (error) => setError(error),
+      onSuccess: (totalCoins, price, currency) => {
+        // Trigger success callback and close modal
+        onPurchaseSuccess();
+        onClose();
+      }
+    });
   };
 
   return (
@@ -83,7 +73,7 @@ const BuyCoinsModal: React.FC<BuyCoinsModalProps> = ({
       onBackButtonPress={onClose}
       onSwipeComplete={() => {
         onClose();
-        setError("");
+        setError(null);
       }}
       swipeDirection={["down"]}
       backdropOpacity={0.5}
@@ -164,6 +154,7 @@ const BuyCoinsModal: React.FC<BuyCoinsModalProps> = ({
             <TouchableOpacity
               style={styles.packageWrapper} // wrapper controls spacing & width
               onPress={() => handleBuy(item)}
+              disabled={loading}
             >
               <LinearGradient
                 colors={["#484445", "#8F8D83"]}

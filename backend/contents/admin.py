@@ -14,7 +14,7 @@ class EpisodeAudioTrackInline(admin.TabularInline):
     """Inline admin for managing audio tracks directly from Episode admin"""
     model = EpisodeAudioTrack
     extra = 1
-    fields = ('language', 'track_label', 'audio_file', 'file_info_display', 'is_default',
+    fields = ('language', 'display_label', 'audio_file', 'file_info_display', 'is_default',
               'processing_status_display', 'cloudflare_track_id', 'is_active')
     readonly_fields = ('processing_status_display',
                        'cloudflare_track_id', 'file_info_display')
@@ -612,11 +612,11 @@ class EpisodeAdmin(admin.ModelAdmin):
 
 
 class EpisodeAudioTrackAdmin(admin.ModelAdmin):
-    list_display = ("episode_link", "language_flag", "track_label",
+    list_display = ("episode_link", "language_flag", "display_label",
                     "default_badge", "status_display", "cloudflare_actions", "is_active")
     list_filter = ("language", "is_default", "processing_status",
                    "is_active", "episode__show")
-    search_fields = ("episode__title", "track_label", "episode__show__title")
+    search_fields = ("episode__title", "cloudflare_label", "episode__show__title")
     readonly_fields = ("cloudflare_track_id", "processing_status",
                        "created_at", "updated_at", "status_display")
     actions = ['upload_to_cloudflare_action', 'delete_from_cloudflare_action',
@@ -624,7 +624,7 @@ class EpisodeAudioTrackAdmin(admin.ModelAdmin):
 
     fieldsets = (
         ("Episode & Language", {
-            "fields": ("episode", "language", "track_label", "is_default", "is_active")
+            "fields": ("episode", "language", "display_label", "is_default", "is_active")
         }),
         ("Audio File", {
             "fields": ("audio_file",),

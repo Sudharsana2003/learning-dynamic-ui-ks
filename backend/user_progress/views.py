@@ -772,30 +772,6 @@ class VideoQualitiesView(APIView):
             )
 
 
-class VideoQualitiesView(APIView):
-    """Get available video quality options"""
-    
-    permission_classes = [IsAuthenticated]
-    
-    def get(self, request):
-        """Get list of available video quality levels"""
-        try:
-            from contents.quality_utils import VideoQualityManager
-            qualities = VideoQualityManager.get_available_qualities()
-            
-            return Response({
-                "qualities": qualities,
-                "default": "auto"
-            })
-            
-        except Exception as e:
-            logger.error(f"Failed to get video qualities: {str(e)}")
-            return Response(
-                {"error": "Failed to get video qualities"},
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR
-            )
-
-
 class EpisodeMetadataView(APIView):
     """
     Get comprehensive episode metadata including multi-language support

@@ -19,6 +19,8 @@ import { getErrorMessage } from "utils/error.";
 import DownArrowIcon from "@assets/loginVerification/downArrow.svg";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useTranslation } from "react-i18next";
+import { useAuthAnalytics } from "../hooks/useAnalytics";
+import AnalyticsService from "../services/AnalyticsService";
 
 const COUNTRY_CODES = [
   { code: "IN", name: "India", dial_code: "+91" },
@@ -36,6 +38,9 @@ const PhoneNumberVerifyScreen: React.FC = () => {
   const [modalVisible, setModalVisible] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState<{ phone?: string }>({});
+  
+  // Initialize analytics
+  const { logLoginAttempt } = useAuthAnalytics();
 
   const handleContinue = async () => {
     Keyboard.dismiss();
@@ -65,7 +70,11 @@ const PhoneNumberVerifyScreen: React.FC = () => {
     try {
       const fullPhoneNumber = `${callingCode.replace("+", "")}${phone}`;
       const res = await checkUserExists(fullPhoneNumber);
+      
       if (res.data.exists) {
+        // Track existing user login attempt
+        logLoginAttempt('phone', true);
+        
         const SendOTPRes = await sendOtp(callingCode.replace("+", ""), phone);
         navigation.navigate("OtpVerificationScreen", {
           verificationId: String(SendOTPRes?.data?.data?.verificationId),
@@ -73,6 +82,13 @@ const PhoneNumberVerifyScreen: React.FC = () => {
           countryCode: callingCode,
         });
       } else {
+        // Track new user registration flow start
+        AnalyticsService.logEvent('registration_flow_start', {
+          registration_method: 'phone',
+          phone_country_code: callingCode,
+          flow_step: 'phone_verification'
+        });
+        
         await AsyncStorage.setItem("isNewUser", "true");
         navigation.navigate("AddUserInfoScreen", {
           phoneNumber: phone,

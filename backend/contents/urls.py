@@ -4,7 +4,24 @@
 from django.urls import path
 
 from .views import GenreListAPIView
+from .api_views import (
+    EpisodeMetadataAPIView,
+    EpisodeStreamAPIView,
+    AudioTrackSelectionAPIView,
+    AudioTrackListAPIView
+)
 
 urlpatterns = [
+    # Basic content APIs
     path('genres/', GenreListAPIView.as_view(), name='genre-list'),
+
+    # Frontend-optimized episode APIs
+    path('api/episodes/<int:episode_id>/metadata/',
+         EpisodeMetadataAPIView.as_view(), name='episode-metadata'),
+    path('api/episodes/<int:episode_id>/stream/',
+         EpisodeStreamAPIView.as_view(), name='episode-stream'),
+    path('api/episodes/<int:episode_id>/audio-track/',
+         AudioTrackSelectionAPIView.as_view(), name='episode-audio-track'),
+    path('api/episodes/<int:episode_id>/audio-tracks/',
+         AudioTrackListAPIView.as_view(), name='episode-audio-tracks'),
 ]
