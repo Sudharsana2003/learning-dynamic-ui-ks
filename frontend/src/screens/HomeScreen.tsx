@@ -6,7 +6,12 @@ import {
   ListRenderItemInfo,
   Alert,
 } from "react-native";
-import { getGenres, getPaginatedHomeData, loadMoreSectionData, reserveShowApi } from "../api/home";
+import {
+  getGenres,
+  getPaginatedHomeData,
+  loadMoreSectionData,
+  reserveShowApi,
+} from "../api/home";
 import { Show, PaginationInfo, PaginatedHomeData } from "../types/types";
 import Topbar from "../components/home/Topbar";
 import GenreTabs from "../components/home/GenreTabs";
@@ -40,10 +45,42 @@ const HomeScreen = () => {
     usePurchaseToast();
 
   const [home, setHome] = useState<PaginatedHomeData>({
-    continue_watching: { items: [], pagination: { has_next_page: false, total_count: 0, current_page: 1, items_per_page: 10 } },
-    latest_releases: { items: [], pagination: { has_next_page: false, total_count: 0, current_page: 1, items_per_page: 10 } },
-    coming_soon: { items: [], pagination: { has_next_page: false, total_count: 0, current_page: 1, items_per_page: 10 } },
-    you_might_like: { items: [], pagination: { has_next_page: false, total_count: 0, current_page: 1, items_per_page: 10 } },
+    continue_watching: {
+      items: [],
+      pagination: {
+        has_next_page: false,
+        total_count: 0,
+        current_page: 1,
+        items_per_page: 10,
+      },
+    },
+    latest_releases: {
+      items: [],
+      pagination: {
+        has_next_page: false,
+        total_count: 0,
+        current_page: 1,
+        items_per_page: 10,
+      },
+    },
+    coming_soon: {
+      items: [],
+      pagination: {
+        has_next_page: false,
+        total_count: 0,
+        current_page: 1,
+        items_per_page: 10,
+      },
+    },
+    you_might_like: {
+      items: [],
+      pagination: {
+        has_next_page: false,
+        total_count: 0,
+        current_page: 1,
+        items_per_page: 10,
+      },
+    },
   });
   const [genres, setGenres] = useState<string[]>([]);
   const [activeGenre, setActiveGenre] = useState<string>("New");
@@ -57,10 +94,7 @@ const HomeScreen = () => {
       try {
         const genreRes = await getGenres();
         if (mounted && Array.isArray(genreRes.data)) {
-          setGenres([
-            t("home_screen.new_genre"),
-            ...genreRes.data.map((g: any) => g.name),
-          ]);
+          setGenres(["New", ...genreRes.data.map((g: any) => g.name)]);
         }
       } catch (e) {
         console.error("Failed to load genres:", e);
@@ -89,49 +123,58 @@ const HomeScreen = () => {
   }, [activeGenre]);
 
   // Load more items for a specific section
-  const loadMoreForSection = useCallback(async (sectionKey: string) => {
-    const sectionMap: { [key: string]: keyof PaginatedHomeData } = {
-      continue: 'continue_watching',
-      latest: 'latest_releases', 
-      soon: 'coming_soon',
-      like: 'you_might_like',
-    };
+  const loadMoreForSection = useCallback(
+    async (sectionKey: string) => {
+      const sectionMap: { [key: string]: keyof PaginatedHomeData } = {
+        continue: "continue_watching",
+        latest: "latest_releases",
+        soon: "coming_soon",
+        like: "you_might_like",
+      };
 
-    const sectionName = sectionMap[sectionKey];
-    if (!sectionName || !home[sectionName].pagination.has_next_page) return;
+      const sectionName = sectionMap[sectionKey];
+      if (!sectionName || !home[sectionName].pagination.has_next_page) return;
 
-    setSectionLoading(prev => ({ ...prev, [sectionKey]: true }));
+      setSectionLoading((prev) => ({ ...prev, [sectionKey]: true }));
 
-    try {
-      const nextPage = home[sectionName].pagination.current_page + 1;
-      const genreParam = activeGenre !== "New" ? activeGenre : undefined;
-      
-      const res = await loadMoreSectionData(sectionName, nextPage, 10, genreParam);
-      
-      setHome(prev => ({
-        ...prev,
-        [sectionName]: {
-          items: [...prev[sectionName].items, ...res.data.items],
-          pagination: res.data.pagination,
-        }
-      }));
-    } catch (e) {
-      console.error(`Failed to load more for ${sectionKey}:`, e);
-    } finally {
-      setSectionLoading(prev => ({ ...prev, [sectionKey]: false }));
-    }
-  }, [activeGenre, home]);
+      try {
+        const nextPage = home[sectionName].pagination.current_page + 1;
+        const genreParam = activeGenre !== "New" ? activeGenre : undefined;
+
+        const res = await loadMoreSectionData(
+          sectionName,
+          nextPage,
+          10,
+          genreParam
+        );
+
+        setHome((prev) => ({
+          ...prev,
+          [sectionName]: {
+            items: [...prev[sectionName].items, ...res.data.items],
+            pagination: res.data.pagination,
+          },
+        }));
+      } catch (e) {
+        console.error(`Failed to load more for ${sectionKey}:`, e);
+      } finally {
+        setSectionLoading((prev) => ({ ...prev, [sectionKey]: false }));
+      }
+    },
+    [activeGenre, home]
+  );
 
   // Filter coming soon data for the active genre
   const genreBasedData = useMemo(() => {
     try {
       if (activeGenre === "New") return []; // Don't show carousel for "New" tab
 
-      if (!home?.coming_soon || !Array.isArray(home.coming_soon)) return [];
+      if (!home?.coming_soon) return [];
       if (!activeGenre) return [];
 
       return home.coming_soon.items.filter(
-        (show: Show) => show?.genre?.name?.toLowerCase() === activeGenre.toLowerCase()
+        (show: Show) =>
+          show?.genre?.name?.toLowerCase() === activeGenre.toLowerCase()
       );
     } catch (error) {
       console.error("Error filtering genre-based data:", error);
@@ -270,6 +313,19 @@ const HomeScreen = () => {
     [navigation, handleReservePress, loadMoreForSection, sectionLoading]
   );
 
+  const renderListHeader = useCallback(() => {
+    // Coming Soon Carousel - only show for specific genres
+    if (comingSoonCarouselData.length > 0 && activeGenre !== "New") {
+      return (
+        <ComingSoonCarousel
+          data={comingSoonCarouselData}
+          onReservePress={handleReservePress}
+        />
+      );
+    }
+    return null;
+  }, [comingSoonCarouselData, activeGenre, handleReservePress]);
+
   return (
     <View style={styles.container}>
       <Topbar
@@ -281,20 +337,13 @@ const HomeScreen = () => {
         active={activeGenre}
         onChange={setActiveGenre}
       />
-      {/* Coming Soon Carousel - only show for specific genres with data */}
-      {comingSoonCarouselData.length > 0 &&
-        activeGenre !== t("home_screen.new_genre") && (
-          <ComingSoonCarousel
-            data={comingSoonCarouselData}
-            onReservePress={handleReservePress}
-          />
-        )}
       <FlatList
         data={sections}
         renderItem={renderRow}
         keyExtractor={(s) => s.key}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.content}
+        ListHeaderComponent={renderListHeader}
       />
       <ReserveDrawer
         visible={drawerVisible}
