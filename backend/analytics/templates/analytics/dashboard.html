@@ -1,0 +1,389 @@
+{% extends 'admin_dashboard/base.html' %}
+
+{% block title %}Analytics Dashboard - KathaiShorts Admin{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+    <h1 class="h2">Analytics Dashboard</h1>
+    <div class="btn-toolbar mb-2 mb-md-0">
+        <div class="btn-group me-2">
+            <select class="form-select form-select-sm" id="period-selector">
+                <option value="7" {% if selected_period == 7 %}selected{% endif %}>Last 7 Days</option>
+                <option value="30" {% if selected_period == 30 %}selected{% endif %}>Last 30 Days</option>
+                <option value="90" {% if selected_period == 90 %}selected{% endif %}>Last 90 Days</option>
+            </select>
+        </div>
+        <div class="btn-group">
+            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="refreshAnalytics()">
+                <i class="fas fa-sync-alt"></i> Refresh
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Key Performance Indicators -->
+<div class="row mb-4">
+    <div class="col-lg-3 col-md-6 mb-3">
+        <div class="card card-stats analytics-card">
+            <div class="card-body">
+                <div class="row align-items-center">
+                    <div class="col-8">
+                        <div class="numbers">
+                            <p class="card-category mb-0">Total Views</p>
+                            <h3 class="card-title mb-0">{{ metrics.content.total_views|default:0 }}</h3>
+                            <p class="card-text mb-0 text-muted">
+                                <small>{{ metrics.content.unique_views|default:0 }} unique</small>
+                            </p>
+                        </div>
+                    </div>
+                    <div class="col-4 text-end">
+                        <i class="fas fa-eye stats-icon text-primary"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-lg-3 col-md-6 mb-3">
+        <div class="card card-stats analytics-card">
+            <div class="card-body">
+                <div class="row align-items-center">
+                    <div class="col-8">
+                        <div class="numbers">
+                            <p class="card-category mb-0">Active Users</p>
+                            <h3 class="card-title mb-0">{{ metrics.users.active|default:0 }}</h3>
+                            <p class="card-text mb-0 text-muted">
+                                <small>{{ metrics.users.retention_rate|floatformat:1|default:0 }}% retention</small>
+                            </p>
+                        </div>
+                    </div>
+                    <div class="col-4 text-end">
+                        <i class="fas fa-users stats-icon text-success"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-lg-3 col-md-6 mb-3">
+        <div class="card card-stats analytics-card">
+            <div class="card-body">
+                <div class="row align-items-center">
+                    <div class="col-8">
+                        <div class="numbers">
+                            <p class="card-category mb-0">Completion Rate</p>
+                            <h3 class="card-title mb-0">{{ metrics.content.completion_rate|floatformat:1|default:0 }}%</h3>
+                            <p class="card-text mb-0 text-muted">
+                                <small>Episode completions</small>
+                            </p>
+                        </div>
+                    </div>
+                    <div class="col-4 text-end">
+                        <i class="fas fa-chart-line stats-icon text-info"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-lg-3 col-md-6 mb-3">
+        <div class="card card-stats analytics-card">
+            <div class="card-body">
+                <div class="row align-items-center">
+                    <div class="col-8">
+                        <div class="numbers">
+                            <p class="card-category mb-0">Online Users</p>
+                            <h3 class="card-title mb-0" id="live-online-count">{{ online_users|default:0 }}</h3>
+                            <p class="card-text mb-0 text-muted">
+                                <small>Last 30 minutes</small>
+                            </p>
+                        </div>
+                    </div>
+                    <div class="col-4 text-end">
+                        <i class="fas fa-circle stats-icon" style="color: #28a745;"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Charts Row -->
+<div class="row mb-4">
+    <!-- Views Trend Chart -->
+    <div class="col-lg-8 col-md-12 mb-3">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">Views Trend</h5>
+            </div>
+            <div class="card-body">
+                <canvas id="viewsTrendChart" width="400" height="200"></canvas>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Top Episodes -->
+    <div class="col-lg-4 col-md-12 mb-3">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">Top Episodes</h5>
+            </div>
+            <div class="card-body">
+                <div id="top-episodes-list">
+                    {% if metrics.top_episodes %}
+                        {% for episode in metrics.top_episodes %}
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <div>
+                                <h6 class="mb-0">{{ episode.episode__title|truncatechars:30 }}</h6>
+                                <small class="text-muted">{{ episode.view_count }} views</small>
+                            </div>
+                            <div class="progress" style="width: 60px; height: 4px;">
+                                <div class="progress-bar" style="width: {% widthratio episode.view_count metrics.top_episodes.0.view_count 100 %}%"></div>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    {% else %}
+                        <p class="text-muted">No data available</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Detailed Analytics Tables -->
+<div class="row mb-4">
+    <!-- User Engagement -->
+    <div class="col-lg-6 col-md-12 mb-3">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between">
+                <h5 class="card-title mb-0">User Engagement</h5>
+                <small class="text-muted">{{ metrics.period_days }} days</small>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-sm">
+                        <tr>
+                            <td>Total Users</td>
+                            <td class="text-end">{{ metrics.users.total|default:0 }}</td>
+                        </tr>
+                        <tr>
+                            <td>New Users</td>
+                            <td class="text-end">{{ metrics.users.new|default:0 }}</td>
+                        </tr>
+                        <tr>
+                            <td>Active Users</td>
+                            <td class="text-end">{{ metrics.users.active|default:0 }}</td>
+                        </tr>
+                        <tr>
+                            <td>Retention Rate</td>
+                            <td class="text-end">{{ metrics.users.retention_rate|floatformat:1|default:0 }}%</td>
+                        </tr>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Content Performance -->
+    <div class="col-lg-6 col-md-12 mb-3">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between">
+                <h5 class="card-title mb-0">Content Performance</h5>
+                <small class="text-muted">{{ metrics.period_days }} days</small>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-sm">
+                        <tr>
+                            <td>Total Episodes</td>
+                            <td class="text-end">{{ metrics.content.total_episodes|default:0 }}</td>
+                        </tr>
+                        <tr>
+                            <td>Total Views</td>
+                            <td class="text-end">{{ metrics.content.total_views|default:0 }}</td>
+                        </tr>
+                        <tr>
+                            <td>Unique Views</td>
+                            <td class="text-end">{{ metrics.content.unique_views|default:0 }}</td>
+                        </tr>
+                        <tr>
+                            <td>Completion Rate</td>
+                            <td class="text-end">{{ metrics.content.completion_rate|floatformat:1|default:0 }}%</td>
+                        </tr>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Events Today -->
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between">
+                <h5 class="card-title mb-0">Recent Events</h5>
+                <small class="text-muted">Live events: {{ total_events_today|default:0 }} today</small>
+            </div>
+            <div class="card-body">
+                <div id="recent-events" class="table-responsive">
+                    <p class="text-center text-muted">Loading recent events...</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    loadChartsData();
+    loadRecentEvents();
+    
+    // Auto-refresh every 30 seconds
+    setInterval(function() {
+        updateOnlineCount();
+        loadRecentEvents();
+    }, 30000);
+    
+    // Period selector handler
+    document.getElementById('period-selector').addEventListener('change', function() {
+        const period = this.value;
+        window.location.href = `?days=${period}`;
+    });
+});
+
+async function loadChartsData() {
+    try {
+        const response = await fetch('/dashboard/ajax/analytics-charts/');
+        const data = await response.json();
+        
+        if (data.success && data.data) {
+            createViewsTrendChart(data.data.daily_views);
+        }
+    } catch (error) {
+        console.error('Failed to load charts data:', error);
+    }
+}
+
+function createViewsTrendChart(dailyViews) {
+    const ctx = document.getElementById('viewsTrendChart').getContext('2d');
+    
+    new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: dailyViews.map(d => d.day),
+            datasets: [{
+                label: 'Views',
+                data: dailyViews.map(d => d.views),
+                borderColor: 'rgb(75, 192, 192)',
+                backgroundColor: 'rgba(75, 192, 192, 0.2)',
+                tension: 0.1,
+                fill: true
+            }]
+        },
+        options: {
+            responsive: true,
+            plugins: {
+                legend: {
+                    display: false
+                }
+            },
+            scales: {
+                y: {
+                    beginAtZero: true
+                }
+            }
+        }
+    });
+}
+
+async function updateOnlineCount() {
+    try {
+        const response = await fetch('/dashboard/ajax/realtime-analytics/');
+        const data = await response.json();
+        
+        if (data.success && data.data) {
+            document.getElementById('live-online-count').textContent = data.data.online_users || '0';
+        }
+    } catch (error) {
+        console.error('Failed to update online count:', error);
+    }
+}
+
+async function loadRecentEvents() {
+    try {
+        const response = await fetch('/analytics/ajax/realtime-stats/');
+        const data = await response.json();
+        
+        if (data.success && data.recent_events) {
+            const eventsHtml = data.recent_events.map(event => `
+                <tr>
+                    <td>${event.event_type}</td>
+                    <td>${event.user || 'Anonymous'}</td>
+                    <td>${event.content || '-'}</td>
+                    <td>${event.timestamp}</td>
+                </tr>
+            `).join('');
+            
+            document.getElementById('recent-events').innerHTML = `
+                <table class="table table-sm">
+                    <thead>
+                        <tr>
+                            <th>Event</th>
+                            <th>User</th>
+                            <th>Content</th>
+                            <th>Time</th>
+                        </tr>
+                    </thead>
+                    <tbody>${eventsHtml}</tbody>
+                </table>
+            `;
+        }
+    } catch (error) {
+        console.error('Failed to load recent events:', error);
+    }
+}
+
+function refreshAnalytics() {
+    location.reload();
+}
+
+// Add Chart.js if not already included
+if (typeof Chart === 'undefined') {
+    const script = document.createElement('script');
+    script.src = 'https://cdn.jsdelivr.net/npm/chart.js';
+    script.onload = loadChartsData;
+    document.head.appendChild(script);
+}
+</script>
+
+<style>
+.analytics-card {
+    transition: transform 0.2s ease-in-out;
+}
+
+.analytics-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+}
+
+.stats-icon {
+    font-size: 2rem;
+    opacity: 0.8;
+}
+
+.card-stats .numbers h3 {
+    margin-bottom: 0;
+}
+
+.progress {
+    border-radius: 2px;
+}
+
+#viewsTrendChart {
+    max-height: 200px;
+}
+</style>
+
+{% endblock %}

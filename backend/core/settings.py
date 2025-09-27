@@ -154,6 +154,8 @@ INSTALLED_APPS = [
     # Third-party Apps
     "rest_framework",
     # Local Apps
+    "admin_dashboard",  # Custom Admin Dashboard for Content Management
+    "analytics",  # Analytics and metrics tracking
     "contents",
     "language.apps.AppConfig",
     "user_management",

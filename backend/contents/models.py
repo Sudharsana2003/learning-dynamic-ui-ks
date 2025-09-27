@@ -220,8 +220,8 @@ class Episode(models.Model):
         if watermark_uid:
             upload_params["watermark_uid"] = watermark_uid
 
-        # Add expiry for upload URL (24 hours)
-        upload_params["expiry"] = kwargs.get("expiry", "24h")
+        # Upload URL expiry is managed by Cloudflare's default policy (30 days)
+        # This provides sufficient time for large file uploads while maintaining security
 
         response = client.create_direct_upload(**upload_params)
 
@@ -250,8 +250,7 @@ class Episode(models.Model):
             "success": True,
             "video_id": self.cloudflare_video_id,
             "upload_url": self.video_upload_url,
-            "message": f"Upload URL generated for episode: {self.title}",
-            "expires": upload_params.get("expiry", "24h")
+            "message": f"Upload URL generated for episode: {self.title}"
         }
 
     def refresh_cloudflare_status(self):
@@ -323,11 +322,14 @@ class EpisodeAudioTrack(models.Model):
         self.save(update_fields=["cloudflare_track_id", "processing_status"])
         return result
 
-    # Track metadata
-    track_label = models.CharField(
+    # Cloudflare-specific metadata (truth table for Cloudflare integration)
+    cloudflare_label = models.CharField(
         max_length=100,
-        help_text="Display label for the audio track (e.g., 'Hindi', 'English')",
+        blank=True,
+        help_text="Actual label used in Cloudflare Stream (auto-generated from language)",
     )
+
+    # Track metadata - language model is the source of truth
     is_default = models.BooleanField(
         default=False, help_text="Whether this is the default audio track"
     )
@@ -354,9 +356,26 @@ class EpisodeAudioTrack(models.Model):
         ordering = ["episode", "is_default", "language__name"]
 
     def __str__(self):
-        return f"{self.episode.title} - {self.language.name} Audio"
+        return f"{self.episode.title} - {self.language.name}"
+
+    @property
+    def display_label(self):
+        """Get display label from language model (source of truth)"""
+        return self.language.native_name if self.language.native_name else self.language.name
+
+    def generate_cloudflare_label(self):
+        """Generate Cloudflare-compatible label from language data"""
+        # Use language code + native name for Cloudflare
+        base_label = f"{self.language.code}_{self.language.name}"
+        # Sanitize for Cloudflare compatibility
+        # Cloudflare 64 char limit
+        return base_label.replace(" ", "_").replace("-", "_")[:64]
 
     def save(self, *args, **kwargs):
+        # Auto-generate Cloudflare label from language data
+        if not self.cloudflare_label:
+            self.cloudflare_label = self.generate_cloudflare_label()
+
         # If this track is being set as default, unset other defaults for this episode
         if self.is_default:
             EpisodeAudioTrack.objects.filter(
@@ -389,10 +408,9 @@ class EpisodeAudioTrack(models.Model):
             raise EnvironmentError(
                 "CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID must be set.")
 
-        # Create a unique label to avoid conflicts
-        import uuid
-        unique_suffix = str(uuid.uuid4())[:8]
-        unique_label = f"{self.track_label}_{unique_suffix}"
+        # Use the auto-generated Cloudflare label (consistent across uploads)
+        if not self.cloudflare_label:
+            self.cloudflare_label = self.generate_cloudflare_label()
 
         # Use direct HTTP request for file upload to Cloudflare Stream
         url = f"https://api.cloudflare.com/client/v4/accounts/{account_id}/stream/{self.episode.cloudflare_video_id}/audio"
@@ -409,7 +427,8 @@ class EpisodeAudioTrack(models.Model):
         }
 
         data = {
-            'label': unique_label
+            'label': self.cloudflare_label,
+            'default': self.is_default
         }
 
         try:
@@ -452,32 +471,98 @@ class EpisodeAudioTrack(models.Model):
         )
         return result
 
+    def upload_to_cloudflare_stream(self):
+        """Upload this audio track to Cloudflare Stream using the consolidated client"""
+        from .cloudflare_utils import CloudflareStreamClient
+        import logging
+
+        logger = logging.getLogger(__name__)
+
+        if not self.audio_file or not self.episode.cloudflare_video_id:
+            raise ValueError("audio_file and episode.cloudflare_video_id must be set.")
+
+        try:
+            # Get the audio file URL (should be Azure Storage URL with public access)
+            audio_file_url = self.audio_file.url
+
+            # Ensure absolute URL
+            if audio_file_url.startswith('/'):
+                from django.conf import settings
+                media_url_base = getattr(settings, 'MEDIA_URL', '')
+                if media_url_base.startswith('http'):
+                    audio_file_url = audio_file_url.lstrip('/')
+                    if not media_url_base.endswith('/'):
+                        media_url_base += '/'
+                    audio_file_url = media_url_base + audio_file_url
+                else:
+                    raise ValueError("MEDIA_URL must be configured for external access")
+
+            # Use the consolidated CloudflareStreamClient
+            client = CloudflareStreamClient()
+
+            self.processing_status = "uploading"
+            self.save(update_fields=["processing_status"])
+
+            response = client.upload_audio_track_from_url(
+                video_id=self.episode.cloudflare_video_id,
+                audio_url=audio_file_url,
+                label=self.track_label,
+                default=self.is_default
+            )
+
+            if response.success:
+                track_data = response.data
+                self.cloudflare_track_id = track_data.get("uid")
+                self.processing_status = "ready"
+                self.save(update_fields=["cloudflare_track_id", "processing_status"])
+
+                logger.info(
+                    f"Successfully uploaded audio track {self.id} to Cloudflare: {self.cloudflare_track_id}")
+                return response
+            else:
+                self.processing_status = "failed"
+                self.save(update_fields=["processing_status"])
+                raise Exception(f"Cloudflare upload failed: {response.error}")
+
+        except Exception as e:
+            self.processing_status = "failed"
+            self.save(update_fields=["processing_status"])
+            logger.error(f"Failed to upload audio track {self.id} to Cloudflare: {e}")
+            raise
+
     def delete_from_cloudflare(self):
-        """Delete audio track from Cloudflare Stream"""
-        import os
-        from cloudflare import Cloudflare
+        """Delete audio track from Cloudflare Stream using consolidated client"""
+        from .cloudflare_utils import CloudflareStreamClient
+        import logging
+
+        logger = logging.getLogger(__name__)
+
         if not self.cloudflare_track_id or not self.episode.cloudflare_video_id:
             raise ValueError(
                 "cloudflare_track_id and episode.cloudflare_video_id must be set.")
 
-        api_token = os.environ.get("CLOUDFLARE_API_TOKEN")
-        account_id = os.environ.get("CLOUDFLARE_ACCOUNT_ID")
-        if not api_token or not account_id:
-            raise EnvironmentError(
-                "CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID must be set.")
+        try:
+            client = CloudflareStreamClient()
+            response = client.delete_audio_track(
+                video_id=self.episode.cloudflare_video_id,
+                audio_track_id=self.cloudflare_track_id
+            )
 
-        client = Cloudflare(api_token=api_token)
-        result = client.stream.audio_tracks.delete(
-            audio_identifier=self.cloudflare_track_id,
-            account_id=account_id,
-            identifier=self.episode.cloudflare_video_id,
-        )
+            if response.success:
+                # Update local model
+                self.cloudflare_track_id = None
+                self.processing_status = "deleted"
+                self.save(update_fields=['cloudflare_track_id', 'processing_status'])
+                logger.info(
+                    f"Successfully deleted audio track {self.id} from Cloudflare")
+            else:
+                logger.error(
+                    f"Failed to delete audio track {self.id} from Cloudflare: {response.error}")
+                raise Exception(f"Cloudflare deletion failed: {response.error}")
 
-        # Update local model
-        self.cloudflare_track_id = None
-        self.processing_status = "deleted"
-        self.save(update_fields=['cloudflare_track_id', 'processing_status'])
-        return result
+        except Exception as e:
+            logger.error(f"Error deleting audio track {self.id} from Cloudflare: {e}")
+            raise
 
 
 class EpisodeMetadata(models.Model):

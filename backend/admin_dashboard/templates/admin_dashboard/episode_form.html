@@ -1,0 +1,178 @@
+{% extends 'admin_dashboard/base.html' %}
+
+{% block title %}Add Episode - {{ show.title }} - KathaiShorts Admin{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+    <h1 class="h2">Add Episode to {{ show.title }}</h1>
+    <div class="btn-toolbar mb-2 mb-md-0">
+        <div class="btn-group me-2">
+            <a href="{% url 'admin_dashboard:show_detail' show.id %}" class="btn btn-sm btn-outline-secondary">
+                <i class="fas fa-arrow-left"></i> Back to Show
+            </a>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-lg-8">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">Episode Information</h5>
+            </div>
+            <div class="card-body">
+                <form method="post" novalidate>
+                    {% csrf_token %}
+                    
+                    <div class="row">
+                        <div class="col-md-8 mb-3">
+                            <label for="title" class="form-label">Episode Title *</label>
+                            <input type="text" class="form-control" id="title" name="title" required
+                                   placeholder="Enter episode title...">
+                            <div class="form-text">The title of this specific episode</div>
+                        </div>
+                        
+                        <div class="col-md-4 mb-3">
+                            <label for="episode_number" class="form-label">Episode Number *</label>
+                            <input type="number" class="form-control" id="episode_number" name="episode_number" 
+                                   value="{{ next_episode_number }}" min="1" required>
+                            <div class="form-text">Sequential episode number</div>
+                        </div>
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label for="coin_cost" class="form-label">Coin Cost</label>
+                            <input type="number" class="form-control" id="coin_cost" name="coin_cost" 
+                                   value="0" min="0" max="1000">
+                            <div class="form-text">Set to 0 for free episodes</div>
+                        </div>
+                        
+                        <div class="col-md-6 mb-3">
+                            <label for="unlock_time" class="form-label">Unlock Time (Optional)</label>
+                            <input type="datetime-local" class="form-control" id="unlock_time" name="unlock_time">
+                            <div class="form-text">Leave empty to make immediately available</div>
+                        </div>
+                    </div>
+                    
+                    <div class="mb-4">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="is_active" name="is_active" checked>
+                            <label class="form-check-label" for="is_active">
+                                <strong>Active Episode</strong>
+                            </label>
+                            <div class="form-text">Inactive episodes are hidden from users</div>
+                        </div>
+                    </div>
+                    
+                    <div class="d-flex justify-content-between">
+                        <a href="{% url 'admin_dashboard:show_detail' show.id %}" class="btn btn-outline-secondary">
+                            <i class="fas fa-times"></i> Cancel
+                        </a>
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fas fa-save"></i> Create Episode
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-lg-4">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">
+                    <i class="fas fa-tv"></i> Show: {{ show.title }}
+                </h5>
+            </div>
+            <div class="card-body">
+                {% if show.thumbnail %}
+                    <img src="{{ show.thumbnail }}" class="img-fluid rounded mb-3" alt="{{ show.title }}">
+                {% endif %}
+                
+                {% if show.description %}
+                    <p class="text-muted">{{ show.description|truncatechars:150 }}</p>
+                {% endif %}
+                
+                {% if show.genre %}
+                    <p><strong>Genre:</strong> 
+                        <span class="badge bg-info">{{ show.genre.name }}</span>
+                    </p>
+                {% endif %}
+                
+                <p><strong>Current Episodes:</strong> {{ show.episodes.count }}</p>
+                <p><strong>Next Episode Number:</strong> {{ next_episode_number }}</p>
+            </div>
+        </div>
+        
+        <div class="card mt-3">
+            <div class="card-header">
+                <h5 class="card-title mb-0">
+                    <i class="fas fa-lightbulb"></i> Tips
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="list-group list-group-flush">
+                    <div class="list-group-item px-0">
+                        <strong>Title:</strong> Make it descriptive and engaging
+                    </div>
+                    <div class="list-group-item px-0">
+                        <strong>Episode Number:</strong> Keep sequential order for better navigation
+                    </div>
+                    <div class="list-group-item px-0">
+                        <strong>Coin Cost:</strong> Balance accessibility with monetization
+                    </div>
+                    <div class="list-group-item px-0">
+                        <strong>Unlock Time:</strong> Use for scheduled releases
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="card mt-3">
+            <div class="card-header">
+                <h5 class="card-title mb-0">
+                    <i class="fas fa-list-ol"></i> After Creating Episode
+                </h5>
+            </div>
+            <div class="card-body">
+                <ol class="mb-0">
+                    <li>Upload video content</li>
+                    <li>Add multi-language audio tracks</li>
+                    <li>Test playback quality</li>
+                    <li>Activate when ready</li>
+                </ol>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Auto-generate title suggestions based on episode number
+    const episodeNumberInput = document.getElementById('episode_number');
+    const titleInput = document.getElementById('title');
+    
+    episodeNumberInput.addEventListener('input', function() {
+        if (!titleInput.value) {
+            const episodeNum = this.value;
+            if (episodeNum) {
+                titleInput.placeholder = `Episode ${episodeNum} - Enter title...`;
+            }
+        }
+    });
+    
+    // Set unlock time to current time + 1 hour as example
+    const unlockTimeInput = document.getElementById('unlock_time');
+    unlockTimeInput.addEventListener('focus', function() {
+        if (!this.value) {
+            const now = new Date();
+            now.setHours(now.getHours() + 1);
+            this.value = now.toISOString().slice(0, 16);
+        }
+    });
+});
+</script>
+{% endblock %}

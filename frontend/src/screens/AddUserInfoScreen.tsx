@@ -18,6 +18,8 @@ import InfoIcon from "@assets/videoPlayer/episodeDrawerIcons/InfoIcon";
 import CalendarIcon from "@assets/loginVerification/calendarMonth.svg";
 import StyledCalendar from "../components/StyledCalendar";
 import { useTranslation } from "react-i18next";
+import { useScreenAnalytics, useAuthAnalytics } from "../hooks/useAnalytics";
+import AnalyticsService from "../services/AnalyticsService";
 
 const AddUserInfoScreen: React.FC = () => {
   const navigation = useNavigation<any>();
@@ -27,6 +29,10 @@ const AddUserInfoScreen: React.FC = () => {
 
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState<{ fullName?: string; dob?: string }>({});
+  
+  // Initialize analytics
+  useScreenAnalytics('AddUserInfoScreen', { from_phone_verification: true });
+  const { logRegistration } = useAuthAnalytics();
 
   const [fullName, setFullName] = useState("");
   const [dob, setDob] = useState("");
@@ -53,6 +59,14 @@ const AddUserInfoScreen: React.FC = () => {
 
     setLoading(true);
     try {
+      // Track registration info completion
+      AnalyticsService.logEvent('registration_info_completed', {
+        registration_method: 'phone',
+        has_name: !!fullName,
+        has_dob: !!dob,
+        flow_step: 'user_info_collection'
+      });
+      
       // Backend request
       const SendOTPRes = await sendOtp(
         countryCode.replace("+", ""),

@@ -23,6 +23,7 @@ import { useNavigation } from "@react-navigation/native";
 import { usePurchaseToast } from "../hooks/usePurchaseToast";
 import StyledPurchaseSuccessfulToast from "../components/common/StyledPurchaseSuccessfulToast";
 import { useTranslation } from "react-i18next";
+import { useScreenAnalytics, useEngagementAnalytics, useContentAnalytics } from "../hooks/useAnalytics";
 
 type Section = {
   key: string;
@@ -43,6 +44,11 @@ const HomeScreen = () => {
   // Toast hook for purchase success
   const { toastOpacity, toastMessage, toastSubMessage, showToast } =
     usePurchaseToast();
+
+  // Initialize analytics
+  useScreenAnalytics('HomeScreen');
+  const { logUserInteraction, logEngagementMetric } = useEngagementAnalytics();
+  const { logContentInteraction } = useContentAnalytics();
 
   const [home, setHome] = useState<PaginatedHomeData>({
     continue_watching: {
@@ -241,7 +247,10 @@ const HomeScreen = () => {
   );
 
   const goToSearch = useCallback(
-    () => navigation.navigate("Search"),
+    () => {
+      logUserInteraction('tap', 'search_button', 'button');
+      navigation.navigate("Search");
+    },
     [navigation]
   );
 
@@ -304,9 +313,22 @@ const HomeScreen = () => {
         pagination={item.pagination}
         onLoadMore={() => loadMoreForSection(item.key)}
         isLoading={sectionLoading[item.key] || false}
-        onPressCard={(show) =>
-          navigation.navigate("VideoFeedScreen", { showId: show.id })
-        }
+        onPressCard={(show) => {
+          // Track engagement analytics for show card interaction
+          logUserInteraction('tap', `show_card_${show.id}`, 'card', {
+            show_id: show.id,
+            show_title: show.title,
+            section: item.key,
+            section_title: item.title
+          });
+          
+          logContentInteraction('show_click_from_home', show.id.toString(), 'show', {
+            section: item.key,
+            section_title: item.title
+          });
+          
+          navigation.navigate("VideoFeedScreen", { showId: show.id });
+        }}
         onReservePress={handleReservePress}
       />
     ),

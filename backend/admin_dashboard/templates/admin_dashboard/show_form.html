@@ -1,0 +1,165 @@
+{% extends 'admin_dashboard/base.html' %}
+
+{% block title %}Create Show - KathaiShorts Admin{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+    <h1 class="h2">Create New Show</h1>
+    <div class="btn-toolbar mb-2 mb-md-0">
+        <div class="btn-group me-2">
+            <a href="{% url 'admin_dashboard:show_list' %}" class="btn btn-sm btn-outline-secondary">
+                <i class="fas fa-arrow-left"></i> Back to Shows
+            </a>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-lg-8">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">Show Information</h5>
+            </div>
+            <div class="card-body">
+                <form method="post" novalidate>
+                    {% csrf_token %}
+                    
+                    <div class="row">
+                        <div class="col-md-8 mb-3">
+                            <label for="title" class="form-label">Show Title *</label>
+                            <input type="text" class="form-control" id="title" name="title" required>
+                            <div class="form-text">The main title of your show</div>
+                        </div>
+                        
+                        <div class="col-md-4 mb-3">
+                            <label for="genre" class="form-label">Genre</label>
+                            <select class="form-select" id="genre" name="genre">
+                                <option value="">Select Genre</option>
+                                {% for genre in genres %}
+                                    <option value="{{ genre.id }}">{{ genre.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="description" class="form-label">Description</label>
+                        <textarea class="form-control" id="description" name="description" rows="4" 
+                                  placeholder="Describe what your show is about..."></textarea>
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label for="thumbnail" class="form-label">Thumbnail URL</label>
+                            <input type="url" class="form-control" id="thumbnail" name="thumbnail" 
+                                   placeholder="https://example.com/thumbnail.jpg">
+                            <div class="form-text">Cloudflare or external URL for show thumbnail</div>
+                        </div>
+                        
+                        <div class="col-md-6 mb-3">
+                            <label for="trailer_url" class="form-label">Trailer URL</label>
+                            <input type="url" class="form-control" id="trailer_url" name="trailer_url" 
+                                   placeholder="https://example.com/trailer.mp4">
+                            <div class="form-text">Optional trailer video URL</div>
+                        </div>
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-8 mb-3">
+                            <label for="tags" class="form-label">Tags</label>
+                            <input type="text" class="form-control" id="tags" name="tags" 
+                                   placeholder="comedy, drama, romance">
+                            <div class="form-text">Comma-separated tags for better discovery</div>
+                        </div>
+                        
+                        <div class="col-md-4 mb-3">
+                            <div class="form-check mt-4">
+                                <input class="form-check-input" type="checkbox" id="is_coming_soon" name="is_coming_soon">
+                                <label class="form-check-label" for="is_coming_soon">
+                                    <strong>Coming Soon</strong>
+                                </label>
+                                <div class="form-text">Mark as coming soon if not ready for release</div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="d-flex justify-content-between">
+                        <a href="{% url 'admin_dashboard:show_list' %}" class="btn btn-outline-secondary">
+                            <i class="fas fa-times"></i> Cancel
+                        </a>
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fas fa-save"></i> Create Show
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-lg-4">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">
+                    <i class="fas fa-info-circle"></i> Quick Tips
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="list-group list-group-flush">
+                    <div class="list-group-item px-0">
+                        <strong>Title:</strong> Choose a descriptive and memorable title
+                    </div>
+                    <div class="list-group-item px-0">
+                        <strong>Description:</strong> Write a compelling summary that hooks viewers
+                    </div>
+                    <div class="list-group-item px-0">
+                        <strong>Thumbnail:</strong> Use high-quality images (recommended: 1280x720)
+                    </div>
+                    <div class="list-group-item px-0">
+                        <strong>Tags:</strong> Use relevant keywords for better searchability
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="card mt-3">
+            <div class="card-header">
+                <h5 class="card-title mb-0">
+                    <i class="fas fa-list"></i> Next Steps
+                </h5>
+            </div>
+            <div class="card-body">
+                <ol class="mb-0">
+                    <li>Create your show</li>
+                    <li>Add episodes to the show</li>
+                    <li>Upload video content</li>
+                    <li>Add multi-language audio tracks</li>
+                    <li>Publish when ready</li>
+                </ol>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Preview thumbnail
+    const thumbnailInput = document.getElementById('thumbnail');
+    const previewContainer = document.createElement('div');
+    previewContainer.className = 'mt-2';
+    thumbnailInput.parentNode.appendChild(previewContainer);
+    
+    thumbnailInput.addEventListener('input', function() {
+        if (this.value) {
+            previewContainer.innerHTML = `
+                <img src="${this.value}" class="img-thumbnail" style="max-width: 200px; max-height: 120px;" 
+                     onerror="this.style.display='none'" alt="Thumbnail preview">
+            `;
+        } else {
+            previewContainer.innerHTML = '';
+        }
+    });
+});
+</script>
+{% endblock %}

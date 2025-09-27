@@ -6,6 +6,8 @@ import SecurePaymentBg from "../../assets/profilePage/SecurePaymentBg.svg";
 import { getCoinPackages } from "../../api/payment";
 import { PurchaseService, CoinPackage } from "../../services/PurchaseService";
 import { typography } from "../../theme/typography";
+import { useCommerceAnalytics } from "../../hooks/useAnalytics";
+import AnalyticsService from "../../services/AnalyticsService";
 
 interface CoinPurchaseComponentProps {
   fetchCallback: () => void;
@@ -23,6 +25,9 @@ const CoinPurchaseComponent: React.FC<CoinPurchaseComponentProps> = ({
   const [coinPackages, setCoinPackages] = useState<CoinPackage[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  
+  // Initialize commerce analytics
+  const { logPurchaseStart, logPurchaseComplete, logPurchaseFailed } = useCommerceAnalytics();
   const fetchCoinPackages = async () => {
     try {
       setLoading(true);
@@ -41,10 +46,50 @@ const CoinPurchaseComponent: React.FC<CoinPurchaseComponentProps> = ({
   }, []);
 
   const handlePurchase = async (pkg: CoinPackage) => {
+    // Track purchase start
+    logPurchaseStart(pkg.id.toString(), pkg.coins, pkg.price);
+    
+    // Track additional purchase metadata
+    AnalyticsService.logEvent('coin_purchase_initiated', {
+      package_id: pkg.id,
+      coin_amount: pkg.coins,
+      price: pkg.price,
+      currency: pkg.currency,
+      description: pkg.description,
+      platform_store_id: pkg.platform_store_id,
+      initiated_timestamp: new Date().toISOString()
+    });
+    
     const result = await PurchaseService.purchaseCoinPackage(pkg, {
       onLoading: setLoading,
-      onError: setError,
+      onError: (error) => {
+        setError(error);
+        
+        // Track purchase failure
+        logPurchaseFailed(pkg.id.toString(), error || 'Unknown error');
+        
+        AnalyticsService.logEvent('coin_purchase_failed', {
+          package_id: pkg.id,
+          coin_amount: pkg.coins,
+          price: pkg.price,
+          currency: pkg.currency,
+          error_reason: error || 'Unknown error',
+          failure_timestamp: new Date().toISOString()
+        });
+      },
       onSuccess: (totalCoins, price, currency) => {
+        // Track successful purchase
+        logPurchaseComplete(pkg.id.toString(), pkg.coins, pkg.price, 'in_app_purchase');
+        
+        AnalyticsService.logEvent('coin_purchase_completed', {
+          package_id: pkg.id,
+          coin_amount: pkg.coins,
+          price: pkg.price,
+          currency: currency,
+          total_coins_after: totalCoins,
+          completion_timestamp: new Date().toISOString()
+        });
+        
         // Trigger external success callback if provided
         if (onPurchaseSuccess) {
           onPurchaseSuccess(totalCoins, price, currency);

@@ -34,6 +34,10 @@ import {
   PLAYBACK_SPEEDS,
   DEFAULT_QUALITY,
 } from "manualData/VideoPlayer";
+import { useVideoAnalytics, useCommerceAnalytics } from "../hooks/useAnalytics";
+import AnalyticsService from "../services/AnalyticsService";
+import { useErrorBoundary } from "../hooks/useErrorBoundary";
+import { usePerformanceAnalytics } from "../hooks/usePerformanceAnalytics";
 
 type VideoScreenProps = {
   episodeId: number;
@@ -59,7 +63,7 @@ type VideoScreenProps = {
   ) => Promise<any>;
 };
 
-const VideoScreen: React.FC<VideoScreenProps> = ({
+const VideoScreen = ({
   episodeId,
   episodePlayback,
   isActive,
@@ -71,7 +75,30 @@ const VideoScreen: React.FC<VideoScreenProps> = ({
   onCacheStream,
   onRefreshEpisodes,
   getValidStreamData,
-}) => {
+}: VideoScreenProps) => {
+  
+    // Initialize video analytics
+  const {
+    logStart,
+    logPause,
+    logResume,
+    logSeek,
+    logComplete,
+    logQualityChange,
+    logAudioTrackChange,
+    logProgress
+  } = useVideoAnalytics(String(episodeId));
+  const { logEpisodeUnlock, logPurchaseStart, logPurchaseComplete } = useCommerceAnalytics();
+  
+  // Initialize error and performance analytics
+  const { logCriticalError, logNetworkError, logAsyncError } = useErrorBoundary();
+  const { startTimer, endTimer, trackScreenLoadTime } = usePerformanceAnalytics();
+  
+  // Track screen load performance
+  useEffect(() => {
+    trackScreenLoadTime('VideoScreen');
+  }, [trackScreenLoadTime]);
+  
   const navigation = useNavigation<any>();
   const [playbackSpeed, setPlaybackSpeed] = useState(1.0);
   const [currentTime, setCurrentTime] = useState(0);
@@ -318,14 +345,29 @@ const VideoScreen: React.FC<VideoScreenProps> = ({
   useEffect(() => {
     if (isActive) {
       player?.play();
+      // Track video start when becoming active
+      logStart(selectedQuality, selectedLanguage);
     } else {
       player?.pause();
+      // Track video pause when becoming inactive
+      logPause(currentTime);
     }
-  }, [isActive]);
+  }, [isActive, logStart, logPause, selectedQuality, selectedLanguage, currentTime]);
 
   // Receives playback position updates from VideoProgressTracker component
   const handleCurrentTimeUpdate = (time: number) => {
     setCurrentTime(time);
+    
+    // Track video progress for analytics
+    if (player?.duration) {
+      const progressPercent = (time / player.duration) * 100;
+      logProgress(time, player.duration);
+      
+      // Track completion when video reaches 95% or near end
+      if (progressPercent >= 95 && time > 0) {
+        logComplete(player.duration);
+      }
+    }
   };
 
   // Calculates video duration for UI slider
@@ -397,12 +439,21 @@ const VideoScreen: React.FC<VideoScreenProps> = ({
   const handleQualityChange = async (newQuality: string) => {
     if (newQuality === selectedQuality) return;
 
+    const previousQuality = selectedQuality;
     setSelectedQuality(newQuality);
     setQualityVisible(false);
+    
+    // Track quality change analytics
+    logQualityChange(previousQuality, newQuality, currentTime);
 
     // If we have access to the episode, refetch stream with new quality
     if (streamData && !isLocked) {
       setLoadingStream(true);
+      
+      // Start performance timer for quality change
+      const performanceId = `quality_change_${episodeId}_${Date.now()}`;
+      startTimer(performanceId);
+      
       try {
         const response = await getVideoStream({
           episode_id: episodeId,
@@ -420,8 +471,34 @@ const VideoScreen: React.FC<VideoScreenProps> = ({
         if (player && newStreamData?.stream_url) {
           player.replace(newStreamData.stream_url);
         }
+        
+        // Track successful quality change performance
+        endTimer(performanceId, 'api_call', {
+          episode_id: episodeId,
+          old_quality: previousQuality,
+          new_quality: newQuality,
+          success: true
+        });
       } catch (error) {
         console.error("Failed to change video quality:", error);
+        
+        // Enhanced error analytics
+        logAsyncError('video_quality_change', error as Error, {
+          episode_id: episodeId,
+          attempted_quality: newQuality,
+          previous_quality: previousQuality,
+          is_locked: isLocked
+        });
+        
+        // Track failed quality change performance
+        endTimer(performanceId, 'api_call', {
+          episode_id: episodeId,
+          old_quality: previousQuality,
+          new_quality: newQuality,
+          success: false,
+          error: (error as Error).message
+        });
+        
         // Revert quality selection on error
         setSelectedQuality(selectedQuality);
       } finally {
@@ -432,7 +509,17 @@ const VideoScreen: React.FC<VideoScreenProps> = ({
 
   const togglePlayback = () => {
     if (!player) return;
-    player.playing ? player.pause() : player.play();
+    
+    const wasPlaying = player.playing;
+    
+    if (wasPlaying) {
+      player.pause();
+      logPause(currentTime);
+    } else {
+      player.play();
+      logResume(currentTime);
+    }
+    
     if (controlTimeoutRef.current) clearTimeout(controlTimeoutRef.current);
   };
 
@@ -562,8 +649,18 @@ const VideoScreen: React.FC<VideoScreenProps> = ({
         speeds={PLAYBACK_SPEEDS}
         selectedSpeed={playbackSpeed}
         onSelectSpeed={(speed: number) => {
+          const previousSpeed = playbackSpeed;
           setPlaybackSpeed(speed);
           setSpeedVisible(false);
+          
+          // Track playback speed change analytics
+          AnalyticsService.logEvent('video_speed_changed', {
+            episode_id: episodeId,
+            previous_speed: previousSpeed,
+            new_speed: speed,
+            timestamp: new Date().toISOString(),
+            current_position: currentTime
+          });
         }}
       />
       <LanguageSelectionModal
@@ -572,8 +669,14 @@ const VideoScreen: React.FC<VideoScreenProps> = ({
         languages={LANGUAGES}
         selectedLanguage={selectedLanguage}
         onSelectLanguage={(lang: string) => {
+          const previousLanguage = selectedLanguage;
           setSelectedLanguage(lang);
           setLanguageVisible(false);
+          
+          // Track audio track change analytics
+          if (previousLanguage !== lang) {
+            logAudioTrackChange(previousLanguage, lang, currentTime);
+          }
         }}
       />
       <QualitySelectionModal
@@ -666,7 +769,11 @@ const VideoScreen: React.FC<VideoScreenProps> = ({
           maximumTrackTintColor="#999"
           thumbTintColor="#fff"
           onSlidingComplete={(value) => {
-            if (player) player.currentTime = value;
+            if (player) {
+              const oldTime = currentTime;
+              player.currentTime = value;
+              logSeek(oldTime, value);
+            }
           }}
         />
       </View>

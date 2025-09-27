@@ -459,22 +459,23 @@ class CloudflareStreamClient:
             if not requires_signed:
                 # Return direct URL for videos that don't require signing
                 stream_url = f"https://videodelivery.net/{video_id}/manifest/video.m3u8"
-                
+
                 # Apply quality and language parameters
                 params = []
                 if language_code:
                     params.append(f"lang={language_code}")
-                
+
                 # Import quality utilities here to avoid circular imports
                 from .quality_utils import VideoQualityManager
                 quality_bandwidth = VideoQualityManager.get_bandwidth_hint(quality)
                 if quality_bandwidth:
                     params.append(f"clientBandwidthHint={quality_bandwidth}")
-                
+
                 if params:
                     stream_url += "?" + "&".join(params)
 
-                logger.debug(f"Generated direct URL for public video {video_id} with quality {quality}")
+                logger.debug(
+                    f"Generated direct URL for public video {video_id} with quality {quality}")
                 return CloudflareResponse.success_response({
                     "url": stream_url,
                     "type": "direct",
@@ -492,18 +493,18 @@ class CloudflareStreamClient:
 
             # Build signed URL using JWT token format for Option 2
             stream_url = f"https://videodelivery.net/{token}/manifest/video.m3u8"
-            
+
             # Apply quality and language parameters
             params = []
             if language_code:
                 params.append(f"lang={language_code}")
-            
+
             # Import quality utilities here to avoid circular imports
             from .quality_utils import VideoQualityManager
             quality_bandwidth = VideoQualityManager.get_bandwidth_hint(quality)
             if quality_bandwidth:
                 params.append(f"clientBandwidthHint={quality_bandwidth}")
-            
+
             if params:
                 stream_url += "?" + "&".join(params)
 
@@ -522,6 +523,210 @@ class CloudflareStreamClient:
             return CloudflareResponse.error_response(
                 error=f"Failed to create signed URL: {str(e)}",
                 error_code="SIGNED_URL_ERROR"
+            )
+
+    # === AUDIO TRACK MANAGEMENT ===
+    # Methods for managing multi-language audio tracks in Cloudflare Stream videos
+
+    def get_video_audio_tracks(self, video_id: str) -> CloudflareResponse:
+        """
+        Get all audio tracks for a video from Cloudflare Stream
+
+        Args:
+            video_id: Cloudflare Stream video identifier
+
+        Returns:
+            CloudflareResponse with list of audio track dictionaries containing uid, label, default, status
+        """
+        try:
+            response = self.client.stream.audio_tracks.get(
+                identifier=video_id,
+                account_id=self.account_id
+            )
+
+            audio_tracks = []
+            for track in response:
+                audio_tracks.append({
+                    'uid': track.uid,
+                    'label': track.label,
+                    'default': getattr(track, 'default', False),
+                    'status': getattr(track, 'status', 'ready'),
+                    'language': getattr(track, 'language', None)
+                })
+
+            logger.info(
+                f"Retrieved {len(audio_tracks)} audio tracks for video {video_id}")
+            return CloudflareResponse.success_response(audio_tracks)
+
+        except Exception as e:
+            logger.error(f"Failed to get audio tracks for video {video_id}: {str(e)}")
+            return CloudflareResponse.error_response(
+                error=f"Failed to retrieve audio tracks: {str(e)}",
+                error_code="AUDIO_TRACKS_ERROR"
+            )
+
+    def delete_audio_track(self, video_id: str, audio_track_id: str) -> CloudflareResponse:
+        """
+        Delete an audio track from Cloudflare Stream
+
+        Args:
+            video_id: Cloudflare Stream video identifier
+            audio_track_id: Audio track identifier to delete
+
+        Returns:
+            CloudflareResponse indicating success or failure
+        """
+        try:
+            self.client.stream.audio_tracks.delete(
+                identifier=video_id,
+                audio_identifier=audio_track_id,
+                account_id=self.account_id
+            )
+
+            logger.info(f"Deleted audio track {audio_track_id} from video {video_id}")
+            return CloudflareResponse.success_response({
+                'message': f'Audio track {audio_track_id} deleted successfully'
+            })
+
+        except Exception as e:
+            logger.error(
+                f"Failed to delete audio track {audio_track_id} from video {video_id}: {str(e)}")
+            return CloudflareResponse.error_response(
+                error=f"Failed to delete audio track: {str(e)}",
+                error_code="AUDIO_TRACK_DELETE_ERROR"
+            )
+
+    def edit_audio_track(self, video_id: str, audio_track_id: str,
+                         label: Optional[str] = None,
+                         default: Optional[bool] = None) -> CloudflareResponse:
+        """
+        Edit an audio track in Cloudflare Stream
+
+        Args:
+            video_id: Cloudflare Stream video identifier
+            audio_track_id: Audio track identifier to edit
+            label: New label for the audio track
+            default: Whether this should be the default audio track
+
+        Returns:
+            CloudflareResponse with updated audio track information
+        """
+        try:
+            params = {}
+            if label is not None:
+                params['label'] = label
+            if default is not None:
+                params['default'] = default
+
+            response = self.client.stream.audio_tracks.edit(
+                identifier=video_id,
+                audio_identifier=audio_track_id,
+                account_id=self.account_id,
+                **params
+            )
+
+            updated_track = {
+                'uid': response.uid,
+                'label': response.label,
+                'default': getattr(response, 'default', False),
+                'status': getattr(response, 'status', 'ready')
+            }
+
+            logger.info(f"Updated audio track {audio_track_id} in video {video_id}")
+            return CloudflareResponse.success_response(updated_track)
+
+        except Exception as e:
+            logger.error(
+                f"Failed to edit audio track {audio_track_id} in video {video_id}: {str(e)}")
+            return CloudflareResponse.error_response(
+                error=f"Failed to edit audio track: {str(e)}",
+                error_code="AUDIO_TRACK_EDIT_ERROR"
+            )
+
+    def upload_audio_track_from_url(self, video_id: str, audio_url: str,
+                                    label: str, default: bool = False) -> CloudflareResponse:
+        """
+        Add audio track to video from URL using Cloudflare Stream
+
+        Args:
+            video_id: Cloudflare Stream video identifier
+            audio_url: URL of the audio file to add
+            label: Label for the audio track
+            default: Whether this should be the default audio track
+
+        Returns:
+            CloudflareResponse with audio track information
+        """
+        try:
+            response = self.client.stream.audio_tracks.copy(
+                identifier=video_id,
+                account_id=self.account_id,
+                url=audio_url,
+                label=label,
+                default=default
+            )
+
+            track_info = {
+                'uid': response.uid,
+                'label': response.label,
+                'default': getattr(response, 'default', default),
+                'status': getattr(response, 'status', 'processing')
+            }
+
+            logger.info(f"Added audio track from URL to video {video_id}")
+            return CloudflareResponse.success_response(track_info)
+
+        except Exception as e:
+            logger.error(
+                f"Failed to add audio track from URL to video {video_id}: {str(e)}")
+            return CloudflareResponse.error_response(
+                error=f"Failed to upload audio track from URL: {str(e)}",
+                error_code="AUDIO_TRACK_UPLOAD_ERROR"
+            )
+
+    def list_videos(self, **kwargs) -> CloudflareResponse:
+        """
+        List videos in the Cloudflare Stream account
+
+        Args:
+            **kwargs: Optional parameters like limit, after, before
+
+        Returns:
+            CloudflareResponse with list of videos
+        """
+        try:
+            params = {}
+            if 'limit' in kwargs:
+                params['limit'] = kwargs['limit']
+            if 'after' in kwargs:
+                params['after'] = kwargs['after']
+            if 'before' in kwargs:
+                params['before'] = kwargs['before']
+
+            response = self.client.stream.list(
+                account_id=self.account_id,
+                **params
+            )
+
+            videos = []
+            for video in response:
+                videos.append({
+                    'uid': video.uid,
+                    'status': getattr(video, 'status', {}).get('state', 'unknown') if hasattr(video, 'status') else 'unknown',
+                    'created': getattr(video, 'created', None),
+                    'duration': getattr(video, 'duration', 0),
+                    'meta': getattr(video, 'meta', {}),
+                    'requireSignedURLs': getattr(video, 'require_signed_urls', False)
+                })
+
+            logger.info(f"Retrieved {len(videos)} videos from Cloudflare Stream")
+            return CloudflareResponse.success_response(videos)
+
+        except Exception as e:
+            logger.error(f"Failed to list videos: {str(e)}")
+            return CloudflareResponse.error_response(
+                error=f"Failed to list videos: {str(e)}",
+                error_code="VIDEO_LIST_ERROR"
             )
 
 
