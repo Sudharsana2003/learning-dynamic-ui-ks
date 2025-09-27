@@ -326,7 +326,7 @@ class EpisodeVideoStreamView(APIView):
                 # Import quality utilities
                 from contents.quality_utils import VideoQualityManager
                 validated_quality = VideoQualityManager.validate_quality(quality)
-                
+
                 stream_url = create_authenticated_stream_url(
                     episode=episode,
                     expires_in=safe_duration,
@@ -600,7 +600,7 @@ class VideoProgressTrackingView(APIView):
             # Verify user has access to this episode using the service
             unlock_service = EpisodeUnlockService()
             access_check = unlock_service.check_episode_access(request.user, episode_id)
-            
+
             if not access_check.get("has_access", False):
                 return Response(
                     {
@@ -637,12 +637,13 @@ class VideoProgressTrackingView(APIView):
                     'completed': percentage_watched >= 90.0
                 }
             )
-            
+
             if not created:
                 # Update existing record with latest progress
                 watch_history.last_position = current_time
                 watch_history.total_duration = total_duration
-                watch_history.watch_percentage = max(watch_history.watch_percentage, percentage_watched)
+                watch_history.watch_percentage = max(
+                    watch_history.watch_percentage, percentage_watched)
                 watch_history.completed = watch_history.watch_percentage >= 90.0
                 watch_history.watched_at = timezone.now()  # Update timestamp
                 watch_history.save()
@@ -708,13 +709,13 @@ class UserVideoHistoryView(APIView):
     def delete(self, request):
         """Remove episodes from watch history"""
         episode_ids = request.data.get("episode_ids", [])
-        
+
         if not episode_ids or not isinstance(episode_ids, list):
             return Response(
                 {"error": "episode_ids array is required"},
                 status=status.HTTP_400_BAD_REQUEST
             )
-        
+
         try:
             # Convert to integers and validate
             episode_ids = [int(eid) for eid in episode_ids]
@@ -723,7 +724,7 @@ class UserVideoHistoryView(APIView):
                 {"error": "episode_ids must be an array of integers"},
                 status=status.HTTP_400_BAD_REQUEST
             )
-            
+
         # Find existing history entries before deletion
         existing = set(
             VideoWatchHistory.objects.filter(
@@ -731,15 +732,15 @@ class UserVideoHistoryView(APIView):
                 episode_id__in=episode_ids
             ).values_list("episode_id", flat=True)
         )
-        
+
         # Perform bulk deletion
         deleted_count, _ = VideoWatchHistory.objects.filter(
             user=request.user,
             episode_id__in=episode_ids
         ).delete()
-        
+
         removed_ids = sorted(existing)
-        
+
         return Response(
             {
                 "message": f"Removed {len(removed_ids)} episodes from watch history"
@@ -750,20 +751,20 @@ class UserVideoHistoryView(APIView):
 
 class VideoQualitiesView(APIView):
     """Get available video quality options"""
-    
+
     permission_classes = [IsAuthenticated]
-    
+
     def get(self, request):
         """Get list of available video quality levels"""
         try:
             from contents.quality_utils import VideoQualityManager
             qualities = VideoQualityManager.get_available_qualities()
-            
+
             return Response({
                 "qualities": qualities,
                 "default": "auto"
             })
-            
+
         except Exception as e:
             logger.error(f"Failed to get video qualities: {str(e)}")
             return Response(
@@ -918,7 +919,7 @@ class HomeScreenView(APIView):
         page = int(request.query_params.get("page", 1))
         limit = int(request.query_params.get("limit", 10))
         section = request.query_params.get("section")  # Load specific section
-        
+
         genre_filter = {}
         if genre_name and genre_name.lower() != "new":
             from contents.models import Genre
@@ -942,15 +943,16 @@ class HomeScreenView(APIView):
             .values('episode__show_id', 'episode__show')
             .distinct()
         )
-        
-        recent_show_ids = [history['episode__show_id'] for history in recent_watch_history]
+
+        recent_show_ids = [history['episode__show_id']
+                           for history in recent_watch_history]
         continue_watching_qs = (
             Show.objects.filter(id__in=recent_show_ids, is_coming_soon=False)
             .select_related('genre')
         )
         if genre_filter:
             continue_watching_qs = continue_watching_qs.filter(**genre_filter)
-        
+
         # Sort by most recent watch activity
         continue_watching_list = list(continue_watching_qs)
         continue_watching_list.sort(
@@ -959,8 +961,9 @@ class HomeScreenView(APIView):
             ).order_by('-watched_at').first().watched_at,
             reverse=True
         )
-        
-        continue_watching_paginated = self._paginate_list(continue_watching_list, offset, limit)
+
+        continue_watching_paginated = self._paginate_list(
+            continue_watching_list, offset, limit)
 
         # Latest Releases (optimized query)
         latest_releases_qs = (
@@ -968,7 +971,8 @@ class HomeScreenView(APIView):
             .select_related('genre')
             .order_by("-created_at")
         )
-        latest_releases_paginated = self._paginate_queryset(latest_releases_qs, offset, limit)
+        latest_releases_paginated = self._paginate_queryset(
+            latest_releases_qs, offset, limit)
 
         # Coming Soon (optimized query)
         coming_soon_qs = (
@@ -979,29 +983,31 @@ class HomeScreenView(APIView):
         coming_soon_paginated = self._paginate_queryset(coming_soon_qs, offset, limit)
 
         # You Might Like (optimized query)
-        watched_show_ids = [show.id for show in continue_watching_list] + recent_show_ids
+        watched_show_ids = [
+            show.id for show in continue_watching_list] + recent_show_ids
         watched_genre_ids = (
             Show.objects.filter(id__in=watched_show_ids, is_coming_soon=False)
             .values_list("genre_id", flat=True)
         )
-        
+
         you_might_like_qs = (
             Show.objects.filter(
-                genre_id__in=watched_genre_ids, 
-                is_coming_soon=False, 
+                genre_id__in=watched_genre_ids,
+                is_coming_soon=False,
                 **genre_filter
             )
             .exclude(id__in=watched_show_ids)
             .select_related('genre')
             .distinct()
         )
-        you_might_like_paginated = self._paginate_queryset(you_might_like_qs, offset, limit)
+        you_might_like_paginated = self._paginate_queryset(
+            you_might_like_qs, offset, limit)
 
         data = {
             "continue_watching": {
                 "items": ShowListSerializer(
-                    continue_watching_paginated['items'], 
-                    many=True, 
+                    continue_watching_paginated['items'],
+                    many=True,
                     context={"request": request}
                 ).data,
                 "pagination": {
@@ -1013,8 +1019,8 @@ class HomeScreenView(APIView):
             },
             "latest_releases": {
                 "items": ShowListSerializer(
-                    latest_releases_paginated['items'], 
-                    many=True, 
+                    latest_releases_paginated['items'],
+                    many=True,
                     context={"request": request}
                 ).data,
                 "pagination": {
@@ -1026,8 +1032,8 @@ class HomeScreenView(APIView):
             },
             "coming_soon": {
                 "items": ShowListSerializer(
-                    coming_soon_paginated['items'], 
-                    many=True, 
+                    coming_soon_paginated['items'],
+                    many=True,
                     context={"request": request}
                 ).data,
                 "pagination": {
@@ -1039,8 +1045,8 @@ class HomeScreenView(APIView):
             },
             "you_might_like": {
                 "items": ShowListSerializer(
-                    you_might_like_paginated['items'], 
-                    many=True, 
+                    you_might_like_paginated['items'],
+                    many=True,
                     context={"request": request}
                 ).data,
                 "pagination": {
@@ -1059,7 +1065,7 @@ class HomeScreenView(APIView):
         total_count = len(items_list)
         paginated_items = items_list[offset:offset + limit]
         has_next = offset + limit < total_count
-        
+
         return {
             'items': paginated_items,
             'has_next_page': has_next,
@@ -1071,7 +1077,7 @@ class HomeScreenView(APIView):
         total_count = queryset.count()
         items = list(queryset[offset:offset + limit])
         has_next = offset + limit < total_count
-        
+
         return {
             'items': items,
             'has_next_page': has_next,
@@ -1080,7 +1086,7 @@ class HomeScreenView(APIView):
 
     def _get_section_data(self, user, section_name, genre_filter, offset, limit, request):
         """Load more data for a specific section"""
-        
+
         if section_name == "continue_watching":
             recent_watch_history = (
                 VideoWatchHistory.objects.filter(user=user)
@@ -1089,15 +1095,16 @@ class HomeScreenView(APIView):
                 .values('episode__show_id', 'episode__show')
                 .distinct()
             )
-            
-            recent_show_ids = [history['episode__show_id'] for history in recent_watch_history]
+
+            recent_show_ids = [history['episode__show_id']
+                               for history in recent_watch_history]
             queryset = (
                 Show.objects.filter(id__in=recent_show_ids, is_coming_soon=False)
                 .select_related('genre')
             )
             if genre_filter:
                 queryset = queryset.filter(**genre_filter)
-            
+
             # Sort by most recent watch activity
             shows_list = list(queryset)
             shows_list.sort(
@@ -1106,9 +1113,9 @@ class HomeScreenView(APIView):
                 ).order_by('-watched_at').first().watched_at,
                 reverse=True
             )
-            
+
             paginated = self._paginate_list(shows_list, offset, limit)
-            
+
         elif section_name == "latest_releases":
             queryset = (
                 Show.objects.filter(is_coming_soon=False, **genre_filter)
@@ -1116,7 +1123,7 @@ class HomeScreenView(APIView):
                 .order_by("-created_at")
             )
             paginated = self._paginate_queryset(queryset, offset, limit)
-            
+
         elif section_name == "coming_soon":
             queryset = (
                 Show.objects.filter(is_coming_soon=True, **genre_filter)
@@ -1124,7 +1131,7 @@ class HomeScreenView(APIView):
                 .order_by("created_at")
             )
             paginated = self._paginate_queryset(queryset, offset, limit)
-            
+
         elif section_name == "you_might_like":
             # Get user's watch history for recommendations
             recent_watch_history = (
@@ -1134,17 +1141,18 @@ class HomeScreenView(APIView):
                 .values('episode__show_id', 'episode__show')
                 .distinct()
             )
-            
-            recent_show_ids = [history['episode__show_id'] for history in recent_watch_history]
+
+            recent_show_ids = [history['episode__show_id']
+                               for history in recent_watch_history]
             watched_genre_ids = (
                 Show.objects.filter(id__in=recent_show_ids, is_coming_soon=False)
                 .values_list("genre_id", flat=True)
             )
-            
+
             queryset = (
                 Show.objects.filter(
-                    genre_id__in=watched_genre_ids, 
-                    is_coming_soon=False, 
+                    genre_id__in=watched_genre_ids,
+                    is_coming_soon=False,
                     **genre_filter
                 )
                 .exclude(id__in=recent_show_ids)
@@ -1152,18 +1160,18 @@ class HomeScreenView(APIView):
                 .distinct()
             )
             paginated = self._paginate_queryset(queryset, offset, limit)
-            
+
         else:
             return Response(
-                {"error": f"Unknown section: {section_name}"}, 
+                {"error": f"Unknown section: {section_name}"},
                 status=status.HTTP_400_BAD_REQUEST
             )
 
         return Response({
             "section": section_name,
             "items": ShowListSerializer(
-                paginated['items'], 
-                many=True, 
+                paginated['items'],
+                many=True,
                 context={"request": request}
             ).data,
             "pagination": {
@@ -1231,7 +1239,7 @@ class ReserveShowView(APIView):
 
         if not show_ids or not isinstance(show_ids, list):
             return Response(
-                {"error": "show_ids array is required"}, 
+                {"error": "show_ids array is required"},
                 status=status.HTTP_400_BAD_REQUEST
             )
 
@@ -1240,7 +1248,7 @@ class ReserveShowView(APIView):
             ids = sorted({int(s) for s in show_ids})
         except (ValueError, TypeError):
             return Response(
-                {"error": "show_ids must be an array of integers"}, 
+                {"error": "show_ids must be an array of integers"},
                 status=status.HTTP_400_BAD_REQUEST
             )
 
@@ -1271,7 +1279,7 @@ class ReserveShowView(APIView):
 class SearchView(APIView):
     """
     Provides paginated search and discovery for shows.
-    
+
     Returns search results when query is provided, or trending shows when browsing.
     Results include pagination metadata and view count statistics.
     """
@@ -1282,10 +1290,10 @@ class SearchView(APIView):
         query = request.query_params.get("q", "").strip()
         page = int(request.query_params.get("page", 1))
         limit = int(request.query_params.get("limit", 20))
-        
+
         # Calculate pagination offset
         offset = (page - 1) * limit
-        
+
         if query:
             # Filter shows by title/description and rank by popularity
             shows_qs = (
@@ -1307,16 +1315,16 @@ class SearchView(APIView):
             shows_qs = shows_qs.select_related('genre').annotate(
                 total_views=Count('episodes')
             )
-        
+
         # Count total results for pagination metadata
         total_count = shows_qs.count()
-        
+
         # Apply pagination slice
         shows = list(shows_qs[offset:offset + limit])
-        
+
         # Determine if more results exist beyond current page
         has_next_page = offset + limit < total_count
-        
+
         # Transform queryset results into API response format
         serialized_shows = []
         for show in shows:
@@ -1332,7 +1340,7 @@ class SearchView(APIView):
                 'total_views': show.total_views,
                 'is_coming_soon': show.is_coming_soon,
             })
-        
+
         return Response({
             'results': serialized_shows,
             'pagination': {
@@ -1376,7 +1384,7 @@ class MyListView(APIView):
         )
         ser = UserEpisodeListItemSerializer(qs, many=True, context={"request": request})
         return Response(ser.data)
-    
+
     # DELETE /mylist/episodes/ (bulk removal)
     def delete(self, request):
         """
@@ -1384,13 +1392,13 @@ class MyListView(APIView):
         Expected request body: {"episode_ids": [1, 2, 3, ...]}
         """
         episode_ids = request.data.get("episode_ids", [])
-        
+
         if not episode_ids or not isinstance(episode_ids, list):
             return Response(
                 {"error": "episode_ids array is required"},
                 status=status.HTTP_400_BAD_REQUEST
             )
-        
+
         try:
             # Convert to integers and validate
             episode_ids = [int(eid) for eid in episode_ids]
@@ -1399,23 +1407,76 @@ class MyListView(APIView):
                 {"error": "episode_ids must be an array of integers"},
                 status=status.HTTP_400_BAD_REQUEST
             )
-        
+
         # Find existing saved episodes before deletion
         existing = set(
             SavedEpisode.objects.filter(
-                user=request.user, 
+                user=request.user,
                 episode_id__in=episode_ids
             ).values_list("episode_id", flat=True)
         )
-        
+
         # Perform bulk deletion
         deleted_count, _ = SavedEpisode.objects.filter(
             user=request.user,
             episode_id__in=episode_ids
         ).delete()
-        
+
         removed_ids = sorted(existing)
-        
+
+        return Response(
+            {
+                "message": f"Removed {len(removed_ids)} episodes from My List"
+            },
+            status=status.HTTP_200_OK
+        )
+
+
+class MyListActionsViewSet(viewsets.ViewSet):
+    """
+    Action-based endpoints for MyList operations (add, remove, status)
+    """
+    permission_classes = [IsAuthenticated]
+
+    # DELETE /mylist/episodes/ (bulk removal)
+    def delete(self, request):
+        """
+        Bulk remove episodes from user's list.
+        Expected request body: {"episode_ids": [1, 2, 3, ...]}
+        """
+        episode_ids = request.data.get("episode_ids", [])
+
+        if not episode_ids or not isinstance(episode_ids, list):
+            return Response(
+                {"error": "episode_ids array is required"},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        try:
+            # Convert to integers and validate
+            episode_ids = [int(eid) for eid in episode_ids]
+        except (ValueError, TypeError):
+            return Response(
+                {"error": "episode_ids must be an array of integers"},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        # Find existing saved episodes before deletion
+        existing = set(
+            SavedEpisode.objects.filter(
+                user=request.user,
+                episode_id__in=episode_ids
+            ).values_list("episode_id", flat=True)
+        )
+
+        # Perform bulk deletion
+        deleted_count, _ = SavedEpisode.objects.filter(
+            user=request.user,
+            episode_id__in=episode_ids
+        ).delete()
+
+        removed_ids = sorted(existing)
+
         return Response(
             {
                 "message": f"Removed {len(removed_ids)} episodes from My List"

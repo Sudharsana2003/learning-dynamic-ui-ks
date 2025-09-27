@@ -100,7 +100,10 @@ const HomeScreen = () => {
       try {
         const genreRes = await getGenres();
         if (mounted && Array.isArray(genreRes.data)) {
-          setGenres(["New", ...genreRes.data.map((g: any) => g.name)]);
+          setGenres([
+            t("home_screen.new_genre"),
+            ...genreRes.data.map((g: any) => g.name),
+          ]);
         }
       } catch (e) {
         console.error("Failed to load genres:", e);
