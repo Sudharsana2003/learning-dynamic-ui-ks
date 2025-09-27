@@ -1,12 +1,9 @@
 import React, { useEffect, useState, useRef, useCallback } from "react";
 import { View, FlatList, Dimensions, ViewToken } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import VideoScreen from "./VideoScreen";
 import { useRoute } from "@react-navigation/native";
-import {
-  getEpisodesForShow,
-  getVideoPlayback,
-  getVideoStream,
-} from "api/video";
+import { getEpisodesForShow, getVideoPlayback } from "api/video";
 import {
   isStreamExpired,
   refreshStreamUrl,
@@ -40,6 +37,9 @@ type RouteParams = {
 const VideoFeedScreen: React.FC = () => {
   const route = useRoute();
   const { showId, episodeId: selectedEpisodeId } = route.params as RouteParams;
+  const insets = useSafeAreaInsets();
+
+  const safeHeight = height - insets.top - insets.bottom;
 
   const [episodes, setEpisodes] = useState<Episode[]>([]);
   const [playbackData, setPlaybackData] = useState<PlaybackData>({});
@@ -343,7 +343,6 @@ const VideoFeedScreen: React.FC = () => {
 
     toggleCaptureProtection(isCurrentEpisodePaid);
 
-  
     return () => {
       toggleCaptureProtection(false);
     };
@@ -358,8 +357,15 @@ const VideoFeedScreen: React.FC = () => {
       snapToAlignment="start"
       decelerationRate="fast"
       showsVerticalScrollIndicator={false}
+      style={{ flex: 1 }}
       renderItem={({ item, index }) => (
-        <View style={{ height }}>
+        <View
+          style={{
+            height: safeHeight,
+            backgroundColor: "black",
+            overflow: "hidden",
+          }}
+        >
           <VideoScreen
             episodeId={item.id}
             episodePlayback={playbackData[item.id]}
@@ -378,8 +384,8 @@ const VideoFeedScreen: React.FC = () => {
       onViewableItemsChanged={onViewableItemsChanged.current}
       viewabilityConfig={{ itemVisiblePercentThreshold: 80 }}
       getItemLayout={(_, i) => ({
-        length: height,
-        offset: height * i,
+        length: safeHeight,
+        offset: safeHeight * i,
         index: i,
       })}
       initialNumToRender={2}
