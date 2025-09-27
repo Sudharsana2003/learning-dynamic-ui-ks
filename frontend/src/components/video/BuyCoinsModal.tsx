@@ -52,7 +52,7 @@ const BuyCoinsModal: React.FC<BuyCoinsModalProps> = ({
     if (visible) {
       fetchCoinPackages();
     }
-  }, [visible, t]);
+  }, [visible]);
 
   const handleBuy = async (pkg: CoinPackage) => {
     await PurchaseService.purchaseCoinPackage(pkg, {

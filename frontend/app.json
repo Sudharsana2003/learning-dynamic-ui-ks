@@ -3,7 +3,7 @@
     "name": "Kadhai shorts",
     "slug": "kadhai-shorts",
     "owner": "victopia",
-    "version": "1.0.4",
+    "version": "1.0.3",
     "orientation": "portrait",
     "icon": "./src/assets/Kadhaishorts_Logo.png",
     "userInterfaceStyle": "dark",
