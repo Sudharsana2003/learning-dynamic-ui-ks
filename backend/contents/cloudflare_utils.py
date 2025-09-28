@@ -269,7 +269,7 @@ class CloudflareStreamClient:
                     error_code="VIDEO_NOT_FOUND"
                 )
 
-            # Convert SDK response to our expected format with safe attribute access
+            # Parse video metadata from Cloudflare API response
             video_details = {
                 "uid": getattr(result, 'uid', video_id),
                 "status": self._safe_get_status(result),
@@ -646,7 +646,7 @@ class CloudflareStreamClient:
     def upload_audio_track_from_url(self, video_id: str, audio_url: str,
                                     label: str, default: bool = False) -> CloudflareResponse:
         """
-        Add audio track to video from URL using Cloudflare Stream
+        Upload audio track from URL to Cloudflare Stream video
 
         Args:
             video_id: Cloudflare Stream video identifier
@@ -658,22 +658,39 @@ class CloudflareStreamClient:
             CloudflareResponse with audio track information
         """
         try:
+            # Add audio track to video from URL using Cloudflare Stream API
             response = self.client.stream.audio_tracks.copy(
                 identifier=video_id,
                 account_id=self.account_id,
-                url=audio_url,
                 label=label,
-                default=default
+                url=audio_url
             )
 
             track_info = {
                 'uid': response.uid,
                 'label': response.label,
-                'default': getattr(response, 'default', default),
+                'default': False,  # Will be set below if needed
                 'status': getattr(response, 'status', 'processing')
             }
 
-            logger.info(f"Added audio track from URL to video {video_id}")
+            # Set as default audio track if requested
+            if default:
+                try:
+                    edit_response = self.edit_audio_track(
+                        video_id=video_id,
+                        audio_track_id=response.uid,
+                        default=True,
+                        label=label
+                    )
+                    if edit_response.success:
+                        track_info['default'] = True
+                    else:
+                        logger.warning(
+                            f"Failed to set audio track as default: {edit_response.error}")
+                except Exception as edit_error:
+                    logger.warning(
+                        f"Failed to set audio track as default: {str(edit_error)}")
+
             return CloudflareResponse.success_response(track_info)
 
         except Exception as e:
@@ -921,7 +938,7 @@ def get_episode_metadata(episode) -> Optional[Dict]:
             audio_tracks.append({
                 "language_code": track.language.code,
                 "language_name": track.language.name,
-                "track_label": track.track_label,
+                "track_label": track.display_label,
                 "is_default": track.is_default,
                 "is_ready": track.is_ready,
                 "processing_status": track.processing_status,

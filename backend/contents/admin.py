@@ -16,7 +16,7 @@ class EpisodeAudioTrackInline(admin.TabularInline):
     extra = 1
     fields = ('language', 'display_label', 'audio_file', 'file_info_display', 'is_default',
               'processing_status_display', 'cloudflare_track_id', 'is_active')
-    readonly_fields = ('processing_status_display',
+    readonly_fields = ('display_label', 'processing_status_display',
                        'cloudflare_track_id', 'file_info_display')
 
     def file_info_display(self, obj):
@@ -25,17 +25,76 @@ class EpisodeAudioTrackInline(admin.TabularInline):
             return "-"
 
         try:
-            file_size = obj.audio_file.size
-            size_mb = file_size / (1024 * 1024)
-            file_name = obj.audio_file.name.split('/')[-1]
+            # Check if file exists and is accessible
+            if not obj.audio_file.name:
+                return format_html('<span style="color: #6c757d;">No file uploaded</span>')
 
-            return format_html(
-                '<span title="{}"><strong>📁 {}</strong><br>📏 {:.2f} MB</span>',
-                obj.audio_file.name,
-                file_name,
-                size_mb
-            )
-        except Exception:
+            file_name = str(obj.audio_file.name).split('/')[-1]
+
+            # Try to get file size - handle Azure Blob Storage specially
+            size_mb = None
+            try:
+                file_size = obj.audio_file.size
+                # Convert file size to MB for display
+                size_mb = float(str(file_size)) / (1024 * 1024)
+            except Exception as e:
+                # For Azure Blob Storage, try to get size from storage backend
+                try:
+                    if hasattr(obj.audio_file, 'storage') and hasattr(obj.audio_file.storage, 'size'):
+                        file_size = obj.audio_file.storage.size(obj.audio_file.name)
+                        # Convert Azure storage size to MB for display
+                        size_mb = float(str(file_size)) / (1024 * 1024)
+                except Exception:
+                    pass
+
+            # ALWAYS return a safe format - no matter what
+            if size_mb is not None and size_mb > 0:
+                # Triple-check the size value is a proper number
+                try:
+                    safe_size = float(size_mb)
+                    # Format size value as string with 2 decimal places
+                    size_str = f"{safe_size:.2f}"
+                except (ValueError, TypeError):
+                    size_str = "0.00"
+
+                return format_html(
+                    '<span title="{}"><strong>📁 {}</strong><br>📏 {} MB</span>',
+                    str(obj.audio_file.name),
+                    str(file_name),
+                    size_str  # Pass the pre-formatted string
+                )
+            else:
+                # Show file name with link if size unavailable but file exists
+                file_url = "#"
+                try:
+                    if hasattr(obj.audio_file, 'url'):
+                        file_url = str(obj.audio_file.url)
+                except Exception:
+                    pass
+
+                return format_html(
+                    '<span title="{}"><strong>📁 {}</strong><br><small style="color: #6c757d;"><a href="{}" target="_blank" style="color: #007cba;">View File</a></small></span>',
+                    str(obj.audio_file.name),
+                    str(file_name),
+                    file_url
+                )
+        except Exception as e:
+            # Log the actual error for debugging but still show file name if possible
+            import logging
+            logger = logging.getLogger(__name__)
+            logger.warning(f"File info display error for audio track {obj.pk}: {e}")
+
+            # Try to at least show the file name
+            try:
+                if obj.audio_file and obj.audio_file.name:
+                    file_name = obj.audio_file.name.split('/')[-1]
+                    return format_html(
+                        '<strong>📁 {}</strong><br><small style="color: #f39c12;">⚠️ Info unavailable</small>',
+                        file_name
+                    )
+            except Exception:
+                pass
+
             return format_html('<span style="color: #dc3545;">❌ File Error</span>')
 
     file_info_display.short_description = "File Info"
@@ -202,17 +261,17 @@ class EpisodeAdmin(admin.ModelAdmin):
 
         buttons = []
 
-        # Debug info (remove this later)
-        debug_info = f'''
+        # Episode status information for debugging
+        status_info = f'''
         <div style="background-color: #e3f2fd; padding: 10px; margin-bottom: 10px; border-radius: 4px; font-family: monospace; font-size: 12px;">
-            <strong>Debug Info:</strong><br>
+            <strong>Episode Status:</strong><br>
             Episode ID: {obj.pk}<br>
             Cloudflare Video ID: {obj.cloudflare_video_id or "None"}<br>
             Upload URL: {"Yes" if obj.video_upload_url else "No"}<br>
             Status: {obj.processing_status}<br>
         </div>
         '''
-        buttons.append(debug_info)
+        buttons.append(status_info)
 
         if not obj.cloudflare_video_id:
             # Generate upload URL button
@@ -617,7 +676,7 @@ class EpisodeAudioTrackAdmin(admin.ModelAdmin):
     list_filter = ("language", "is_default", "processing_status",
                    "is_active", "episode__show")
     search_fields = ("episode__title", "cloudflare_label", "episode__show__title")
-    readonly_fields = ("cloudflare_track_id", "processing_status",
+    readonly_fields = ("display_label", "cloudflare_track_id", "processing_status",
                        "created_at", "updated_at", "status_display")
     actions = ['upload_to_cloudflare_action', 'delete_from_cloudflare_action',
                'set_as_default_action', 'refresh_status_action']

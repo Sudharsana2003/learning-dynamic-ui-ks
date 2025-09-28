@@ -26,7 +26,7 @@ ALLOWED_HOSTS = [
     os.environ.get("WEBSITE_DEFAULT_HOSTNAME"),  # Azure App Service hostname
     "*.azurewebsites.net",  # Azure subdomain
     "localhost",  # For local testing
-    "testkadhaishorts.azurewebsites.net", 
+    "testkadhaishorts.azurewebsites.net",
     "169.254.137.2",
     "169.254.137.3",
     "169.254.137.5"
@@ -56,7 +56,7 @@ SESSION_COOKIE_SECURE = True  # HTTPS only session cookies
 SESSION_COOKIE_HTTPONLY = True  # No JavaScript access to session cookies
 SESSION_COOKIE_SAMESITE = "Lax"
 CSRF_COOKIE_SECURE = True  # HTTPS only CSRF cookies
-CSRF_COOKIE_HTTPONLY = True  # No JavaScript access to CSRF cookies
+CSRF_COOKIE_HTTPONLY = False  # Allow JavaScript access for AJAX requests
 CSRF_COOKIE_SAMESITE = "Lax"
 
 # X-Frame-Options
@@ -108,7 +108,8 @@ if "AZURE_STATIC_STORAGE_ACCOUNT_NAME" in os.environ:
     STATICFILES_STORAGE = "core.custom_storages.StaticStorage"
     AZURE_STATIC_ACCOUNT_NAME = os.environ.get("AZURE_STATIC_STORAGE_ACCOUNT_NAME")
     AZURE_STATIC_ACCOUNT_KEY = os.environ.get("AZURE_STATIC_STORAGE_ACCOUNT_KEY")
-    AZURE_STATIC_CONTAINER = os.environ.get("AZURE_STATIC_STORAGE_CONTAINER", "kadhaishortsstatic")
+    AZURE_STATIC_CONTAINER = os.environ.get(
+        "AZURE_STATIC_STORAGE_CONTAINER", "kadhaishortsstatic")
     STATIC_URL = f"https://{AZURE_STATIC_ACCOUNT_NAME}.blob.core.windows.net/{AZURE_STATIC_CONTAINER}/"
 else:
     STATICFILES_STORAGE = "whitenoise.storage.CompressedManifestStaticFilesStorage"
@@ -119,29 +120,29 @@ if "AZURE_STORAGE_ACCOUNT_NAME" in os.environ:
     AZURE_ACCOUNT_NAME = os.environ.get("AZURE_STORAGE_ACCOUNT_NAME")
     AZURE_ACCOUNT_KEY = os.environ.get("AZURE_STORAGE_ACCOUNT_KEY")
     AZURE_CONTAINER = os.environ.get("AZURE_STORAGE_CONTAINER", "kadhaishortsmedia")
-    
+
     if not all([AZURE_ACCOUNT_NAME, AZURE_ACCOUNT_KEY]):
         raise ValueError(
             "Azure Blob Storage configuration is incomplete. "
             "AZURE_STORAGE_ACCOUNT_NAME and AZURE_STORAGE_ACCOUNT_KEY are required."
         )
-    
+
     AZURE_CUSTOM_DOMAIN = f"{AZURE_ACCOUNT_NAME}.blob.core.windows.net"
     MEDIA_URL = f"https://{AZURE_CUSTOM_DOMAIN}/{AZURE_CONTAINER}/"
-    
+
     # Django 5.x STORAGES setting
     STORAGES = {
         "default": {
             "BACKEND": "core.custom_storages.MediaStorage",
         },
         "staticfiles": {
-            "BACKEND": "core.custom_storages.StaticStorage" if "AZURE_STATIC_STORAGE_ACCOUNT_NAME" in os.environ 
+            "BACKEND": "core.custom_storages.StaticStorage" if "AZURE_STATIC_STORAGE_ACCOUNT_NAME" in os.environ
                        else "whitenoise.storage.CompressedManifestStaticFilesStorage",
         },
     }
-    
+
     DEFAULT_FILE_STORAGE = "core.custom_storages.MediaStorage"
-    
+
 else:
     # Fallback to local storage
     MEDIA_URL = "/media/"
@@ -215,6 +216,11 @@ LOGGING = {
             "propagate": False,
         },
         "StreamToken": {
+            "handlers": ["console", "file"],
+            "level": "INFO",
+            "propagate": False,
+        },
+        "admin_dashboard": {
             "handlers": ["console", "file"],
             "level": "INFO",
             "propagate": False,
@@ -315,7 +321,7 @@ if not ADMIN_ENABLED:
         ]
     except NameError:
         pass
-    
+
 MSG_CENTRAL_PASSWORD = os.environ.get("MSG_CENTRAL_PASSWORD")
 MSG_CENTRAL_CUSTOMER_ID = os.environ.get("MSG_CENTRAL_CUSTOMER_ID")
 
