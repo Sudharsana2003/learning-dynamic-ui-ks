@@ -22,6 +22,8 @@ urlpatterns = [
          views.generate_upload_url, name='generate_upload_url'),
     path('episodes/<int:episode_id>/refresh-status/',
          views.refresh_video_status, name='refresh_video_status'),
+    path('episodes/<int:episode_id>/preview-url/',
+         views.generate_preview_url, name='generate_preview_url'),
 
     # Audio track management API endpoints
     path('episodes/<int:episode_id>/add-audio-track/',

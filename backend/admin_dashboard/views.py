@@ -260,6 +260,75 @@ def generate_upload_url(request, episode_id):
 
 @login_required
 @user_passes_test(is_read_only_or_above)
+@csrf_exempt
+@require_http_methods(["POST"])
+def generate_preview_url(request, episode_id):
+    """Generate preview URL for admin video playback"""
+    episode = get_object_or_404(Episode, id=episode_id)
+
+    if not episode.cloudflare_video_id or episode.processing_status != 'ready':
+        return JsonResponse({
+            'success': False,
+            'error': 'Video not ready for preview',
+            'status': episode.processing_status
+        }, status=400)
+
+    try:
+        from contents.cloudflare_utils import create_authenticated_stream_url
+
+        # Use default language track for initial preview
+        default_track = episode.audio_tracks.filter(
+            is_default=True, is_active=True).first()
+        default_lang = default_track.language.code if default_track else 'en'
+
+        # Generate signed URL for preview (shorter expiry - 30 minutes)
+        preview_url = create_authenticated_stream_url(
+            episode=episode,
+            language_code=default_lang,
+            expires_in=1800,     # 30 minutes
+            quality='auto'
+        )
+
+        if preview_url:
+            # Also get thumbnail URL if available
+            thumbnail_url = f"https://videodelivery.net/{episode.cloudflare_video_id}/thumbnails/thumbnail.jpg"
+
+            # Get available audio tracks for proper switching
+            audio_tracks = []
+            for track in episode.audio_tracks.filter(is_active=True):
+                audio_tracks.append({
+                    'language_code': track.language.code,
+                    'language_name': track.language.name,
+                    'cloudflare_track_id': track.cloudflare_track_id,
+                    'cloudflare_label': track.cloudflare_label,
+                    'is_default': track.is_default
+                })
+
+            return JsonResponse({
+                'success': True,
+                'preview_url': preview_url,
+                'thumbnail_url': thumbnail_url,
+                'video_id': episode.cloudflare_video_id,
+                'duration': episode.video_duration or 0,
+                'expires_in': 1800,
+                'audio_tracks': audio_tracks
+            })
+        else:
+            return JsonResponse({
+                'success': False,
+                'error': 'Failed to generate preview URL'
+            }, status=500)
+
+    except Exception as e:
+        logger.error(f"Error generating preview URL for episode {episode_id}: {str(e)}")
+        return JsonResponse({
+            'success': False,
+            'error': 'Failed to generate preview URL'
+        }, status=500)
+
+
+@login_required
+@user_passes_test(is_read_only_or_above)
 @require_http_methods(["POST"])
 def refresh_video_status(request, episode_id):
     """Refresh video processing status from Cloudflare"""

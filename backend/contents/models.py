@@ -364,12 +364,10 @@ class EpisodeAudioTrack(models.Model):
         return self.language.native_name if self.language.native_name else self.language.name
 
     def generate_cloudflare_label(self):
-        """Generate Cloudflare-compatible label from language data"""
-        # Use language code + native name for Cloudflare
-        base_label = f"{self.language.code}_{self.language.name}"
-        # Sanitize for Cloudflare compatibility
-        # Cloudflare 64 char limit
-        return base_label.replace(" ", "_").replace("-", "_")[:64]
+        """Generate Cloudflare-compatible label using just the language code"""
+        # Use just the language code for consistent matching
+        # This ensures frontend "ta" matches backend "ta" exactly
+        return self.language.code
 
     def save(self, *args, **kwargs):
         # Generate Cloudflare-compatible label from language information
