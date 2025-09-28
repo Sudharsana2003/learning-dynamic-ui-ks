@@ -188,6 +188,7 @@ export default function App() {
     }
     checkForUpdates();
   }, []);
+
   const auth = useMemo<AuthContextType>(
     () => ({
       signIn: async (token: string) => {
