@@ -291,44 +291,81 @@ def add_audio_track(request, episode_id):
     episode = get_object_or_404(Episode, id=episode_id)
 
     try:
+        # Enhanced logging for debugging 400 errors
+        logger.info(f"Processing add_audio_track request for episode {episode_id}")
+        logger.info(f"Request method: {request.method}")
+        logger.info(f"Request content type: {request.content_type}")
+        logger.info(f"Request POST data: {request.POST}")
+        logger.info(f"Request FILES data: {list(request.FILES.keys())}")
+
         language_id = request.POST.get('language_id')
         is_default = request.POST.get('is_default') == 'true'
         audio_file = request.FILES.get('audio_file')
 
+        logger.info(
+            f"Parsed values - language_id: {language_id}, is_default: {is_default}, audio_file: {audio_file}")
+
+        # Additional validation
+        if audio_file:
+            logger.info(
+                f"Audio file details - name: {audio_file.name}, size: {audio_file.size}, content_type: {getattr(audio_file, 'content_type', 'unknown')}")
+
         if not language_id or not audio_file:
+            logger.warning(
+                f"Missing required fields - language_id: {language_id}, audio_file: {audio_file}")
             return JsonResponse({
                 'success': False,
                 'error': 'Language and audio file are required'
             }, status=400)
 
         language = get_object_or_404(Language, id=language_id)
+        logger.info(f"Found language: {language.name} (ID: {language.id})")
 
         # Check if track already exists for this language
         existing_track = episode.audio_tracks.filter(language=language).first()
         if existing_track:
+            logger.warning(
+                f"Duplicate audio track detected for language {language.name} on episode {episode_id} - existing track ID: {existing_track.id}")
             return JsonResponse({
                 'success': False,
-                'error': f'Audio track for {language.name} already exists'
+                'error': f'Audio track for {language.name} already exists. Please remove the existing track first or choose a different language.',
+                'existing_track_id': existing_track.id
             }, status=400)
 
+        logger.info("Starting transaction for audio track creation")
         with transaction.atomic():
-            # If this is set as default, remove default from other tracks
+            # Clear existing default flags when setting this as default
             if is_default:
+                logger.info(
+                    f"Clearing existing default tracks for episode {episode_id}")
                 episode.audio_tracks.update(is_default=False)
 
             # Create local audio track record (language model is source of truth for labeling)
-            audio_track = EpisodeAudioTrack.objects.create(
-                episode=episode,
-                language=language,
-                audio_file=audio_file,
-                is_default=is_default,
-                processing_status='uploading'
-            )
+            logger.info(
+                f"Creating EpisodeAudioTrack: episode={episode_id}, language={language_id}, is_default={is_default}")
+            try:
+                audio_track = EpisodeAudioTrack.objects.create(
+                    episode=episode,
+                    language=language,
+                    audio_file=audio_file,
+                    is_default=is_default,
+                    processing_status='uploading'
+                )
+                logger.info(
+                    f"Successfully created audio track with ID: {audio_track.id}")
+            except Exception as model_error:
+                logger.error(f"Model creation failed: {str(model_error)}")
+                return JsonResponse({
+                    'success': False,
+                    'error': f'Failed to create audio track: {str(model_error)}'
+                }, status=400)
 
             # Upload to Cloudflare Stream if video exists
             if episode.cloudflare_video_id:
                 try:
                     # Use the model method for cleaner code
+                    logger.info(
+                        f"Attempting to upload audio track {audio_track.id} to Cloudflare Stream")
                     audio_track.upload_to_cloudflare_stream()
 
                     return JsonResponse({
@@ -375,14 +412,14 @@ def remove_audio_track(request, episode_id, track_id):
     audio_track = get_object_or_404(EpisodeAudioTrack, id=track_id, episode=episode)
 
     try:
-        # Remove from Cloudflare if it exists
+        # Delete from Cloudflare Stream if track exists there
         if audio_track.cloudflare_track_id and episode.cloudflare_video_id:
             try:
                 audio_track.delete_from_cloudflare()
             except Exception as cf_error:
                 logger.warning(f"Failed to delete from Cloudflare: {str(cf_error)}")
 
-        # Remove local record
+        # Delete local database record
         language_name = audio_track.language.name
         audio_track.delete()
 
@@ -410,7 +447,7 @@ def set_default_audio_track(request, episode_id, track_id):
 
     try:
         with transaction.atomic():
-            # Remove default from all other tracks
+            # Clear default status from all other tracks for this episode
             episode.audio_tracks.update(is_default=False)
 
             # Set this track as default
@@ -425,7 +462,7 @@ def set_default_audio_track(request, episode_id, track_id):
                         video_id=episode.cloudflare_video_id,
                         audio_track_id=audio_track.cloudflare_track_id,
                         default=True,
-                        label=audio_track.track_label
+                        label=audio_track.cloudflare_label
                     )
                     if not edit_response.success:
                         logger.warning(
@@ -483,10 +520,10 @@ def refresh_audio_tracks(request, episode_id):
                 # Update status and metadata
                 old_status = local_track.processing_status
                 local_track.processing_status = cf_track['status']
-                local_track.track_label = cf_track['label'] or local_track.track_label
+                local_track.cloudflare_label = cf_track['label'] or local_track.cloudflare_label
                 local_track.is_default = cf_track['default']
                 local_track.save(
-                    update_fields=['processing_status', 'track_label', 'is_default'])
+                    update_fields=['processing_status', 'cloudflare_label', 'is_default'])
 
                 if old_status != local_track.processing_status:
                     updated_tracks.append({
@@ -515,8 +552,8 @@ def refresh_audio_tracks(request, episode_id):
 def upload_audio_to_cloudflare(audio_track, video_id):
     """Upload audio track to Cloudflare Stream from Azure Storage
 
-    Takes an audio file stored in Azure Storage and adds it to a Cloudflare Stream video
-    as an additional audio track. Uses signed URLs from Azure Storage for secure transfer.
+    Transfers an audio file from Azure Storage to Cloudflare Stream as an additional
+    audio track for a video. Handles URL conversion and authentication automatically.
     """
     from contents.cloudflare_utils import CloudflareStreamClient
 

@@ -313,7 +313,7 @@ class EpisodeAudioTrack(models.Model):
         result = client.stream.audio_tracks.copy(
             identifier=self.episode.cloudflare_video_id,
             account_id=account_id,
-            label=self.track_label,
+            label=self.cloudflare_label,
             file=self.audio_file.read(),
         )
         # Update model with Cloudflare audio track ID and status
@@ -329,7 +329,7 @@ class EpisodeAudioTrack(models.Model):
         help_text="Actual label used in Cloudflare Stream (auto-generated from language)",
     )
 
-    # Track metadata - language model is the source of truth
+    # Track metadata derived from language model
     is_default = models.BooleanField(
         default=False, help_text="Whether this is the default audio track"
     )
@@ -372,11 +372,11 @@ class EpisodeAudioTrack(models.Model):
         return base_label.replace(" ", "_").replace("-", "_")[:64]
 
     def save(self, *args, **kwargs):
-        # Auto-generate Cloudflare label from language data
+        # Generate Cloudflare-compatible label from language information
         if not self.cloudflare_label:
             self.cloudflare_label = self.generate_cloudflare_label()
 
-        # If this track is being set as default, unset other defaults for this episode
+        # Ensure only one track per episode is marked as default
         if self.is_default:
             EpisodeAudioTrack.objects.filter(
                 episode=self.episode,
@@ -467,7 +467,7 @@ class EpisodeAudioTrack(models.Model):
             account_id=account_id,
             identifier=self.episode.cloudflare_video_id,
             default=kwargs.get('default', self.is_default),
-            label=kwargs.get('label', self.track_label),
+            label=kwargs.get('label', self.cloudflare_label),
         )
         return result
 
@@ -506,7 +506,7 @@ class EpisodeAudioTrack(models.Model):
             response = client.upload_audio_track_from_url(
                 video_id=self.episode.cloudflare_video_id,
                 audio_url=audio_file_url,
-                label=self.track_label,
+                label=self.cloudflare_label,
                 default=self.is_default
             )
 

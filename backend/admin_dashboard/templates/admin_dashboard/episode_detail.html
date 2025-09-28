@@ -228,7 +228,7 @@
                                         {% endif %}
                                         {{ track.language.name }}
                                     </td>
-                                    <td>{{ track.track_label }}</td>
+                                    <td>{{ track.display_label }}</td>
                                     <td>
                                         {% if track.audio_file %}
                                             <span class="text-success">
@@ -370,10 +370,9 @@
                     </div>
                     
                     <div class="mb-3">
-                        <label for="track_label" class="form-label">Track Label</label>
-                        <input type="text" class="form-control" id="track_label" name="track_label" 
-                               placeholder="e.g., Hindi Audio">
-                        <div class="form-text">Will auto-generate if left empty</div>
+                        <div class="form-text text-muted">
+                            <i class="fas fa-info-circle"></i> Track label is automatically generated from the selected language
+                        </div>
                     </div>
                     
                     <div class="mb-3">
