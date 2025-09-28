@@ -768,7 +768,7 @@ class EpisodeAudioTrackAdmin(admin.ModelAdmin):
 
         actions = []
 
-        if obj.audio_file_url and not obj.cloudflare_track_id:
+        if obj.audio_file and not obj.cloudflare_track_id:
             actions.append(
                 f'<a href="#" onclick="uploadTrack({obj.pk})" style="color: #007cba;">📤 Upload</a>'
             )
@@ -796,9 +796,9 @@ class EpisodeAudioTrackAdmin(admin.ModelAdmin):
 
         for track in queryset:
             try:
-                if not track.audio_file_url:
+                if not track.audio_file:
                     self.message_user(
-                        request, f"Track {track} has no audio file URL.", level='warning')
+                        request, f"Track {track} has no audio file.", level='warning')
                     continue
                 if not track.episode.cloudflare_video_id:
                     self.message_user(

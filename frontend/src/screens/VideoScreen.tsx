@@ -7,6 +7,7 @@ import { useVideoPlayer } from "expo-video";
 import Slider from "@react-native-community/slider";
 import { getUserPaymentDashboard } from "../api/payment";
 import { spendCoins } from "../api/coin";
+import * as SecureStore from "expo-secure-store";
 
 import VideoPlayerWrapper from "../components/video/VideoPlayerWrappers";
 import OverlayControls from "../components/video/OverlayControls";
@@ -109,7 +110,7 @@ const VideoScreen = ({
   const [qualityVisible, setQualityVisible] = useState(false);
   const [episodesVisible, setEpisodesVisible] = useState(false);
   const [languageVisible, setLanguageVisible] = useState(false);
-  const [selectedLanguage, setSelectedLanguage] = useState("Ta");
+  const [selectedLanguage, setSelectedLanguage] = useState("ta"); // Default fallback, will be updated from user profile
   const [selectedQuality, setSelectedQuality] = useState(DEFAULT_QUALITY);
   const [availableQualities, setAvailableQualities] = useState<string[]>([]);
   const showTitle = episodes?.[0]?.show?.title || "";
@@ -172,6 +173,25 @@ const VideoScreen = ({
     };
 
     loadQualities();
+  }, []);
+
+  // Load user's preferred language from SecureStore
+  useEffect(() => {
+    const loadUserLanguagePreference = async () => {
+      try {
+        const storedLanguage = await SecureStore.getItemAsync("userLanguages");
+        
+        if (storedLanguage) {
+          console.log("Setting user's preferred language from storage:", storedLanguage);
+          setSelectedLanguage(storedLanguage);
+        }
+      } catch (error) {
+        console.error("Failed to load user language preference from storage:", error);
+        // Keep the default fallback language
+      }
+    };
+
+    loadUserLanguagePreference();
   }, []);
 
   // Manages episode status in user's saved list
@@ -259,7 +279,7 @@ const VideoScreen = ({
           streamData = await getValidStreamData(
             episodeId,
             selectedQuality || "auto",
-            episodePlayback?.stream_data?.language_code || null
+            selectedLanguage
           );
         } else {
           // Fallback to direct API call for backward compatibility
@@ -268,7 +288,7 @@ const VideoScreen = ({
             quality: selectedQuality || "auto",
             duration_seconds:
               episodePlayback?.stream_data?.duration_seconds || 1800,
-            language_code: episodePlayback?.stream_data?.language_code || null,
+            language_code: selectedLanguage,
             platform: "android",
           });
           streamData = response.data.stream_data;
@@ -296,6 +316,7 @@ const VideoScreen = ({
     cachedStream,
     onCacheStream,
     getValidStreamData,
+    selectedLanguage,
   ]);
 
   // Check if episode is locked and show unlock modal
@@ -459,7 +480,7 @@ const VideoScreen = ({
           episode_id: episodeId,
           quality: newQuality,
           duration_seconds: streamData.duration_seconds || 1800,
-          language_code: streamData.language_code || null,
+          language_code: selectedLanguage,
           platform: "android",
         });
 
