@@ -84,3 +84,16 @@ class EpisodeListSerializer(serializers.ModelSerializer):
             "release_date",
             "show_title",
         ]
+
+
+class EpisodeDetailSerializer(serializers.ModelSerializer):
+    show = ShowSerializer(read_only=True)
+
+    class Meta:
+        model = Episode
+        fields = [
+            "id",
+            "show",
+            "title",
+            "episode_number",
+        ]

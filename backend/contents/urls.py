@@ -3,7 +3,7 @@
 # Note: Admin endpoints are accessible via Django admin panel at /admin/
 from django.urls import path
 
-from .views import GenreListAPIView
+from .views import GenreListAPIView, EpisodeDetailAPIView
 from .api_views import (
     EpisodeMetadataAPIView,
     EpisodeStreamAPIView,
@@ -14,6 +14,8 @@ from .api_views import (
 urlpatterns = [
     # Basic content APIs
     path('genres/', GenreListAPIView.as_view(), name='genre-list'),
+     # Episode detail (episodeId -> showId resolution)
+     path('episodes/<int:episode_id>/detail/', EpisodeDetailAPIView.as_view(), name='episode-detail'),
 
     # Frontend-optimized episode APIs
     path('api/episodes/<int:episode_id>/metadata/',

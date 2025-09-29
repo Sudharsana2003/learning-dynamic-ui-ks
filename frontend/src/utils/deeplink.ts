@@ -9,10 +9,9 @@ export type DeepLinkType = 'video' | 'coins';
 export function buildAppPath(type: DeepLinkType, params: Record<string, any> = {}): string {
   switch (type) {
     case 'video': {
-      const { episodeId, showId } = params; // episode id + optional show id
+      const { episodeId } = params; // episode id only (public format)
       if (!episodeId) return 'video';
-      // If showId provided include it to satisfy share format: baseurl/video/episode_id/show_id
-      return showId ? `video/${episodeId}/${showId}` : `video/${episodeId}`;
+      return `video/${episodeId}`;
     }
     case 'coins':
       return 'coins';

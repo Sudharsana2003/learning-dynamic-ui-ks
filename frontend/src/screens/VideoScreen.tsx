@@ -131,6 +131,7 @@ const VideoScreen = ({
     cachedStream ?? episodePlayback?.stream_data ?? null
   );
   const [loadingStream, setLoadingStream] = useState(false);
+  const [userPaused, setUserPaused] = useState(false);
 
   const controlTimeoutRef = useRef<any>(null);
 
@@ -150,7 +151,6 @@ const VideoScreen = ({
   // Initialize video player with stream URL
   const player = useVideoPlayer(streamData?.stream_url ?? "", (p) => {
     p.loop = true;
-    p.play();
   });
 
   // Load available video qualities on component mount
@@ -361,17 +361,28 @@ const VideoScreen = ({
   });
 
   // Controls video playback based on screen visibility
+  // Manage play/pause based on active state & user intent
   useEffect(() => {
+    if (!player) return;
     if (isActive) {
-      player?.play();
-      // Track video start when becoming active
-      logStart(selectedQuality, selectedLanguage);
+      if (!userPaused && !isLocked && streamData?.stream_url) {
+        if (!player.playing) {
+          player.play();
+          logStart(selectedQuality, selectedLanguage);
+        }
+      } else {
+        if (player.playing && (userPaused || isLocked)) {
+          player.pause();
+          logPause(currentTime);
+        }
+      }
     } else {
-      player?.pause();
-      // Track video pause when becoming inactive
-      logPause(currentTime);
+      if (player.playing) {
+        player.pause();
+        logPause(currentTime);
+      }
     }
-  }, [isActive, logStart, logPause, selectedQuality, selectedLanguage, currentTime]);
+  }, [isActive, userPaused, isLocked, streamData?.stream_url, player, logStart, logPause, selectedQuality, selectedLanguage, currentTime]);
 
   // Receives playback position updates from VideoProgressTracker component
   const handleCurrentTimeUpdate = (time: number) => {
@@ -399,12 +410,10 @@ const VideoScreen = ({
     if (player) player.playbackRate = playbackSpeed;
   }, [playbackSpeed, player]);
 
-  // Autoplay when active, unlocked, and stream URL is ready
+  // Reset userPaused when episode changes & becomes active (optional design choice)
   useEffect(() => {
-    if (player && isActive && !isLocked && streamData?.stream_url) {
-      player.play();
-    }
-  }, [player, isActive, isLocked, streamData?.stream_url]);
+    if (isActive) setUserPaused(false);
+  }, [episodeId, isActive]);
 
   // Handles episode unlock with coin payment
   const handleUnlock = async () => {
@@ -533,21 +542,21 @@ const VideoScreen = ({
     if (wasPlaying) {
       player.pause();
       logPause(currentTime);
+      setUserPaused(true);
     } else {
       player.play();
       logResume(currentTime);
+      setUserPaused(false);
     }
-    
+
     if (controlTimeoutRef.current) clearTimeout(controlTimeoutRef.current);
   };
 
   const handleShare = async () => {
     try {
       // Create enhanced deep link with episode-specific URL
-      // Centralized deep link builder
       const { buildSmartShareUrl } = await import("../utils/deeplink");
-      const showIdForShare = episodes?.[0]?.show?.id;
-      const shareUrl: string = buildSmartShareUrl("video", { episodeId, showId: showIdForShare });
+      const shareUrl: string = buildSmartShareUrl("video", { episodeId });
 
       const episodeName = episodeTitle || "this KadhaiShorts episode";
       const episodeInfo = currentEpisodeNumber

@@ -32,7 +32,7 @@ type PlaybackData = {
 
 type RouteParams = {
   showId: number;
-  episodeId?: number;
+  episodeId?: number; 
 };
 
 const VideoFeedScreen: React.FC = () => {
@@ -278,12 +278,12 @@ const VideoFeedScreen: React.FC = () => {
         // Track episode view analytics
         if (episode) {
           const episodeTitle = episode.title || episode.name || `Episode ${episode.id}`;
-          logEpisodeView(
-            String(episode.id), 
-            String(showId), 
-            episodeTitle, 
-            'video_feed'
-          );
+            logEpisodeView(
+              String(episode.id), 
+              String(showId), 
+              episodeTitle, 
+              'video_feed'
+            );
           
           // Track engagement metrics for video swiping
           logUserInteraction('swipe', `episode_${episode.id}`, 'card', {
@@ -311,12 +311,12 @@ const VideoFeedScreen: React.FC = () => {
       // Track manual episode selection
       if (episode) {
         const episodeTitle = episode.title || episode.name || `Episode ${episode.id}`;
-        logEpisodeView(
-          String(episode.id), 
-          String(showId), 
-          episodeTitle, 
-          'manual_selection'
-        );
+          logEpisodeView(
+            String(episode.id), 
+            String(showId), 
+            episodeTitle, 
+            'manual_selection'
+          );
       }
       
       flatListRef.current?.scrollToIndex({ index, animated: true });
