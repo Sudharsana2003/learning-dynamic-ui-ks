@@ -279,16 +279,14 @@ const VideoScreen = ({
           streamData = await getValidStreamData(
             episodeId,
             selectedQuality || "auto",
-            selectedLanguage
+            // selectedLanguage
           );
         } else {
           // Fallback to direct API call for backward compatibility
           const response = await getVideoStream({
             episode_id: episodePlayback.episode_id ?? episodeId,
             quality: selectedQuality || "auto",
-            duration_seconds:
-              episodePlayback?.stream_data?.duration_seconds || 1800,
-            language_code: selectedLanguage,
+            // language_code: selectedLanguage,
             platform: "android",
           });
           streamData = response.data.stream_data;
@@ -479,8 +477,7 @@ const VideoScreen = ({
         const response = await getVideoStream({
           episode_id: episodeId,
           quality: newQuality,
-          duration_seconds: streamData.duration_seconds || 1800,
-          language_code: selectedLanguage,
+          // language_code: selectedLanguage,
           platform: "android",
         });
 
@@ -547,9 +544,10 @@ const VideoScreen = ({
   const handleShare = async () => {
     try {
       // Create enhanced deep link with episode-specific URL
-      let shareUrl: string;
-
-      shareUrl = `https://kadhaishorts.app/video/${episodeId}`;
+      // Centralized deep link builder
+      const { buildSmartShareUrl } = await import("../utils/deeplink");
+      const showIdForShare = episodes?.[0]?.show?.id;
+      const shareUrl: string = buildSmartShareUrl("video", { episodeId, showId: showIdForShare });
 
       const episodeName = episodeTitle || "this KadhaiShorts episode";
       const episodeInfo = currentEpisodeNumber
@@ -571,8 +569,8 @@ const VideoScreen = ({
 
   return (
     <View style={{ flex: 1, backgroundColor: "black", overflow: "hidden" }}>
-      {/* Back Button - absolute top-left */}
-      <View
+      {/* Temporary Hidden - Back Button */}
+      {/* <View
         style={{
           position: "absolute",
           top: 48,
@@ -592,7 +590,7 @@ const VideoScreen = ({
           label={episodesVisible ? showTitle : " "}
           color="#FFFFFF"
         />
-      </View>
+      </View> */}
       {/* Video Progress Tracker Component */}
       <VideoProgressTracker
         player={player}
@@ -675,7 +673,7 @@ const VideoScreen = ({
           setSpeedVisible(false);
           
           // Track playback speed change analytics
-          AnalyticsService.logEvent('video_speed_changed', {
+          AnalyticsService.logEvent("video_speed_changed", {
             episode_id: episodeId,
             previous_speed: previousSpeed,
             new_speed: speed,

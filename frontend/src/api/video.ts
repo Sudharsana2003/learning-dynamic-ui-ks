@@ -22,8 +22,7 @@ export const addEpisodeToMyList = async (episodeId: number) =>
 export const getVideoStream = (streamData: {
   episode_id: number;
   quality: string;
-  duration_seconds: number;
-  language_code?: string;
+  // language_code?: string; # Temporarily commented out due to backend issue
   platform?: string;
 }) => apiClient.post(`/user_progress/video/stream/`, streamData);
 

@@ -24,7 +24,20 @@
         "foregroundImage": "./src/assets/Kadhaishorts_Logo.png",
         "backgroundColor": "#000000"
       },
-      "permissions": ["BILLING", "READ_MEDIA_IMAGES"]
+      "permissions": ["BILLING", "READ_MEDIA_IMAGES"],
+      "intentFilters": [
+        {
+          "action": "VIEW",
+            "data": [
+              {
+                "scheme": "https",
+                "host": "calm-forest-0dc84d200.1.azurestaticapps.net",
+                "pathPrefix": "/video"
+              }
+            ],
+            "category": ["BROWSABLE", "DEFAULT"]
+        }
+      ]
     },
     "web": {
       "favicon": "./src/assets/Kadhaishorts_Logo.png"
