@@ -1,0 +1,29 @@
+{
+  "forced_update_screen": {
+    "title": "ಅಪ್ಡೇಟ್ ಅಗತ್ಯ",
+    "message": "ಮುಂದುವರೆಯಲು ಆ್ಯಪ್‌ನ ಹೊಸ ಆವೃತ್ತಿ ಅಗತ್ಯ. ದಯವಿಟ್ಟು ಸ್ಟೋರ್‌ನಿಂದ ಇತ್ತೀಚಿನ ಆವೃತ್ತಿಗೆ ಅಪ್ಡೇಟ್ ಮಾಡಿ.",
+    "update_button": "ಈಗ ಅಪ್ಡೇಟ್ ಮಾಡಿ"
+  },
+  "home_screen": {
+    "new_genre": "ಹೊಸ",
+    "continue_watching": "ವೀಕ್ಷಣೆ ಮುಂದುವರಿಸಿ",
+    "latest_releases": "ಇತ್ತೀಚಿನ ಬಿಡುಗಡೆಗಳು",
+    "coming_soon": "ಶೀಘ್ರದಲ್ಲೇ"
+  },
+  "bottom_tabs": {
+    "home": "ಮುಖ್ಯ",
+    "my_list": "ನನ್ನ ಪಟ್ಟಿ",
+    "profile": "ಪ್ರೊಫೈಲ್"
+  },
+  "coin_purchase_modal": {
+    "title": "ಕಾಯಿನ್‌ಗಳನ್ನು ಖರೀದಿಸಿ",
+    "balance": "ಬ್ಯಾಲೆನ್ಸ್:",
+    "loading": "ಲೋಡ್ ಆಗುತ್ತಿದೆ..."
+  },
+  "language_selection_modal": {
+    "title": "ಆಡಿಯೊ ಭಾಷೆ"
+  },
+  "quality_selection_modal": {
+    "title": "ವೀಡಿಯೊ ಗುಣಮಟ್ಟ"
+  }
+}

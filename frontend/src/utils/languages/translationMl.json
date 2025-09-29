@@ -1,0 +1,29 @@
+{
+  "forced_update_screen": {
+    "title": "അപ്ഡേറ്റ് ആവശ്യം",
+    "message": "തുടരാൻ ആപ്പിന്റെ പുതിയ പതിപ്പ് ആവശ്യമാണ്. ദയവായി സ്റ്റോറിൽ നിന്ന് ഏറ്റവും പുതിയ പതിപ്പിലേക്ക് അപ്ഡേറ്റ് ചെയ്യുക.",
+    "update_button": "ഇപ്പോൾ അപ്ഡേറ്റ് ചെയ്യുക"
+  },
+  "home_screen": {
+    "new_genre": "പുതിയ",
+    "continue_watching": "കാണൽ തുടരുക",
+    "latest_releases": "പുതിയ റിലീസുകൾ",
+    "coming_soon": "ഉടൻ വരുന്നു"
+  },
+  "bottom_tabs": {
+    "home": "ഹോം",
+    "my_list": "എന്റെ ലിസ്റ്റ്",
+    "profile": "പ്രൊഫൈൽ"
+  },
+  "coin_purchase_modal": {
+    "title": "കോയിനുകൾ വാങ്ങുക",
+    "balance": "ബാലൻസ്:",
+    "loading": "ലോഡ് ചെയ്യുന്നു..."
+  },
+  "language_selection_modal": {
+    "title": "ഓഡിയോ ഭാഷ"
+  },
+  "quality_selection_modal": {
+    "title": "വീഡിയോ ഗുണനിലവാരം"
+  }
+}

@@ -188,6 +188,7 @@ export default function App() {
     }
     checkForUpdates();
   }, []);
+
   const auth = useMemo<AuthContextType>(
     () => ({
       signIn: async (token: string) => {
@@ -380,14 +381,18 @@ export default function App() {
             <NavigationContainer
               ref={navigationRef}
               linking={{
-                prefixes: ["kadhaishorts://", "https://kadhaishorts.app"],
+                // Only using scheme + Azure Static Web App domain now
+                prefixes: [
+                  "kadhaishorts://",
+                  "https://calm-forest-0dc84d200.1.azurestaticapps.net"
+                ],
                 config: {
                   screens: {
                     VideoFeedScreen: {
-                      path: "video/:showId",
+                      path: "video/:episodeId/:showId?",
                       parse: {
+                        episodeId: (episodeId: string) => parseInt(episodeId, 10),
                         showId: (showId: string) => parseInt(showId, 10),
-                        episode: (episode: string) => parseInt(episode, 10),
                       },
                     },
                     CoinPurchaseScreen: "coins",
