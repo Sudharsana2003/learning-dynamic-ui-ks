@@ -141,11 +141,13 @@ class EpisodeAdmin(admin.ModelAdmin):
         "episode_number",
         "processing_status",
         "cloudflare_video_status",
+        "metadata_sync_status",
+        "cache_status",
         "audio_tracks_summary",
         "coin_cost",
         "is_active"
     )
-    list_filter = ("show", "is_active", "processing_status")
+    list_filter = ("show", "is_active", "processing_status", "metadata_synced")
     search_fields = ("title", "show__title")
     readonly_fields = ("cloudflare_video_id", "video_upload_url",
                        "created_at", "upload_action_buttons", "audio_tracks_summary")
@@ -171,7 +173,7 @@ class EpisodeAdmin(admin.ModelAdmin):
             "fields": ("coin_cost", "unlock_time", "is_active")
         }),
         ("Metadata", {
-            "fields": ("created_at", "total_views"),
+            "fields": ("metadata_synced", "video_duration", "created_at", "total_views"),
             "classes": ("collapse",)
         })
     )
@@ -180,7 +182,11 @@ class EpisodeAdmin(admin.ModelAdmin):
         "generate_upload_urls",
         "refresh_cloudflare_status",
         "test_stream_access",
-        "invalidate_metadata"
+        "invalidate_metadata",
+        "sync_metadata_from_cloudflare",
+        "force_metadata_sync",
+        "clear_all_caches",
+        "warm_metadata_cache"
     ]
 
     @admin.action(description="Invalidate metadata cache for selected episodes")
@@ -189,6 +195,170 @@ class EpisodeAdmin(admin.ModelAdmin):
             episode.invalidate_metadata()
             self.message_user(
                 request, f"Invalidated metadata cache for '{episode.title}'.")
+
+    @admin.action(description="Sync metadata from Cloudflare for selected episodes")
+    def sync_metadata_from_cloudflare(self, request, queryset):
+        """Sync metadata for episodes that haven't been synced yet"""
+        synced_count = 0
+        failed_count = 0
+
+        for episode in queryset:
+            if not episode.cloudflare_video_id:
+                messages.warning(
+                    request,
+                    f"Episode '{episode.title}' has no Cloudflare video ID"
+                )
+                continue
+
+            try:
+                if episode.sync_metadata_from_cloudflare():
+                    synced_count += 1
+                    messages.success(
+                        request,
+                        f"Synced metadata for '{episode.title}'"
+                    )
+                else:
+                    failed_count += 1
+                    messages.error(
+                        request,
+                        f"Failed to sync metadata for '{episode.title}'"
+                    )
+            except Exception as e:
+                failed_count += 1
+                messages.error(
+                    request,
+                    f"Error syncing '{episode.title}': {str(e)}"
+                )
+
+        if synced_count > 0:
+            messages.success(
+                request,
+                f"Successfully synced metadata for {synced_count} episodes"
+            )
+        if failed_count > 0:
+            messages.error(
+                request,
+                f"Failed to sync metadata for {failed_count} episodes"
+            )
+
+    @admin.action(description="Force metadata re-sync for selected episodes")
+    def force_metadata_sync(self, request, queryset):
+        """Force re-sync metadata even if already synced"""
+        synced_count = 0
+        failed_count = 0
+
+        for episode in queryset:
+            if not episode.cloudflare_video_id:
+                messages.warning(
+                    request,
+                    f"Episode '{episode.title}' has no Cloudflare video ID"
+                )
+                continue
+
+            try:
+                # Force re-sync by invalidating first
+                episode.invalidate_metadata()
+
+                if episode.sync_metadata_from_cloudflare():
+                    synced_count += 1
+                    messages.success(
+                        request,
+                        f"Force-synced metadata for '{episode.title}'"
+                    )
+                else:
+                    failed_count += 1
+                    messages.error(
+                        request,
+                        f"Failed to force-sync metadata for '{episode.title}'"
+                    )
+            except Exception as e:
+                failed_count += 1
+                messages.error(
+                    request,
+                    f"Error force-syncing '{episode.title}': {str(e)}"
+                )
+
+        if synced_count > 0:
+            messages.success(
+                request,
+                f"Successfully force-synced metadata for {synced_count} episodes"
+            )
+        if failed_count > 0:
+            messages.error(
+                request,
+                f"Failed to force-sync metadata for {failed_count} episodes"
+            )
+
+    @admin.action(description="Clear all caches for selected episodes")
+    def clear_all_caches(self, request, queryset):
+        """Clear all cached data for selected episodes"""
+        cleared_count = 0
+
+        for episode in queryset:
+            try:
+                episode.invalidate_metadata()
+                cleared_count += 1
+            except Exception as e:
+                messages.error(
+                    request,
+                    f"Failed to clear cache for '{episode.title}': {str(e)}"
+                )
+
+        if cleared_count > 0:
+            messages.success(
+                request,
+                f"Successfully cleared caches for {cleared_count} episodes"
+            )
+
+    @admin.action(description="Warm metadata cache for selected episodes")
+    def warm_metadata_cache(self, request, queryset):
+        """Pre-load metadata cache for selected episodes"""
+        warmed_count = 0
+        failed_count = 0
+
+        for episode in queryset:
+            if not episode.cloudflare_video_id:
+                messages.warning(
+                    request,
+                    f"Episode '{episode.title}' has no Cloudflare video ID"
+                )
+                continue
+
+            try:
+                # Force metadata sync to warm cache
+                if episode.sync_metadata_from_cloudflare():
+                    # Also warm the metadata URLs cache
+                    from contents.cloudflare_utils import get_stream_urls
+                    get_stream_urls(episode)  # This will cache the URLs
+
+                    warmed_count += 1
+                    messages.success(
+                        request,
+                        f"Warmed cache for '{episode.title}'"
+                    )
+                else:
+                    failed_count += 1
+                    messages.error(
+                        request,
+                        f"Failed to warm cache for '{episode.title}'"
+                    )
+            except Exception as e:
+                failed_count += 1
+                messages.error(
+                    request,
+                    f"Error warming cache for '{episode.title}': {str(e)}"
+                )
+
+        if warmed_count > 0:
+            messages.success(
+                request,
+                f"Successfully warmed caches for {warmed_count} episodes"
+            )
+        if failed_count > 0:
+            messages.error(
+                request,
+                f"Failed to warm caches for {failed_count} episodes"
+            )
 
     def cloudflare_video_status(self, obj):
         """Display Cloudflare video status with action buttons"""
@@ -215,6 +385,71 @@ class EpisodeAdmin(admin.ModelAdmin):
             obj.cloudflare_video_id[:20] + "..." if len(
                 obj.cloudflare_video_id) > 20 else obj.cloudflare_video_id
         )
+
+    def metadata_sync_status(self, obj):
+        """Display metadata sync status with visual indicators"""
+        if not obj.cloudflare_video_id:
+            return format_html(
+                '<span style="color: #6c757d;">❌ No Video ID</span>'
+            )
+
+        if obj.metadata_synced:
+            duration_text = f" ({obj.video_duration:.0f}s)" if obj.video_duration else ""
+            return format_html(
+                '<span style="color: green;">✅ Synced{}</span><br>'
+                '<small style="color: #6c757d;">Ready for streaming</small>',
+                duration_text
+            )
+        else:
+            return format_html(
+                '<span style="color: red;">❌ Not Synced</span><br>'
+                '<small style="color: #d63384;">First stream will be slow</small>'
+            )
+
+    metadata_sync_status.short_description = "Metadata Sync"
+    metadata_sync_status.admin_order_field = "metadata_synced"
+
+    def cache_status(self, obj):
+        """Display cache status for episode metadata"""
+        if not obj.cloudflare_video_id:
+            return format_html('<span style="color: #6c757d;">❌ No Video ID</span>')
+
+        try:
+            from django.core.cache import cache
+
+            # Check metadata cache
+            metadata_cache_key = f"episode_metadata_{obj.id}_{obj.cloudflare_video_id}"
+            metadata_cached = cache.get(metadata_cache_key) is not None
+
+            # Check sync cache
+            sync_cache_key = f"metadata_sync_{obj.cloudflare_video_id}"
+            sync_cached = cache.get(sync_cache_key) is not None
+
+            status_parts = []
+            if metadata_cached:
+                status_parts.append('<span style="color: green;">📋 Metadata</span>')
+            else:
+                status_parts.append('<span style="color: #6c757d;">📋 Metadata</span>')
+
+            if sync_cached:
+                status_parts.append('<span style="color: green;">🔄 Sync</span>')
+            else:
+                status_parts.append('<span style="color: #6c757d;">🔄 Sync</span>')
+
+            cache_summary = "Cached" if (metadata_cached or sync_cached) else "No cache"
+            color = "green" if (metadata_cached or sync_cached) else "#6c757d"
+
+            return format_html(
+                '<div style="color: {};">{}</div>'
+                '<small>{}</small>',
+                color,
+                cache_summary,
+                ' | '.join(status_parts)
+            )
+        except Exception:
+            return format_html('<span style="color: red;">❌ Cache Error</span>')
+
+    cache_status.short_description = "Cache Status"
 
     def audio_tracks_summary(self, obj):
         """Display summary of audio tracks with quick actions"""

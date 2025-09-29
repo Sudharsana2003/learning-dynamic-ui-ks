@@ -12,11 +12,14 @@
       "resizeMode": "contain",
       "backgroundColor": "#000000"
     },
-    "assetBundlePatterns": ["**/*"],
+    "assetBundlePatterns": [
+      "**/*"
+    ],
     "scheme": "kadhaishorts",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.victopialabs.kadhaishorts"
+      "bundleIdentifier": "com.victopialabs.kadhaishorts",
+      "appleTeamId": "U26Y6X36XR"
     },
     "android": {
       "package": "com.victopialabs.kadhaishorts",
