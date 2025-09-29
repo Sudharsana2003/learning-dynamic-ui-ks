@@ -63,6 +63,7 @@ import AddUserInfoScreen from "./src/screens/AddUserInfoScreen";
 import OtpVerificationScreen from "./src/screens/OtpVerificationScreen";
 import VerificationSuccessScreen from "./src/screens/VerificationSuccessScreen";
 import VideoFeedScreen from "./src/screens/VideoFeedScreen";
+import EpisodeEntryScreen from "./src/screens/EpisodeEntryScreen";
 import SelectLanguageScreen from "./src/screens/SelectLanguageScreen";
 import BottomTabNavigator from "./src/navigation/BottomTabNavigator";
 import SearchScreen from "./src/screens/SearchScreen";
@@ -388,11 +389,11 @@ export default function App() {
                 ],
                 config: {
                   screens: {
-                    VideoFeedScreen: {
-                      path: "video/:episodeId/:showId?",
+                    EpisodeEntryScreen: {
+                      // Deep link entry: only episodeId is public; we resolve showId then navigate
+                      path: "video/:episodeId",
                       parse: {
                         episodeId: (episodeId: string) => parseInt(episodeId, 10),
-                        showId: (showId: string) => parseInt(showId, 10),
                       },
                     },
                     CoinPurchaseScreen: "coins",
@@ -440,6 +441,7 @@ export default function App() {
                     <Stack.Screen name="Root" component={BottomTabNavigator} />
                     <Stack.Screen name="Search" component={SearchScreen} />
                     <Stack.Screen name="Home" component={HomeScreen} />
+                    <Stack.Screen name="EpisodeEntryScreen" component={EpisodeEntryScreen} />
                     <Stack.Screen
                       name="VideoFeedScreen"
                       component={VideoFeedScreen}

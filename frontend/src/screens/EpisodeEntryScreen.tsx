@@ -1,0 +1,77 @@
+import React, { useEffect } from 'react';
+import { View, ActivityIndicator, Text } from 'react-native';
+import { useRoute, useNavigation } from '@react-navigation/native';
+import { getEpisodeDetail } from 'api/video';
+
+/**
+ * This lightweight gate screen is the deep link target for paths like /video/:episodeId.
+ * It looks up the episode's showId using the backend Episode Detail API, then seamlessly
+ * forwards the user to the real VideoFeedScreen with both showId and episodeId provided.
+ *
+ * Keeping this resolution outside VideoFeedScreen honors the requirement to not modify
+ * the main feed screen and ensures navigation always supplies showId.
+ */
+
+ type RouteParams = {
+  episodeId?: number;
+  showId?: number; // If provided internally, we bypass fetch
+};
+
+const EpisodeEntryScreen: React.FC = () => {
+  const route = useRoute();
+  const navigation = useNavigation<any>();
+  const { episodeId, showId } = route.params as RouteParams;
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const forward = (resolvedShowId: number) => {
+      if (cancelled) return;
+      // Replace so the intermediate screen does not remain in history
+      navigation.replace('VideoFeedScreen', { showId: resolvedShowId, episodeId });
+    };
+
+    const resolveAndForward = async () => {
+      if (!episodeId) {
+        if (!cancelled) {
+          // Missing episode id entirely – send user to Root
+            navigation.reset({ index: 0, routes: [{ name: 'Root' }] });
+        }
+        return;
+      }
+      try {
+        const res = await getEpisodeDetail(episodeId);
+        // Support both possible backend shapes: show:{id: X} or show_id: X
+        const sid = res?.data?.show?.id ?? res?.data?.show_id;
+        if (sid) {
+          forward(sid);
+        } else {
+          console.warn('Episode detail returned no show id for episode', episodeId);
+          navigation.reset({ index: 0, routes: [{ name: 'Root' }] });
+        }
+      } catch (e) {
+        console.warn('Failed to resolve showId for episode', episodeId, e);
+        navigation.reset({ index: 0, routes: [{ name: 'Root' }] });
+      }
+    };
+
+    if (showId && episodeId) {
+      forward(showId);
+    } else if (episodeId) {
+      resolveAndForward();
+    } else {
+      navigation.reset({ index: 0, routes: [{ name: 'Root' }] });
+    }
+
+    return () => { cancelled = true; };
+  }, [episodeId, showId, navigation]);
+
+  return (
+    <View style={{ flex: 1, backgroundColor: 'black', alignItems: 'center', justifyContent: 'center' }}>
+      <ActivityIndicator color="#fff" />
+      {!episodeId && <Text style={{ color: 'black', marginTop: 12 }}>Redirecting…</Text>}
+    </View>
+  );
+};
+
+export default EpisodeEntryScreen;

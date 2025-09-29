@@ -33,3 +33,7 @@ export const getVideoQualities = () =>
 // Get show episodes
 export const getShowEpisodes = (showId: number) =>
   apiClient.get(`/user_progress/video/episodes/${showId}/`);
+
+// Resolve show id from an episode id
+export const getEpisodeDetail = (episodeId: number) =>
+  apiClient.get(`/contents/episodes/${episodeId}/detail/`);
