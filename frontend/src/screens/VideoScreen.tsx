@@ -16,6 +16,7 @@ import SettingsModal from "../components/video/SettingsModal";
 import SpeedSelectionModal from "../components/video/SpeedSelectionModal";
 import LanguageSelectionModal from "../components/video/LanguageSelectionModal";
 import QualitySelectionModal from "../components/video/QualitySelectionModal";
+import VideoLoadingScreen from "../components/video/VideoLoadingScreen";
 import PlaylistIcon from "@assets/videoPlayer/episodPlayIcon.svg";
 import EpisodesModal from "@components/video/EpisodesModal";
 import UnlockEpisodeModal from "@components/video/UnlockEpisodeModal";
@@ -703,7 +704,11 @@ const VideoScreen = ({
 
       {/* Video Player */}
       {loadingStream ? (
-        <ActivityIndicator color="#fff" style={{ marginTop: 100 }} />
+        <VideoLoadingScreen 
+          episodeTitle={episodeTitle}
+          showEpisodeInfo={true}
+          spinnerColor="#E50914"
+        />
       ) : (
         player && (
           <VideoPlayerWrapper
