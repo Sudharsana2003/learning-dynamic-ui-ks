@@ -27,6 +27,7 @@ urlpatterns = [
     # Admin content management
     path("api/contents/", include("contents.urls")),
     path("api/languages/", include("language.urls")),
+    path("api/notifications/", include("notification.urls")),
     # Admin Dashboard for Content Management (Internal Only)
     path("dashboard/", include("admin_dashboard.urls")),
     # Analytics and metrics

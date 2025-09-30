@@ -19,6 +19,7 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.victopialabs.kadhaishorts",
+      "googleServicesFile": "./GoogleService-Info.plist",
       "appleTeamId": "U26Y6X36XR"
     },
     "android": {
@@ -27,7 +28,9 @@
         "foregroundImage": "./src/assets/Kadhaishorts_Logo.png",
         "backgroundColor": "#000000"
       },
-      "permissions": ["BILLING", "READ_MEDIA_IMAGES"],
+      "permissions": ["BILLING", "READ_MEDIA_IMAGES", "NOTIFICATIONS"],
+      "googleServicesFile": "./google-services.json",
+      "useFcmV1": true,
       "intentFilters": [
         {
           "action": "VIEW",
@@ -51,12 +54,17 @@
       "expo-secure-store",
       "expo-dev-client",
       "expo-video",
+      "expo-notifications",
       "./withCapturePrevention"
     ],
     "extra": {
       "eas": {
         "projectId": "b832c7ad-a387-486d-b206-5f2a3d7c7387"
       }
+    },
+    "notification": {
+      "icon": "./src/assets/Kadhaishorts_Logo.png",
+      "color": "#FFFFFF"
     }
   }
 }

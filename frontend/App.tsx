@@ -71,6 +71,9 @@ import SplashScreen from "./src/components/SplashScreen";
 import HomeScreen from "./src/screens/HomeScreen";
 import SettingsScreen from "./src/screens/SettingsScreen";
 import ForcedUpdateScreen from "@components/ForcedUpdateScreen";
+import { registerForPushNotificationsAsync } from "./utils/notificationUtils";
+import { registerFCMTokenAPI } from "./services/notificationsAPI";
+import * as Notifications from 'expo-notifications';
 
 const Stack = createNativeStackNavigator();
 
@@ -342,6 +345,43 @@ export default function App() {
       }
     }
   }, [isAuthenticated, navigationRef]);
+
+  // Register for push notifications (only when authenticated so token can be associated to user)
+  useEffect(() => {
+    if (!isAuthenticated) {
+      console.log("Skipping push notification registration – user not authenticated yet.");
+      return;
+    }
+    let mounted = true;
+    const setupNotifications = async () => {
+      try {
+        const token = await registerForPushNotificationsAsync();
+        console.log("Obtained push token:", token);
+        if (token && mounted) {
+          try {
+            await registerFCMTokenAPI(token, Platform.OS);
+            console.log("FCM/Push token registered successfully");
+          } catch (apiErr: any) {
+            console.error("Failed to register FCM/Push token", apiErr?.response?.data || apiErr.message);
+          }
+        }
+      } catch (e) {
+        console.log("Notification setup error", e);
+      }
+    };
+    setupNotifications();
+
+    const notificationListener = Notifications.addNotificationReceivedListener(
+      (notification: Notifications.Notification) => {
+        console.log("Notification received:", notification);
+      }
+    );
+
+    return () => {
+      mounted = false;
+      notificationListener.remove();
+    };
+  }, [isAuthenticated]);
 
   // Show forced update screen if required
   if (forceUpdate) {

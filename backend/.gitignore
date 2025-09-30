@@ -13,16 +13,20 @@ ENV/
 *.env
 *.env.*
 
+
 # Django
 *.log
 db.sqlite3
+*.sqlite3
+*.sqlite3-shm
+*.sqlite3-wal
 media/
 staticfiles/
 local_settings.py
 instance/
 *.pot
 *.pyc
-
+./serviceaccount.json
 # VSCode and IDE files
 .vscode/
 .idea/
