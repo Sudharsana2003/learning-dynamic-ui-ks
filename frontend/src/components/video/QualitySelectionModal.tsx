@@ -1,11 +1,20 @@
-import React from "react";
-import { View, Text, TouchableOpacity, FlatList } from "react-native";
-import Modal from "react-native-modal";
+import React, { useRef, useEffect } from "react";
+import { 
+  View, 
+  Text, 
+  TouchableOpacity, 
+  FlatList, 
+  Animated, 
+  Modal,
+  TouchableWithoutFeedback,
+  PanResponder
+} from "react-native";
+import * as Haptics from "expo-haptics";
 import HDVideoIconWhite from "@assets/videoPlayer/SettingsDrawerIcons/hd-video-icon-white.svg";
 import TickIcon from "@assets/videoPlayer/SettingsDrawerIcons/Selected tick-icon.svg";
 import { typography } from "theme/typography";
-import { getQualityLabel } from "manualData/VideoPlayer";
 import { useTranslation } from "react-i18next";
+import { getQualityDisplayLabel } from "../../utils/qualityBandwidthUtils";
 
 type Props = {
   visible: boolean;
@@ -23,103 +32,209 @@ const QualitySelectionModal: React.FC<Props> = ({
   onSelectQuality,
 }) => {
   const { t } = useTranslation();
+
+  const slideAnim = useRef(new Animated.Value(500)).current;
+  const bounceAnim = useRef(new Animated.Value(0)).current;
+  const backdropAnim = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    if (visible) {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      
+      // Start with modal off-screen
+      slideAnim.setValue(500);
+      backdropAnim.setValue(0);
+      
+      // Animate in
+      Animated.parallel([
+        Animated.spring(slideAnim, {
+          toValue: 0,
+          useNativeDriver: true,
+          tension: 65,
+          friction: 11,
+        }),
+        Animated.timing(backdropAnim, {
+          toValue: 1,
+          duration: 300,
+          useNativeDriver: true,
+        }),
+      ]).start();
+    } else {
+      Animated.parallel([
+        Animated.timing(slideAnim, {
+          toValue: 500,
+          duration: 250,
+          useNativeDriver: true,
+        }),
+        Animated.timing(backdropAnim, {
+          toValue: 0,
+          duration: 250,
+          useNativeDriver: true,
+        }),
+      ]).start();
+    }
+  }, [visible]);
+
+  const panResponder = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onMoveShouldSetPanResponder: (_, gestureState) => {
+        return Math.abs(gestureState.dy) > 5;
+      },
+      onPanResponderMove: (_, gestureState) => {
+        if (gestureState.dy > 0) {
+          slideAnim.setValue(gestureState.dy);
+        }
+        
+        // Bounce on swipe up
+        if (gestureState.dy < -20) {
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+          Animated.sequence([
+            Animated.spring(bounceAnim, {
+              toValue: -15,
+              useNativeDriver: true,
+              tension: 300,
+              friction: 10,
+            }),
+            Animated.spring(bounceAnim, {
+              toValue: 0,
+              useNativeDriver: true,
+              tension: 300,
+              friction: 10,
+            }),
+          ]).start();
+        }
+      },
+      onPanResponderRelease: (_, gestureState) => {
+        if (gestureState.dy > 50) {
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+          onClose();
+        } else {
+          Animated.spring(slideAnim, {
+            toValue: 0,
+            useNativeDriver: true,
+            tension: 65,
+            friction: 11,
+          }).start();
+        }
+      },
+    })
+  ).current;
+
+  if (!visible) return null;
+
   return (
     <Modal
-      isVisible={visible}
-      onBackdropPress={onClose}
-      onBackButtonPress={onClose}
-      onSwipeComplete={onClose}
-      swipeDirection={["down"]}
-      backdropOpacity={0}
-      animationInTiming={200}
-      animationOutTiming={200}
-      animationIn="slideInUp"
-      animationOut="slideOutDown"
-      style={{ justifyContent: "flex-end", margin: 0 }}
-      accessibilityLabel={t("quality_selection_modal.accessibility_label")}
-      useNativeDriver={true}
-      hideModalContentWhileAnimating={false}
+      transparent
+      visible={visible}
+      animationType="none"
+      onRequestClose={onClose}
+      statusBarTranslucent
     >
-      <View
-        style={{
-          backgroundColor: "#000",
-          borderTopLeftRadius: 20,
-          borderTopRightRadius: 20,
-          paddingHorizontal: 20,
-          paddingTop: 20,
-          paddingBottom: 35,
-          width: "100%",
-        }}
-      >
-        {/* Drag handle */}
-        <View
-          style={{
-            alignSelf: "center",
-            width: 40,
-            height: 4,
-            borderRadius: 2,
-            backgroundColor: "#666",
-            marginBottom: 12,
-          }}
-        />
+      <TouchableWithoutFeedback onPress={() => {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        onClose();
+      }}>
+        <Animated.View style={{
+          position: 'absolute',
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          backgroundColor: 'rgba(0, 0, 0, 0.5)',
+          justifyContent: 'flex-end',
+          opacity: backdropAnim,
+          zIndex: 9999,
+        }}>
+          <TouchableWithoutFeedback>
+            <Animated.View
+              {...panResponder.panHandlers}
+              style={{
+                transform: [
+                  { translateY: slideAnim },
+                  { translateY: bounceAnim }
+                ],
+                backgroundColor: "#111",
+                borderTopLeftRadius: 20,
+                borderTopRightRadius: 20,
+                padding: 16,
+                paddingBottom: 30,
+                width: "100%",
+              }}
+            >
+              {/* Drag handle */}
+              <View
+                style={{
+                  alignSelf: "center",
+                  width: 40,
+                  height: 4,
+                  borderRadius: 2,
+                  backgroundColor: "#444",
+                  marginBottom: 16,
+                }}
+              />
 
-        {/* Header */}
-        <View
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            marginBottom: 20,
-          }}
-        >
-          <HDVideoIconWhite width={22} height={22} style={{ marginRight: 8 }} />
-          <Text style={typography.heading2}>
-            {t("quality_selection_modal.title")}
-          </Text>
-        </View>
-
-        {/* Quality options */}
-        <FlatList
-          data={qualities}
-          keyExtractor={(item) => item}
-          renderItem={({ item }) => {
-            const isSelected = item === selectedQuality;
-            return (
-              <TouchableOpacity
+              {/* Header */}
+              <View
                 style={{
                   flexDirection: "row",
                   alignItems: "center",
-                  paddingVertical: 14,
+                  marginBottom: 20,
                 }}
-                onPress={() => onSelectQuality(item)}
-                accessibilityRole="button"
-                accessibilityLabel={t(
-                  "quality_selection_modal.select_quality_accessibility_label",
-                  { quality: item }
-                )}
               >
-                {isSelected ? (
-                  <TickIcon
-                    width={20}
-                    height={20}
-                    style={{ marginRight: 10 }}
-                  />
-                ) : (
-                  <View style={{ width: 20, marginRight: 10 }} />
-                )}
+                <HDVideoIconWhite width={24} height={24} />
                 <Text
-                  style={[
-                    typography.bodyText,
-                    { color: "#929596" },
-                    isSelected && { fontWeight: "bold", color: "#FFF" },
-                  ]}
+                  style={{
+                    ...typography.heading2,
+                    color: "#fff",
+                    marginLeft: 12,
+                    flex: 1,
+                  }}
                 >
-                  {getQualityLabel(item)}
+                  {t("videoPlayer.quality")}
                 </Text>
-              </TouchableOpacity>
-            );
-          }}
-        />
-      </View>
+              </View>
+
+              {/* Quality Options */}
+              <FlatList
+                data={qualities}
+                keyExtractor={(item) => item}
+                renderItem={({ item }) => {
+                  const isSelected = item === selectedQuality;
+                  return (
+                    <TouchableOpacity
+                      onPress={() => {
+                        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                        onSelectQuality(item);
+                      }}
+                      style={{
+                        flexDirection: "row",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        paddingVertical: 16,
+                        paddingHorizontal: 8,
+                      }}
+                    >
+                      <Text
+                        style={{
+                          ...typography.bodyText,
+                          color: isSelected ? "#fff" : "#999",
+                          fontWeight: isSelected ? "600" : "400",
+                        }}
+                      >
+                        {getQualityDisplayLabel(item)}
+                      </Text>
+                      {isSelected && (
+                        <TickIcon width={20} height={20} />
+                      )}
+                    </TouchableOpacity>
+                  );
+                }}
+              />
+            </Animated.View>
+          </TouchableWithoutFeedback>
+        </Animated.View>
+      </TouchableWithoutFeedback>
     </Modal>
   );
 };

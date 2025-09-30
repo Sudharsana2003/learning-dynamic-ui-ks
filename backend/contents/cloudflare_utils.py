@@ -641,16 +641,17 @@ class CloudflareStreamClient:
     def upload_audio_track_from_url(self, video_id: str, audio_url: str,
                                     label: str, default: bool = False) -> CloudflareResponse:
         """
-        Upload audio track from URL to Cloudflare Stream video
+        Uploads audio track from URL to existing Cloudflare Stream video.
+        Supports setting language metadata via label field.
 
         Args:
             video_id: Cloudflare Stream video identifier
-            audio_url: URL of the audio file to add
-            label: Label for the audio track
+            audio_url: Publicly accessible URL of the audio file
+            label: Track label (used for language identification)
             default: Whether this should be the default audio track
 
         Returns:
-            CloudflareResponse with audio track information
+            CloudflareResponse with audio track information including uid and status
         """
         try:
             # Add audio track to video from URL using Cloudflare Stream API
@@ -929,6 +930,9 @@ def get_episode_metadata(episode) -> Optional[Dict]:
     Modern implementation using CloudflareResponse for consistent error handling.
     Combines local episode data with Cloudflare Stream technical information.
 
+    Frontend manages language selection independently through user preferences.
+    This endpoint provides only the available audio tracks for display.
+
     Args:
         episode: Episode model instance
 
@@ -963,9 +967,6 @@ def get_episode_metadata(episode) -> Optional[Dict]:
                 "cloudflare_track_id": track.cloudflare_track_id,
             })
 
-        # Get available language codes for compatibility
-        available_languages = list(episode.available_languages)
-
         metadata = {
             "episode_id": episode.id,
             "cloudflare_video_id": episode.cloudflare_video_id,
@@ -974,8 +975,6 @@ def get_episode_metadata(episode) -> Optional[Dict]:
             "episode_number": episode.episode_number,
             "duration": video_details.get("duration"),
             "status": video_details.get("status"),
-            "default_language": episode.default_language.code if episode.default_language else None,
-            "available_languages": available_languages,
             "audio_tracks": audio_tracks,
             "processing_status": episode.processing_status,
             "is_streamable": episode.is_streamable,

@@ -367,3 +367,81 @@ class TopContentAPIView(APIView):
                 {'error': 'Failed to fetch top content'},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
+
+
+@method_decorator(csrf_exempt, name='dispatch')
+class QualityChoiceAnalyticsView(APIView):
+    """
+    Records analytics for user video quality selections.
+    Frontend determines quality and bandwidth hints, this endpoint logs the choices.
+    """
+    permission_classes = [AllowAny]  # Allow anonymous users for analytics
+
+    def post(self, request):
+        """
+        Records user quality preference and bandwidth analytics.
+
+        Request body:
+            episode_id (int): Episode identifier
+            quality_chosen (str): Selected quality (e.g., "720p", "auto")
+            bandwidth_hint (float, optional): Associated bandwidth in Mbps
+            user_agent (str, optional): Client user agent string
+            network_type (str, optional): Network connection type
+
+        Returns:
+            JSON response with success status
+        """
+        try:
+            data = request.data
+
+            # Basic validation
+            episode_id = data.get('episode_id')
+            quality_chosen = data.get('quality_chosen')
+            bandwidth_hint = data.get('bandwidth_hint')
+
+            if not episode_id or not quality_chosen:
+                return Response(
+                    {'error': 'episode_id and quality_chosen are required'},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+
+            # Validate episode exists
+            try:
+                Episode.objects.get(id=episode_id, is_active=True)
+            except Episode.DoesNotExist:
+                return Response(
+                    {'error': 'Episode not found'},
+                    status=status.HTTP_404_NOT_FOUND
+                )
+
+            # Create analytics event
+            event_data = {
+                'episode_id': episode_id,
+                'quality_chosen': quality_chosen,
+                'bandwidth_hint': bandwidth_hint,
+                'user_agent': data.get('user_agent', ''),
+                'network_type': data.get('network_type', ''),
+                'timestamp': timezone.now().isoformat(),
+            }
+
+            AnalyticsService.track_event(
+                user_id=request.user.id if request.user.is_authenticated else None,
+                event_type='video_quality_choice',
+                metadata=event_data,
+                request=request
+            )
+
+            logger.info(
+                f"Quality choice analytics recorded: {quality_chosen} for episode {episode_id}")
+
+            return Response({
+                'success': True,
+                'message': 'Quality choice analytics recorded'
+            })
+
+        except Exception as e:
+            logger.error(f"Error recording quality choice analytics: {e}")
+            return Response(
+                {'error': 'Failed to record analytics'},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )

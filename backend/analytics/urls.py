@@ -20,6 +20,8 @@ urlpatterns = [
     path('api/dashboard/', api_views.DashboardMetricsAPIView.as_view(), name='dashboard_api'),
     path('api/realtime/', api_views.RealtimeStatsAPIView.as_view(), name='realtime_api'),
     path('api/top-content/', api_views.TopContentAPIView.as_view(), name='top_content'),
+    path('api/video/quality-choice/',
+         api_views.QualityChoiceAnalyticsView.as_view(), name='quality_choice'),
 
     # Legacy API endpoints (if needed)
     path('api/legacy/dashboard/', views.DashboardMetricsAPI.as_view(),

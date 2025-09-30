@@ -1,13 +1,14 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
+import { View, Text, TouchableOpacity, FlatList, Image, Animated } from "react-native";
+import Modal from "react-native-modal";
+import * as Haptics from "expo-haptics";
+import { useTranslation } from "react-i18next";
 import UnlockEpisodeModal from "./UnlockEpisodeModal";
 import UnlockSuccessModal from "./UnlockSuccessModal";
 import BuyCoinsModal from "./BuyCoinsModal";
 import UnlockTooltip from "./UnlockTooltip";
 import { getUserPaymentDashboard } from "../../api/payment";
 import { spendCoins } from "../../api/coin";
-import { View, Text, TouchableOpacity, FlatList, Image } from "react-native";
-import Modal from "react-native-modal";
-import { useTranslation } from "react-i18next";
 
 import CoinIcon from "@assets/videoPlayer/episodeDrawerIcons/CoinIcon.svg";
 import DurationIcon from "@assets/videoPlayer/episodeDrawerIcons/Duration-icon.svg";
@@ -52,6 +53,29 @@ const EpisodesModal: React.FC<Props> = ({
   const [showBuyCoinsModal, setShowBuyCoinsModal] = useState(false);
   const [userBalance, setUserBalance] = useState(0);
   const [showUnlockTooltip, setShowUnlockTooltip] = useState(false);
+
+  const bounceAnim = useRef(new Animated.Value(0)).current;
+
+  const handleSwipeMove = (percentageShown: number, gestureState?: any) => {
+    // Detect swipe-up and trigger bounce animation
+    if (gestureState && gestureState.dy < -20) {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      Animated.sequence([
+        Animated.spring(bounceAnim, {
+          toValue: -15,
+          useNativeDriver: true,
+          tension: 300,
+          friction: 10,
+        }),
+        Animated.spring(bounceAnim, {
+          toValue: 0,
+          useNativeDriver: true,
+          tension: 300,
+          friction: 10,
+        }),
+      ]).start();
+    }
+  };
 
   const earliestLockedEpisode = useMemo(
     () => episodes.find((e) => e.locked),
@@ -142,26 +166,38 @@ const EpisodesModal: React.FC<Props> = ({
         onBackdropPress={onClose}
         onBackButtonPress={onClose}
         onSwipeComplete={onClose}
+        onSwipeStart={() => {
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        }}
+        onSwipeMove={handleSwipeMove}
         swipeDirection={["down"]}
-        backdropOpacity={0}
-        animationInTiming={200}
-        animationOutTiming={200}
+        swipeThreshold={50} // Pixels to trigger swipe
+        backdropOpacity={0.5}
+        animationInTiming={300}
+        animationOutTiming={250}
         animationIn="slideInUp"
         animationOut="slideOutDown"
-        style={{ justifyContent: "flex-end", margin: 0 }}
+        style={{ justifyContent: "flex-end", margin: 0, zIndex: 50 }}
         accessibilityLabel={t("episodes_modal.accessibility_label")}
         useNativeDriver={true}
         hideModalContentWhileAnimating={false}
+        onModalShow={() => {
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        }}
+        onModalHide={() => {}}
       >
-        <View
-          style={{
-            backgroundColor: "#111",
-            borderTopLeftRadius: 20,
-            borderTopRightRadius: 20,
-            padding: 16,
-            paddingBottom: 30,
-            width: "100%",
-          }}
+        <Animated.View
+          style={[
+            {
+              backgroundColor: "#111",
+              borderTopLeftRadius: 20,
+              borderTopRightRadius: 20,
+              padding: 16,
+              paddingBottom: 30,
+              width: "100%",
+            },
+            { transform: [{ translateY: bounceAnim }] }
+          ]}
         >
           {/* Drag indicator */}
           <View
@@ -295,7 +331,7 @@ const EpisodesModal: React.FC<Props> = ({
               );
             }}
           />
-        </View>
+        </Animated.View>
       </Modal>
 
       {/* UnlockEpisodeModal integration */}

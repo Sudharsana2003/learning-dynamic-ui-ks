@@ -567,7 +567,10 @@ class EpisodeAudioTrack(models.Model):
         return result
 
     def upload_to_cloudflare_stream(self):
-        """Upload this audio track to Cloudflare Stream using the consolidated client"""
+        """
+        Uploads audio track to Cloudflare Stream using CloudflareStreamClient.
+        Handles URL construction, language setting, and status updates.
+        """
         from .cloudflare_utils import CloudflareStreamClient
         import logging
 

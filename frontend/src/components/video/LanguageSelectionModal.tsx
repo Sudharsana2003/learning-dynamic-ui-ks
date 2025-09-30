@@ -1,6 +1,7 @@
-import React from "react";
-import { View, Text, TouchableOpacity, FlatList } from "react-native";
+import React, { useRef } from "react";
+import { View, Text, TouchableOpacity, FlatList, Animated } from "react-native";
 import Modal from "react-native-modal";
+import * as Haptics from "expo-haptics";
 import AudioIcon from "@assets/videoPlayer/audioIcon-White.svg";
 import SelectedTickIcon from "@assets/videoPlayer/SettingsDrawerIcons/Selected tick-icon.svg";
 import { typography } from "theme/typography";
@@ -28,32 +29,77 @@ const LanguageSelectionModal: React.FC<Props> = ({
   onSelectLanguage,
 }) => {
   const { t } = useTranslation();
+  const bounceAnim = useRef(new Animated.Value(0)).current;
+
+  const handleSwipeMove = (percentageShown: number, gestureState?: any) => {
+    // Detect swipe-up (negative dy) and trigger bounce animation
+    if (gestureState && gestureState.dy < -20) {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      Animated.sequence([
+        Animated.spring(bounceAnim, {
+          toValue: -15,
+          useNativeDriver: true,
+          tension: 300,
+          friction: 10,
+        }),
+        Animated.spring(bounceAnim, {
+          toValue: 0,
+          useNativeDriver: true,
+          tension: 300,
+          friction: 10,
+        }),
+      ]).start();
+    }
+  };
+
   return (
     <Modal
-      isVisible={visible}
-      onBackdropPress={onClose}
-      onBackButtonPress={onClose}
-      onSwipeComplete={onClose}
-      swipeDirection={["down"]}
-      backdropOpacity={0}
-      animationInTiming={200}
-      animationOutTiming={200}
+      onSwipeComplete={() => {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+        onClose();
+      }}
+      backdropOpacity={0.5}
+      animationInTiming={300}
+      animationOutTiming={250}
       animationIn="slideInUp"
       animationOut="slideOutDown"
-      style={{ justifyContent: "flex-end", margin: 0 }}
-      accessibilityLabel={t("language_selection_modal.accessibility_label")}
+      isVisible={visible}
+      onBackdropPress={() => {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        onClose();
+      }}
+      onBackButtonPress={() => {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        onClose();
+      }}
+      onSwipeStart={() => {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      }}
+      onSwipeMove={handleSwipeMove}
+      onModalShow={() => {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      }}
+      onModalHide={() => {}}
+      swipeDirection={["down"]}
+      swipeThreshold={50}
+      style={{ justifyContent: "flex-end", margin: 0, zIndex: 1000 }}
+      accessibilityLabel="Language selection modal"
       useNativeDriver={true}
-      hideModalContentWhileAnimating={false}
+      hideModalContentWhileAnimating={true}
+      propagateSwipe={false}
     >
-      <View
-        style={{
-          backgroundColor: "#111",
-          borderTopLeftRadius: 20,
-          borderTopRightRadius: 20,
-          padding: 16,
-          paddingBottom: 30,
-          width: "100%",
-        }}
+      <Animated.View
+        style={[
+          {
+            backgroundColor: "#111",
+            borderTopLeftRadius: 20,
+            borderTopRightRadius: 20,
+            padding: 16,
+            paddingBottom: 30,
+            width: "100%",
+          },
+          { transform: [{ translateY: bounceAnim }] }
+        ]}
       >
         {/* Drag indicator */}
         <View
@@ -88,18 +134,22 @@ const LanguageSelectionModal: React.FC<Props> = ({
           renderItem={({ item }) => {
             const isSelected = selectedLanguage === item.code;
             return (
-              <TouchableOpacity
+                            <TouchableOpacity
                 style={{
                   flexDirection: "row",
                   alignItems: "center",
-                  paddingVertical: 12,
+                  paddingVertical: 14,
+                  paddingHorizontal: 8,
+                  borderRadius: 8,
+                  backgroundColor: isSelected ? "rgba(255, 255, 255, 0.1)" : "transparent",
                 }}
-                onPress={() => onSelectLanguage(item.code)}
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                  onSelectLanguage(item.code);
+                }}
+                activeOpacity={0.7}
                 accessibilityRole="button"
-                accessibilityLabel={t(
-                  "language_selection_modal.select_language_accessibility_label",
-                  { language: item.english }
-                )}
+                accessibilityLabel={`Select language ${item.native}`}
               >
                 {/* Tick column — fixed width */}
                 <View
@@ -123,7 +173,7 @@ const LanguageSelectionModal: React.FC<Props> = ({
             );
           }}
         />
-      </View>
+      </Animated.View>
     </Modal>
   );
 };

@@ -45,6 +45,7 @@ const VideoFeedScreen: React.FC = () => {
   const [episodes, setEpisodes] = useState<Episode[]>([]);
   const [playbackData, setPlaybackData] = useState<PlaybackData>({});
   const [activeIndex, setActiveIndex] = useState(0);
+  const [hasOpenModal, setHasOpenModal] = useState(false);
   
   // Initialize analytics
   useScreenAnalytics('VideoFeedScreen', { showId, selectedEpisodeId });
@@ -387,7 +388,8 @@ const VideoFeedScreen: React.FC = () => {
       ref={flatListRef}
       data={episodes}
       keyExtractor={(item) => item.id.toString()}
-      pagingEnabled
+      pagingEnabled={!hasOpenModal} // Disable paging when modal is open
+      scrollEnabled={!hasOpenModal} // Disable scrolling when modal is open
       snapToAlignment="start"
       decelerationRate="fast"
       showsVerticalScrollIndicator={false}
@@ -412,6 +414,7 @@ const VideoFeedScreen: React.FC = () => {
             onCacheStream={handleCacheStream}
             onRefreshEpisodes={refreshEpisodes}
             getValidStreamData={getValidStreamData}
+            onModalStateChange={setHasOpenModal}
           />
         </View>
       )}
