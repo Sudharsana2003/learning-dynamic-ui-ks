@@ -1,0 +1,108 @@
+import React from "react";
+import { View, Text, StyleSheet, Pressable, Dimensions } from "react-native";
+import Modal from "react-native-modal";
+import { typography } from "../../theme/typography";
+import { LinearGradient } from "expo-linear-gradient";
+
+interface ClearCacheModalProps {
+  visible: boolean;
+  onClose: () => void;
+  onConfirm?: () => void;
+}
+
+const ClearCacheModal: React.FC<ClearCacheModalProps> = ({
+  visible,
+  onClose,
+  onConfirm,
+}) => {
+  const handleClearCache = () => {
+    console.log("Clear cache confirmed");
+    if (onConfirm) {
+      onConfirm();
+    }
+    onClose();
+  };
+
+  const handleCancel = () => {
+    onClose();
+  };
+
+  return (
+    <Modal
+      isVisible={visible}
+      onBackdropPress={onClose}
+      onBackButtonPress={onClose}
+      backdropOpacity={0.8}
+      style={styles.modal}
+    >
+      <View style={styles.modalContainer}>
+        <View style={styles.modalContent}>
+          <Text
+            style={[
+              typography.heading2,
+              { textAlign: "center", marginBottom: 30 },
+            ]}
+          >
+            Are you sure you want to clear all cache?
+          </Text>
+          <View style={styles.buttonContainer}>
+            <Pressable onPress={handleCancel} style={styles.cancelButton}>
+              <Text style={typography.bodyText}>Cancel</Text>
+            </Pressable>
+            <Pressable onPress={handleClearCache}>
+              <LinearGradient
+                colors={["#CF2E4E", "#FF9500"]}
+                start={{ x: 0.5, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={styles.confirmButton}
+              >
+                <Text style={[typography.bodyText]}>Clear</Text>
+              </LinearGradient>
+            </Pressable>
+          </View>
+        </View>
+      </View>
+    </Modal>
+  );
+};
+
+const styles = StyleSheet.create({
+  modal: {
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  modalContainer: {
+    width: Dimensions.get("window").width - 100,
+    maxWidth: 350,
+  },
+  modalContent: {
+    backgroundColor: "#212121",
+    borderRadius: 8,
+    alignItems: "center",
+    padding: 24,
+  },
+  buttonContainer: {
+    flexDirection: "row",
+    gap: 10,
+  },
+  cancelButton: {
+    paddingVertical: 8,
+    paddingHorizontal: 40,
+    borderWidth: 1,
+    borderColor: "#fff",
+    borderRadius: 25,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  confirmButton: {
+    paddingVertical: 8,
+    paddingHorizontal: 40,
+    borderWidth: 1,
+    borderColor: "#CF2E4E",
+    borderRadius: 25,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+});
+
+export default ClearCacheModal;

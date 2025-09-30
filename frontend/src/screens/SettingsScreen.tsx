@@ -12,12 +12,17 @@ import DocumentIcon from "@/assets/settingsPage/document.svg";
 import PrivacyIcon from "@/assets/settingsPage/privacyPolicy.svg";
 import DeleteIcon from "@/assets/settingsPage/delete.svg";
 import CacheIcon from "@/assets/settingsPage/clearCache.svg";
+import ClearCacheModal from "@/components/settingsScreen/ClearCacheModal";
+import DeleteAccountModal from "@/components/settingsScreen/DeleteAccountModal";
 type SettingsScreenNavigationProp =
   NativeStackNavigationProp<RootStackParamList>;
 
 const SettingsScreen = () => {
   const navigation = useNavigation<SettingsScreenNavigationProp>();
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
+  const [clearCacheModalVisible, setClearCacheModalVisible] = useState(false);
+  const [deleteAccountModalVisible, setDeleteAccountModalVisible] =
+    useState(false);
 
   const handleGoBack = () => {
     navigation.goBack();
@@ -32,7 +37,7 @@ const SettingsScreen = () => {
   };
 
   const handleClearCachePress = () => {
-    console.log("Clear cache pressed");
+    setClearCacheModalVisible(true);
   };
 
   const handleTermsPress = () => {
@@ -44,7 +49,15 @@ const SettingsScreen = () => {
   };
 
   const handleDeleteAccountPress = () => {
-    console.log("Delete Account pressed");
+    setDeleteAccountModalVisible(true);
+  };
+
+  const handleClearCacheConfirm = () => {
+    console.log("Cache cleared successfully");
+  };
+
+  const handleDeleteAccountConfirm = () => {
+    console.log("Account deletion initiated");
   };
 
   return (
@@ -125,6 +138,18 @@ const SettingsScreen = () => {
           <RightArrow width={6} height={10} />
         </Pressable>
       </View>
+
+      <ClearCacheModal
+        visible={clearCacheModalVisible}
+        onClose={() => setClearCacheModalVisible(false)}
+        onConfirm={handleClearCacheConfirm}
+      />
+
+      <DeleteAccountModal
+        visible={deleteAccountModalVisible}
+        onClose={() => setDeleteAccountModalVisible(false)}
+        onConfirm={handleDeleteAccountConfirm}
+      />
     </View>
   );
 };
@@ -144,6 +169,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
+
     marginVertical: 20,
   },
   menuItemText: {
