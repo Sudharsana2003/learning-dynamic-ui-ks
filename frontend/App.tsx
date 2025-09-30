@@ -40,6 +40,8 @@ import { useAnalyticsInitialization, useAppLifecycleAnalytics } from "./src/hook
 import AnalyticsDebugMenu from "./src/components/AnalyticsDebugMenu";
 import { usePerformanceAnalytics } from "./src/hooks/usePerformanceAnalytics";
 import { useErrorBoundary } from "./src/hooks/useErrorBoundary";
+import { useNetworkCheck } from "./src/hooks/useNetworkCheck";
+import NetworkConnectivityPopup from "./src/components/common/NetworkConnectivityPopup";
 import "./src/i18n";
 
 /**
@@ -118,6 +120,11 @@ export default function App() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [showSplash, setShowSplash] = useState(true);
   const [forceUpdate, setForceUpdate] = useState(false);
+  const [networkCheckPassed, setNetworkCheckPassed] = useState(false);
+  const [showNetworkPopup, setShowNetworkPopup] = useState(false);
+
+  // Network connectivity hook
+  const { isChecking: isCheckingNetwork, checkNetwork } = useNetworkCheck();
 
   // Initialize analytics system
   useAnalyticsInitialization();
@@ -226,9 +233,44 @@ export default function App() {
     setSignOutFunction(auth.signOut);
   }, [auth.signOut]);
 
-  // Check token and handle forced updatesonce splash is gone
+  // Check network connectivity after splash is completed
   useEffect(() => {
-    if (!showSplash) {
+    if (!showSplash && !networkCheckPassed) {
+      const performNetworkCheck = async () => {
+        try {
+          const isConnected = await checkNetwork();
+          if (isConnected) {
+            setNetworkCheckPassed(true);
+            setShowNetworkPopup(false);
+          } else {
+            setShowNetworkPopup(true);
+          }
+        } catch (error) {
+          console.error("Network check failed:", error);
+          setShowNetworkPopup(true);
+        }
+      };
+      
+      performNetworkCheck();
+    }
+  }, [showSplash, networkCheckPassed, checkNetwork]);
+
+  // Handle network retry
+  const handleNetworkRetry = async () => {
+    try {
+      const isConnected = await checkNetwork();
+      if (isConnected) {
+        setNetworkCheckPassed(true);
+        setShowNetworkPopup(false);
+      }
+    } catch (error) {
+      console.error("Network retry failed:", error);
+    }
+  };
+
+  // Check token and handle forced updates once splash is gone AND network check passed
+  useEffect(() => {
+    if (!showSplash && networkCheckPassed) {
       const checkAuth = async () => {
         try {
           // Initialize Microsoft Clarity only in production builds
@@ -293,7 +335,7 @@ export default function App() {
       };
       checkAuth();
     }
-  }, [showSplash, auth.signOut]);
+  }, [showSplash, networkCheckPassed, auth.signOut]);
 
   // Set default font
   (Text as any).defaultProps = {
@@ -404,8 +446,8 @@ export default function App() {
           <SafeAreaFullscreen>
             <SplashScreen onAnimationFinish={() => setShowSplash(false)} />
           </SafeAreaFullscreen>
-        ) : !fontsLoaded || loading ? (
-          // Loading view (also safe-area aware)
+        ) : !fontsLoaded || loading || !networkCheckPassed ? (
+          // Loading view (also safe-area aware) - shown while fonts load, auth checks, or network check
           <SafeAreaFullscreen>
             <View
               style={{
@@ -521,6 +563,13 @@ export default function App() {
             </NavigationContainer>
           </SafeAreaFullscreen>
         )}
+        
+        {/* Network Connectivity Popup */}
+        <NetworkConnectivityPopup
+          isVisible={showNetworkPopup}
+          onTryAgain={handleNetworkRetry}
+          isRetrying={isCheckingNetwork}
+        />
         
         {/* Analytics Debug Menu - Development Only */}
         <AnalyticsDebugMenu />
