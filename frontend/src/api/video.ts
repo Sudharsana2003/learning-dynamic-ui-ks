@@ -23,9 +23,23 @@ export const getVideoStream = (streamData: {
   episode_id: number;
 }) => apiClient.post(`/user_progress/video/stream/`, streamData);
 
-// Get available video quality options
-export const getVideoQualities = () =>
-  apiClient.get(`/user_progress/video/qualities/`);
+// Get episode metadata including language tracks and technical details
+export const getEpisodeMetadata = (episodeId: number) =>
+  apiClient.get(`/user_progress/video/metadata/${episodeId}/`);
+
+// Send quality selection analytics to backend
+export const sendQualityAnalytics = (analyticsData: {
+  episode_id: number;
+  quality_chosen: string;
+  bandwidth_hint: number | null;
+  user_agent?: string;
+  network_type?: string;
+}) => apiClient.post(`/analytics/video/quality-choice/`, analyticsData);
+
+// Quality options are defined statically in frontend (qualityBandwidthUtils)
+// Cloudflare Stream handles adaptive bitrate streaming automatically
+// Legacy endpoint (removed):
+// export const getVideoQualities = () => apiClient.get(`/user_progress/video/qualities/`);
 
 // Get show episodes
 export const getShowEpisodes = (showId: number) =>

@@ -58,10 +58,13 @@ class Reservation(models.Model):
 
     def __str__(self):
         return f"{self.user.username} reserved {self.show.title}"
-    
+
+
 class SavedEpisode(models.Model):
-    user = models.ForeignKey(CustomUser, on_delete=models.CASCADE, related_name="saved_episodes")
-    episode = models.ForeignKey(Episode, on_delete=models.CASCADE, related_name="saved_by_users")
+    user = models.ForeignKey(CustomUser, on_delete=models.CASCADE,
+                             related_name="saved_episodes")
+    episode = models.ForeignKey(
+        Episode, on_delete=models.CASCADE, related_name="saved_by_users")
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -73,24 +76,31 @@ class SavedEpisode(models.Model):
 
 
 class VideoWatchHistory(models.Model):
-    """Track actual video viewing history when users watch episodes"""
-    
-    user = models.ForeignKey(CustomUser, on_delete=models.CASCADE, related_name="watch_history")
-    episode = models.ForeignKey(Episode, on_delete=models.CASCADE, related_name="watch_history")
+    """Track actual video viewing history when users watch episodes
+
+    Supports multiple watch records per user-episode for repeat views.
+    Each watch session creates a new record to track viewing patterns.
+    """
+
+    user = models.ForeignKey(CustomUser, on_delete=models.CASCADE,
+                             related_name="watch_history")
+    episode = models.ForeignKey(
+        Episode, on_delete=models.CASCADE, related_name="watch_history")
     watched_at = models.DateTimeField(auto_now_add=True)
     last_position = models.FloatField(default=0)  # Last watched position in seconds
     total_duration = models.FloatField(default=0)  # Total video duration
     watch_percentage = models.FloatField(default=0)  # Percentage watched (0-100)
     completed = models.BooleanField(default=False)  # True if watched >90%
-    
+
     class Meta:
-        unique_together = ("user", "episode")
+        # Removed unique_together to allow multiple watch records for repeat views
         ordering = ["-watched_at"]
         indexes = [
             models.Index(fields=["user", "-watched_at"]),
             models.Index(fields=["episode", "-watched_at"]),
+            # For efficient queries
+            models.Index(fields=["user", "episode", "-watched_at"]),
         ]
 
     def __str__(self):
         return f"{self.user.username} watched {self.episode.title} ({self.watch_percentage:.1f}%)"
-

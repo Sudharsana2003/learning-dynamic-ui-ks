@@ -597,27 +597,48 @@ class VideoProgressTrackingView(APIView):
                 f"percentage={percentage_watched}, session={session_id}"
             )
 
-            # Create or update watch history record
-            watch_history, created = VideoWatchHistory.objects.get_or_create(
-                user=request.user,
-                episode=episode,
-                defaults={
-                    'last_position': current_time,
-                    'total_duration': total_duration,
-                    'watch_percentage': percentage_watched,
-                    'completed': percentage_watched >= 90.0
-                }
-            )
+            # Get the most recent watch history for this user-episode (if any)
+            try:
+                watch_history = VideoWatchHistory.objects.filter(
+                    user=request.user,
+                    episode=episode
+                ).latest('watched_at')
 
-            if not created:
-                # Update existing record with latest progress
-                watch_history.last_position = current_time
-                watch_history.total_duration = total_duration
-                watch_history.watch_percentage = max(
-                    watch_history.watch_percentage, percentage_watched)
-                watch_history.completed = watch_history.watch_percentage >= 90.0
-                watch_history.watched_at = timezone.now()  # Update timestamp
-                watch_history.save()
+                # If previous watch was completed and user is starting fresh (repeat watch),
+                # create a new watch history record
+                if watch_history.completed and current_time < 10 and percentage_watched < 10:
+                    logger.info(
+                        f"Creating new watch history for repeat watch: "
+                        f"user={request.user.id}, episode={episode_id}"
+                    )
+                    watch_history = VideoWatchHistory.objects.create(
+                        user=request.user,
+                        episode=episode,
+                        last_position=current_time,
+                        total_duration=total_duration,
+                        watch_percentage=percentage_watched,
+                        completed=False
+                    )
+                else:
+                    # Update existing record with latest progress (don't go backwards)
+                    watch_history.last_position = current_time
+                    watch_history.total_duration = total_duration
+                    watch_history.watch_percentage = max(
+                        watch_history.watch_percentage, percentage_watched)
+                    watch_history.completed = watch_history.watch_percentage >= 90.0
+                    watch_history.watched_at = timezone.now()  # Update timestamp
+                    watch_history.save()
+
+            except VideoWatchHistory.DoesNotExist:
+                # Create first watch history record for this episode
+                watch_history = VideoWatchHistory.objects.create(
+                    user=request.user,
+                    episode=episode,
+                    last_position=current_time,
+                    total_duration=total_duration,
+                    watch_percentage=percentage_watched,
+                    completed=percentage_watched >= 90.0
+                )
 
             return Response(
                 {
@@ -645,34 +666,100 @@ class UserVideoHistoryView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
-        """Get user's video viewing history with access to re-watch"""
+        """Get user's video viewing history with access to re-watch
 
-        # Get all user's watch history
+        Returns deduplicated watch history - removes sequential duplicates only.
+        Uses raw SQL with PostgreSQL window functions for optimal performance.
+
+        Example: [Ep1, Ep1, Ep2, Ep1] → [Ep1, Ep2, Ep1] (only sequential duplicates removed)
+        """
+
+        page_number = int(request.query_params.get("page", 1))
+        page_size = 20
+        offset = (page_number - 1) * page_size
+
+        # Use raw SQL with PostgreSQL CTE and LAG window function
+        # This is the most efficient way to do sequential deduplication with pagination
+        sql = """
+        WITH watch_with_prev AS (
+            SELECT 
+                w.id,
+                w.episode_id,
+                w.watched_at,
+                w.last_position,
+                w.total_duration,
+                w.watch_percentage,
+                w.completed,
+                LAG(w.episode_id) OVER (ORDER BY w.watched_at DESC) as prev_episode
+            FROM user_progress_videowatchhistory w
+            WHERE w.user_id = %s
+            ORDER BY w.watched_at DESC
+        ),
+        deduplicated AS (
+            SELECT id
+            FROM watch_with_prev
+            WHERE prev_episode IS NULL OR episode_id != prev_episode
+        )
+        SELECT COUNT(*) FROM deduplicated;
+        """
+
+        # Get total count for pagination
+        from django.db import connection
+        with connection.cursor() as cursor:
+            cursor.execute(sql, [request.user.id])
+            total_count = cursor.fetchone()[0]
+
+        # Fetch paginated deduplicated records
+        sql_paginated = """
+        WITH watch_with_prev AS (
+            SELECT 
+                w.id,
+                w.episode_id,
+                LAG(w.episode_id) OVER (ORDER BY w.watched_at DESC) as prev_episode
+            FROM user_progress_videowatchhistory w
+            WHERE w.user_id = %s
+            ORDER BY w.watched_at DESC
+        ),
+        deduplicated AS (
+            SELECT id
+            FROM watch_with_prev
+            WHERE prev_episode IS NULL OR episode_id != prev_episode
+        )
+        SELECT id FROM deduplicated
+        LIMIT %s OFFSET %s;
+        """
+
+        with connection.cursor() as cursor:
+            cursor.execute(sql_paginated, [request.user.id, page_size, offset])
+            deduplicated_ids = [row[0] for row in cursor.fetchall()]
+
+        # Fetch the actual records with relations
         watch_history = (
-            VideoWatchHistory.objects.filter(user=request.user)
+            VideoWatchHistory.objects.filter(id__in=deduplicated_ids)
             .select_related("episode", "episode__show")
-            .order_by("-watched_at")
+            .order_by('-watched_at')
         )
 
-        # Paginate results
-        from django.core.paginator import Paginator
+        # Convert to list to preserve ordering
+        watch_list = list(watch_history)
 
-        paginator = Paginator(watch_history, 20)  # 20 episodes per page
-        page_number = request.query_params.get("page", 1)
-        page_obj = paginator.get_page(page_number)
+        # Calculate pagination metadata
+        total_pages = (total_count + page_size - 1) // page_size
+        has_next = page_number < total_pages
+        has_previous = page_number > 1
 
         # Serialize the data
-        serializer = VideoWatchHistorySerializer(page_obj, many=True)
+        serializer = VideoWatchHistorySerializer(watch_list, many=True)
 
         return Response(
             {
                 "history": serializer.data,
                 "pagination": {
-                    "current_page": page_obj.number,
-                    "total_pages": paginator.num_pages,
-                    "total_episodes": paginator.count,
-                    "has_next": page_obj.has_next(),
-                    "has_previous": page_obj.has_previous(),
+                    "current_page": page_number,
+                    "total_pages": total_pages,
+                    "total_episodes": total_count,
+                    "has_next": has_next,
+                    "has_previous": has_previous,
                 },
             }
         )

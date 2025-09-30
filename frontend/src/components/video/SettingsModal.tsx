@@ -1,6 +1,7 @@
-import React from "react";
-import { View, Text, TouchableOpacity } from "react-native";
+import React, { useRef } from "react";
+import { View, Text, TouchableOpacity, Animated } from "react-native";
 import Modal from "react-native-modal";
+import * as Haptics from "expo-haptics";
 
 // Custom SVG icons
 import AudioIcon from "@assets/videoPlayer/SettingsDrawerIcons/audio-icon.svg";
@@ -9,6 +10,7 @@ import PlaybackSpeedIcon from "@assets/videoPlayer/SettingsDrawerIcons/playback-
 import RightArrowIcon from "@assets/videoPlayer/SettingsDrawerIcons/rightArrowIcon.svg";
 import { typography } from "theme/typography";
 import { getQualityLabel } from "manualData/VideoPlayer";
+import { getQualityDisplayLabel } from "../../utils/qualityBandwidthUtils";
 
 type Props = {
   visible: boolean;
@@ -31,32 +33,78 @@ const SettingsModal: React.FC<Props> = ({
   selectedLanguage,
   selectedQuality,
 }) => {
+  const bounceAnim = useRef(new Animated.Value(0)).current;
+
+  const handleSwipeMove = (percentageShown: number, gestureState?: any) => {
+    // Detect swipe-up and trigger bounce animation
+    if (gestureState && gestureState.dy < -20) {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      Animated.sequence([
+        Animated.spring(bounceAnim, {
+          toValue: -15,
+          useNativeDriver: true,
+          tension: 300,
+          friction: 10,
+        }),
+        Animated.spring(bounceAnim, {
+          toValue: 0,
+          useNativeDriver: true,
+          tension: 300,
+          friction: 10,
+        }),
+      ]).start();
+    }
+  };
+
   return (
     <Modal
-      onSwipeComplete={onClose}
-      backdropOpacity={0}
-      animationInTiming={200}
-      animationOutTiming={200}
+      onSwipeComplete={() => {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+        onClose();
+      }}
+      backdropOpacity={0.5}
+      animationInTiming={300}
+      animationOutTiming={250}
       animationIn="slideInUp"
       animationOut="slideOutDown"
       isVisible={visible}
-      onBackdropPress={onClose}
-      onBackButtonPress={onClose}
+      onBackdropPress={() => {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        onClose();
+      }}
+      onBackButtonPress={() => {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        onClose();
+      }}
+      onSwipeStart={() => {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      }}
+      onSwipeMove={handleSwipeMove}
+      onModalShow={() => {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      }}
+      onModalHide={() => {}}
       swipeDirection={["down"]}
-      style={{ justifyContent: "flex-end", margin: 0 }}
+      swipeThreshold={50} // Pixels to trigger swipe
+      style={{ justifyContent: "flex-end", margin: 0, zIndex: 100 }}
       accessibilityLabel="Settings modal"
       useNativeDriver={true}
-      hideModalContentWhileAnimating={false}
+      hideModalContentWhileAnimating={true}
+      avoidKeyboard={false}
+      propagateSwipe={false}
     >
-      <View
-        style={{
-          backgroundColor: "#111",
-          borderTopLeftRadius: 20,
-          borderTopRightRadius: 20,
-          padding: 16,
-          paddingBottom: 30,
-          width: "100%",
-        }}
+      <Animated.View
+        style={[
+          {
+            backgroundColor: "#111",
+            borderTopLeftRadius: 20,
+            borderTopRightRadius: 20,
+            padding: 16,
+            paddingBottom: 30,
+            width: "100%",
+          },
+          { transform: [{ translateY: bounceAnim }] }
+        ]}
       >
         {/* Drag handle */}
         <View
@@ -78,11 +126,18 @@ const SettingsModal: React.FC<Props> = ({
           style={{
             flexDirection: "row",
             alignItems: "center",
-            paddingVertical: 14,
+            paddingVertical: 16,
+            paddingHorizontal: 4,
+            minHeight: 48,
           }}
-          onPress={onLanguagePress}
+          onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            onLanguagePress();
+          }}
           accessibilityRole="button"
           accessibilityLabel={`Audio language ${selectedLanguage}`}
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          activeOpacity={0.7}
         >
           <AudioIcon width={22} height={22} style={{ marginRight: 12 }} />
           <View style={{ flexDirection: "row", alignItems: "center" }}>
@@ -110,11 +165,18 @@ const SettingsModal: React.FC<Props> = ({
           style={{
             flexDirection: "row",
             alignItems: "center",
-            paddingVertical: 14,
+            paddingVertical: 16,
+            paddingHorizontal: 4,
+            minHeight: 48,
           }}
-          onPress={onQualityPress}
+          onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            onQualityPress();
+          }}
           accessibilityRole="button"
           accessibilityLabel={`Video quality ${selectedQuality}`}
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          activeOpacity={0.7}
         >
           <HdVideoIcon width={22} height={22} style={{ marginRight: 12 }} />
           <View style={{ flexDirection: "row", alignItems: "center" }}>
@@ -127,7 +189,7 @@ const SettingsModal: React.FC<Props> = ({
                 { marginLeft: 6, color: "#929596", fontWeight: "bold" },
               ]}
             >
-              {getQualityLabel(selectedQuality)}
+              {getQualityDisplayLabel(selectedQuality)}
             </Text>
           </View>
           <RightArrowIcon
@@ -142,11 +204,18 @@ const SettingsModal: React.FC<Props> = ({
           style={{
             flexDirection: "row",
             alignItems: "center",
-            paddingVertical: 14,
+            paddingVertical: 16,
+            paddingHorizontal: 4,
+            minHeight: 48,
           }}
-          onPress={onSpeedPress}
+          onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            onSpeedPress();
+          }}
           accessibilityRole="button"
           accessibilityLabel={`Playback speed ${playbackSpeed.toFixed(1)}x`}
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          activeOpacity={0.7}
         >
           <PlaybackSpeedIcon
             width={22}
@@ -172,7 +241,7 @@ const SettingsModal: React.FC<Props> = ({
             style={{ marginLeft: "auto" }}
           />
         </TouchableOpacity>
-      </View>
+      </Animated.View>
     </Modal>
   );
 };

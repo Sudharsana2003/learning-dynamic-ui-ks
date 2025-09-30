@@ -1,6 +1,7 @@
-import React from "react";
-import { View, Text, TouchableOpacity, FlatList } from "react-native";
+import React, { useRef } from "react";
+import { View, Text, TouchableOpacity, FlatList, Animated } from "react-native";
 import Modal from "react-native-modal";
+import * as Haptics from "expo-haptics";
 import TickIcon from "@assets/videoPlayer/SettingsDrawerIcons/Selected tick-icon.svg";
 import PlaybackSpeedIconWhite from "@assets/videoPlayer/SettingsDrawerIcons/playback-speed-icon-white.svg";
 import { typography } from "theme/typography";
@@ -19,33 +20,79 @@ const SpeedSelectionModal: React.FC<Props> = ({
   speeds,
   selectedSpeed,
   onSelectSpeed,
-}) => (
-  <Modal
-    isVisible={visible}
-    onBackdropPress={onClose}
-    onBackButtonPress={onClose}
-    onSwipeComplete={onClose}
-    swipeDirection={["down"]}
-    backdropOpacity={0}
-    animationInTiming={200}
-    animationOutTiming={200}
-    animationIn="slideInUp"
-    animationOut="slideOutDown"
-    style={{ justifyContent: "flex-end", margin: 0 }}
-    accessibilityLabel="Speed selection modal"
-    useNativeDriver={true}
-    hideModalContentWhileAnimating={false}
-  >
-    <View
-      style={{
-        backgroundColor: "#000",
-        borderTopLeftRadius: 20,
-        borderTopRightRadius: 20,
-        paddingHorizontal: 20,
-        paddingTop: 20,
-        paddingBottom: 35,
-        width: "100%",
+}) => {
+  const bounceAnim = useRef(new Animated.Value(0)).current;
+
+  const handleSwipeMove = (percentageShown: number, gestureState?: any) => {
+    // Detect swipe-up and trigger bounce animation
+    if (gestureState && gestureState.dy < -20) {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      Animated.sequence([
+        Animated.spring(bounceAnim, {
+          toValue: -15,
+          useNativeDriver: true,
+          tension: 300,
+          friction: 10,
+        }),
+        Animated.spring(bounceAnim, {
+          toValue: 0,
+          useNativeDriver: true,
+          tension: 300,
+          friction: 10,
+        }),
+      ]).start();
+    }
+  };
+
+  return (
+    <Modal
+      onSwipeComplete={() => {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+        onClose();
       }}
+      backdropOpacity={0.5}
+      animationInTiming={300}
+      animationOutTiming={250}
+      animationIn="slideInUp"
+      animationOut="slideOutDown"
+      isVisible={visible}
+      onBackdropPress={() => {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        onClose();
+      }}
+      onBackButtonPress={() => {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        onClose();
+      }}
+      onSwipeStart={() => {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      }}
+      onSwipeMove={handleSwipeMove}
+      onModalShow={() => {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      }}
+      onModalHide={() => {}}
+      swipeDirection={["down"]}
+      swipeThreshold={50}
+      style={{ justifyContent: "flex-end", margin: 0, zIndex: 1000 }}
+      accessibilityLabel="Speed selection modal"
+      useNativeDriver={true}
+      hideModalContentWhileAnimating={true}
+      propagateSwipe={false}
+  >
+    <Animated.View
+      style={[
+        {
+          backgroundColor: "#000",
+          borderTopLeftRadius: 20,
+          borderTopRightRadius: 20,
+          paddingHorizontal: 20,
+          paddingTop: 20,
+          paddingBottom: 35,
+          width: "100%",
+        },
+        { transform: [{ translateY: bounceAnim }] }
+      ]}
     >
       {/* Drag handle */}
       <View
@@ -83,8 +130,15 @@ const SpeedSelectionModal: React.FC<Props> = ({
                 flexDirection: "row",
                 alignItems: "center",
                 paddingVertical: 14,
+                paddingHorizontal: 8,
+                borderRadius: 8,
+                backgroundColor: isSelected ? "rgba(255, 255, 255, 0.1)" : "transparent",
               }}
-              onPress={() => onSelectSpeed(item)}
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                onSelectSpeed(item);
+              }}
+              activeOpacity={0.7}
               accessibilityRole="button"
               accessibilityLabel={`Select playback speed ${item}x`}
             >
@@ -106,8 +160,9 @@ const SpeedSelectionModal: React.FC<Props> = ({
           );
         }}
       />
-    </View>
+    </Animated.View>
   </Modal>
-);
+  );
+};
 
 export default SpeedSelectionModal;

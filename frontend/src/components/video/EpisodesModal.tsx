@@ -1,13 +1,14 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
+import { View, Text, TouchableOpacity, FlatList, Image, Animated } from "react-native";
+import Modal from "react-native-modal";
+import * as Haptics from "expo-haptics";
+import { useTranslation } from "react-i18next";
 import UnlockEpisodeModal from "./UnlockEpisodeModal";
 import UnlockSuccessModal from "./UnlockSuccessModal";
 import BuyCoinsModal from "./BuyCoinsModal";
 import UnlockTooltip from "./UnlockTooltip";
-import { getUserPaymentDashboard } from "../../api/payment";
 import { spendCoins } from "../../api/coin";
-import { View, Text, TouchableOpacity, FlatList, Image } from "react-native";
-import Modal from "react-native-modal";
-import { useTranslation } from "react-i18next";
+import { useUserBalance } from "../../contexts/UserBalanceContext";
 
 import CoinIcon from "@assets/videoPlayer/episodeDrawerIcons/CoinIcon.svg";
 import DurationIcon from "@assets/videoPlayer/episodeDrawerIcons/Duration-icon.svg";
@@ -50,32 +51,58 @@ const EpisodesModal: React.FC<Props> = ({
   const [showUnlockModal, setShowUnlockModal] = useState(false);
   const [showUnlockSuccessModal, setShowUnlockSuccessModal] = useState(false);
   const [showBuyCoinsModal, setShowBuyCoinsModal] = useState(false);
-  const [userBalance, setUserBalance] = useState(0);
   const [showUnlockTooltip, setShowUnlockTooltip] = useState(false);
+  
+  // Get user balance from context (replaces manual API calls)
+  const { balance: userBalance, refreshBalance, spendCoins: deductCoins } = useUserBalance();
+
+  const bounceAnim = useRef(new Animated.Value(0)).current;
+
+  const handleSwipeMove = (percentageShown: number, gestureState?: any) => {
+    // Detect swipe-up and trigger bounce animation
+    if (gestureState && gestureState.dy < -20) {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      Animated.sequence([
+        Animated.spring(bounceAnim, {
+          toValue: -15,
+          useNativeDriver: true,
+          tension: 300,
+          friction: 10,
+        }),
+        Animated.spring(bounceAnim, {
+          toValue: 0,
+          useNativeDriver: true,
+          tension: 300,
+          friction: 10,
+        }),
+      ]).start();
+    }
+  };
 
   const earliestLockedEpisode = useMemo(
     () => episodes.find((e) => e.locked),
     [episodes]
   );
 
-  // Fetch user coin balance when modal opens
+  // Refresh user coin balance when modal opens (uses cache if fresh)
   useEffect(() => {
     if (visible) {
-      getUserPaymentDashboard()
-        .then((res) => setUserBalance(res.data.current_coins || 0))
-        .catch(() => setUserBalance(0));
+      refreshBalance();
     }
-  }, [visible, showBuyCoinsModal]);
+  }, [visible, showBuyCoinsModal, refreshBalance]);
   // Handle unlock logic (deduct coins, unlock episode)
   const handleUnlock = async () => {
     const coinCost = selectedLockedEpisode?.coin_cost ?? 0;
-    if (selectedLockedEpisode && userBalance >= coinCost) {
+    const currentBalance = userBalance ?? 0;
+    if (selectedLockedEpisode && currentBalance >= coinCost) {
       try {
+        // Optimistically deduct coins (instant UI feedback)
+        deductCoins(coinCost);
+        
         await spendCoins(
           selectedLockedEpisode.id,
           selectedLockedEpisode.coin_cost || 0
         );
-        setUserBalance((prev) => prev - coinCost);
         setShowUnlockModal(false);
         onClose();
         setTimeout(() => {
@@ -101,10 +128,8 @@ const EpisodesModal: React.FC<Props> = ({
 
   // Handle after successful coin purchase
   const handlePurchaseSuccess = () => {
-    // Refresh user balance
-    getUserPaymentDashboard().then((res) =>
-      setUserBalance(res.data.current_coins || 0)
-    );
+    // Refresh user balance from context (force refresh for latest)
+    refreshBalance(true);
     setShowBuyCoinsModal(false);
     setShowUnlockModal(true); // Return to unlock modal
   };
@@ -142,26 +167,38 @@ const EpisodesModal: React.FC<Props> = ({
         onBackdropPress={onClose}
         onBackButtonPress={onClose}
         onSwipeComplete={onClose}
+        onSwipeStart={() => {
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        }}
+        onSwipeMove={handleSwipeMove}
         swipeDirection={["down"]}
-        backdropOpacity={0}
-        animationInTiming={200}
-        animationOutTiming={200}
+        swipeThreshold={50} // Pixels to trigger swipe
+        backdropOpacity={0.5}
+        animationInTiming={300}
+        animationOutTiming={250}
         animationIn="slideInUp"
         animationOut="slideOutDown"
-        style={{ justifyContent: "flex-end", margin: 0 }}
+        style={{ justifyContent: "flex-end", margin: 0, zIndex: 50 }}
         accessibilityLabel={t("episodes_modal.accessibility_label")}
         useNativeDriver={true}
         hideModalContentWhileAnimating={false}
+        onModalShow={() => {
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        }}
+        onModalHide={() => {}}
       >
-        <View
-          style={{
-            backgroundColor: "#111",
-            borderTopLeftRadius: 20,
-            borderTopRightRadius: 20,
-            padding: 16,
-            paddingBottom: 30,
-            width: "100%",
-          }}
+        <Animated.View
+          style={[
+            {
+              backgroundColor: "#111",
+              borderTopLeftRadius: 20,
+              borderTopRightRadius: 20,
+              padding: 16,
+              paddingBottom: 30,
+              width: "100%",
+            },
+            { transform: [{ translateY: bounceAnim }] }
+          ]}
         >
           {/* Drag indicator */}
           <View
@@ -295,14 +332,14 @@ const EpisodesModal: React.FC<Props> = ({
               );
             }}
           />
-        </View>
+        </Animated.View>
       </Modal>
 
       {/* UnlockEpisodeModal integration */}
       <UnlockEpisodeModal
         visible={showUnlockModal}
         episode={selectedLockedEpisode}
-        userBalance={userBalance}
+        userBalance={userBalance ?? 0}
         onClose={() => setShowUnlockModal(false)}
         onBuyCoins={() => {
           setShowUnlockModal(false);
@@ -320,7 +357,7 @@ const EpisodesModal: React.FC<Props> = ({
         visible={showUnlockSuccessModal}
         episode={selectedLockedEpisode}
         coinsSpent={selectedLockedEpisode?.coin_cost || 0}
-        newBalance={userBalance}
+        newBalance={userBalance ?? 0}
         onClose={handleSuccessModalClose}
       />
 
@@ -329,7 +366,7 @@ const EpisodesModal: React.FC<Props> = ({
         visible={showBuyCoinsModal}
         onClose={() => setShowBuyCoinsModal(false)}
         onPurchaseSuccess={handlePurchaseSuccess}
-        userBalance={userBalance}
+        userBalance={userBalance ?? 0}
         episodeCost={selectedLockedEpisode?.coin_cost}
       />
       <UnlockTooltip

@@ -490,7 +490,7 @@ class AnalyticsService {
       const NetInfo = require("@react-native-community/netinfo").default;
 
       // Initialize network state listener
-      NetInfo.addEventListener((state: NetInfoState) => {
+      NetInfo.addEventListener((state: any) => {
         this.isOnline = state.isConnected ?? false;
 
         // When we come back online, process queued events
@@ -500,7 +500,7 @@ class AnalyticsService {
       });
 
       // Get initial network state
-      NetInfo.fetch().then((state: NetInfoState) => {
+      NetInfo.fetch().then((state: any) => {
         this.isOnline = state.isConnected ?? false;
       });
     }

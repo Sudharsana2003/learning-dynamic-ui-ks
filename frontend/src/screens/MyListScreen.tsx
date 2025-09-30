@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState, useCallback } from "react";
+import React, { useEffect, useMemo, useState, useCallback, useRef } from "react";
 import {
   View,
   Text,
@@ -9,6 +9,9 @@ import {
   Pressable,
   Alert,
   Image,
+  ActivityIndicator,
+  ScrollView,
+  Dimensions,
 } from "react-native";
 import { typography } from "../theme/typography";
 import RemoveIcon from "@assets/MyList/dustBin.svg";
@@ -24,9 +27,11 @@ import {
   getWatchHistory,
   deleteWatchHistory,
 } from "api/mylist";
-import { useNavigation } from "@react-navigation/native";
+import { useNavigation, useFocusEffect } from "@react-navigation/native";
 import RightArrowIcon from "@assets/videoPlayer/SettingsDrawerIcons/rightArrowIcon.svg";
 import { useTranslation } from "react-i18next";
+import { useErrorHandling } from "../hooks/useErrorHandling";
+import NetworkErrorFallback from "../components/NetworkErrorFallback";
 
 type TabKey = "following" | "history" | "reserved";
 
@@ -78,8 +83,13 @@ type ReservationItem = {
   created_at: string;
 };
 
+const { width: SCREEN_WIDTH } = Dimensions.get('window');
+
 export default function MyListScreen() {
   const [tab, setTab] = useState<TabKey>("following");
+
+  // Ref for programmatic scroll control
+  const scrollViewRef = useRef<ScrollView>(null);
 
   // Following (episodes)
   const [following, setFollowing] = useState<FollowingItem[]>([]);
@@ -92,6 +102,9 @@ export default function MyListScreen() {
   // History (episodes)
   const [history, setHistory] = useState<HistoryItem[]>([]);
   const [loadingHistory, setLoadingHistory] = useState(false);
+  const [historyPage, setHistoryPage] = useState(1);
+  const [historyHasNext, setHistoryHasNext] = useState(false);
+  const [loadingMoreHistory, setLoadingMoreHistory] = useState(false);
 
   // choose mode
   const [isChoosing, setChoosing] = useState(false);
@@ -102,56 +115,98 @@ export default function MyListScreen() {
 
   const navigation = useNavigation<any>();
   const { t } = useTranslation();
+  const { handleError, executeWithRetry } = useErrorHandling('MyListScreen');
+
   const fetchFollowing = useCallback(async () => {
     setLoadingFollowing(true);
     try {
       const res = await getMyListEpisodes();
       setFollowing(res.data || []);
-    } catch {
-      Alert.alert(
-        t("my_list_screen.my_list_alert_title"),
-        t("my_list_screen.failed_to_load_saved_episodes")
-      );
+    } catch (error) {
+      handleError(error, 'fetchFollowing', {
+        showAlert: true,
+        fallbackMessage: t("my_list_screen.failed_to_load_saved_episodes"),
+      });
     } finally {
       setLoadingFollowing(false);
     }
-  }, [t]);
+  }, [t, handleError]);
 
   const fetchReserved = useCallback(async () => {
     setLoadingReserved(true);
     try {
       const res = await getReservedShows();
       setReserved(res.data || []);
-    } catch {
-      Alert.alert(
-        t("my_list_screen.reserved_alert_title"),
-        t("my_list_screen.failed_to_load_reservations")
-      );
+    } catch (error) {
+      handleError(error, 'fetchReserved', {
+        showAlert: true,
+        fallbackMessage: t("my_list_screen.failed_to_load_reservations"),
+      });
     } finally {
       setLoadingReserved(false);
     }
-  }, [t]);
+  }, [t, handleError]);
 
-  const fetchHistory = useCallback(async () => {
-    setLoadingHistory(true);
+  const fetchHistory = useCallback(async (page: number = 1) => {
+    if (page === 1) {
+      setLoadingHistory(true);
+      setHistory([]);
+      setHistoryPage(1);
+    } else {
+      setLoadingMoreHistory(true);
+    }
+    
     try {
-      const res = await getWatchHistory();
-      setHistory(res.data?.history || []);
-    } catch {
-      Alert.alert(
-        t("my_list_screen.history_alert_title"),
-        t("my_list_screen.failed_to_load_history")
-      );
+      const res = await getWatchHistory(page);
+      const newHistory = res.data?.history || [];
+      const pagination = res.data?.pagination;
+      
+      if (page === 1) {
+        setHistory(newHistory);
+      } else {
+        setHistory((prev) => [...prev, ...newHistory]);
+      }
+      
+      setHistoryHasNext(pagination?.has_next || false);
+      setHistoryPage(page);
+    } catch (error) {
+      handleError(error, 'fetchHistory', {
+        showAlert: page === 1, // Only show alert for first page failures
+        fallbackMessage: t("my_list_screen.failed_to_load_history"),
+        retryCallback: page === 1 ? () => fetchHistory(1) : undefined,
+      });
+      
+      // Reset states on error
+      if (page === 1) {
+        setHistory([]);
+      }
     } finally {
       setLoadingHistory(false);
+      setLoadingMoreHistory(false);
     }
-  }, [t]);
+  }, [t, handleError]);
 
+  const loadMoreHistory = useCallback(() => {
+    if (!loadingMoreHistory && !loadingHistory && historyHasNext) {
+      fetchHistory(historyPage + 1);
+    }
+  }, [loadingMoreHistory, loadingHistory, historyHasNext, historyPage, fetchHistory]);
+
+  // Refresh current tab data when tab changes
   useEffect(() => {
     if (tab === "following") fetchFollowing();
     if (tab === "reserved") fetchReserved();
     if (tab === "history") fetchHistory();
   }, [tab, fetchFollowing, fetchReserved, fetchHistory]);
+
+  // Refresh current tab data when screen comes into focus (e.g., navigating back from VideoFeedScreen)
+  useFocusEffect(
+    useCallback(() => {
+      if (tab === "following") fetchFollowing();
+      else if (tab === "reserved") fetchReserved();
+      else if (tab === "history") fetchHistory();
+    }, [tab, fetchFollowing, fetchReserved, fetchHistory])
+  );
 
   const toggleSelect = (id: number) => {
     if (tab === "following") {
@@ -206,11 +261,12 @@ export default function MyListScreen() {
         setShowConfirm(false);
         exitChoose();
       }
-    } catch {
-      Alert.alert(
-        t("my_list_screen.remove_alert_title"),
-        t("my_list_screen.failed_to_remove_items")
-      );
+    } catch (error) {
+      handleError(error, 'removeItems', {
+        showAlert: true,
+        fallbackMessage: t("my_list_screen.failed_to_remove_items"),
+        retryCallback: onRemoveConfirmed,
+      });
     }
   };
 
@@ -219,6 +275,40 @@ export default function MyListScreen() {
     { key: "history", label: t("my_list_screen.watch_history_tab") },
     { key: "reserved", label: t("my_list_screen.reserved_tab") },
   ];
+
+  // Handle scroll to update tab state in real-time
+  const handleScroll = useCallback((event: any) => {
+    const offsetX = event.nativeEvent.contentOffset.x;
+    const newIndex = Math.round(offsetX / SCREEN_WIDTH);
+    const newTab = TABS[newIndex]?.key;
+    
+    // Update tab state when scroll position crosses threshold
+    if (newTab && newTab !== tab && Math.abs(offsetX - newIndex * SCREEN_WIDTH) < 10) {
+      setTab(newTab);
+    }
+  }, [tab, TABS]);
+
+  // Handle momentum scroll end for final tab sync
+  const handleMomentumScrollEnd = useCallback((event: any) => {
+    const offsetX = event.nativeEvent.contentOffset.x;
+    const newIndex = Math.round(offsetX / SCREEN_WIDTH);
+    const newTab = TABS[newIndex]?.key;
+    
+    if (newTab && newTab !== tab) {
+      setTab(newTab);
+    }
+  }, [tab, TABS]);
+
+  // Programmatic scroll when tab header is tapped
+  const scrollToTab = useCallback((tabKey: TabKey) => {
+    const index = TABS.findIndex(t => t.key === tabKey);
+    if (index !== -1 && scrollViewRef.current) {
+      scrollViewRef.current.scrollTo({
+        x: index * SCREEN_WIDTH,
+        animated: true,
+      });
+    }
+  }, [TABS]);
 
   const filtered = useMemo(() => {
     if (tab === "following") return following;
@@ -259,7 +349,7 @@ export default function MyListScreen() {
           {TABS.map(({ key, label }) => {
             const focused = key === tab;
             return (
-              <TouchableOpacity key={key} onPress={() => setTab(key)}>
+              <TouchableOpacity key={key} onPress={() => scrollToTab(key)}>
                 <View style={styles.tabBtn}>
                   <Text
                     style={[
@@ -489,44 +579,91 @@ export default function MyListScreen() {
     <View style={styles.container}>
       {renderHeader()}
 
-      <FlatList
-        data={filtered}
-        keyExtractor={(i: any) =>
-          tab === "following"
-            ? `episode:${i.episode.id}`
-            : tab === "reserved"
-            ? `reservation:${i.id}`
-            : tab === "history"
-            ? `history:${i.episode.id}`
-            : String(i.id)
-        }
-        renderItem={
-          tab === "following"
-            ? renderFollowingItem
-            : tab === "reserved"
-            ? renderReservedItem
-            : tab === "history"
-            ? renderHistoryItem
-            : ({ item }) => null
-        }
-        ItemSeparatorComponent={() => <View style={{ height: 14 }} />}
-        contentContainerStyle={{
-          paddingHorizontal: 16,
-          paddingTop: 8,
-          paddingBottom: 80,
-        }}
-        ListFooterComponent={
-          <View style={{ alignItems: "center", paddingVertical: 24 }}>
-            <Text style={[typography.bodyText, { color: "#5C5C5C" }]}>
-              {(tab === "following" && loadingFollowing) ||
-              (tab === "reserved" && loadingReserved) ||
-              (tab === "history" && loadingHistory)
-                ? t("my_list_screen.loading")
-                : t("my_list_screen.no_more_content")}
-            </Text>
-          </View>
-        }
-      />
+      <ScrollView
+        ref={scrollViewRef}
+        horizontal
+        pagingEnabled
+        showsHorizontalScrollIndicator={false}
+        onScroll={handleScroll}
+        scrollEventThrottle={16}
+        onMomentumScrollEnd={handleMomentumScrollEnd}
+        bounces={true}
+        decelerationRate="fast"
+      >
+        {/* Following Tab */}
+        <View style={{ width: SCREEN_WIDTH }}>
+          <FlatList
+            data={following}
+            keyExtractor={(i: any) => `episode:${i.episode.id}`}
+            renderItem={renderFollowingItem}
+            ItemSeparatorComponent={() => <View style={{ height: 14 }} />}
+            contentContainerStyle={{
+              paddingHorizontal: 16,
+              paddingTop: 8,
+              paddingBottom: 80,
+            }}
+            ListFooterComponent={
+              <View style={{ alignItems: "center", paddingVertical: 24 }}>
+                <Text style={[typography.bodyText, { color: "#5C5C5C" }]}>
+                  {loadingFollowing
+                    ? t("my_list_screen.loading")
+                    : t("my_list_screen.no_more_content")}
+                </Text>
+              </View>
+            }
+          />
+        </View>
+
+        {/* History Tab */}
+        <View style={{ width: SCREEN_WIDTH }}>
+          <FlatList
+            data={history}
+            keyExtractor={(i: any) => `history:${i.id}-${i.watched_at}`}
+            renderItem={renderHistoryItem}
+            ItemSeparatorComponent={() => <View style={{ height: 14 }} />}
+            contentContainerStyle={{
+              paddingHorizontal: 16,
+              paddingTop: 8,
+              paddingBottom: 80,
+            }}
+            onEndReached={loadMoreHistory}
+            onEndReachedThreshold={0.5}
+            ListFooterComponent={
+              <View style={{ alignItems: "center", paddingVertical: 24 }}>
+                <Text style={[typography.bodyText, { color: "#5C5C5C" }]}>
+                  {loadingHistory || loadingMoreHistory
+                    ? t("my_list_screen.loading")
+                    : t("my_list_screen.no_more_content")}
+                </Text>
+              </View>
+            }
+          />
+        </View>
+
+        {/* Reserved Tab */}
+        <View style={{ width: SCREEN_WIDTH }}>
+          <FlatList
+            data={reserved}
+            keyExtractor={(i: any) => `reservation:${i.id}`}
+            renderItem={renderReservedItem}
+            ItemSeparatorComponent={() => <View style={{ height: 14 }} />}
+            contentContainerStyle={{
+              paddingHorizontal: 16,
+              paddingTop: 8,
+              paddingBottom: 80,
+            }}
+            ListFooterComponent={
+              <View style={{ alignItems: "center", paddingVertical: 24 }}>
+                <Text style={[typography.bodyText, { color: "#5C5C5C" }]}>
+                  {loadingReserved
+                    ? t("my_list_screen.loading")
+                    : t("my_list_screen.no_more_content")}
+                </Text>
+              </View>
+            }
+          />
+        </View>
+      </ScrollView>
 
       {/* Bottom Remove bar */}
       {isChoosing && (

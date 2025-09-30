@@ -1,0 +1,612 @@
+/**
+ * App Initialization Hook
+ * 
+ * Centralized application initialization logic handling:
+ * - Authentication validation
+ * - Cache management and cleanup
+ * - Network connectivity checks
+ * - Third-party service initialization (Sentry, Clarity, RevenueCat)
+ * - Font loading
+ * - Performance monitoring
+ * 
+ * Replaces scattered initialization logic with a single source of truth.
+ */
+
+import { useState, useEffect, useCallback, useRef } from 'react';
+import * as SecureStore from 'expo-secure-store';
+import {
+  useFonts,
+  Roboto_600SemiBold,
+  Roboto_400Regular,
+  Roboto_700Bold,
+} from '@expo-google-fonts/roboto';
+import Constants from 'expo-constants';
+import { Platform } from 'react-native';
+import {
+  safeSentry,
+  safeClarity,
+  safePurchases,
+} from '../utils/nativeModuleGuards';
+import {
+  setClarityAuthStatus,
+  initializeClarity,
+} from '../utils/clarityUtils';
+import {
+  isTokenExpired,
+} from '../utils/sessionUtils';
+import { validateToken } from '../api/auth';
+import { performCacheCleanup, getCacheStats } from '../utils/cacheManager';
+import { useNetworkCheck } from './useNetworkCheck';
+
+/**
+ * Initialization phases for granular progress tracking
+ */
+export enum InitializationPhase {
+  SPLASH = 'splash',
+  FONTS = 'fonts',
+  NETWORK = 'network',
+  CACHE = 'cache',
+  AUTH = 'auth',
+  SERVICES = 'services',
+  READY = 'ready',
+}
+
+/**
+ * Initialization error types for specific error handling
+ */
+export enum InitializationErrorType {
+  NETWORK_ERROR = 'network_error',
+  AUTH_ERROR = 'auth_error',
+  CACHE_ERROR = 'cache_error',
+  FONT_ERROR = 'font_error',
+  SERVICE_ERROR = 'service_error',
+  UNKNOWN_ERROR = 'unknown_error',
+}
+
+export interface InitializationError {
+  type: InitializationErrorType;
+  message: string;
+  userMessage: string;
+  retryable: boolean;
+  error?: any;
+}
+
+export interface InitializationState {
+  // Status flags
+  isInitialized: boolean;
+  isAuthenticated: boolean;
+  showSplash: boolean;
+  
+  // Progress tracking
+  currentPhase: InitializationPhase;
+  progress: number; // 0-100
+  
+  // Error handling
+  error: InitializationError | null;
+  
+  // Cache info
+  cacheSize: number;
+  cacheCleared: boolean;
+  
+  // Network status
+  networkConnected: boolean;
+  
+  // Font loading
+  fontsLoaded: boolean;
+  
+  // Third-party services
+  servicesInitialized: {
+    sentry: boolean;
+    clarity: boolean;
+    revenueCat: boolean;
+  };
+}
+
+interface UseAppInitializationOptions {
+  minSplashDuration?: number; // Minimum splash time in ms (default: 2000)
+  maxSplashDuration?: number; // Maximum splash time in ms (default: 8000)
+  enableCacheCleanup?: boolean;
+  cacheMaxAge?: number; // days
+  enablePerformanceMonitoring?: boolean;
+  autoRetryOnError?: boolean;
+  maxRetries?: number;
+}
+
+const DEFAULT_OPTIONS: UseAppInitializationOptions = {
+  minSplashDuration: 2000, // 2 seconds minimum for good UX
+  maxSplashDuration: 8000, // 8 seconds maximum safety timeout
+  enableCacheCleanup: true,
+  cacheMaxAge: 7,
+  enablePerformanceMonitoring: true,
+  autoRetryOnError: true,
+  maxRetries: 3,
+};
+
+/**
+ * Main app initialization hook
+ * 
+ * Handles all initialization tasks with proper error handling and retry logic.
+ * Returns current state and utility functions for manual control.
+ */
+export const useAppInitialization = (
+  options: UseAppInitializationOptions = {}
+) => {
+  const opts = { ...DEFAULT_OPTIONS, ...options };
+  
+  const [state, setState] = useState<InitializationState>({
+    isInitialized: false,
+    isAuthenticated: false,
+    showSplash: true, // Controlled by splash animation finish
+    currentPhase: InitializationPhase.SPLASH,
+    progress: 0,
+    error: null,
+    cacheSize: 0,
+    cacheCleared: false,
+    networkConnected: false,
+    fontsLoaded: false,
+    servicesInitialized: {
+      sentry: false,
+      clarity: false,
+      revenueCat: false,
+    },
+  });
+
+  const retryCountRef = useRef(0);
+  const initStartTimeRef = useRef<number>(Date.now());
+  const splashStartTimeRef = useRef<number>(Date.now());
+  
+  // Load fonts
+  const [fontsLoaded] = useFonts({
+    Roboto_600SemiBold,
+    Roboto_400Regular,
+    Roboto_700Bold,
+  });
+
+  // Network connectivity
+  const { isChecking: isCheckingNetwork, checkNetwork } = useNetworkCheck();
+
+  /**
+   * Update initialization phase and progress
+   */
+  const updatePhase = useCallback((phase: InitializationPhase, progress: number) => {
+    setState(prev => ({
+      ...prev,
+      currentPhase: phase,
+      progress: Math.min(100, Math.max(0, progress)),
+    }));
+  }, []);
+
+  /**
+   * Set initialization error
+   */
+  const setError = useCallback((error: InitializationError) => {
+    console.error(`[Init Error] ${error.type}: ${error.message}`, error.error);
+    setState(prev => ({
+      ...prev,
+      error,
+    }));
+  }, []);
+
+  /**
+   * Clear error state
+   */
+  const clearError = useCallback(() => {
+    setState(prev => ({ ...prev, error: null }));
+  }, []);
+
+  /**
+   * Phase 1: Start initialization immediately (no splash delay)
+   * Splash animation runs in parallel with initialization
+   */
+  useEffect(() => {
+    if (state.currentPhase === InitializationPhase.SPLASH) {
+      // Start initialization immediately, splash animation controls visibility
+      updatePhase(InitializationPhase.FONTS, 20);
+    }
+  }, [state.currentPhase, updatePhase]);
+
+  /**
+   * Hide splash screen once we reach AUTH phase AND minimum duration elapsed
+   * Errors immediately hide splash regardless of duration for quick feedback
+   */
+  useEffect(() => {
+    if (!state.showSplash) return;
+
+    const elapsedTime = Date.now() - splashStartTimeRef.current;
+    const minDurationMet = elapsedTime >= opts.minSplashDuration!;
+    
+    // Hide splash on error immediately (don't wait for min duration)
+    if (state.error !== null) {
+      setState(prev => ({ ...prev, showSplash: false }));
+      return;
+    }
+    
+    // Check if we've reached a phase where splash should hide
+    const phaseReached = state.currentPhase === InitializationPhase.AUTH || 
+                         state.currentPhase === InitializationPhase.SERVICES ||
+                         state.currentPhase === InitializationPhase.READY;
+    
+    if (!phaseReached) return; // Not ready to hide yet
+    
+    // If minimum duration already met, hide immediately
+    if (minDurationMet) {
+      setState(prev => ({ ...prev, showSplash: false }));
+      return;
+    }
+    
+    // If phase reached but minimum duration NOT met yet, schedule hide for when it will be met
+    const remainingTime = opts.minSplashDuration! - elapsedTime;
+    const timeout = setTimeout(() => {
+      setState(prev => ({ ...prev, showSplash: false }));
+    }, remainingTime);
+    
+    return () => clearTimeout(timeout);
+  }, [state.currentPhase, state.error, state.showSplash, opts.minSplashDuration]);
+
+  /**
+   * Backup timeout to hide splash after maximum duration
+   * Prevents infinite looping in case initialization stalls
+   */
+  useEffect(() => {
+    const timeout = setTimeout(() => {
+      if (state.showSplash) {
+        console.warn('[Init] Max splash duration reached, forcing hide');
+        setState(prev => ({ ...prev, showSplash: false }));
+      }
+    }, opts.maxSplashDuration!);
+
+    return () => clearTimeout(timeout);
+  }, [state.showSplash, opts.maxSplashDuration]);
+
+  /**
+   * Phase 2: Font Loading
+   */
+  useEffect(() => {
+    if (state.currentPhase === InitializationPhase.FONTS) {
+      if (fontsLoaded) {
+        setState(prev => ({ ...prev, fontsLoaded: true }));
+        updatePhase(InitializationPhase.NETWORK, 35);
+      }
+    }
+  }, [state.currentPhase, fontsLoaded, updatePhase]);
+
+  /**
+   * Phase 3: Network Check
+   */
+  useEffect(() => {
+    if (state.currentPhase === InitializationPhase.NETWORK) {
+      const performNetworkCheck = async () => {
+        try {
+          const isConnected = await checkNetwork();
+          
+          if (isConnected) {
+            setState(prev => ({ ...prev, networkConnected: true }));
+            updatePhase(InitializationPhase.CACHE, 50);
+          } else {
+            setError({
+              type: InitializationErrorType.NETWORK_ERROR,
+              message: 'No network connection detected',
+              userMessage: 'Please check your internet connection and try again.',
+              retryable: true,
+            });
+          }
+        } catch (error) {
+          setError({
+            type: InitializationErrorType.NETWORK_ERROR,
+            message: 'Network check failed',
+            userMessage: 'Unable to verify network connection. Please try again.',
+            retryable: true,
+            error,
+          });
+        }
+      };
+
+      performNetworkCheck();
+    }
+  }, [state.currentPhase, checkNetwork, updatePhase, setError]);
+
+  /**
+   * Phase 4: Cache Management
+   */
+  useEffect(() => {
+    if (state.currentPhase === InitializationPhase.CACHE) {
+      const manageCaches = async () => {
+        try {
+          // Get cache stats
+          const stats = await getCacheStats();
+          setState(prev => ({ ...prev, cacheSize: stats.totalSize }));
+          
+          // Clean old cache if enabled
+          if (opts.enableCacheCleanup) {
+            await performCacheCleanup();
+            setState(prev => ({ ...prev, cacheCleared: true }));
+          }
+          
+          updatePhase(InitializationPhase.AUTH, 65);
+        } catch (error) {
+          console.warn('[Cache] Cache management failed, continuing:', error);
+          // Non-critical error, continue initialization
+          updatePhase(InitializationPhase.AUTH, 65);
+        }
+      };
+
+      manageCaches();
+    }
+  }, [state.currentPhase, opts.enableCacheCleanup, opts.cacheMaxAge, updatePhase]);
+
+  /**
+   * Phase 5: Authentication Check
+   */
+  useEffect(() => {
+    if (state.currentPhase === InitializationPhase.AUTH) {
+      const checkAuth = async () => {
+        try {
+          const token = await SecureStore.getItemAsync('accessToken');
+          
+          if (token) {
+            // Check if token is expired
+            if (isTokenExpired(token)) {
+              console.log('[Auth] Token expired, clearing authentication');
+              await SecureStore.deleteItemAsync('accessToken');
+              await SecureStore.deleteItemAsync('refreshToken');
+              await SecureStore.deleteItemAsync('userId');
+              setState(prev => ({ ...prev, isAuthenticated: false }));
+              
+              if (!__DEV__) {
+                setClarityAuthStatus(false);
+              }
+            } else {
+              // Validate token with backend
+              try {
+                const response = await validateToken();
+                
+                if (response.data?.is_valid) {
+                  setState(prev => ({ ...prev, isAuthenticated: true }));
+                  
+                  if (!__DEV__) {
+                    setClarityAuthStatus(true);
+                  }
+                } else {
+                  console.log('[Auth] Token validation failed');
+                  await SecureStore.deleteItemAsync('accessToken');
+                  await SecureStore.deleteItemAsync('refreshToken');
+                  await SecureStore.deleteItemAsync('userId');
+                  setState(prev => ({ ...prev, isAuthenticated: false }));
+                  
+                  if (!__DEV__) {
+                    setClarityAuthStatus(false);
+                  }
+                }
+              } catch (error) {
+                console.log('[Auth] Token validation error:', error);
+                // Network error during validation - keep token but mark as unauthenticated
+                setState(prev => ({ ...prev, isAuthenticated: false }));
+                
+                if (!__DEV__) {
+                  setClarityAuthStatus(false);
+                }
+              }
+            }
+          } else {
+            setState(prev => ({ ...prev, isAuthenticated: false }));
+            
+            if (!__DEV__) {
+              setClarityAuthStatus(false);
+            }
+          }
+          
+          updatePhase(InitializationPhase.SERVICES, 80);
+        } catch (error) {
+          setError({
+            type: InitializationErrorType.AUTH_ERROR,
+            message: 'Authentication check failed',
+            userMessage: 'Unable to verify your session. Please try again.',
+            retryable: true,
+            error,
+          });
+        }
+      };
+
+      checkAuth();
+    }
+  }, [state.currentPhase, updatePhase, setError]);
+
+  /**
+   * Phase 6: Initialize Third-Party Services
+   */
+  useEffect(() => {
+    if (state.currentPhase === InitializationPhase.SERVICES) {
+      const initializeServices = async () => {
+        try {
+          const servicesStatus = {
+            sentry: false,
+            clarity: false,
+            revenueCat: false,
+          };
+
+          // Only initialize in production builds
+          if (!__DEV__) {
+            // Initialize Sentry
+            try {
+              const appVersion = Constants.expoConfig?.version;
+              const buildNumber =
+                Constants.expoConfig?.android?.versionCode ||
+                Constants.expoConfig?.ios?.buildNumber;
+
+              safeSentry.init({
+                dsn:
+                  process.env.EXPO_APP_SENTRY_DSN ??
+                  'https://158191e94f002220de7c311775b2d1cb@o4508449362411521.ingest.de.sentry.io/4509921469661264',
+                tracesSampleRate: 1.0,
+                release: `kadhaishorts@${appVersion}+${buildNumber}`,
+                environment: process.env.EXPO_PUBLIC_ENV ?? 'production',
+                enableAutoSessionTracking: true,
+              });
+              servicesStatus.sentry = true;
+            } catch (error) {
+              console.warn('[Services] Sentry initialization failed:', error);
+            }
+
+            // Initialize Microsoft Clarity
+            try {
+              const clarityInitialized = initializeClarity();
+              if (clarityInitialized) {
+                safeClarity.setOnSessionStartedCallback((sessionId: string) => {
+                  console.log('[Clarity] Session started:', sessionId);
+                });
+                servicesStatus.clarity = true;
+              }
+            } catch (error) {
+              console.warn('[Services] Clarity initialization failed:', error);
+            }
+
+            // Initialize RevenueCat
+            try {
+              safePurchases.setLogLevel('DEBUG');
+              if (Platform.OS === 'ios') {
+                safePurchases.configure({
+                  apiKey: process.env.EXPO_PUBLIC_REVENUECAT_IOS_API_KEY,
+                });
+              } else if (Platform.OS === 'android') {
+                safePurchases.configure({
+                  apiKey: process.env.EXPO_PUBLIC_REVENUECAT_API_KEY_ANDROID,
+                });
+              }
+              servicesStatus.revenueCat = true;
+            } catch (error) {
+              console.warn('[Services] RevenueCat initialization failed:', error);
+            }
+          } else {
+            console.log('[Services] Development mode - skipping production services');
+          }
+
+          setState(prev => ({
+            ...prev,
+            servicesInitialized: servicesStatus,
+          }));
+          
+          updatePhase(InitializationPhase.READY, 100);
+          
+          // Mark as initialized
+          setState(prev => ({ ...prev, isInitialized: true }));
+          
+          // Log initialization time
+          const initTime = Date.now() - initStartTimeRef.current;
+          console.log(`[Init] Completed in ${initTime}ms`);
+          
+        } catch (error) {
+          console.error('[Services] Service initialization error:', error);
+          // Non-critical, continue anyway
+          setState(prev => ({ ...prev, isInitialized: true }));
+          updatePhase(InitializationPhase.READY, 100);
+        }
+      };
+
+      initializeServices();
+    }
+  }, [state.currentPhase, updatePhase]);
+
+  /**
+   * Auto-retry on error
+   */
+  useEffect(() => {
+    if (state.error && state.error.retryable && opts.autoRetryOnError) {
+      if (retryCountRef.current < opts.maxRetries!) {
+        retryCountRef.current += 1;
+        console.log(`[Init] Auto-retry attempt ${retryCountRef.current}/${opts.maxRetries}`);
+        
+        const retryDelay = Math.min(1000 * Math.pow(2, retryCountRef.current - 1), 5000);
+        const timeout = setTimeout(() => {
+          retry();
+        }, retryDelay);
+        
+        return () => clearTimeout(timeout);
+      } else {
+        console.error('[Init] Max retries reached, giving up');
+      }
+    }
+  }, [state.error, opts.autoRetryOnError, opts.maxRetries]);
+
+  /**
+   * Manual retry function
+   */
+  const retry = useCallback(() => {
+    clearError();
+    
+    // Reset to appropriate phase based on error type
+    if (state.error) {
+      switch (state.error.type) {
+        case InitializationErrorType.NETWORK_ERROR:
+          updatePhase(InitializationPhase.NETWORK, 35);
+          break;
+        case InitializationErrorType.AUTH_ERROR:
+          updatePhase(InitializationPhase.AUTH, 65);
+          break;
+        default:
+          updatePhase(InitializationPhase.FONTS, 20);
+      }
+    }
+  }, [state.error, clearError, updatePhase]);
+
+  /**
+   * Callback when splash animation finishes
+   */
+  const onSplashFinish = useCallback(() => {
+    setState(prev => ({ ...prev, showSplash: false }));
+  }, []);
+
+  /**
+   * Sign out function
+   */
+  const signOut = useCallback(async () => {
+    await SecureStore.deleteItemAsync('accessToken');
+    await SecureStore.deleteItemAsync('refreshToken');
+    await SecureStore.deleteItemAsync('userId');
+    setState(prev => ({ ...prev, isAuthenticated: false }));
+    
+    if (!__DEV__) {
+      setClarityAuthStatus(false);
+    }
+  }, []);
+
+  /**
+   * Sign in function
+   */
+  const signIn = useCallback(async (token: string) => {
+    await SecureStore.setItemAsync('accessToken', token);
+    setState(prev => ({ ...prev, isAuthenticated: true }));
+    
+    if (!__DEV__) {
+      setClarityAuthStatus(true);
+    }
+  }, []);
+
+  return {
+    // State
+    ...state,
+    
+    // Network status
+    isCheckingNetwork,
+    
+    // Actions
+    retry,
+    clearError,
+    signIn,
+    signOut,
+    onSplashFinish,
+    
+    // Utilities
+    getPhaseDescription: (phase: InitializationPhase) => {
+      const descriptions: Record<InitializationPhase, string> = {
+        [InitializationPhase.SPLASH]: 'Loading...',
+        [InitializationPhase.FONTS]: 'Loading fonts...',
+        [InitializationPhase.NETWORK]: 'Checking connection...',
+        [InitializationPhase.CACHE]: 'Optimizing storage...',
+        [InitializationPhase.AUTH]: 'Verifying session...',
+        [InitializationPhase.SERVICES]: 'Starting services...',
+        [InitializationPhase.READY]: 'Ready!',
+      };
+      return descriptions[phase];
+    },
+  };
+};

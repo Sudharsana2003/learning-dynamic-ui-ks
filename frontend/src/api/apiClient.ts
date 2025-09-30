@@ -1,8 +1,17 @@
-import axios from "axios";
+import axios, { AxiosError, AxiosRequestConfig, AxiosResponse, InternalAxiosRequestConfig } from "axios";
 import { API_BASE_URL } from "../config/apiConfig";
 import * as SecureStore from "expo-secure-store";
 import { handleSessionExpired } from "../utils/sessionUtils";
 import Constants from "expo-constants";
+import ApiErrorManager from "../utils/ApiErrorManager";
+
+// Request tracking for retries
+interface RetryConfig {
+  retryCount: number;
+  lastRetryTime: number;
+}
+
+const requestRetryMap = new Map<string, RetryConfig>();
 
 // Create axios instance
 const apiClient = axios.create({
@@ -13,41 +22,97 @@ const apiClient = axios.create({
   },
 });
 
-// Request Interceptor → Add Auth Token if available
-apiClient.interceptors.request.use(async (config) => {
-  const token = await SecureStore.getItemAsync("accessToken");
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
-  }
-  // Add app version header for forced update support
-  try {
-    const version = Constants?.expoConfig?.version || "1.0.0";
-    config.headers["X-App-Version"] = version;
-  } catch (e) {
-    // Fallback version if Constants fails
-    config.headers["X-App-Version"] = "1.0.0";
-  }
-  console.log("API Request:", {
-    url: `${config.baseURL}${config.url}`,
-    method: config.method?.toUpperCase(),
-    headers: config.headers,
-    params: config.params,
-    data: config.data,
-  });
+// Request Interceptor → Add Auth Token and tracking
+apiClient.interceptors.request.use(
+  async (config: InternalAxiosRequestConfig) => {
+    try {
+      // Add authentication token
+      const token = await SecureStore.getItemAsync("accessToken");
+      if (token && config.headers) {
+        config.headers.Authorization = `Bearer ${token}`;
+      }
 
-  return config;
-});
+      // Add app version header for forced update support
+      try {
+        const version = Constants?.expoConfig?.version || "1.0.0";
+        if (config.headers) {
+          config.headers["X-App-Version"] = version;
+        }
+      } catch (e) {
+        // Fallback version if Constants fails
+        if (config.headers) {
+          config.headers["X-App-Version"] = "1.0.0";
+        }
+      }
 
-// Response Interceptor → Handle errors globally
+      // Add request timestamp for performance tracking
+      (config as any).requestStartTime = Date.now();
+
+      // Log request in development mode only
+      if (__DEV__) {
+        console.log("API Request:", {
+          url: `${config.baseURL}${config.url}`,
+          method: config.method?.toUpperCase(),
+          headers: config.headers,
+          params: config.params,
+        });
+      }
+
+      return config;
+    } catch (error) {
+      if (__DEV__) {
+        console.error("Request interceptor error:", error);
+      }
+      return config;
+    }
+  },
+  (error: AxiosError) => {
+    if (__DEV__) {
+      console.error("Request interceptor rejection:", error);
+    }
+    return Promise.reject(error);
+  }
+);
+
+// Response Interceptor → Handle errors globally with retry logic
 apiClient.interceptors.response.use(
-  (response) => response,
-  async (error) => {
-    console.error("API Error:", error?.response || error.message);
+  (response: AxiosResponse) => {
+    // Log response time in development
+    if (__DEV__) {
+      const requestStartTime = (response.config as any).requestStartTime;
+      if (requestStartTime) {
+        const duration = Date.now() - requestStartTime;
+        console.log(`API Response: ${response.config.method?.toUpperCase()} ${response.config.url} - ${duration}ms`);
+      }
+    }
+
+    // Clear retry tracking on successful response
+    const requestKey = `${response.config.method}:${response.config.url}`;
+    requestRetryMap.delete(requestKey);
+
+    return response;
+  },
+  async (error: AxiosError) => {
+    const originalConfig = error.config as AxiosRequestConfig & { _retry?: boolean };
+
+    // Categorize the error using ApiErrorManager
+    const apiError = ApiErrorManager.categorizeError(error);
+
+    // Log error in development mode
+    if (__DEV__) {
+      console.error("API Error:", {
+        url: originalConfig?.url,
+        method: originalConfig?.method,
+        status: error.response?.status,
+        category: apiError.category,
+        message: apiError.message,
+      });
+    }
 
     // Handle 401 Unauthorized errors (token expired/invalid)
     if (error.response?.status === 401) {
       // Avoid handling session expiry for login/auth endpoints
-      const url = error.config?.url || "";
+      const url = originalConfig?.url || "";
       const isAuthEndpoint = [
         "/user/send_otp/",
         "/user/verify_otp/",
@@ -55,13 +120,82 @@ apiClient.interceptors.response.use(
       ].some((endpoint) => url.includes(endpoint));
 
       if (!isAuthEndpoint) {
-        console.log("Token expired or invalid, handling session expiry...");
+        if (__DEV__) {
+          console.log("Token expired or invalid, handling session expiry...");
+        }
         await handleSessionExpired();
+      }
+      
+      return Promise.reject(error);
+    }
+
+    // Retry logic for retryable errors
+    if (originalConfig && !originalConfig._retry && apiError.shouldRetry) {
+      const requestKey = `${originalConfig.method}:${originalConfig.url}`;
+      const retryInfo = requestRetryMap.get(requestKey) || { retryCount: 0, lastRetryTime: 0 };
+
+      // Check if we should retry
+      if (ApiErrorManager.shouldRetry(apiError, retryInfo.retryCount)) {
+        retryInfo.retryCount += 1;
+        retryInfo.lastRetryTime = Date.now();
+        requestRetryMap.set(requestKey, retryInfo);
+
+        // Mark as retry to prevent infinite loops
+        originalConfig._retry = true;
+
+        // Calculate delay with exponential backoff
+        const delay = ApiErrorManager.calculateRetryDelay(retryInfo.retryCount - 1);
+
+        if (__DEV__) {
+          console.log(`Retrying request (attempt ${retryInfo.retryCount}) after ${delay}ms:`, requestKey);
+        }
+
+        // Wait before retrying
+        await new Promise(resolve => setTimeout(resolve, delay));
+
+        try {
+          // Retry the request
+          return await apiClient.request(originalConfig);
+        } catch (retryError) {
+          // If retry also fails, continue to rejection
+          if (__DEV__) {
+            console.error("Retry failed:", retryError);
+          }
+        }
+      } else {
+        // Max retries reached
+        requestRetryMap.delete(requestKey);
+        if (__DEV__) {
+          console.log("Max retries reached for:", requestKey);
+        }
       }
     }
 
     return Promise.reject(error);
   }
 );
+
+/**
+ * Helper function to get user-friendly error message
+ */
+export const getApiErrorMessage = (error: any): string => {
+  return ApiErrorManager.getUserMessage(error);
+};
+
+/**
+ * Helper function to check if error is network related
+ */
+export const isNetworkError = (error: any): boolean => {
+  const apiError = ApiErrorManager.categorizeError(error);
+  return apiError.category === 'NETWORK' || apiError.category === 'TIMEOUT';
+};
+
+/**
+ * Helper function to check if request should be retried
+ */
+export const shouldRetryRequest = (error: any): boolean => {
+  const apiError = ApiErrorManager.categorizeError(error);
+  return apiError.shouldRetry;
+};
 
 export default apiClient;

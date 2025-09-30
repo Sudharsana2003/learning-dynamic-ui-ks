@@ -653,8 +653,8 @@ def upload_audio_to_cloudflare(audio_track, video_id):
         logger.info(
             f"Using audio file URL for Cloudflare upload: {audio_file_url[:100]}...")
 
-        # Add audio track to existing video in Cloudflare Stream
-        logger.info(f"Adding audio track to Cloudflare Stream video {video_id}...")
+        # Upload audio track to Cloudflare Stream video using client
+        logger.info(f"Uploading audio track to Cloudflare Stream video {video_id}...")
         cloudflare_client = CloudflareStreamClient()
 
         track_response = cloudflare_client.upload_audio_track_from_url(

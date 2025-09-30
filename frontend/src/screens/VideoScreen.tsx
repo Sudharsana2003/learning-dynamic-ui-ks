@@ -1,15 +1,14 @@
-import React, { useState, useRef, useEffect } from "react";
-import { View, Text, Share, ActivityIndicator, Alert } from "react-native";
+import React, { useState, useRef, useEffect, useMemo } from "react";
+import { View, Text, Share, ActivityIndicator, Alert, BackHandler } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import { LinearGradient } from "expo-linear-gradient";
 import { useEvent } from "expo";
 import { useVideoPlayer } from "expo-video";
 import Slider from "@react-native-community/slider";
-import { getUserPaymentDashboard } from "../api/payment";
 import { spendCoins } from "../api/coin";
-import { getCachedVideoQualities } from "../utils/videoQualityCache";
 import { MyListStatusManager } from "../utils/myListStatusManager";
 import { useUserPreferences } from "../contexts/UserPreferencesContext";
+import { useUserBalance } from "../contexts/UserBalanceContext";
 
 import VideoPlayerWrapper from "../components/video/VideoPlayerWrappers";
 import OverlayControls from "../components/video/OverlayControls";
@@ -17,6 +16,7 @@ import SettingsModal from "../components/video/SettingsModal";
 import SpeedSelectionModal from "../components/video/SpeedSelectionModal";
 import LanguageSelectionModal from "../components/video/LanguageSelectionModal";
 import QualitySelectionModal from "../components/video/QualitySelectionModal";
+import VideoLoadingScreen from "../components/video/VideoLoadingScreen";
 import PlaylistIcon from "@assets/videoPlayer/episodPlayIcon.svg";
 import EpisodesModal from "@components/video/EpisodesModal";
 import UnlockEpisodeModal from "@components/video/UnlockEpisodeModal";
@@ -29,7 +29,7 @@ import {
   addEpisodeToMyList,
   getMyListEpisodeStatus,
   getVideoStream,
-  getVideoQualities,
+  sendQualityAnalytics,
 } from "api/video";
 import { removeEpisodesFromMyList } from "api/mylist";
 import {
@@ -41,6 +41,10 @@ import { useVideoAnalytics, useCommerceAnalytics } from "../hooks/useAnalytics";
 import AnalyticsService from "../services/AnalyticsService";
 import { useErrorBoundary } from "../hooks/useErrorBoundary";
 import { usePerformanceAnalytics } from "../hooks/usePerformanceAnalytics";
+import { getBandwidthHint, validateQuality, QUALITY_BANDWIDTH_MAP } from "../utils/qualityBandwidthUtils";
+import { useErrorHandling } from "../hooks/useErrorHandling";
+import NetworkErrorFallback from "../components/NetworkErrorFallback";
+import ErrorBoundary from "../components/ErrorBoundary";
 
 type VideoScreenProps = {
   episodeId: number;
@@ -60,6 +64,9 @@ type VideoScreenProps = {
 
   // function to get valid stream data with expiration handling
   getValidStreamData?: (episodeId: number) => Promise<any>;
+
+  // callback to notify parent about modal state changes
+  onModalStateChange?: (hasOpenModal: boolean) => void;
 };
 
 const VideoScreen = ({
@@ -74,6 +81,7 @@ const VideoScreen = ({
   onCacheStream,
   onRefreshEpisodes,
   getValidStreamData,
+  onModalStateChange,
 }: VideoScreenProps) => {
   
     // Initialize video analytics
@@ -93,6 +101,9 @@ const VideoScreen = ({
   const { logCriticalError, logNetworkError, logAsyncError } = useErrorBoundary();
   const { startTimer, endTimer, trackScreenLoadTime } = usePerformanceAnalytics();
   
+  // Initialize error handling
+  const { handleError, executeWithRetry, error: videoError, hasError, clearError } = useErrorHandling();
+  
   // Track screen load performance
   useEffect(() => {
     trackScreenLoadTime('VideoScreen');
@@ -111,14 +122,17 @@ const VideoScreen = ({
   // selectedLanguage now comes from context - see useUserPreferences below
   const [selectedQuality, setSelectedQuality] = useState(DEFAULT_QUALITY);
   const [availableQualities, setAvailableQualities] = useState<string[]>([]);
+  const [availableLanguages, setAvailableLanguages] = useState<{code: string, name: string}[]>([]);
   const showTitle = episodes?.[0]?.show?.title || "";
 
   // --- Unlock Episode Modal state ---
   const [unlockModalVisible, setUnlockModalVisible] = useState(false);
   const [unlockSuccessModalVisible, setUnlockSuccessModalVisible] =
     useState(false);
-  const [userBalance, setUserBalance] = useState(0);
   const [currentEpisode, setCurrentEpisode] = useState<any>(null);
+  
+  // Get user balance from context (replaces manual state management)
+  const { balance: userBalance, refreshBalance, spendCoins: deductCoins } = useUserBalance();
   const [showBuyCoinsModal, setShowBuyCoinsModal] = useState(false);
 
   // --- My List state (server-backed) ---
@@ -148,37 +162,15 @@ const VideoScreen = ({
 
   // Initialize video player with stream URL
   const player = useVideoPlayer(streamData?.stream_url ?? "", (p) => {
-    p.loop = true;
+    p.loop = false; // Disable loop - video should stop at end
   });
 
   // Get user preferences from context (replaces SecureStore access)
   const { selectedLanguage, setSelectedLanguage: setUserLanguage, isLoading: preferencesLoading } = useUserPreferences();
   
-  // Load available video qualities with daily caching
-  useEffect(() => {
-    const loadQualities = async () => {
-      try {
-        const { qualities, defaultQuality } = await getCachedVideoQualities();
-        setAvailableQualities(qualities);
-
-        // Set default quality if not already set
-        if (!selectedQuality) {
-          setSelectedQuality(defaultQuality);
-        }
-      } catch (error) {
-        console.error("Failed to load video qualities:", error);
-        // Fallback qualities are handled by getCachedVideoQualities
-      }
-    };
-
-    loadQualities();
-  }, [selectedQuality]);
-
   // Initialize selectedLanguage state from context when loaded
   useEffect(() => {
-    if (!preferencesLoading && selectedLanguage) {
-      console.log('[VideoScreen] User language loaded from context:', selectedLanguage);
-    }
+    // Language preference loaded from context
   }, [preferencesLoading, selectedLanguage]);
 
   // Non-blocking MyList status management with smart caching
@@ -215,6 +207,32 @@ const VideoScreen = ({
     };
   }, [episodeId]);
 
+  // Notify parent component about modal state changes to control FlatList scrolling
+  useEffect(() => {
+    const hasOpenModal = settingsVisible || speedVisible || languageVisible || qualityVisible || 
+                        episodesVisible || unlockModalVisible || unlockSuccessModalVisible || showBuyCoinsModal;
+    onModalStateChange?.(hasOpenModal);
+  }, [
+    settingsVisible, speedVisible, languageVisible, qualityVisible, 
+    episodesVisible, unlockModalVisible, unlockSuccessModalVisible, showBuyCoinsModal,
+    onModalStateChange
+  ]);
+
+  // Handle Android back button to close modals instead of navigating back
+  useEffect(() => {
+    const backAction = () => {
+      // Check for modals that don't use react-native-modal (none currently)
+      // All modals now use react-native-modal which handles back button automatically
+      
+      // If no custom modals are open, allow default back action (navigate back)
+      return false;
+    };
+
+    const backHandler = BackHandler.addEventListener('hardwareBackPress', backAction);
+
+    return () => backHandler.remove();
+  }, []);
+
   const addToList = async () => {
     setListBusy(true);
     try {
@@ -223,7 +241,11 @@ const VideoScreen = ({
       // Update cache for instant feedback on subsequent loads
       MyListStatusManager.getInstance().updateCache(episodeId.toString(), true);
     } catch (e) {
-      Alert.alert("My List", "Failed to add episode.");
+      handleError(e, 'VideoScreen.addToList', {
+        showAlert: true,
+        fallbackMessage: 'Failed to add episode to My List. Please try again.',
+        retryCallback: addToList
+      });
     } finally {
       setListBusy(false);
     }
@@ -236,8 +258,12 @@ const VideoScreen = ({
       setIsInList(false);
       // Update cache for instant feedback on subsequent loads
       MyListStatusManager.getInstance().updateCache(episodeId.toString(), false);
-    } catch {
-      Alert.alert("My List", "Failed to remove episode.");
+    } catch (e) {
+      handleError(e, 'VideoScreen.removeFromList', {
+        showAlert: true,
+        fallbackMessage: 'Failed to remove episode from My List. Please try again.',
+        retryCallback: removeFromList
+      });
     } finally {
       setListBusy(false);
     }
@@ -278,23 +304,37 @@ const VideoScreen = ({
     let cancelled = false;
     const fetchStreamUrl = async () => {
       setLoadingStream(true);
+      
       try {
-        let streamData;
+        const result = await executeWithRetry(
+          async () => {
+            let streamData;
 
-        // Use expiration-aware stream data fetching if available
-        if (getValidStreamData) {
-          streamData = await getValidStreamData(episodeId);
-        } else {
-          // Fallback to direct API call for backward compatibility
-          const response = await getVideoStream({
-            episode_id: episodePlayback.episode_id ?? episodeId,
-          });
-          streamData = response.data.stream_data;
-        }
+            // Use expiration-aware stream data fetching if available
+            if (getValidStreamData) {
+              streamData = await getValidStreamData(episodeId);
+            } else {
+              // Fallback to direct API call for backward compatibility
+              const response = await getVideoStream({
+                episode_id: episodePlayback.episode_id ?? episodeId,
+              });
+              streamData = response.data.stream_data;
+            }
 
-        if (!cancelled && streamData) {
-          setStreamData(streamData);
-          onCacheStream?.(episodeId, streamData); // Cache after success
+            if (!cancelled && streamData) {
+              setStreamData(streamData);
+              onCacheStream?.(episodeId, streamData); // Cache after success
+            }
+            
+            return streamData;
+          },
+          'VideoScreen.fetchStreamUrl',
+          3 // max retries
+        );
+        
+        // If result is null, executeWithRetry already handled the error
+        if (result === null && !cancelled) {
+          setStreamData(null);
         }
       } catch (err) {
         console.error(`Failed to fetch stream for episode ${episodeId}:`, err);
@@ -314,41 +354,111 @@ const VideoScreen = ({
     cachedStream,
     onCacheStream,
     getValidStreamData,
-    selectedLanguage,
   ]);
+
+  // Extract available languages from player audio tracks on first render only
+  useEffect(() => {
+    if (!player || !player.availableAudioTracks?.length) {
+      return;
+    }
+    if (availableLanguages.length > 0) {
+      return;
+    }
+    
+    // Extract language codes from player tracks
+    const playerLanguageCodes = player.availableAudioTracks
+      .map(track => {
+        // First try to extract from label (e.g., "ta - English (ID)" or "kn - English (ID)")
+        let code = null;
+        if (track.label) {
+          const labelMatch = track.label.match(/^([a-z]{2})\s*-/i);
+          if (labelMatch) {
+            code = labelMatch[1].toLowerCase();
+          }
+        }
+        
+        // Fallback: extract from language field (e.g., "kn-IN" or "en-5b1fc959")
+        if (!code && track.language) {
+          const langMatch = track.language.match(/^([a-z]{2})/i);
+          code = langMatch ? langMatch[1].toLowerCase() : null;
+        }
+        
+        return code;
+      })
+      .filter((code, index, self) => code && self.indexOf(code) === index); // Unique codes only
+
+    // Intersection: only keep languages from LANGUAGES that exist in player tracks
+    const availableLangs = LANGUAGES
+      .filter(lang => playerLanguageCodes.includes(lang.code.toLowerCase()))
+      .map(lang => ({
+        code: lang.code,
+        name: lang.english // or lang.native if you prefer native names
+      }));
+    
+    // If no intersection found, fallback to all LANGUAGES
+    const finalLanguages = availableLangs.length > 0 
+      ? availableLangs 
+      : LANGUAGES.map(lang => ({ code: lang.code, name: lang.english }));
+    
+    setAvailableLanguages(finalLanguages);
+  }, [player?.availableAudioTracks?.length]); // Only depend on length to avoid reference changes
+
+  // Initialize available qualities from frontend quality mapping
+  useEffect(() => {
+    const qualities = Object.keys(QUALITY_BANDWIDTH_MAP);
+    setAvailableQualities(qualities);
+  }, []);
+
+
 
   // Configure audio track when language selection changes (expo-video audio track API)
   useEffect(() => {
-    if (player && selectedLanguage && player.availableAudioTracks?.length > 0) {
-      console.log('[VideoScreen] Configuring audio track for language:', selectedLanguage);
-      console.log('[VideoScreen] Available audio tracks:', player.availableAudioTracks);
-      
-      // Find matching audio track by language code
-      const targetTrack = player.availableAudioTracks.find(
-        track => track.language === selectedLanguage
-      );
-      
-      if (targetTrack && player.audioTrack !== targetTrack) {
-        console.log('[VideoScreen] Switching to audio track:', targetTrack);
-        player.audioTrack = targetTrack;
-        
-        // Track language change in analytics
-        AnalyticsService.logAudioTrackChange(
-          episodeId.toString(),
-          player.audioTrack?.language || 'unknown',
-          selectedLanguage,
-          player.currentTime || 0
-        );
-      } else if (!targetTrack) {
-        console.warn(`[VideoScreen] Audio track for language ${selectedLanguage} not found`);
-        // Fallback to first available track if selected language is not available
-        if (player.availableAudioTracks.length > 0 && !player.audioTrack) {
-          player.audioTrack = player.availableAudioTracks[0];
-          console.log('[VideoScreen] Fallback to first available audio track:', player.audioTrack);
+    if (!player || !selectedLanguage || !player.availableAudioTracks?.length) return;
+    
+    // Normalize selectedLanguage to lowercase for case-insensitive comparison
+    const normalizedLang = selectedLanguage.toLowerCase();
+    let targetTrack = null;
+    
+    // Strategy 1: Exact match on language field (case-insensitive)
+    targetTrack = player.availableAudioTracks.find(
+      track => track.language?.toLowerCase() === normalizedLang
+    );
+    
+    // Strategy 2: Language field starts with our code followed by separator (-, space, etc.)
+    if (!targetTrack) {
+      targetTrack = player.availableAudioTracks.find(
+        track => {
+          const trackLang = track.language?.toLowerCase();
+          return trackLang?.startsWith(normalizedLang + '-') || 
+                 trackLang?.startsWith(normalizedLang + ' ') ||
+                 trackLang?.startsWith(normalizedLang + '_');
         }
-      }
+      );
     }
-  }, [player, selectedLanguage, player?.availableAudioTracks, player?.audioTrack, episodeId]);
+    
+    // Strategy 3: Label contains our language code at the start (for Cloudflare format like "kn - English")
+    if (!targetTrack) {
+      targetTrack = player.availableAudioTracks.find(
+        track => {
+          const trackLabel = track.label?.toLowerCase();
+          return trackLabel?.startsWith(normalizedLang + ' ') || 
+                 trackLabel?.startsWith(normalizedLang + '-');
+        }
+      );
+    }
+    
+    if (targetTrack && player.audioTrack !== targetTrack) {
+      player.audioTrack = targetTrack;
+      
+      // Track language change in analytics
+      AnalyticsService.logAudioTrackChange(
+        episodeId.toString(),
+        player.audioTrack?.language || 'unknown',
+        selectedLanguage,
+        player.currentTime || 0
+      );
+    }
+  }, [player, selectedLanguage, episodeId]);
 
   // Check if episode is locked and show unlock modal
   useEffect(() => {
@@ -370,24 +480,15 @@ const VideoScreen = ({
       hasAccess: episodePlayback?.has_access,
     });
 
-    const fetchUserBalance = async () => {
-      try {
-        const res = await getUserPaymentDashboard();
-        setUserBalance(res.data.current_coins || 0);
-      } catch {
-        setUserBalance(0);
-      }
-    };
-
     if (isLocked) {
       setCurrentEpisode(currentEp);
       setUnlockModalVisible(true);
-      // Fetch user balance for unlock modal
-      fetchUserBalance();
+      // Refresh balance from context (uses cache if fresh)
+      refreshBalance();
     } else {
       setUnlockModalVisible(false);
     }
-  }, [isActive, episodeId, episodePlayback, episodes]);
+  }, [isActive, episodeId, episodePlayback, episodes, refreshBalance]);
 
   const { isPlaying } = useEvent(player, "playingChange", {
     isPlaying: player.playing,
@@ -452,9 +553,13 @@ const VideoScreen = ({
   const handleUnlock = async () => {
     if (!currentEpisode) return;
 
+    const coinCost = currentEpisode.coin_cost || 0;
+    
     try {
-      await spendCoins(currentEpisode.id, currentEpisode.coin_cost || 0);
-      setUserBalance((prev) => prev - (currentEpisode.coin_cost || 0));
+      // Optimistically deduct coins from balance (instant UI feedback)
+      deductCoins(coinCost);
+      
+      await spendCoins(currentEpisode.id, coinCost);
       setUnlockModalVisible(false);
 
       // Small delay to ensure smooth transition and avoid modal overlap
@@ -466,6 +571,15 @@ const VideoScreen = ({
       onRefreshEpisodes?.();
     } catch (error) {
       console.error("Failed to unlock episode:", error);
+      
+      // Rollback optimistic balance deduction on failure
+      refreshBalance(true);
+      
+      handleError(error, 'VideoScreen.handleUnlock', {
+        showAlert: true,
+        fallbackMessage: 'Failed to unlock episode. Your coins have not been deducted. Please try again.',
+        retryCallback: handleUnlock
+      });
     }
   };
 
@@ -479,10 +593,8 @@ const VideoScreen = ({
 
   // Handle after successful coin purchase
   const handlePurchaseSuccess = () => {
-    // Refresh user balance
-    getUserPaymentDashboard().then((res) =>
-      setUserBalance(res.data.current_coins || 0)
-    );
+    // Refresh user balance from context (force refresh to get latest)
+    refreshBalance(true);
     setShowBuyCoinsModal(false);
     setUnlockModalVisible(true); // Return to unlock modal
   };
@@ -529,9 +641,22 @@ const VideoScreen = ({
     // Track quality change analytics
     logQualityChange(previousQuality, newQuality, currentTime);
     
-    // Note: Quality selection is UI-only. Cloudflare Stream uses adaptive bitrate streaming.
-    // For manual quality control, clientBandwidthHint parameter can be added to stream URLs
-    // in the backend cloudflare_utils.py using VideoQualityManager.get_bandwidth_hint()
+    // Send analytics to backend about quality choice and bandwidth
+    const bandwidthHint = getBandwidthHint(newQuality);
+    try {
+      await sendQualityAnalytics({
+        episode_id: episodeId,
+        quality_chosen: newQuality,
+        bandwidth_hint: bandwidthHint,
+        user_agent: navigator.userAgent,
+        network_type: (navigator as any)?.connection?.effectiveType || 'unknown'
+      });
+    } catch (error) {
+      console.warn('Failed to send quality analytics:', error);
+    }
+    
+    // For adaptive streaming, frontend can update video player bandwidth hint
+    // This is a UI preference only - actual quality adaptation happens client-side
   };
 
   const togglePlayback = () => {
@@ -576,8 +701,25 @@ const VideoScreen = ({
     }
   };
 
+  // Show error fallback if stream fails to load for unlocked episodes
+  if (hasError && videoError && !isLocked && !streamData?.stream_url && !loadingStream) {
+    return (
+      <View style={{ flex: 1, backgroundColor: "black" }}>
+        <NetworkErrorFallback
+          error={videoError}
+          onRetry={() => {
+            clearError();
+            // Trigger stream data refetch by clearing cached stream
+            setStreamData(null);
+          }}
+        />
+      </View>
+    );
+  }
+
   return (
-    <View style={{ flex: 1, backgroundColor: "black", overflow: "hidden" }}>
+    <ErrorBoundary>
+      <View style={{ flex: 1, backgroundColor: "black", overflow: "hidden" }}>
       {/* Temporary Hidden - Back Button */}
       {/* <View
         style={{
@@ -611,7 +753,11 @@ const VideoScreen = ({
 
       {/* Video Player */}
       {loadingStream ? (
-        <ActivityIndicator color="#fff" style={{ marginTop: 100 }} />
+        <VideoLoadingScreen 
+          episodeTitle={episodeTitle}
+          showEpisodeInfo={true}
+          spinnerColor="#E50914"
+        />
       ) : (
         player && (
           <VideoPlayerWrapper
@@ -653,19 +799,24 @@ const VideoScreen = ({
         visible={settingsVisible}
         onClose={() => setSettingsVisible(false)}
         onLanguagePress={() => {
+          // Close settings and open language modal
           setSettingsVisible(false);
-          setLanguageVisible(true);
+          setTimeout(() => setLanguageVisible(true), 500);
         }}
         onSpeedPress={() => {
+          // Close settings and open speed modal
           setSettingsVisible(false);
-          setSpeedVisible(true);
+          setTimeout(() => setSpeedVisible(true), 500);
         }}
         onQualityPress={() => {
+          // Close settings and open quality modal with longer delay
           setSettingsVisible(false);
-          setQualityVisible(true);
+          setTimeout(() => setQualityVisible(true), 500); // Increased to 500ms
         }}
         playbackSpeed={playbackSpeed}
         selectedLanguage={
+          // Try to find language name from metadata first, fallback to LANGUAGES constant
+          availableLanguages.find(lang => lang.code === selectedLanguage)?.name ||
           LANGUAGES.find((l) => l.code === selectedLanguage)?.english ||
           selectedLanguage
         }
@@ -680,6 +831,7 @@ const VideoScreen = ({
           const previousSpeed = playbackSpeed;
           setPlaybackSpeed(speed);
           setSpeedVisible(false);
+          // Don't reopen settings when a selection is made
           
           // Track playback speed change analytics
           AnalyticsService.logEvent("video_speed_changed", {
@@ -694,10 +846,20 @@ const VideoScreen = ({
       <LanguageSelectionModal
         visible={languageVisible}
         onClose={() => setLanguageVisible(false)}
-        languages={LANGUAGES}
+        languages={useMemo(() => {
+          const langs = availableLanguages.length > 0 
+            ? availableLanguages.map(lang => ({
+                code: lang.code,
+                native: lang.name,
+                english: lang.name
+              }))
+            : LANGUAGES;
+          return langs;
+        }, [availableLanguages])}
         selectedLanguage={selectedLanguage}
         onSelectLanguage={handleLanguageChange}
       />
+      {/* Quality Selection Modal */}
       <QualitySelectionModal
         visible={qualityVisible}
         onClose={() => setQualityVisible(false)}
@@ -724,7 +886,7 @@ const VideoScreen = ({
       <UnlockEpisodeModal
         visible={unlockModalVisible}
         episode={currentEpisode}
-        userBalance={userBalance}
+        userBalance={userBalance ?? 0}
         onClose={handleUnlockModalClose}
         onBuyCoins={() => {
           setUnlockModalVisible(false);
@@ -739,7 +901,7 @@ const VideoScreen = ({
         visible={unlockSuccessModalVisible}
         episode={currentEpisode}
         coinsSpent={currentEpisode?.coin_cost || 0}
-        newBalance={userBalance}
+        newBalance={userBalance ?? 0}
         onClose={handleUnlockSuccessModalClose}
       />
 
@@ -748,7 +910,7 @@ const VideoScreen = ({
         visible={showBuyCoinsModal}
         onClose={() => setShowBuyCoinsModal(false)}
         onPurchaseSuccess={handlePurchaseSuccess}
-        userBalance={userBalance}
+        userBalance={userBalance ?? 0}
         episodeCost={currentEpisode?.coin_cost}
       />
 
@@ -797,6 +959,7 @@ const VideoScreen = ({
         />
       </View>
     </View>
+    </ErrorBoundary>
   );
 };
 

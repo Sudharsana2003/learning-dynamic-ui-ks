@@ -15,8 +15,12 @@ import { useNavigation } from "@react-navigation/native";
 import { typography } from "theme/typography";
 import { searchUserProgress, SearchPaginationInfo } from "api/search";
 import { useTranslation } from "react-i18next";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { useScreenAnalytics, useContentAnalytics } from "../hooks/useAnalytics";
 import AnalyticsService from "../services/AnalyticsService";
+import { useErrorHandling } from "../hooks/useErrorHandling";
+import NetworkErrorFallback from "../components/NetworkErrorFallback";
+import ErrorBoundary from "../components/ErrorBoundary";
 
 export type Show = {
   genre: any;
@@ -46,6 +50,9 @@ const SearchScreen = () => {
   // Initialize analytics
   useScreenAnalytics('SearchScreen');
   const { logSearch, logContentInteraction } = useContentAnalytics();
+
+  // Error handling
+  const { handleError, error: searchError, hasError, clearError } = useErrorHandling('SearchScreen');
 
   // Cleanup timeout on component unmount
   useEffect(() => {
@@ -111,6 +118,28 @@ const SearchScreen = () => {
       }
     } catch (error) {
       console.error('Search error:', error);
+      
+      // Only show alert for first page errors (critical)
+      if (page === 1) {
+        clearError();
+        handleError(error, 'performSearch', {
+          showAlert: true,
+          fallbackMessage: 'Unable to search. Please check your connection and try again.',
+          retryCallback: () => performSearch(searchQuery, 1, false),
+        });
+        // Reset results on error
+        setResults([]);
+        setPagination({
+          has_next_page: false,
+          total_count: 0,
+          current_page: 1,
+          items_per_page: 20,
+          total_pages: 1
+        });
+      } else {
+        // Silent failure for pagination
+        handleError(error, 'performSearch', { showAlert: false });
+      }
     } finally {
       setIsLoading(false);
       setIsLoadingMore(false);
@@ -277,34 +306,55 @@ const SearchScreen = () => {
     ? t("search_screen.results_title")
     : t("search_screen.trending_searches_title");
 
-  return (
-    <View style={styles.container}>
-      {Header}
-      <Text style={[typography.smallText, styles.listTitle]}>
-        {showListTitle}
-      </Text>
-
-      {isLoading ? (
-        <View style={styles.initialLoader}>
-          <ActivityIndicator size="large" color="#007AFF" />
-          <Text style={[typography.bodyText, styles.loadingText]}>
-            {query ? "Searching..." : "Loading trending shows..."}
-          </Text>
-        </View>
-      ) : (
-        <FlatList
-          data={results}
-          renderItem={renderShow}
-          keyExtractor={(item) => String(item.id)}
-          ItemSeparatorComponent={() => <View style={{ height: 12 }} />}
-          contentContainerStyle={{ paddingBottom: 24 }}
-          onEndReached={handleEndReached}
-          onEndReachedThreshold={0.3}
-          ListFooterComponent={renderFooter}
-          showsVerticalScrollIndicator={false}
+  // Show error fallback for critical errors (empty results on initial load)
+  if (hasError && searchError && results.length === 0 && !isLoading) {
+    return (
+      <View style={styles.container}>
+        {Header}
+        <NetworkErrorFallback
+          error={searchError}
+          onRetry={() => {
+            clearError();
+            if (query) {
+              performSearch(query, 1, false);
+            }
+          }}
+          isRetrying={isLoading}
         />
-      )}
-    </View>
+      </View>
+    );
+  }
+
+  return (
+    <ErrorBoundary>
+      <View style={styles.container}>
+        {Header}
+        <Text style={[typography.smallText, styles.listTitle]}>
+          {showListTitle}
+        </Text>
+
+        {isLoading ? (
+          <View style={styles.initialLoader}>
+            <ActivityIndicator size="large" color="#007AFF" />
+            <Text style={[typography.bodyText, styles.loadingText]}>
+              {query ? "Searching..." : "Loading trending shows..."}
+            </Text>
+          </View>
+        ) : (
+          <FlatList
+            data={results}
+            renderItem={renderShow}
+            keyExtractor={(item) => String(item.id)}
+            ItemSeparatorComponent={() => <View style={{ height: 12 }} />}
+            contentContainerStyle={{ paddingBottom: 24 }}
+            onEndReached={handleEndReached}
+            onEndReachedThreshold={0.3}
+            ListFooterComponent={renderFooter}
+            showsVerticalScrollIndicator={false}
+          />
+        )}
+      </View>
+    </ErrorBoundary>
   );
 };
 
