@@ -7,7 +7,7 @@ import Constants from "expo-constants";
 // Create axios instance
 const apiClient = axios.create({
   baseURL: `${API_BASE_URL}/api`,
-  timeout: 10000, // 10 sec
+  timeout: 30000, // 30 sec - longer timeout for video operations
   headers: {
     "Content-Type": "application/json",
   },

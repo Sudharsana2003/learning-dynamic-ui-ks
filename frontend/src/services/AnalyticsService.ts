@@ -9,9 +9,11 @@
  * @created 2025-09-27
  */
 
-import AsyncStorage from "@react-native-async-storage/async-storage";
-import { Platform, Dimensions } from "react-native";
-import Constants from "expo-constants";
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Platform, Dimensions } from 'react-native';
+import Constants from 'expo-constants';
+import NetInfo from '@react-native-community/netinfo';
+import { API_BASE_URL } from '../config/apiConfig';
 
 // Types for analytics events
 export interface AnalyticsEventData {
@@ -31,13 +33,7 @@ export interface AnalyticsConfig {
   flushInterval: number;
   maxRetries: number;
   enableDebugLogging: boolean;
-}
-
-// NetInfo state interface for type safety
-interface NetInfoState {
-  isConnected: boolean | null;
-  type: string;
-  isInternetReachable?: boolean | null;
+  enabled: boolean;
 }
 
 class AnalyticsService {
@@ -52,13 +48,12 @@ class AnalyticsService {
   private constructor() {
     // Default configuration
     this.config = {
-      apiEndpoint: __DEV__
-        ? "http://localhost:8000/analytics/api/events/"
-        : "https://api.kathaishorts.com/analytics/api/events/",
+      apiEndpoint: `${API_BASE_URL}/analytics/api/events/`,
       batchSize: 10,
       flushInterval: 30000, // 30 seconds
       maxRetries: 3,
       enableDebugLogging: __DEV__,
+      enabled: false // Can be set to false to completely disable analytics
     };
 
     if (!__DEV__) {
@@ -107,7 +102,10 @@ class AnalyticsService {
         screen_dimensions: this.getScreenDimensions(),
       });
     } catch (error) {
-      console.warn("[Analytics] Initialization failed:", error);
+      // Only log in debug mode to reduce console noise
+      if (this.config.enableDebugLogging) {
+        console.warn('[Analytics] Initialization failed:', error);
+      }
     }
   }
 
@@ -126,10 +124,25 @@ class AnalyticsService {
   }
 
   /**
+   * Enable or disable analytics
+   */
+  public setEnabled(enabled: boolean): void {
+    this.config.enabled = enabled;
+    if (this.config.enableDebugLogging) {
+      console.log(`[Analytics] Analytics ${enabled ? 'enabled' : 'disabled'}`);
+    }
+  }
+
+  /**
    * Log an analytics event
    */
   public logEvent(eventType: string, metadata: Record<string, any> = {}): void {
     try {
+      // Early return if analytics is disabled
+      if (!this.config.enabled) {
+        return;
+      }
+
       if (!this.sessionId) {
         console.warn(
           "[Analytics] Session not initialized, skipping event:",
@@ -172,7 +185,10 @@ class AnalyticsService {
         this.flushEvents();
       }
     } catch (error) {
-      console.warn("[Analytics] Failed to log event:", eventType, error);
+      // Only log in debug mode to reduce console noise
+      if (this.config.enableDebugLogging) {
+        console.warn('[Analytics] Failed to log event:', eventType, error);
+      }
     }
   }
 
@@ -529,8 +545,11 @@ class AnalyticsService {
       // Save remaining events to storage
       await this.saveQueuedEvents();
     } catch (error) {
-      console.warn("[Analytics] Failed to send events:", error);
-
+      // Only log in debug mode to reduce console noise
+      if (this.config.enableDebugLogging) {
+        console.warn('[Analytics] Failed to send events:', error);
+      }
+      
       // Add events back to the beginning of the queue for retry
       this.eventQueue.unshift(...eventsToSend);
 

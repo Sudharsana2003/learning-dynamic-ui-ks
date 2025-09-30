@@ -7,7 +7,9 @@ import { useVideoPlayer } from "expo-video";
 import Slider from "@react-native-community/slider";
 import { getUserPaymentDashboard } from "../api/payment";
 import { spendCoins } from "../api/coin";
-import * as SecureStore from "expo-secure-store";
+import { getCachedVideoQualities } from "../utils/videoQualityCache";
+import { MyListStatusManager } from "../utils/myListStatusManager";
+import { useUserPreferences } from "../contexts/UserPreferencesContext";
 
 import VideoPlayerWrapper from "../components/video/VideoPlayerWrappers";
 import OverlayControls from "../components/video/OverlayControls";
@@ -57,11 +59,7 @@ type VideoScreenProps = {
   onRefreshEpisodes?: () => void;
 
   // function to get valid stream data with expiration handling
-  getValidStreamData?: (
-    episodeId: number,
-    quality?: string,
-    language_code?: string
-  ) => Promise<any>;
+  getValidStreamData?: (episodeId: number) => Promise<any>;
 };
 
 const VideoScreen = ({
@@ -110,7 +108,7 @@ const VideoScreen = ({
   const [qualityVisible, setQualityVisible] = useState(false);
   const [episodesVisible, setEpisodesVisible] = useState(false);
   const [languageVisible, setLanguageVisible] = useState(false);
-  const [selectedLanguage, setSelectedLanguage] = useState("ta"); // Default fallback, will be updated from user profile
+  // selectedLanguage now comes from context - see useUserPreferences below
   const [selectedQuality, setSelectedQuality] = useState(DEFAULT_QUALITY);
   const [availableQualities, setAvailableQualities] = useState<string[]>([]);
   const showTitle = episodes?.[0]?.show?.title || "";
@@ -153,60 +151,65 @@ const VideoScreen = ({
     p.loop = true;
   });
 
-  // Load available video qualities on component mount
+  // Get user preferences from context (replaces SecureStore access)
+  const { selectedLanguage, setSelectedLanguage: setUserLanguage, isLoading: preferencesLoading } = useUserPreferences();
+  
+  // Load available video qualities with daily caching
   useEffect(() => {
     const loadQualities = async () => {
       try {
-        const response = await getVideoQualities();
-        const qualities = response.data.qualities || [];
-        setAvailableQualities(qualities.map((q: any) => q.key));
+        const { qualities, defaultQuality } = await getCachedVideoQualities();
+        setAvailableQualities(qualities);
 
         // Set default quality if not already set
-        if (!selectedQuality && response.data.default) {
-          setSelectedQuality(response.data.default);
+        if (!selectedQuality) {
+          setSelectedQuality(defaultQuality);
         }
       } catch (error) {
         console.error("Failed to load video qualities:", error);
-        // Set fallback qualities
-        setAvailableQualities(["auto", "1080p", "720p", "480p", "360p"]);
+        // Fallback qualities are handled by getCachedVideoQualities
       }
     };
 
     loadQualities();
-  }, []);
+  }, [selectedQuality]);
 
-  // Load user's preferred language from SecureStore
+  // Initialize selectedLanguage state from context when loaded
   useEffect(() => {
-    const loadUserLanguagePreference = async () => {
-      try {
-        const storedLanguage = await SecureStore.getItemAsync("userLanguages");
-        
-        if (storedLanguage) {
-          console.log("Setting user's preferred language from storage:", storedLanguage);
-          setSelectedLanguage(storedLanguage);
-        }
-      } catch (error) {
-        console.error("Failed to load user language preference from storage:", error);
-        // Keep the default fallback language
-      }
-    };
+    if (!preferencesLoading && selectedLanguage) {
+      console.log('[VideoScreen] User language loaded from context:', selectedLanguage);
+    }
+  }, [preferencesLoading, selectedLanguage]);
 
-    loadUserLanguagePreference();
-  }, []);
-
-  // Manages episode status in user's saved list
+  // Non-blocking MyList status management with smart caching
   useEffect(() => {
+    if (!episodeId) return;
+
+    const statusManager = MyListStatusManager.getInstance();
     let cancelled = false;
-    const fetchStatus = async () => {
-      if (!episodeId) return;
-      try {
-        const res = await getMyListEpisodeStatus(episodeId);
-        if (!cancelled) setIsInList(!!res.data?.in_list);
-      } catch {
-        if (!cancelled) setIsInList(false);
+
+    const { immediate, update } = statusManager.getStatus(
+      episodeId.toString(),
+      (id) => getMyListEpisodeStatus(parseInt(id))
+    );
+
+    // Use immediate cached value if available
+    if (immediate !== null) {
+      setIsInList(immediate);
+    }
+
+    // Update with fresh data in background
+    update.then(isInList => {
+      if (!cancelled) {
+        setIsInList(isInList);
       }
-    };
-    fetchStatus();
+    }).catch(error => {
+      console.error('Background MyList status update failed:', error);
+      if (!cancelled) {
+        setIsInList(false);
+      }
+    });
+
     return () => {
       cancelled = true;
     };
@@ -217,6 +220,8 @@ const VideoScreen = ({
     try {
       await addEpisodeToMyList(episodeId);
       setIsInList(true);
+      // Update cache for instant feedback on subsequent loads
+      MyListStatusManager.getInstance().updateCache(episodeId.toString(), true);
     } catch (e) {
       Alert.alert("My List", "Failed to add episode.");
     } finally {
@@ -229,6 +234,8 @@ const VideoScreen = ({
     try {
       await removeEpisodesFromMyList([episodeId]);
       setIsInList(false);
+      // Update cache for instant feedback on subsequent loads
+      MyListStatusManager.getInstance().updateCache(episodeId.toString(), false);
     } catch {
       Alert.alert("My List", "Failed to remove episode.");
     } finally {
@@ -276,18 +283,11 @@ const VideoScreen = ({
 
         // Use expiration-aware stream data fetching if available
         if (getValidStreamData) {
-          streamData = await getValidStreamData(
-            episodeId,
-            selectedQuality || "auto",
-            // selectedLanguage
-          );
+          streamData = await getValidStreamData(episodeId);
         } else {
           // Fallback to direct API call for backward compatibility
           const response = await getVideoStream({
             episode_id: episodePlayback.episode_id ?? episodeId,
-            quality: selectedQuality || "auto",
-            // language_code: selectedLanguage,
-            platform: "android",
           });
           streamData = response.data.stream_data;
         }
@@ -316,6 +316,39 @@ const VideoScreen = ({
     getValidStreamData,
     selectedLanguage,
   ]);
+
+  // Configure audio track when language selection changes (expo-video audio track API)
+  useEffect(() => {
+    if (player && selectedLanguage && player.availableAudioTracks?.length > 0) {
+      console.log('[VideoScreen] Configuring audio track for language:', selectedLanguage);
+      console.log('[VideoScreen] Available audio tracks:', player.availableAudioTracks);
+      
+      // Find matching audio track by language code
+      const targetTrack = player.availableAudioTracks.find(
+        track => track.language === selectedLanguage
+      );
+      
+      if (targetTrack && player.audioTrack !== targetTrack) {
+        console.log('[VideoScreen] Switching to audio track:', targetTrack);
+        player.audioTrack = targetTrack;
+        
+        // Track language change in analytics
+        AnalyticsService.logAudioTrackChange(
+          episodeId.toString(),
+          player.audioTrack?.language || 'unknown',
+          selectedLanguage,
+          player.currentTime || 0
+        );
+      } else if (!targetTrack) {
+        console.warn(`[VideoScreen] Audio track for language ${selectedLanguage} not found`);
+        // Fallback to first available track if selected language is not available
+        if (player.availableAudioTracks.length > 0 && !player.audioTrack) {
+          player.audioTrack = player.availableAudioTracks[0];
+          console.log('[VideoScreen] Fallback to first available audio track:', player.audioTrack);
+        }
+      }
+    }
+  }, [player, selectedLanguage, player?.availableAudioTracks, player?.audioTrack, episodeId]);
 
   // Check if episode is locked and show unlock modal
   useEffect(() => {
@@ -464,6 +497,28 @@ const VideoScreen = ({
     // This prevents conflicts when user navigates to different episodes
   };
 
+  const handleLanguageChange = async (newLanguage: string) => {
+    if (newLanguage === selectedLanguage) return;
+
+    const previousLanguage = selectedLanguage;
+    setLanguageVisible(false);
+    
+    // Track audio track change analytics
+    logAudioTrackChange(previousLanguage, newLanguage, currentTime);
+    
+    // Update user preferences context (handles SecureStore in background)
+    try {
+      await setUserLanguage(newLanguage);
+      console.log("Language preference updated:", newLanguage);
+    } catch (error) {
+      console.error("Failed to save language preference:", error);
+      // UI will be updated by context, so user experience is not affected
+    }
+    
+    // Language changes affect UI and analytics
+    // Stream URLs are universal and language selection happens at playback level
+  };
+
   const handleQualityChange = async (newQuality: string) => {
     if (newQuality === selectedQuality) return;
 
@@ -473,65 +528,10 @@ const VideoScreen = ({
     
     // Track quality change analytics
     logQualityChange(previousQuality, newQuality, currentTime);
-
-    // If we have access to the episode, refetch stream with new quality
-    if (streamData && !isLocked) {
-      setLoadingStream(true);
-      
-      // Start performance timer for quality change
-      const performanceId = `quality_change_${episodeId}_${Date.now()}`;
-      startTimer(performanceId);
-      
-      try {
-        const response = await getVideoStream({
-          episode_id: episodeId,
-          quality: newQuality,
-          // language_code: selectedLanguage,
-          platform: "android",
-        });
-
-        const newStreamData = response.data.stream_data;
-        setStreamData(newStreamData);
-        onCacheStream?.(episodeId, newStreamData);
-
-        // Update player source
-        if (player && newStreamData?.stream_url) {
-          player.replace(newStreamData.stream_url);
-        }
-        
-        // Track successful quality change performance
-        endTimer(performanceId, 'api_call', {
-          episode_id: episodeId,
-          old_quality: previousQuality,
-          new_quality: newQuality,
-          success: true
-        });
-      } catch (error) {
-        console.error("Failed to change video quality:", error);
-        
-        // Enhanced error analytics
-        logAsyncError('video_quality_change', error as Error, {
-          episode_id: episodeId,
-          attempted_quality: newQuality,
-          previous_quality: previousQuality,
-          is_locked: isLocked
-        });
-        
-        // Track failed quality change performance
-        endTimer(performanceId, 'api_call', {
-          episode_id: episodeId,
-          old_quality: previousQuality,
-          new_quality: newQuality,
-          success: false,
-          error: (error as Error).message
-        });
-        
-        // Revert quality selection on error
-        setSelectedQuality(selectedQuality);
-      } finally {
-        setLoadingStream(false);
-      }
-    }
+    
+    // Note: Quality selection is UI-only. Cloudflare Stream uses adaptive bitrate streaming.
+    // For manual quality control, clientBandwidthHint parameter can be added to stream URLs
+    // in the backend cloudflare_utils.py using VideoQualityManager.get_bandwidth_hint()
   };
 
   const togglePlayback = () => {
@@ -696,16 +696,7 @@ const VideoScreen = ({
         onClose={() => setLanguageVisible(false)}
         languages={LANGUAGES}
         selectedLanguage={selectedLanguage}
-        onSelectLanguage={(lang: string) => {
-          const previousLanguage = selectedLanguage;
-          setSelectedLanguage(lang);
-          setLanguageVisible(false);
-          
-          // Track audio track change analytics
-          if (previousLanguage !== lang) {
-            logAudioTrackChange(previousLanguage, lang, currentTime);
-          }
-        }}
+        onSelectLanguage={handleLanguageChange}
       />
       <QualitySelectionModal
         visible={qualityVisible}

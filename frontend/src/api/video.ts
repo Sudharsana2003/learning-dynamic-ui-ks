@@ -18,12 +18,9 @@ export const addEpisodeToMyList = async (episodeId: number) =>
     episode_id: episodeId,
   });
 
-// Get video stream URL with quality and language options
+// Get video stream URL
 export const getVideoStream = (streamData: {
   episode_id: number;
-  quality: string;
-  // language_code?: string; # Temporarily commented out due to backend issue
-  platform?: string;
 }) => apiClient.post(`/user_progress/video/stream/`, streamData);
 
 // Get available video quality options

@@ -11,8 +11,8 @@ import {
 import StyledSolidButton from "../components/StyledSolidButton";
 import { useNavigation } from "@react-navigation/native";
 import { CommonActions } from "@react-navigation/native";
-import * as SecureStore from "expo-secure-store";
 import { updateUserLanguage, getLanguages } from "../api/auth";
+import { useUserPreferences } from "../contexts/UserPreferencesContext";
 import { Language } from "../types/language";
 import { typography } from "theme/typography";
 
@@ -26,6 +26,9 @@ export default function SelectLanguageScreen() {
   const [languages, setLanguages] = useState<Language[]>([]);
   const [fetchingLanguages, setFetchingLanguages] = useState(true);
   const navigation = useNavigation<any>();
+  
+  // Use preferences context for consistent language management
+  const { setSelectedLanguage: setUserLanguage } = useUserPreferences();
 
   useEffect(() => {
     const fetchLanguages = async () => {
@@ -56,7 +59,9 @@ export default function SelectLanguageScreen() {
     try {
       setLoading(true);
       await updateUserLanguage(selectedLanguage);
-      await SecureStore.setItemAsync("userLanguages", selectedLanguage);
+      
+      // Update user preferences context (handles AsyncStorage automatically)
+      await setUserLanguage(selectedLanguage);
 
       // Reset navigation stack to prevent going back to verification screens
       navigation.dispatch(

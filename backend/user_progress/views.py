@@ -200,14 +200,12 @@ class EpisodeVideoStreamView(APIView):
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
         episode_id = serializer.validated_data["episode_id"]
-        quality = serializer.validated_data["quality"]
-        language_code = serializer.validated_data.get("language_code")
 
         return self._handle_stream_request(
-            request, episode_id, quality, language_code
+            request, episode_id
         )
 
-    def _handle_stream_request(self, request, episode_id, quality, language_code):
+    def _handle_stream_request(self, request, episode_id):
         """Handle the actual stream request with performance tracking"""
 
         try:
@@ -223,8 +221,6 @@ class EpisodeVideoStreamView(APIView):
                 extra={
                     "user_id": request.user.id,
                     "episode_id": episode_id,
-                    "quality": quality,
-                    "language_code": language_code,
                     "client_ip": client_ip,
                     "user_agent": user_agent[:100]
                 }
@@ -269,14 +265,6 @@ class EpisodeVideoStreamView(APIView):
                 f"video_length={video_duration}"
             )
 
-            # Log language request for analytics (language doesn't affect stream URL)
-            available_languages = list(episode.available_languages)
-            if language_code and language_code not in available_languages:
-                logger.info(
-                    f"Language '{language_code}' requested but not available for episode {episode_id}. "
-                    f"Available: {available_languages}. Stream URL will be universal."
-                )
-
             # Perform entitlement check
             unlock_service = EpisodeUnlockService()
             try:
@@ -315,19 +303,14 @@ class EpisodeVideoStreamView(APIView):
 
             # Generate authenticated streaming URL with validated duration
             try:
-                # Import quality utilities
-                from contents.quality_utils import VideoQualityManager
-                validated_quality = VideoQualityManager.validate_quality(quality)
-
                 stream_url = create_authenticated_stream_url(
                     episode=episode,
-                    expires_in=safe_duration,
-                    quality=validated_quality
+                    expires_in=safe_duration
                 )
             except Exception as e:
                 logger.error(
                     f"Failed to create stream URL: user={request.user.id}, "
-                    f"episode={episode_id}, language={language_code}, error={str(e)}"
+                    f"episode={episode_id}, error={str(e)}"
                 )
                 return Response(
                     {"error": "Failed to generate streaming URL", "detail": str(e)},
@@ -337,7 +320,7 @@ class EpisodeVideoStreamView(APIView):
             if not stream_url:
                 logger.error(
                     f"Stream URL is empty: user={request.user.id}, "
-                    f"episode={episode_id}, language={language_code}"
+                    f"episode={episode_id}"
                 )
                 return Response(
                     {"error": "Failed to generate streaming URL"},
@@ -371,8 +354,6 @@ class EpisodeVideoStreamView(APIView):
                 "expires_at": expires_at,
                 "duration_seconds": safe_duration,  # Return validated duration
                 "video_duration_seconds": video_duration,  # Actual video length
-                "quality": validated_quality,
-                "language_code": language_code,
                 "is_authenticated": True,
                 "requires_entitlement": True,
                 "ip_restricted": True,
@@ -381,8 +362,7 @@ class EpisodeVideoStreamView(APIView):
             # Log successful access with security details
             logger.info(
                 f"Video access granted: user={request.user.id}, "
-                f"episode={episode_id}, quality={quality}, "
-                f"language={language_code}, "
+                f"episode={episode_id}, "
                 f"token_duration={safe_duration}, video_duration={video_duration}"
             )
             # Increment view count atomically only after successful stream URL generation

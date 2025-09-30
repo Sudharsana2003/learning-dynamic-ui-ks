@@ -1,14 +1,12 @@
 /**
  * Stream URL management utilities for video playback
  * 
- * Provides comprehensive caching, expiration detection, and automatic refresh
+ * Provides caching, expiration detection, and automatic refresh
  * capabilities for authenticated video stream URLs to ensure uninterrupted playback
  * and optimal performance.
  */
 
-import apiClient from "api/apiClient";
 import { getVideoStream } from "api/video";
-import { DEFAULT_QUALITY } from "manualData/VideoPlayer";
 
 export interface StreamCacheEntry {
   /** The complete stream data object returned from the API */
@@ -19,10 +17,6 @@ export interface StreamCacheEntry {
   cached_at: number;
   /** The episode ID this stream belongs to */
   episode_id: number;
-  /** Video quality setting used for this stream */
-  quality: string;
-  /** Audio language code used for this stream */
-  language_code?: string;
 }
 
 export interface StreamCache {
@@ -76,51 +70,49 @@ export const getTimeUntilExpiration = (cacheEntry: StreamCacheEntry): number | n
  * Fetches a fresh authenticated stream URL from the backend API
  * 
  * Makes a new request to the video streaming endpoint to obtain a current,
- * authenticated URL with updated expiration time. Includes comprehensive error
- * handling for different failure scenarios.
+ * authenticated URL with updated expiration time. The backend handles all
+ * authorization checks and returns a universal stream URL.
  * 
  * @param episodeId - The episode to generate a stream URL for
- * @param quality - Video quality preference (default from VideoPlayer constants)
- * @param language_code - Audio language preference for multi-language content
- * @param platform - Platform identifier for analytics (default: "mobile")
- * @returns Promise resolving to fresh stream data, or null if request fails
+ * @returns Promise resolving to fresh stream data object, or null if request fails
  */
 export const refreshStreamUrl = async (
-  episodeId: number,
-  quality: string = DEFAULT_QUALITY,
-  language_code?: string,
-  platform: string = "mobile"
+  episodeId: string
 ): Promise<any | null> => {
   try {
-    console.log(`Requesting fresh stream URL for episode ${episodeId}`);
-    
-    const streamResponse = await getVideoStream({
-      episode_id: episodeId,
-      quality,
-      duration_seconds: 3600, // Request 1-hour token duration
-      language_code,
-      platform
-    });
+    console.log(
+      `[StreamUtils] Refreshing stream URL for episode ${episodeId}`
+    );
 
-    if (streamResponse.data?.stream_data) {
-      console.log(`Successfully obtained fresh stream URL for episode ${episodeId}`);
-      return streamResponse.data.stream_data;
+    const response = await getVideoStream({
+      episode_id: parseInt(episodeId)
+    });
+    
+    // Handle the response structure more robustly
+    let streamData = null;
+    
+    // Try to extract stream_data from different possible response structures
+    if (response?.data?.stream_data) {
+      streamData = response.data.stream_data;
+    } else if (response?.data && response.data.stream_url) {
+      // Fallback: if stream_data doesn't exist but stream_url is directly in data
+      streamData = response.data;
+    }
+    
+    // Validate that we have a stream URL
+    if (streamData && streamData.stream_url && streamData.stream_url.length > 0) {
+      console.log(`[StreamUtils] Successfully refreshed stream URL for episode ${episodeId}`);
+      return streamData;
     } else {
-      console.warn(`API returned no stream data for episode ${episodeId}`);
+      console.error(`[StreamUtils] Failed to refresh stream URL for episode ${episodeId}:`, {
+        responseData: response?.data,
+        extractedStreamData: streamData,
+        hasStreamUrl: !!(streamData?.stream_url)
+      });
       return null;
     }
-  } catch (error: any) {
-    console.error(`Stream URL request failed for episode ${episodeId}:`, error);
-    
-    // Provide specific error context for debugging and monitoring
-    if (error?.response?.status === 403) {
-      console.error(`Access denied for episode ${episodeId} - user lacks unlock permissions`);
-    } else if (error?.response?.status === 404) {
-      console.error(`Episode ${episodeId} not found or inactive`);
-    } else if (error?.response?.status >= 500) {
-      console.error(`Server error for episode ${episodeId} - backend service issue`);
-    }
-    
+  } catch (error) {
+    console.error(`[StreamUtils] Error refreshing stream URL for episode ${episodeId}:`, error);
     return null;
   }
 };
@@ -189,23 +181,17 @@ export const removeExpiredEntries = (cache: StreamCache): StreamCache => {
  * 
  * @param episodeId - The episode this stream data belongs to
  * @param streamData - Raw stream data object from the API response
- * @param quality - Video quality setting used for this request
- * @param language_code - Audio language code for multi-language support
  * @returns Complete StreamCacheEntry with all metadata populated
  */
 export const createCacheEntry = (
   episodeId: number,
-  streamData: any,
-  quality: string = "hls",
-  language_code?: string
+  streamData: any
 ): StreamCacheEntry => {
   return {
     stream_data: streamData,
     expires_at: streamData.expires_at,
     cached_at: Date.now(),
-    episode_id: episodeId,
-    quality,
-    language_code
+    episode_id: episodeId
   };
 };
 
@@ -214,7 +200,7 @@ export const createCacheEntry = (
  * 
  * Generates comprehensive statistics about cache health, performance,
  * and maintenance needs. Useful for monitoring cache efficiency and
- * identifying potential issues in production environments.
+ * identifying potential issues.
  * 
  * @param cache - Current stream cache to analyze
  * @returns Object containing cache metrics and statistics
@@ -224,15 +210,15 @@ export const getCacheStats = (cache: StreamCache) => {
   const now = Date.now();
   
   return {
-    /** Total number of cached stream entries */
+    /** Number of episodes currently cached */
     totalEntries: entries.length,
-    /** Number of entries that have expired or will expire soon */
+    /** Number of entries that need refreshing */
     expiredEntries: entries.filter(entry => isStreamExpired(entry)).length,
-    /** Average age of cache entries in seconds */
+    /** Average cache entry age in seconds */
     averageAge: entries.length > 0 
       ? Math.round(entries.reduce((sum, entry) => sum + (now - entry.cached_at), 0) / entries.length / 1000)
       : 0,
-    /** Age of the oldest cache entry in seconds */
+    /** Time since oldest entry was cached (seconds) */
     oldestEntry: entries.length > 0 
       ? Math.round((now - Math.min(...entries.map(entry => entry.cached_at))) / 1000)
       : 0

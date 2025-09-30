@@ -165,33 +165,9 @@ class EpisodePlaybackSerializer(serializers.Serializer):
 
 
 class VideoAccessRequestSerializer(serializers.Serializer):
-    """Serializer for video access requests with multi-language support"""
+    """Serializer for video access requests"""
 
     episode_id = serializers.IntegerField(min_value=1)
-    # Allow dynamic quality values
-    quality = serializers.CharField(max_length=10, default="auto")
-    language_code = serializers.CharField(
-        max_length=10,
-        required=False,
-        allow_null=True,
-        help_text="Language code for audio track (e.g., 'hi', 'en', 'ta')",
-    )
-    duration_seconds = serializers.IntegerField(
-        required=False,
-        min_value=1,
-        help_text="Requested token duration (used for token expiry calculation)"
-    )
-    platform = serializers.CharField(
-        max_length=20,
-        required=False,
-        default="web",
-        help_text="Platform type (mobile, web, etc.)"
-    )
-
-    def validate_quality(self, value):
-        """Validate that quality is supported"""
-        from contents.quality_utils import VideoQualityManager
-        return VideoQualityManager.validate_quality(value)
 
     def validate_episode_id(self, value):
         """Validate that episode exists and is active"""
@@ -200,16 +176,6 @@ class VideoAccessRequestSerializer(serializers.Serializer):
             return value
         except Episode.DoesNotExist:
             raise serializers.ValidationError("Episode not found or not available")
-
-    def validate_language_code(self, value):
-        """Accept any language code for logging purposes (not used for stream URLs)"""
-        if value:
-            # Just basic format validation - language doesn't affect stream URL
-            if len(value) > 10 or not value.isalnum():
-                raise serializers.ValidationError(
-                    f"Invalid language code format: '{value}'"
-                )
-        return value
 
 
 class EpisodeListSerializer(serializers.ModelSerializer):
