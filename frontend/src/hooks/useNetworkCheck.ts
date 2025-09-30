@@ -1,5 +1,5 @@
 import { useState, useCallback } from "react";
-import { checkNetworkConnectivity, NetworkCheckResult } from "@/services/networkService";
+import { checkNetworkConnectivity, NetworkCheckResult } from "@/api/network";
 
 export interface UseNetworkCheckResult {
   isChecking: boolean;
