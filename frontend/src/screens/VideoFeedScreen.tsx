@@ -15,6 +15,10 @@ import {
   type StreamCacheEntry,
 } from "utils/streamUtils";
 import { useScreenAnalytics, useContentAnalytics, useEngagementAnalytics } from "../hooks/useAnalytics";
+import { useErrorHandling } from "../hooks/useErrorHandling";
+import NetworkErrorFallback from "../components/NetworkErrorFallback";
+import ErrorBoundary from "../components/ErrorBoundary";
+import { Alert } from "react-native";
 
 const { height } = Dimensions.get("window");
 
@@ -51,6 +55,10 @@ const VideoFeedScreen: React.FC = () => {
   useScreenAnalytics('VideoFeedScreen', { showId, selectedEpisodeId });
   const { logShowView, logEpisodeView } = useContentAnalytics();
   const { logUserInteraction, logEngagementMetric } = useEngagementAnalytics();
+
+  // Error handling
+  const { handleError, executeWithRetry, error: feedError, hasError: hasFeedError, clearError } = useErrorHandling('VideoFeedScreen');
+  const [isLoadingEpisodes, setIsLoadingEpisodes] = useState(false);
 
   // Cache for stream_data keyed by episodeId to avoid re-calling stream API
   const [streamCache, setStreamCache] = useState<StreamCache>({});
@@ -161,6 +169,7 @@ const VideoFeedScreen: React.FC = () => {
   const fetchEpisodes = async () => {
     if (!showId) return;
     try {
+      setIsLoadingEpisodes(true);
       const res = await getEpisodesForShow(showId);
       const episodeData = res.data || [];
       setEpisodes(episodeData);
@@ -170,7 +179,15 @@ const VideoFeedScreen: React.FC = () => {
         logShowView(String(showId), `Show ${showId}`);
       }
     } catch (error) {
+      console.error('Failed to fetch episodes:', error);
       setEpisodes([]);
+      handleError(error, 'fetchEpisodes', {
+        showAlert: true,
+        fallbackMessage: 'Unable to load episodes. Please try again.',
+        retryCallback: () => fetchEpisodes(),
+      });
+    } finally {
+      setIsLoadingEpisodes(false);
     }
   };
 
@@ -190,6 +207,8 @@ const VideoFeedScreen: React.FC = () => {
           }));
         } catch (error) {
           console.error("Failed to refresh playback data:", error);
+          // Silent failure for playback refresh
+          handleError(error, 'refreshPlaybackData', { showAlert: false });
         }
       }
     }
@@ -383,17 +402,32 @@ const VideoFeedScreen: React.FC = () => {
     };
   }, [episodes, activeIndex]);
 
+  // Show error fallback for critical errors (no episodes loaded)
+  if (hasFeedError && feedError && episodes.length === 0 && !isLoadingEpisodes) {
+    return (
+      <NetworkErrorFallback
+        error={feedError}
+        onRetry={() => {
+          clearError();
+          fetchEpisodes();
+        }}
+        isRetrying={isLoadingEpisodes}
+      />
+    );
+  }
+
   return (
-    <FlatList
-      ref={flatListRef}
-      data={episodes}
-      keyExtractor={(item) => item.id.toString()}
-      pagingEnabled={!hasOpenModal} // Disable paging when modal is open
-      scrollEnabled={!hasOpenModal} // Disable scrolling when modal is open
-      snapToAlignment="start"
-      decelerationRate="fast"
-      showsVerticalScrollIndicator={false}
-      style={{ flex: 1 }}
+    <ErrorBoundary>
+      <FlatList
+        ref={flatListRef}
+        data={episodes}
+        keyExtractor={(item) => item.id.toString()}
+        pagingEnabled={!hasOpenModal} // Disable paging when modal is open
+        scrollEnabled={!hasOpenModal} // Disable scrolling when modal is open
+        snapToAlignment="start"
+        decelerationRate="fast"
+        showsVerticalScrollIndicator={false}
+        style={{ flex: 1 }}
       renderItem={({ item, index }) => (
         <View
           style={{
@@ -429,6 +463,7 @@ const VideoFeedScreen: React.FC = () => {
       windowSize={3}
       removeClippedSubviews
     />
+    </ErrorBoundary>
   );
 };
 

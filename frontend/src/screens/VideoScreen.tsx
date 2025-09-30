@@ -42,6 +42,9 @@ import AnalyticsService from "../services/AnalyticsService";
 import { useErrorBoundary } from "../hooks/useErrorBoundary";
 import { usePerformanceAnalytics } from "../hooks/usePerformanceAnalytics";
 import { getBandwidthHint, validateQuality, QUALITY_BANDWIDTH_MAP } from "../utils/qualityBandwidthUtils";
+import { useErrorHandling } from "../hooks/useErrorHandling";
+import NetworkErrorFallback from "../components/NetworkErrorFallback";
+import ErrorBoundary from "../components/ErrorBoundary";
 
 type VideoScreenProps = {
   episodeId: number;
@@ -97,6 +100,9 @@ const VideoScreen = ({
   // Initialize error and performance analytics
   const { logCriticalError, logNetworkError, logAsyncError } = useErrorBoundary();
   const { startTimer, endTimer, trackScreenLoadTime } = usePerformanceAnalytics();
+  
+  // Initialize error handling
+  const { handleError, executeWithRetry, error: videoError, hasError, clearError } = useErrorHandling();
   
   // Track screen load performance
   useEffect(() => {
@@ -235,7 +241,11 @@ const VideoScreen = ({
       // Update cache for instant feedback on subsequent loads
       MyListStatusManager.getInstance().updateCache(episodeId.toString(), true);
     } catch (e) {
-      Alert.alert("My List", "Failed to add episode.");
+      handleError(e, 'VideoScreen.addToList', {
+        showAlert: true,
+        fallbackMessage: 'Failed to add episode to My List. Please try again.',
+        retryCallback: addToList
+      });
     } finally {
       setListBusy(false);
     }
@@ -248,8 +258,12 @@ const VideoScreen = ({
       setIsInList(false);
       // Update cache for instant feedback on subsequent loads
       MyListStatusManager.getInstance().updateCache(episodeId.toString(), false);
-    } catch {
-      Alert.alert("My List", "Failed to remove episode.");
+    } catch (e) {
+      handleError(e, 'VideoScreen.removeFromList', {
+        showAlert: true,
+        fallbackMessage: 'Failed to remove episode from My List. Please try again.',
+        retryCallback: removeFromList
+      });
     } finally {
       setListBusy(false);
     }
@@ -290,23 +304,37 @@ const VideoScreen = ({
     let cancelled = false;
     const fetchStreamUrl = async () => {
       setLoadingStream(true);
+      
       try {
-        let streamData;
+        const result = await executeWithRetry(
+          async () => {
+            let streamData;
 
-        // Use expiration-aware stream data fetching if available
-        if (getValidStreamData) {
-          streamData = await getValidStreamData(episodeId);
-        } else {
-          // Fallback to direct API call for backward compatibility
-          const response = await getVideoStream({
-            episode_id: episodePlayback.episode_id ?? episodeId,
-          });
-          streamData = response.data.stream_data;
-        }
+            // Use expiration-aware stream data fetching if available
+            if (getValidStreamData) {
+              streamData = await getValidStreamData(episodeId);
+            } else {
+              // Fallback to direct API call for backward compatibility
+              const response = await getVideoStream({
+                episode_id: episodePlayback.episode_id ?? episodeId,
+              });
+              streamData = response.data.stream_data;
+            }
 
-        if (!cancelled && streamData) {
-          setStreamData(streamData);
-          onCacheStream?.(episodeId, streamData); // Cache after success
+            if (!cancelled && streamData) {
+              setStreamData(streamData);
+              onCacheStream?.(episodeId, streamData); // Cache after success
+            }
+            
+            return streamData;
+          },
+          'VideoScreen.fetchStreamUrl',
+          3 // max retries
+        );
+        
+        // If result is null, executeWithRetry already handled the error
+        if (result === null && !cancelled) {
+          setStreamData(null);
         }
       } catch (err) {
         console.error(`Failed to fetch stream for episode ${episodeId}:`, err);
@@ -525,11 +553,13 @@ const VideoScreen = ({
   const handleUnlock = async () => {
     if (!currentEpisode) return;
 
+    const coinCost = currentEpisode.coin_cost || 0;
+    
     try {
       // Optimistically deduct coins from balance (instant UI feedback)
-      deductCoins(currentEpisode.coin_cost || 0);
+      deductCoins(coinCost);
       
-      await spendCoins(currentEpisode.id, currentEpisode.coin_cost || 0);
+      await spendCoins(currentEpisode.id, coinCost);
       setUnlockModalVisible(false);
 
       // Small delay to ensure smooth transition and avoid modal overlap
@@ -541,6 +571,15 @@ const VideoScreen = ({
       onRefreshEpisodes?.();
     } catch (error) {
       console.error("Failed to unlock episode:", error);
+      
+      // Rollback optimistic balance deduction on failure
+      refreshBalance(true);
+      
+      handleError(error, 'VideoScreen.handleUnlock', {
+        showAlert: true,
+        fallbackMessage: 'Failed to unlock episode. Your coins have not been deducted. Please try again.',
+        retryCallback: handleUnlock
+      });
     }
   };
 
@@ -662,8 +701,25 @@ const VideoScreen = ({
     }
   };
 
+  // Show error fallback if stream fails to load for unlocked episodes
+  if (hasError && videoError && !isLocked && !streamData?.stream_url && !loadingStream) {
+    return (
+      <View style={{ flex: 1, backgroundColor: "black" }}>
+        <NetworkErrorFallback
+          error={videoError}
+          onRetry={() => {
+            clearError();
+            // Trigger stream data refetch by clearing cached stream
+            setStreamData(null);
+          }}
+        />
+      </View>
+    );
+  }
+
   return (
-    <View style={{ flex: 1, backgroundColor: "black", overflow: "hidden" }}>
+    <ErrorBoundary>
+      <View style={{ flex: 1, backgroundColor: "black", overflow: "hidden" }}>
       {/* Temporary Hidden - Back Button */}
       {/* <View
         style={{
@@ -903,6 +959,7 @@ const VideoScreen = ({
         />
       </View>
     </View>
+    </ErrorBoundary>
   );
 };
 

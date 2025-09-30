@@ -24,6 +24,9 @@ import { usePurchaseToast } from "../hooks/usePurchaseToast";
 import StyledPurchaseSuccessfulToast from "../components/common/StyledPurchaseSuccessfulToast";
 import { useTranslation } from "react-i18next";
 import { useScreenAnalytics, useEngagementAnalytics, useContentAnalytics } from "../hooks/useAnalytics";
+import { useErrorHandling } from "../hooks/useErrorHandling";
+import NetworkErrorFallback from "../components/NetworkErrorFallback";
+import ErrorBoundary from "../components/ErrorBoundary";
 
 type Section = {
   key: string;
@@ -49,6 +52,9 @@ const HomeScreen = () => {
   useScreenAnalytics('HomeScreen');
   const { logUserInteraction, logEngagementMetric } = useEngagementAnalytics();
   const { logContentInteraction } = useContentAnalytics();
+
+  // Error handling
+  const { handleError, executeWithErrorHandling, error, hasError, clearError } = useErrorHandling('HomeScreen');
 
   const [home, setHome] = useState<PaginatedHomeData>({
     continue_watching: {
@@ -104,12 +110,17 @@ const HomeScreen = () => {
         }
       } catch (e) {
         console.error("Failed to load genres:", e);
+        // Graceful degradation: Use default "New" genre if fetch fails
+        if (mounted) {
+          setGenres(["New"]);
+          handleError(e, 'fetchGenres', { showAlert: false });
+        }
       }
     })();
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [handleError]);
 
   useEffect(() => {
     let mounted = true;
@@ -121,12 +132,22 @@ const HomeScreen = () => {
         if (mounted) setHome(res.data);
       } catch (e) {
         console.error("Failed to load home:", e);
+        if (mounted) {
+          handleError(e, 'fetchHomeData', {
+            showAlert: true,
+            fallbackMessage: 'Unable to load content. Please check your connection and try again.',
+            retryCallback: () => {
+              // Trigger re-fetch by toggling genre state
+              setActiveGenre(activeGenre);
+            },
+          });
+        }
       }
     })();
     return () => {
       mounted = false;
     };
-  }, [activeGenre]);
+  }, [activeGenre, handleError]);
 
   // Load more items for a specific section
   const loadMoreForSection = useCallback(
@@ -163,11 +184,13 @@ const HomeScreen = () => {
         }));
       } catch (e) {
         console.error(`Failed to load more for ${sectionKey}:`, e);
+        // Silent failure for pagination - keep existing content
+        handleError(e, 'loadMoreForSection', { showAlert: false });
       } finally {
         setSectionLoading((prev) => ({ ...prev, [sectionKey]: false }));
       }
     },
-    [activeGenre, home]
+    [activeGenre, home, handleError]
   );
 
   // Filter coming soon data for the active genre
@@ -348,88 +371,111 @@ const HomeScreen = () => {
     return null;
   }, [comingSoonCarouselData, activeGenre, handleReservePress]);
 
-  return (
-    <View style={styles.container}>
-      <Topbar
-        onPressSearch={goToSearch}
-        onPressCoinPurchase={handleCoinPurchase}
-      />
-      <GenreTabs
-        genres={genres}
-        active={activeGenre}
-        onChange={setActiveGenre}
-      />
-      <FlatList
-        data={sections}
-        renderItem={renderRow}
-        keyExtractor={(s) => s.key}
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.content}
-        ListHeaderComponent={renderListHeader}
-      />
-      <ReserveDrawer
-        visible={drawerVisible}
-        onClose={() => setDrawerVisible(false)}
-        onReserve={reserveShow}
-        onWatchTrailer={handleWatchTrailer}
-        show={
-          selectedShow
-            ? {
-                title: selectedShow.title,
-                genre: selectedShow.genre?.name || "",
-                posterUrl: selectedShow.thumbnail,
-                description: selectedShow.description,
-                episodesCount: selectedShow.episode_count || 0,
-                reservedCount: selectedShow.reserved_count || 0,
-              }
-            : {
-                title: "",
-                genre: "",
-                posterUrl: "",
-                description: "",
-                episodesCount: 0,
-                reservedCount: 0,
-              }
-        }
-      />
-
-      <CoinPurchaseModal
-        isVisible={modalVisible}
-        onClose={closeModal}
-        fetchCallback={() => {}}
-        onPurchaseSuccess={(coinAmount, price, currency) => {
-          console.log("HomeScreen: Purchase success triggered:", {
-            coinAmount,
-            price,
-            currency,
-          });
-
-          // Show success toast
-          const currencySymbol = currency === "INR" ? "₹" : "$";
-          showToast(
-            t("home_screen.purchase_successful_toast_message"),
-            t("home_screen.purchase_successful_toast_sub_message", {
-              coinAmount,
-              currencySymbol,
-              price,
-            })
-          );
-
-          // Close modal
-          console.log("HomeScreen: Closing modal");
-          setModalVisible(false);
-        }}
-      />
-
-      {/* Purchase Success Toast */}
-      {toastMessage && (
-        <StyledPurchaseSuccessfulToast
-          opacity={toastOpacity}
-          message={toastMessage}
-          subMessage={toastSubMessage}
+  // Show error fallback if critical data failed to load
+  if (hasError && error && sections.length === 0) {
+    return (
+      <View style={styles.container}>
+        <Topbar
+          onPressSearch={goToSearch}
+          onPressCoinPurchase={handleCoinPurchase}
         />
-      )}
-    </View>
+        <NetworkErrorFallback
+          error={error}
+          onRetry={() => {
+            clearError();
+            // Trigger re-fetch by setting active genre
+            setActiveGenre(activeGenre);
+          }}
+          isRetrying={false}
+        />
+      </View>
+    );
+  }
+
+  return (
+    <ErrorBoundary>
+      <View style={styles.container}>
+        <Topbar
+          onPressSearch={goToSearch}
+          onPressCoinPurchase={handleCoinPurchase}
+        />
+        <GenreTabs
+          genres={genres}
+          active={activeGenre}
+          onChange={setActiveGenre}
+        />
+        <FlatList
+          data={sections}
+          renderItem={renderRow}
+          keyExtractor={(s) => s.key}
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={styles.content}
+          ListHeaderComponent={renderListHeader}
+        />
+        <ReserveDrawer
+          visible={drawerVisible}
+          onClose={() => setDrawerVisible(false)}
+          onReserve={reserveShow}
+          onWatchTrailer={handleWatchTrailer}
+          show={
+            selectedShow
+              ? {
+                  title: selectedShow.title,
+                  genre: selectedShow.genre?.name || "",
+                  posterUrl: selectedShow.thumbnail,
+                  description: selectedShow.description,
+                  episodesCount: selectedShow.episode_count || 0,
+                  reservedCount: selectedShow.reserved_count || 0,
+                }
+              : {
+                  title: "",
+                  genre: "",
+                  posterUrl: "",
+                  description: "",
+                  episodesCount: 0,
+                  reservedCount: 0,
+                }
+          }
+        />
+
+        <CoinPurchaseModal
+          isVisible={modalVisible}
+          onClose={closeModal}
+          fetchCallback={() => {}}
+          onPurchaseSuccess={(coinAmount, price, currency) => {
+            console.log("HomeScreen: Purchase success triggered:", {
+              coinAmount,
+              price,
+              currency,
+            });
+
+            // Show success toast
+            const currencySymbol = currency === "INR" ? "₹" : "$";
+            showToast(
+              t("home_screen.purchase_successful_toast_message"),
+              t("home_screen.purchase_successful_toast_sub_message", {
+                coinAmount,
+                currencySymbol,
+                price,
+              })
+            );
+
+            // Close modal
+            console.log("HomeScreen: Closing modal");
+            setModalVisible(false);
+          }}
+        />
+
+        {/* Purchase Success Toast */}
+        {toastMessage && (
+          <StyledPurchaseSuccessfulToast
+            opacity={toastOpacity}
+            message={toastMessage}
+            subMessage={toastSubMessage}
+          />
+        )}
+      </View>
+    </ErrorBoundary>
   );
 };
 

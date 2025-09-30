@@ -25,6 +25,9 @@ import {
   toggleNotificationPreference,
   getNotificationPreferenceFromServer
 } from '@/utils/notificationPreferences';
+import { useErrorHandling } from '../hooks/useErrorHandling';
+import NetworkErrorFallback from '../components/NetworkErrorFallback';
+import ErrorBoundary from '../components/ErrorBoundary';
 
 import ClearCacheModal from "@/components/settingsScreen/ClearCacheModal";
 import DeleteAccountModal from "@/components/settingsScreen/DeleteAccountModal";
@@ -39,6 +42,9 @@ const SettingsScreen = () => {
     useState(false);
   const [currentLanguage, setCurrentLanguage] = useState<string>("Tamil");
   const [cacheSize, setCacheSize] = useState<string>("568 MB");
+  
+  // Initialize error handling
+  const { handleError, error: settingsError, hasError, clearError } = useErrorHandling();
 
   const fetchUserLanguage = async () => {
     try {
@@ -50,6 +56,10 @@ const SettingsScreen = () => {
       }
     } catch (error) {
       console.error("Failed to fetch user profile:", error);
+      handleError(error, 'SettingsScreen.fetchUserLanguage', {
+        showAlert: false, // Silent failure - keep default language
+        fallbackMessage: 'Unable to load language preference.'
+      });
     }
   };
 
@@ -67,6 +77,9 @@ const SettingsScreen = () => {
     } catch (error) {
       console.error("Error loading cache size:", error);
       setCacheSize("0 MB");
+      handleError(error, 'SettingsScreen.loadCacheSize', {
+        showAlert: false, // Silent failure - show 0 MB
+      });
     }
   };
 
@@ -86,11 +99,16 @@ const SettingsScreen = () => {
         }
       } catch (serverError) {
         console.warn('Could not sync notification preference from server:', serverError);
-        // Continue with local preference if server sync fails
+        handleError(serverError, 'SettingsScreen.syncNotificationPreference', {
+          showAlert: false, // Silent failure - use local preference
+        });
       }
     } catch (error) {
       console.error('Error loading notification preference:', error);
       setNotificationsEnabled(true); // Default to enabled
+      handleError(error, 'SettingsScreen.loadNotificationPreference', {
+        showAlert: false, // Silent failure - default to enabled
+      });
     }
   };
 
@@ -118,12 +136,17 @@ const SettingsScreen = () => {
     toggleNotificationPreference(value)
       .then((result) => {
         // API call succeeded
-        console.log('Successful:', result);
+        console.log('Notification preference updated:', result);
       })
       .catch((error) => {
         // API call failed - revert UI state
-        console.error('Failed:', error);
+        console.error('Failed to update notification preference:', error);
         setNotificationsEnabled(previousValue);
+        handleError(error, 'SettingsScreen.handleNotificationToggle', {
+          showAlert: true,
+          fallbackMessage: 'Failed to update notification preference. Please try again.',
+          retryCallback: () => handleNotificationToggle(value)
+        });
       });
   };
 
@@ -158,6 +181,11 @@ const SettingsScreen = () => {
       console.log("Cache cleared successfully");
     } catch (error) {
       console.error("Error clearing cache:", error);
+      handleError(error, 'SettingsScreen.handleClearCacheConfirm', {
+        showAlert: true,
+        fallbackMessage: 'Failed to clear cache. Please try again.',
+        retryCallback: handleClearCacheConfirm
+      });
     }
   };
 
@@ -165,107 +193,133 @@ const SettingsScreen = () => {
     console.log("Account deletion initiated");
   };
 
+  // Show error fallback if critical settings fail to load
+  if (hasError && settingsError) {
+    return (
+      <View style={styles.body}>
+        <BackButton
+          onPress={handleGoBack}
+          color="#FFFFFF"
+          label="Settings"
+          labelStyle={[typography.heading1]}
+        />
+        <NetworkErrorFallback
+          error={settingsError}
+          onRetry={() => {
+            clearError();
+            // Retry loading settings
+            fetchUserLanguage();
+            loadCacheSize();
+            loadNotificationPreference();
+          }}
+        />
+      </View>
+    );
+  }
+
   return (
-    <View style={styles.body}>
-      <BackButton
-        onPress={handleGoBack}
-        color="#FFFFFF"
-        label="Settings"
-        labelStyle={[typography.heading1]} // label styles not applied
-      />
-      <View style={styles.menuContainer}>
-        <View style={styles.menuItem}>
-          <View style={styles.menuItemText}>
-            <NotificationIcon />
-            <Text style={[typography.bodyText, styles.menuText]}>
-              Notification
-            </Text>
+    <ErrorBoundary>
+      <View style={styles.body}>
+        <BackButton
+          onPress={handleGoBack}
+          color="#FFFFFF"
+          label="Settings"
+          labelStyle={[typography.heading1]} // label styles not applied
+        />
+        <View style={styles.menuContainer}>
+          <View style={styles.menuItem}>
+            <View style={styles.menuItemText}>
+              <NotificationIcon />
+              <Text style={[typography.bodyText, styles.menuText]}>
+                Notification
+              </Text>
+            </View>
+            <Switch
+              value={notificationsEnabled ?? true}
+              onValueChange={handleNotificationToggle}
+              trackColor={{ 
+                false: "#929596", 
+                true: "#CF2E4E" 
+              }}
+              thumbColor={
+                notificationsEnabled
+                    ? "#FFFFFF" 
+                    : "#f4f3f4"
+              }
+            />
           </View>
-          <Switch
-            value={notificationsEnabled ?? true}
-            onValueChange={handleNotificationToggle}
-            trackColor={{ 
-              false: "#929596", 
-              true: "#CF2E4E" 
-            }}
-            thumbColor={
-              notificationsEnabled
-                  ? "#FFFFFF" 
-                  : "#f4f3f4"
-            }
-          />
+
+          <Pressable style={styles.menuItem} onPress={handleLanguagePress}>
+            <View style={styles.menuItemText}>
+              <LanguageIcon />
+              <Text style={[typography.bodyText, styles.menuText]}>Language</Text>
+            </View>
+            <View style={styles.menuItemRight}>
+              <Text style={[typography.bodyText, styles.menuValue]}>
+                {currentLanguage}
+              </Text>
+              <RightArrow width={6} height={10} />
+            </View>
+          </Pressable>
+
+          <Pressable style={styles.menuItem} onPress={handleClearCachePress}>
+            <View style={styles.menuItemText}>
+              <CacheIcon />
+              <Text style={[typography.bodyText, styles.menuText]}>
+                Clear cache
+              </Text>
+            </View>
+            <View style={styles.menuItemRight}>
+              <Text style={[typography.bodyText, styles.menuValue]}>
+                {cacheSize}
+              </Text>
+              <RightArrow width={6} height={10} />
+            </View>
+          </Pressable>
+
+          <Pressable style={styles.menuItem} onPress={handleTermsPress}>
+            <View style={styles.menuItemText}>
+              <DocumentIcon />
+              <Text style={[typography.bodyText, styles.menuText]}>
+                Terms & Conditions
+              </Text>
+            </View>
+            <RightArrow width={6} height={10} />
+          </Pressable>
+
+          <Pressable style={styles.menuItem} onPress={handlePrivacyPress}>
+            <View style={styles.menuItemText}>
+              <PrivacyIcon />
+              <Text style={[typography.bodyText, styles.menuText]}>
+                Privacy Policy
+              </Text>
+            </View>
+            <RightArrow width={6} height={10} />
+          </Pressable>
+
+          <Pressable style={styles.menuItem} onPress={handleDeleteAccountPress}>
+            <View style={styles.menuItemText}>
+              <DeleteIcon />
+              <Text style={[typography.bodyText, styles.menuText]}>
+                Delete Account
+              </Text>
+            </View>
+            <RightArrow width={6} height={10} />
+          </Pressable>
         </View>
 
-        <Pressable style={styles.menuItem} onPress={handleLanguagePress}>
-          <View style={styles.menuItemText}>
-            <LanguageIcon />
-            <Text style={[typography.bodyText, styles.menuText]}>Language</Text>
-          </View>
-          <View style={styles.menuItemRight}>
-            <Text style={[typography.bodyText, styles.menuValue]}>
-              {currentLanguage}
-            </Text>
-            <RightArrow width={6} height={10} />
-          </View>
-        </Pressable>
+        <ClearCacheModal
+          visible={clearCacheModalVisible}
+          onClose={() => setClearCacheModalVisible(false)}
+          onConfirm={handleClearCacheConfirm}
+        />
 
-        <Pressable style={styles.menuItem} onPress={handleClearCachePress}>
-          <View style={styles.menuItemText}>
-            <CacheIcon />
-            <Text style={[typography.bodyText, styles.menuText]}>
-              Clear cache
-            </Text>
-          </View>
-          <View style={styles.menuItemRight}>
-            <Text style={[typography.bodyText, styles.menuValue]}>
-              {cacheSize}
-            </Text>
-            <RightArrow width={6} height={10} />
-          </View>
-        </Pressable>
-
-        <Pressable style={styles.menuItem} onPress={handleTermsPress}>
-          <View style={styles.menuItemText}>
-            <DocumentIcon />
-            <Text style={[typography.bodyText, styles.menuText]}>
-              Terms & Conditions
-            </Text>
-          </View>
-          <RightArrow width={6} height={10} />
-        </Pressable>
-
-        <Pressable style={styles.menuItem} onPress={handlePrivacyPress}>
-          <View style={styles.menuItemText}>
-            <PrivacyIcon />
-            <Text style={[typography.bodyText, styles.menuText]}>
-              Privacy Policy
-            </Text>
-          </View>
-          <RightArrow width={6} height={10} />
-        </Pressable>
-
-        <Pressable style={styles.menuItem} onPress={handleDeleteAccountPress}>
-          <View style={styles.menuItemText}>
-            <DeleteIcon />
-            <Text style={[typography.bodyText, styles.menuText]}>
-              Delete Account
-            </Text>
-          </View>
-          <RightArrow width={6} height={10} />
-        </Pressable>
+        <DeleteAccountModal
+          visible={deleteAccountModalVisible}
+          onClose={() => setDeleteAccountModalVisible(false)}
+        />
       </View>
-
-      <ClearCacheModal
-        visible={clearCacheModalVisible}
-        onClose={() => setClearCacheModalVisible(false)}
-        onConfirm={handleClearCacheConfirm}
-      />
-
-      <DeleteAccountModal
-        visible={deleteAccountModalVisible}
-        onClose={() => setDeleteAccountModalVisible(false)}
-      />
-    </View>
+    </ErrorBoundary>
   );
 };
 

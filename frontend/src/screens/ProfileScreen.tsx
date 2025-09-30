@@ -30,6 +30,10 @@ import RightArrow from "../assets/profilePage/RightArrow.svg";
 import MyCoinsCardBG from "../assets/profilePage/MyCoinsCardBG.svg";
 import CoinPurchaseModal from "../components/home/CoinPurchaseModal";
 import openExternalLink from "@/utils/externalLinking";
+import { useErrorHandling } from "../hooks/useErrorHandling";
+import NetworkErrorFallback from "../components/NetworkErrorFallback";
+import ErrorBoundary from "../components/ErrorBoundary";
+import { useScreenAnalytics, useEngagementAnalytics } from "../hooks/useAnalytics";
 
 type ProfileScreenNavigationProp =
   NativeStackNavigationProp<RootStackParamList>;
@@ -49,6 +53,13 @@ const ProfileScreen = () => {
   const { toastOpacity, toastMessage, toastSubMessage, showToast } =
     usePurchaseToast();
 
+  // Initialize analytics
+  useScreenAnalytics('ProfileScreen');
+  const { logUserInteraction } = useEngagementAnalytics();
+
+  // Error handling
+  const { handleError, error: profileError, hasError } = useErrorHandling('ProfileScreen');
+
   useEffect(() => {
     fetchUserProfile();
   }, []);
@@ -60,7 +71,11 @@ const ProfileScreen = () => {
       setUserProfile(response.data);
     } catch (error) {
       console.error("Failed to fetch user profile:", error);
-      Alert.alert("Error", "Failed to load profile data");
+      handleError(error, 'fetchUserProfile', {
+        showAlert: true,
+        fallbackMessage: 'Unable to load your profile. Please try again.',
+        retryCallback: () => fetchUserProfile(),
+      });
     } finally {
       setIsLoading(false);
     }
@@ -140,6 +155,21 @@ const ProfileScreen = () => {
     }
   };
 
+  // Show error fallback if profile failed to load
+  if (hasError && profileError && !isLoading) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <NetworkErrorFallback
+          error={profileError}
+          onRetry={() => {
+            fetchUserProfile();
+          }}
+          isRetrying={isLoading}
+        />
+      </SafeAreaView>
+    );
+  }
+
   if (isLoading) {
     return (
       <SafeAreaView style={styles.container}>
@@ -151,7 +181,8 @@ const ProfileScreen = () => {
   }
 
   return (
-    <SafeAreaView style={styles.container}>
+    <ErrorBoundary>
+      <SafeAreaView style={styles.container}>
       <View style={styles.content}>
         {/* Logo */}
         <View style={styles.logoContainer}>
@@ -293,7 +324,8 @@ const ProfileScreen = () => {
           subMessage={toastSubMessage}
         />
       )}
-    </SafeAreaView>
+      </SafeAreaView>
+    </ErrorBoundary>
   );
 };
 

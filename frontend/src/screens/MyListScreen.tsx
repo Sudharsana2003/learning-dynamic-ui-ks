@@ -9,6 +9,7 @@ import {
   Pressable,
   Alert,
   Image,
+  ActivityIndicator,
 } from "react-native";
 import { typography } from "../theme/typography";
 import RemoveIcon from "@assets/MyList/dustBin.svg";
@@ -27,6 +28,8 @@ import {
 import { useNavigation } from "@react-navigation/native";
 import RightArrowIcon from "@assets/videoPlayer/SettingsDrawerIcons/rightArrowIcon.svg";
 import { useTranslation } from "react-i18next";
+import { useErrorHandling } from "../hooks/useErrorHandling";
+import NetworkErrorFallback from "../components/NetworkErrorFallback";
 
 type TabKey = "following" | "history" | "reserved";
 
@@ -105,35 +108,37 @@ export default function MyListScreen() {
 
   const navigation = useNavigation<any>();
   const { t } = useTranslation();
+  const { handleError, executeWithRetry } = useErrorHandling('MyListScreen');
+
   const fetchFollowing = useCallback(async () => {
     setLoadingFollowing(true);
     try {
       const res = await getMyListEpisodes();
       setFollowing(res.data || []);
-    } catch {
-      Alert.alert(
-        t("my_list_screen.my_list_alert_title"),
-        t("my_list_screen.failed_to_load_saved_episodes")
-      );
+    } catch (error) {
+      handleError(error, 'fetchFollowing', {
+        showAlert: true,
+        fallbackMessage: t("my_list_screen.failed_to_load_saved_episodes"),
+      });
     } finally {
       setLoadingFollowing(false);
     }
-  }, [t]);
+  }, [t, handleError]);
 
   const fetchReserved = useCallback(async () => {
     setLoadingReserved(true);
     try {
       const res = await getReservedShows();
       setReserved(res.data || []);
-    } catch {
-      Alert.alert(
-        t("my_list_screen.reserved_alert_title"),
-        t("my_list_screen.failed_to_load_reservations")
-      );
+    } catch (error) {
+      handleError(error, 'fetchReserved', {
+        showAlert: true,
+        fallbackMessage: t("my_list_screen.failed_to_load_reservations"),
+      });
     } finally {
       setLoadingReserved(false);
     }
-  }, [t]);
+  }, [t, handleError]);
 
   const fetchHistory = useCallback(async (page: number = 1) => {
     if (page === 1) {
@@ -157,16 +162,22 @@ export default function MyListScreen() {
       
       setHistoryHasNext(pagination?.has_next || false);
       setHistoryPage(page);
-    } catch {
-      Alert.alert(
-        t("my_list_screen.history_alert_title"),
-        t("my_list_screen.failed_to_load_history")
-      );
+    } catch (error) {
+      handleError(error, 'fetchHistory', {
+        showAlert: page === 1, // Only show alert for first page failures
+        fallbackMessage: t("my_list_screen.failed_to_load_history"),
+        retryCallback: page === 1 ? () => fetchHistory(1) : undefined,
+      });
+      
+      // Reset states on error
+      if (page === 1) {
+        setHistory([]);
+      }
     } finally {
       setLoadingHistory(false);
       setLoadingMoreHistory(false);
     }
-  }, [t]);
+  }, [t, handleError]);
 
   const loadMoreHistory = useCallback(() => {
     if (!loadingMoreHistory && !loadingHistory && historyHasNext) {
@@ -233,11 +244,12 @@ export default function MyListScreen() {
         setShowConfirm(false);
         exitChoose();
       }
-    } catch {
-      Alert.alert(
-        t("my_list_screen.remove_alert_title"),
-        t("my_list_screen.failed_to_remove_items")
-      );
+    } catch (error) {
+      handleError(error, 'removeItems', {
+        showAlert: true,
+        fallbackMessage: t("my_list_screen.failed_to_remove_items"),
+        retryCallback: onRemoveConfirmed,
+      });
     }
   };
 

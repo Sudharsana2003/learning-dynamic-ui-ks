@@ -28,6 +28,7 @@ import AnalyticsDebugMenu from "./src/components/AnalyticsDebugMenu";
 import { usePerformanceAnalytics } from "./src/hooks/usePerformanceAnalytics";
 import { useAppInitialization } from "./src/hooks/useAppInitialization";
 import InitializationErrorScreen from "./src/components/InitializationErrorScreen";
+import ErrorBoundary from "./src/components/ErrorBoundary";
 import "./src/i18n";
 
 /**
@@ -316,18 +317,19 @@ export default function App() {
   }
 
   return (
-    <SafeAreaProvider>
-      {/* Keep a consistent status bar that doesn't overlap content */}
-      <StatusBar
-        barStyle="light-content"
-        backgroundColor="#000" // Android status bar color
-        translucent={false} // ensure content doesn't go under it
-        animated
-      />
+    <ErrorBoundary>
+      <SafeAreaProvider>
+        {/* Keep a consistent status bar that doesn't overlap content */}
+        <StatusBar
+          barStyle="light-content"
+          backgroundColor="#000" // Android status bar color
+          translucent={false} // ensure content doesn't go under it
+          animated
+        />
 
-      <AuthContext.Provider value={auth}>
-        <UserBalanceProvider>
-          <UserPreferencesProvider>
+        <AuthContext.Provider value={auth}>
+          <UserBalanceProvider>
+            <UserPreferencesProvider>
             {/* Show splash while initializing - splash animation covers init time */}
           {showSplash || !isInitialized ? (
             <SafeAreaFullscreen>
@@ -458,11 +460,12 @@ export default function App() {
             </SafeAreaFullscreen>
           )}
 
-            {/* Analytics Debug Menu - Development Only */}
-            <AnalyticsDebugMenu />
-          </UserPreferencesProvider>
-        </UserBalanceProvider>
-      </AuthContext.Provider>
-    </SafeAreaProvider>
+              {/* Analytics Debug Menu - Development Only */}
+              <AnalyticsDebugMenu />
+            </UserPreferencesProvider>
+          </UserBalanceProvider>
+        </AuthContext.Provider>
+      </SafeAreaProvider>
+    </ErrorBoundary>
   );
 }
