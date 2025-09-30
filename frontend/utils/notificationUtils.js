@@ -23,11 +23,10 @@ export async function registerForPushNotificationsAsync() {
   try {
     if (!Device.isDevice) {
       console.log("Must use physical device for Push Notifications");
-      return null;
+      return { fcmToken: null, expoToken: null };
     }
 
-    const { status: existingStatus } =
-      await Notifications.getPermissionsAsync();
+    const { status: existingStatus } = await Notifications.getPermissionsAsync();
     let finalStatus = existingStatus;
     if (existingStatus !== "granted") {
       const { status } = await Notifications.requestPermissionsAsync();
@@ -35,15 +34,26 @@ export async function registerForPushNotificationsAsync() {
     }
     if (finalStatus !== "granted") {
       console.log("Failed to get push token for push notification!");
-      return null;
+      return { fcmToken: null, expoToken: null };
     }
 
-    // Expo classic push token (works with Expo push service). For FCM direct you might configure native creds.
-    const tokenData = await Notifications.getDevicePushTokenAsync();
-    const token = tokenData.data;
-    return token;
+    // Get FCM/Device push token (for Firebase Cloud Messaging)
+    const deviceTokenData = await Notifications.getDevicePushTokenAsync();
+    const fcmToken = deviceTokenData.data;
+
+    // Get Expo push token (for Expo Push API)
+    // Project ID is automatically detected from app config
+    const expoTokenData = await Notifications.getExpoPushTokenAsync();
+    const expoToken = expoTokenData.data;
+
+    console.log("Push tokens obtained:", { 
+      fcm: fcmToken ? "✓" : "✗", 
+      expo: expoToken ? "✓" : "✗" 
+    });
+
+    return { fcmToken, expoToken };
   } catch (e) {
     console.log("Error registering for push notifications", e);
-    return null;
+    return { fcmToken: null, expoToken: null };
   }
 }

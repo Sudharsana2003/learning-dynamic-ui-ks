@@ -1,6 +1,6 @@
-import React, { useState } from "react";
-import { View, Text, StyleSheet, Pressable, Switch } from "react-native"; // removed direct Linking, Alert
-import { useNavigation } from "@react-navigation/native";
+import React, { useState, useEffect, useCallback } from "react";
+import { View, Text, StyleSheet, Pressable, Switch } from "react-native";
+import { useNavigation, useFocusEffect } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { RootStackParamList } from "../types/navigation";
 import { typography } from "../theme/typography";
@@ -12,7 +12,19 @@ import DocumentIcon from "@/assets/settingsPage/document.svg";
 import PrivacyIcon from "@/assets/settingsPage/privacyPolicy.svg";
 import DeleteIcon from "@/assets/settingsPage/delete.svg";
 import CacheIcon from "@/assets/settingsPage/clearCache.svg";
-import openExternalLink from '@/utils/externalLinking';
+import { getUserProfile } from "../api/user";
+import openExternalLink from "@/utils/externalLinking";
+import {
+  getCacheSize,
+  clearAllCache,
+  performCacheCleanup,
+} from "@/utils/cacheManager";
+import {
+  getNotificationPreference,
+  setNotificationPreference,
+  toggleNotificationPreference,
+  getNotificationPreferenceFromServer
+} from '@/utils/notificationPreferences';
 
 import ClearCacheModal from "@/components/settingsScreen/ClearCacheModal";
 import DeleteAccountModal from "@/components/settingsScreen/DeleteAccountModal";
@@ -21,21 +33,102 @@ type SettingsScreenNavigationProp =
 
 const SettingsScreen = () => {
   const navigation = useNavigation<SettingsScreenNavigationProp>();
-  const [notificationsEnabled, setNotificationsEnabled] = useState(true);
+  const [notificationsEnabled, setNotificationsEnabled] = useState<boolean | null>(null);
   const [clearCacheModalVisible, setClearCacheModalVisible] = useState(false);
   const [deleteAccountModalVisible, setDeleteAccountModalVisible] =
     useState(false);
+  const [currentLanguage, setCurrentLanguage] = useState<string>("Tamil");
+  const [cacheSize, setCacheSize] = useState<string>("568 MB");
+
+  const fetchUserLanguage = async () => {
+    try {
+      const response = await getUserProfile();
+      const audioLanguage = response.data.audio_language;
+
+      if (audioLanguage?.name) {
+        setCurrentLanguage(audioLanguage.name);
+      }
+    } catch (error) {
+      console.error("Failed to fetch user profile:", error);
+    }
+  };
+
+   // Load cache size and notification preference on component mount
+  useEffect(() => {
+    loadCacheSize();
+    loadNotificationPreference();
+    performCacheCleanup().catch(console.error);
+  }, []);
+
+  const loadCacheSize = async () => {
+    try {
+      const size = await getCacheSize();
+      setCacheSize(size);
+    } catch (error) {
+      console.error("Error loading cache size:", error);
+      setCacheSize("0 MB");
+    }
+  };
+
+  const loadNotificationPreference = async () => {
+    try {
+      // First try to get from local storage
+      let enabled = await getNotificationPreference();
+      setNotificationsEnabled(enabled);
+      
+      // Then sync from server to ensure consistency
+      try {
+        const serverEnabled = await getNotificationPreferenceFromServer();
+        if (serverEnabled !== enabled) {
+          // Update local storage if server has different value
+          await setNotificationPreference(serverEnabled);
+          setNotificationsEnabled(serverEnabled);
+        }
+      } catch (serverError) {
+        console.warn('Could not sync notification preference from server:', serverError);
+        // Continue with local preference if server sync fails
+      }
+    } catch (error) {
+      console.error('Error loading notification preference:', error);
+      setNotificationsEnabled(true); // Default to enabled
+    }
+  };
+
+  useEffect(() => {
+    fetchUserLanguage();
+    // Load cache size on component mount and perform cleanup
+    loadCacheSize();
+    performCacheCleanup().catch(console.error);
+  }, []);
+
+  // Re-fetch when screen comes into focus
+  useFocusEffect(
+    useCallback(() => {
+      fetchUserLanguage();
+    }, [])
+  );
 
   const handleGoBack = () => {
     navigation.goBack();
   };
 
   const handleNotificationToggle = (value: boolean) => {
+    const previousValue = notificationsEnabled;
     setNotificationsEnabled(value);
+    toggleNotificationPreference(value)
+      .then((result) => {
+        // API call succeeded
+        console.log('Successful:', result);
+      })
+      .catch((error) => {
+        // API call failed - revert UI state
+        console.error('Failed:', error);
+        setNotificationsEnabled(previousValue);
+      });
   };
 
   const handleLanguagePress = () => {
-    console.log("Language settings pressed");
+    navigation.navigate("SelectLanguageScreen", { fromSettings: true });
   };
 
   const handleClearCachePress = () => {
@@ -43,19 +136,29 @@ const SettingsScreen = () => {
   };
 
   const handleTermsPress = () => {
-    openExternalLink("https://calm-forest-0dc84d200.1.azurestaticapps.net/terms");
+    openExternalLink(
+      "https://calm-forest-0dc84d200.1.azurestaticapps.net/terms"
+    );
   };
 
   const handlePrivacyPress = () => {
-    openExternalLink("https://calm-forest-0dc84d200.1.azurestaticapps.net/privacy");
+    openExternalLink(
+      "https://calm-forest-0dc84d200.1.azurestaticapps.net/privacy"
+    );
   };
 
   const handleDeleteAccountPress = () => {
     setDeleteAccountModalVisible(true);
   };
 
-  const handleClearCacheConfirm = () => {
-    console.log("Cache cleared successfully");
+  const handleClearCacheConfirm = async () => {
+    try {
+      await clearAllCache();
+      await loadCacheSize(); // Refresh cache size display
+      console.log("Cache cleared successfully");
+    } catch (error) {
+      console.error("Error clearing cache:", error);
+    }
   };
 
   const handleDeleteAccountConfirm = () => {
@@ -79,10 +182,17 @@ const SettingsScreen = () => {
             </Text>
           </View>
           <Switch
-            value={notificationsEnabled}
+            value={notificationsEnabled ?? true}
             onValueChange={handleNotificationToggle}
-            trackColor={{ false: "#929596", true: "#CF2E4E" }}
-            thumbColor={notificationsEnabled ? "#FFFFFF" : "#f4f3f4"}
+            trackColor={{ 
+              false: "#929596", 
+              true: "#CF2E4E" 
+            }}
+            thumbColor={
+              notificationsEnabled
+                  ? "#FFFFFF" 
+                  : "#f4f3f4"
+            }
           />
         </View>
 
@@ -92,7 +202,9 @@ const SettingsScreen = () => {
             <Text style={[typography.bodyText, styles.menuText]}>Language</Text>
           </View>
           <View style={styles.menuItemRight}>
-            <Text style={[typography.bodyText, styles.menuValue]}>Tamil</Text>
+            <Text style={[typography.bodyText, styles.menuValue]}>
+              {currentLanguage}
+            </Text>
             <RightArrow width={6} height={10} />
           </View>
         </Pressable>
@@ -105,7 +217,9 @@ const SettingsScreen = () => {
             </Text>
           </View>
           <View style={styles.menuItemRight}>
-            <Text style={[typography.bodyText, styles.menuValue]}>568 MB</Text>
+            <Text style={[typography.bodyText, styles.menuValue]}>
+              {cacheSize}
+            </Text>
             <RightArrow width={6} height={10} />
           </View>
         </Pressable>
@@ -150,7 +264,6 @@ const SettingsScreen = () => {
       <DeleteAccountModal
         visible={deleteAccountModalVisible}
         onClose={() => setDeleteAccountModalVisible(false)}
-        onConfirm={handleDeleteAccountConfirm}
       />
     </View>
   );

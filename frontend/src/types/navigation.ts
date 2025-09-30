@@ -12,7 +12,7 @@ export type RootStackParamList = {
   Search: undefined;
   VideoFeedScreen: { showId: number };
   VerificationSuccessScreen: undefined;
-  SelectLanguageScreen: undefined;
+  SelectLanguageScreen: { fromSettings?: boolean };
   
   // Profile Related Screens
   SettingsScreen: undefined;

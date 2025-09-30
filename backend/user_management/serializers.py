@@ -1,7 +1,7 @@
 from rest_framework import serializers
-
 from language.models import Language
 from .models import CustomUser
+from language.serializers import LanguageSerializer
 
 
 class LanguageUpdateSerializer(serializers.Serializer):
@@ -17,6 +17,7 @@ class LanguageUpdateSerializer(serializers.Serializer):
 class UserProfileSerializer(serializers.ModelSerializer):
     coin_balance = serializers.SerializerMethodField()
     image = serializers.ImageField()
+    audio_language = LanguageSerializer(read_only=True) 
     
     class Meta:
         model = CustomUser
@@ -25,7 +26,8 @@ class UserProfileSerializer(serializers.ModelSerializer):
             'full_name', 
             'phone_number', 
             'image', 
-            'coin_balance'
+            'coin_balance',
+            'audio_language'
         ]
         read_only_fields = ['id', 'phone_number', 'coin_balance']
     

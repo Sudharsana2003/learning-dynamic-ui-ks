@@ -1,36 +1,58 @@
-import React from "react";
-import { View, Text, StyleSheet, Pressable, Dimensions } from "react-native";
+import React, { useState, useContext } from "react";
+import {
+  View,
+  Text,
+  StyleSheet,
+  Pressable,
+  Dimensions,
+  ActivityIndicator,
+  Alert,
+} from "react-native";
 import Modal from "react-native-modal";
 import { typography } from "../../theme/typography";
 import { LinearGradient } from "expo-linear-gradient";
 import InfoIcon from "@assets/videoPlayer/episodeDrawerIcons/InfoIcon";
+import { deleteUserAccount } from "../../api/user";
+import { AuthContext } from "../../../App";
+import { useNavigation } from "@react-navigation/native";
+import { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import { RootStackParamList } from "../../types/navigation";
+import { CommonActions } from "@react-navigation/native";
 
 interface DeleteAccountModalProps {
   visible: boolean;
   onClose: () => void;
-  onConfirm?: () => void;
 }
+
+type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
 const DeleteAccountModal: React.FC<DeleteAccountModalProps> = ({
   visible,
   onClose,
-  onConfirm,
 }) => {
-  const handleDeleteAccount = () => {
-    // Placeholder function - will be replaced with actual API call
-    console.log("Delete account confirmed");
-    if (onConfirm) {
-      onConfirm();
+  const [isLoading, setIsLoading] = useState(false);
+  const { signOut } = useContext(AuthContext);
+  const navigation = useNavigation<NavigationProp>();
+
+  const handleDeleteAccount = async () => {
+    try {
+      setIsLoading(true);
+      await deleteUserAccount();
+      await signOut();
+
+      navigation.dispatch(
+        CommonActions.reset({
+          index: 0,
+          routes: [{ name: "PhoneNumber" }],
+        })
+      );
+    } catch (error) {
+      console.error("Delete account error:", error);
+      Alert.alert("Error", "Failed to delete account. Please try again later.");
+    } finally {
+      setIsLoading(false);
+      onClose();
     }
-    onClose();
-  };
-
-  const handleCancel = () => {
-    onClose();
-  };
-
-  const handleBackdropPress = () => {
-    onClose();
   };
 
   return (
@@ -58,17 +80,25 @@ const DeleteAccountModal: React.FC<DeleteAccountModalProps> = ({
             </Text>
           </View>
           <View style={styles.buttonContainer}>
-            <Pressable onPress={handleCancel} style={styles.cancelButton}>
+            <Pressable
+              onPress={onClose}
+              style={styles.cancelButton}
+              disabled={isLoading}
+            >
               <Text style={typography.bodyText}>Cancel</Text>
             </Pressable>
-            <Pressable onPress={handleDeleteAccount}>
+            <Pressable onPress={handleDeleteAccount} disabled={isLoading}>
               <LinearGradient
                 colors={["#CF2E4E", "#FF9500"]}
                 start={{ x: 0.5, y: 0 }}
                 end={{ x: 1, y: 0 }}
                 style={styles.confirmButton}
               >
-                <Text style={[typography.bodyText]}>Delete</Text>
+                {isLoading ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <Text style={[typography.bodyText]}>Delete</Text>
+                )}
               </LinearGradient>
             </Pressable>
           </View>
@@ -84,7 +114,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   modalContainer: {
-    width: Dimensions.get("window").width - 100,
+    width: Dimensions.get("window").width - 70,
     maxWidth: 350,
   },
   modalContent: {

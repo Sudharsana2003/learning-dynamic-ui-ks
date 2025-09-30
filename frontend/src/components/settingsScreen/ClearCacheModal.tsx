@@ -15,15 +15,11 @@ const ClearCacheModal: React.FC<ClearCacheModalProps> = ({
   onClose,
   onConfirm,
 }) => {
-  const handleClearCache = () => {
+  const handleClearCache = async () => {
     console.log("Clear cache confirmed");
     if (onConfirm) {
-      onConfirm();
+      await onConfirm();
     }
-    onClose();
-  };
-
-  const handleCancel = () => {
     onClose();
   };
 
@@ -46,7 +42,7 @@ const ClearCacheModal: React.FC<ClearCacheModalProps> = ({
             Are you sure you want to clear all cache?
           </Text>
           <View style={styles.buttonContainer}>
-            <Pressable onPress={handleCancel} style={styles.cancelButton}>
+            <Pressable onPress={onClose} style={styles.cancelButton}>
               <Text style={typography.bodyText}>Cancel</Text>
             </Pressable>
             <Pressable onPress={handleClearCache}>
@@ -72,7 +68,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   modalContainer: {
-    width: Dimensions.get("window").width - 100,
+    width: Dimensions.get("window").width - 70,
     maxWidth: 350,
   },
   modalContent: {

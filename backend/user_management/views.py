@@ -307,7 +307,9 @@ def delete_account_view(request):
     user = request.user
     try:
         with transaction.atomic():
-            user.delete()
+            # Soft delete - anonymize user data but keep related records
+            user.soft_delete()
+            logger.info(f"User {user.id} soft deleted successfully")
     except Exception as e:
         logger.exception("Account deletion failed")
         return Response(
