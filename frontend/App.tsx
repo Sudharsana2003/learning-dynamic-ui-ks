@@ -75,7 +75,7 @@ import SettingsScreen from "./src/screens/SettingsScreen";
 import ForcedUpdateScreen from "@components/ForcedUpdateScreen";
 import { UserPreferencesProvider } from "./src/contexts/UserPreferencesContext";
 import { registerForPushNotificationsAsync } from "./utils/notificationUtils";
-import { registerFCMTokenAPI } from "./services/notificationsAPI";
+import { registerAllPushTokens } from "./services/notificationsAPI";
 import * as Notifications from 'expo-notifications';
 
 const Stack = createNativeStackNavigator();
@@ -398,14 +398,25 @@ export default function App() {
     let mounted = true;
     const setupNotifications = async () => {
       try {
-        const token = await registerForPushNotificationsAsync();
-        console.log("Obtained push token:", token);
-        if (token && mounted) {
+        const tokens = await registerForPushNotificationsAsync();
+        console.log("Obtained push tokens:", tokens);
+        
+        if ((tokens.fcmToken || tokens.expoToken) && mounted) {
           try {
-            await registerFCMTokenAPI(token, Platform.OS);
-            console.log("FCM/Push token registered successfully");
+            // Register both tokens non-blocking - failure of one doesn't affect the other
+            const results = await registerAllPushTokens(
+              tokens.fcmToken, 
+              tokens.expoToken, 
+              Platform.OS
+            );
+            
+            if (results.fcm) {
+              console.log("✓ Push notification setup completed with dual token support");
+            } else if (results.expo) {
+              console.log("✓ Push notification setup completed with Expo token");
+            }
           } catch (apiErr: any) {
-            console.error("Failed to register FCM/Push token", apiErr?.response?.data || apiErr.message);
+            console.error("Failed to register push tokens", apiErr?.response?.data || apiErr.message);
           }
         }
       } catch (e) {

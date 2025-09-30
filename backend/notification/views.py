@@ -2,7 +2,13 @@ from rest_framework import viewsets, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated, AllowAny
-from .serializers import FCMTokenSerializer, SendReservedUserNotificationSerializer
+from .serializers import (
+    FCMTokenSerializer,
+    ExpoTokenSerializer,
+    SendReservedUserNotificationSerializer,
+    BulkNotificationSerializer
+)
+from .expo_service import ExpoPushService
 from firebase_admin import messaging
 from utils.firebase import get_firebase_app, is_firebase_initialized
 
@@ -23,6 +29,69 @@ class NotificationViewSet(viewsets.ViewSet):
                 {"message": "FCM token registered successfully."},
                 status=status.HTTP_201_CREATED,
             )
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+    @action(detail=False, methods=["post"], url_path="register-expo")
+    def register_expo_token(self, request):
+        """
+        Receives an Expo push token from the client and registers it
+        for the authenticated user.
+        """
+        serializer = ExpoTokenSerializer(
+            data=request.data, context={"request": request})
+        if serializer.is_valid():
+            serializer.save()
+            return Response(
+                {"message": "Expo push token registered successfully."},
+                status=status.HTTP_201_CREATED,
+            )
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+    @action(
+        detail=False,
+        methods=["post"],
+        url_path="send-to-all",
+        # Consider adding admin permissions in production
+        permission_classes=[AllowAny],
+    )
+    def send_to_all_users(self, request):
+        """
+        Send bulk notifications to all users via Expo Push API.
+        Supports sending to all active Expo token holders.
+        """
+        serializer = BulkNotificationSerializer(data=request.data)
+        if serializer.is_valid():
+            title = serializer.validated_data["title"]
+            body = serializer.validated_data["body"]
+            data = serializer.validated_data.get("data")
+            notification_type = serializer.validated_data["notification_type"]
+
+            if notification_type == "expo":
+                result = ExpoPushService.send_to_all_users(
+                    title=title,
+                    body=body,
+                    data=data
+                )
+
+                if result["success"]:
+                    return Response({
+                        "message": "Notifications sent successfully",
+                        "sent_count": result["sent_count"],
+                        "total_tokens": result["total_tokens"]
+                    }, status=status.HTTP_200_OK)
+                else:
+                    return Response({
+                        "error": result["error"],
+                        "sent_count": result["sent_count"],
+                        "total_tokens": result.get("total_tokens", 0)
+                    }, status=status.HTTP_400_BAD_REQUEST)
+
+            else:  # FCM fallback
+                # TODO: Implement FCM bulk sending if needed
+                return Response({
+                    "error": "FCM bulk sending not yet implemented"
+                }, status=status.HTTP_501_NOT_IMPLEMENTED)
+
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
     @action(
