@@ -8,22 +8,62 @@
       "developmentClient": true,
       "distribution": "internal",
       "channel": "development",
-      "environment": "development"
+      "environment": "development",
+      "env": {
+        "GOOGLE_SERVICES_JSON": {
+          "type": "file",
+          "file": "google_services_json"
+        },
+        "GOOGLE_SERVICE_INFO_PLIST": {
+          "type": "file",
+          "file": "google_service_info_plist"
+        }
+      }
     },
     "preview": {
       "distribution": "internal",
-      "channel": "preview"
+      "channel": "preview",
+      "env": {
+        "GOOGLE_SERVICES_JSON": {
+          "type": "file",
+          "file": "google_services_json"
+        },
+        "GOOGLE_SERVICE_INFO_PLIST": {
+          "type": "file",
+          "file": "google_service_info_plist"
+        }
+      }
     },
     "production": {
       "autoIncrement": true,
       "environment": "production",
-      "channel": "production"
+      "channel": "production",
+      "env": {
+        "GOOGLE_SERVICES_JSON": {
+          "type": "file",
+          "file": "google_services_json"
+        },
+        "GOOGLE_SERVICE_INFO_PLIST": {
+          "type": "file",
+          "file": "google_service_info_plist"
+        }
+      }
     },
     "preview-apk": {
       "distribution": "internal",
       "channel": "preview",
       "environment": "production",
-      "android": { "buildType": "apk" }
+      "android": { "buildType": "apk" },
+      "env": {
+        "GOOGLE_SERVICES_JSON": {
+          "type": "file",
+          "file": "google_services_json"
+        },
+        "GOOGLE_SERVICE_INFO_PLIST": {
+          "type": "file",
+          "file": "google_service_info_plist"
+        }
+      }
     }
   },
   "submit": {

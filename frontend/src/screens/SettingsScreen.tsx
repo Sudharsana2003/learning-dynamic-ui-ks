@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { View, Text, StyleSheet, Pressable, Switch } from "react-native";
+import { View, Text, StyleSheet, Pressable, Switch } from "react-native"; // removed direct Linking, Alert
 import { useNavigation } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { RootStackParamList } from "../types/navigation";
@@ -12,12 +12,19 @@ import DocumentIcon from "@/assets/settingsPage/document.svg";
 import PrivacyIcon from "@/assets/settingsPage/privacyPolicy.svg";
 import DeleteIcon from "@/assets/settingsPage/delete.svg";
 import CacheIcon from "@/assets/settingsPage/clearCache.svg";
+import openExternalLink from '@/utils/externalLinking';
+
+import ClearCacheModal from "@/components/settingsScreen/ClearCacheModal";
+import DeleteAccountModal from "@/components/settingsScreen/DeleteAccountModal";
 type SettingsScreenNavigationProp =
   NativeStackNavigationProp<RootStackParamList>;
 
 const SettingsScreen = () => {
   const navigation = useNavigation<SettingsScreenNavigationProp>();
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
+  const [clearCacheModalVisible, setClearCacheModalVisible] = useState(false);
+  const [deleteAccountModalVisible, setDeleteAccountModalVisible] =
+    useState(false);
 
   const handleGoBack = () => {
     navigation.goBack();
@@ -32,19 +39,27 @@ const SettingsScreen = () => {
   };
 
   const handleClearCachePress = () => {
-    console.log("Clear cache pressed");
+    setClearCacheModalVisible(true);
   };
 
   const handleTermsPress = () => {
-    console.log("Terms & Conditions pressed");
+    openExternalLink("https://calm-forest-0dc84d200.1.azurestaticapps.net/terms");
   };
 
   const handlePrivacyPress = () => {
-    console.log("Privacy Policy pressed");
+    openExternalLink("https://calm-forest-0dc84d200.1.azurestaticapps.net/privacy");
   };
 
   const handleDeleteAccountPress = () => {
-    console.log("Delete Account pressed");
+    setDeleteAccountModalVisible(true);
+  };
+
+  const handleClearCacheConfirm = () => {
+    console.log("Cache cleared successfully");
+  };
+
+  const handleDeleteAccountConfirm = () => {
+    console.log("Account deletion initiated");
   };
 
   return (
@@ -125,6 +140,18 @@ const SettingsScreen = () => {
           <RightArrow width={6} height={10} />
         </Pressable>
       </View>
+
+      <ClearCacheModal
+        visible={clearCacheModalVisible}
+        onClose={() => setClearCacheModalVisible(false)}
+        onConfirm={handleClearCacheConfirm}
+      />
+
+      <DeleteAccountModal
+        visible={deleteAccountModalVisible}
+        onClose={() => setDeleteAccountModalVisible(false)}
+        onConfirm={handleDeleteAccountConfirm}
+      />
     </View>
   );
 };
@@ -144,6 +171,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
+
     marginVertical: 20,
   },
   menuItemText: {

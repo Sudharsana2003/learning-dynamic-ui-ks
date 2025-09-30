@@ -162,7 +162,7 @@ INSTALLED_APPS = [
     "user_progress",
     "coin_management",
     "bookmark",
-    "notification",
+    "notification.apps.NotificationConfig",
     "payment_integration",
     "video_streaming",
     "episodes",
@@ -304,6 +304,11 @@ CLOUDFLARE_SIGNING_PRIVATE_KEY = os.environ.get("CLOUDFLARE_SIGNING_PRIVATE_KEY"
 
 MSG_CENTRAL_PASSWORD = os.environ.get("MSG_CENTRAL_PASSWORD", "")
 MSG_CENTRAL_CUSTOMER_ID = os.environ.get("MSG_CENTRAL_CUSTOMER_ID", "")
+
+# Google Service Account Configuration
+GOOGLE_SERVICE_ACCOUNT_CREDENTIALS_JSON = os.environ.get(
+    "GOOGLE_SERVICE_ACCOUNT_CREDENTIALS_JSON", ""
+)
 
 # Simple Pagination Settings for Home Screen
 HOME_SCREEN_PAGINATION = {

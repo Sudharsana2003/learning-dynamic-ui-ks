@@ -113,26 +113,12 @@ const VideoFeedScreen: React.FC = () => {
 
   // Refresh expired stream URL
   const refreshStreamUrlLocal = useCallback(
-    async (
-      episodeId: number,
-      quality: string = "hls",
-      language_code?: string
-    ) => {
+    async (episodeId: number) => {
       try {
-        const streamData = await refreshStreamUrl(
-          episodeId,
-          quality,
-          language_code,
-          "mobile"
-        );
+        const streamData = await refreshStreamUrl(episodeId.toString());
 
         if (streamData) {
-          const newCacheEntry = createCacheEntry(
-            episodeId,
-            streamData,
-            quality,
-            language_code
-          );
+          const newCacheEntry = createCacheEntry(episodeId, streamData);
           setStreamCache((prev) => ({
             ...prev,
             [episodeId]: newCacheEntry,
@@ -158,12 +144,12 @@ const VideoFeedScreen: React.FC = () => {
 
   // Get valid stream data, refreshing if expired
   const getValidStreamData = useCallback(
-    async (episodeId: number, quality?: string, language_code?: string) => {
+    async (episodeId: number) => {
       const cacheEntry = streamCache[episodeId];
 
       // If no cache entry or expired, refresh
       if (!cacheEntry || isStreamExpiredLocal(cacheEntry)) {
-        return await refreshStreamUrlLocal(episodeId, quality, language_code);
+        return await refreshStreamUrlLocal(episodeId);
       }
 
       return cacheEntry.stream_data;
@@ -326,12 +312,7 @@ const VideoFeedScreen: React.FC = () => {
 
   const handleCacheStream = useCallback(
     (episodeId: number, streamData: any) => {
-      const cacheEntry = createCacheEntry(
-        episodeId,
-        streamData,
-        streamData.quality || "hls",
-        streamData.language_code
-      );
+      const cacheEntry = createCacheEntry(episodeId, streamData);
 
       setStreamCache((prev) => ({ ...prev, [episodeId]: cacheEntry }));
     },

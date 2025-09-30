@@ -66,10 +66,7 @@ def test_stream_performance():
         factory = RequestFactory()
         request_data = {
             'episode_id': episode.id,
-            'quality': 'auto',
-            'language_code': 'en',
             'duration_seconds': 7200,  # 2 hours
-            'platform': 'android'
         }
 
         request = factory.post('/api/video-stream/',
