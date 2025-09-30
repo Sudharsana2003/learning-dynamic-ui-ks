@@ -80,6 +80,7 @@ import ForcedUpdateScreen from "@components/ForcedUpdateScreen";
 import { UserPreferencesProvider } from "./src/contexts/UserPreferencesContext";
 import { registerForPushNotificationsAsync } from "./utils/notificationUtils";
 import { registerAllPushTokens } from "./services/notificationsAPI";
+import { getNotificationPreference } from "./src/utils/notificationPreferences";
 import * as Notifications from "expo-notifications";
 import { useEpisodePushDeeplink } from "./src/hooks/useEpisodePushDeeplink";
 
@@ -408,6 +409,14 @@ export default function App() {
     let mounted = true;
     const setupNotifications = async () => {
       try {
+        // Check user's notification preference first
+        const notificationsEnabled = await getNotificationPreference();
+        
+        if (!notificationsEnabled) {
+          console.log("Notifications disabled by user preference - skipping token registration");
+          return;
+        }
+
         const tokens = await registerForPushNotificationsAsync();
         console.log("Obtained push tokens:", tokens);
         

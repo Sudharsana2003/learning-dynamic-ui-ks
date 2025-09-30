@@ -3,14 +3,11 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated, AllowAny
 from .serializers import (
-    (
     FCMTokenSerializer,
-   
     ExpoTokenSerializer,
     SendReservedUserNotificationSerializer,
     SendGeneralNotificationSerializer,
-),
-    BulkNotificationSerializer
+    BulkNotificationSerializer,
 )
 from .expo_service import ExpoPushService
 from firebase_admin import messaging
@@ -143,7 +140,9 @@ class NotificationViewSet(viewsets.ViewSet):
 
             tokens = list(
                 FCMDeviceToken.objects.filter(
-                    user_id__in=user_ids, is_active=True
+                    user_id__in=user_ids, 
+                    is_active=True,
+                    user__notifications_enabled=True
                 ).values_list("token", flat=True)
             )
 
@@ -417,3 +416,89 @@ class NotificationViewSet(viewsets.ViewSet):
             },
             status=status.HTTP_200_OK,
         )
+
+    @action(detail=False, methods=["get", "patch"], url_path="preferences")
+    def notification_preferences(self, request):
+        """
+        Get or update user's notification preferences.
+        GET: Returns current notification preferences
+        PATCH: Updates notification preferences
+        """
+        if request.method == "GET":
+            return Response(
+                {
+                    "notifications_enabled": request.user.notifications_enabled,
+                },
+                status=status.HTTP_200_OK,
+            )
+        
+        elif request.method == "PATCH":
+            notifications_enabled = request.data.get("notifications_enabled")
+            
+            if notifications_enabled is None:
+                return Response(
+                    {"error": "notifications_enabled field is required"},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            
+            # Update user's notification preference
+            request.user.notifications_enabled = notifications_enabled
+            request.user.save()
+            
+            return Response(
+                {
+                    "message": "Notification preferences updated successfully",
+                    "notifications_enabled": notifications_enabled,
+                },
+                status=status.HTTP_200_OK,
+            )
+
+    @action(detail=False, methods=["get", "patch"], url_path="preferences")
+    def notification_preferences(self, request):
+        """
+        Get or update user's notification preferences.
+        Automatically handles token activation/deactivation based on preference.
+        """
+        from .models import FCMDeviceToken, ExpoDeviceToken
+        
+        user = request.user
+        
+        if request.method == "GET":
+            return Response({
+                "notifications_enabled": user.notifications_enabled
+            })
+        
+        elif request.method == "PATCH":
+            notifications_enabled = request.data.get("notifications_enabled")
+            
+            if notifications_enabled is None:
+                return Response(
+                    {"error": "notifications_enabled field is required"}, 
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+            
+            # Update user preference
+            user.notifications_enabled = notifications_enabled
+            user.save()
+            
+            # Automatically activate/deactivate tokens based on preference
+            if notifications_enabled:
+                # Reactivate all tokens
+                fcm_count = FCMDeviceToken.objects.filter(user=user).update(is_active=True)
+                expo_count = ExpoDeviceToken.objects.filter(user=user).update(is_active=True)
+                total_updated = fcm_count + expo_count
+                message = f"Notifications enabled and {total_updated} tokens activated"
+            else:
+                # Deactivate all tokens
+                fcm_count = FCMDeviceToken.objects.filter(user=user).update(is_active=False)
+                expo_count = ExpoDeviceToken.objects.filter(user=user).update(is_active=False)
+                total_updated = fcm_count + expo_count
+                message = f"Notifications disabled and {total_updated} tokens deactivated"
+            
+            return Response({
+                "message": message,
+                "notifications_enabled": user.notifications_enabled,
+                "tokens_updated": total_updated
+            })
+
+

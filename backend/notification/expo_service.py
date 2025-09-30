@@ -124,10 +124,12 @@ class ExpoPushService:
         Returns:
             Dict with success status and statistics
         """
-        # Get all active Expo tokens
+        # Get all active Expo tokens for users with notifications enabled
         active_tokens = list(
-            ExpoDeviceToken.objects.filter(is_active=True)
-            .values_list("token", flat=True)
+            ExpoDeviceToken.objects.filter(
+                is_active=True,
+                user__notifications_enabled=True
+            ).values_list("token", flat=True)
         )
 
         if not active_tokens:

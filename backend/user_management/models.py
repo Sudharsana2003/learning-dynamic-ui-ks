@@ -29,6 +29,7 @@ class CustomUser(AbstractUser):
         Language, null=True, blank=True, related_name="preferred_by_users", on_delete=models.SET_NULL
     )
     date_of_birth = models.DateField(null=True, blank=True)
+    notifications_enabled = models.BooleanField(default=True)
     
     # Soft delete fields
     is_deleted = models.BooleanField(default=False)

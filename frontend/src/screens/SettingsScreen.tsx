@@ -12,13 +12,19 @@ import DocumentIcon from "@/assets/settingsPage/document.svg";
 import PrivacyIcon from "@/assets/settingsPage/privacyPolicy.svg";
 import DeleteIcon from "@/assets/settingsPage/delete.svg";
 import CacheIcon from "@/assets/settingsPage/clearCache.svg";
-import openExternalLink from "@/utils/externalLinking";
 import { getUserProfile } from "../api/user";
+import openExternalLink from "@/utils/externalLinking";
 import {
   getCacheSize,
   clearAllCache,
   performCacheCleanup,
 } from "@/utils/cacheManager";
+import {
+  getNotificationPreference,
+  setNotificationPreference,
+  toggleNotificationPreference,
+  getNotificationPreferenceFromServer
+} from '@/utils/notificationPreferences';
 
 import ClearCacheModal from "@/components/settingsScreen/ClearCacheModal";
 import DeleteAccountModal from "@/components/settingsScreen/DeleteAccountModal";
@@ -27,7 +33,7 @@ type SettingsScreenNavigationProp =
 
 const SettingsScreen = () => {
   const navigation = useNavigation<SettingsScreenNavigationProp>();
-  const [notificationsEnabled, setNotificationsEnabled] = useState(true);
+  const [notificationsEnabled, setNotificationsEnabled] = useState<boolean | null>(null);
   const [clearCacheModalVisible, setClearCacheModalVisible] = useState(false);
   const [deleteAccountModalVisible, setDeleteAccountModalVisible] =
     useState(false);
@@ -47,6 +53,13 @@ const SettingsScreen = () => {
     }
   };
 
+   // Load cache size and notification preference on component mount
+  useEffect(() => {
+    loadCacheSize();
+    loadNotificationPreference();
+    performCacheCleanup().catch(console.error);
+  }, []);
+
   const loadCacheSize = async () => {
     try {
       const size = await getCacheSize();
@@ -54,6 +67,30 @@ const SettingsScreen = () => {
     } catch (error) {
       console.error("Error loading cache size:", error);
       setCacheSize("0 MB");
+    }
+  };
+
+  const loadNotificationPreference = async () => {
+    try {
+      // First try to get from local storage
+      let enabled = await getNotificationPreference();
+      setNotificationsEnabled(enabled);
+      
+      // Then sync from server to ensure consistency
+      try {
+        const serverEnabled = await getNotificationPreferenceFromServer();
+        if (serverEnabled !== enabled) {
+          // Update local storage if server has different value
+          await setNotificationPreference(serverEnabled);
+          setNotificationsEnabled(serverEnabled);
+        }
+      } catch (serverError) {
+        console.warn('Could not sync notification preference from server:', serverError);
+        // Continue with local preference if server sync fails
+      }
+    } catch (error) {
+      console.error('Error loading notification preference:', error);
+      setNotificationsEnabled(true); // Default to enabled
     }
   };
 
@@ -76,7 +113,18 @@ const SettingsScreen = () => {
   };
 
   const handleNotificationToggle = (value: boolean) => {
+    const previousValue = notificationsEnabled;
     setNotificationsEnabled(value);
+    toggleNotificationPreference(value)
+      .then((result) => {
+        // API call succeeded
+        console.log('Successful:', result);
+      })
+      .catch((error) => {
+        // API call failed - revert UI state
+        console.error('Failed:', error);
+        setNotificationsEnabled(previousValue);
+      });
   };
 
   const handleLanguagePress = () => {
@@ -134,10 +182,17 @@ const SettingsScreen = () => {
             </Text>
           </View>
           <Switch
-            value={notificationsEnabled}
+            value={notificationsEnabled ?? true}
             onValueChange={handleNotificationToggle}
-            trackColor={{ false: "#929596", true: "#CF2E4E" }}
-            thumbColor={notificationsEnabled ? "#FFFFFF" : "#f4f3f4"}
+            trackColor={{ 
+              false: "#929596", 
+              true: "#CF2E4E" 
+            }}
+            thumbColor={
+              notificationsEnabled
+                  ? "#FFFFFF" 
+                  : "#f4f3f4"
+            }
           />
         </View>
 
