@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from "react";
-import { View, Text, StyleSheet, Pressable, Switch } from "react-native"; // removed direct Linking, Alert
-import { useNavigation } from "@react-navigation/native";
+import React, { useState, useEffect, useCallback } from "react";
+import { View, Text, StyleSheet, Pressable, Switch } from "react-native";
+import { useNavigation, useFocusEffect } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { RootStackParamList } from "../types/navigation";
 import { typography } from "../theme/typography";
@@ -12,8 +12,13 @@ import DocumentIcon from "@/assets/settingsPage/document.svg";
 import PrivacyIcon from "@/assets/settingsPage/privacyPolicy.svg";
 import DeleteIcon from "@/assets/settingsPage/delete.svg";
 import CacheIcon from "@/assets/settingsPage/clearCache.svg";
-import openExternalLink from '@/utils/externalLinking';
-import { getCacheSize, clearAllCache, performCacheCleanup } from '@/utils/cacheManager';
+import openExternalLink from "@/utils/externalLinking";
+import { getUserProfile } from "../api/user";
+import {
+  getCacheSize,
+  clearAllCache,
+  performCacheCleanup,
+} from "@/utils/cacheManager";
 
 import ClearCacheModal from "@/components/settingsScreen/ClearCacheModal";
 import DeleteAccountModal from "@/components/settingsScreen/DeleteAccountModal";
@@ -26,23 +31,45 @@ const SettingsScreen = () => {
   const [clearCacheModalVisible, setClearCacheModalVisible] = useState(false);
   const [deleteAccountModalVisible, setDeleteAccountModalVisible] =
     useState(false);
-  const [cacheSize, setCacheSize] = useState<string>('568 MB');
+  const [currentLanguage, setCurrentLanguage] = useState<string>("Tamil");
+  const [cacheSize, setCacheSize] = useState<string>("568 MB");
 
-  // Load cache size on component mount and perform cleanup
-  useEffect(() => {
-    loadCacheSize();
-    performCacheCleanup().catch(console.error);
-  }, []);
+  const fetchUserLanguage = async () => {
+    try {
+      const response = await getUserProfile();
+      const audioLanguage = response.data.audio_language;
+
+      if (audioLanguage?.name) {
+        setCurrentLanguage(audioLanguage.name);
+      }
+    } catch (error) {
+      console.error("Failed to fetch user profile:", error);
+    }
+  };
 
   const loadCacheSize = async () => {
     try {
       const size = await getCacheSize();
       setCacheSize(size);
     } catch (error) {
-      console.error('Error loading cache size:', error);
-      setCacheSize('0 MB');
+      console.error("Error loading cache size:", error);
+      setCacheSize("0 MB");
     }
   };
+
+  useEffect(() => {
+    fetchUserLanguage();
+    // Load cache size on component mount and perform cleanup
+    loadCacheSize();
+    performCacheCleanup().catch(console.error);
+  }, []);
+
+  // Re-fetch when screen comes into focus
+  useFocusEffect(
+    useCallback(() => {
+      fetchUserLanguage();
+    }, [])
+  );
 
   const handleGoBack = () => {
     navigation.goBack();
@@ -53,7 +80,7 @@ const SettingsScreen = () => {
   };
 
   const handleLanguagePress = () => {
-    console.log("Language settings pressed");
+    navigation.navigate("SelectLanguageScreen", { fromSettings: true });
   };
 
   const handleClearCachePress = () => {
@@ -61,11 +88,15 @@ const SettingsScreen = () => {
   };
 
   const handleTermsPress = () => {
-    openExternalLink("https://calm-forest-0dc84d200.1.azurestaticapps.net/terms");
+    openExternalLink(
+      "https://calm-forest-0dc84d200.1.azurestaticapps.net/terms"
+    );
   };
 
   const handlePrivacyPress = () => {
-    openExternalLink("https://calm-forest-0dc84d200.1.azurestaticapps.net/privacy");
+    openExternalLink(
+      "https://calm-forest-0dc84d200.1.azurestaticapps.net/privacy"
+    );
   };
 
   const handleDeleteAccountPress = () => {
@@ -76,9 +107,9 @@ const SettingsScreen = () => {
     try {
       await clearAllCache();
       await loadCacheSize(); // Refresh cache size display
-      console.log('Cache cleared successfully');
+      console.log("Cache cleared successfully");
     } catch (error) {
-      console.error('Error clearing cache:', error);
+      console.error("Error clearing cache:", error);
     }
   };
 
@@ -116,7 +147,9 @@ const SettingsScreen = () => {
             <Text style={[typography.bodyText, styles.menuText]}>Language</Text>
           </View>
           <View style={styles.menuItemRight}>
-            <Text style={[typography.bodyText, styles.menuValue]}>Tamil</Text>
+            <Text style={[typography.bodyText, styles.menuValue]}>
+              {currentLanguage}
+            </Text>
             <RightArrow width={6} height={10} />
           </View>
         </Pressable>
@@ -129,7 +162,9 @@ const SettingsScreen = () => {
             </Text>
           </View>
           <View style={styles.menuItemRight}>
-            <Text style={[typography.bodyText, styles.menuValue]}>{cacheSize}</Text>
+            <Text style={[typography.bodyText, styles.menuValue]}>
+              {cacheSize}
+            </Text>
             <RightArrow width={6} height={10} />
           </View>
         </Pressable>
@@ -174,7 +209,6 @@ const SettingsScreen = () => {
       <DeleteAccountModal
         visible={deleteAccountModalVisible}
         onClose={() => setDeleteAccountModalVisible(false)}
-        onConfirm={handleDeleteAccountConfirm}
       />
     </View>
   );

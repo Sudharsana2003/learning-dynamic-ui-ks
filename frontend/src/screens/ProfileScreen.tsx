@@ -15,7 +15,7 @@ import { useNavigation } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { RootStackParamList } from "../types/navigation";
 import { UserProfile } from "../types/types";
-import { getUserProfile } from "../api/auth";
+import { getUserProfile } from "../api/user";
 import { AuthContext } from "../../App";
 import { usePurchaseToast } from "../hooks/usePurchaseToast";
 import StyledPurchaseSuccessfulToast from "../components/common/StyledPurchaseSuccessfulToast";
@@ -185,9 +185,6 @@ const ProfileScreen = () => {
                 </Text>
               </View>
             </View>
-            <TouchableOpacity style={styles.chevronButton}>
-              <RightArrow width={6} height={10} />
-            </TouchableOpacity>
           </View>
         </View>
 

@@ -9,33 +9,56 @@ import {
   ScrollView,
 } from "react-native";
 import StyledSolidButton from "../components/StyledSolidButton";
-import { useNavigation } from "@react-navigation/native";
+import { useNavigation, useRoute } from "@react-navigation/native";
 import { CommonActions } from "@react-navigation/native";
 import { updateUserLanguage, getLanguages } from "../api/auth";
 import { useUserPreferences } from "../contexts/UserPreferencesContext";
 import { Language } from "../types/language";
 import { typography } from "theme/typography";
-
+import { getUserProfile } from "../api/user";
 import GlobeIcon from "@assets/audioSelection/globe-icon.svg";
 import TickIcon from "@assets/audioSelection/tick icon.svg";
 import InfoIcon from "@assets/audioSelection/info-icon.svg";
 
 export default function SelectLanguageScreen() {
-  const [selectedLanguage, setSelectedLanguage] = useState<string>("");
+  const [selectedLanguage, setSelectedLanguage] = useState<string>("ta");
   const [loading, setLoading] = useState(false);
   const [languages, setLanguages] = useState<Language[]>([]);
   const [fetchingLanguages, setFetchingLanguages] = useState(true);
   const navigation = useNavigation<any>();
-  
+  const route = useRoute<any>();
+
+  const fromSettings = route.params?.fromSettings || false;
+
   // Use preferences context for consistent language management
-  const { setSelectedLanguage: setUserLanguage } = useUserPreferences();
+  const {
+    selectedLanguage: currentLanguage,
+    setSelectedLanguage: setUserLanguage,
+  } = useUserPreferences();
 
   useEffect(() => {
-    const fetchLanguages = async () => {
+    const fetchLanguagesAndCurrentSelection = async () => {
       try {
         setFetchingLanguages(true);
-        const response = await getLanguages();
-        setLanguages(response.data);
+
+        const languagesResponse = await getLanguages();
+        setLanguages(languagesResponse.data);
+
+        if (fromSettings) {
+          try {
+            const profileResponse = await getUserProfile();
+            const currentAudioLanguage = profileResponse.data.audio_language;
+
+            if (currentAudioLanguage?.code) {
+              setSelectedLanguage(currentAudioLanguage.code);
+            } else {
+              setSelectedLanguage(currentLanguage || "ta");
+            }
+          } catch (profileError) {
+            console.error("Failed to fetch user profile:", profileError);
+            setSelectedLanguage(currentLanguage || "ta");
+          }
+        }
       } catch (error) {
         console.error("Failed to fetch languages:", error);
         Alert.alert("Error", "Failed to load languages. Please try again.");
@@ -43,8 +66,9 @@ export default function SelectLanguageScreen() {
         setFetchingLanguages(false);
       }
     };
-    fetchLanguages();
-  }, []);
+
+    fetchLanguagesAndCurrentSelection();
+  }, [fromSettings, currentLanguage]);
 
   const toggleLanguageSelection = (languageCode: string) => {
     setSelectedLanguage(languageCode);
@@ -59,17 +83,21 @@ export default function SelectLanguageScreen() {
     try {
       setLoading(true);
       await updateUserLanguage(selectedLanguage);
-      
+
       // Update user preferences context (handles AsyncStorage automatically)
       await setUserLanguage(selectedLanguage);
 
-      // Reset navigation stack to prevent going back to verification screens
-      navigation.dispatch(
-        CommonActions.reset({
-          index: 0,
-          routes: [{ name: "Root" }],
-        })
-      );
+      if (fromSettings) {
+        navigation.goBack();
+      } else {
+        // Reset navigation stack to prevent going back to verification screens
+        navigation.dispatch(
+          CommonActions.reset({
+            index: 0,
+            routes: [{ name: "Root" }],
+          })
+        );
+      }
     } catch (error) {
       console.error(error);
       Alert.alert("Error", "Failed to update language. Please try again.");
@@ -217,7 +245,7 @@ export default function SelectLanguageScreen() {
         }}
       >
         <StyledSolidButton
-          title="Continue"
+          title={fromSettings ? "Save" : "Continue"}
           onPress={handleContinue}
           loading={loading}
           disabled={!selectedLanguage}

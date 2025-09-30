@@ -35,12 +35,5 @@ export async function getLanguages(): Promise<any> {
   return apiClient.get("/languages/");
 }
 
-export const getUserProfile = () => apiClient.get("/user/profile/");
-
-export const updateUserProfile = (profileData: {
-  full_name?: string;
-  image?: string;
-}) => apiClient.patch("/user/profile/update/", profileData);
-
 // Token validation - checks if the stored token is still valid
 export const validateToken = () => apiClient.get("/user/validate_token/");
