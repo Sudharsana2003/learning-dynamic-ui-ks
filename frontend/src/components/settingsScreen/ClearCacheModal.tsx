@@ -15,10 +15,10 @@ const ClearCacheModal: React.FC<ClearCacheModalProps> = ({
   onClose,
   onConfirm,
 }) => {
-  const handleClearCache = () => {
+  const handleClearCache = async () => {
     console.log("Clear cache confirmed");
     if (onConfirm) {
-      onConfirm();
+      await onConfirm();
     }
     onClose();
   };
