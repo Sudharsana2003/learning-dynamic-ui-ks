@@ -173,7 +173,7 @@ class EpisodeAdmin(admin.ModelAdmin):
             "fields": ("coin_cost", "unlock_time", "is_active")
         }),
         ("Metadata", {
-            "fields": ("metadata_synced", "video_duration", "created_at", "total_views"),
+            "fields": ("metadata_synced", "created_at", "total_views"),
             "classes": ("collapse",)
         })
     )
