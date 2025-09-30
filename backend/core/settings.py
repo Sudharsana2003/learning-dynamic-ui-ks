@@ -307,7 +307,7 @@ MSG_CENTRAL_CUSTOMER_ID = os.environ.get("MSG_CENTRAL_CUSTOMER_ID", "")
 
 # Google Service Account Configuration
 GOOGLE_SERVICE_ACCOUNT_CREDENTIALS_JSON = os.environ.get(
-    "GOOGLE_SERVICE_ACCOUNT_CREDENTIALS_JSON", ""
+    "CUSTOMCONNSTR_GOOGLE_SERVICE_ACCOUNT_CREDENTIALS_JSON", ""
 )
 
 # Simple Pagination Settings for Home Screen
