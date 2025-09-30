@@ -425,7 +425,6 @@ class CloudflareStreamClient:
         self,
         video_id: str,
         expires_in: int = None,
-        language_code: str = None,
         quality: str = "auto",
     ) -> CloudflareResponse:
         """
@@ -435,10 +434,11 @@ class CloudflareStreamClient:
         access to video content. For videos requiring signed URLs, creates
         JWT tokens; for public videos, returns direct URLs.
 
+        Language selection is handled at the player level, not in the URL.
+
         Args:
             video_id: The Cloudflare video identifier
             expires_in: Token validity duration in seconds (default: from config)
-            language_code: Language code for subtitle selection
             quality: Video quality preference ("auto", "720p", "1080p", etc.)
 
         Returns:
@@ -460,10 +460,8 @@ class CloudflareStreamClient:
                 # Return direct URL for videos that don't require signing
                 stream_url = f"https://videodelivery.net/{video_id}/manifest/video.m3u8"
 
-                # Apply quality and language parameters
+                # Apply quality parameters
                 params = []
-                if language_code:
-                    params.append(f"lang={language_code}")
 
                 # Import quality utilities here to avoid circular imports
                 from .quality_utils import VideoQualityManager
@@ -494,10 +492,8 @@ class CloudflareStreamClient:
             # Build signed URL using JWT token format for Option 2
             stream_url = f"https://videodelivery.net/{token}/manifest/video.m3u8"
 
-            # Apply quality and language parameters
+            # Apply quality parameters
             params = []
-            if language_code:
-                params.append(f"lang={language_code}")
 
             # Import quality utilities here to avoid circular imports
             from .quality_utils import VideoQualityManager
@@ -514,8 +510,7 @@ class CloudflareStreamClient:
                 "url": stream_url,
                 "type": "signed",
                 "expires_in": expires_in,
-                "quality": quality,
-                "language_code": language_code
+                "quality": quality
             })
 
         except Exception as e:
@@ -749,7 +744,7 @@ class CloudflareStreamClient:
 
 def get_stream_urls(episode) -> Optional[Dict[str, str]]:
     """
-    Returns safe video URLs for episode metadata display.
+    Returns safe video URLs for episode metadata display with caching.
 
     Provides public thumbnail URLs for video player interfaces.
     Streaming URLs require separate authentication via create_authenticated_stream_url().
@@ -771,9 +766,23 @@ def get_stream_urls(episode) -> Optional[Dict[str, str]]:
         logger.warning(f"Episode {episode.id} has no Cloudflare video ID")
         return None
 
-    logger.debug(f"Generating stream URLs for episode {episode.id}, video {video_id}")
+    # Cache key for episode metadata (no user-specific data)
+    cache_key = f"episode_metadata_{episode.id}_{video_id}"
 
-    return {
+    # Try cache first (24-hour cache for static metadata)
+    try:
+        from django.core.cache import cache
+        cached_urls = cache.get(cache_key)
+        if cached_urls:
+            logger.debug(f"Using cached metadata for episode {episode.id}")
+            return cached_urls
+    except Exception as e:
+        logger.debug(f"Cache lookup failed for episode {episode.id}: {e}")
+
+    logger.debug(
+        f"Generating fresh metadata for episode {episode.id}, video {video_id}")
+
+    metadata = {
         "thumbnail": f"https://videodelivery.net/{video_id}/thumbnails/thumbnail.jpg",
         "poster": f"https://videodelivery.net/{video_id}/thumbnails/thumbnail.jpg",
         "thumbnail_default": f"https://videodelivery.net/{video_id}/thumbnails/thumbnail.jpg",
@@ -786,16 +795,26 @@ def get_stream_urls(episode) -> Optional[Dict[str, str]]:
         "embed": None,
     }
 
+    # Cache metadata for 24 hours (no user-specific data, safe to cache)
+    try:
+        from django.core.cache import cache
+        cache.set(cache_key, metadata, 86400)  # 24 hours
+        logger.debug(f"Cached metadata for episode {episode.id}")
+    except Exception as e:
+        logger.debug(f"Failed to cache metadata for episode {episode.id}: {e}")
 
-def create_authenticated_stream_url(episode, language_code: str, expires_in: int = None, quality: str = "auto") -> Optional[str]:
+    return metadata
+
+
+def create_authenticated_stream_url(episode, expires_in: int = None, quality: str = "auto") -> Optional[str]:
     """
     Creates a time-limited signed streaming URL for an episode.
 
     Modern implementation using CloudflareResponse pattern for consistent error handling.
+    Language selection is handled at the player level, not in the URL.
 
     Args:
         episode: Episode model instance with cloudflare_video_id
-        language_code: Language preference for video subtitles
         expires_in: Token expiration time in seconds (default: from config)
         quality: Video quality preference ("auto", "720p", "1080p", etc.)
 
@@ -815,7 +834,6 @@ def create_authenticated_stream_url(episode, language_code: str, expires_in: int
         url_response = client.create_signed_url(
             video_id=episode.cloudflare_video_id,
             expires_in=expires_in,
-            language_code=language_code,
             quality=quality
         )
 
@@ -956,7 +974,7 @@ def get_episode_metadata(episode) -> Optional[Dict]:
             "episode_number": episode.episode_number,
             "duration": video_details.get("duration"),
             "status": video_details.get("status"),
-            "default_language": episode.language.code if episode.language else None,
+            "default_language": episode.default_language.code if episode.default_language else None,
             "available_languages": available_languages,
             "audio_tracks": audio_tracks,
             "processing_status": episode.processing_status,

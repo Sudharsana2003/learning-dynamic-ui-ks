@@ -4,7 +4,7 @@ import { BackButtonProps } from "@/types/components";
 import BackIcon from "@/components/common/BackIcon";
 import { typography } from "theme/typography";
 
-const BackButton = ({ onPress, label, color }: BackButtonProps) => {
+const BackButton = ({ onPress, label, labelStyle, color }: BackButtonProps) => {
   return (
     <Pressable
       hitSlop={10}
@@ -21,6 +21,7 @@ const BackButton = ({ onPress, label, color }: BackButtonProps) => {
       {label && (
         <Text
           style={{
+            ...labelStyle,
             ...typography.bodyText,
             includeFontPadding: false,
             color: color || "#ffffff",

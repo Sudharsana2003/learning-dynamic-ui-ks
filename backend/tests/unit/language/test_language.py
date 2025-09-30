@@ -4,7 +4,34 @@ from django.contrib.auth import get_user_model
 from django.db import IntegrityError
 from django.test import TestCase
 
-from contents.models import Episode, Genre, Show
+from cont def test_multiple_episodes_same_language(self):
+        \"\"\"Test multiple episodes can share the same language\"\"\"
+        from contents.models import EpisodeAudioTrack
+        
+        episode1 = Episode.objects.create(
+            show=self.show, title=\"Episode 1\", episode_number=1
+        )
+        
+        episode2 = Episode.objects.create(
+            show=self.show, title=\"Episode 2\", episode_number=2
+        )
+        
+        # Add audio tracks with same language
+        EpisodeAudioTrack.objects.create(
+            episode=episode1,
+            language=self.english,
+            cloudflare_label=\"English\",
+            is_default=True,
+            is_active=True
+        )
+        
+        EpisodeAudioTrack.objects.create(
+            episode=episode2,
+            language=self.english,
+            cloudflare_label=\"English\", 
+            is_default=True,
+            is_active=True
+        )ls import Episode, Genre, Show
 from language.models import Language
 
 User = get_user_model()
@@ -101,31 +128,50 @@ class LanguageRelationshipTest(TestCase):
         self.assertEqual(updated_user.audio_language.code, "en")
 
     def test_episode_language_relationship(self):
-        """Test episode can have a language"""
+        """Test episode can have a language through audio tracks"""
+        from contents.models import EpisodeAudioTrack
+        
         episode = Episode.objects.create(
             show=self.show,
             title="Episode 1",
             episode_number=1,
-            language=self.hindi,
             coin_cost=50,
         )
+        
+        # Add audio track with language
+        audio_track = EpisodeAudioTrack.objects.create(
+            episode=episode,
+            language=self.hindi,
+            cloudflare_label="Hindi",
+            is_default=True,
+            is_active=True
+        )
 
-        self.assertEqual(episode.language, self.hindi)
-        self.assertEqual(episode.language.name, "Hindi")
+        self.assertEqual(episode.default_language, self.hindi)
+        self.assertEqual(episode.default_language.name, "Hindi")
 
     def test_language_deletion_with_set_null(self):
         """Test that deleting a language sets related fields to null"""
+        from contents.models import EpisodeAudioTrack
+        
         # Create user with language preference
         self.user.audio_language = self.english
         self.user.save()
 
-        # Create episode with language
+        # Create episode with audio track
         episode = Episode.objects.create(
             show=self.show,
             title="Episode 1",
             episode_number=1,
-            language=self.english,
             coin_cost=50,
+        )
+        
+        audio_track = EpisodeAudioTrack.objects.create(
+            episode=episode,
+            language=self.english,
+            cloudflare_label="English",
+            is_default=True,
+            is_active=True
         )
 
         # Delete the language
@@ -137,7 +183,7 @@ class LanguageRelationshipTest(TestCase):
 
         # Related fields should be set to null
         self.assertIsNone(self.user.audio_language)
-        self.assertIsNone(episode.language)
+        self.assertIsNone(episode.default_language)
 
     def test_multiple_episodes_same_language(self):
         """Test multiple episodes can share the same language"""

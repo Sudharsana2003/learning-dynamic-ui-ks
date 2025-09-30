@@ -174,7 +174,6 @@ class EpisodeStreamAPIView(APIView):
 
             stream_url = create_authenticated_stream_url(
                 episode=episode,
-                language_code=language_code,
                 expires_in=expires_in,
                 quality=quality
             )
@@ -270,7 +269,6 @@ class AudioTrackSelectionAPIView(APIView):
             # Generate new streaming URL with selected audio track
             stream_url = create_authenticated_stream_url(
                 episode=episode,
-                language_code=language_code,
                 expires_in=1800,  # 30 minutes
                 quality=request.data.get('quality', 'auto')
             )

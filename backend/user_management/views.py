@@ -8,6 +8,7 @@ from rest_framework.decorators import (
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework import status
+from django.db import transaction
 
 from django.conf import settings
 from django.http import JsonResponse
@@ -298,3 +299,19 @@ def validate_token_view(request):
             {"error": "Token validation failed", "is_valid": False}, 
             status=status.HTTP_401_UNAUTHORIZED
         )
+
+
+@api_view(["DELETE"])
+@permission_classes([IsAuthenticated])
+def delete_account_view(request):
+    user = request.user
+    try:
+        with transaction.atomic():
+            user.delete()
+    except Exception as e:
+        logger.exception("Account deletion failed")
+        return Response(
+            {"error": "Failed to delete account", "detail": str(e)},
+            status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        )
+    return Response(status=status.HTTP_204_NO_CONTENT)

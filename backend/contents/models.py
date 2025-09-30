@@ -108,12 +108,24 @@ class Episode(models.Model):
         default_track = self.audio_tracks.filter(
             is_default=True, is_active=True
         ).first()
-        return default_track.language if default_track else self.language
+        return default_track.language if default_track else None
 
     def sync_metadata_from_cloudflare(self):
-        """Load and cache metadata from Cloudflare on first stream request"""
+        """Load and cache metadata from Cloudflare with intelligent caching"""
         if self.metadata_synced or not self.cloudflare_video_id:
             return True
+
+        # Check if another process already synced this recently
+        cache_key = f"metadata_sync_{self.cloudflare_video_id}"
+        try:
+            from django.core.cache import cache
+            if cache.get(cache_key):
+                # Another process synced this recently, refresh from DB
+                self.refresh_from_db(fields=['video_duration', 'metadata_synced'])
+                if self.metadata_synced:
+                    return True
+        except Exception:
+            pass  # Continue with sync if cache fails
 
         try:
             from .cloudflare_utils import CloudflareStreamClient
@@ -136,6 +148,13 @@ class Episode(models.Model):
                 self.metadata_synced = True
                 self.save(update_fields=["video_duration", "metadata_synced"])
 
+                # Cache sync completion to prevent redundant API calls
+                try:
+                    from django.core.cache import cache
+                    cache.set(cache_key, True, 3600)  # 1 hour
+                except Exception:
+                    pass
+
                 logger.info(f"Synced metadata for episode {self.id}")
                 return True
             else:
@@ -150,9 +169,38 @@ class Episode(models.Model):
             return False
 
     def invalidate_metadata(self):
-        """Invalidate cached metadata to force refresh on next stream"""
+        """Invalidate all cached metadata and force refresh on next stream"""
+        import logging
+        logger = logging.getLogger(__name__)
+
+        try:
+            from django.core.cache import cache
+
+            # Clear episode metadata cache
+            if self.cloudflare_video_id:
+                metadata_cache_key = f"episode_metadata_{self.id}_{self.cloudflare_video_id}"
+                cache.delete(metadata_cache_key)
+                logger.info(f"Cleared metadata cache for episode {self.id}")
+
+            # Clear sync status cache
+            if self.cloudflare_video_id:
+                sync_cache_key = f"metadata_sync_{self.cloudflare_video_id}"
+                cache.delete(sync_cache_key)
+                logger.info(f"Cleared sync cache for episode {self.id}")
+
+            # Clear any stream-related caches that might reference this episode
+            stream_cache_pattern = f"*episode_{self.id}*"
+            # Note: Django cache doesn't support pattern deletion by default
+            # but we can clear known cache keys
+
+        except Exception as e:
+            logger.warning(f"Failed to clear cache for episode {self.id}: {e}")
+
+        # Reset database metadata sync flag
         self.metadata_synced = False
         self.save(update_fields=["metadata_synced"])
+
+        logger.info(f"Invalidated all metadata for episode {self.id}")
 
     def get_stream_url(self, quality="auto"):
         """
@@ -260,6 +308,55 @@ class Episode(models.Model):
         """
         from .cloudflare_utils import update_episode_from_cloudflare
         return update_episode_from_cloudflare(self)
+
+    def save(self, *args, **kwargs):
+        """Override save to automatically invalidate cache when key fields change"""
+        # Fields that affect cached metadata
+        cache_affecting_fields = [
+            'cloudflare_video_id', 'processing_status', 'is_active',
+            'title', 'video_duration'
+        ]
+
+        # Check if this is an update and if cache-affecting fields changed
+        if self.pk:  # Existing object
+            try:
+                old_instance = Episode.objects.get(pk=self.pk)
+                should_invalidate = any(
+                    getattr(old_instance, field) != getattr(self, field)
+                    for field in cache_affecting_fields
+                )
+
+                if should_invalidate:
+                    import logging
+                    logger = logging.getLogger(__name__)
+                    logger.info(
+                        f"Auto-invalidating cache for episode {self.id} due to field changes")
+                    # Invalidate cache before saving to ensure fresh data on next request
+                    self._clear_caches_without_save()
+            except Episode.DoesNotExist:
+                pass  # Object was deleted, nothing to compare
+
+        super().save(*args, **kwargs)
+
+    def _clear_caches_without_save(self):
+        """Clear caches without triggering save (to avoid recursion)"""
+        try:
+            from django.core.cache import cache
+
+            # Clear episode metadata cache
+            if self.cloudflare_video_id:
+                metadata_cache_key = f"episode_metadata_{self.id}_{self.cloudflare_video_id}"
+                cache.delete(metadata_cache_key)
+
+            # Clear sync status cache
+            if self.cloudflare_video_id:
+                sync_cache_key = f"metadata_sync_{self.cloudflare_video_id}"
+                cache.delete(sync_cache_key)
+
+        except Exception as e:
+            import logging
+            logger = logging.getLogger(__name__)
+            logger.warning(f"Failed to auto-clear cache for episode {self.id}: {e}")
 
 
 class EpisodeAudioTrack(models.Model):

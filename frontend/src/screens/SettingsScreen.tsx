@@ -1,0 +1,168 @@
+import React, { useState } from "react";
+import { View, Text, StyleSheet, Pressable, Switch } from "react-native";
+import { useNavigation } from "@react-navigation/native";
+import { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import { RootStackParamList } from "../types/navigation";
+import { typography } from "../theme/typography";
+import RightArrow from "../assets/profilePage/RightArrow.svg";
+import BackButton from "@/components/StyledBackButton";
+import NotificationIcon from "@/assets/settingsPage/notification.svg";
+import LanguageIcon from "@/assets/settingsPage/globe.svg";
+import DocumentIcon from "@/assets/settingsPage/document.svg";
+import PrivacyIcon from "@/assets/settingsPage/privacyPolicy.svg";
+import DeleteIcon from "@/assets/settingsPage/delete.svg";
+import CacheIcon from "@/assets/settingsPage/clearCache.svg";
+type SettingsScreenNavigationProp =
+  NativeStackNavigationProp<RootStackParamList>;
+
+const SettingsScreen = () => {
+  const navigation = useNavigation<SettingsScreenNavigationProp>();
+  const [notificationsEnabled, setNotificationsEnabled] = useState(true);
+
+  const handleGoBack = () => {
+    navigation.goBack();
+  };
+
+  const handleNotificationToggle = (value: boolean) => {
+    setNotificationsEnabled(value);
+  };
+
+  const handleLanguagePress = () => {
+    console.log("Language settings pressed");
+  };
+
+  const handleClearCachePress = () => {
+    console.log("Clear cache pressed");
+  };
+
+  const handleTermsPress = () => {
+    console.log("Terms & Conditions pressed");
+  };
+
+  const handlePrivacyPress = () => {
+    console.log("Privacy Policy pressed");
+  };
+
+  const handleDeleteAccountPress = () => {
+    console.log("Delete Account pressed");
+  };
+
+  return (
+    <View style={styles.body}>
+      <BackButton
+        onPress={handleGoBack}
+        color="#FFFFFF"
+        label="Settings"
+        labelStyle={[typography.heading1]} // label styles not applied
+      />
+      <View style={styles.menuContainer}>
+        <View style={styles.menuItem}>
+          <View style={styles.menuItemText}>
+            <NotificationIcon />
+            <Text style={[typography.bodyText, styles.menuText]}>
+              Notification
+            </Text>
+          </View>
+          <Switch
+            value={notificationsEnabled}
+            onValueChange={handleNotificationToggle}
+            trackColor={{ false: "#929596", true: "#CF2E4E" }}
+            thumbColor={notificationsEnabled ? "#FFFFFF" : "#f4f3f4"}
+          />
+        </View>
+
+        <Pressable style={styles.menuItem} onPress={handleLanguagePress}>
+          <View style={styles.menuItemText}>
+            <LanguageIcon />
+            <Text style={[typography.bodyText, styles.menuText]}>Language</Text>
+          </View>
+          <View style={styles.menuItemRight}>
+            <Text style={[typography.bodyText, styles.menuValue]}>Tamil</Text>
+            <RightArrow width={6} height={10} />
+          </View>
+        </Pressable>
+
+        <Pressable style={styles.menuItem} onPress={handleClearCachePress}>
+          <View style={styles.menuItemText}>
+            <CacheIcon />
+            <Text style={[typography.bodyText, styles.menuText]}>
+              Clear cache
+            </Text>
+          </View>
+          <View style={styles.menuItemRight}>
+            <Text style={[typography.bodyText, styles.menuValue]}>568 MB</Text>
+            <RightArrow width={6} height={10} />
+          </View>
+        </Pressable>
+
+        <Pressable style={styles.menuItem} onPress={handleTermsPress}>
+          <View style={styles.menuItemText}>
+            <DocumentIcon />
+            <Text style={[typography.bodyText, styles.menuText]}>
+              Terms & Conditions
+            </Text>
+          </View>
+          <RightArrow width={6} height={10} />
+        </Pressable>
+
+        <Pressable style={styles.menuItem} onPress={handlePrivacyPress}>
+          <View style={styles.menuItemText}>
+            <PrivacyIcon />
+            <Text style={[typography.bodyText, styles.menuText]}>
+              Privacy Policy
+            </Text>
+          </View>
+          <RightArrow width={6} height={10} />
+        </Pressable>
+
+        <Pressable style={styles.menuItem} onPress={handleDeleteAccountPress}>
+          <View style={styles.menuItemText}>
+            <DeleteIcon />
+            <Text style={[typography.bodyText, styles.menuText]}>
+              Delete Account
+            </Text>
+          </View>
+          <RightArrow width={6} height={10} />
+        </Pressable>
+      </View>
+    </View>
+  );
+};
+
+const styles = StyleSheet.create({
+  body: {
+    paddingVertical: 30,
+    paddingHorizontal: 20,
+    flex: 1,
+    backgroundColor: "#000",
+  },
+  menuContainer: {
+    marginTop: 30,
+    flexDirection: "column",
+  },
+  menuItem: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginVertical: 20,
+  },
+  menuItemText: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  menuItemRight: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  menuText: {
+    marginLeft: 10,
+  },
+  menuValue: {
+    color: "#929596",
+    marginRight: 15,
+  },
+});
+
+export default SettingsScreen;

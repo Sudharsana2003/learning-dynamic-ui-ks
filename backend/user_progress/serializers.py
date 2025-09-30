@@ -168,12 +168,24 @@ class VideoAccessRequestSerializer(serializers.Serializer):
     """Serializer for video access requests with multi-language support"""
 
     episode_id = serializers.IntegerField(min_value=1)
-    quality = serializers.CharField(max_length=10, default="auto")  # Allow dynamic quality values
+    # Allow dynamic quality values
+    quality = serializers.CharField(max_length=10, default="auto")
     language_code = serializers.CharField(
         max_length=10,
         required=False,
         allow_null=True,
         help_text="Language code for audio track (e.g., 'hi', 'en', 'ta')",
+    )
+    duration_seconds = serializers.IntegerField(
+        required=False,
+        min_value=1,
+        help_text="Requested token duration (used for token expiry calculation)"
+    )
+    platform = serializers.CharField(
+        max_length=20,
+        required=False,
+        default="web",
+        help_text="Platform type (mobile, web, etc.)"
     )
 
     def validate_quality(self, value):
@@ -190,17 +202,14 @@ class VideoAccessRequestSerializer(serializers.Serializer):
             raise serializers.ValidationError("Episode not found or not available")
 
     def validate_language_code(self, value):
-        """Validate that language code is supported"""
+        """Accept any language code for logging purposes (not used for stream URLs)"""
         if value:
-            from language.models import Language
-
-            try:
-                Language.objects.get(code=value)
-                return value
-            except Language.DoesNotExist:
+            # Just basic format validation - language doesn't affect stream URL
+            if len(value) > 10 or not value.isalnum():
                 raise serializers.ValidationError(
-                    f"Language code '{value}' is not supported"
+                    f"Invalid language code format: '{value}'"
                 )
+        return value
 
 
 class EpisodeListSerializer(serializers.ModelSerializer):
@@ -212,7 +221,7 @@ class EpisodeListSerializer(serializers.ModelSerializer):
         model = Episode
         fields = ["id", "name", "show", "unlock_time",
                   "episode_number", "coin_cost", "video_duration", "locked"]
-    
+
     def get_locked(self, obj):
         """
         Determine if episode is locked for the current user.
@@ -223,16 +232,16 @@ class EpisodeListSerializer(serializers.ModelSerializer):
         # If coin_cost is 0, episode is free (unlocked)
         if obj.coin_cost == 0:
             return False
-        
+
         # Check if user has unlocked this episode
         request = self.context.get('request')
         if request and hasattr(request, 'user') and request.user.is_authenticated:
             from .models import UserEpisodeUnlock
             return not UserEpisodeUnlock.objects.filter(
-                user=request.user, 
+                user=request.user,
                 episode=obj
             ).exists()
-        
+
         # If no authenticated user context, assume locked if coin_cost > 0
         return True
 
@@ -257,6 +266,7 @@ class UserEpisodeListItemSerializer(serializers.ModelSerializer):
 class VideoWatchHistorySerializer(serializers.ModelSerializer):
     """Serializer for video watch history records"""
     episode = EpisodeListSerializer(read_only=True)
+
     class Meta:
         model = VideoWatchHistory
         fields = [
@@ -264,7 +274,7 @@ class VideoWatchHistorySerializer(serializers.ModelSerializer):
             "episode",
             "watched_at",
             "last_position",
-            "total_duration", 
+            "total_duration",
             "watch_percentage",
             "completed"
         ]

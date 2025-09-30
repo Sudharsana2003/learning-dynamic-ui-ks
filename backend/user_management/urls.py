@@ -8,6 +8,7 @@ from .views import (
     get_user_profile,
     update_user_profile,
     validate_token_view,
+    delete_account_view,
 )
 
 urlpatterns = [
@@ -18,4 +19,5 @@ urlpatterns = [
     path("profile/", get_user_profile, name="get-user-profile"),
     path("profile/update/", update_user_profile, name="update-user-profile"),
     path("validate_token/", validate_token_view, name="validate-token"),
+    path("delete_account/", delete_account_view, name="delete-account"),
 ]

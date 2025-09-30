@@ -276,15 +276,9 @@ def generate_preview_url(request, episode_id):
     try:
         from contents.cloudflare_utils import create_authenticated_stream_url
 
-        # Use default language track for initial preview
-        default_track = episode.audio_tracks.filter(
-            is_default=True, is_active=True).first()
-        default_lang = default_track.language.code if default_track else 'en'
-
         # Generate signed URL for preview (shorter expiry - 30 minutes)
         preview_url = create_authenticated_stream_url(
             episode=episode,
-            language_code=default_lang,
             expires_in=1800,     # 30 minutes
             quality='auto'
         )
