@@ -3,9 +3,13 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated, AllowAny
 from .serializers import (
+    (
     FCMTokenSerializer,
+   
     ExpoTokenSerializer,
     SendReservedUserNotificationSerializer,
+    SendGeneralNotificationSerializer,
+),
     BulkNotificationSerializer
 )
 from .expo_service import ExpoPushService
@@ -277,3 +281,139 @@ class NotificationViewSet(viewsets.ViewSet):
                 )
 
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+    @action(
+        detail=False,
+        methods=["post"],
+        url_path="send-general",
+        permission_classes=[AllowAny],
+    )
+    def send_general_notification(self, request):
+        """
+        Broadcast a general (or episode-specific) notification to all active tokens.
+        Enriches payload with deeplink + universal_link when episode_id present.
+        """
+        serializer = SendGeneralNotificationSerializer(data=request.data)
+        if not serializer.is_valid():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+        # Collect active tokens (dedupe + filter out falsey)
+        from .models import FCMDeviceToken
+
+        tokens_qs = (
+            FCMDeviceToken.objects.filter(is_active=True)
+            .values_list("token", flat=True)
+            .distinct()
+        )
+        tokens = [t for t in tokens_qs if t]
+        if not tokens:
+            return Response(
+                {"error": "No active device tokens available"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if not is_firebase_initialized():
+            return Response(
+                {"error": "Firebase Admin SDK not initialized"},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
+        firebase_app = get_firebase_app()
+
+        # Build payload + enrich (strings only for FCM data)
+        data_payload = serializer.to_fcm_payload()
+        episode_id = serializer.validated_data.get("episode_id")
+        if episode_id:
+            data_payload.setdefault("deeplink_path", f"video/{episode_id}")
+            data_payload.setdefault("type", "episode_release")
+            from django.conf import settings
+
+            base_url = getattr(
+                settings,
+                "FRONTEND_BASE_URL",
+                "https://calm-forest-0dc84d200.1.azurestaticapps.net",
+            ).rstrip("/")
+            data_payload["universal_link"] = f"{base_url}/video/{episode_id}"
+        else:
+            data_payload.setdefault("type", "general")
+
+        title = serializer.validated_data["title"]
+        subtitle = serializer.validated_data.get("subtitle") or title
+        image_link = serializer.validated_data.get("image_link") or None
+
+        notification = messaging.Notification(
+            title=title,
+            body=subtitle,
+            image=image_link if image_link else None,
+        )
+
+        # Precompute payload (avoid recomputing each batch)
+        payload_str = {k: str(v) for k, v in data_payload.items()}
+
+        BATCH_SIZE = 500
+        total_success = 0
+        total_failure = 0
+        invalid_tokens = set()
+
+        for start in range(0, len(tokens), BATCH_SIZE):
+            batch_tokens = tokens[start : start + BATCH_SIZE]
+
+            batch_message = messaging.MulticastMessage(
+                notification=notification,
+                data=payload_str,
+                tokens=batch_tokens,
+            )
+
+            if image_link:
+                try:
+                    batch_message.android = messaging.AndroidConfig(
+                        notification=messaging.AndroidNotification(
+                            image=image_link, channel_id="default"
+                        )
+                    )
+                    batch_message.apns = messaging.APNSConfig(
+                        payload=messaging.APNSPayload(
+                            aps=messaging.Aps(mutable_content=True, sound="default")
+                        )
+                    )
+                except Exception:
+                    # Non-critical enrichment failure
+                    pass
+
+            response = messaging.send_each_for_multicast(
+                batch_message, app=firebase_app
+            )
+            total_success += response.success_count
+            total_failure += response.failure_count
+
+            if response.failure_count:
+                for i, resp in enumerate(response.responses):
+                    if not resp.success:
+                        code = (
+                            getattr(resp.exception, "code", None)
+                            if resp.exception
+                            else None
+                        )
+                        if code in {
+                            "registration-token-not-registered",
+                            "invalid-registration-token",
+                        }:
+                            invalid_tokens.add(batch_tokens[i])
+
+        if invalid_tokens:
+            FCMDeviceToken.objects.filter(token__in=invalid_tokens).update(
+                is_active=False
+            )
+
+        return Response(
+            {
+                "message": "General notifications sent",
+                "result": {
+                    "success": total_success,
+                    "failure": total_failure,
+                    "total_sent": len(tokens),
+                    "invalid_deactivated": len(invalid_tokens),
+                    "batches": (len(tokens) + BATCH_SIZE - 1) // BATCH_SIZE,
+                },
+            },
+            status=status.HTTP_200_OK,
+        )

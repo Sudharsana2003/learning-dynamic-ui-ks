@@ -1,18 +1,28 @@
 from django.db import models
 from django.conf import settings
+from django.utils import timezone
 
 
 class FCMDeviceToken(models.Model):
     """Store FCM device tokens for push notifications"""
-    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
-    token = models.TextField()
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+    )
+    token = models.CharField(max_length=512, unique=True)
     platform = models.CharField(max_length=20)
     is_active = models.BooleanField(default=True)
+    last_seen_at = models.DateTimeField(default=timezone.now)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
-    class Meta:
-        unique_together = ('user', 'token')
+    def touch(self):
+        """Update last_seen_at timestamp."""
+        self.last_seen_at = timezone.now()
+        self.save(update_fields=["last_seen_at", "updated_at"])
 
     def __str__(self):
         return f"FCM Token for {self.user} ({self.platform})"

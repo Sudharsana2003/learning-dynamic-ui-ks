@@ -316,3 +316,9 @@ HOME_SCREEN_PAGINATION = {
     "MAX_PAGE_SIZE": int(os.environ.get("HOME_MAX_PAGE_SIZE", 50)),
     "CACHE_TIMEOUT": int(os.environ.get("HOME_CACHE_TIMEOUT", 300)),  # 5 minutes
 }
+
+# Base URL used for constructing universal links in notifications (frontend web/app host)
+FRONTEND_BASE_URL = os.environ.get(
+    "FRONTEND_BASE_URL",
+    "https://calm-forest-0dc84d200.1.azurestaticapps.net",
+)
