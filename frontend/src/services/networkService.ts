@@ -3,7 +3,7 @@ import { API_BASE_URL } from "../config/apiConfig";
 
 // Create a separate axios instance for network checking without auth interceptors
 const networkClient = axios.create({
-  baseURL: `${API_BASE_URL}/api`,
+  baseURL: `${API_BASE_URL.replace(/\/$/, '')}/api`, // Remove trailing slash to prevent double slashes
   timeout: 8000, // 8 seconds timeout for network check
   headers: {
     "Content-Type": "application/json",
@@ -21,7 +21,11 @@ export interface NetworkCheckResult {
  */
 export const checkNetworkConnectivity = async (): Promise<NetworkCheckResult> => {
   try {
+    console.log(`[NetworkService] Attempting to connect to: ${networkClient.defaults.baseURL}/ping/`);
     const response = await networkClient.get("/ping/");
+    
+    console.log(`[NetworkService] Response status: ${response.status}`);
+    console.log(`[NetworkService] Response data:`, response.data);
     
     // Check if response is successful and contains expected ping pong response
     if (response.status === 200 && response.data?.message === "pong") {
@@ -34,6 +38,14 @@ export const checkNetworkConnectivity = async (): Promise<NetworkCheckResult> =>
     }
   } catch (error: any) {
     console.error("Network connectivity check failed:", error);
+    console.error("Error details:", {
+      code: error.code,
+      status: error.response?.status,
+      statusText: error.response?.statusText,
+      data: error.response?.data,
+      url: error.config?.url,
+      baseURL: error.config?.baseURL
+    });
     
     // Determine error type
     let errorMessage = "Network connection failed";
@@ -42,6 +54,10 @@ export const checkNetworkConnectivity = async (): Promise<NetworkCheckResult> =>
       errorMessage = "No internet connection";
     } else if (error.code === "ETIMEDOUT") {
       errorMessage = "Connection timeout";
+    } else if (error.response?.status === 404) {
+      errorMessage = "API endpoint not found - backend may not be deployed correctly";
+    } else if (error.response?.status === 500) {
+      errorMessage = "Server error - backend deployment issue";
     } else if (error.response?.status) {
       errorMessage = `Server error: ${error.response.status}`;
     }
