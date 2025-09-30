@@ -28,6 +28,7 @@ import QuestionMark from "../assets/profilePage/QuestionMark.svg";
 import RightArrow from "../assets/profilePage/RightArrow.svg";
 import MyCoinsCardBG from "../assets/profilePage/MyCoinsCardBG.svg";
 import CoinPurchaseModal from "../components/home/CoinPurchaseModal";
+import openExternalLink from "@/utils/externalLinking";
 
 type ProfileScreenNavigationProp =
   NativeStackNavigationProp<RootStackParamList>;
@@ -96,8 +97,9 @@ const ProfileScreen = () => {
   };
 
   const handleHelpAndFeedback = () => {
-    // Navigate to help and feedback screen
-    console.log("called HelpAndFeedback Route");
+    openExternalLink(
+      "https://calm-forest-0dc84d200.1.azurestaticapps.net/help"
+    );
   };
 
   const handleLogout = () => {

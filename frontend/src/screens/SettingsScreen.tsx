@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { View, Text, StyleSheet, Pressable, Switch } from "react-native";
+import { View, Text, StyleSheet, Pressable, Switch } from "react-native"; // removed direct Linking, Alert
 import { useNavigation } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { RootStackParamList } from "../types/navigation";
@@ -12,6 +12,8 @@ import DocumentIcon from "@/assets/settingsPage/document.svg";
 import PrivacyIcon from "@/assets/settingsPage/privacyPolicy.svg";
 import DeleteIcon from "@/assets/settingsPage/delete.svg";
 import CacheIcon from "@/assets/settingsPage/clearCache.svg";
+import openExternalLink from '@/utils/externalLinking';
+
 import ClearCacheModal from "@/components/settingsScreen/ClearCacheModal";
 import DeleteAccountModal from "@/components/settingsScreen/DeleteAccountModal";
 type SettingsScreenNavigationProp =
@@ -41,11 +43,11 @@ const SettingsScreen = () => {
   };
 
   const handleTermsPress = () => {
-    console.log("Terms & Conditions pressed");
+    openExternalLink("https://calm-forest-0dc84d200.1.azurestaticapps.net/terms");
   };
 
   const handlePrivacyPress = () => {
-    console.log("Privacy Policy pressed");
+    openExternalLink("https://calm-forest-0dc84d200.1.azurestaticapps.net/privacy");
   };
 
   const handleDeleteAccountPress = () => {
