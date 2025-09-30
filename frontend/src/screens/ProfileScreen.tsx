@@ -92,7 +92,7 @@ const ProfileScreen = () => {
 
   const handleSettings = () => {
     // Navigate to settings screen
-    console.log("called Settings Route");
+    navigation.navigate("SettingsScreen");
   };
 
   const handleHelpAndFeedback = () => {

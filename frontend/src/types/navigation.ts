@@ -15,7 +15,7 @@ export type RootStackParamList = {
   SelectLanguageScreen: undefined;
   
   // Profile Related Screens
-  Settings: undefined;
+  SettingsScreen: undefined;
   CoinPurchase: undefined;
 };
 
