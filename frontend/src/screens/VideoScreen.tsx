@@ -5,10 +5,10 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useEvent } from "expo";
 import { useVideoPlayer } from "expo-video";
 import Slider from "@react-native-community/slider";
-import { getUserPaymentDashboard } from "../api/payment";
 import { spendCoins } from "../api/coin";
 import { MyListStatusManager } from "../utils/myListStatusManager";
 import { useUserPreferences } from "../contexts/UserPreferencesContext";
+import { useUserBalance } from "../contexts/UserBalanceContext";
 
 import VideoPlayerWrapper from "../components/video/VideoPlayerWrappers";
 import OverlayControls from "../components/video/OverlayControls";
@@ -123,8 +123,10 @@ const VideoScreen = ({
   const [unlockModalVisible, setUnlockModalVisible] = useState(false);
   const [unlockSuccessModalVisible, setUnlockSuccessModalVisible] =
     useState(false);
-  const [userBalance, setUserBalance] = useState(0);
   const [currentEpisode, setCurrentEpisode] = useState<any>(null);
+  
+  // Get user balance from context (replaces manual state management)
+  const { balance: userBalance, refreshBalance, spendCoins: deductCoins } = useUserBalance();
   const [showBuyCoinsModal, setShowBuyCoinsModal] = useState(false);
 
   // --- My List state (server-backed) ---
@@ -154,7 +156,7 @@ const VideoScreen = ({
 
   // Initialize video player with stream URL
   const player = useVideoPlayer(streamData?.stream_url ?? "", (p) => {
-    p.loop = true;
+    p.loop = false; // Disable loop - video should stop at end
   });
 
   // Get user preferences from context (replaces SecureStore access)
@@ -450,24 +452,15 @@ const VideoScreen = ({
       hasAccess: episodePlayback?.has_access,
     });
 
-    const fetchUserBalance = async () => {
-      try {
-        const res = await getUserPaymentDashboard();
-        setUserBalance(res.data.current_coins || 0);
-      } catch {
-        setUserBalance(0);
-      }
-    };
-
     if (isLocked) {
       setCurrentEpisode(currentEp);
       setUnlockModalVisible(true);
-      // Fetch user balance for unlock modal
-      fetchUserBalance();
+      // Refresh balance from context (uses cache if fresh)
+      refreshBalance();
     } else {
       setUnlockModalVisible(false);
     }
-  }, [isActive, episodeId, episodePlayback, episodes]);
+  }, [isActive, episodeId, episodePlayback, episodes, refreshBalance]);
 
   const { isPlaying } = useEvent(player, "playingChange", {
     isPlaying: player.playing,
@@ -533,8 +526,10 @@ const VideoScreen = ({
     if (!currentEpisode) return;
 
     try {
+      // Optimistically deduct coins from balance (instant UI feedback)
+      deductCoins(currentEpisode.coin_cost || 0);
+      
       await spendCoins(currentEpisode.id, currentEpisode.coin_cost || 0);
-      setUserBalance((prev) => prev - (currentEpisode.coin_cost || 0));
       setUnlockModalVisible(false);
 
       // Small delay to ensure smooth transition and avoid modal overlap
@@ -559,10 +554,8 @@ const VideoScreen = ({
 
   // Handle after successful coin purchase
   const handlePurchaseSuccess = () => {
-    // Refresh user balance
-    getUserPaymentDashboard().then((res) =>
-      setUserBalance(res.data.current_coins || 0)
-    );
+    // Refresh user balance from context (force refresh to get latest)
+    refreshBalance(true);
     setShowBuyCoinsModal(false);
     setUnlockModalVisible(true); // Return to unlock modal
   };
@@ -837,7 +830,7 @@ const VideoScreen = ({
       <UnlockEpisodeModal
         visible={unlockModalVisible}
         episode={currentEpisode}
-        userBalance={userBalance}
+        userBalance={userBalance ?? 0}
         onClose={handleUnlockModalClose}
         onBuyCoins={() => {
           setUnlockModalVisible(false);
@@ -852,7 +845,7 @@ const VideoScreen = ({
         visible={unlockSuccessModalVisible}
         episode={currentEpisode}
         coinsSpent={currentEpisode?.coin_cost || 0}
-        newBalance={userBalance}
+        newBalance={userBalance ?? 0}
         onClose={handleUnlockSuccessModalClose}
       />
 
@@ -861,7 +854,7 @@ const VideoScreen = ({
         visible={showBuyCoinsModal}
         onClose={() => setShowBuyCoinsModal(false)}
         onPurchaseSuccess={handlePurchaseSuccess}
-        userBalance={userBalance}
+        userBalance={userBalance ?? 0}
         episodeCost={currentEpisode?.coin_cost}
       />
 

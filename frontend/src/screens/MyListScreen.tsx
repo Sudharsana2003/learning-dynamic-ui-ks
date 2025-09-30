@@ -92,6 +92,9 @@ export default function MyListScreen() {
   // History (episodes)
   const [history, setHistory] = useState<HistoryItem[]>([]);
   const [loadingHistory, setLoadingHistory] = useState(false);
+  const [historyPage, setHistoryPage] = useState(1);
+  const [historyHasNext, setHistoryHasNext] = useState(false);
+  const [loadingMoreHistory, setLoadingMoreHistory] = useState(false);
 
   // choose mode
   const [isChoosing, setChoosing] = useState(false);
@@ -132,11 +135,28 @@ export default function MyListScreen() {
     }
   }, [t]);
 
-  const fetchHistory = useCallback(async () => {
-    setLoadingHistory(true);
+  const fetchHistory = useCallback(async (page: number = 1) => {
+    if (page === 1) {
+      setLoadingHistory(true);
+      setHistory([]);
+      setHistoryPage(1);
+    } else {
+      setLoadingMoreHistory(true);
+    }
+    
     try {
-      const res = await getWatchHistory();
-      setHistory(res.data?.history || []);
+      const res = await getWatchHistory(page);
+      const newHistory = res.data?.history || [];
+      const pagination = res.data?.pagination;
+      
+      if (page === 1) {
+        setHistory(newHistory);
+      } else {
+        setHistory((prev) => [...prev, ...newHistory]);
+      }
+      
+      setHistoryHasNext(pagination?.has_next || false);
+      setHistoryPage(page);
     } catch {
       Alert.alert(
         t("my_list_screen.history_alert_title"),
@@ -144,8 +164,15 @@ export default function MyListScreen() {
       );
     } finally {
       setLoadingHistory(false);
+      setLoadingMoreHistory(false);
     }
   }, [t]);
+
+  const loadMoreHistory = useCallback(() => {
+    if (!loadingMoreHistory && !loadingHistory && historyHasNext) {
+      fetchHistory(historyPage + 1);
+    }
+  }, [loadingMoreHistory, loadingHistory, historyHasNext, historyPage, fetchHistory]);
 
   useEffect(() => {
     if (tab === "following") fetchFollowing();
@@ -497,7 +524,7 @@ export default function MyListScreen() {
             : tab === "reserved"
             ? `reservation:${i.id}`
             : tab === "history"
-            ? `history:${i.episode.id}`
+            ? `history:${i.id}-${i.watched_at}`
             : String(i.id)
         }
         renderItem={
@@ -515,12 +542,14 @@ export default function MyListScreen() {
           paddingTop: 8,
           paddingBottom: 80,
         }}
+        onEndReached={tab === "history" ? loadMoreHistory : undefined}
+        onEndReachedThreshold={0.5}
         ListFooterComponent={
           <View style={{ alignItems: "center", paddingVertical: 24 }}>
             <Text style={[typography.bodyText, { color: "#5C5C5C" }]}>
               {(tab === "following" && loadingFollowing) ||
               (tab === "reserved" && loadingReserved) ||
-              (tab === "history" && loadingHistory)
+              (tab === "history" && (loadingHistory || loadingMoreHistory))
                 ? t("my_list_screen.loading")
                 : t("my_list_screen.no_more_content")}
             </Text>

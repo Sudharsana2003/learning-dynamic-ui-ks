@@ -5,9 +5,9 @@ import CoinsPurchaseIcon from "../../assets/topBar/CoinsPurchaseIcon.svg";
 import { typography } from "../../theme/typography";
 import CoinPurchaseComponent from "components/common/CoinPurchaseComponent";
 import CoinIcon from "../../assets/homeScreen/SingleCoin.svg";
-import { getCoinBalance } from "api/coin";
 import CloseIcon from "@assets/CloseIcon";
 import { useTranslation } from "react-i18next";
+import { useUserBalance } from "contexts/UserBalanceContext";
 
 interface CoinPurchaseModalProps {
   isVisible: boolean;
@@ -27,22 +27,16 @@ const CoinPurchaseModal: React.FC<CoinPurchaseModalProps> = ({
   onPurchaseSuccess,
 }) => {
   const { t } = useTranslation();
-  const [userBalance, setUserBalance] = useState<number>(0);
-
-  const fetchUserBalance = async () => {
-    try {
-      const response = await getCoinBalance();
-      setUserBalance(response.data.balance || 0);
-    } catch (error) {
-      console.error("Failed to fetch user balance:", error);
-    }
-  };
+  
+  // Use global balance context (cached, instant display)
+  const { balance: userBalance, refreshBalance } = useUserBalance();
 
   useEffect(() => {
     if (isVisible) {
-      fetchUserBalance();
+      // Refresh balance from context when modal opens
+      refreshBalance(true);
     }
-  }, [isVisible]);
+  }, [isVisible, refreshBalance]);
 
   return (
     <Modal
@@ -79,7 +73,7 @@ const CoinPurchaseModal: React.FC<CoinPurchaseModalProps> = ({
                   { color: "#929596", marginLeft: 2 },
                 ]}
               >
-                {userBalance}
+                {userBalance ?? 0}
               </Text>
             </View>
           </View>
@@ -94,7 +88,7 @@ const CoinPurchaseModal: React.FC<CoinPurchaseModalProps> = ({
         </View>
 
         <CoinPurchaseComponent
-          fetchCallback={fetchUserBalance}
+          fetchCallback={() => refreshBalance(true)}
           onPurchaseSuccess={onPurchaseSuccess}
         />
       </ScrollView>

@@ -60,11 +60,13 @@ import HomeScreen from "./src/screens/HomeScreen";
 import SettingsScreen from "./src/screens/SettingsScreen";
 import ForcedUpdateScreen from "@components/ForcedUpdateScreen";
 import { UserPreferencesProvider } from "./src/contexts/UserPreferencesContext";
+import { UserBalanceProvider } from "./src/contexts/UserBalanceContext";
 import { registerForPushNotificationsAsync } from "./utils/notificationUtils";
 import { registerAllPushTokens } from "./services/notificationsAPI";
 import { getNotificationPreference } from "./src/utils/notificationPreferences";
 import * as Notifications from "expo-notifications";
 import { useEpisodePushDeeplink } from "./src/hooks/useEpisodePushDeeplink";
+import { performCacheCleanup } from "./src/utils/cacheManager";
 
 const Stack = createNativeStackNavigator();
 
@@ -140,6 +142,25 @@ export default function App() {
 
     return () => clearInterval(performanceInterval);
   }, [trackMemoryUsage, trackNetworkPerformance]);
+
+  // Periodic cache cleanup (every 6 hours)
+  useEffect(() => {
+    const cacheCleanupInterval = setInterval(() => {
+      console.log('[App] Running periodic cache cleanup...');
+      performCacheCleanup().catch(err => 
+        console.error('[App] Cache cleanup failed:', err)
+      );
+    }, 6 * 60 * 60 * 1000); // Every 6 hours
+
+    // Run cleanup on mount (but only after initialization completes)
+    if (isInitialized) {
+      performCacheCleanup().catch(err => 
+        console.error('[App] Initial cache cleanup failed:', err)
+      );
+    }
+
+    return () => clearInterval(cacheCleanupInterval);
+  }, [isInitialized]);
 
   // Expo OTA update check on startup (only in production builds)
   useEffect(() => {
@@ -305,8 +326,9 @@ export default function App() {
       />
 
       <AuthContext.Provider value={auth}>
-        <UserPreferencesProvider>
-          {/* Show splash while initializing - splash animation covers init time */}
+        <UserBalanceProvider>
+          <UserPreferencesProvider>
+            {/* Show splash while initializing - splash animation covers init time */}
           {showSplash || !isInitialized ? (
             <SafeAreaFullscreen>
               {error ? (
@@ -436,9 +458,10 @@ export default function App() {
             </SafeAreaFullscreen>
           )}
 
-          {/* Analytics Debug Menu - Development Only */}
-          <AnalyticsDebugMenu />
-        </UserPreferencesProvider>
+            {/* Analytics Debug Menu - Development Only */}
+            <AnalyticsDebugMenu />
+          </UserPreferencesProvider>
+        </UserBalanceProvider>
       </AuthContext.Provider>
     </SafeAreaProvider>
   );

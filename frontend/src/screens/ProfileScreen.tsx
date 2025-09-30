@@ -18,6 +18,7 @@ import { UserProfile } from "../types/types";
 import { getUserProfile } from "../api/user";
 import { AuthContext } from "../../App";
 import { usePurchaseToast } from "../hooks/usePurchaseToast";
+import { useUserBalance } from "../contexts/UserBalanceContext";
 import StyledPurchaseSuccessfulToast from "../components/common/StyledPurchaseSuccessfulToast";
 import Logo from "../assets/topBar/Logo.svg";
 import CoinIcon from "../assets/videoPlayer/episodeDrawerIcons/CoinIcon.svg";
@@ -40,6 +41,9 @@ const ProfileScreen = () => {
     useState(false);
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+
+  // Get coin balance from global context (cached, instant display)
+  const { balance: coinBalance, refreshBalance } = useUserBalance();
 
   // Toast hook for purchase success
   const { toastOpacity, toastMessage, toastSubMessage, showToast } =
@@ -68,8 +72,8 @@ const ProfileScreen = () => {
 
   const handleCloseCoinPurchaseModal = () => {
     setIsCoinPurchaseModalVisible(false);
-    // Refresh profile data to update coin balance
-    fetchUserProfile();
+    // Refresh coin balance from context (faster than full profile refetch)
+    refreshBalance(true);
   };
 
   const handlePurchaseSuccess = (
@@ -87,8 +91,8 @@ const ProfileScreen = () => {
     // Close the modal after successful purchase
     setIsCoinPurchaseModalVisible(false);
 
-    // Refresh profile data to update coin balance
-    fetchUserProfile();
+    // Refresh coin balance from context (instant update)
+    refreshBalance(true);
   };
 
   const handleSettings = () => {
@@ -207,7 +211,7 @@ const ProfileScreen = () => {
                       { color: "#5D3208", marginHorizontal: 5 },
                     ]}
                   >
-                    {userProfile?.coin_balance || 0}
+                    {coinBalance ?? userProfile?.coin_balance ?? 0}
                   </Text>
                   <Text style={[typography.smallText, { color: "#5D3208" }]}>
                     Coins

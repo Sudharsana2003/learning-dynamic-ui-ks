@@ -20,8 +20,8 @@ export const deleteReservedShows = (showIds: number[]) =>
   });
 
 // Get user's watch history
-export const getWatchHistory = () =>
-  apiClient.get("/user_progress/video/history/");
+export const getWatchHistory = (page: number = 1) =>
+  apiClient.get(`/user_progress/video/history/?page=${page}`);
 
 // Delete episodes from watch history
 export const deleteWatchHistory = (episodeIds: number[]) =>
