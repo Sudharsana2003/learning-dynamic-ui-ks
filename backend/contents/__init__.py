@@ -1,0 +1,1 @@
+"""Contents app initialization."""

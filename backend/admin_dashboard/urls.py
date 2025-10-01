@@ -4,6 +4,10 @@ from . import views
 app_name = 'admin_dashboard'
 
 urlpatterns = [
+    # Authentication
+    path('login/', views.dashboard_login, name='dashboard_login'),
+    path('logout/', views.dashboard_logout, name='dashboard_logout'),
+
     # Dashboard home
     path('', views.dashboard_home, name='dashboard_home'),
 
@@ -11,11 +15,13 @@ urlpatterns = [
     path('shows/', views.show_list, name='show_list'),
     path('shows/create/', views.show_create, name='show_create'),
     path('shows/<int:show_id>/', views.show_detail, name='show_detail'),
+    path('shows/<int:show_id>/edit/', views.show_edit, name='show_edit'),
 
     # Episode management
     path('shows/<int:show_id>/episodes/create/',
          views.episode_create, name='episode_create'),
     path('episodes/<int:episode_id>/', views.episode_detail, name='episode_detail'),
+    path('episodes/<int:episode_id>/edit/', views.episode_edit, name='episode_edit'),
 
     # Video upload API endpoints
     path('episodes/<int:episode_id>/generate-upload-url/',

@@ -8,6 +8,9 @@
     <div class="btn-toolbar mb-2 mb-md-0">
         <div class="btn-group me-2">
             {% if user_role != 'Read Only' %}
+                <a href="{% url 'admin_dashboard:show_edit' show.id %}" class="btn btn-sm btn-success">
+                    <i class="fas fa-edit"></i> Edit Show
+                </a>
                 <a href="{% url 'admin_dashboard:episode_create' show.id %}" class="btn btn-sm btn-primary">
                     <i class="fas fa-plus"></i> Add Episode
                 </a>
@@ -140,8 +143,8 @@
                                         <i class="fas fa-eye"></i>
                                     </a>
                                     {% if user_role != 'Read Only' %}
-                                        <a href="/admin/contents/episode/{{ episode.id }}/change/" 
-                                           target="_blank" class="btn btn-sm btn-outline-secondary" title="Advanced Edit">
+                                        <a href="{% url 'admin_dashboard:episode_edit' episode.id %}" 
+                                           class="btn btn-sm btn-outline-success" title="Edit Episode">
                                             <i class="fas fa-edit"></i>
                                         </a>
                                     {% endif %}

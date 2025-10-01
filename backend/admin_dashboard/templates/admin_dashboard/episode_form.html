@@ -1,63 +1,170 @@
 {% extends 'admin_dashboard/base.html' %}
 
-{% block title %}Add Episode - {{ show.title }} - KathaiShorts Admin{% endblock %}
+{% block title %}{% if mode == 'edit' %}Edit{% else %}Add{% endif %} Episode - {{ show.title }} - KathaiShorts Admin{% endblock %}
 
 {% block content %}
 <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
-    <h1 class="h2">Add Episode to {{ show.title }}</h1>
+    <h1 class="h2">{% if mode == 'edit' %}Edit{% else %}Add{% endif %} Episode to {{ show.title }}</h1>
     <div class="btn-toolbar mb-2 mb-md-0">
         <div class="btn-group me-2">
+            {% if mode == 'edit' %}
+            <a href="{% url 'admin_dashboard:episode_detail' episode.id %}" class="btn btn-sm btn-outline-secondary">
+                <i class="fas fa-arrow-left"></i> Back to Episode
+            </a>
+            {% else %}
             <a href="{% url 'admin_dashboard:show_detail' show.id %}" class="btn btn-sm btn-outline-secondary">
                 <i class="fas fa-arrow-left"></i> Back to Show
             </a>
+            {% endif %}
         </div>
     </div>
 </div>
 
 <div class="row">
-    <div class="col-lg-8">
+    <div class="col-lg-9">
         <div class="card">
-            <div class="card-header">
-                <h5 class="card-title mb-0">Episode Information</h5>
+            <div class="card-header bg-primary text-white">
+                <h5 class="card-title mb-0">
+                    <i class="fas fa-film"></i> Episode Information
+                </h5>
             </div>
             <div class="card-body">
-                <form method="post" novalidate>
+                <form method="post" novalidate id="episodeForm">
                     {% csrf_token %}
                     
+                    <!-- Language Tabs -->
+                    <div class="mb-4">
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <h6 class="mb-0">
+                                <i class="fas fa-language"></i> Multi-Language Episode Title
+                            </h6>
+                            <small class="text-muted">
+                                <i class="fas fa-info-circle"></i> English is required, others optional
+                            </small>
+                        </div>
+                        
+                        <ul class="nav nav-pills mb-3" id="languageTabs" role="tablist">
+                            {% for lang_code, lang_name in languages %}
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link {% if lang_code == 'en' %}active{% endif %}" 
+                                        id="lang-{{ lang_code }}-tab" 
+                                        data-bs-toggle="pill" 
+                                        data-bs-target="#lang-{{ lang_code }}" 
+                                        type="button" 
+                                        role="tab">
+                                    {% if lang_code == 'en' %}🇬🇧{% elif lang_code == 'ta' %}🇮🇳{% elif lang_code == 'te' %}🇮🇳{% elif lang_code == 'kn' %}🇮🇳{% elif lang_code == 'ml' %}🇮🇳{% endif %}
+                                    {{ lang_name }}
+                                    {% if lang_code == 'en' %}<span class="badge bg-danger ms-1">Required</span>{% endif %}
+                                    <span class="badge bg-success ms-1 translation-indicator translation-{{ lang_code }}" style="display: none;">
+                                        <i class="fas fa-check"></i>
+                                    </span>
+                                </button>
+                            </li>
+                            {% endfor %}
+                        </ul>
+
+                        <div class="tab-content border rounded p-4 bg-light" id="languageTabContent">
+                            {% for lang_code, lang_name in languages %}
+                            <div class="tab-pane fade {% if lang_code == 'en' %}show active{% endif %}" 
+                                 id="lang-{{ lang_code }}" 
+                                 role="tabpanel">
+                                
+                                <h5 class="mb-3">
+                                    {% if lang_code == 'en' %}🇬🇧{% elif lang_code == 'ta' %}🇮🇳{% elif lang_code == 'te' %}🇮🇳{% elif lang_code == 'kn' %}🇮🇳{% elif lang_code == 'ml' %}🇮🇳{% endif %}
+                                    {{ lang_name }} Version
+                                </h5>
+                                
+                                <div class="mb-3">
+                                    <label for="title{% if lang_code != 'en' %}_{{ lang_code }}{% endif %}" class="form-label">
+                                        Episode Title {% if lang_code == 'en' %}*{% endif %}
+                                    </label>
+                                    <input type="text" 
+                                           class="form-control title-field" 
+                                           id="title{% if lang_code != 'en' %}_{{ lang_code }}{% endif %}" 
+                                           name="title{% if lang_code != 'en' %}_{{ lang_code }}{% endif %}"
+                                           data-lang="{{ lang_code }}"
+                                           {% if lang_code == 'en' %}required{% endif %}
+                                           {% if mode == 'edit' and episode %}
+                                               {% if lang_code == 'en' %}value="{{ episode.title }}"
+                                               {% elif lang_code == 'ta' %}value="{{ episode.title_ta }}"
+                                               {% elif lang_code == 'te' %}value="{{ episode.title_te }}"
+                                               {% elif lang_code == 'kn' %}value="{{ episode.title_kn }}"
+                                               {% elif lang_code == 'ml' %}value="{{ episode.title_ml }}"{% endif %}
+                                           {% endif %}
+                                           placeholder="Enter episode title in {{ lang_name }}...">
+                                    <div class="form-text">
+                                        {% if lang_code == 'en' %}
+                                            The title of this specific episode (required)
+                                        {% else %}
+                                            Translated title for {{ lang_name }} speakers (optional)
+                                        {% endif %}
+                                    </div>
+                                </div>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                    <hr class="my-4">
+                    
+                    <!-- Other Episode Fields -->
+                    <h6 class="mb-3">
+                        <i class="fas fa-cog"></i> Episode Settings
+                    </h6>
+                    
                     <div class="row">
-                        <div class="col-md-8 mb-3">
-                            <label for="title" class="form-label">Episode Title *</label>
-                            <input type="text" class="form-control" id="title" name="title" required
-                                   placeholder="Enter episode title...">
-                            <div class="form-text">The title of this specific episode</div>
+                        <div class="col-md-4 mb-3">
+                            <label for="episode_number" class="form-label">Episode Number *</label>
+                            <input type="number" 
+                                   class="form-control" 
+                                   id="episode_number" 
+                                   name="episode_number" 
+                                   {% if mode == 'edit' and episode %}
+                                       value="{{ episode.episode_number }}"
+                                   {% else %}
+                                       value="{{ next_episode_number }}"
+                                   {% endif %}
+                                   min="1" 
+                                   required>
+                            <div class="form-text">Sequential episode number</div>
                         </div>
                         
                         <div class="col-md-4 mb-3">
-                            <label for="episode_number" class="form-label">Episode Number *</label>
-                            <input type="number" class="form-control" id="episode_number" name="episode_number" 
-                                   value="{{ next_episode_number }}" min="1" required>
-                            <div class="form-text">Sequential episode number</div>
-                        </div>
-                    </div>
-                    
-                    <div class="row">
-                        <div class="col-md-6 mb-3">
                             <label for="coin_cost" class="form-label">Coin Cost</label>
-                            <input type="number" class="form-control" id="coin_cost" name="coin_cost" 
-                                   value="0" min="0" max="1000">
+                            <input type="number" 
+                                   class="form-control" 
+                                   id="coin_cost" 
+                                   name="coin_cost" 
+                                   {% if mode == 'edit' and episode %}
+                                       value="{{ episode.coin_cost }}"
+                                   {% else %}
+                                       value="0"
+                                   {% endif %}
+                                   min="0" 
+                                   max="1000">
                             <div class="form-text">Set to 0 for free episodes</div>
                         </div>
                         
-                        <div class="col-md-6 mb-3">
+                        <div class="col-md-4 mb-3">
                             <label for="unlock_time" class="form-label">Unlock Time (Optional)</label>
-                            <input type="datetime-local" class="form-control" id="unlock_time" name="unlock_time">
-                            <div class="form-text">Leave empty to make immediately available</div>
+                            <input type="datetime-local" 
+                                   class="form-control" 
+                                   id="unlock_time" 
+                                   name="unlock_time"
+                                   {% if mode == 'edit' and episode and episode.unlock_time %}
+                                       value="{{ episode.unlock_time|date:'Y-m-d\TH:i' }}"
+                                   {% endif %}>
+                            <div class="form-text">Leave empty for immediate availability</div>
                         </div>
                     </div>
                     
                     <div class="mb-4">
                         <div class="form-check">
-                            <input class="form-check-input" type="checkbox" id="is_active" name="is_active" checked>
+                            <input class="form-check-input" 
+                                   type="checkbox" 
+                                   id="is_active" 
+                                   name="is_active"
+                                   {% if mode == 'create' or episode.is_active %}checked{% endif %}>
                             <label class="form-check-label" for="is_active">
                                 <strong>Active Episode</strong>
                             </label>
@@ -65,12 +172,20 @@
                         </div>
                     </div>
                     
+                    <hr class="my-4">
+                    
                     <div class="d-flex justify-content-between">
+                        {% if mode == 'edit' %}
+                        <a href="{% url 'admin_dashboard:episode_detail' episode.id %}" class="btn btn-outline-secondary">
+                            <i class="fas fa-times"></i> Cancel
+                        </a>
+                        {% else %}
                         <a href="{% url 'admin_dashboard:show_detail' show.id %}" class="btn btn-outline-secondary">
                             <i class="fas fa-times"></i> Cancel
                         </a>
-                        <button type="submit" class="btn btn-primary">
-                            <i class="fas fa-save"></i> Create Episode
+                        {% endif %}
+                        <button type="submit" class="btn btn-primary btn-lg">
+                            <i class="fas fa-save"></i> {% if mode == 'edit' %}Update{% else %}Create{% endif %} Episode
                         </button>
                     </div>
                 </form>
@@ -78,8 +193,8 @@
         </div>
     </div>
     
-    <div class="col-lg-4">
-        <div class="card">
+    <div class="col-lg-3">
+        <div class="card mb-3">
             <div class="card-header">
                 <h5 class="card-title mb-0">
                     <i class="fas fa-tv"></i> Show: {{ show.title }}
@@ -91,56 +206,90 @@
                 {% endif %}
                 
                 {% if show.description %}
-                    <p class="text-muted">{{ show.description|truncatechars:150 }}</p>
+                    <p class="text-muted small">{{ show.description|truncatechars:150 }}</p>
                 {% endif %}
                 
                 {% if show.genre %}
-                    <p><strong>Genre:</strong> 
+                    <p class="mb-0"><strong>Genre:</strong> 
                         <span class="badge bg-info">{{ show.genre.name }}</span>
                     </p>
                 {% endif %}
-                
-                <p><strong>Current Episodes:</strong> {{ show.episodes.count }}</p>
-                <p><strong>Next Episode Number:</strong> {{ next_episode_number }}</p>
             </div>
         </div>
         
-        <div class="card mt-3">
+        <div class="card mb-3">
             <div class="card-header">
-                <h5 class="card-title mb-0">
-                    <i class="fas fa-lightbulb"></i> Tips
-                </h5>
+                <h6 class="card-title mb-0">
+                    <i class="fas fa-lightbulb"></i> Translation Tips
+                </h6>
             </div>
             <div class="card-body">
-                <div class="list-group list-group-flush">
-                    <div class="list-group-item px-0">
-                        <strong>Title:</strong> Make it descriptive and engaging
-                    </div>
-                    <div class="list-group-item px-0">
-                        <strong>Episode Number:</strong> Keep sequential order for better navigation
-                    </div>
-                    <div class="list-group-item px-0">
-                        <strong>Coin Cost:</strong> Balance accessibility with monetization
-                    </div>
-                    <div class="list-group-item px-0">
-                        <strong>Unlock Time:</strong> Use for scheduled releases
-                    </div>
+                <ul class="small mb-0">
+                    <li class="mb-2">English title is <strong>required</strong></li>
+                    <li class="mb-2">Add translations for regional reach</li>
+                    <li class="mb-2">Badges show translation completion</li>
+                    <li class="mb-2">Users see their preferred language</li>
+                </ul>
+            </div>
+        </div>
+        
+        {% if mode == 'edit' %}
+        <div class="card mb-3">
+            <div class="card-header">
+                <h6 class="card-title mb-0">
+                    <i class="fas fa-chart-bar"></i> Translation Status
+                </h6>
+            </div>
+            <div class="card-body">
+                <div class="mb-2">
+                    <strong>Tamil:</strong> 
+                    {% if episode.title_ta %}
+                        <span class="badge bg-success">Translated</span>
+                    {% else %}
+                        <span class="badge bg-secondary">Not Set</span>
+                    {% endif %}
+                </div>
+                <div class="mb-2">
+                    <strong>Telugu:</strong> 
+                    {% if episode.title_te %}
+                        <span class="badge bg-success">Translated</span>
+                    {% else %}
+                        <span class="badge bg-secondary">Not Set</span>
+                    {% endif %}
+                </div>
+                <div class="mb-2">
+                    <strong>Kannada:</strong> 
+                    {% if episode.title_kn %}
+                        <span class="badge bg-success">Translated</span>
+                    {% else %}
+                        <span class="badge bg-secondary">Not Set</span>
+                    {% endif %}
+                </div>
+                <div class="mb-2">
+                    <strong>Malayalam:</strong> 
+                    {% if episode.title_ml %}
+                        <span class="badge bg-success">Translated</span>
+                    {% else %}
+                        <span class="badge bg-secondary">Not Set</span>
+                    {% endif %}
                 </div>
             </div>
         </div>
+        {% endif %}
         
-        <div class="card mt-3">
+        <div class="card">
             <div class="card-header">
-                <h5 class="card-title mb-0">
-                    <i class="fas fa-list-ol"></i> After Creating Episode
-                </h5>
+                <h6 class="card-title mb-0">
+                    <i class="fas fa-list"></i> Next Steps
+                </h6>
             </div>
             <div class="card-body">
-                <ol class="mb-0">
-                    <li>Upload video content</li>
-                    <li>Add multi-language audio tracks</li>
-                    <li>Test playback quality</li>
-                    <li>Activate when ready</li>
+                <ol class="small mb-0">
+                    <li class="mb-2">{% if mode == 'edit' %}Update{% else %}Create{% endif %} episode with translations</li>
+                    <li class="mb-2">Upload video content</li>
+                    <li class="mb-2">Add multi-language audio tracks</li>
+                    <li class="mb-2">Set appropriate coin cost</li>
+                    <li class="mb-2">Activate when ready</li>
                 </ol>
             </div>
         </div>
@@ -151,26 +300,36 @@
 {% block extra_js %}
 <script>
 document.addEventListener('DOMContentLoaded', function() {
-    // Auto-generate title suggestions based on episode number
-    const episodeNumberInput = document.getElementById('episode_number');
-    const titleInput = document.getElementById('title');
-    
-    episodeNumberInput.addEventListener('input', function() {
-        if (!titleInput.value) {
-            const episodeNum = this.value;
-            if (episodeNum) {
-                titleInput.placeholder = `Episode ${episodeNum} - Enter title...`;
+    // Translation indicator update
+    function updateTranslationIndicators() {
+        const languages = ['en', 'ta', 'te', 'kn', 'ml'];
+        languages.forEach(lang => {
+            const titleField = document.querySelector(`[name="title${lang === 'en' ? '' : '_' + lang}"]`);
+            const indicator = document.querySelector(`.translation-${lang}`);
+            
+            if (indicator && lang !== 'en') {
+                const hasContent = titleField && titleField.value.trim();
+                indicator.style.display = hasContent ? 'inline-block' : 'none';
             }
-        }
+        });
+    }
+    
+    // Update indicators on input
+    document.querySelectorAll('.title-field').forEach(field => {
+        field.addEventListener('input', updateTranslationIndicators);
     });
     
-    // Set unlock time to current time + 1 hour as example
-    const unlockTimeInput = document.getElementById('unlock_time');
-    unlockTimeInput.addEventListener('focus', function() {
-        if (!this.value) {
-            const now = new Date();
-            now.setHours(now.getHours() + 1);
-            this.value = now.toISOString().slice(0, 16);
+    // Initial check
+    updateTranslationIndicators();
+    
+    // Form validation
+    document.getElementById('episodeForm').addEventListener('submit', function(e) {
+        const titleEn = document.getElementById('title');
+        if (!titleEn.value.trim()) {
+            e.preventDefault();
+            alert('English title is required!');
+            document.getElementById('lang-en-tab').click();
+            titleEn.focus();
         }
     });
 });
