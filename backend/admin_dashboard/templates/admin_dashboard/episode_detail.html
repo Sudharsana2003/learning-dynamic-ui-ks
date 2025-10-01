@@ -47,6 +47,11 @@
     <h1 class="h2">{{ episode.show.title }} - Episode {{ episode.episode_number }}</h1>
     <div class="btn-toolbar mb-2 mb-md-0">
         <div class="btn-group me-2">
+            {% if user_role != 'Read Only' %}
+                <a href="{% url 'admin_dashboard:episode_edit' episode.id %}" class="btn btn-sm btn-success">
+                    <i class="fas fa-edit"></i> Edit Episode
+                </a>
+            {% endif %}
             <a href="{% url 'admin_dashboard:show_detail' episode.show.id %}" class="btn btn-sm btn-outline-secondary">
                 <i class="fas fa-arrow-left"></i> Back to Show
             </a>
@@ -409,10 +414,6 @@
                     
                     <a href="{% url 'admin_dashboard:show_detail' episode.show.id %}" class="btn btn-outline-primary">
                         <i class="fas fa-tv"></i> View Show
-                    </a>
-                    
-                    <a href="/admin/contents/episode/{{ episode.id }}/change/" target="_blank" class="btn btn-outline-secondary">
-                        <i class="fas fa-edit"></i> Advanced Edit
                     </a>
                 </div>
             </div>

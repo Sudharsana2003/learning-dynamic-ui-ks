@@ -6,6 +6,14 @@ from django.contrib import messages
 from django.shortcuts import get_object_or_404
 import logging
 
+# Import translation module first to register models
+try:
+    from . import translation  # noqa: F401
+except ImportError:
+    pass
+
+from modeltranslation.admin import TranslationAdmin, TranslationTabularInline
+
 from .models import Episode, EpisodeAudioTrack, EpisodeMetadata, Genre, Show
 from .cloudflare_utils import CloudflareStreamClient, update_episode_from_cloudflare
 
@@ -127,13 +135,23 @@ class EpisodeAudioTrackInline(admin.TabularInline):
     processing_status_display.short_description = "Status"
 
 
-class ShowAdmin(admin.ModelAdmin):
+class ShowAdmin(TranslationAdmin):
     list_display = ("title", "genre", "is_coming_soon", "created_at")
     list_filter = ("genre", "is_coming_soon")
     search_fields = ("title", "description")
 
+    class Media:
+        js = (
+            'http://ajax.googleapis.com/ajax/libs/jquery/1.9.1/jquery.min.js',
+            'http://ajax.googleapis.com/ajax/libs/jqueryui/1.10.2/jquery-ui.min.js',
+            'modeltranslation/js/tabbed_translation_fields.js',
+        )
+        css = {
+            'screen': ('modeltranslation/css/tabbed_translation_fields.css',),
+        }
 
-class EpisodeAdmin(admin.ModelAdmin):
+
+class EpisodeAdmin(TranslationAdmin):
     inlines = [EpisodeAudioTrackInline]
     list_display = (
         "title",
@@ -151,6 +169,16 @@ class EpisodeAdmin(admin.ModelAdmin):
     search_fields = ("title", "show__title")
     readonly_fields = ("cloudflare_video_id", "video_upload_url",
                        "created_at", "upload_action_buttons", "audio_tracks_summary")
+
+    class Media:
+        js = (
+            'http://ajax.googleapis.com/ajax/libs/jquery/1.9.1/jquery.min.js',
+            'http://ajax.googleapis.com/ajax/libs/jqueryui/1.10.2/jquery-ui.min.js',
+            'modeltranslation/js/tabbed_translation_fields.js',
+        )
+        css = {
+            'screen': ('modeltranslation/css/tabbed_translation_fields.css',),
+        }
 
     fieldsets = (
         ("Episode Information", {
@@ -1163,7 +1191,23 @@ class EpisodeMetadataAdmin(admin.ModelAdmin):
     readonly_fields = ("created_at", "updated_at")
 
 
-admin.site.register(Genre)
+class GenreAdmin(TranslationAdmin):
+    list_display = ('name', 'is_active', 'display_order')
+    list_filter = ('is_active',)
+    search_fields = ('name',)
+
+    class Media:
+        js = (
+            'http://ajax.googleapis.com/ajax/libs/jquery/1.9.1/jquery.min.js',
+            'http://ajax.googleapis.com/ajax/libs/jqueryui/1.10.2/jquery-ui.min.js',
+            'modeltranslation/js/tabbed_translation_fields.js',
+        )
+        css = {
+            'screen': ('modeltranslation/css/tabbed_translation_fields.css',),
+        }
+
+
+admin.site.register(Genre, GenreAdmin)
 admin.site.register(Show, ShowAdmin)
 admin.site.register(Episode, EpisodeAdmin)
 admin.site.register(EpisodeAudioTrack, EpisodeAudioTrackAdmin)

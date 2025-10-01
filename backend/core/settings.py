@@ -153,11 +153,12 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     # Third-party Apps
     "rest_framework",
+    "modeltranslation",  # Must be before apps with translated models
     # Local Apps
-    "admin_dashboard",  # Custom Admin Dashboard for Content Management
     "analytics",  # Analytics and metrics tracking
-    "contents",
+    "contents.apps.ContentsConfig",  # Contents app with translations
     "language.apps.AppConfig",
+    "admin_dashboard",  # Custom Admin Dashboard (depends on contents models)
     "user_management",
     "user_progress",
     "coin_management",
@@ -247,13 +248,32 @@ AUTH_PASSWORD_VALIDATORS = [
 # Internationalization
 # https://docs.djangoproject.com/en/5.2/topics/i18n/
 
-LANGUAGE_CODE = "en-us"
+LANGUAGE_CODE = "en"  # Default language
+
+# Supported languages for modeltranslation
+LANGUAGES = (
+    ('en', 'English'),
+    ('ta', 'Tamil'),
+    ('te', 'Telugu'),
+    ('kn', 'Kannada'),
+    ('ml', 'Malayalam'),
+)
+
+# Modeltranslation settings
+MODELTRANSLATION_DEFAULT_LANGUAGE = 'en'
+MODELTRANSLATION_FALLBACK_LANGUAGES = ('en',)
+MODELTRANSLATION_PREPOPULATE_LANGUAGE = 'en'
 
 TIME_ZONE = "UTC"
 
 USE_I18N = True
 
 USE_TZ = True
+
+# Authentication settings for admin dashboard
+LOGIN_URL = '/dashboard/login/'
+LOGIN_REDIRECT_URL = '/dashboard/'
+LOGOUT_REDIRECT_URL = '/dashboard/login/'
 
 
 # Static files (CSS, JavaScript, Images)

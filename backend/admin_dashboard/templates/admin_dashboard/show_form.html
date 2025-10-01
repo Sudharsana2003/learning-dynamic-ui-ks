@@ -1,80 +1,163 @@
 {% extends 'admin_dashboard/base.html' %}
 
-{% block title %}Create Show - KathaiShorts Admin{% endblock %}
+{% block title %}{% if mode == 'edit' %}Edit{% else %}Create{% endif %} Show - KathaiShorts Admin{% endblock %}
 
 {% block content %}
 <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
-    <h1 class="h2">Create New Show</h1>
+    <h1 class="h2">{% if mode == 'edit' %}Edit{% else %}Create New{% endif %} Show</h1>
     <div class="btn-toolbar mb-2 mb-md-0">
         <div class="btn-group me-2">
+            {% if mode == 'edit' %}
+            <a href="{% url 'admin_dashboard:show_detail' show.id %}" class="btn btn-sm btn-outline-secondary">
+                <i class="fas fa-arrow-left"></i> Back to Show
+            </a>
+            {% else %}
             <a href="{% url 'admin_dashboard:show_list' %}" class="btn btn-sm btn-outline-secondary">
                 <i class="fas fa-arrow-left"></i> Back to Shows
             </a>
+            {% endif %}
         </div>
     </div>
 </div>
 
 <div class="row">
-    <div class="col-lg-8">
+    <div class="col-md-8">
         <div class="card">
-            <div class="card-header">
-                <h5 class="card-title mb-0">Show Information</h5>
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">Show Information</h5>
+                <!-- Language Navigation Pills -->
+                <ul class="nav nav-pills" id="languageTabs" role="tablist">
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link active" id="en-tab" data-bs-toggle="pill" data-bs-target="#en-content" type="button" role="tab">
+                            EN <span class="translation-indicator" data-lang="en">✓</span>
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="ta-tab" data-bs-toggle="pill" data-bs-target="#ta-content" type="button" role="tab">
+                            TA <span class="translation-indicator" data-lang="ta">✓</span>
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="te-tab" data-bs-toggle="pill" data-bs-target="#te-content" type="button" role="tab">
+                            TE <span class="translation-indicator" data-lang="te">✓</span>
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="kn-tab" data-bs-toggle="pill" data-bs-target="#kn-content" type="button" role="tab">
+                            KN <span class="translation-indicator" data-lang="kn">✓</span>
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="ml-tab" data-bs-toggle="pill" data-bs-target="#ml-content" type="button" role="tab">
+                            ML <span class="translation-indicator" data-lang="ml">✓</span>
+                        </button>
+                    </li>
+                </ul>
             </div>
             <div class="card-body">
-                <form method="post" novalidate>
+                <form method="post" enctype="multipart/form-data" id="showForm">
                     {% csrf_token %}
                     
-                    <div class="row">
-                        <div class="col-md-8 mb-3">
-                            <label for="title" class="form-label">Show Title *</label>
-                            <input type="text" class="form-control" id="title" name="title" required>
-                            <div class="form-text">The main title of your show</div>
-                        </div>
+                    <!-- Multi-Language Content Section -->
+                    <div class="mb-4">
+                        <h6 class="mb-3">
+                            <i class="fas fa-language"></i> Show Content (Multi-Language)
+                        </h6>
                         
-                        <div class="col-md-4 mb-3">
+                        <div class="tab-content" id="languageTabContent">
+                            {% for lang_code, lang_name in languages %}
+                            <div class="tab-pane fade {% if lang_code == 'en' %}show active{% endif %}" 
+                                 id="{{ lang_code }}-content" 
+                                 role="tabpanel">
+                                
+                                <h5 class="mb-3">
+                                    {% if lang_code == 'en' %}🇬🇧{% elif lang_code == 'ta' %}🇮🇳{% elif lang_code == 'te' %}🇮🇳{% elif lang_code == 'kn' %}🇮🇳{% elif lang_code == 'ml' %}🇮🇳{% endif %}
+                                    {{ lang_name }} Version
+                                </h5>
+                                
+                                <div class="mb-3">
+                                    <label for="title{% if lang_code != 'en' %}_{{ lang_code }}{% endif %}" class="form-label">
+                                        Show Title {% if lang_code == 'en' %}*{% endif %}
+                                    </label>
+                                    <input type="text" 
+                                           class="form-control title-field" 
+                                           id="title{% if lang_code != 'en' %}_{{ lang_code }}{% endif %}" 
+                                           name="title{% if lang_code != 'en' %}_{{ lang_code }}{% endif %}"
+                                           data-lang="{{ lang_code }}"
+                                           {% if lang_code == 'en' %}required{% endif %}
+                                           {% if mode == 'edit' and show %}
+                                               {% if lang_code == 'en' %}value="{{ show.title }}"
+                                               {% elif lang_code == 'ta' %}value="{{ show.title_ta }}"
+                                               {% elif lang_code == 'te' %}value="{{ show.title_te }}"
+                                               {% elif lang_code == 'kn' %}value="{{ show.title_kn }}"
+                                               {% elif lang_code == 'ml' %}value="{{ show.title_ml }}"{% endif %}
+                                           {% endif %}
+                                           placeholder="Enter show title in {{ lang_name }}...">
+                                    <div class="form-text">
+                                        {% if lang_code == 'en' %}
+                                            The main title of your show (required)
+                                        {% else %}
+                                            Translated title for {{ lang_name }} speakers (optional)
+                                        {% endif %}
+                                    </div>
+                                </div>
+                                
+                                <div class="mb-3">
+                                    <label for="description{% if lang_code != 'en' %}_{{ lang_code }}{% endif %}" class="form-label">
+                                        Description
+                                    </label>
+                                    <textarea class="form-control description-field" 
+                                              id="description{% if lang_code != 'en' %}_{{ lang_code }}{% endif %}" 
+                                              name="description{% if lang_code != 'en' %}_{{ lang_code }}{% endif %}"
+                                              data-lang="{{ lang_code }}"
+                                              rows="4"
+                                              {% if mode == 'edit' and show %}
+                                                  {% if lang_code == 'en' %}value="{{ show.description }}"
+                                                  {% elif lang_code == 'ta' %}value="{{ show.description_ta }}"
+                                                  {% elif lang_code == 'te' %}value="{{ show.description_te }}"
+                                                  {% elif lang_code == 'kn' %}value="{{ show.description_kn }}"
+                                                  {% elif lang_code == 'ml' %}value="{{ show.description_ml }}"{% endif %}
+                                              {% endif %}
+                                              placeholder="Describe what your show is about in {{ lang_name }}...">{% if mode == 'edit' and show %}{% if lang_code == 'en' %}{{ show.description }}{% elif lang_code == 'ta' %}{{ show.description_ta }}{% elif lang_code == 'te' %}{{ show.description_te }}{% elif lang_code == 'kn' %}{{ show.description_kn }}{% elif lang_code == 'ml' %}{{ show.description_ml }}{% endif %}{% endif %}</textarea>
+                                    <div class="form-text">
+                                        {% if lang_code == 'en' %}
+                                            Detailed description of the show content
+                                        {% else %}
+                                            Translated description for {{ lang_name }} speakers (optional)
+                                        {% endif %}
+                                    </div>
+                                </div>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                    <hr class="my-4">
+                    
+                    <!-- Other Show Settings -->
+                    <h6 class="mb-3">
+                        <i class="fas fa-cog"></i> Show Settings
+                    </h6>
+                    
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
                             <label for="genre" class="form-label">Genre</label>
-                            <select class="form-select" id="genre" name="genre">
+                            <select class="form-select" id="genre" name="genre"
+                                    {% if mode == 'edit' and show and show.genre %}value="{{ show.genre.id }}"{% endif %}>
                                 <option value="">Select Genre</option>
                                 {% for genre in genres %}
-                                    <option value="{{ genre.id }}">{{ genre.name }}</option>
+                                    <option value="{{ genre.id }}"
+                                            {% if mode == 'edit' and show and show.genre and show.genre.id == genre.id %}selected{% endif %}>
+                                        {{ genre.name }}
+                                    </option>
                                 {% endfor %}
                             </select>
                         </div>
-                    </div>
-                    
-                    <div class="mb-3">
-                        <label for="description" class="form-label">Description</label>
-                        <textarea class="form-control" id="description" name="description" rows="4" 
-                                  placeholder="Describe what your show is about..."></textarea>
-                    </div>
-                    
-                    <div class="row">
-                        <div class="col-md-6 mb-3">
-                            <label for="thumbnail" class="form-label">Thumbnail URL</label>
-                            <input type="url" class="form-control" id="thumbnail" name="thumbnail" 
-                                   placeholder="https://example.com/thumbnail.jpg">
-                            <div class="form-text">Cloudflare or external URL for show thumbnail</div>
-                        </div>
                         
                         <div class="col-md-6 mb-3">
-                            <label for="trailer_url" class="form-label">Trailer URL</label>
-                            <input type="url" class="form-control" id="trailer_url" name="trailer_url" 
-                                   placeholder="https://example.com/trailer.mp4">
-                            <div class="form-text">Optional trailer video URL</div>
-                        </div>
-                    </div>
-                    
-                    <div class="row">
-                        <div class="col-md-8 mb-3">
-                            <label for="tags" class="form-label">Tags</label>
-                            <input type="text" class="form-control" id="tags" name="tags" 
-                                   placeholder="comedy, drama, romance">
-                            <div class="form-text">Comma-separated tags for better discovery</div>
-                        </div>
-                        
-                        <div class="col-md-4 mb-3">
                             <div class="form-check mt-4">
-                                <input class="form-check-input" type="checkbox" id="is_coming_soon" name="is_coming_soon">
+                                <input class="form-check-input" type="checkbox" id="is_coming_soon" name="is_coming_soon"
+                                       {% if mode == 'edit' and show and show.is_coming_soon %}checked{% endif %}>
                                 <label class="form-check-label" for="is_coming_soon">
                                     <strong>Coming Soon</strong>
                                 </label>
@@ -83,12 +166,44 @@
                         </div>
                     </div>
                     
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label for="thumbnail" class="form-label">Thumbnail URL</label>
+                            <input type="url" class="form-control" id="thumbnail" name="thumbnail" 
+                                   {% if mode == 'edit' and show %}value="{{ show.thumbnail }}"{% endif %}
+                                   placeholder="https://example.com/thumbnail.jpg">
+                            <div class="form-text">Cloudflare or external URL for show thumbnail</div>
+                        </div>
+                        
+                        <div class="col-md-6 mb-3">
+                            <label for="trailer_url" class="form-label">Trailer URL</label>
+                            <input type="url" class="form-control" id="trailer_url" name="trailer_url" 
+                                   {% if mode == 'edit' and show %}value="{{ show.trailer_url }}"{% endif %}
+                                   placeholder="https://example.com/trailer.mp4">
+                            <div class="form-text">Optional trailer video URL</div>
+                        </div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="tags" class="form-label">Tags</label>
+                        <input type="text" class="form-control" id="tags" name="tags" 
+                               {% if mode == 'edit' and show %}value="{{ show.tags }}"{% endif %}
+                               placeholder="comedy, drama, romance">
+                        <div class="form-text">Comma-separated tags for better discovery</div>
+                    </div>
+                    
                     <div class="d-flex justify-content-between">
+                        {% if mode == 'edit' %}
+                        <a href="{% url 'admin_dashboard:show_detail' show.id %}" class="btn btn-outline-secondary">
+                            <i class="fas fa-times"></i> Cancel
+                        </a>
+                        {% else %}
                         <a href="{% url 'admin_dashboard:show_list' %}" class="btn btn-outline-secondary">
                             <i class="fas fa-times"></i> Cancel
                         </a>
+                        {% endif %}
                         <button type="submit" class="btn btn-primary">
-                            <i class="fas fa-save"></i> Create Show
+                            <i class="fas fa-save"></i> {% if mode == 'edit' %}Update{% else %}Create{% endif %} Show
                         </button>
                     </div>
                 </form>
@@ -142,8 +257,81 @@
 {% endblock %}
 
 {% block extra_js %}
+<style>
+    .translation-indicator {
+        display: inline-block;
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+        text-align: center;
+        line-height: 16px;
+        font-size: 10px;
+        margin-left: 4px;
+        background-color: #28a745;
+        color: white;
+    }
+    
+    .translation-indicator.empty {
+        background-color: #6c757d;
+        opacity: 0.5;
+    }
+    
+    .nav-pills .nav-link {
+        font-size: 14px;
+        padding: 8px 16px;
+        margin-right: 5px;
+    }
+    
+    .tab-content {
+        min-height: 300px;
+    }
+</style>
+
 <script>
 document.addEventListener('DOMContentLoaded', function() {
+    // Update translation indicators based on field content
+    function updateTranslationIndicators() {
+        // Check title fields
+        document.querySelectorAll('.title-field').forEach(field => {
+            const lang = field.dataset.lang;
+            const indicator = document.querySelector(`.translation-indicator[data-lang="${lang}"]`);
+            if (indicator) {
+                if (field.value.trim()) {
+                    indicator.classList.remove('empty');
+                    indicator.textContent = '✓';
+                } else {
+                    indicator.classList.add('empty');
+                    indicator.textContent = '○';
+                }
+            }
+        });
+        
+        // Check description fields
+        document.querySelectorAll('.description-field').forEach(field => {
+            const lang = field.dataset.lang;
+            const indicator = document.querySelector(`.translation-indicator[data-lang="${lang}"]`);
+            // Only mark complete if both title AND description are filled
+            const titleField = document.querySelector(`.title-field[data-lang="${lang}"]`);
+            if (indicator && titleField) {
+                if (field.value.trim() && titleField.value.trim()) {
+                    indicator.classList.remove('empty');
+                    indicator.textContent = '✓';
+                } else if (!titleField.value.trim()) {
+                    indicator.classList.add('empty');
+                    indicator.textContent = '○';
+                }
+            }
+        });
+    }
+    
+    // Initial check on page load
+    updateTranslationIndicators();
+    
+    // Listen to input events on all title and description fields
+    document.querySelectorAll('.title-field, .description-field').forEach(field => {
+        field.addEventListener('input', updateTranslationIndicators);
+    });
+    
     // Preview thumbnail
     const thumbnailInput = document.getElementById('thumbnail');
     const previewContainer = document.createElement('div');
@@ -158,6 +346,21 @@ document.addEventListener('DOMContentLoaded', function() {
             `;
         } else {
             previewContainer.innerHTML = '';
+        }
+    });
+    
+    // Form validation - ensure at least English title is provided
+    document.getElementById('showForm').addEventListener('submit', function(e) {
+        const englishTitle = document.querySelector('input[name="title"]');
+        if (!englishTitle.value.trim()) {
+            e.preventDefault();
+            alert('English title is required!');
+            // Switch to English tab
+            const enTab = document.getElementById('en-tab');
+            if (enTab) {
+                enTab.click();
+            }
+            englishTitle.focus();
         }
     });
 });

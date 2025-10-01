@@ -1,4 +1,5 @@
 from django.shortcuts import render, redirect, get_object_or_404
+from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.contrib import messages
 from django.http import JsonResponse, Http404
@@ -32,6 +33,75 @@ def is_admin_or_content_manager(user):
 def is_read_only_or_above(user):
     """Check if user has at least read-only permissions"""
     return user.is_superuser or user.groups.filter(name__in=['Admin', 'ContentManager', 'ReadOnly']).exists()
+
+
+# Authentication Views
+
+def dashboard_login(request):
+    """
+    Custom login view for admin dashboard only.
+    Does NOT grant access to Django admin (/admin/).
+    """
+    # Redirect if already logged in and has permissions
+    if request.user.is_authenticated and is_read_only_or_above(request.user):
+        return redirect('admin_dashboard:dashboard_home')
+
+    if request.method == 'POST':
+        username = request.POST.get('username')
+        password = request.POST.get('password')
+        remember_me = request.POST.get('remember_me')
+
+        # Authenticate user
+        user = authenticate(request, username=username, password=password)
+
+        if user is not None:
+            # Check if user has dashboard permissions
+            if is_read_only_or_above(user):
+                login(request, user)
+
+                # Set session expiry based on remember_me
+                if not remember_me:
+                    # Session expires when browser closes
+                    request.session.set_expiry(0)
+                else:
+                    # Session expires in 30 days
+                    request.session.set_expiry(2592000)  # 30 days in seconds
+
+                messages.success(
+                    request, f'Welcome back, {user.get_full_name() or user.username}!')
+
+                # Redirect to next URL or dashboard home
+                next_url = request.POST.get('next') or request.GET.get('next')
+                if next_url and next_url.startswith('/dashboard/'):
+                    return redirect(next_url)
+                return redirect('admin_dashboard:dashboard_home')
+            else:
+                messages.error(
+                    request, 'You do not have permission to access the dashboard.')
+        else:
+            messages.error(request, 'Invalid username or password.')
+
+    # Get next URL for redirect after login
+    next_url = request.GET.get('next', '')
+
+    return render(request, 'admin_dashboard/login.html', {
+        'next': next_url
+    })
+
+
+def dashboard_logout(request):
+    """Logout from admin dashboard"""
+    username = request.user.get_full_name(
+    ) or request.user.username if request.user.is_authenticated else None
+    logout(request)
+
+    if username:
+        messages.success(
+            request, f'You have been logged out successfully. Goodbye, {username}!')
+    else:
+        messages.success(request, 'You have been logged out successfully.')
+
+    return redirect('admin_dashboard:dashboard_login')
 
 # Dashboard Views
 
@@ -121,13 +191,32 @@ def show_list(request):
 @login_required
 @user_passes_test(is_admin_or_content_manager)
 def show_create(request):
-    """Create new show"""
+    """Create new show with multi-language support"""
     if request.method == 'POST':
         try:
             with transaction.atomic():
                 show = Show.objects.create(
+                    # English (required)
                     title=request.POST.get('title'),
                     description=request.POST.get('description', ''),
+
+                    # Tamil translations
+                    title_ta=request.POST.get('title_ta', ''),
+                    description_ta=request.POST.get('description_ta', ''),
+
+                    # Telugu translations
+                    title_te=request.POST.get('title_te', ''),
+                    description_te=request.POST.get('description_te', ''),
+
+                    # Kannada translations
+                    title_kn=request.POST.get('title_kn', ''),
+                    description_kn=request.POST.get('description_kn', ''),
+
+                    # Malayalam translations
+                    title_ml=request.POST.get('title_ml', ''),
+                    description_ml=request.POST.get('description_ml', ''),
+
+                    # Other fields
                     genre_id=request.POST.get(
                         'genre') if request.POST.get('genre') else None,
                     thumbnail=request.POST.get('thumbnail', ''),
@@ -135,15 +224,96 @@ def show_create(request):
                     trailer_url=request.POST.get('trailer_url', ''),
                     is_coming_soon=request.POST.get('is_coming_soon') == 'on'
                 )
-                messages.success(request, f'Show "{show.title}" created successfully!')
+
+                # Count how many languages have translations
+                translation_count = sum([
+                    bool(show.title_ta or show.description_ta),
+                    bool(show.title_te or show.description_te),
+                    bool(show.title_kn or show.description_kn),
+                    bool(show.title_ml or show.description_ml),
+                ])
+
+                if translation_count > 0:
+                    messages.success(
+                        request,
+                        f'Show "{show.title}" created with {translation_count + 1} language(s)!'
+                    )
+                else:
+                    messages.success(
+                        request, f'Show "{show.title}" created successfully!')
+                    messages.info(request, 'Tip: Add translations by editing the show.')
+
                 return redirect('admin_dashboard:show_detail', show_id=show.id)
         except Exception as e:
             messages.error(request, f'Error creating show: {str(e)}')
 
     genres = Genre.objects.all()
+    from django.conf import settings
+    languages = settings.LANGUAGES
+
     context = {
         'genres': genres,
+        'languages': languages,
         'user_role': get_user_role(request.user),
+        'mode': 'create',
+    }
+    return render(request, 'admin_dashboard/show_form.html', context)
+
+
+@login_required
+@user_passes_test(is_admin_or_content_manager)
+def show_edit(request, show_id):
+    """Edit existing show with multi-language support"""
+    show = get_object_or_404(Show, id=show_id)
+
+    if request.method == 'POST':
+        try:
+            with transaction.atomic():
+                # English (required)
+                show.title = request.POST.get('title')
+                show.description = request.POST.get('description', '')
+
+                # Tamil translations
+                show.title_ta = request.POST.get('title_ta', '')
+                show.description_ta = request.POST.get('description_ta', '')
+
+                # Telugu translations
+                show.title_te = request.POST.get('title_te', '')
+                show.description_te = request.POST.get('description_te', '')
+
+                # Kannada translations
+                show.title_kn = request.POST.get('title_kn', '')
+                show.description_kn = request.POST.get('description_kn', '')
+
+                # Malayalam translations
+                show.title_ml = request.POST.get('title_ml', '')
+                show.description_ml = request.POST.get('description_ml', '')
+
+                # Other fields
+                genre_id = request.POST.get('genre')
+                show.genre_id = int(genre_id) if genre_id else None
+                show.thumbnail = request.POST.get('thumbnail', '')
+                show.tags = request.POST.get('tags', '')
+                show.trailer_url = request.POST.get('trailer_url', '')
+                show.is_coming_soon = request.POST.get('is_coming_soon') == 'on'
+
+                show.save()
+
+                messages.success(request, f'Show "{show.title}" updated successfully!')
+                return redirect('admin_dashboard:show_detail', show_id=show.id)
+        except Exception as e:
+            messages.error(request, f'Error updating show: {str(e)}')
+
+    genres = Genre.objects.all()
+    from django.conf import settings
+    languages = settings.LANGUAGES
+
+    context = {
+        'show': show,
+        'genres': genres,
+        'languages': languages,
+        'user_role': get_user_role(request.user),
+        'mode': 'edit',
     }
     return render(request, 'admin_dashboard/show_form.html', context)
 
@@ -171,7 +341,7 @@ def show_detail(request, show_id):
 @login_required
 @user_passes_test(is_admin_or_content_manager)
 def episode_create(request, show_id):
-    """Create new episode for a show"""
+    """Create new episode for a show with multi-language support"""
     show = get_object_or_404(Show, id=show_id)
 
     if request.method == 'POST':
@@ -183,7 +353,22 @@ def episode_create(request, show_id):
 
                 episode = Episode.objects.create(
                     show=show,
+                    # English (required)
                     title=request.POST.get('title'),
+
+                    # Tamil translation
+                    title_ta=request.POST.get('title_ta', ''),
+
+                    # Telugu translation
+                    title_te=request.POST.get('title_te', ''),
+
+                    # Kannada translation
+                    title_kn=request.POST.get('title_kn', ''),
+
+                    # Malayalam translation
+                    title_ml=request.POST.get('title_ml', ''),
+
+                    # Other fields
                     episode_number=request.POST.get('episode_number', next_number),
                     coin_cost=int(request.POST.get('coin_cost', 0)),
                     unlock_time=request.POST.get(
@@ -191,8 +376,23 @@ def episode_create(request, show_id):
                     is_active=request.POST.get('is_active') == 'on'
                 )
 
-                messages.success(
-                    request, f'Episode "{episode.title}" created successfully!')
+                # Count translations
+                translation_count = sum([
+                    bool(episode.title_ta),
+                    bool(episode.title_te),
+                    bool(episode.title_kn),
+                    bool(episode.title_ml),
+                ])
+
+                if translation_count > 0:
+                    messages.success(
+                        request,
+                        f'Episode "{episode.title}" created with {translation_count + 1} language(s)!'
+                    )
+                else:
+                    messages.success(
+                        request, f'Episode "{episode.title}" created successfully!')
+
                 return redirect('admin_dashboard:episode_detail', episode_id=episode.id)
         except Exception as e:
             messages.error(request, f'Error creating episode: {str(e)}')
@@ -201,10 +401,68 @@ def episode_create(request, show_id):
     last_episode = show.episodes.order_by('episode_number').last()
     next_number = (last_episode.episode_number + 1) if last_episode else 1
 
+    from django.conf import settings
+    languages = settings.LANGUAGES
+
     context = {
         'show': show,
         'next_episode_number': next_number,
+        'languages': languages,
         'user_role': get_user_role(request.user),
+        'mode': 'create',
+    }
+    return render(request, 'admin_dashboard/episode_form.html', context)
+
+
+@login_required
+@user_passes_test(is_admin_or_content_manager)
+def episode_edit(request, episode_id):
+    """Edit existing episode with multi-language support"""
+    episode = get_object_or_404(Episode, id=episode_id)
+    show = episode.show
+
+    if request.method == 'POST':
+        try:
+            with transaction.atomic():
+                # English (required)
+                episode.title = request.POST.get('title')
+
+                # Tamil translation
+                episode.title_ta = request.POST.get('title_ta', '')
+
+                # Telugu translation
+                episode.title_te = request.POST.get('title_te', '')
+
+                # Kannada translation
+                episode.title_kn = request.POST.get('title_kn', '')
+
+                # Malayalam translation
+                episode.title_ml = request.POST.get('title_ml', '')
+
+                # Other fields
+                episode.episode_number = request.POST.get('episode_number')
+                episode.coin_cost = int(request.POST.get('coin_cost', 0))
+                unlock_time = request.POST.get('unlock_time')
+                episode.unlock_time = unlock_time if unlock_time else None
+                episode.is_active = request.POST.get('is_active') == 'on'
+
+                episode.save()
+
+                messages.success(
+                    request, f'Episode "{episode.title}" updated successfully!')
+                return redirect('admin_dashboard:episode_detail', episode_id=episode.id)
+        except Exception as e:
+            messages.error(request, f'Error updating episode: {str(e)}')
+
+    from django.conf import settings
+    languages = settings.LANGUAGES
+
+    context = {
+        'episode': episode,
+        'show': show,
+        'languages': languages,
+        'user_role': get_user_role(request.user),
+        'mode': 'edit',
     }
     return render(request, 'admin_dashboard/episode_form.html', context)
 
