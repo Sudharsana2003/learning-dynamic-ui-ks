@@ -113,6 +113,53 @@
                 {% endif %}
             </div>
             <div class="card-body">
+                <!-- Generating Upload URL Progress (shown during external API call) -->
+                <div id="upload-progress" class="mb-4" style="display: none;">
+                    <div class="alert alert-info shadow-sm border-0">
+                        <div class="d-flex align-items-center">
+                            <div class="spinner-border spinner-border-sm me-3" role="status"></div>
+                            <div>
+                                <h6 class="mb-1"><strong>🔗 Generating Secure Upload URL...</strong></h6>
+                                <small class="text-muted">Please wait, this will only take a moment.</small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Upload Progress Bar (shown during upload) -->
+                <div id="upload-progress-bar" class="mb-4" style="display: none;">
+                    <div class="alert alert-info shadow-sm border-0">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <h6 class="mb-0"><strong>📤 Uploading Video</strong></h6>
+                            <span id="upload-percentage" class="badge bg-primary">0%</span>
+                        </div>
+                        <div class="progress mb-2" style="height: 25px;">
+                            <div class="progress-bar progress-bar-striped progress-bar-animated" 
+                                 id="progress-bar" role="progressbar" style="width: 0%; font-weight: bold; font-size: 14px;"></div>
+                        </div>
+                        <div class="d-flex align-items-center text-muted">
+                            <div class="spinner-border spinner-border-sm me-2" role="status"></div>
+                            <small id="upload-status">Starting upload...</small>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Processing Status (shown during video processing) -->
+                <div id="processing-status" class="text-center py-4" style="display: none;">
+                    <div class="alert alert-primary shadow-sm border-0">
+                        <div class="mb-3">
+                            <div class="spinner-border text-primary" style="width: 3rem; height: 3rem;" role="status"></div>
+                        </div>
+                        <h5 class="mb-2"><strong>🎬 Upload Complete!</strong></h5>
+                        <p class="mb-0">
+                            <small id="processing-status-text">Video is being processed by Cloudflare Stream. This may take a few minutes...</small>
+                        </p>
+                        <div class="mt-2">
+                            <small class="text-muted">⏱️ Checking status automatically...</small>
+                        </div>
+                    </div>
+                </div>
+
                 {% if episode.cloudflare_video_id %}
                     <div class="alert alert-info">
                         <strong>Video ID:</strong> {{ episode.cloudflare_video_id }}<br>
@@ -199,19 +246,7 @@
                     </div>
                 {% endif %}
                 
-                <!-- Upload Progress (Hidden by default) -->
-                <div id="upload-progress" class="upload-progress">
-                    <div class="alert alert-info">
-                        <div class="d-flex align-items-center">
-                            <div class="spinner-border spinner-border-sm me-2" role="status">
-                                <span class="visually-hidden">Loading...</span>
-                            </div>
-                            <div>
-                                Generating secure upload URL...
-                            </div>
-                        </div>
-                    </div>
-                </div>
+
 
                 <!-- Direct Upload Interface (Hidden by default) -->
                 <div id="upload-interface" style="display: none;">
@@ -223,44 +258,13 @@
                         <div class="upload-widget mb-3">
                             <div class="d-flex align-items-center gap-3">
                                 <input type="file" id="video-file-input" class="form-control" accept="video/*" style="max-width: 300px;">
-                                <button type="button" class="btn btn-primary" onclick="startVideoUpload()">
+                                <button type="button" id="upload-video-btn" class="btn btn-primary" onclick="startVideoUpload()">
                                     <i class="fas fa-upload"></i> Upload Video
                                 </button>
                             </div>
                             <small class="text-muted">Supported formats: MP4, MOV, AVI, MKV (max 2GB)</small>
                         </div>
 
-                        <!-- Upload Progress -->
-                        <div id="upload-progress-bar" style="display: none;">
-                            <div class="mb-2">
-                                <div class="d-flex justify-content-between align-items-center">
-                                    <span>Uploading video...</span>
-                                    <span id="upload-percentage">0%</span>
-                                </div>
-                                <div class="progress">
-                                    <div class="progress-bar progress-bar-striped progress-bar-animated" 
-                                         id="progress-bar" role="progressbar" style="width: 0%"></div>
-                                </div>
-                            </div>
-                            <div class="d-flex align-items-center text-muted">
-                                <div class="spinner-border spinner-border-sm me-2" role="status"></div>
-                                <small id="upload-status">Starting upload...</small>
-                            </div>
-                        </div>
-
-                        <!-- Processing Status -->
-                        <div id="processing-status" style="display: none;">
-                            <div class="alert alert-info">
-                                <div class="d-flex align-items-center">
-                                    <div class="spinner-border spinner-border-sm me-2" role="status"></div>
-                                    <div>
-                                        <strong>Upload Complete!</strong><br>
-                                        <small>Video is being processed by Cloudflare Stream. This may take a few minutes...</small>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                        
                         <hr>
                         <details class="mt-3">
                             <summary class="text-muted" style="cursor: pointer;">Advanced: Manual Upload Options</summary>
@@ -506,6 +510,14 @@ function generateUploadUrl() {
     const uploadSection = document.getElementById('upload-section');
     const uploadInterface = document.getElementById('upload-interface');
     
+    // Find and disable the button
+    const buttons = document.querySelectorAll('button[onclick="generateUploadUrl()"]');
+    buttons.forEach(btn => {
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Generating...';
+    });
+    
+    // Show loading state
     uploadProgress.style.display = 'block';
     if (uploadSection) uploadSection.style.display = 'none';
     
@@ -530,6 +542,12 @@ function generateUploadUrl() {
         } else {
             showAlert('error', data.error);
             if (uploadSection) uploadSection.style.display = 'block';
+            
+            // Re-enable buttons
+            buttons.forEach(btn => {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fas fa-upload"></i> Generate Upload URL';
+            });
         }
     })
     .catch(error => {
@@ -537,11 +555,18 @@ function generateUploadUrl() {
         uploadProgress.style.display = 'none';
         if (uploadSection) uploadSection.style.display = 'block';
         showAlert('error', 'Failed to generate upload URL');
+        
+        // Re-enable buttons
+        buttons.forEach(btn => {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fas fa-upload"></i> Generate Upload URL';
+        });
     });
 }
 
 function startVideoUpload() {
     const fileInput = document.getElementById('video-file-input');
+    const uploadBtn = document.getElementById('upload-video-btn');
     const file = fileInput.files[0];
     
     if (!file) {
@@ -562,12 +587,30 @@ function startVideoUpload() {
         return;
     }
     
-    // Hide upload interface and show progress
-    document.getElementById('upload-interface').style.display = 'none';
-    document.getElementById('upload-progress-bar').style.display = 'block';
+    // Disable upload button
+    uploadBtn.disabled = true;
+    uploadBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Starting upload...';
     
-    // Perform upload
-    uploadVideoToCloudflare(file);
+    // Reset progress bar
+    updateUploadProgress(0, 'Preparing upload...');
+    
+    // Hide upload interface and show progress
+    const uploadInterface = document.getElementById('upload-interface');
+    const progressBar = document.getElementById('upload-progress-bar');
+    
+    console.log('Starting upload process...');
+    console.log('Upload interface element:', uploadInterface);
+    console.log('Progress bar element:', progressBar);
+    
+    uploadInterface.style.display = 'none';
+    progressBar.style.display = 'block';
+    
+    console.log('UI updated - interface hidden, progress bar shown');
+    
+    // Start the upload
+    setTimeout(() => {
+        uploadVideoToCloudflare(file);
+    }, 100);
 }
 
 function uploadVideoToCloudflare(file) {
@@ -586,18 +629,26 @@ function uploadVideoToCloudflare(file) {
     
     // Handle upload completion
     xhr.addEventListener('load', () => {
-        if (xhr.status === 200) {
+        if (xhr.status === 200 || xhr.status === 201) {
             updateUploadProgress(100, 'Upload complete!');
+            
+            console.log('Upload completed successfully');
             
             // Hide upload progress and show processing status
             setTimeout(() => {
                 document.getElementById('upload-progress-bar').style.display = 'none';
-                document.getElementById('processing-status').style.display = 'block';
+                const processingStatus = document.getElementById('processing-status');
+                if (processingStatus) {
+                    processingStatus.style.display = 'block';
+                }
+                
+                showAlert('success', 'Video uploaded successfully! Now processing on Cloudflare...');
                 
                 // Start polling for status updates
                 startStatusPolling();
             }, 1000);
         } else {
+            console.error('Upload failed with status:', xhr.status);
             showAlert('error', 'Upload failed. Please try again.');
             resetUploadInterface();
         }
@@ -619,12 +670,21 @@ function updateUploadProgress(percent, status) {
     const percentage = document.getElementById('upload-percentage');
     const statusText = document.getElementById('upload-status');
     
-    progressBar.style.width = percent + '%';
-    percentage.textContent = Math.round(percent) + '%';
-    statusText.textContent = status;
+    if (progressBar && percentage && statusText) {
+        const roundedPercent = Math.round(percent);
+        progressBar.style.width = percent + '%';
+        progressBar.textContent = roundedPercent + '%';  // Show percentage inside the bar
+        percentage.textContent = roundedPercent + '%';   // Also show in badge
+        statusText.textContent = status;
+        console.log(`Upload progress: ${roundedPercent}% - ${status}`);
+    } else {
+        console.error('Progress bar elements not found!', {progressBar, percentage, statusText});
+    }
 }
 
 function startStatusPolling() {
+    console.log('Starting status polling...');
+    
     // Poll every 3 seconds for status updates
     statusPollInterval = setInterval(() => {
         fetch(`/dashboard/episodes/${episodeId}/refresh-status/`, {
@@ -636,17 +696,35 @@ function startStatusPolling() {
         })
         .then(response => response.json())
         .then(data => {
+            console.log('Status poll response:', data);
+            
             if (data.success) {
                 const status = data.status;
+                
+                // Update processing status message based on current state
+                const processingStatusText = document.getElementById('processing-status-text');
+                if (processingStatusText) {
+                    const statusMessages = {
+                        'pending': 'Video is queued for processing...',
+                        'uploading': 'Video is being uploaded to Cloudflare...',
+                        'processing': 'Video is being processed by Cloudflare Stream...',
+                        'ready': 'Video processing complete!',
+                        'failed': 'Processing failed'
+                    };
+                    processingStatusText.textContent = statusMessages[status] || 'Processing video...';
+                    console.log('Updated processing status text to:', statusMessages[status]);
+                }
                 
                 if (status === 'ready') {
                     // Processing complete!
                     clearInterval(statusPollInterval);
-                    showAlert('success', 'Video processed successfully! The page will reload to show the updated status.');
-                    setTimeout(() => location.reload(), 2000);
+                    document.getElementById('processing-status').style.display = 'none';
+                    showAlert('success', 'Video processed successfully! Reloading page...');
+                    setTimeout(() => location.reload(), 1500);
                 } else if (status === 'failed') {
                     // Processing failed
                     clearInterval(statusPollInterval);
+                    document.getElementById('processing-status').style.display = 'none';
                     showAlert('error', 'Video processing failed. Please try uploading again.');
                     resetUploadInterface();
                 }
