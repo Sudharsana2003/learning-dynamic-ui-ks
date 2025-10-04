@@ -30,6 +30,7 @@ import {
   getMyListEpisodeStatus,
   getVideoStream,
   sendQualityAnalytics,
+  getEpisodeMetadata,
 } from "api/video";
 import { removeEpisodesFromMyList } from "api/mylist";
 import {
@@ -123,6 +124,7 @@ const VideoScreen = ({
   const [selectedQuality, setSelectedQuality] = useState(DEFAULT_QUALITY);
   const [availableQualities, setAvailableQualities] = useState<string[]>([]);
   const [availableLanguages, setAvailableLanguages] = useState<{code: string, name: string}[]>([]);
+  const [loadingMetadata, setLoadingMetadata] = useState(false);
   const showTitle = episodes?.[0]?.show?.title || "";
 
   // --- Unlock Episode Modal state ---
@@ -356,52 +358,57 @@ const VideoScreen = ({
     getValidStreamData,
   ]);
 
-  // Extract available languages from player audio tracks on first render only
+  // Fetch episode metadata to get available audio tracks from backend
   useEffect(() => {
-    if (!player || !player.availableAudioTracks?.length) {
-      return;
-    }
-    if (availableLanguages.length > 0) {
-      return;
-    }
-    
-    // Extract language codes from player tracks
-    const playerLanguageCodes = player.availableAudioTracks
-      .map(track => {
-        // First try to extract from label (e.g., "ta - English (ID)" or "kn - English (ID)")
-        let code = null;
-        if (track.label) {
-          const labelMatch = track.label.match(/^([a-z]{2})\s*-/i);
-          if (labelMatch) {
-            code = labelMatch[1].toLowerCase();
-          }
-        }
-        
-        // Fallback: extract from language field (e.g., "kn-IN" or "en-5b1fc959")
-        if (!code && track.language) {
-          const langMatch = track.language.match(/^([a-z]{2})/i);
-          code = langMatch ? langMatch[1].toLowerCase() : null;
-        }
-        
-        return code;
-      })
-      .filter((code, index, self) => code && self.indexOf(code) === index); // Unique codes only
+    if (!episodeId || !isActive) return;
+    if (availableLanguages.length > 0) return; // Already loaded
+    if (loadingMetadata) return; // Already loading
 
-    // Intersection: only keep languages from LANGUAGES that exist in player tracks
-    const availableLangs = LANGUAGES
-      .filter(lang => playerLanguageCodes.includes(lang.code.toLowerCase()))
-      .map(lang => ({
-        code: lang.code,
-        name: lang.english // or lang.native if you prefer native names
-      }));
-    
-    // If no intersection found, fallback to all LANGUAGES
-    const finalLanguages = availableLangs.length > 0 
-      ? availableLangs 
-      : LANGUAGES.map(lang => ({ code: lang.code, name: lang.english }));
-    
-    setAvailableLanguages(finalLanguages);
-  }, [player?.availableAudioTracks?.length]); // Only depend on length to avoid reference changes
+    const fetchMetadata = async () => {
+      setLoadingMetadata(true);
+      try {
+        const response = await getEpisodeMetadata(episodeId);
+        const metadata = response.data;
+
+        // Extract audio tracks from backend metadata
+        if (metadata?.audio_tracks && Array.isArray(metadata.audio_tracks)) {
+          const tracks = metadata.audio_tracks
+            .filter((track: any) => track.is_ready && track.processing_status === 'ready')
+            .map((track: any) => ({
+              code: track.language_code,
+              name: track.track_label || track.language_name
+            }));
+
+          if (tracks.length > 0) {
+            console.log('[VideoScreen] Loaded audio tracks from backend:', tracks);
+            setAvailableLanguages(tracks);
+          } else {
+            // Fallback to hardcoded languages if no ready tracks
+            console.log('[VideoScreen] No ready tracks, using fallback languages');
+            setAvailableLanguages(
+              LANGUAGES.map(lang => ({ code: lang.code, name: lang.english }))
+            );
+          }
+        } else {
+          // Fallback to hardcoded languages if metadata doesn't have tracks
+          console.log('[VideoScreen] No audio_tracks in metadata, using fallback');
+          setAvailableLanguages(
+            LANGUAGES.map(lang => ({ code: lang.code, name: lang.english }))
+          );
+        }
+      } catch (error) {
+        console.error('[VideoScreen] Failed to fetch episode metadata:', error);
+        // Fallback to hardcoded languages on error
+        setAvailableLanguages(
+          LANGUAGES.map(lang => ({ code: lang.code, name: lang.english }))
+        );
+      } finally {
+        setLoadingMetadata(false);
+      }
+    };
+
+    fetchMetadata();
+  }, [episodeId, isActive, availableLanguages.length, loadingMetadata]);
 
   // Initialize available qualities from frontend quality mapping
   useEffect(() => {
@@ -415,48 +422,64 @@ const VideoScreen = ({
   useEffect(() => {
     if (!player || !selectedLanguage || !player.availableAudioTracks?.length) return;
     
-    // Normalize selectedLanguage to lowercase for case-insensitive comparison
+    // Normalize to lowercase for case-insensitive comparison
     const normalizedLang = selectedLanguage.toLowerCase();
-    let targetTrack = null;
     
-    // Strategy 1: Exact match on language field (case-insensitive)
-    targetTrack = player.availableAudioTracks.find(
-      track => track.language?.toLowerCase() === normalizedLang
-    );
+    console.log('[VideoScreen] Audio track selection attempt:', {
+      selectedLanguage: normalizedLang,
+      currentTrack: player.audioTrack?.language,
+      currentLabel: player.audioTrack?.label,
+      availableTracks: player.availableAudioTracks.map(t => ({
+        language: t.language,
+        label: t.label
+      }))
+    });
     
-    // Strategy 2: Language field starts with our code followed by separator (-, space, etc.)
-    if (!targetTrack) {
-      targetTrack = player.availableAudioTracks.find(
-        track => {
-          const trackLang = track.language?.toLowerCase();
-          return trackLang?.startsWith(normalizedLang + '-') || 
-                 trackLang?.startsWith(normalizedLang + ' ') ||
-                 trackLang?.startsWith(normalizedLang + '_');
-        }
-      );
-    }
-    
-    // Strategy 3: Label contains our language code at the start (for Cloudflare format like "kn - English")
-    if (!targetTrack) {
-      targetTrack = player.availableAudioTracks.find(
-        track => {
-          const trackLabel = track.label?.toLowerCase();
-          return trackLabel?.startsWith(normalizedLang + ' ') || 
-                 trackLabel?.startsWith(normalizedLang + '-');
-        }
-      );
-    }
-    
-    if (targetTrack && player.audioTrack !== targetTrack) {
-      player.audioTrack = targetTrack;
+    // Find track by matching label (which contains our language code)
+    // Cloudflare generates random language IDs, so we match on label instead
+    const targetTrack = player.availableAudioTracks.find(track => {
+      const trackLabel = track.label?.toLowerCase() || '';
+      const trackLanguage = track.language?.toLowerCase() || '';
       
-      // Track language change in analytics
-      AnalyticsService.logAudioTrackChange(
-        episodeId.toString(),
-        player.audioTrack?.language || 'unknown',
-        selectedLanguage,
-        player.currentTime || 0
-      );
+      // Match if label starts with our language code (e.g., "ml" matches "ml - മലയാളം")
+      // OR if language field exactly matches (fallback for simple cases)
+      return trackLabel.startsWith(normalizedLang + ' ') || 
+             trackLabel.startsWith(normalizedLang + '-') ||
+             trackLabel === normalizedLang ||
+             trackLanguage === normalizedLang;
+    });
+    
+    if (targetTrack) {
+      if (player.audioTrack !== targetTrack) {
+        // Match found and different from current - switch to selected language
+        console.log('[VideoScreen] Switching audio track:', {
+          from: { language: player.audioTrack?.language, label: player.audioTrack?.label },
+          to: { language: targetTrack.language, label: targetTrack.label }
+        });
+        
+        player.audioTrack = targetTrack;
+        
+        // Track analytics for language change
+        AnalyticsService.logAudioTrackChange(
+          episodeId.toString(),
+          player.audioTrack?.language || 'unknown',
+          selectedLanguage,
+          player.currentTime || 0
+        );
+      } else {
+        // Already on the requested track
+        console.log('[VideoScreen] Already using requested audio track:', {
+          language: targetTrack.language,
+          label: targetTrack.label
+        });
+      }
+    } else {
+      // No matching track found - player continues with current/default
+      console.log('[VideoScreen] Language not available, using player default:', {
+        requestedLanguage: normalizedLang,
+        currentTrack: { language: player.audioTrack?.language, label: player.audioTrack?.label },
+        availableLabels: player.availableAudioTracks.map(t => t.label)
+      });
     }
   }, [player, selectedLanguage, episodeId]);
 
@@ -847,14 +870,17 @@ const VideoScreen = ({
         visible={languageVisible}
         onClose={() => setLanguageVisible(false)}
         languages={useMemo(() => {
-          const langs = availableLanguages.length > 0 
-            ? availableLanguages.map(lang => ({
-                code: lang.code,
-                native: lang.name,
-                english: lang.name
-              }))
-            : LANGUAGES;
-          return langs;
+          // Use backend audio track data if available, otherwise fallback to LANGUAGES
+          if (availableLanguages.length > 0) {
+            console.log('[VideoScreen] Using backend audio tracks:', availableLanguages);
+            return availableLanguages.map(lang => ({
+              code: lang.code,
+              native: lang.name,
+              english: lang.name
+            }));
+          }
+          console.log('[VideoScreen] Using fallback LANGUAGES constant');
+          return LANGUAGES;
         }, [availableLanguages])}
         selectedLanguage={selectedLanguage}
         onSelectLanguage={handleLanguageChange}

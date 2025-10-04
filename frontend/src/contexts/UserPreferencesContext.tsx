@@ -28,7 +28,7 @@ interface UserPreferencesProviderProps {
 
 export const UserPreferencesProvider: React.FC<UserPreferencesProviderProps> = ({ 
   children, 
-  defaultLanguage = 'en' 
+  defaultLanguage = 'ta' // Match backend default (Tamil)
 }) => {
   const [selectedLanguage, setSelectedLanguageState] = useState<string>(defaultLanguage);
   const [isLoading, setIsLoading] = useState<boolean>(true);

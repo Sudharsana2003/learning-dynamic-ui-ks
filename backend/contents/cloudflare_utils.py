@@ -333,20 +333,27 @@ class CloudflareStreamClient:
                 identifier=video_id
             )
 
-            # Safe attribute access with fallbacks
-            status_info = getattr(result, 'status', {})
-            input_info = getattr(result, 'input', {})
+            # Safely extract status using helper method
+            status_state = self._safe_get_status(result)
+            
+            # Safe attribute access for input info
+            input_info = getattr(result, 'input', None)
+            height = 0
+            width = 0
+            if input_info:
+                height = getattr(input_info, 'height', 0)
+                width = getattr(input_info, 'width', 0)
 
             metadata = {
                 "uid": video_id,
-                "status": status_info.get('state', 'unknown') if status_info else 'unknown',
+                "status": status_state,
                 "duration": getattr(result, 'duration', 0),
-                "height": input_info.get('height', 0) if input_info else 0,
-                "width": input_info.get('width', 0) if input_info else 0,
+                "height": height,
+                "width": width,
                 "size": getattr(result, 'size', 0),
                 "thumbnail": f"https://videodelivery.net/{video_id}/thumbnails/thumbnail.jpg",
                 "preview": f"https://videodelivery.net/{video_id}/preview",
-                "ready": status_info.get('state') == 'ready' if status_info else False,
+                "ready": status_state == 'ready',
                 "requireSignedURLs": getattr(result, 'require_signed_urls', False),
             }
 
@@ -956,6 +963,9 @@ def get_episode_metadata(episode) -> Optional[Dict]:
 
         # Get audio tracks from database with detailed information
         audio_tracks = []
+        available_languages = []
+        default_language = None
+        
         for track in episode.audio_tracks.filter(is_active=True):
             audio_tracks.append({
                 "language_code": track.language.code,
@@ -966,6 +976,17 @@ def get_episode_metadata(episode) -> Optional[Dict]:
                 "processing_status": track.processing_status,
                 "cloudflare_track_id": track.cloudflare_track_id,
             })
+            
+            # Build available languages list
+            available_languages.append(track.language.code)
+            
+            # Set default language
+            if track.is_default:
+                default_language = track.language.code
+
+        # If no default language set, use the first available
+        if not default_language and available_languages:
+            default_language = available_languages[0]
 
         metadata = {
             "episode_id": episode.id,
@@ -976,6 +997,8 @@ def get_episode_metadata(episode) -> Optional[Dict]:
             "duration": video_details.get("duration"),
             "status": video_details.get("status"),
             "audio_tracks": audio_tracks,
+            "available_languages": available_languages,
+            "default_language": default_language,
             "processing_status": episode.processing_status,
             "is_streamable": episode.is_streamable,
             "created": video_details.get("created"),

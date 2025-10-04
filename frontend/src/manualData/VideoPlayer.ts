@@ -15,12 +15,12 @@ export const QUALITY_LABELS: { [key: string]: string } = {
   "240p": "240p",
 };
 
-// Language Options
+// Language Options - Use lowercase codes to match backend
 export const LANGUAGES = [
-  { code: "Ta", native: "தமிழ்", english: "Tamil" },
-  { code: "Te", native: "తెలుగు", english: "Telugu" },
-  { code: "Ml", native: "മലയാളം", english: "Malayalam" },
-  { code: "Kn", native: "ಕನ್ನಡ", english: "Kannada" },
+  { code: "ta", native: "தமிழ்", english: "Tamil" },
+  { code: "te", native: "తెలుగు", english: "Telugu" },
+  { code: "ml", native: "മലയാളം", english: "Malayalam" },
+  { code: "kn", native: "ಕನ್ನಡ", english: "Kannada" },
 ];
 
 // Playback Speed Options
@@ -31,7 +31,7 @@ export const QUALITY_KEYS = Object.keys(QUALITY_LABELS);
 
 // Default Values
 export const DEFAULT_QUALITY = "auto";
-export const DEFAULT_LANGUAGE = "Ta";
+export const DEFAULT_LANGUAGE = "ta"; // Lowercase to match backend
 export const DEFAULT_PLAYBACK_SPEED = 1.0;
 
 // ManualData Helper Functions
