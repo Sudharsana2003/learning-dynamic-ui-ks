@@ -84,7 +84,7 @@ export default function SelectLanguageScreen() {
       setLoading(true);
       await updateUserLanguage(selectedLanguage);
 
-      // Update user preferences context (handles AsyncStorage automatically)
+      // Update user preferences context (handles async automatically)
       await setUserLanguage(selectedLanguage);
 
       if (fromSettings) {

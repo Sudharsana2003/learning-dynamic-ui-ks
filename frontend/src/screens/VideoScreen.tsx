@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useMemo } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import {
   View,
   Text,
@@ -7,7 +7,6 @@ import {
   Alert,
   BackHandler,
 } from "react-native";
-import { useNavigation } from "@react-navigation/native";
 import { LinearGradient } from "expo-linear-gradient";
 import { useEvent } from "expo";
 import { useVideoPlayer } from "expo-video";
@@ -16,6 +15,7 @@ import { spendCoins } from "../api/coin";
 import { MyListStatusManager } from "../utils/myListStatusManager";
 import { useUserPreferences } from "../contexts/UserPreferencesContext";
 import { useUserBalance } from "../contexts/UserBalanceContext";
+import { useLanguages } from "../contexts/LanguagesContext";
 
 import VideoPlayerWrapper from "../components/video/VideoPlayerWrappers";
 import OverlayControls from "../components/video/OverlayControls";
@@ -37,21 +37,17 @@ import {
   getMyListEpisodeStatus,
   getVideoStream,
   sendQualityAnalytics,
-  getEpisodeMetadata,
 } from "api/video";
 import { removeEpisodesFromMyList } from "api/mylist";
 import {
-  LANGUAGES,
   PLAYBACK_SPEEDS,
   DEFAULT_QUALITY,
 } from "manualData/VideoPlayer";
-import { useVideoAnalytics, useCommerceAnalytics } from "../hooks/useAnalytics";
+import { useVideoAnalytics } from "../hooks/useAnalytics";
 import AnalyticsService from "../services/AnalyticsService";
-import { useErrorBoundary } from "../hooks/useErrorBoundary";
 import { usePerformanceAnalytics } from "../hooks/usePerformanceAnalytics";
 import {
   getBandwidthHint,
-  validateQuality,
   QUALITY_BANDWIDTH_MAP,
 } from "../utils/qualityBandwidthUtils";
 import { useErrorHandling } from "../hooks/useErrorHandling";
@@ -106,15 +102,11 @@ const VideoScreen = ({
     logAudioTrackChange,
     logProgress,
   } = useVideoAnalytics(String(episodeId));
-  const { logEpisodeUnlock, logPurchaseStart, logPurchaseComplete } =
-    useCommerceAnalytics();
-
-  // Initialize error and performance analytics
-  const { logCriticalError, logNetworkError, logAsyncError } =
-    useErrorBoundary();
-  const { startTimer, endTimer, trackScreenLoadTime } =
-    usePerformanceAnalytics();
-
+  const { startTimer, endTimer, trackScreenLoadTime } = usePerformanceAnalytics();
+  
+  // Get languages from global context (fetched once on app startup)
+  const { languages: availableLanguages, isLoading: languagesLoading } = useLanguages();
+  
   // Initialize error handling
   const {
     handleError,
@@ -129,7 +121,6 @@ const VideoScreen = ({
     trackScreenLoadTime("VideoScreen");
   }, [trackScreenLoadTime]);
 
-  const navigation = useNavigation<any>();
   const [playbackSpeed, setPlaybackSpeed] = useState(1.0);
   const [currentTime, setCurrentTime] = useState(0);
   const [sliderCurrentTime, setSliderCurrentTime] = useState(0);
@@ -143,11 +134,6 @@ const VideoScreen = ({
   // selectedLanguage now comes from context - see useUserPreferences below
   const [selectedQuality, setSelectedQuality] = useState(DEFAULT_QUALITY);
   const [availableQualities, setAvailableQualities] = useState<string[]>([]);
-  const [availableLanguages, setAvailableLanguages] = useState<
-    { code: string; name: string }[]
-  >([]);
-  const [loadingMetadata, setLoadingMetadata] = useState(false);
-  const showTitle = episodes?.[0]?.show?.title || "";
 
   // --- Unlock Episode Modal state ---
   const [unlockModalVisible, setUnlockModalVisible] = useState(false);
@@ -172,6 +158,7 @@ const VideoScreen = ({
   );
   const [loadingStream, setLoadingStream] = useState(false);
   const [userPaused, setUserPaused] = useState(false);
+  const [audioTracksReady, setAudioTracksReady] = useState(false);
 
   const controlTimeoutRef = useRef<any>(null);
 
@@ -204,6 +191,11 @@ const VideoScreen = ({
   useEffect(() => {
     // Language preference loaded from context
   }, [preferencesLoading, selectedLanguage]);
+
+  // Reset audio tracks ready state when stream URL changes (new video loading)
+  useEffect(() => {
+    setAudioTracksReady(false);
+  }, [streamData?.stream_url]);
 
   // Non-blocking MyList status management with smart caching
   useEffect(() => {
@@ -410,70 +402,6 @@ const VideoScreen = ({
     getValidStreamData,
   ]);
 
-  // Fetch episode metadata to get available audio tracks from backend
-  useEffect(() => {
-    if (!episodeId || !isActive) return;
-    if (availableLanguages.length > 0) return; // Already loaded
-    if (loadingMetadata) return; // Already loading
-
-    const fetchMetadata = async () => {
-      setLoadingMetadata(true);
-      try {
-        const response = await getEpisodeMetadata(episodeId);
-        const metadata = response.data;
-
-        // Extract audio tracks from backend metadata
-        if (metadata?.audio_tracks && Array.isArray(metadata.audio_tracks)) {
-          const tracks = metadata.audio_tracks
-            .filter(
-              (track: any) =>
-                track.is_ready && track.processing_status === "ready",
-            )
-            .map((track: any) => ({
-              code: track.language_code,
-              name: track.track_label || track.language_name,
-            }));
-
-          if (tracks.length > 0) {
-            console.log(
-              "[VideoScreen] Loaded audio tracks from backend:",
-              tracks,
-            );
-            setAvailableLanguages(tracks);
-          } else {
-            // Fallback to hardcoded languages if no ready tracks
-            console.log(
-              "[VideoScreen] No ready tracks, using fallback languages",
-            );
-            setAvailableLanguages(
-              LANGUAGES.map((lang) => ({
-                code: lang.code,
-                name: lang.english,
-              })),
-            );
-          }
-        } else {
-          // Fallback to hardcoded languages if metadata doesn't have tracks
-          console.log(
-            "[VideoScreen] No audio_tracks in metadata, using fallback",
-          );
-          setAvailableLanguages(
-            LANGUAGES.map((lang) => ({ code: lang.code, name: lang.english })),
-          );
-        }
-      } catch (error) {
-        console.error("[VideoScreen] Failed to fetch episode metadata:", error);
-        // Fallback to hardcoded languages on error
-        setAvailableLanguages(
-          LANGUAGES.map((lang) => ({ code: lang.code, name: lang.english })),
-        );
-      } finally {
-        setLoadingMetadata(false);
-      }
-    };
-
-    fetchMetadata();
-  }, [episodeId, isActive, availableLanguages.length, loadingMetadata]);
 
   // Initialize available qualities from frontend quality mapping
   useEffect(() => {
@@ -481,11 +409,38 @@ const VideoScreen = ({
     setAvailableQualities(qualities);
   }, []);
 
+
+
+  // Detect when audio tracks become available (after video loads)
+  useEffect(() => {
+    if (!player) return;
+    
+    const checkAudioTracks = () => {
+      if (player.availableAudioTracks && player.availableAudioTracks.length > 0) {
+        console.log('[VideoScreen] Audio tracks available:', player.availableAudioTracks.length);
+        setAudioTracksReady(true);
+      }
+    };
+    
+    // Check immediately
+    checkAudioTracks();
+    
+    // Also check periodically until tracks are available (video might still be loading)
+    const interval = setInterval(() => {
+      if (!audioTracksReady) {
+        checkAudioTracks();
+      } else {
+        clearInterval(interval);
+      }
+    }, 500);
+    
+    return () => clearInterval(interval);
+  }, [player, audioTracksReady]);
+
   // Configure audio track when language selection changes (expo-video audio track API)
   useEffect(() => {
-    if (!player || !selectedLanguage || !player.availableAudioTracks?.length)
-      return;
-
+    if (!player || !selectedLanguage || !player.availableAudioTracks?.length || !audioTracksReady) return;
+    
     // Normalize to lowercase for case-insensitive comparison
     const normalizedLang = selectedLanguage.toLowerCase();
 
@@ -556,7 +511,7 @@ const VideoScreen = ({
         },
       );
     }
-  }, [player, selectedLanguage, episodeId]);
+  }, [player, selectedLanguage, episodeId, audioTracksReady]);
 
   // Check if episode is locked and show unlock modal
   useEffect(() => {
@@ -937,86 +892,73 @@ const VideoScreen = ({
           onEpisodesPress={() => setEpisodesVisible(true)}
         />
 
-        {/* Settings, Speed, Language, Quality Modals */}
-        <SettingsModal
-          visible={settingsVisible}
-          onClose={() => setSettingsVisible(false)}
-          onLanguagePress={() => {
-            // Close settings and open language modal
-            setSettingsVisible(false);
-            setTimeout(() => setLanguageVisible(true), 500);
-          }}
-          onSpeedPress={() => {
-            // Close settings and open speed modal
-            setSettingsVisible(false);
-            setTimeout(() => setSpeedVisible(true), 500);
-          }}
-          onQualityPress={() => {
-            // Close settings and open quality modal with longer delay
-            setSettingsVisible(false);
-            setTimeout(() => setQualityVisible(true), 500); // Increased to 500ms
-          }}
-          playbackSpeed={playbackSpeed}
-          selectedLanguage={
-            // Try to find language name from metadata first, fallback to LANGUAGES constant
-            availableLanguages.find((lang) => lang.code === selectedLanguage)
-              ?.name ||
-            LANGUAGES.find((l) => l.code === selectedLanguage)?.english ||
-            selectedLanguage
-          }
-          selectedQuality={selectedQuality}
-        />
-        <SpeedSelectionModal
-          visible={speedVisible}
-          onClose={() => setSpeedVisible(false)}
-          speeds={PLAYBACK_SPEEDS}
-          selectedSpeed={playbackSpeed}
-          onSelectSpeed={(speed: number) => {
-            const previousSpeed = playbackSpeed;
-            setPlaybackSpeed(speed);
-            setSpeedVisible(false);
-            // Don't reopen settings when a selection is made
-
-            // Track playback speed change analytics
-            AnalyticsService.logEvent("video_speed_changed", {
-              episode_id: episodeId,
-              previous_speed: previousSpeed,
-              new_speed: speed,
-              timestamp: new Date().toISOString(),
-              current_position: currentTime,
-            });
-          }}
-        />
-        <LanguageSelectionModal
-          visible={languageVisible}
-          onClose={() => setLanguageVisible(false)}
-          languages={useMemo(() => {
-            // Use backend audio track data if available, otherwise fallback to LANGUAGES
-            if (availableLanguages.length > 0) {
-              console.log(
-                "[VideoScreen] Using backend audio tracks:",
-                availableLanguages,
-              );
-              return availableLanguages.map((lang) => ({
-                code: lang.code,
-                native: lang.name,
-                english: lang.name,
-              }));
-            }
-            console.log("[VideoScreen] Using fallback LANGUAGES constant");
-            return LANGUAGES;
-          }, [availableLanguages])}
-          selectedLanguage={selectedLanguage}
-          onSelectLanguage={handleLanguageChange}
-        />
-        {/* Quality Selection Modal */}
-        <QualitySelectionModal
-          visible={qualityVisible}
-          onClose={() => setQualityVisible(false)}
-          qualities={availableQualities}
-          selectedQuality={selectedQuality}
-          onSelectQuality={handleQualityChange}
-        />
+      {/* Settings, Speed, Language, Quality Modals */}
+      <SettingsModal
+        visible={settingsVisible}
+        onClose={() => setSettingsVisible(false)}
+        onLanguagePress={() => {
+          // Close settings and open language modal
+          setSettingsVisible(false);
+          setTimeout(() => setLanguageVisible(true), 500);
+        }}
+        onSpeedPress={() => {
+          // Close settings and open speed modal
+          setSettingsVisible(false);
+          setTimeout(() => setSpeedVisible(true), 500);
+        }}
+        onQualityPress={() => {
+          // Close settings and open quality modal with longer delay
+          setSettingsVisible(false);
+          setTimeout(() => setQualityVisible(true), 500); // Increased to 500ms
+        }}
+        playbackSpeed={playbackSpeed}
+        selectedLanguage={
+          // Get language name from global languages context
+          availableLanguages.find(lang => lang.code === selectedLanguage)?.name ||
+          selectedLanguage
+        }
+        selectedQuality={selectedQuality}
+      />
+      <SpeedSelectionModal
+        visible={speedVisible}
+        onClose={() => setSpeedVisible(false)}
+        speeds={PLAYBACK_SPEEDS}
+        selectedSpeed={playbackSpeed}
+        onSelectSpeed={(speed: number) => {
+          const previousSpeed = playbackSpeed;
+          setPlaybackSpeed(speed);
+          setSpeedVisible(false);
+          // Don't reopen settings when a selection is made
+          
+          // Track playback speed change analytics
+          AnalyticsService.logEvent("video_speed_changed", {
+            episode_id: episodeId,
+            previous_speed: previousSpeed,
+            new_speed: speed,
+            timestamp: new Date().toISOString(),
+            current_position: currentTime
+          });
+        }}
+      />
+      <LanguageSelectionModal
+        visible={languageVisible}
+        onClose={() => setLanguageVisible(false)}
+        languages={availableLanguages.map(lang => ({
+          code: lang.code,
+          native: lang.native_name,
+          english: lang.name
+        }))}
+        selectedLanguage={selectedLanguage}
+        onSelectLanguage={handleLanguageChange}
+      />
+      {/* Quality Selection Modal */}
+      <QualitySelectionModal
+        visible={qualityVisible}
+        onClose={() => setQualityVisible(false)}
+        qualities={availableQualities}
+        selectedQuality={selectedQuality}
+        onSelectQuality={handleQualityChange}
+      />
 
         {/* Episodes Drawer */}
         <EpisodesModal

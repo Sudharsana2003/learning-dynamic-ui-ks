@@ -9,7 +9,6 @@ import HdVideoIcon from "@assets/videoPlayer/SettingsDrawerIcons/hd-video-Icon.s
 import PlaybackSpeedIcon from "@assets/videoPlayer/SettingsDrawerIcons/playback-speed-Icon.svg";
 import RightArrowIcon from "@assets/videoPlayer/SettingsDrawerIcons/rightArrowIcon.svg";
 import { typography } from "theme/typography";
-import { getQualityLabel } from "manualData/VideoPlayer";
 import { getQualityDisplayLabel } from "../../utils/qualityBandwidthUtils";
 
 type Props = {

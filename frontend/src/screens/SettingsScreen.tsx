@@ -12,7 +12,8 @@ import DocumentIcon from "@/assets/settingsPage/document.svg";
 import PrivacyIcon from "@/assets/settingsPage/privacyPolicy.svg";
 import DeleteIcon from "@/assets/settingsPage/delete.svg";
 import CacheIcon from "@/assets/settingsPage/clearCache.svg";
-import { getUserProfile } from "../api/user";
+import { useUserPreferences } from "../contexts/UserPreferencesContext";
+import { useLanguages } from "../contexts/LanguagesContext";
 import openExternalLink from "@/utils/externalLinking";
 import {
   getCacheSize,
@@ -40,28 +41,17 @@ const SettingsScreen = () => {
   const [clearCacheModalVisible, setClearCacheModalVisible] = useState(false);
   const [deleteAccountModalVisible, setDeleteAccountModalVisible] =
     useState(false);
-  const [currentLanguage, setCurrentLanguage] = useState<string>("Tamil");
   const [cacheSize, setCacheSize] = useState<string>("568 MB");
+  
+  // Get cached language data from contexts 
+  const { selectedLanguage } = useUserPreferences();
+  const { languages } = useLanguages();
+  
+  // Get display name for current language
+  const currentLanguage = languages.find(lang => lang.code === selectedLanguage)?.name || "Tamil";
   
   // Initialize error handling
   const { handleError, error: settingsError, hasError, clearError } = useErrorHandling();
-
-  const fetchUserLanguage = async () => {
-    try {
-      const response = await getUserProfile();
-      const audioLanguage = response.data.audio_language;
-
-      if (audioLanguage?.name) {
-        setCurrentLanguage(audioLanguage.name);
-      }
-    } catch (error) {
-      console.error("Failed to fetch user profile:", error);
-      handleError(error, 'SettingsScreen.fetchUserLanguage', {
-        showAlert: false, // Silent failure - keep default language
-        fallbackMessage: 'Unable to load language preference.'
-      });
-    }
-  };
 
    // Load cache size and notification preference on component mount
   useEffect(() => {
@@ -113,16 +103,15 @@ const SettingsScreen = () => {
   };
 
   useEffect(() => {
-    fetchUserLanguage();
     // Load cache size on component mount and perform cleanup
     loadCacheSize();
     performCacheCleanup().catch(console.error);
   }, []);
 
-  // Re-fetch when screen comes into focus
+  // Re-fetch cache size when screen comes into focus
   useFocusEffect(
     useCallback(() => {
-      fetchUserLanguage();
+      loadCacheSize();
     }, [])
   );
 
@@ -208,7 +197,6 @@ const SettingsScreen = () => {
           onRetry={() => {
             clearError();
             // Retry loading settings
-            fetchUserLanguage();
             loadCacheSize();
             loadNotificationPreference();
           }}

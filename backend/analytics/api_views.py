@@ -406,12 +406,19 @@ class QualityChoiceAnalyticsView(APIView):
                 )
 
             # Validate episode exists
+            episode = None
             try:
-                Episode.objects.get(id=episode_id, is_active=True)
+                episode = Episode.objects.get(id=episode_id, is_active=True)
             except Episode.DoesNotExist:
                 return Response(
                     {'error': 'Episode not found'},
                     status=status.HTTP_404_NOT_FOUND
+                )
+            except Exception as e:
+                logger.error(f"Error validating episode {episode_id}: {e}")
+                return Response(
+                    {'error': 'Episode validation failed'},
+                    status=status.HTTP_400_BAD_REQUEST
                 )
 
             # Create analytics event
@@ -424,9 +431,10 @@ class QualityChoiceAnalyticsView(APIView):
                 'timestamp': timezone.now().isoformat(),
             }
 
-            AnalyticsService.track_event(
-                user_id=request.user.id if request.user.is_authenticated else None,
+            AnalyticsService.log_event(
                 event_type='video_quality_choice',
+                user=request.user if request.user.is_authenticated else None,
+                episode=episode,
                 metadata=event_data,
                 request=request
             )
@@ -440,8 +448,8 @@ class QualityChoiceAnalyticsView(APIView):
             })
 
         except Exception as e:
-            logger.error(f"Error recording quality choice analytics: {e}")
+            logger.error(f"Error recording quality choice analytics: {e}", exc_info=True)
             return Response(
-                {'error': 'Failed to record analytics'},
+                {'error': 'Failed to record analytics', 'detail': str(e)},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )

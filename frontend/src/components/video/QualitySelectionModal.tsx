@@ -191,7 +191,7 @@ const QualitySelectionModal: React.FC<Props> = ({
                     flex: 1,
                   }}
                 >
-                  {t("videoPlayer.quality")}
+                  {t("quality_selection_modal.title")}
                 </Text>
               </View>
 

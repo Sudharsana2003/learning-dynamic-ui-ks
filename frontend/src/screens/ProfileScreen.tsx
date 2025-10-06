@@ -14,11 +14,10 @@ import { typography } from "../theme/typography";
 import { useNavigation } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { RootStackParamList } from "../types/navigation";
-import { UserProfile } from "../types/types";
-import { getUserProfile } from "../api/user";
 import { AuthContext } from "../../App";
 import { usePurchaseToast } from "../hooks/usePurchaseToast";
 import { useUserBalance } from "../contexts/UserBalanceContext";
+import { useUserPreferences } from "../contexts/UserPreferencesContext";
 import StyledPurchaseSuccessfulToast from "../components/common/StyledPurchaseSuccessfulToast";
 import Logo from "../assets/topBar/Logo.svg";
 import CoinIcon from "../assets/videoPlayer/episodeDrawerIcons/CoinIcon.svg";
@@ -43,8 +42,9 @@ const ProfileScreen = () => {
   const { signOut } = useContext(AuthContext);
   const [isCoinPurchaseModalVisible, setIsCoinPurchaseModalVisible] =
     useState(false);
-  const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+
+  // Get cached profile data from UserPreferencesContext (no API call needed)
+  const { userProfile, isProfileLoading } = useUserPreferences();
 
   // Get coin balance from global context (cached, instant display)
   const { balance: coinBalance, refreshBalance } = useUserBalance();
@@ -59,27 +59,6 @@ const ProfileScreen = () => {
 
   // Error handling
   const { handleError, error: profileError, hasError } = useErrorHandling('ProfileScreen');
-
-  useEffect(() => {
-    fetchUserProfile();
-  }, []);
-
-  const fetchUserProfile = async () => {
-    try {
-      setIsLoading(true);
-      const response = await getUserProfile();
-      setUserProfile(response.data);
-    } catch (error) {
-      console.error("Failed to fetch user profile:", error);
-      handleError(error, 'fetchUserProfile', {
-        showAlert: true,
-        fallbackMessage: 'Unable to load your profile. Please try again.',
-        retryCallback: () => fetchUserProfile(),
-      });
-    } finally {
-      setIsLoading(false);
-    }
-  };
 
   const handleGetMoreCoins = () => {
     setIsCoinPurchaseModalVisible(true);
@@ -156,21 +135,25 @@ const ProfileScreen = () => {
   };
 
   // Show error fallback if profile failed to load
-  if (hasError && profileError && !isLoading) {
+  if (hasError && profileError && !isProfileLoading) {
     return (
       <SafeAreaView style={styles.container}>
         <NetworkErrorFallback
           error={profileError}
           onRetry={() => {
-            fetchUserProfile();
+            // Profile error would be from AuthSync, so just inform user
+            Alert.alert(
+              "Profile Error",
+              "Unable to load profile. Please try logging out and back in."
+            );
           }}
-          isRetrying={isLoading}
+          isRetrying={isProfileLoading}
         />
       </SafeAreaView>
     );
   }
 
-  if (isLoading) {
+  if (isProfileLoading) {
     return (
       <SafeAreaView style={styles.container}>
         <View style={styles.loadingContainer}>
@@ -242,7 +225,7 @@ const ProfileScreen = () => {
                       { color: "#5D3208", marginHorizontal: 5 },
                     ]}
                   >
-                    {coinBalance ?? userProfile?.coin_balance ?? 0}
+                    {coinBalance ?? 0}
                   </Text>
                   <Text style={[typography.smallText, { color: "#5D3208" }]}>
                     Coins
@@ -312,7 +295,7 @@ const ProfileScreen = () => {
       <CoinPurchaseModal
         isVisible={isCoinPurchaseModalVisible}
         onClose={handleCloseCoinPurchaseModal}
-        fetchCallback={fetchUserProfile}
+        fetchCallback={refreshBalance}
         onPurchaseSuccess={handlePurchaseSuccess}
       />
 

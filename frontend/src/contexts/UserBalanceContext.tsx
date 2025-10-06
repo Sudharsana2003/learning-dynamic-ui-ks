@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useCallback, useEffect } from 'react';
+import React, { createContext, useContext, useState, useCallback, useEffect, useRef } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getUserPaymentDashboard } from '../api/payment';
 
@@ -38,6 +38,19 @@ export const UserBalanceProvider: React.FC<{ children: React.ReactNode }> = ({ c
   const [error, setError] = useState<string | null>(null);
   const [lastFetch, setLastFetch] = useState<number>(0);
   
+  // Use refs to track current values without causing re-renders or dependency issues
+  const balanceRef = useRef<number | null>(null);
+  const lastFetchRef = useRef<number>(0);
+  
+  // Keep refs in sync with state
+  useEffect(() => {
+    balanceRef.current = balance;
+  }, [balance]);
+  
+  useEffect(() => {
+    lastFetchRef.current = lastFetch;
+  }, [lastFetch]);
+  
   /**
    * Refresh balance from API with intelligent caching
    * 
@@ -46,9 +59,9 @@ export const UserBalanceProvider: React.FC<{ children: React.ReactNode }> = ({ c
   const refreshBalance = useCallback(async (forceRefresh = false) => {
     const now = Date.now();
     
-    // Use cached balance if recent and not forced
-    if (!forceRefresh && balance !== null && (now - lastFetch) < CACHE_DURATION) {
-      console.log('[Balance] Using cached balance:', balance);
+    // Use cached balance if recent and not forced (read from refs for stability)
+    if (!forceRefresh && balanceRef.current !== null && (now - lastFetchRef.current) < CACHE_DURATION) {
+      console.log('[Balance] Using cached balance:', balanceRef.current);
       return;
     }
     
@@ -98,7 +111,7 @@ export const UserBalanceProvider: React.FC<{ children: React.ReactNode }> = ({ c
     } finally {
       setIsLoading(false);
     }
-  }, [balance, lastFetch]);
+  }, []); // Empty deps - function should be stable and not recreate
   
   /**
    * Update balance directly (e.g., after purchase)

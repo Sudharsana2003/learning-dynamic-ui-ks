@@ -48,7 +48,7 @@ class AnalyticsService {
   private constructor() {
     // Default configuration
     this.config = {
-      apiEndpoint: `${API_BASE_URL}/analytics/api/events/`,
+      apiEndpoint: `${API_BASE_URL}/analytics/events/`,
       batchSize: 10,
       flushInterval: 30000, // 30 seconds
       maxRetries: 3,

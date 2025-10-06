@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useCallback } from "react";
 import {
   View,
   Text,
@@ -34,7 +34,7 @@ const BuyCoinsModal: React.FC<BuyCoinsModalProps> = ({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const fetchCoinPackages = async () => {
+  const fetchCoinPackages = useCallback(async () => {
     try {
       setLoading(true);
       setError(null);
@@ -46,13 +46,13 @@ const BuyCoinsModal: React.FC<BuyCoinsModalProps> = ({
     } finally {
       setLoading(false);
     }
-  };
+  }, [t]);
 
   useEffect(() => {
     if (visible) {
       fetchCoinPackages();
     }
-  }, [visible]);
+  }, [visible, fetchCoinPackages]);
 
   const handleBuy = async (pkg: CoinPackage) => {
     await PurchaseService.purchaseCoinPackage(pkg, {
