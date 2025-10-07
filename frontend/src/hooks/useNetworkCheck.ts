@@ -5,7 +5,7 @@ export interface UseNetworkCheckResult {
   isChecking: boolean;
   networkError: string | null;
   isConnected: boolean | null;
-  checkNetwork: () => Promise<boolean>;
+  checkNetwork: (timeout?: number) => Promise<boolean>;
   resetNetworkState: () => void;
 }
 
@@ -17,12 +17,12 @@ export const useNetworkCheck = (): UseNetworkCheckResult => {
   const [networkError, setNetworkError] = useState<string | null>(null);
   const [isConnected, setIsConnected] = useState<boolean | null>(null);
 
-  const checkNetwork = useCallback(async (): Promise<boolean> => {
+  const checkNetwork = useCallback(async (timeout?: number): Promise<boolean> => {
     setIsChecking(true);
     setNetworkError(null);
 
     try {
-      const result: NetworkCheckResult = await checkNetworkConnectivity();
+      const result: NetworkCheckResult = await checkNetworkConnectivity(timeout);
       
       setIsConnected(result.isConnected);
       

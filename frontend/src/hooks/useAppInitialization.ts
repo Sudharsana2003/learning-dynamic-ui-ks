@@ -154,6 +154,9 @@ export const useAppInitialization = (
   const retryCountRef = useRef(0);
   const initStartTimeRef = useRef<number>(Date.now());
   const splashStartTimeRef = useRef<number>(Date.now());
+  const splashDismissedRef = useRef(false); // Track if splash has been dismissed
+  const isInitialLoadRef = useRef(true); // Track if this is the initial app load
+  const [retryTrigger, setRetryTrigger] = useState(0); // Trigger for retries
   
   // Load fonts
   const [fontsLoaded] = useFonts({
@@ -208,8 +211,15 @@ export const useAppInitialization = (
   /**
    * Hide splash screen once we reach AUTH phase AND minimum duration elapsed
    * Errors immediately hide splash regardless of duration for quick feedback
+   * Once dismissed, splash never shows again (prevents retry loops)
    */
   useEffect(() => {
+    // If splash already dismissed (e.g., during error/retry), keep it hidden
+    if (splashDismissedRef.current && state.showSplash) {
+      setState(prev => ({ ...prev, showSplash: false }));
+      return;
+    }
+    
     if (!state.showSplash) return;
 
     const elapsedTime = Date.now() - splashStartTimeRef.current;
@@ -217,6 +227,7 @@ export const useAppInitialization = (
     
     // Hide splash on error immediately (don't wait for min duration)
     if (state.error !== null) {
+      splashDismissedRef.current = true;
       setState(prev => ({ ...prev, showSplash: false }));
       return;
     }
@@ -230,6 +241,7 @@ export const useAppInitialization = (
     
     // If minimum duration already met, hide immediately
     if (minDurationMet) {
+      splashDismissedRef.current = true;
       setState(prev => ({ ...prev, showSplash: false }));
       return;
     }
@@ -237,6 +249,7 @@ export const useAppInitialization = (
     // If phase reached but minimum duration NOT met yet, schedule hide for when it will be met
     const remainingTime = opts.minSplashDuration! - elapsedTime;
     const timeout = setTimeout(() => {
+      splashDismissedRef.current = true;
       setState(prev => ({ ...prev, showSplash: false }));
     }, remainingTime);
     
@@ -251,6 +264,7 @@ export const useAppInitialization = (
     const timeout = setTimeout(() => {
       if (state.showSplash) {
         console.warn('[Init] Max splash duration reached, forcing hide');
+        splashDismissedRef.current = true;
         setState(prev => ({ ...prev, showSplash: false }));
       }
     }, opts.maxSplashDuration!);
@@ -272,15 +286,52 @@ export const useAppInitialization = (
 
   /**
    * Phase 3: Network Check
+   * Initial load: 3 attempts with 1s, 2s, 3s timeouts and 1s, 2s delays between
+   * Manual retry: Single attempt with 5s timeout (fast feedback)
    */
   useEffect(() => {
     if (state.currentPhase === InitializationPhase.NETWORK) {
       const performNetworkCheck = async () => {
         try {
-          const isConnected = await checkNetwork();
+          let isConnected = false;
+          
+          // Initial load: Try 3 times with progressive timeouts (1s, 2s, 3s)
+          if (isInitialLoadRef.current) {
+            const maxAttempts = 3;
+            const timeouts = [1000, 2000, 3000]; // Progressive timeouts: 1s, 2s, 3s
+            
+            for (let attempt = 0; attempt < maxAttempts; attempt++) {
+              const attemptTimeout = timeouts[attempt];
+              console.log(`[Init] Network check attempt ${attempt + 1}/${maxAttempts} (timeout: ${attemptTimeout}ms)`);
+              isConnected = await checkNetwork(attemptTimeout);
+              
+              if (isConnected) {
+                console.log(`[Init] Network connected on attempt ${attempt + 1}`);
+                break;
+              }
+              
+              // If not the last attempt, wait before retrying
+              if (attempt < maxAttempts - 1) {
+                const delay = 1000 * Math.pow(2, attempt); // 1s, 2s
+                console.log(`[Init] Network check failed, retrying in ${delay}ms...`);
+                await new Promise(resolve => setTimeout(resolve, delay));
+              }
+            }
+            // Mark initial load as complete after first network check phase
+            isInitialLoadRef.current = false;
+          } else {
+            // Manual retry: Single attempt with 5s timeout (fast feedback for user)
+            console.log('[Init] Manual retry - single network check (5s timeout)');
+            isConnected = await checkNetwork(5000);
+          }
           
           if (isConnected) {
-            setState(prev => ({ ...prev, networkConnected: true }));
+            // Clear any previous errors on success
+            setState(prev => ({ 
+              ...prev, 
+              error: null,
+              networkConnected: true 
+            }));
             updatePhase(InitializationPhase.CACHE, 50);
           } else {
             setError({
@@ -303,7 +354,7 @@ export const useAppInitialization = (
 
       performNetworkCheck();
     }
-  }, [state.currentPhase, checkNetwork, updatePhase, setError]);
+  }, [state.currentPhase, retryTrigger, checkNetwork, updatePhase, setError]);
 
   /**
    * Phase 4: Cache Management
@@ -395,6 +446,9 @@ export const useAppInitialization = (
             }
           }
           
+          // Clear any previous errors on success
+          setState(prev => ({ ...prev, error: null }));
+          
           updatePhase(InitializationPhase.SERVICES, 80);
         } catch (error) {
           setError({
@@ -409,7 +463,7 @@ export const useAppInitialization = (
 
       checkAuth();
     }
-  }, [state.currentPhase, updatePhase, setError]);
+  }, [state.currentPhase, retryTrigger, updatePhase, setError]);
 
   /**
    * Phase 6: Initialize Third-Party Services
@@ -507,10 +561,45 @@ export const useAppInitialization = (
   }, [state.currentPhase, updatePhase]);
 
   /**
-   * Auto-retry on error
+   * Manual retry function
+   * Resets retry counter to allow unlimited manual retries
+   * Keeps error visible during retry to show loading state
+   */
+  const retry = useCallback(() => {
+    // Reset retry counter for manual retries
+    retryCountRef.current = 0;
+    
+    // DON'T clear error yet - let it clear when retry succeeds/fails
+    // This keeps the error screen visible with loading state
+    
+    // Reset to appropriate phase based on error type
+    if (state.error) {
+      switch (state.error.type) {
+        case InitializationErrorType.NETWORK_ERROR:
+          updatePhase(InitializationPhase.NETWORK, 35);
+          break;
+        case InitializationErrorType.AUTH_ERROR:
+          updatePhase(InitializationPhase.AUTH, 65);
+          break;
+        default:
+          updatePhase(InitializationPhase.FONTS, 20);
+      }
+      // Increment trigger to force effect re-run even if phase is the same
+      setRetryTrigger(prev => prev + 1);
+    }
+  }, [state.error, updatePhase]);
+
+  /**
+   * Auto-retry on error (disabled for network errors to allow manual user retry)
    */
   useEffect(() => {
     if (state.error && state.error.retryable && opts.autoRetryOnError) {
+      // Don't auto-retry network errors - let user manually retry
+      if (state.error.type === InitializationErrorType.NETWORK_ERROR) {
+        console.log('[Init] Network error detected - waiting for manual retry');
+        return;
+      }
+      
       if (retryCountRef.current < opts.maxRetries!) {
         retryCountRef.current += 1;
         console.log(`[Init] Auto-retry attempt ${retryCountRef.current}/${opts.maxRetries}`);
@@ -525,33 +614,13 @@ export const useAppInitialization = (
         console.error('[Init] Max retries reached, giving up');
       }
     }
-  }, [state.error, opts.autoRetryOnError, opts.maxRetries]);
-
-  /**
-   * Manual retry function
-   */
-  const retry = useCallback(() => {
-    clearError();
-    
-    // Reset to appropriate phase based on error type
-    if (state.error) {
-      switch (state.error.type) {
-        case InitializationErrorType.NETWORK_ERROR:
-          updatePhase(InitializationPhase.NETWORK, 35);
-          break;
-        case InitializationErrorType.AUTH_ERROR:
-          updatePhase(InitializationPhase.AUTH, 65);
-          break;
-        default:
-          updatePhase(InitializationPhase.FONTS, 20);
-      }
-    }
-  }, [state.error, clearError, updatePhase]);
+  }, [state.error, retryTrigger, opts.autoRetryOnError, opts.maxRetries, retry]);
 
   /**
    * Callback when splash animation finishes
    */
   const onSplashFinish = useCallback(() => {
+    splashDismissedRef.current = true;
     setState(prev => ({ ...prev, showSplash: false }));
   }, []);
 
