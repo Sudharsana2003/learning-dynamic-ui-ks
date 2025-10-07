@@ -6,6 +6,7 @@ import {
   ActivityIndicator,
   Alert,
   BackHandler,
+  Platform,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { useEvent } from "expo";
@@ -37,6 +38,7 @@ import {
   getMyListEpisodeStatus,
   getVideoStream,
   sendQualityAnalytics,
+  getEpisodeMetadata,
 } from "api/video";
 import { removeEpisodesFromMyList } from "api/mylist";
 import {
@@ -159,6 +161,8 @@ const VideoScreen = ({
   const [loadingStream, setLoadingStream] = useState(false);
   const [userPaused, setUserPaused] = useState(false);
   const [audioTracksReady, setAudioTracksReady] = useState(false);
+  
+  const [audioTrackMapping, setAudioTrackMapping] = useState<Map<string, string>>(new Map());
 
   const controlTimeoutRef = useRef<any>(null);
 
@@ -321,6 +325,51 @@ const VideoScreen = ({
     else addToList();
   };
 
+  // Fetch episode metadata with audio track mappings on episode change
+  useEffect(() => {
+    if (!episodeId || !isActive) {
+      return;
+    }
+
+    let cancelled = false;
+
+    const fetchMetadata = async () => {
+      try {
+        const response = await getEpisodeMetadata(episodeId);
+        
+        if (cancelled) return;
+
+        const metadata = response.data;
+
+        // Build mapping: language_code -> cloudflare_track_id
+        const mapping = new Map<string, string>();
+        
+        if (metadata?.audio_tracks && Array.isArray(metadata.audio_tracks)) {
+          metadata.audio_tracks.forEach((track: any) => {
+            if (track.language_code && track.cloudflare_track_id) {
+              const langCode = track.language_code.toLowerCase();
+              const trackId = track.cloudflare_track_id.toLowerCase();
+              mapping.set(langCode, trackId);
+            }
+          });
+        }
+
+        setAudioTrackMapping(mapping);
+      } catch (error: any) {
+        console.error("Failed to fetch episode metadata:", error);
+        
+        // Set empty mapping so we know fetch completed (even with error)
+        setAudioTrackMapping(new Map());
+      }
+    };
+
+    fetchMetadata();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [episodeId, isActive]);
+
   // Fetches and caches video stream data for active episodes
   useEffect(() => {
     if (!isActive) return; // Only fetch for the active episode
@@ -417,7 +466,6 @@ const VideoScreen = ({
     
     const checkAudioTracks = () => {
       if (player.availableAudioTracks && player.availableAudioTracks.length > 0) {
-        console.log('[VideoScreen] Audio tracks available:', player.availableAudioTracks.length);
         setAudioTracksReady(true);
       }
     };
@@ -439,49 +487,124 @@ const VideoScreen = ({
 
   // Configure audio track when language selection changes (expo-video audio track API)
   useEffect(() => {
-    if (!player || !selectedLanguage || !player.availableAudioTracks?.length || !audioTracksReady) return;
+    if (!player || !selectedLanguage || !player.availableAudioTracks?.length || !audioTracksReady) {
+      return;
+    }
+    
+    // CRITICAL: Wait for mapping to be populated (Android timing fix)
+    if (audioTrackMapping.size === 0) {
+      return;
+    }
     
     // Normalize to lowercase for case-insensitive comparison
     const normalizedLang = selectedLanguage.toLowerCase();
 
-    console.log("[VideoScreen] Audio track selection attempt:", {
-      selectedLanguage: normalizedLang,
-      currentTrack: player.audioTrack?.language,
-      currentLabel: player.audioTrack?.label,
-      availableTracks: player.availableAudioTracks.map((t) => ({
-        language: t.language,
-        label: t.label,
-      })),
-    });
+    let targetTrack = null;
+    let matchMethod = "none";
 
-    // Find track by matching label (which contains our language code)
-    // Cloudflare generates random language IDs, so we match on label instead
-    const targetTrack = player.availableAudioTracks.find((track) => {
-      const trackLabel = track.label?.toLowerCase() || "";
-      const trackLanguage = track.language?.toLowerCase() || "";
+    // **Primary Method: Match by Cloudflare track ID (platform-independent)**
+    const expectedTrackId = audioTrackMapping.get(normalizedLang);
+    
+    if (expectedTrackId) {
+      // Try multiple matching strategies for the Cloudflare track ID
+      
+      // Strategy 1: Exact match on language field
+      targetTrack = player.availableAudioTracks.find((track) => {
+        const trackLanguage = (track.language?.toLowerCase() || "");
+        return trackLanguage === expectedTrackId;
+      });
+      
+      if (targetTrack) {
+        matchMethod = "exact_language_match";
+      }
 
-      // Match if label starts with our language code (e.g., "ml" matches "ml - മലയാളം")
-      // OR if language field exactly matches (fallback for simple cases)
-      return (
-        trackLabel.startsWith(normalizedLang + " ") ||
-        trackLabel.startsWith(normalizedLang + "-") ||
-        trackLabel === normalizedLang ||
-        trackLanguage === normalizedLang
-      );
-    });
+      // Strategy 2: Exact match on label field
+      if (!targetTrack) {
+        targetTrack = player.availableAudioTracks.find((track) => {
+          const trackLabel = (track.label?.toLowerCase() || "");
+          return trackLabel === expectedTrackId;
+        });
+        
+        if (targetTrack) {
+          matchMethod = "exact_label_match";
+        }
+      }
+
+      // Strategy 3: Contains match (for iOS formatted labels like "ml - English (A65E2483)")
+      if (!targetTrack) {
+        // Extract just the ID suffix (last 8 chars) for matching
+        const trackIdSuffix = expectedTrackId.slice(-8); // e.g., "a65e2483" from "en-a65e2483"
+        
+        targetTrack = player.availableAudioTracks.find((track) => {
+          const trackLanguage = (track.language?.toLowerCase() || "");
+          const trackLabel = (track.label?.toLowerCase() || "");
+          
+          return (
+            trackLanguage.includes(trackIdSuffix) ||
+            trackLabel.includes(trackIdSuffix) ||
+            trackLanguage.includes(expectedTrackId) ||
+            trackLabel.includes(expectedTrackId)
+          );
+        });
+        
+        if (targetTrack) {
+          matchMethod = "contains_match";
+        }
+      }
+
+      // Strategy 4: Android-specific - match by track index based on language order
+      // On Android ExoPlayer, tracks might not expose Cloudflare IDs at all
+      if (!targetTrack) {
+        // Get all languages from mapping in order
+        const mappingLanguages = Array.from(audioTrackMapping.keys());
+        const requestedIndex = mappingLanguages.indexOf(normalizedLang);
+        
+        // Try to get track at the same index position
+        if (requestedIndex >= 0 && requestedIndex < player.availableAudioTracks.length) {
+          targetTrack = player.availableAudioTracks[requestedIndex];
+          matchMethod = "android_index_match";
+        }
+      }
+    }
+
+    // **Fallback Method: Match by label prefix (iOS-style labels)**
+    if (!targetTrack) {
+      targetTrack = player.availableAudioTracks.find((track) => {
+        const trackLabel = track.label?.toLowerCase() || "";
+        const trackLanguage = track.language?.toLowerCase() || "";
+
+        return (
+          trackLabel.startsWith(normalizedLang + " ") ||
+          trackLabel.startsWith(normalizedLang + "-") ||
+          trackLabel === normalizedLang ||
+          trackLanguage === normalizedLang
+        );
+      });
+
+      if (targetTrack) {
+        matchMethod = "label_prefix_fallback";
+      }
+    }
 
     if (targetTrack) {
       if (player.audioTrack !== targetTrack) {
         // Match found and different from current - switch to selected language
-        console.log("[VideoScreen] Switching audio track:", {
-          from: {
-            language: player.audioTrack?.language,
-            label: player.audioTrack?.label,
-          },
-          to: { language: targetTrack.language, label: targetTrack.label },
-        });
-
-        player.audioTrack = targetTrack;
+        try {
+          // Android-specific: Sometimes need to pause/resume for track switch to take effect
+          const wasPlaying = player.playing;
+          
+          player.audioTrack = targetTrack;
+          
+          // Android workaround: Force track switch by briefly pausing (if was playing)
+          if (Platform.OS === "android" && wasPlaying) {
+            player.pause();
+            setTimeout(() => {
+              player.play();
+            }, 50);
+          }
+        } catch (error) {
+          console.error("Failed to switch audio track:", error);
+        }
 
         // Track analytics for language change
         AnalyticsService.logAudioTrackChange(
@@ -490,28 +613,9 @@ const VideoScreen = ({
           selectedLanguage,
           player.currentTime || 0,
         );
-      } else {
-        // Already on the requested track
-        console.log("[VideoScreen] Already using requested audio track:", {
-          language: targetTrack.language,
-          label: targetTrack.label,
-        });
       }
-    } else {
-      // No matching track found - player continues with current/default
-      console.log(
-        "[VideoScreen] Language not available, using player default:",
-        {
-          requestedLanguage: normalizedLang,
-          currentTrack: {
-            language: player.audioTrack?.language,
-            label: player.audioTrack?.label,
-          },
-          availableLabels: player.availableAudioTracks.map((t) => t.label),
-        },
-      );
     }
-  }, [player, selectedLanguage, episodeId, audioTracksReady]);
+  }, [player, selectedLanguage, episodeId, audioTracksReady, audioTrackMapping]);
 
   // Check if episode is locked and show unlock modal
   useEffect(() => {

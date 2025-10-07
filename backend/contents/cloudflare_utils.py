@@ -546,14 +546,18 @@ class CloudflareStreamClient:
                 account_id=self.account_id
             )
 
+            # The response is a SyncSinglePage object with result dict
+            # result contains 'audio' key with list of audio tracks
+            audio_tracks_raw = response.result.get('audio', [])
+            
             audio_tracks = []
-            for track in response:
+            for track in audio_tracks_raw:
                 audio_tracks.append({
-                    'uid': track.uid,
-                    'label': track.label,
-                    'default': getattr(track, 'default', False),
-                    'status': getattr(track, 'status', 'ready'),
-                    'language': getattr(track, 'language', None)
+                    'uid': track.get('uid'),
+                    'label': track.get('label', ''),
+                    'default': track.get('default', False),
+                    'status': track.get('status', 'ready'),
+                    'language': track.get('language', None)
                 })
 
             logger.info(
