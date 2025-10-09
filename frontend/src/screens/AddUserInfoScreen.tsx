@@ -1,13 +1,7 @@
 import React, { useState } from "react";
-import {
-  View,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  KeyboardAvoidingView,
-  Platform,
-} from "react-native";
+import { View, Text, TextInput, TouchableOpacity } from "react-native";
 import StyledSolidButton from "../components/StyledSolidButton";
+import KeyboardAwareContainer from "../components/KeyboardAwareContainer";
 import { useNavigation, useRoute } from "@react-navigation/native";
 import SecondaryLogo from "@assets/loginVerification/Secondary-logo.svg";
 import { typography } from "theme/typography";
@@ -29,9 +23,9 @@ const AddUserInfoScreen: React.FC = () => {
 
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState<{ fullName?: string; dob?: string }>({});
-  
+
   // Initialize analytics
-  useScreenAnalytics('AddUserInfoScreen', { from_phone_verification: true });
+  useScreenAnalytics("AddUserInfoScreen", { from_phone_verification: true });
   const { logRegistration } = useAuthAnalytics();
 
   const [fullName, setFullName] = useState("");
@@ -44,7 +38,7 @@ const AddUserInfoScreen: React.FC = () => {
       // Frontend validation
       await addUserInfoSchema.validate(
         { fullName, dob },
-        { abortEarly: false }
+        { abortEarly: false },
       );
     } catch (err: any) {
       const fieldErrors: Record<string, string> = {};
@@ -60,19 +54,19 @@ const AddUserInfoScreen: React.FC = () => {
     setLoading(true);
     try {
       // Track registration info completion
-      AnalyticsService.logEvent('registration_info_completed', {
-        registration_method: 'phone',
+      AnalyticsService.logEvent("registration_info_completed", {
+        registration_method: "phone",
         has_name: !!fullName,
         has_dob: !!dob,
-        flow_step: 'user_info_collection'
+        flow_step: "user_info_collection",
       });
-      
+
       // Backend request
       const SendOTPRes = await sendOtp(
         countryCode.replace("+", ""),
         phoneNumber,
         fullName,
-        dob
+        dob,
       );
       navigation.navigate("OtpVerificationScreen", {
         verificationId: String(SendOTPRes?.data?.data?.verificationId),
@@ -100,16 +94,22 @@ const AddUserInfoScreen: React.FC = () => {
   };
 
   return (
-    <KeyboardAvoidingView
-      style={{
-        flex: 1,
-        backgroundColor: "#121212",
-        paddingHorizontal: 20,
-        paddingTop: 60,
-      }}
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
+    <KeyboardAwareContainer
+      style={{ flex: 1, backgroundColor: "#121212" }}
+      contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 60 }}
+      initialScrollToBottom
+      stickToBottomOnKeyboard
+      lockToBottomOnKeyboard
+      footer={
+        <StyledSolidButton
+          title={t("add_user_info_screen.continue_button")}
+          onPress={handleContinue}
+          loading={loading}
+          disabled={!fullName || !dob}
+        />
+      }
     >
-      <View style={{ flex: 1, justifyContent: "space-between" }}>
+      <View>
         <View>
           <View style={{ marginBottom: 16, alignItems: "center" }}>
             <SecondaryLogo width={480} height={80} />
@@ -228,18 +228,9 @@ const AddUserInfoScreen: React.FC = () => {
             minYearsAgo={100}
           />
         </View>
-
-        {/* Continue */}
-        <View style={{ marginBottom: 20 }}>
-          <StyledSolidButton
-            title={t("add_user_info_screen.continue_button")}
-            onPress={handleContinue}
-            loading={loading}
-            disabled={!fullName || !dob}
-          />
-        </View>
+        <View style={{ height: 24 }} />
       </View>
-    </KeyboardAvoidingView>
+    </KeyboardAwareContainer>
   );
 };
 
