@@ -19,8 +19,10 @@ import { getUserProfile } from "../api/user";
 import GlobeIcon from "@assets/audioSelection/globe-icon.svg";
 import TickIcon from "@assets/audioSelection/tick icon.svg";
 import InfoIcon from "@assets/audioSelection/info-icon.svg";
+import { useTranslation } from "react-i18next";
 
 export default function SelectLanguageScreen() {
+  const { t } = useTranslation();
   const [selectedLanguage, setSelectedLanguage] = useState<string>("ta");
   const [loading, setLoading] = useState(false);
   const [languages, setLanguages] = useState<Language[]>([]);
@@ -61,7 +63,7 @@ export default function SelectLanguageScreen() {
         }
       } catch (error) {
         console.error("Failed to fetch languages:", error);
-        Alert.alert("Error", "Failed to load languages. Please try again.");
+        Alert.alert(t("select_language_screen.error_title"), t("select_language_screen.load_error"));
       } finally {
         setFetchingLanguages(false);
       }
@@ -76,7 +78,7 @@ export default function SelectLanguageScreen() {
 
   const handleContinue = async () => {
     if (!selectedLanguage) {
-      Alert.alert("Selection Required", "Please select a language.");
+      Alert.alert(t("select_language_screen.selection_required"), t("select_language_screen.selection_message"));
       return;
     }
 
@@ -100,7 +102,7 @@ export default function SelectLanguageScreen() {
       }
     } catch (error) {
       console.error(error);
-      Alert.alert("Error", "Failed to update language. Please try again.");
+      Alert.alert(t("select_language_screen.error_title"), t("select_language_screen.update_error"));
     } finally {
       setLoading(false);
     }
@@ -118,7 +120,7 @@ export default function SelectLanguageScreen() {
       >
         <ActivityIndicator size="large" color="#007AFF" />
         <Text style={[typography.bodyText, { marginTop: 16, color: "#aaa" }]}>
-          Loading languages...
+          {t("select_language_screen.loading")}
         </Text>
       </View>
     );
@@ -137,7 +139,7 @@ export default function SelectLanguageScreen() {
         <View style={{ alignItems: "center", marginBottom: 32 }}>
           <GlobeIcon width={59} height={59} />
           <Text style={[typography.heading1, { marginTop: 16 }]}>
-            Select Language
+            {t("select_language_screen.title")}
           </Text>
 
           <Text
@@ -150,8 +152,7 @@ export default function SelectLanguageScreen() {
               },
             ]}
           >
-            This will be the language used for audio playback in stories and
-            shows
+            {t("select_language_screen.description")}
           </Text>
         </View>
 
@@ -245,7 +246,7 @@ export default function SelectLanguageScreen() {
         }}
       >
         <StyledSolidButton
-          title={fromSettings ? "Save" : "Continue"}
+          title={fromSettings ? t("select_language_screen.save") : t("select_language_screen.continue")}
           onPress={handleContinue}
           loading={loading}
           disabled={!selectedLanguage}
@@ -269,7 +270,7 @@ export default function SelectLanguageScreen() {
               },
             ]}
           >
-            Audio language can be changed anytime in Settings.
+            {t("select_language_screen.info_note")}
           </Text>
         </View>
       </View>

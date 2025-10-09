@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, Pressable, Switch } from "react-native";
 import { useNavigation, useFocusEffect } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { RootStackParamList } from "../types/navigation";
+import { useTranslation } from "react-i18next";
 import { typography } from "../theme/typography";
 import RightArrow from "../assets/profilePage/RightArrow.svg";
 import BackButton from "@/components/StyledBackButton";
@@ -36,6 +37,7 @@ type SettingsScreenNavigationProp =
   NativeStackNavigationProp<RootStackParamList>;
 
 const SettingsScreen = () => {
+  const { t } = useTranslation();
   const navigation = useNavigation<SettingsScreenNavigationProp>();
   const [notificationsEnabled, setNotificationsEnabled] = useState<boolean | null>(null);
   const [clearCacheModalVisible, setClearCacheModalVisible] = useState(false);
@@ -189,7 +191,7 @@ const SettingsScreen = () => {
         <BackButton
           onPress={handleGoBack}
           color="#FFFFFF"
-          label="Settings"
+          label={t("settings_screen.title")}
           labelStyle={[typography.heading1]}
         />
         <NetworkErrorFallback
@@ -211,7 +213,7 @@ const SettingsScreen = () => {
         <BackButton
           onPress={handleGoBack}
           color="#FFFFFF"
-          label="Settings"
+          label={t("settings_screen.title")}
           labelStyle={[typography.heading1]} // label styles not applied
         />
         <View style={styles.menuContainer}>
@@ -219,7 +221,7 @@ const SettingsScreen = () => {
             <View style={styles.menuItemText}>
               <NotificationIcon />
               <Text style={[typography.bodyText, styles.menuText]}>
-                Notification
+                {t("settings_screen.notification")}
               </Text>
             </View>
             <Switch
@@ -240,7 +242,7 @@ const SettingsScreen = () => {
           <Pressable style={styles.menuItem} onPress={handleLanguagePress}>
             <View style={styles.menuItemText}>
               <LanguageIcon />
-              <Text style={[typography.bodyText, styles.menuText]}>Language</Text>
+              <Text style={[typography.bodyText, styles.menuText]}>{t("settings_screen.language")}</Text>
             </View>
             <View style={styles.menuItemRight}>
               <Text style={[typography.bodyText, styles.menuValue]}>
@@ -254,7 +256,7 @@ const SettingsScreen = () => {
             <View style={styles.menuItemText}>
               <CacheIcon />
               <Text style={[typography.bodyText, styles.menuText]}>
-                Clear cache
+                {t("settings_screen.clear_cache")}
               </Text>
             </View>
             <View style={styles.menuItemRight}>
@@ -269,7 +271,7 @@ const SettingsScreen = () => {
             <View style={styles.menuItemText}>
               <DocumentIcon />
               <Text style={[typography.bodyText, styles.menuText]}>
-                Terms & Conditions
+                {t("settings_screen.terms_conditions")}
               </Text>
             </View>
             <RightArrow width={6} height={10} />
@@ -279,7 +281,7 @@ const SettingsScreen = () => {
             <View style={styles.menuItemText}>
               <PrivacyIcon />
               <Text style={[typography.bodyText, styles.menuText]}>
-                Privacy Policy
+                {t("settings_screen.privacy_policy")}
               </Text>
             </View>
             <RightArrow width={6} height={10} />
@@ -289,7 +291,7 @@ const SettingsScreen = () => {
             <View style={styles.menuItemText}>
               <DeleteIcon />
               <Text style={[typography.bodyText, styles.menuText]}>
-                Delete Account
+                {t("settings_screen.delete_account")}
               </Text>
             </View>
             <RightArrow width={6} height={10} />

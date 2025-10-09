@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, Pressable, Dimensions } from "react-native";
 import Modal from "react-native-modal";
 import { typography } from "../../theme/typography";
 import { LinearGradient } from "expo-linear-gradient";
+import { useTranslation } from "react-i18next";
 
 interface ClearCacheModalProps {
   visible: boolean;
@@ -15,6 +16,7 @@ const ClearCacheModal: React.FC<ClearCacheModalProps> = ({
   onClose,
   onConfirm,
 }) => {
+  const { t } = useTranslation();
   const handleClearCache = async () => {
     console.log("Clear cache confirmed");
     if (onConfirm) {
@@ -39,11 +41,11 @@ const ClearCacheModal: React.FC<ClearCacheModalProps> = ({
               { textAlign: "center", marginBottom: 30 },
             ]}
           >
-            Are you sure you want to clear all cache?
+            {t("clear_cache_modal.confirmation")}
           </Text>
           <View style={styles.buttonContainer}>
             <Pressable onPress={onClose} style={styles.cancelButton}>
-              <Text style={typography.bodyText}>Cancel</Text>
+              <Text style={typography.bodyText}>{t("clear_cache_modal.cancel")}</Text>
             </Pressable>
             <Pressable onPress={handleClearCache}>
               <LinearGradient
@@ -52,7 +54,7 @@ const ClearCacheModal: React.FC<ClearCacheModalProps> = ({
                 end={{ x: 1, y: 0 }}
                 style={styles.confirmButton}
               >
-                <Text style={[typography.bodyText]}>Clear</Text>
+                <Text style={[typography.bodyText]}>{t("clear_cache_modal.clear")}</Text>
               </LinearGradient>
             </Pressable>
           </View>

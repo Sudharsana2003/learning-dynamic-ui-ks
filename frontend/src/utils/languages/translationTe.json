@@ -167,26 +167,100 @@
     "ep_prefix": "ఎపి."
   },
   "profile_screen": {
-    "error_alert_title": "లోపం",
-    "failed_to_load_profile": "ప్రొఫైల్ డేటా లోడ్ చేయడంలో విఫలమైంది",
+    "default_user_name": "వినియోగదారు",
+    "id_label": "గుర్తింపు",
+    "my_coins": "నా కాయిన్లు",
+    "coins": "కాయిన్లు",
+    "get_more_coins": "మరిన్ని కాయిన్లు పొందండి",
+    "current_coin_balance": "ప్రస్తుత కాయిన్ బ్యాలెన్స్",
+    "settings": "సెట్టింగ్లు",
+    "help_feedback": "సహాయం & ఫీడ్బ్యాక్",
+    "logout": "లాగ్అవుట్",
     "purchase_successful": "కొనుగోలు విజయవంతం!",
     "purchase_successful_message": "మీరు విజయవంతంగా {{coinAmount}} కాయిన్లను {{currencySymbol}}{{price}} కి కొనుగోలు చేసారు",
-    "logout_alert_title": "లాగ్అవుట్",
-    "logout_alert_message": "మీరు లాగ్అవుట్ చేయాలని అనుకుంటున్నారా?",
-    "cancel_button": "రద్దు చేయండి",
-    "logout_button": "లాగ్అవుట్",
-    "failed_to_logout": "లాగ్అవుట్ చేయడంలో విఫలమైంది. దయచేసి మళ్లీ ప్రయత్నించండి.",
-    "copied_alert_title": "కాపీ చేయబడింది",
-    "id_copied_to_clipboard": "ID క్లిప్బోర్డ్కు కాపీ చేయబడింది",
-    "failed_to_copy_id": "ID కాపీ చేయడంలో విఫలమైంది",
-    "user_placeholder": "వినియోగదారు",
-    "id_prefix": "ID",
-    "my_coins_title": "నా కాయిన్లు",
-    "coins_suffix": "కాయిన్లు",
-    "get_more_coins_button": "మరిన్ని కాయిన్లు పొందండి",
-    "current_coin_balance": "ప్రస్తుత కాయిన్ బ్యాలెన్స్",
-    "settings_menu": "సెట్టింగ్లు",
-    "help_feedback_menu": "సహాయం & ఫీడ్బ్యాక్"
+    "logout_title": "లాగ్అవుట్",
+    "logout_message": "మీరు లాగ్అవుట్ చేయాలని అనుకుంటున్నారా?",
+    "cancel": "రద్దు చేయండి",
+    "error": "లోపం",
+    "logout_error": "లాగ్అవుట్ చేయడంలో విఫలమైంది. దయచేసి మళ్లీ ప్రయత్నించండి.",
+    "copied": "కాపీ చేయబడింది",
+    "id_copied": "ID క్లిప్బోర్డ్కు కాపీ చేయబడింది",
+    "copy_error": "ID కాపీ చేయడంలో విఫలమైంది",
+    "profile_error": "ప్రొఫైల్ లోపం",
+    "profile_error_message": "ప్రొఫైల్ లోడ్ చేయలేకపోయింది. దయచేసి లాగ్ అవుట్ చేసి మళ్లీ లాగిన్ చేయండి."
+  },
+  "settings_modal": {
+    "title": "సెట్టింగ్లు",
+    "audio_language": "ఆడియో భాష",
+    "video_quality": "వీడియో నాణ్యత",
+    "playback_speed": "ప్లేబ్యాక్ వేగం",
+    "audio_language_accessibility": "ఆడియో భాష {{language}}",
+    "video_quality_accessibility": "వీడియో నాణ్యత {{quality}}",
+    "playback_speed_accessibility": "ప్లేబ్యాక్ వేగం {{speed}}x",
+    "modal_accessibility": "సెట్టింగ్లు మోడల్"
+  },
+  "settings_screen": {
+    "title": "సెట్టింగ్లు",
+    "notification": "నోటిఫికేషన్",
+    "language": "భాష",
+    "clear_cache": "కాష్ క్లియర్ చేయండి",
+    "terms_conditions": "నిబంధనలు & షరతులు",
+    "privacy_policy": "గోప్యతా విధానం",
+    "delete_account": "ఖాతాను తొలగించండి"
+  },
+  "clear_cache_modal": {
+    "confirmation": "అన్ని కాష్‌ను క్లియర్ చేయాలనుకుంటున్నారా?",
+    "cancel": "రద్దు చేయండి",
+    "clear": "క్లియర్ చేయండి"
+  },
+  "delete_account_modal": {
+    "confirmation": "మీ ఖాతాను తొలగించాలనుకుంటున్నారా?",
+    "warning": "ఇది మీ ప్రొఫైల్ మరియు అన్ని డేటాను శాశ్వతంగా తొలగిస్తుంది",
+    "cancel": "రద్దు చేయండి",
+    "delete": "తొలగించండి",
+    "error_title": "లోపం",
+    "error_message": "ఖాతా తొలగించడంలో విఫలమైంది. దయచేసి మళ్ళీ ప్రయత్నించండి."
+  },
+  "select_language_screen": {
+    "loading": "భాషలను లోడ్ చేస్తోంది...",
+    "title": "భాష ఎంచుకోండి",
+    "description": "కథలు మరియు షోలలో ఆడియో ప్లేబ్యాక్ కోసం ఉపయోగించే భాష ఇది",
+    "save": "సేవ్ చేయండి",
+    "continue": "కొనసాగించండి",
+    "info_note": "ఆడియో భాష ఎప్పుడైనా సెట్టింగ్స్‌లో మార్చవచ్చు.",
+    "error_title": "లోపం",
+    "load_error": "భాషలను లోడ్ చేయడంలో విఫలమైంది. దయచేసి మళ్ళీ ప్రయత్నించండి.",
+    "selection_required": "ఎంపిక అవసరం",
+    "selection_message": "దయచేసి ఒక భాషను ఎంచుకోండి.",
+    "update_error": "భాషను అప్‌డేట్ చేయడంలో విఫలమైంది. దయచేసి మళ్ళీ ప్రయత్నించండి."
+  },
+  "verification_success_screen": {
+    "title": "వెరిఫై చేయబడింది!!",
+    "message": "మీ ఖాతా విజయవంతంగా వెరిఫై చేయబడింది",
+    "button": "అన్వేషణ ప్రారంభించండి"
+  },
+  "topbar": {
+    "search": "వెతకండి"
+  },
+  "coin_purchase_component": {
+    "loading": "ప్యాకేజీలను లోడ్ చేస్తోంది...",
+    "load_error": "కాయిన్ ప్యాకేజీలను లోడ్ చేయడంలో విఫలమైంది",
+    "coins": "కాయిన్లు",
+    "bonus_coins": "బోనస్ కాయిన్లు",
+    "per_coin": "కాయిన్"
+  },
+  "overlay_controls": {
+    "settings": "సెట్టింగులు",
+    "my_list": "నా జాబితా",
+    "added": "జోడించబడింది",
+    "episodes": "ఎపిసోడ్లు",
+    "share": "షేర్ చేయండి"
+  },
+  "unlock_episode_modal": {
+    "title": "ఎపిసోడ్ అన్‌లాక్ చేయండి",
+    "unlock_now": "ఇప్పుడే అన్‌లాక్ చేయండి",
+    "buy_more_coins": "మరిన్ని కాయిన్లు కొనండి",
+    "need_more_coins": "ఈ ఎపిసోడ్‌ను అన్‌లాక్ చేయడానికి మీకు మరిన్ని కాయిన్లు అవసరం"
   },
   "search_screen": {
     "search_placeholder": "షోలను వెతకండి",

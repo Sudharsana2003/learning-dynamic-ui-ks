@@ -976,6 +976,10 @@ class HomeScreenView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
+        # Activate translation based on request language
+        from utils.translation_utils import get_request_language, activate_request_language
+        language = get_request_language(request)
+        activate_request_language(language)
         user = request.user
         genre_name = request.query_params.get("genre")
         page = int(request.query_params.get("page", 1))
@@ -1349,6 +1353,11 @@ class SearchView(APIView):
     throttle_classes = [UserRateThrottle]
 
     def get(self, request):
+        # Activate translation based on request language
+        from utils.translation_utils import get_request_language, activate_request_language
+        language = get_request_language(request)
+        activate_request_language(language)
+        
         query = request.query_params.get("q", "").strip()
         page = int(request.query_params.get("page", 1))
         limit = int(request.query_params.get("limit", 20))

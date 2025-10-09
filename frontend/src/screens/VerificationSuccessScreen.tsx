@@ -7,8 +7,10 @@ import VerifiedLogo from "@assets/loginVerification/Verified-shield-icon.svg";
 import { typography } from "theme/typography";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { CommonActions } from "@react-navigation/native";
+import { useTranslation } from "react-i18next";
 
 const VerificationSuccessScreen: React.FC = () => {
+  const { t } = useTranslation();
   const navigation = useNavigation<any>();
 
   const handleExplorePress = async () => {
@@ -76,7 +78,7 @@ const VerificationSuccessScreen: React.FC = () => {
 
         {/* Title */}
         <Text style={[typography.heading1, { marginBottom: 16 }]}>
-          Verified!!
+          {t("verification_success_screen.title")}
         </Text>
         <Text
           style={[
@@ -84,13 +86,13 @@ const VerificationSuccessScreen: React.FC = () => {
             { marginBottom: 10, textAlign: "center" },
           ]}
         >
-          Your account has been verified successfully
+          {t("verification_success_screen.message")}
         </Text>
       </View>
 
       <View style={{ marginBottom: 20 }}>
         <StyledSolidButton
-          title="Start Exploring"
+          title={t("verification_success_screen.button")}
           onPress={handleExplorePress}
         />
       </View>

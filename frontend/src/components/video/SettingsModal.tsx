@@ -2,6 +2,7 @@ import React, { useRef } from "react";
 import { View, Text, TouchableOpacity, Animated } from "react-native";
 import Modal from "react-native-modal";
 import * as Haptics from "expo-haptics";
+import { useTranslation } from "react-i18next";
 
 // Custom SVG icons
 import AudioIcon from "@assets/videoPlayer/SettingsDrawerIcons/audio-icon.svg";
@@ -32,6 +33,7 @@ const SettingsModal: React.FC<Props> = ({
   selectedLanguage,
   selectedQuality,
 }) => {
+  const { t } = useTranslation();
   const bounceAnim = useRef(new Animated.Value(0)).current;
 
   const handleSwipeMove = (percentageShown: number, gestureState?: any) => {
@@ -86,7 +88,7 @@ const SettingsModal: React.FC<Props> = ({
       swipeDirection={["down"]}
       swipeThreshold={50} // Pixels to trigger swipe
       style={{ justifyContent: "flex-end", margin: 0, zIndex: 100 }}
-      accessibilityLabel="Settings modal"
+      accessibilityLabel={t("settings_modal.modal_accessibility")}
       useNativeDriver={true}
       hideModalContentWhileAnimating={true}
       avoidKeyboard={false}
@@ -118,7 +120,7 @@ const SettingsModal: React.FC<Props> = ({
         />
 
         {/* Header */}
-        <Text style={typography.heading2}>Settings</Text>
+        <Text style={typography.heading2}>{t("settings_modal.title")}</Text>
 
         {/* Audio Language */}
         <TouchableOpacity
@@ -134,14 +136,14 @@ const SettingsModal: React.FC<Props> = ({
             onLanguagePress();
           }}
           accessibilityRole="button"
-          accessibilityLabel={`Audio language ${selectedLanguage}`}
+          accessibilityLabel={t("settings_modal.audio_language_accessibility", { language: selectedLanguage })}
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           activeOpacity={0.7}
         >
           <AudioIcon width={22} height={22} style={{ marginRight: 12 }} />
           <View style={{ flexDirection: "row", alignItems: "center" }}>
             <Text style={[typography.bodyText, { color: "#929596" }]}>
-              Audio Language:
+              {t("settings_modal.audio_language")}:
             </Text>
             <Text
               style={[
@@ -173,14 +175,14 @@ const SettingsModal: React.FC<Props> = ({
             onQualityPress();
           }}
           accessibilityRole="button"
-          accessibilityLabel={`Video quality ${selectedQuality}`}
+          accessibilityLabel={t("settings_modal.video_quality_accessibility", { quality: getQualityDisplayLabel(selectedQuality) })}
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           activeOpacity={0.7}
         >
           <HdVideoIcon width={22} height={22} style={{ marginRight: 12 }} />
           <View style={{ flexDirection: "row", alignItems: "center" }}>
             <Text style={[typography.bodyText, { color: "#929596" }]}>
-              Video Quality:
+              {t("settings_modal.video_quality")}:
             </Text>
             <Text
               style={[
@@ -212,7 +214,7 @@ const SettingsModal: React.FC<Props> = ({
             onSpeedPress();
           }}
           accessibilityRole="button"
-          accessibilityLabel={`Playback speed ${playbackSpeed.toFixed(1)}x`}
+          accessibilityLabel={t("settings_modal.playback_speed_accessibility", { speed: playbackSpeed.toFixed(1) })}
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           activeOpacity={0.7}
         >
@@ -223,7 +225,7 @@ const SettingsModal: React.FC<Props> = ({
           />
           <View style={{ flexDirection: "row", alignItems: "center" }}>
             <Text style={[typography.bodyText, { color: "#929596" }]}>
-              Playback Speed:
+              {t("settings_modal.playback_speed")}:
             </Text>
             <Text
               style={[

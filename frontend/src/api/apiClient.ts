@@ -4,6 +4,7 @@ import * as SecureStore from "expo-secure-store";
 import { handleSessionExpired } from "../utils/sessionUtils";
 import Constants from "expo-constants";
 import ApiErrorManager from "../utils/ApiErrorManager";
+import i18n from "../i18n";
 
 // Request tracking for retries
 interface RetryConfig {
@@ -42,6 +43,20 @@ apiClient.interceptors.request.use(
         // Fallback version if Constants fails
         if (config.headers) {
           config.headers["X-App-Version"] = "1.0.0";
+        }
+      }
+
+      // Add device's app language header for translation support
+      // Use i18n current language which follows device language settings
+      try {
+        const appLanguage = i18n.language || 'en';
+        if (config.headers) {
+          config.headers["Accept-Language"] = appLanguage;
+        }
+      } catch (e) {
+        // Silently fail - translation will use default language
+        if (__DEV__) {
+          console.warn("Failed to get app language for API header:", e);
         }
       }
 
