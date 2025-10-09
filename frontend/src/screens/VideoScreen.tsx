@@ -3,7 +3,6 @@ import {
   View,
   Text,
   Share,
-  ActivityIndicator,
   Alert,
   BackHandler,
   Platform,
@@ -45,13 +44,10 @@ import {
   PLAYBACK_SPEEDS,
   DEFAULT_QUALITY,
 } from "manualData/VideoPlayer";
+import { QUALITY_BANDWIDTH_MAP, getBandwidthHint } from "../utils/qualityBandwidthUtils";
 import { useVideoAnalytics } from "../hooks/useAnalytics";
 import AnalyticsService from "../services/AnalyticsService";
 import { usePerformanceAnalytics } from "../hooks/usePerformanceAnalytics";
-import {
-  getBandwidthHint,
-  QUALITY_BANDWIDTH_MAP,
-} from "../utils/qualityBandwidthUtils";
 import { useErrorHandling } from "../hooks/useErrorHandling";
 import NetworkErrorFallback from "../components/NetworkErrorFallback";
 import ErrorBoundary from "../components/ErrorBoundary";
@@ -163,6 +159,11 @@ const VideoScreen = ({
   const [audioTracksReady, setAudioTracksReady] = useState(false);
   
   const [audioTrackMapping, setAudioTrackMapping] = useState<Map<string, string>>(new Map());
+  
+  // Quality change state management
+  const [pendingPositionRestore, setPendingPositionRestore] = useState<number | null>(null);
+  const [pendingPlaybackRestore, setPendingPlaybackRestore] = useState(false);
+  const [pendingAudioTrackRestore, setPendingAudioTrackRestore] = useState<any>(null);
 
   const controlTimeoutRef = useRef<any>(null);
 
@@ -457,6 +458,36 @@ const VideoScreen = ({
     const qualities = Object.keys(QUALITY_BANDWIDTH_MAP);
     setAvailableQualities(qualities);
   }, []);
+
+  // Handle position restoration after quality change
+  useEffect(() => {
+    if (!player || !pendingPositionRestore || !player.duration || player.duration <= 0) {
+      return;
+    }
+    // Restore position
+    player.currentTime = pendingPositionRestore;
+    
+    // Restore audio track if it was set
+    if (pendingAudioTrackRestore && player.availableAudioTracks?.length > 0) {
+      const matchingTrack = player.availableAudioTracks.find(
+        track => track.language === pendingAudioTrackRestore.language || 
+                 track.label === pendingAudioTrackRestore.label
+      );
+      if (matchingTrack) {
+        player.audioTrack = matchingTrack;
+      }
+    }
+    
+    // Restore playback state
+    if (pendingPlaybackRestore) {
+      player.play();
+    }
+    // Clear pending restoration state
+    setPendingPositionRestore(null);
+    setPendingPlaybackRestore(false);
+    setPendingAudioTrackRestore(null);
+
+  }, [player, player?.duration, pendingPositionRestore, pendingPlaybackRestore, pendingAudioTrackRestore]);
 
 
 
@@ -800,8 +831,6 @@ const VideoScreen = ({
 
   const handleEpisodesModalClose = () => {
     setEpisodesVisible(false);
-    // Don't automatically show unlock modal again - let the useEffect handle it
-    // This prevents conflicts when user navigates to different episodes
   };
 
   const handleLanguageChange = async (newLanguage: string) => {
@@ -830,29 +859,70 @@ const VideoScreen = ({
     if (newQuality === selectedQuality) return;
 
     const previousQuality = selectedQuality;
+    const currentPosition = player?.currentTime || 0;
+    const wasPlaying = player?.playing || false;
+    const currentAudioTrack = player?.audioTrack;
+
+    // Update quality state immediately for UI feedback
     setSelectedQuality(newQuality);
     setQualityVisible(false);
 
     // Track quality change analytics
-    logQualityChange(previousQuality, newQuality, currentTime);
+    logQualityChange(previousQuality, newQuality, currentPosition);
 
-    // Send analytics to backend about quality choice and bandwidth
-    const bandwidthHint = getBandwidthHint(newQuality);
     try {
+      // Step 1: Request new stream URL with quality parameter (background)
+      const streamResponse = await getVideoStream({
+        episode_id: episodeId,
+        quality: newQuality,
+      });
+
+      if (!streamResponse?.data?.stream_data?.stream_url) {
+        throw new Error("Invalid stream response for quality change");
+      }
+
+      const newStreamData = streamResponse.data.stream_data;
+
+      // Step 2: Update stream data to trigger URL change (seamless background loading)
+      
+      // Set pending restoration state before updating stream data
+      setPendingPositionRestore(currentPosition);
+      setPendingPlaybackRestore(wasPlaying);
+      setPendingAudioTrackRestore(currentAudioTrack);
+      
+      // Update stream data - this will trigger useEffect to reload video with new quality
+      setStreamData(newStreamData);
+      onCacheStream?.(episodeId, newStreamData);
+
+      // Step 3: Send analytics about successful quality change
+      const bandwidthHint = getBandwidthHint(newQuality);
+      
       await sendQualityAnalytics({
         episode_id: episodeId,
         quality_chosen: newQuality,
         bandwidth_hint: bandwidthHint,
         user_agent: navigator.userAgent,
-        network_type:
-          (navigator as any)?.connection?.effectiveType || "unknown",
+        network_type: (navigator as any)?.connection?.effectiveType || "unknown"
       });
-    } catch (error) {
-      console.warn("Failed to send quality analytics:", error);
-    }
+      
 
-    // For adaptive streaming, frontend can update video player bandwidth hint
-    // This is a UI preference only - actual quality adaptation happens client-side
+    } catch (error) {
+      console.error(" Quality change failed:", error);
+      
+      // Revert quality selection on failure
+      setSelectedQuality(previousQuality);
+      
+      // Send analytics
+      try {
+        await sendQualityAnalytics({
+          episode_id: episodeId,
+          quality_chosen: newQuality,
+          bandwidth_hint: getBandwidthHint(newQuality),
+        });
+      } catch (analyticsError) {
+        console.warn("Failed to send quality failure analytics:", analyticsError);
+      }
+    }
   };
 
   const togglePlayback = () => {

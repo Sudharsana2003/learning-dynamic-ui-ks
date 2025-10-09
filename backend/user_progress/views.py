@@ -200,13 +200,14 @@ class EpisodeVideoStreamView(APIView):
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
         episode_id = serializer.validated_data["episode_id"]
+        quality = serializer.validated_data.get("quality", "auto")
 
         return self._handle_stream_request(
-            request, episode_id
+            request, episode_id, quality
         )
 
-    def _handle_stream_request(self, request, episode_id):
-        """Handle the actual stream request with performance tracking"""
+    def _handle_stream_request(self, request, episode_id, quality="auto"):
+        """Handle the actual stream request with performance tracking and quality support"""
 
         try:
             episode = get_object_or_404(Episode, id=episode_id, is_active=True)
@@ -301,11 +302,12 @@ class EpisodeVideoStreamView(APIView):
                     status=status.HTTP_403_FORBIDDEN,
                 )
 
-            # Generate authenticated streaming URL with validated duration
+            # Generate authenticated streaming URL with validated duration and quality
             try:
                 stream_url = create_authenticated_stream_url(
                     episode=episode,
-                    expires_in=safe_duration
+                    expires_in=safe_duration,
+                    quality=quality
                 )
             except Exception as e:
                 logger.error(
@@ -347,13 +349,14 @@ class EpisodeVideoStreamView(APIView):
                 )
                 expires_at = None
 
-            stream_data = {
+            response_stream_data = {
                 "stream_url": stream_url,
                 "thumbnail_url": video_metadata.get("thumbnail"),
                 "poster_url": video_metadata.get("poster"),
                 "expires_at": expires_at,
                 "duration_seconds": safe_duration,  # Return validated duration
                 "video_duration_seconds": video_duration,  # Actual video length
+                "quality": quality,  # Include quality in response
                 "is_authenticated": True,
                 "requires_entitlement": True,
                 "ip_restricted": True,
@@ -386,13 +389,14 @@ class EpisodeVideoStreamView(APIView):
                 return Response(
                     {
                         "episode_id": episode_id,
-                        "stream_data": stream_data,
+                        "stream_data": response_stream_data,
                         "access_granted_at": timezone.now(),
                         "message": "Streaming URL generated successfully",
                         "security_notes": {
                             "duration_validated": True,
                             "duration_source": "database" if episode.video_duration else "cloudflare_api",
                             "token_expires_in": safe_duration,
+                            "quality_requested": quality,
                         }
                     }
                 )

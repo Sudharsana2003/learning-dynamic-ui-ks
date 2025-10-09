@@ -21,6 +21,7 @@ export const addEpisodeToMyList = async (episodeId: number) =>
 // Get video stream URL
 export const getVideoStream = (streamData: {
   episode_id: number;
+  quality?: string;
 }) => apiClient.post(`/user_progress/video/stream/`, streamData);
 
 // Get episode metadata including language tracks and technical details
