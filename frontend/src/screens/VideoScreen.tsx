@@ -1,12 +1,5 @@
 import React, { useState, useRef, useEffect } from "react";
-import {
-  View,
-  Text,
-  Share,
-  Alert,
-  BackHandler,
-  Platform,
-} from "react-native";
+import { View, Text, Share, Alert, BackHandler, Platform } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { useEvent } from "expo";
 import { useVideoPlayer } from "expo-video";
@@ -40,15 +33,16 @@ import {
   getEpisodeMetadata,
 } from "api/video";
 import { removeEpisodesFromMyList } from "api/mylist";
+import { PLAYBACK_SPEEDS, DEFAULT_QUALITY } from "manualData/VideoPlayer";
 import {
-  PLAYBACK_SPEEDS,
-  DEFAULT_QUALITY,
-} from "manualData/VideoPlayer";
-import { QUALITY_BANDWIDTH_MAP, getBandwidthHint } from "../utils/qualityBandwidthUtils";
+  QUALITY_BANDWIDTH_MAP,
+  getBandwidthHint,
+} from "../utils/qualityBandwidthUtils";
 import { useVideoAnalytics } from "../hooks/useAnalytics";
 import AnalyticsService from "../services/AnalyticsService";
 import { usePerformanceAnalytics } from "../hooks/usePerformanceAnalytics";
 import { useErrorHandling } from "../hooks/useErrorHandling";
+import { useSafeExpoVideoControls } from "../hooks/useSafeExpoVideoControls";
 import NetworkErrorFallback from "../components/NetworkErrorFallback";
 import ErrorBoundary from "../components/ErrorBoundary";
 
@@ -100,11 +94,13 @@ const VideoScreen = ({
     logAudioTrackChange,
     logProgress,
   } = useVideoAnalytics(String(episodeId));
-  const { startTimer, endTimer, trackScreenLoadTime } = usePerformanceAnalytics();
-  
+  const { startTimer, endTimer, trackScreenLoadTime } =
+    usePerformanceAnalytics();
+
   // Get languages from global context (fetched once on app startup)
-  const { languages: availableLanguages, isLoading: languagesLoading } = useLanguages();
-  
+  const { languages: availableLanguages, isLoading: languagesLoading } =
+    useLanguages();
+
   // Initialize error handling
   const {
     handleError,
@@ -157,13 +153,21 @@ const VideoScreen = ({
   const [loadingStream, setLoadingStream] = useState(false);
   const [userPaused, setUserPaused] = useState(false);
   const [audioTracksReady, setAudioTracksReady] = useState(false);
-  
-  const [audioTrackMapping, setAudioTrackMapping] = useState<Map<string, string>>(new Map());
-  
+
+  const [audioTrackMapping, setAudioTrackMapping] = useState<
+    Map<string, string>
+  >(new Map());
+
   // Quality change state management
-  const [pendingPositionRestore, setPendingPositionRestore] = useState<number | null>(null);
+  const [pendingPositionRestore, setPendingPositionRestore] = useState<
+    number | null
+  >(null);
   const [pendingPlaybackRestore, setPendingPlaybackRestore] = useState(false);
-  const [pendingAudioTrackRestore, setPendingAudioTrackRestore] = useState<any>(null);
+  const [pendingAudioTrackRestore, setPendingAudioTrackRestore] =
+    useState<any>(null);
+
+  // Track audio track changes to restart slider after language switch
+  const [audioTrackChangeTimestamp, setAudioTrackChangeTimestamp] = useState(0);
 
   const controlTimeoutRef = useRef<any>(null);
 
@@ -185,6 +189,9 @@ const VideoScreen = ({
     p.loop = false; // Disable loop - video should stop at end
   });
 
+  // Initialize safe video controls to prevent "shared object released" errors
+  const { safePlay, safePause, safeSeek } = useSafeExpoVideoControls(player);
+
   // Get user preferences from context (replaces SecureStore access)
   const {
     selectedLanguage,
@@ -201,6 +208,19 @@ const VideoScreen = ({
   useEffect(() => {
     setAudioTracksReady(false);
   }, [streamData?.stream_url]);
+
+  // Update player source when stream URL changes (prevents "shared object released" errors)
+  useEffect(() => {
+    if (!player || !streamData?.stream_url) return;
+
+    try {
+      // Use replace() to update video source without recreating player
+      // This prevents the "Cannot cast Integer to VideoPlayer" error
+      player.replace(streamData.stream_url);
+    } catch (error) {
+      console.error("Failed to update player source:", error);
+    }
+  }, [player, streamData?.stream_url]);
 
   // Non-blocking MyList status management with smart caching
   useEffect(() => {
@@ -337,14 +357,14 @@ const VideoScreen = ({
     const fetchMetadata = async () => {
       try {
         const response = await getEpisodeMetadata(episodeId);
-        
+
         if (cancelled) return;
 
         const metadata = response.data;
 
         // Build mapping: language_code -> cloudflare_track_id
         const mapping = new Map<string, string>();
-        
+
         if (metadata?.audio_tracks && Array.isArray(metadata.audio_tracks)) {
           metadata.audio_tracks.forEach((track: any) => {
             if (track.language_code && track.cloudflare_track_id) {
@@ -358,7 +378,7 @@ const VideoScreen = ({
         setAudioTrackMapping(mapping);
       } catch (error: any) {
         console.error("Failed to fetch episode metadata:", error);
-        
+
         // Set empty mapping so we know fetch completed (even with error)
         setAudioTrackMapping(new Map());
       }
@@ -452,7 +472,6 @@ const VideoScreen = ({
     getValidStreamData,
   ]);
 
-
   // Initialize available qualities from frontend quality mapping
   useEffect(() => {
     const qualities = Object.keys(QUALITY_BANDWIDTH_MAP);
@@ -461,192 +480,273 @@ const VideoScreen = ({
 
   // Handle position restoration after quality change
   useEffect(() => {
-    if (!player || !pendingPositionRestore || !player.duration || player.duration <= 0) {
+    if (
+      !player ||
+      !pendingPositionRestore ||
+      !player.duration ||
+      player.duration <= 0
+    ) {
       return;
     }
     // Restore position
-    player.currentTime = pendingPositionRestore;
-    
+    safeSeek(pendingPositionRestore);
+
     // Restore audio track if it was set
     if (pendingAudioTrackRestore && player.availableAudioTracks?.length > 0) {
       const matchingTrack = player.availableAudioTracks.find(
-        track => track.language === pendingAudioTrackRestore.language || 
-                 track.label === pendingAudioTrackRestore.label
+        (track) =>
+          track.language === pendingAudioTrackRestore.language ||
+          track.label === pendingAudioTrackRestore.label,
       );
       if (matchingTrack) {
         player.audioTrack = matchingTrack;
       }
     }
-    
+
     // Restore playback state
     if (pendingPlaybackRestore) {
-      player.play();
+      safePlay();
     }
     // Clear pending restoration state
     setPendingPositionRestore(null);
     setPendingPlaybackRestore(false);
     setPendingAudioTrackRestore(null);
-
-  }, [player, player?.duration, pendingPositionRestore, pendingPlaybackRestore, pendingAudioTrackRestore]);
-
-
+  }, [
+    player,
+    player?.duration,
+    pendingPositionRestore,
+    pendingPlaybackRestore,
+    pendingAudioTrackRestore,
+    safeSeek,
+    safePlay,
+  ]);
 
   // Detect when audio tracks become available (after video loads)
   useEffect(() => {
     if (!player) return;
-    
+
     const checkAudioTracks = () => {
-      if (player.availableAudioTracks && player.availableAudioTracks.length > 0) {
-        setAudioTracksReady(true);
+      try {
+        // Validate player is still in usable state before accessing properties
+        if (!player || typeof player.play !== "function") {
+          return;
+        }
+
+        // Test if player is released by attempting to access a property
+        const _ = player.playing;
+
+        // Now safe to check audio tracks
+        if (
+          player.availableAudioTracks &&
+          player.availableAudioTracks.length > 0
+        ) {
+          setAudioTracksReady(true);
+        }
+      } catch (error) {
+        // Player is released or in invalid state - silently skip check
+        // This can happen during logout/login or quality changes
+        if (__DEV__) {
+          console.log("Audio tracks check skipped - player unavailable");
+        }
       }
     };
-    
+
     // Check immediately
     checkAudioTracks();
-    
+
     // Also check periodically until tracks are available (video might still be loading)
     const interval = setInterval(() => {
+      // Stop polling if player becomes invalid or tracks are ready
+      if (!player || typeof player.play !== "function") {
+        clearInterval(interval);
+        return;
+      }
+
       if (!audioTracksReady) {
         checkAudioTracks();
       } else {
         clearInterval(interval);
       }
     }, 500);
-    
+
     return () => clearInterval(interval);
   }, [player, audioTracksReady]);
 
   // Configure audio track when language selection changes (expo-video audio track API)
   useEffect(() => {
-    if (!player || !selectedLanguage || !player.availableAudioTracks?.length || !audioTracksReady) {
+    if (
+      !player ||
+      !selectedLanguage ||
+      !player.availableAudioTracks?.length ||
+      !audioTracksReady
+    ) {
       return;
     }
-    
+
     // CRITICAL: Wait for mapping to be populated (Android timing fix)
     if (audioTrackMapping.size === 0) {
       return;
     }
-    
-    // Normalize to lowercase for case-insensitive comparison
-    const normalizedLang = selectedLanguage.toLowerCase();
 
-    let targetTrack = null;
-    let matchMethod = "none";
-
-    // **Primary Method: Match by Cloudflare track ID (platform-independent)**
-    const expectedTrackId = audioTrackMapping.get(normalizedLang);
-    
-    if (expectedTrackId) {
-      // Try multiple matching strategies for the Cloudflare track ID
-      
-      // Strategy 1: Exact match on language field
-      targetTrack = player.availableAudioTracks.find((track) => {
-        const trackLanguage = (track.language?.toLowerCase() || "");
-        return trackLanguage === expectedTrackId;
-      });
-      
-      if (targetTrack) {
-        matchMethod = "exact_language_match";
+    try {
+      // Validate player is still in usable state before track matching
+      if (typeof player.play !== "function") {
+        return;
       }
 
-      // Strategy 2: Exact match on label field
-      if (!targetTrack) {
+      // Test if player is released by attempting to access a property
+      const _ = player.playing;
+
+      // Normalize to lowercase for case-insensitive comparison
+      const normalizedLang = selectedLanguage.toLowerCase();
+
+      let targetTrack = null;
+      let matchMethod = "none";
+
+      // **Primary Method: Match by Cloudflare track ID (platform-independent)**
+      const expectedTrackId = audioTrackMapping.get(normalizedLang);
+
+      if (expectedTrackId) {
+        // Try multiple matching strategies for the Cloudflare track ID
+
+        // Strategy 1: Exact match on language field
         targetTrack = player.availableAudioTracks.find((track) => {
-          const trackLabel = (track.label?.toLowerCase() || "");
-          return trackLabel === expectedTrackId;
+          const trackLanguage = track.language?.toLowerCase() || "";
+          return trackLanguage === expectedTrackId;
         });
-        
+
         if (targetTrack) {
-          matchMethod = "exact_label_match";
+          matchMethod = "exact_language_match";
+        }
+
+        // Strategy 2: Exact match on label field
+        if (!targetTrack) {
+          targetTrack = player.availableAudioTracks.find((track) => {
+            const trackLabel = track.label?.toLowerCase() || "";
+            return trackLabel === expectedTrackId;
+          });
+
+          if (targetTrack) {
+            matchMethod = "exact_label_match";
+          }
+        }
+
+        // Strategy 3: Contains match (for iOS formatted labels like "ml - English (A65E2483)")
+        if (!targetTrack) {
+          // Extract just the ID suffix (last 8 chars) for matching
+          const trackIdSuffix = expectedTrackId.slice(-8); // e.g., "a65e2483" from "en-a65e2483"
+
+          targetTrack = player.availableAudioTracks.find((track) => {
+            const trackLanguage = track.language?.toLowerCase() || "";
+            const trackLabel = track.label?.toLowerCase() || "";
+
+            return (
+              trackLanguage.includes(trackIdSuffix) ||
+              trackLabel.includes(trackIdSuffix) ||
+              trackLanguage.includes(expectedTrackId) ||
+              trackLabel.includes(expectedTrackId)
+            );
+          });
+
+          if (targetTrack) {
+            matchMethod = "contains_match";
+          }
+        }
+
+        // Strategy 4: Android-specific - match by track index based on language order
+        // On Android ExoPlayer, tracks might not expose Cloudflare IDs at all
+        if (!targetTrack) {
+          // Get all languages from mapping in order
+          const mappingLanguages = Array.from(audioTrackMapping.keys());
+          const requestedIndex = mappingLanguages.indexOf(normalizedLang);
+
+          // Try to get track at the same index position
+          if (
+            requestedIndex >= 0 &&
+            requestedIndex < player.availableAudioTracks.length
+          ) {
+            targetTrack = player.availableAudioTracks[requestedIndex];
+            matchMethod = "android_index_match";
+          }
         }
       }
 
-      // Strategy 3: Contains match (for iOS formatted labels like "ml - English (A65E2483)")
+      // **Fallback Method: Match by label prefix (iOS-style labels)**
       if (!targetTrack) {
-        // Extract just the ID suffix (last 8 chars) for matching
-        const trackIdSuffix = expectedTrackId.slice(-8); // e.g., "a65e2483" from "en-a65e2483"
-        
         targetTrack = player.availableAudioTracks.find((track) => {
-          const trackLanguage = (track.language?.toLowerCase() || "");
-          const trackLabel = (track.label?.toLowerCase() || "");
-          
+          const trackLabel = track.label?.toLowerCase() || "";
+          const trackLanguage = track.language?.toLowerCase() || "";
+
           return (
-            trackLanguage.includes(trackIdSuffix) ||
-            trackLabel.includes(trackIdSuffix) ||
-            trackLanguage.includes(expectedTrackId) ||
-            trackLabel.includes(expectedTrackId)
+            trackLabel.startsWith(normalizedLang + " ") ||
+            trackLabel.startsWith(normalizedLang + "-") ||
+            trackLabel === normalizedLang ||
+            trackLanguage === normalizedLang
           );
         });
-        
+
         if (targetTrack) {
-          matchMethod = "contains_match";
+          matchMethod = "label_prefix_fallback";
         }
       }
-
-      // Strategy 4: Android-specific - match by track index based on language order
-      // On Android ExoPlayer, tracks might not expose Cloudflare IDs at all
-      if (!targetTrack) {
-        // Get all languages from mapping in order
-        const mappingLanguages = Array.from(audioTrackMapping.keys());
-        const requestedIndex = mappingLanguages.indexOf(normalizedLang);
-        
-        // Try to get track at the same index position
-        if (requestedIndex >= 0 && requestedIndex < player.availableAudioTracks.length) {
-          targetTrack = player.availableAudioTracks[requestedIndex];
-          matchMethod = "android_index_match";
-        }
-      }
-    }
-
-    // **Fallback Method: Match by label prefix (iOS-style labels)**
-    if (!targetTrack) {
-      targetTrack = player.availableAudioTracks.find((track) => {
-        const trackLabel = track.label?.toLowerCase() || "";
-        const trackLanguage = track.language?.toLowerCase() || "";
-
-        return (
-          trackLabel.startsWith(normalizedLang + " ") ||
-          trackLabel.startsWith(normalizedLang + "-") ||
-          trackLabel === normalizedLang ||
-          trackLanguage === normalizedLang
-        );
-      });
 
       if (targetTrack) {
-        matchMethod = "label_prefix_fallback";
-      }
-    }
+        if (player.audioTrack !== targetTrack) {
+          // Match found and different from current - switch to selected language
+          try {
+            // Track if video was playing before audio track switch
+            const wasPlaying = player.playing;
 
-    if (targetTrack) {
-      if (player.audioTrack !== targetTrack) {
-        // Match found and different from current - switch to selected language
-        try {
-          // Android-specific: Sometimes need to pause/resume for track switch to take effect
-          const wasPlaying = player.playing;
-          
-          player.audioTrack = targetTrack;
-          
-          // Android workaround: Force track switch by briefly pausing (if was playing)
-          if (Platform.OS === "android" && wasPlaying) {
-            player.pause();
-            setTimeout(() => {
-              player.play();
-            }, 50);
+            player.audioTrack = targetTrack;
+
+            // Trigger slider restart after audio track change
+            setAudioTrackChangeTimestamp(Date.now());
+
+            // Platform-specific playback handling after track switch
+            if (Platform.OS === "android" && wasPlaying) {
+              // Android workaround: Force track switch by briefly pausing
+              safePause();
+              setTimeout(() => {
+                safePlay();
+              }, 50);
+            } else if (Platform.OS === "ios" && wasPlaying) {
+              // iOS: Resume playback after track switch (iOS pauses automatically on track change)
+              setTimeout(() => {
+                safePlay();
+              }, 100);
+            }
+          } catch (error) {
+            console.error("Failed to switch audio track:", error);
           }
-        } catch (error) {
-          console.error("Failed to switch audio track:", error);
-        }
 
-        // Track analytics for language change
-        AnalyticsService.logAudioTrackChange(
-          episodeId.toString(),
-          player.audioTrack?.language || "unknown",
-          selectedLanguage,
-          player.currentTime || 0,
+          // Track analytics for language change
+          AnalyticsService.logAudioTrackChange(
+            episodeId.toString(),
+            player.audioTrack?.language || "unknown",
+            selectedLanguage,
+            player.currentTime || 0,
+          );
+        }
+      }
+    } catch (error) {
+      // Player is released or in invalid state during track matching
+      // This can happen during logout/login, quality changes, or unmounting
+      if (__DEV__) {
+        console.log(
+          "Audio track selection skipped - player unavailable:",
+          error,
         );
       }
     }
-  }, [player, selectedLanguage, episodeId, audioTracksReady, audioTrackMapping]);
+  }, [
+    player,
+    selectedLanguage,
+    episodeId,
+    audioTracksReady,
+    audioTrackMapping,
+    safePlay,
+    safePause,
+  ]);
 
   // Check if episode is locked and show unlock modal
   useEffect(() => {
@@ -678,8 +778,16 @@ const VideoScreen = ({
     }
   }, [isActive, episodeId, episodePlayback, episodes, refreshBalance]);
 
+  // Safe wrapper for playingChange event to prevent "shared object released" errors
   const { isPlaying } = useEvent(player, "playingChange", {
-    isPlaying: player.playing,
+    isPlaying: (() => {
+      try {
+        return player?.playing ?? false;
+      } catch (error) {
+        // Player in invalid state during transition
+        return false;
+      }
+    })(),
   });
 
   // Controls video playback based on screen visibility
@@ -689,18 +797,18 @@ const VideoScreen = ({
     if (isActive) {
       if (!userPaused && !isLocked && streamData?.stream_url) {
         if (!player.playing) {
-          player.play();
+          safePlay();
           logStart(selectedQuality, selectedLanguage);
         }
       } else {
         if (player.playing && (userPaused || isLocked)) {
-          player.pause();
+          safePause();
           logPause(currentTime);
         }
       }
     } else {
       if (player.playing) {
-        player.pause();
+        safePause();
         logPause(currentTime);
       }
     }
@@ -715,6 +823,8 @@ const VideoScreen = ({
     selectedQuality,
     selectedLanguage,
     currentTime,
+    safePlay,
+    safePause,
   ]);
 
   // Receives playback position updates from VideoProgressTracker component for tracking only
@@ -734,30 +844,89 @@ const VideoScreen = ({
   };
 
   // Real-time slider position updates without intervals
+  // Resilient to player reinitialization (e.g., during language/quality changes)
+  // Uses isPlaying event to restart loop after audio track or quality changes
   useEffect(() => {
     if (!isActive || !player) return;
 
     let animationFrame: number;
+    let fallbackInterval: NodeJS.Timeout;
+    let stopped = false;
+    let lastUpdateTime = Date.now();
+
+    console.log("🎬 Slider update loop started", {
+      isPlaying,
+      audioTrackChangeTimestamp,
+      playerExists: !!player,
+    });
 
     const updateSliderPosition = () => {
-      if (player) {
-        const newTime = player.currentTime ?? 0;
-        setSliderCurrentTime(newTime);
-      }
+      if (stopped) return;
 
-      if (player.playing) {
-        animationFrame = requestAnimationFrame(updateSliderPosition);
+      try {
+        // Always read from current player reference to handle reinitialization
+        if (player && typeof player.currentTime === "number") {
+          const newTime = player.currentTime ?? 0;
+          setSliderCurrentTime(newTime);
+          lastUpdateTime = Date.now();
+        }
+
+        // Continue loop only if not stopped and player is playing
+        // Use isPlaying from event to detect state changes after reinitialization
+        if (!stopped && isPlaying) {
+          animationFrame = requestAnimationFrame(updateSliderPosition);
+        }
+      } catch (error) {
+        // Player was released or reinitialized; stop loop gracefully
+        console.log(
+          "⏸️ Skipped slider update (player released or reinitialized)",
+        );
+        stopped = true;
       }
     };
 
-    updateSliderPosition();
+    // Fallback: Periodic check in case RAF loop stops (e.g., after audio track change)
+    // This ensures slider continues updating even if RAF chain breaks
+    fallbackInterval = setInterval(() => {
+      if (stopped) return;
+
+      const timeSinceLastUpdate = Date.now() - lastUpdateTime;
+
+      // If RAF hasn't updated in over 2 seconds and player is playing, force update
+      if (timeSinceLastUpdate > 2000 && isPlaying) {
+        console.log("⚠️ Slider RAF stalled, using fallback update");
+        try {
+          if (player && typeof player.currentTime === "number") {
+            const newTime = player.currentTime ?? 0;
+            setSliderCurrentTime(newTime);
+            lastUpdateTime = Date.now();
+
+            // Restart RAF loop
+            if (animationFrame) cancelAnimationFrame(animationFrame);
+            updateSliderPosition();
+          }
+        } catch (error) {
+          console.log("Fallback slider update failed:", error);
+        }
+      }
+    }, 1000);
+
+    // Start the update loop when player is playing
+    if (isPlaying) {
+      updateSliderPosition();
+    }
 
     return () => {
+      console.log("🛑 Slider update loop stopped");
+      stopped = true;
       if (animationFrame) {
         cancelAnimationFrame(animationFrame);
       }
+      if (fallbackInterval) {
+        clearInterval(fallbackInterval);
+      }
     };
-  }, [player, player?.playing, isActive]);
+  }, [player, isActive, isPlaying, audioTrackChangeTimestamp]);
 
   // Calculates video duration for UI slider
   useEffect(() => {
@@ -884,34 +1053,33 @@ const VideoScreen = ({
       const newStreamData = streamResponse.data.stream_data;
 
       // Step 2: Update stream data to trigger URL change (seamless background loading)
-      
+
       // Set pending restoration state before updating stream data
       setPendingPositionRestore(currentPosition);
       setPendingPlaybackRestore(wasPlaying);
       setPendingAudioTrackRestore(currentAudioTrack);
-      
+
       // Update stream data - this will trigger useEffect to reload video with new quality
       setStreamData(newStreamData);
       onCacheStream?.(episodeId, newStreamData);
 
       // Step 3: Send analytics about successful quality change
       const bandwidthHint = getBandwidthHint(newQuality);
-      
+
       await sendQualityAnalytics({
         episode_id: episodeId,
         quality_chosen: newQuality,
         bandwidth_hint: bandwidthHint,
         user_agent: navigator.userAgent,
-        network_type: (navigator as any)?.connection?.effectiveType || "unknown"
+        network_type:
+          (navigator as any)?.connection?.effectiveType || "unknown",
       });
-      
-
     } catch (error) {
       console.error(" Quality change failed:", error);
-      
+
       // Revert quality selection on failure
       setSelectedQuality(previousQuality);
-      
+
       // Send analytics
       try {
         await sendQualityAnalytics({
@@ -920,7 +1088,10 @@ const VideoScreen = ({
           bandwidth_hint: getBandwidthHint(newQuality),
         });
       } catch (analyticsError) {
-        console.warn("Failed to send quality failure analytics:", analyticsError);
+        console.warn(
+          "Failed to send quality failure analytics:",
+          analyticsError,
+        );
       }
     }
   };
@@ -931,11 +1102,11 @@ const VideoScreen = ({
     const wasPlaying = player.playing;
 
     if (wasPlaying) {
-      player.pause();
+      safePause();
       logPause(currentTime);
       setUserPaused(true);
     } else {
-      player.play();
+      safePlay();
       logResume(currentTime);
       setUserPaused(false);
     }
@@ -1066,73 +1237,73 @@ const VideoScreen = ({
           onEpisodesPress={() => setEpisodesVisible(true)}
         />
 
-      {/* Settings, Speed, Language, Quality Modals */}
-      <SettingsModal
-        visible={settingsVisible}
-        onClose={() => setSettingsVisible(false)}
-        onLanguagePress={() => {
-          // Close settings and open language modal
-          setSettingsVisible(false);
-          setTimeout(() => setLanguageVisible(true), 500);
-        }}
-        onSpeedPress={() => {
-          // Close settings and open speed modal
-          setSettingsVisible(false);
-          setTimeout(() => setSpeedVisible(true), 500);
-        }}
-        onQualityPress={() => {
-          // Close settings and open quality modal with longer delay
-          setSettingsVisible(false);
-          setTimeout(() => setQualityVisible(true), 500); // Increased to 500ms
-        }}
-        playbackSpeed={playbackSpeed}
-        selectedLanguage={
-          // Get language name from global languages context
-          availableLanguages.find(lang => lang.code === selectedLanguage)?.name ||
-          selectedLanguage
-        }
-        selectedQuality={selectedQuality}
-      />
-      <SpeedSelectionModal
-        visible={speedVisible}
-        onClose={() => setSpeedVisible(false)}
-        speeds={PLAYBACK_SPEEDS}
-        selectedSpeed={playbackSpeed}
-        onSelectSpeed={(speed: number) => {
-          const previousSpeed = playbackSpeed;
-          setPlaybackSpeed(speed);
-          setSpeedVisible(false);
-          // Don't reopen settings when a selection is made
-          
-          // Track playback speed change analytics
-          AnalyticsService.logEvent("video_speed_changed", {
-            episode_id: episodeId,
-            previous_speed: previousSpeed,
-            new_speed: speed,
-            timestamp: new Date().toISOString(),
-            current_position: currentTime
-          });
-        }}
-      />
-      <LanguageSelectionModal
-        visible={languageVisible}
-        onClose={() => setLanguageVisible(false)}
-        languages={availableLanguages.map(lang => ({
-          code: lang.code,
-          native: lang.native_name,
-          english: lang.name
-        }))}
-        selectedLanguage={selectedLanguage}
-        onSelectLanguage={handleLanguageChange}
-      />
-      {/* Quality Selection Modal */}
-      <QualitySelectionModal
-        visible={qualityVisible}
-        onClose={() => setQualityVisible(false)}
-        qualities={availableQualities}
-        selectedQuality={selectedQuality}
-        onSelectQuality={handleQualityChange}
-      />
+        {/* Settings, Speed, Language, Quality Modals */}
+        <SettingsModal
+          visible={settingsVisible}
+          onClose={() => setSettingsVisible(false)}
+          onLanguagePress={() => {
+            // Close settings and open language modal
+            setSettingsVisible(false);
+            setTimeout(() => setLanguageVisible(true), 500);
+          }}
+          onSpeedPress={() => {
+            // Close settings and open speed modal
+            setSettingsVisible(false);
+            setTimeout(() => setSpeedVisible(true), 500);
+          }}
+          onQualityPress={() => {
+            // Close settings and open quality modal with longer delay
+            setSettingsVisible(false);
+            setTimeout(() => setQualityVisible(true), 500); // Increased to 500ms
+          }}
+          playbackSpeed={playbackSpeed}
+          selectedLanguage={
+            // Get language name from global languages context
+            availableLanguages.find((lang) => lang.code === selectedLanguage)
+              ?.name || selectedLanguage
+          }
+          selectedQuality={selectedQuality}
+        />
+        <SpeedSelectionModal
+          visible={speedVisible}
+          onClose={() => setSpeedVisible(false)}
+          speeds={PLAYBACK_SPEEDS}
+          selectedSpeed={playbackSpeed}
+          onSelectSpeed={(speed: number) => {
+            const previousSpeed = playbackSpeed;
+            setPlaybackSpeed(speed);
+            setSpeedVisible(false);
+            // Don't reopen settings when a selection is made
+
+            // Track playback speed change analytics
+            AnalyticsService.logEvent("video_speed_changed", {
+              episode_id: episodeId,
+              previous_speed: previousSpeed,
+              new_speed: speed,
+              timestamp: new Date().toISOString(),
+              current_position: currentTime,
+            });
+          }}
+        />
+        <LanguageSelectionModal
+          visible={languageVisible}
+          onClose={() => setLanguageVisible(false)}
+          languages={availableLanguages.map((lang) => ({
+            code: lang.code,
+            native: lang.native_name,
+            english: lang.name,
+          }))}
+          selectedLanguage={selectedLanguage}
+          onSelectLanguage={handleLanguageChange}
+        />
+        {/* Quality Selection Modal */}
+        <QualitySelectionModal
+          visible={qualityVisible}
+          onClose={() => setQualityVisible(false)}
+          qualities={availableQualities}
+          selectedQuality={selectedQuality}
+          onSelectQuality={handleQualityChange}
+        />
 
         {/* Episodes Drawer */}
         <EpisodesModal
@@ -1218,7 +1389,7 @@ const VideoScreen = ({
             onSlidingComplete={(value) => {
               if (player) {
                 const oldTime = sliderCurrentTime;
-                player.currentTime = value;
+                safeSeek(value);
                 setSliderCurrentTime(value);
                 logSeek(oldTime, value);
               }

@@ -36,9 +36,12 @@ const VideoPlayerWrapper: React.FC<VideoPlayerWrapperProps> = ({
 
   const safeHeight = height - insets.top - insets.bottom;
 
+  // Validate player is in a usable state before rendering
+  const isPlayerValid = player && typeof player.play === "function";
+
   return (
     <>
-      {player && (
+      {isPlayerValid && (
         <VideoView
           style={{
             width: width,

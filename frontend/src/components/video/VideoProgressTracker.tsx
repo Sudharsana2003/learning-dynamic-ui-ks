@@ -81,17 +81,21 @@ const VideoProgressTracker: React.FC<VideoProgressTrackerProps> = ({
 
   // Tracks video progress when user starts watching
   useEffect(() => {
-    if (
-      player &&
-      player.playing &&
-      duration > 0 &&
-      player.currentTime > 0 &&
-      isActive
-    ) {
-      const now = Date.now();
-      if (lastProgressUpdate.current === 0) {
-        trackVideoProgress(player.currentTime);
+    try {
+      if (
+        player &&
+        player.playing &&
+        duration > 0 &&
+        player.currentTime > 0 &&
+        isActive
+      ) {
+        const now = Date.now();
+        if (lastProgressUpdate.current === 0) {
+          trackVideoProgress(player.currentTime);
+        }
       }
+    } catch (error) {
+      // Player was released, skip tracking
     }
   }, [
     player?.playing,
@@ -103,13 +107,17 @@ const VideoProgressTracker: React.FC<VideoProgressTrackerProps> = ({
 
   // Handles video completion when video ends or user seeks to end
   useEffect(() => {
-    if (player && duration > 0 && isActive) {
-      const currentTime = player.currentTime ?? 0;
-      const watchPercentage = (currentTime / duration) * 100;
-      // Mark as completed if video reaches 95% or actually ends
-      if (watchPercentage >= 95 && !completionTracked.current) {
-        trackVideoProgress(currentTime, true); // Force completion
+    try {
+      if (player && duration > 0 && isActive) {
+        const currentTime = player.currentTime ?? 0;
+        const watchPercentage = (currentTime / duration) * 100;
+        // Mark as completed if video reaches 95% or actually ends
+        if (watchPercentage >= 95 && !completionTracked.current) {
+          trackVideoProgress(currentTime, true); // Force completion
+        }
       }
+    } catch (error) {
+      // Player was released, skip completion tracking
     }
   }, [player?.currentTime, duration, trackVideoProgress, isActive]);
 
@@ -120,20 +128,24 @@ const VideoProgressTracker: React.FC<VideoProgressTrackerProps> = ({
     const trackingInterval = getTrackingInterval(duration);
 
     const interval = setInterval(() => {
-      if (player) {
-        const newCurrentTime = player.currentTime ?? 0;
+      try {
+        if (player) {
+          const newCurrentTime = player.currentTime ?? 0;
 
-        // Send progress data to API based on dynamic interval while video is playing
-        if (player.playing && duration > 0 && newCurrentTime > 0) {
-          const now = Date.now();
+          // Send progress data to API based on dynamic interval while video is playing
+          if (player.playing && duration > 0 && newCurrentTime > 0) {
+            const now = Date.now();
 
-          if (
-            lastProgressUpdate.current === 0 ||
-            now - lastProgressUpdate.current >= trackingInterval
-          ) {
-            trackVideoProgress(newCurrentTime);
+            if (
+              lastProgressUpdate.current === 0 ||
+              now - lastProgressUpdate.current >= trackingInterval
+            ) {
+              trackVideoProgress(newCurrentTime);
+            }
           }
         }
+      } catch (error) {
+        // Player was released, skip this interval
       }
     }, trackingInterval);
 
@@ -145,10 +157,14 @@ const VideoProgressTracker: React.FC<VideoProgressTrackerProps> = ({
     if (!isActive) return;
 
     const interval = setInterval(() => {
-      if (player) {
-        const newCurrentTime = player.currentTime ?? 0;
-        // Update parent component for analytics tracking only
-        onCurrentTimeUpdate?.(newCurrentTime);
+      try {
+        if (player) {
+          const newCurrentTime = player.currentTime ?? 0;
+          // Update parent component for analytics tracking only
+          onCurrentTimeUpdate?.(newCurrentTime);
+        }
+      } catch (error) {
+        // Player was released, skip analytics update
       }
     }, 5000); // Update analytics every 5 seconds
 
