@@ -46,7 +46,7 @@ stages:
     - task: AzureWebApp@1
       displayName: 'Deploy to Azure Web App'
       inputs:
-        azureSubscription: 'Victopia Labs Subscription(2)(bb6322b2-6423-4c18-a271-3726fd096bb3)'
+        azureSubscription: 'VictopiaLabsSubscription'
         appName: $(webAppName)
         package: '$(Build.ArtifactStagingDirectory)/build/*.zip'
         runtimeStack: 'PYTHON|3.10'
