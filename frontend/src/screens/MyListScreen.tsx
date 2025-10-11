@@ -148,6 +148,7 @@ export default function MyListScreen() {
   }, [t, handleError]);
 
   const fetchHistory = useCallback(async (page: number = 1) => {
+    console.log('fetchHistory called with page:', page);
     if (page === 1) {
       setLoadingHistory(true);
       setHistory([]);
@@ -161,8 +162,12 @@ export default function MyListScreen() {
       const newHistory = res.data?.history || [];
       const pagination = res.data?.pagination;
       
+      console.log('fetchHistory response - newHistory count:', newHistory.length);
+      console.log('fetchHistory response - first few items:', newHistory.slice(0, 3));
+      
       if (page === 1) {
         setHistory(newHistory);
+        console.log('Set history state with', newHistory.length, 'items');
       } else {
         setHistory((prev) => [...prev, ...newHistory]);
       }
@@ -209,6 +214,8 @@ export default function MyListScreen() {
   );
 
   const toggleSelect = (id: number) => {
+    console.log(`Toggling select for tab: ${tab}, id: ${id}`);
+    console.log('Current selectedHistory before toggle:', selectedHistory);
     if (tab === "following") {
       setSelectedEpisodes((prev) =>
         prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
@@ -218,23 +225,29 @@ export default function MyListScreen() {
         prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
       );
     } else if (tab === "history") {
-      setSelectedHistory((prev) =>
-        prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
-      );
+      setSelectedHistory((prev) => {
+        const newSelection = prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id];
+        console.log('New history selection:', newSelection);
+        return newSelection;
+      });
     }
   };
 
   const enterChoose = () => {
+    console.log('Entering choose mode');
     setChoosing(true);
     setSelectedEpisodes([]);
     setSelectedShows([]);
     setSelectedHistory([]);
+    console.log('Reset all selections');
   };
   const exitChoose = () => {
+    console.log('Exiting choose mode');
     setChoosing(false);
     setSelectedEpisodes([]);
     setSelectedShows([]);
     setSelectedHistory([]);
+    console.log('Reset all selections on exit');
   };
 
   const onRemoveConfirmed = async () => {
@@ -255,25 +268,33 @@ export default function MyListScreen() {
         exitChoose();
       } else if (tab === "history") {
         if (!selectedHistory.length) return;
-        // Direct API call with episode IDs array
+        console.log('Deleting watch history with IDs:', selectedHistory);
+        // Direct API call with watch history IDs array
         await deleteWatchHistory(selectedHistory);
-        await fetchHistory();
+        console.log('Watch history deleted successfully');
+        console.log('About to call fetchHistory to refresh...');
+        try {
+          await fetchHistory();
+          console.log('fetchHistory completed successfully');
+        } catch (fetchError) {
+          console.error('Error in fetchHistory:', fetchError);
+        }
         setShowConfirm(false);
         exitChoose();
       }
     } catch (error) {
       handleError(error, 'removeItems', {
         showAlert: true,
-        fallbackMessage: t("my_list_screen.failed_to_remove_items"),
+        fallbackMessage: t("my_list_screen.failed_to_remove_items") || "Failed to remove items",
         retryCallback: onRemoveConfirmed,
       });
     }
   };
 
   const TABS: { key: TabKey; label: string }[] = [
-    { key: "following", label: t("my_list_screen.following_tab") },
-    { key: "history", label: t("my_list_screen.watch_history_tab") },
-    { key: "reserved", label: t("my_list_screen.reserved_tab") },
+    { key: "following", label: t("my_list_screen.following_tab") || "Following" },
+    { key: "history", label: t("my_list_screen.watch_history_tab") || "History" },
+    { key: "reserved", label: t("my_list_screen.reserved_tab") || "Reserved" },
   ];
 
   // Handle scroll to update tab state in real-time
@@ -441,13 +462,13 @@ export default function MyListScreen() {
   const renderHistoryItem = ({ item }: { item: HistoryItem }) => {
     const episode = item.episode;
     const inChoose = isChoosing;
-    const isChecked = selectedHistory.includes(episode?.id);
+    const isChecked = selectedHistory.includes(item.id); // Use watch history ID, not episode ID
 
     return (
       <TouchableOpacity
         onPress={() => {
           if (inChoose) {
-            toggleSelect(episode.id);
+            toggleSelect(item.id); // Use watch history ID for selection
           } else {
             const showId = episode?.show?.id;
             if (showId) {
@@ -462,7 +483,7 @@ export default function MyListScreen() {
         style={styles.row}
       >
         {inChoose && (
-          <TouchableOpacity onPress={() => toggleSelect(episode?.id)}>
+          <TouchableOpacity onPress={() => toggleSelect(item.id)}> {/* Use watch history ID */}
             {isChecked ? (
               <CircleTickIcon width={22} height={22} />
             ) : (
@@ -481,14 +502,12 @@ export default function MyListScreen() {
 
         <View style={{ flex: 1 }}>
           <Text style={[typography.bodyText]}>
-            {episode?.show?.title ?? t("my_list_screen.untitled_show")}
+            {episode?.show?.title ?? (t("my_list_screen.untitled_show") || "Untitled Show")}
           </Text>
           <Text style={[typography.bodyText, styles.genre]}>
             {episode?.title
-              ? `${t("my_list_screen.ep_prefix")}${episode.episode_number}: ${
-                  episode.title
-                }`
-              : `${t("my_list_screen.ep_prefix")}${episode.episode_number}`}
+              ? `${t("my_list_screen.ep_prefix") || "Ep "}${episode.episode_number}: ${episode.title}`
+              : `${t("my_list_screen.ep_prefix") || "Ep "}${episode.episode_number}`}
           </Text>
           <Text style={[typography.bodyText, styles.ep]}>
             {episode?.show?.genre?.name || "—"}
@@ -568,9 +587,21 @@ export default function MyListScreen() {
   const removeDisabled = () => {
     if (!isChoosing) return true;
 
-    if (tab === "following") return selectedEpisodes?.length === 0;
-    if (tab === "reserved") return selectedShows?.length === 0;
-    if (tab === "history") return selectedHistory?.length === 0;
+    if (tab === "following") {
+      const disabled = selectedEpisodes?.length === 0;
+      console.log('Remove disabled check - following:', disabled, 'selected:', selectedEpisodes?.length);
+      return disabled;
+    }
+    if (tab === "reserved") {
+      const disabled = selectedShows?.length === 0;
+      console.log('Remove disabled check - reserved:', disabled, 'selected:', selectedShows?.length);
+      return disabled;
+    }
+    if (tab === "history") {
+      const disabled = selectedHistory?.length === 0;
+      console.log('Remove disabled check - history:', disabled, 'selected:', selectedHistory?.length);
+      return disabled;
+    }
 
     return true;
   };

@@ -601,40 +601,29 @@ class VideoProgressTrackingView(APIView):
                 f"percentage={percentage_watched}, session={session_id}"
             )
 
-            # Get the most recent watch history for this user-episode (if any)
-            try:
-                watch_history = VideoWatchHistory.objects.filter(
-                    user=request.user,
-                    episode=episode
-                ).latest('watched_at')
+            # Check if the last watch history entry (any episode) was for the same episode
+            # to prevent duplicate entries
+            last_watch_any_episode = VideoWatchHistory.objects.filter(
+                user=request.user
+            ).order_by('-watched_at').first()
+            
+            is_duplicate = (
+                last_watch_any_episode and 
+                last_watch_any_episode.episode_id == episode.id
+            )
 
-                # If previous watch was completed and user is starting fresh (repeat watch),
-                # create a new watch history record
-                if watch_history.completed and current_time < 10 and percentage_watched < 10:
-                    logger.info(
-                        f"Creating new watch history for repeat watch: "
-                        f"user={request.user.id}, episode={episode_id}"
-                    )
-                    watch_history = VideoWatchHistory.objects.create(
-                        user=request.user,
-                        episode=episode,
-                        last_position=current_time,
-                        total_duration=total_duration,
-                        watch_percentage=percentage_watched,
-                        completed=False
-                    )
-                else:
-                    # Update existing record with latest progress (don't go backwards)
-                    watch_history.last_position = current_time
-                    watch_history.total_duration = total_duration
-                    watch_history.watch_percentage = max(
-                        watch_history.watch_percentage, percentage_watched)
-                    watch_history.completed = watch_history.watch_percentage >= 90.0
-                    watch_history.watched_at = timezone.now()  # Update timestamp
-                    watch_history.save()
-
-            except VideoWatchHistory.DoesNotExist:
-                # Create first watch history record for this episode
+            if is_duplicate:
+                # Update the existing last watch history entry instead of creating a new one
+                watch_history = last_watch_any_episode
+                watch_history.last_position = current_time
+                watch_history.total_duration = total_duration
+                watch_history.watch_percentage = max(
+                    watch_history.watch_percentage, percentage_watched)
+                watch_history.completed = watch_history.watch_percentage >= 90.0
+                watch_history.watched_at = timezone.now()
+                watch_history.save()
+            else:
+                # Create new watch history entry - different episode than last watched
                 watch_history = VideoWatchHistory.objects.create(
                     user=request.user,
                     episode=episode,
@@ -929,21 +918,21 @@ class UserVideoHistoryView(APIView):
         )
 
     def delete(self, request):
-        """Remove episodes from watch history"""
-        episode_ids = request.data.get("episode_ids", [])
+        """Remove specific watch history entries by their IDs"""
+        watch_history_ids = request.data.get("watch_history_ids", [])
 
-        if not episode_ids or not isinstance(episode_ids, list):
+        if not watch_history_ids or not isinstance(watch_history_ids, list):
             return Response(
-                {"error": "episode_ids array is required"},
+                {"error": "watch_history_ids array is required"},
                 status=status.HTTP_400_BAD_REQUEST
             )
 
         try:
             # Convert to integers and validate
-            episode_ids = [int(eid) for eid in episode_ids]
+            watch_history_ids = [int(wid) for wid in watch_history_ids]
         except (ValueError, TypeError):
             return Response(
-                {"error": "episode_ids must be an array of integers"},
+                {"error": "watch_history_ids must be an array of integers"},
                 status=status.HTTP_400_BAD_REQUEST
             )
 
@@ -951,21 +940,21 @@ class UserVideoHistoryView(APIView):
         existing = set(
             VideoWatchHistory.objects.filter(
                 user=request.user,
-                episode_id__in=episode_ids
-            ).values_list("episode_id", flat=True)
+                id__in=watch_history_ids
+            ).values_list("id", flat=True)
         )
 
         # Perform bulk deletion
         deleted_count, _ = VideoWatchHistory.objects.filter(
             user=request.user,
-            episode_id__in=episode_ids
+            id__in=watch_history_ids
         ).delete()
 
         removed_ids = sorted(existing)
 
         return Response(
             {
-                "message": f"Removed {len(removed_ids)} episodes from watch history"
+                "message": f"Removed {len(removed_ids)} watch history entries"
             },
             status=status.HTTP_200_OK
         )
@@ -1540,7 +1529,8 @@ class SearchView(APIView):
             )
         else:
             # Return newest shows for discovery/trending section
-            trending = Show.objects.order_by("-created_at")
+            # Exclude coming soon titles to keep discovery focused on available content
+            trending = Show.objects.filter(is_coming_soon=False).order_by("-created_at")
             shows_qs = trending
             # Add episode count for consistency with search results
             shows_qs = shows_qs.select_related('genre').annotate(

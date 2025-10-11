@@ -6,6 +6,8 @@ import {
   TouchableOpacity,
   FlatList,
   Keyboard,
+  TouchableWithoutFeedback,
+  Modal,
 } from "react-native";
 import StyledSolidButton from "../components/StyledSolidButton";
 import { useNavigation } from "@react-navigation/native";
@@ -22,11 +24,11 @@ import AnalyticsService from "../services/AnalyticsService";
 import KeyboardAwareContainer from "../components/KeyboardAwareContainer";
 
 const COUNTRY_CODES = [
-  { code: "IN", name: "India", dial_code: "+91" },
-  { code: "US", name: "United States", dial_code: "+1" },
-  { code: "GB", name: "United Kingdom", dial_code: "+44" },
-  { code: "AE", name: "United Arab Emirates", dial_code: "+971" },
-  { code: "AU", name: "Australia", dial_code: "+61" },
+  { code: "IN", name: "India", dial_code: "+91", phoneLength: 10 },
+  { code: "US", name: "United States", dial_code: "+1", phoneLength: 10 },
+  { code: "GB", name: "United Kingdom", dial_code: "+44", phoneLength: 10 },
+  { code: "AE", name: "United Arab Emirates", dial_code: "+971", phoneLength: 9 },
+  { code: "AU", name: "Australia", dial_code: "+61", phoneLength: 9 },
 ];
 
 const PhoneNumberVerifyScreen: React.FC = () => {
@@ -37,6 +39,11 @@ const PhoneNumberVerifyScreen: React.FC = () => {
   const [modalVisible, setModalVisible] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState<{ phone?: string }>({});
+
+  // Get current country info for validation
+  const getCurrentCountry = () => {
+    return COUNTRY_CODES.find(country => country.dial_code === callingCode) || COUNTRY_CODES[0];
+  };
 
   // Initialize analytics
   const { logLoginAttempt } = useAuthAnalytics();
@@ -49,6 +56,23 @@ const PhoneNumberVerifyScreen: React.FC = () => {
       typeof t("otp_verification_screen.verify_otp_button"),
       t("otp_verification_screen.verify_otp_button"),
     );
+    // Validate phone number length for selected country
+    const currentCountry = getCurrentCountry();
+    if (!phone) {
+      setErrors({ phone: t("phone_number_verify_screen.phone_required") || "Phone number is required" });
+      return;
+    }
+    
+    if (phone.length !== currentCountry.phoneLength) {
+      setErrors({ 
+        phone: t("phone_number_verify_screen.invalid_phone_length", { 
+          country: currentCountry.name, 
+          length: currentCountry.phoneLength 
+        }) || `Phone number must be ${currentCountry.phoneLength} digits for ${currentCountry.name}`
+      });
+      return;
+    }
+
     try {
       await phoneNumberSchema.validate(
         { phone, callingCode },
@@ -114,7 +138,7 @@ const PhoneNumberVerifyScreen: React.FC = () => {
           title={"Continue"}
           onPress={handleContinue}
           loading={loading}
-          disabled={!phone}
+          disabled={!phone || phone.length !== getCurrentCountry().phoneLength}
         />
       }
     >
@@ -179,6 +203,7 @@ const PhoneNumberVerifyScreen: React.FC = () => {
                 flex: 1,
                 paddingHorizontal: 10,
                 fontSize: 16,
+                fontWeight: 'normal',
               }}
               placeholder={t(
                 "phone_number_verify_screen.mobile_number_placeholder",
@@ -186,7 +211,19 @@ const PhoneNumberVerifyScreen: React.FC = () => {
               placeholderTextColor="#999"
               keyboardType="phone-pad"
               value={phone}
-              onChangeText={setPhone}
+              onChangeText={(text) => {
+                const currentCountry = getCurrentCountry();
+                // Only allow numeric input and restrict to country-specific length
+                const numericText = text.replace(/[^0-9]/g, '');
+                if (numericText.length <= currentCountry.phoneLength) {
+                  setPhone(numericText);
+                  // Clear errors when user starts typing valid input
+                  if (errors.phone && numericText.length > 0) {
+                    setErrors({});
+                  }
+                }
+              }}
+              maxLength={getCurrentCountry().phoneLength}
             />
           </View>
 
@@ -194,48 +231,83 @@ const PhoneNumberVerifyScreen: React.FC = () => {
             <Text
               style={[
                 typography.smallText,
-                { color: "#FF2D55", marginTop: 12 },
+                { color: "#FF2D55", marginTop: 4 },
               ]}
             >
               {errors.phone}
             </Text>
           )}
 
-          {modalVisible && (
-            <View
-              style={{
-                backgroundColor: "#fff",
-                borderRadius: 10,
-                borderWidth: 1,
-                borderColor: "#ccc",
-                maxHeight: 200,
-                marginTop: 5,
-              }}
-            >
-              <FlatList
-                data={COUNTRY_CODES}
-                keyExtractor={(item) => item.code}
-                renderItem={({ item }) => (
-                  <TouchableOpacity
-                    style={{
-                      paddingVertical: 10,
-                      paddingHorizontal: 12,
-                      borderBottomWidth: 1,
-                      borderBottomColor: "#eee",
-                    }}
-                    onPress={() => {
-                      setCallingCode(item.dial_code);
-                      setModalVisible(false);
-                    }}
-                  >
-                    <Text style={[typography.bodyText, { color: "#000" }]}>
-                      {item.name} ({item.dial_code})
-                    </Text>
-                  </TouchableOpacity>
-                )}
-              />
-            </View>
-          )}
+          {/* Full-screen modal with dropdown content */}
+          <Modal
+            transparent={true}
+            visible={modalVisible}
+            animationType="none"
+            onRequestClose={() => setModalVisible(false)}
+          >
+            <TouchableWithoutFeedback onPress={() => setModalVisible(false)}>
+              <View
+                style={{
+                  flex: 1,
+                  backgroundColor: 'transparent',
+                }}
+              >
+                {/* Position dropdown content exactly where it should appear */}
+                <View
+                  style={{
+                    position: 'absolute',
+                    top: 320, // Adjust this value based on your input field position
+                    left: 20,
+                    right: 20,
+                  }}
+                >
+                  <TouchableWithoutFeedback onPress={() => {}}>
+                    <View
+                      style={{
+                        backgroundColor: "#fff",
+                        borderRadius: 10,
+                        borderWidth: 1,
+                        borderColor: "#ccc",
+                        elevation: 5,
+                        shadowColor: '#000',
+                        shadowOffset: { width: 0, height: 2 },
+                        shadowOpacity: 0.25,
+                        shadowRadius: 3.84,
+                      }}
+                    >
+                      {COUNTRY_CODES.map((item, index) => (
+                        <TouchableOpacity
+                          key={item.code}
+                          style={{
+                            paddingVertical: 10,
+                            paddingHorizontal: 12,
+                            borderBottomWidth: index < COUNTRY_CODES.length - 1 ? 1 : 0,
+                            borderBottomColor: "#eee",
+                          }}
+                          onPress={() => {
+                            setCallingCode(item.dial_code);
+                            setModalVisible(false);
+                            // Clear phone number if it exceeds new country's length limit
+                            if (phone.length > item.phoneLength) {
+                              setPhone(phone.substring(0, item.phoneLength));
+                            }
+                            // Clear errors when country changes
+                            if (errors.phone) {
+                              setErrors({});
+                            }
+                          }}
+                        >
+                          <Text style={[typography.bodyText, { color: "#000" }]}>
+                            {item.name} ({item.dial_code})
+                          </Text>
+                        </TouchableOpacity>
+                      ))}
+                    </View>
+                  </TouchableWithoutFeedback>
+                </View>
+              </View>
+            </TouchableWithoutFeedback>
+          </Modal>
         </View>
       </View>
     </KeyboardAwareContainer>

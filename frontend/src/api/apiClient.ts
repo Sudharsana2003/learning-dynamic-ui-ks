@@ -70,6 +70,7 @@ apiClient.interceptors.request.use(
           method: config.method?.toUpperCase(),
           headers: config.headers,
           params: config.params,
+          data: config.data, // Add request body to logs
         });
       }
 
