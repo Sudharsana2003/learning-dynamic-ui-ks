@@ -220,14 +220,6 @@ const VideoScreen = ({
     if (!player || !streamData?.stream_url || loadingStream || !isActive) return;
 
     try {
-      console.log("🔄 Updating player source:", {
-        episodeId,
-        hasStreamUrl: !!streamData?.stream_url,
-        isActive,
-        loadingStream,
-        newSource: streamData.stream_url
-      });
-      
       // Pause before changing source to prevent audio-only states
       if (player.playing) {
         safePause();
