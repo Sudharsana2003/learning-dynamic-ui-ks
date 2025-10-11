@@ -14,6 +14,7 @@ from .views import (
     UserProgressStatsView,
     UserVideoHistoryView,
     VideoProgressTrackingView,
+    VideoProgressBatchTrackingView,
     VideoQualitiesView,
     get_episodes_list,
     MyListView,
@@ -54,6 +55,12 @@ urlpatterns = [
         VideoProgressTrackingView.as_view(),
         name="video_progress",
     ),
+    # Batch video progress tracking (POST: batch analytics)
+    path(
+        "video/progress/batch/<int:episode_id>/",
+        VideoProgressBatchTrackingView.as_view(),
+        name="video_progress_batch",
+    ),
     # User video history (GET: viewing history)
     path("video/history/", UserVideoHistoryView.as_view(), name="user_video_history"),
     # Video quality options (GET: available qualities)
@@ -65,5 +72,5 @@ urlpatterns = [
         name="episode_metadata",
     ),
     path('show/<int:show_id>/episodes/', get_episodes_list, name='show-episodes'),
-    
+
 ]

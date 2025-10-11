@@ -660,6 +660,166 @@ class VideoProgressTrackingView(APIView):
             )
 
 
+class VideoProgressBatchTrackingView(APIView):
+    """
+    Batch track video viewing progress for performance optimization
+
+    Handles multiple progress data points in a single API call to reduce
+    server load and prevent 503 errors from high-frequency individual requests.
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, episode_id):
+        """
+        Track video viewing progress in batch
+
+        Expected data:
+        - session_id: Unique session identifier  
+        - progress_data: Array of progress data points with:
+          - current_time: Current playback position in seconds
+          - total_duration: Total video duration in seconds  
+          - percentage_watched: Percentage of video watched
+          - completed: Boolean indicating if episode was completed
+          - timestamp: When this data point was captured
+        """
+        try:
+            episode = get_object_or_404(Episode, id=episode_id, is_active=True)
+
+            # Verify user has access to this episode
+            unlock_service = EpisodeUnlockService()
+            access_check = unlock_service.check_episode_access(request.user, episode_id)
+
+            if not access_check.get("has_access", False):
+                return Response(
+                    {
+                        "error": "No access to this episode",
+                        "access_reason": access_check.get("access_reason"),
+                        "episode_id": episode_id,
+                        "has_access": False,
+                        "coin_cost": episode.coin_cost or 0,
+                        "user_balance": access_check.get("user_balance", 0),
+                    },
+                    status=status.HTTP_403_FORBIDDEN,
+                )
+
+            session_id = request.data.get("session_id")
+            progress_data = request.data.get("progress_data", [])
+
+            if not progress_data:
+                return Response(
+                    {"error": "No progress data provided"},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+
+            # Process batch data points to find the latest/most complete state
+            latest_progress = None
+            max_percentage = 0
+            completion_detected = False
+
+            for data_point in progress_data:
+                current_time = data_point.get("current_time", 0)
+                total_duration = data_point.get("total_duration", 0)
+                percentage_watched = data_point.get("percentage_watched", 0)
+                completed = data_point.get("completed", False)
+
+                # Track highest percentage and completion status
+                if percentage_watched > max_percentage:
+                    max_percentage = percentage_watched
+                    latest_progress = data_point
+
+                if completed:
+                    completion_detected = True
+
+            if not latest_progress:
+                return Response(
+                    {"error": "Invalid progress data"},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+
+            # Extract final values from latest progress
+            final_time = latest_progress.get("current_time", 0)
+            final_duration = latest_progress.get("total_duration", 0)
+            final_percentage = max_percentage
+            final_completed = completion_detected or final_percentage >= 90.0
+
+            # Log batch processing details
+            logger.info(
+                f"Batch video progress: user={request.user.id}, episode={episode_id}, "
+                f"batch_size={len(progress_data)}, final_time={final_time}, "
+                f"final_percentage={final_percentage}, completed={final_completed}, "
+                f"session={session_id}"
+            )
+
+            # Update or create watch history with final batch state
+            try:
+                watch_history = VideoWatchHistory.objects.filter(
+                    user=request.user,
+                    episode=episode
+                ).latest('watched_at')
+
+                # Check if this is a fresh restart of completed content
+                if (watch_history.completed and final_time < 10 and
+                        final_percentage < 10):
+                    logger.info(
+                        f"Creating new watch history for repeat watch: "
+                        f"user={request.user.id}, episode={episode_id}"
+                    )
+                    watch_history = VideoWatchHistory.objects.create(
+                        user=request.user,
+                        episode=episode,
+                        last_position=final_time,
+                        total_duration=final_duration,
+                        watch_percentage=final_percentage,
+                        completed=final_completed
+                    )
+                else:
+                    # Update existing record (never decrease percentage)
+                    watch_history.last_position = final_time
+                    watch_history.total_duration = final_duration
+                    watch_history.watch_percentage = max(
+                        watch_history.watch_percentage, final_percentage
+                    )
+                    watch_history.completed = (
+                        watch_history.completed or final_completed
+                    )
+                    watch_history.watched_at = timezone.now()
+                    watch_history.save()
+
+            except VideoWatchHistory.DoesNotExist:
+                # Create first watch history record
+                watch_history = VideoWatchHistory.objects.create(
+                    user=request.user,
+                    episode=episode,
+                    last_position=final_time,
+                    total_duration=final_duration,
+                    watch_percentage=final_percentage,
+                    completed=final_completed
+                )
+
+            return Response(
+                {
+                    "message": f"Batch progress tracked successfully ({len(progress_data)} data points)",
+                    "episode_id": episode_id,
+                    "processed_count": len(progress_data),
+                    "final_time": final_time,
+                    "final_percentage": final_percentage,
+                    "completed": watch_history.completed,
+                }
+            )
+
+        except Episode.DoesNotExist:
+            return Response(
+                {"error": "Episode not found"}, status=status.HTTP_404_NOT_FOUND
+            )
+        except Exception as e:
+            logger.error(f"Error processing batch progress: {str(e)}")
+            return Response(
+                {"error": "Internal server error"},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+
+
 class UserVideoHistoryView(APIView):
     """
     User's video viewing history and analytics
@@ -1357,7 +1517,7 @@ class SearchView(APIView):
         from utils.translation_utils import get_request_language, activate_request_language
         language = get_request_language(request)
         activate_request_language(language)
-        
+
         query = request.query_params.get("q", "").strip()
         page = int(request.query_params.get("page", 1))
         limit = int(request.query_params.get("limit", 20))
