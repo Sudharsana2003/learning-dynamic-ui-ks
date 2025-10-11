@@ -8,7 +8,7 @@ import MyListFilled from "../assets/Navbar/MyListFilled.svg";
 import MyListOutlined from "../assets/Navbar/MyListOutlined.svg";
 import ProfileFilled from "../assets/Navbar/ProfileFilled.svg";
 import ProfileOutlined from "../assets/Navbar/ProfileOutlined.svg";
-import { StyleSheet, View } from "react-native";
+import { StyleSheet, View, Text } from "react-native";
 import MyListScreen from "@screens/MyListScreen";
 import { useTranslation } from "react-i18next";
 import { typography } from "theme/typography";
@@ -16,8 +16,16 @@ import { scaleSize, getResponsiveSpacing } from "../utils/responsiveUtils";
 
 const Tab = createBottomTabNavigator();
 
-// Responsive icon size that scales with screen dimensions
 const iconSize = scaleSize(22); // Reduced to leave more space for text labels
+
+const makeLabel =
+  (text: string) =>
+  ({ color }: { focused: boolean; color: string }) =>
+    (
+      <Text style={[typography.bodyText, styles.tabLabel, { color }]}>
+        {text}
+      </Text>
+    );
 
 export default function BottomTabNavigator() {
   const { t } = useTranslation();
@@ -27,7 +35,7 @@ export default function BottomTabNavigator() {
         headerShown: false,
         tabBarActiveTintColor: "#CF2E4E",
         tabBarInactiveTintColor: "#5C5C5C",
-        tabBarLabelStyle: [typography.bodyText, styles.tabLabel],
+        tabBarLabelStyle: styles.tabLabel,
         tabBarStyle: {
           height: scaleSize(70), // Increased height to accommodate responsive text
           paddingBottom: getResponsiveSpacing(8), // Increased bottom padding
@@ -57,21 +65,21 @@ export default function BottomTabNavigator() {
         name="Home"
         component={HomeScreen}
         options={{
-          tabBarLabel: t("bottom_tabs.home"),
+          tabBarLabel: makeLabel(t("bottom_tabs.home")),
         }}
       />
       <Tab.Screen
         name="My List"
         component={MyListScreen}
         options={{
-          tabBarLabel: t("bottom_tabs.my_list"),
+          tabBarLabel: makeLabel(t("bottom_tabs.my_list")),
         }}
       />
       <Tab.Screen
         name="Profile"
         component={ProfileScreen}
         options={{
-          tabBarLabel: t("bottom_tabs.profile"),
+          tabBarLabel: makeLabel(t("bottom_tabs.profile")),
         }}
       />
     </Tab.Navigator>
@@ -79,10 +87,9 @@ export default function BottomTabNavigator() {
 }
 
 const styles = StyleSheet.create({
-  // override only spacing/size, leave font to typography  
+  // override only spacing/size, leave font to typography
   tabLabel: {
-    color: "#5C5C5C",
     marginBottom: scaleSize(4), // Increased margin for better text positioning
-    marginTop: scaleSize(2), // Added top margin to center text better
+    marginTop: scaleSize(2),
   },
 });
