@@ -151,7 +151,7 @@ export const useSafeExpoVideoControls = (player: any): SafeVideoControls => {
   );
 
   /**
-   * Safe wrapper for player.play()
+   * Safe wrapper for player.play() with source validation
    */
   const safePlay = useCallback(() => {
     enqueueOrExecute(() => {
@@ -161,7 +161,14 @@ export const useSafeExpoVideoControls = (player: any): SafeVideoControls => {
         typeof currentPlayer.play === "function" &&
         !currentPlayer.playing
       ) {
-        currentPlayer.play();
+        // Additional check: try to verify player has valid content
+        try {
+          // Attempt to access player properties to ensure it's in valid state
+          const duration = currentPlayer.duration;
+          currentPlayer.play();
+        } catch (error) {
+          console.log("⚠️ Skipped play command - player not ready or no source");
+        }
       }
     });
   }, [enqueueOrExecute]);

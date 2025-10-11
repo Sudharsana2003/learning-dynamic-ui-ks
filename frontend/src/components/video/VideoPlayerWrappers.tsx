@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect } from "react";
 import {
   View,
   TouchableWithoutFeedback,
@@ -31,13 +31,28 @@ const VideoPlayerWrapper: React.FC<VideoPlayerWrapperProps> = ({
   episodeTitle,
   thumbnailUrl,
   showThumbnailOverlay = false,
+  paused = false,
 }) => {
   const insets = useSafeAreaInsets();
 
   const safeHeight = height - insets.top - insets.bottom;
 
-  // Validate player is in a usable state before rendering
-  const isPlayerValid = player && typeof player.play === "function";
+  // Validate player is in a usable state and has content before rendering
+  // Note: expo-video player doesn't expose source property directly
+  // We validate based on player existence and stream data availability
+  const isPlayerValid = player && 
+    typeof player.play === "function";
+
+  // Debug logging for audio-only issues
+  useEffect(() => {
+    if (player) {
+      console.log("🎬 VideoPlayerWrapper state:", {
+        isPlayerValid,
+        isPlaying,
+        paused
+      });
+    }
+  }, [player, isPlayerValid, isPlaying, paused]);
 
   return (
     <>

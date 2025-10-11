@@ -20,6 +20,7 @@ interface BuyCoinsModalProps {
   userBalance: number; // from parent
   onClose: () => void;
   onPurchaseSuccess: () => void;
+  onModalHide?: () => void;
 }
 
 const BuyCoinsModal: React.FC<BuyCoinsModalProps> = ({
@@ -28,6 +29,7 @@ const BuyCoinsModal: React.FC<BuyCoinsModalProps> = ({
   userBalance,
   onClose,
   onPurchaseSuccess,
+  onModalHide,
 }) => {
   const { t } = useTranslation();
   const [packages, setPackages] = useState<CoinPackage[]>([]);
@@ -81,6 +83,7 @@ const BuyCoinsModal: React.FC<BuyCoinsModalProps> = ({
       animationOutTiming={500}
       style={{ justifyContent: "flex-end", margin: 0 }}
       accessibilityLabel={t("buy_coins_modal.accessibility_label")}
+      onModalHide={onModalHide}
     >
       <View style={styles.container}>
         {/* Drag Handle */}

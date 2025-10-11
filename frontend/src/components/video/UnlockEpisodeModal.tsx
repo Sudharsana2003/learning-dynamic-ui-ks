@@ -14,6 +14,7 @@ interface UnlockEpisodeModalProps {
   onUnlock: () => void;
   onCloseEpisodesModal?: () => void;
   onOpenEpisodesList?: () => void;
+  onModalHide?: () => void;
 }
 
 const UnlockEpisodeModal: React.FC<UnlockEpisodeModalProps> = ({
@@ -25,6 +26,7 @@ const UnlockEpisodeModal: React.FC<UnlockEpisodeModalProps> = ({
   onUnlock,
   onCloseEpisodesModal,
   onOpenEpisodesList,
+  onModalHide,
 }) => {
   const { t } = useTranslation();
   const cost = episode?.coin_cost ?? 0;
@@ -40,7 +42,8 @@ const UnlockEpisodeModal: React.FC<UnlockEpisodeModalProps> = ({
 
   const handleClose = () => {
     onClose();
-    setTimeout(() => onOpenEpisodesList?.(), 300);
+    // Remove setTimeout - episodes list opening will be handled by state machine
+    onOpenEpisodesList?.();
   };
 
   return (
@@ -53,6 +56,7 @@ const UnlockEpisodeModal: React.FC<UnlockEpisodeModalProps> = ({
       useNativeDriver
       onBackdropPress={handleClose}
       onBackButtonPress={handleClose}
+      onModalHide={onModalHide}
     >
       {/* CARD */}
       <View style={styles.card}>

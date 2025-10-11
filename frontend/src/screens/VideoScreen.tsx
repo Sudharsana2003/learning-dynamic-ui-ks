@@ -43,8 +43,15 @@ import AnalyticsService from "../services/AnalyticsService";
 import { usePerformanceAnalytics } from "../hooks/usePerformanceAnalytics";
 import { useErrorHandling } from "../hooks/useErrorHandling";
 import { useSafeExpoVideoControls } from "../hooks/useSafeExpoVideoControls";
+import { useModalStateMachine } from "../hooks/useModalStateMachine";
+import { useVideoPlayerDebug } from "../utils/videoDebugUtils";
 import NetworkErrorFallback from "../components/NetworkErrorFallback";
 import ErrorBoundary from "../components/ErrorBoundary";
+
+// Import debug utilities in development
+if (__DEV__) {
+  require("../utils/videoDebugDev");
+}
 
 type VideoScreenProps = {
   episodeId: number;
@@ -119,6 +126,7 @@ const VideoScreen = ({
   const [currentTime, setCurrentTime] = useState(0);
   const [sliderCurrentTime, setSliderCurrentTime] = useState(0);
   const [duration, setDuration] = useState(18);
+  const [pendingSeekValue, setPendingSeekValue] = useState<number | null>(null); // Track pending seek target
 
   const [settingsVisible, setSettingsVisible] = useState(false);
   const [speedVisible, setSpeedVisible] = useState(false);
@@ -129,10 +137,10 @@ const VideoScreen = ({
   const [selectedQuality, setSelectedQuality] = useState(DEFAULT_QUALITY);
   const [availableQualities, setAvailableQualities] = useState<string[]>([]);
 
-  // --- Unlock Episode Modal state ---
-  const [unlockModalVisible, setUnlockModalVisible] = useState(false);
-  const [unlockSuccessModalVisible, setUnlockSuccessModalVisible] =
-    useState(false);
+  // --- Modal State Machine (replaces multiple boolean states) ---
+  const modalStateMachine = useModalStateMachine();
+
+  // --- Episode state ---
   const [currentEpisode, setCurrentEpisode] = useState<any>(null);
 
   // Get user balance from context (replaces manual state management)
@@ -141,7 +149,6 @@ const VideoScreen = ({
     refreshBalance,
     spendCoins: deductCoins,
   } = useUserBalance();
-  const [showBuyCoinsModal, setShowBuyCoinsModal] = useState(false);
 
   // --- My List state (server-backed) ---
   const [isInList, setIsInList] = useState(false);
@@ -184,13 +191,16 @@ const VideoScreen = ({
   const showThumbnail = currentEp?.show?.thumbnail;
   const displayThumbnail = isLocked ? showThumbnail : thumbnailUrl;
 
-  // Initialize video player with stream URL
-  const player = useVideoPlayer(streamData?.stream_url ?? "", (p) => {
-    p.loop = false; // Disable loop - video should stop at end
-  });
+  // Initialize video player with stream URL (only when available and ready)
+  const player = useVideoPlayer(
+    streamData?.stream_url && !loadingStream && isActive ? streamData.stream_url : null, 
+    (p) => {
+      p.loop = false; // Disable loop - video should stop at end
+    }
+  );
 
   // Initialize safe video controls to prevent "shared object released" errors
-  const { safePlay, safePause, safeSeek } = useSafeExpoVideoControls(player);
+  const { safePlay, safePause, safeReplay, safeSeek } = useSafeExpoVideoControls(player);
 
   // Get user preferences from context (replaces SecureStore access)
   const {
@@ -211,16 +221,29 @@ const VideoScreen = ({
 
   // Update player source when stream URL changes (prevents "shared object released" errors)
   useEffect(() => {
-    if (!player || !streamData?.stream_url) return;
+    if (!player || !streamData?.stream_url || loadingStream || !isActive) return;
 
     try {
+      console.log("🔄 Updating player source:", {
+        episodeId,
+        hasStreamUrl: !!streamData?.stream_url,
+        isActive,
+        loadingStream,
+        newSource: streamData.stream_url
+      });
+      
+      // Pause before changing source to prevent audio-only states
+      if (player.playing) {
+        safePause();
+      }
+      
       // Use replace() to update video source without recreating player
-      // This prevents the "Cannot cast Integer to VideoPlayer" error
       player.replace(streamData.stream_url);
+      
     } catch (error) {
       console.error("Failed to update player source:", error);
     }
-  }, [player, streamData?.stream_url]);
+  }, [player, streamData?.stream_url, episodeId, isActive, loadingStream, safePause]);
 
   // Non-blocking MyList status management with smart caching
   useEffect(() => {
@@ -260,27 +283,8 @@ const VideoScreen = ({
 
   // Notify parent component about modal state changes to control FlatList scrolling
   useEffect(() => {
-    const hasOpenModal =
-      settingsVisible ||
-      speedVisible ||
-      languageVisible ||
-      qualityVisible ||
-      episodesVisible ||
-      unlockModalVisible ||
-      unlockSuccessModalVisible ||
-      showBuyCoinsModal;
-    onModalStateChange?.(hasOpenModal);
-  }, [
-    settingsVisible,
-    speedVisible,
-    languageVisible,
-    qualityVisible,
-    episodesVisible,
-    unlockModalVisible,
-    unlockSuccessModalVisible,
-    showBuyCoinsModal,
-    onModalStateChange,
-  ]);
+    onModalStateChange?.(modalStateMachine.isModalOpen);
+  }, [modalStateMachine.isModalOpen, onModalStateChange]);
 
   // Handle Android back button to close modals instead of navigating back
   useEffect(() => {
@@ -770,11 +774,11 @@ const VideoScreen = ({
 
     if (isLocked) {
       setCurrentEpisode(currentEp);
-      setUnlockModalVisible(true);
+      modalStateMachine.showModal('unlock', currentEp);
       // Refresh balance from context (uses cache if fresh)
       refreshBalance();
     } else {
-      setUnlockModalVisible(false);
+      modalStateMachine.closeModal();
     }
   }, [isActive, episodeId, episodePlayback, episodes, refreshBalance]);
 
@@ -790,24 +794,54 @@ const VideoScreen = ({
     })(),
   });
 
+  // Initialize video debugging (development only)
+  const { logState } = useVideoPlayerDebug(
+    episodeId,
+    player,
+    isActive,
+    isPlaying,
+    loadingStream,
+    userPaused,
+    isLocked,
+    streamData
+  );
+
   // Controls video playback based on screen visibility
   // Manage play/pause based on active state & user intent
   useEffect(() => {
     if (!player) return;
+    
+    console.log("🎮 Playback control triggered:", {
+      episodeId,
+      isActive,
+      userPaused,
+      isLocked,
+      hasStreamUrl: !!streamData?.stream_url,
+      loadingStream,
+      playerPlaying: player.playing
+    });
+
     if (isActive) {
-      if (!userPaused && !isLocked && streamData?.stream_url) {
+      if (!userPaused && !isLocked && streamData?.stream_url && !loadingStream) {
         if (!player.playing) {
+          console.log("▶️ Starting playback");
+          logState("PLAY_ATTEMPTED");
           safePlay();
           logStart(selectedQuality, selectedLanguage);
         }
       } else {
-        if (player.playing && (userPaused || isLocked)) {
+        if (player.playing && (userPaused || isLocked || loadingStream || !streamData?.stream_url)) {
+          console.log("⏸️ Pausing playback (user paused, locked, loading, or no stream URL)");
+          logState("PAUSE_CONDITION_MET");
           safePause();
           logPause(currentTime);
         }
       }
     } else {
+      // Immediately pause when not active (out of focus/scroll)
       if (player.playing) {
+        console.log("⏸️ Pausing playback (not active)");
+        logState("PAUSE_INACTIVE");
         safePause();
         logPause(currentTime);
       }
@@ -816,6 +850,7 @@ const VideoScreen = ({
     isActive,
     userPaused,
     isLocked,
+    loadingStream,
     streamData?.stream_url,
     player,
     logStart,
@@ -825,6 +860,7 @@ const VideoScreen = ({
     currentTime,
     safePlay,
     safePause,
+    episodeId,
   ]);
 
   // Receives playback position updates from VideoProgressTracker component for tracking only
@@ -867,7 +903,25 @@ const VideoScreen = ({
         // Always read from current player reference to handle reinitialization
         if (player && typeof player.currentTime === "number") {
           const newTime = player.currentTime ?? 0;
-          setSliderCurrentTime(newTime);
+          
+          // If we have a pending seek, check if the player has reached the target position
+          if (pendingSeekValue !== null) {
+            const seekTolerance = 0.5; // 0.5 second tolerance
+            const hasReachedTarget = Math.abs(newTime - pendingSeekValue) <= seekTolerance;
+            
+            if (hasReachedTarget) {
+              // Seek completed - clear pending state and resume normal updates
+              setPendingSeekValue(null);
+              setSliderCurrentTime(newTime);
+            } else {
+              // Seek still in progress - keep slider at target position
+              setSliderCurrentTime(pendingSeekValue);
+            }
+          } else {
+            // No pending seek - normal automatic updates
+            setSliderCurrentTime(newTime);
+          }
+          
           lastUpdateTime = Date.now();
         }
 
@@ -898,7 +952,22 @@ const VideoScreen = ({
         try {
           if (player && typeof player.currentTime === "number") {
             const newTime = player.currentTime ?? 0;
-            setSliderCurrentTime(newTime);
+            
+            // Apply same logic as main update loop
+            if (pendingSeekValue !== null) {
+              const seekTolerance = 0.5;
+              const hasReachedTarget = Math.abs(newTime - pendingSeekValue) <= seekTolerance;
+              
+              if (hasReachedTarget) {
+                setPendingSeekValue(null);
+                setSliderCurrentTime(newTime);
+              } else {
+                setSliderCurrentTime(pendingSeekValue);
+              }
+            } else {
+              setSliderCurrentTime(newTime);
+            }
+            
             lastUpdateTime = Date.now();
 
             // Restart RAF loop
@@ -926,7 +995,7 @@ const VideoScreen = ({
         clearInterval(fallbackInterval);
       }
     };
-  }, [player, isActive, isPlaying, audioTrackChangeTimestamp]);
+  }, [player, isActive, isPlaying, audioTrackChangeTimestamp, pendingSeekValue]);
 
   // Calculates video duration for UI slider
   useEffect(() => {
@@ -938,9 +1007,29 @@ const VideoScreen = ({
     if (player) player.playbackRate = playbackSpeed;
   }, [playbackSpeed, player]);
 
+  // Immediate pause when video becomes inactive (out of focus/scroll)
+  useEffect(() => {
+    if (!isActive && player && player.playing) {
+      console.log("🚫 Immediate pause - video out of focus");
+      logState("IMMEDIATE_PAUSE_OUT_OF_FOCUS");
+      safePause();
+    }
+  }, [isActive, player, safePause, logState]);
+
+  // Emergency pause when no stream URL available but player is playing (prevents audio-only)
+  useEffect(() => {
+    if (player && player.playing && !streamData?.stream_url) {
+      console.log("🚨 Emergency pause - no stream URL but player playing");
+      logState("EMERGENCY_PAUSE_NO_SOURCE");
+      safePause();
+    }
+  }, [player, streamData?.stream_url, safePause, logState]);
+
   // Reset userPaused when episode changes & becomes active (optional design choice)
   useEffect(() => {
     if (isActive) setUserPaused(false);
+    // Clear any pending seek when episode changes
+    setPendingSeekValue(null);
   }, [episodeId, isActive]);
 
   // Handles episode unlock with coin payment
@@ -954,12 +1043,9 @@ const VideoScreen = ({
       deductCoins(coinCost);
 
       await spendCoins(currentEpisode.id, coinCost);
-      setUnlockModalVisible(false);
-
-      // Small delay to ensure smooth transition and avoid modal overlap
-      setTimeout(() => {
-        setUnlockSuccessModalVisible(true);
-      }, 100);
+      
+      // Transition to success modal (no delays needed)
+      modalStateMachine.transitionToModal('success', currentEpisode);
 
       // Refresh episodes data
       onRefreshEpisodes?.();
@@ -979,19 +1065,19 @@ const VideoScreen = ({
   };
 
   const handleUnlockModalClose = () => {
-    setUnlockModalVisible(false);
+    modalStateMachine.closeModal();
   };
 
   const handleUnlockSuccessModalClose = () => {
-    setUnlockSuccessModalVisible(false);
+    modalStateMachine.closeModal();
   };
 
   // Handle after successful coin purchase
   const handlePurchaseSuccess = () => {
     // Refresh user balance from context (force refresh to get latest)
     refreshBalance(true);
-    setShowBuyCoinsModal(false);
-    setUnlockModalVisible(true); // Return to unlock modal
+    // Transition back to unlock modal
+    modalStateMachine.transitionToModal('unlock', currentEpisode);
   };
 
   const handleOpenEpisodesList = () => {
@@ -1100,14 +1186,24 @@ const VideoScreen = ({
     if (!player) return;
 
     const wasPlaying = player.playing;
+    const currentTime = player.currentTime ?? 0;
+    const duration = player.duration ?? 0;
+    const hasEnded = duration > 0 && currentTime >= duration * 0.95; // Consider 95%+ as "ended"
 
     if (wasPlaying) {
       safePause();
       logPause(currentTime);
       setUserPaused(true);
     } else {
-      safePlay();
-      logResume(currentTime);
+      if (hasEnded) {
+        // Video has ended - restart from beginning
+        safeReplay();
+        logStart(selectedQuality, selectedLanguage); // Log as new start
+      } else {
+        // Video paused mid-way - resume normally
+        safePlay();
+        logResume(currentTime);
+      }
       setUserPaused(false);
     }
 
@@ -1202,13 +1298,14 @@ const VideoScreen = ({
             spinnerColor="#E50914"
           />
         ) : (
-          player && (
+          // Only render player when we have both player and stream URL
+          player && streamData?.stream_url && (
             <VideoPlayerWrapper
               player={player}
-              isPlaying={isPlaying && !isLocked} // Don't play if locked
+              isPlaying={isPlaying && !isLocked && !loadingStream} // Don't play if locked or loading
               togglePlayback={isLocked ? () => {} : togglePlayback} // Disable toggle if locked
               thumbnailUrl={displayThumbnail}
-              paused={!isPlaying || isLocked} // Always paused if locked
+              paused={!isPlaying || isLocked || loadingStream} // Always paused if locked or loading
               duration={duration}
               episodeTitle={episodeTitle}
               showThumbnailOverlay={isLocked} // Show thumbnail overlay for locked videos
@@ -1321,13 +1418,12 @@ const VideoScreen = ({
 
         {/* Unlock Episode Modal */}
         <UnlockEpisodeModal
-          visible={unlockModalVisible}
-          episode={currentEpisode}
+          {...modalStateMachine.getModalProps('unlock')}
+          episode={modalStateMachine.modalData || currentEpisode}
           userBalance={userBalance ?? 0}
           onClose={handleUnlockModalClose}
           onBuyCoins={() => {
-            setUnlockModalVisible(false);
-            setShowBuyCoinsModal(true);
+            modalStateMachine.transitionToModal('buyCoins', currentEpisode);
           }}
           onUnlock={handleUnlock}
           onOpenEpisodesList={handleOpenEpisodesList}
@@ -1335,8 +1431,8 @@ const VideoScreen = ({
 
         {/* UnlockSuccessModal integration */}
         <UnlockSuccessModal
-          visible={unlockSuccessModalVisible}
-          episode={currentEpisode}
+          {...modalStateMachine.getModalProps('success')}
+          episode={modalStateMachine.modalData || currentEpisode}
           coinsSpent={currentEpisode?.coin_cost || 0}
           newBalance={userBalance ?? 0}
           onClose={handleUnlockSuccessModalClose}
@@ -1344,8 +1440,8 @@ const VideoScreen = ({
 
         {/* BuyCoinsModal integration */}
         <BuyCoinsModal
-          visible={showBuyCoinsModal}
-          onClose={() => setShowBuyCoinsModal(false)}
+          {...modalStateMachine.getModalProps('buyCoins')}
+          onClose={() => modalStateMachine.closeModal()}
           onPurchaseSuccess={handlePurchaseSuccess}
           userBalance={userBalance ?? 0}
           episodeCost={currentEpisode?.coin_cost}
@@ -1386,12 +1482,31 @@ const VideoScreen = ({
             minimumTrackTintColor="#fff"
             maximumTrackTintColor="#999"
             thumbTintColor="#fff"
+            onValueChange={(value) => {
+              // Provide immediate visual feedback during dragging
+              setSliderCurrentTime(value);
+            }}
             onSlidingComplete={(value) => {
               if (player) {
                 const oldTime = sliderCurrentTime;
+                
+                // Set pending seek value to prevent slider snap-back
+                setPendingSeekValue(value);
+                
+                // Perform the seek operation
                 safeSeek(value);
+                
+                // Keep the slider at the user's chosen position
                 setSliderCurrentTime(value);
+                
+                // Log the seek operation
                 logSeek(oldTime, value);
+                
+                // Safety fallback: clear pending seek after 3 seconds if not cleared by position detection
+                // This prevents the slider from getting stuck if seek detection fails
+                setTimeout(() => {
+                  setPendingSeekValue(null);
+                }, 3000);
               }
             }}
           />
