@@ -1113,7 +1113,10 @@ const VideoScreen = ({
     const wasPlaying = player.playing;
     const currentTime = player.currentTime ?? 0;
     const duration = player.duration ?? 0;
-    const hasEnded = duration > 0 && currentTime >= duration * 0.95; // Consider 95%+ as "ended"
+    // Consider video ended if we're within last 0.5s OR >=98% OR native ended state
+    const hasEnded =
+      duration > 0 &&
+      (currentTime >= duration - 0.5 || currentTime / duration >= 0.98);
 
     if (wasPlaying) {
       safePause();
@@ -1121,11 +1124,20 @@ const VideoScreen = ({
       setUserPaused(true);
     } else {
       if (hasEnded) {
-        // Video has ended - restart from beginning
+        // Force restart from beginning for reliability (some devices keep ct at duration - epsilon)
+        try {
+          // Attempt clean seek to 0 before replay
+          if (currentTime > 0.25) {
+            safeSeek(0);
+          } else {
+            // Ensure internal state resets
+            safeSeek(0);
+          }
+        } catch {}
+        // Use safeReplay (has internal fallback) then confirm playback
         safeReplay();
-        logStart(selectedQuality, selectedLanguage); // Log as new start
+        logStart(selectedQuality, selectedLanguage); // Treat as a new start
       } else {
-        // Video paused mid-way - resume normally
         safePlay();
         logResume(currentTime);
       }
@@ -1407,6 +1419,7 @@ const VideoScreen = ({
             minimumTrackTintColor="#fff"
             maximumTrackTintColor="#999"
             thumbTintColor="#fff"
+            tapToSeek={true}
             onValueChange={(value) => {
               // Provide immediate visual feedback during dragging
               setSliderCurrentTime(value);

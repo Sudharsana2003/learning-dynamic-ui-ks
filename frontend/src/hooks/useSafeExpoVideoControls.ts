@@ -69,7 +69,7 @@ export const useSafeExpoVideoControls = (player: any): SafeVideoControls => {
             error?.message?.includes("cast")
           ) {
             console.log(
-              "Player command skipped (player released or unavailable)",
+              "Player command skipped (player released or unavailable)"
             );
           } else {
             console.log("Player command failed:", error?.message || error);
@@ -147,7 +147,7 @@ export const useSafeExpoVideoControls = (player: any): SafeVideoControls => {
         runSafely(command);
       }
     },
-    [runSafely],
+    [runSafely]
   );
 
   /**
@@ -167,7 +167,9 @@ export const useSafeExpoVideoControls = (player: any): SafeVideoControls => {
           const duration = currentPlayer.duration;
           currentPlayer.play();
         } catch (error) {
-          console.log("⚠️ Skipped play command - player not ready or no source");
+          console.log(
+            "⚠️ Skipped play command - player not ready or no source"
+          );
         }
       }
     });
@@ -195,12 +197,45 @@ export const useSafeExpoVideoControls = (player: any): SafeVideoControls => {
   const safeReplay = useCallback(() => {
     enqueueOrExecute(() => {
       const currentPlayer = playerRef.current;
-      if (currentPlayer && currentPlayer.replay) {
-        currentPlayer.replay();
-      } else if (currentPlayer) {
-        // Fallback: seek to start and play
-        currentPlayer.currentTime = 0;
-        currentPlayer.play();
+      if (!currentPlayer) return;
+
+      const attemptFallback = () => {
+        try {
+          if (
+            currentPlayer &&
+            typeof currentPlayer.play === "function" &&
+            !currentPlayer.playing
+          ) {
+            // Force seek + play as a reliable restart
+            try {
+              currentPlayer.currentTime = 0;
+            } catch {}
+            currentPlayer.play();
+          }
+        } catch (e) {
+          console.log("Replay fallback failed", e);
+        }
+      };
+
+      try {
+        if (currentPlayer.replay) {
+          currentPlayer.replay();
+          // Verify replay actually started; if not, fallback
+          setTimeout(() => {
+            try {
+              if (!currentPlayer.playing) {
+                attemptFallback();
+              }
+            } catch {
+              attemptFallback();
+            }
+          }, 120);
+        } else {
+          attemptFallback();
+        }
+      } catch (e) {
+        // Last resort
+        attemptFallback();
       }
     });
   }, [enqueueOrExecute]);
@@ -225,7 +260,7 @@ export const useSafeExpoVideoControls = (player: any): SafeVideoControls => {
         }
       });
     },
-    [enqueueOrExecute],
+    [enqueueOrExecute]
   );
 
   return {
