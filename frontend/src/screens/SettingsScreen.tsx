@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, Pressable, Switch } from "react-native";
 import { useNavigation, useFocusEffect } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { RootStackParamList } from "../types/navigation";
+import { useTranslation } from "react-i18next";
 import { typography } from "../theme/typography";
 import RightArrow from "../assets/profilePage/RightArrow.svg";
 import BackButton from "@/components/StyledBackButton";
@@ -12,7 +13,8 @@ import DocumentIcon from "@/assets/settingsPage/document.svg";
 import PrivacyIcon from "@/assets/settingsPage/privacyPolicy.svg";
 import DeleteIcon from "@/assets/settingsPage/delete.svg";
 import CacheIcon from "@/assets/settingsPage/clearCache.svg";
-import { getUserProfile } from "../api/user";
+import { useUserPreferences } from "../contexts/UserPreferencesContext";
+import { useLanguages } from "../contexts/LanguagesContext";
 import openExternalLink from "@/utils/externalLinking";
 import {
   getCacheSize,
@@ -35,33 +37,23 @@ type SettingsScreenNavigationProp =
   NativeStackNavigationProp<RootStackParamList>;
 
 const SettingsScreen = () => {
+  const { t } = useTranslation();
   const navigation = useNavigation<SettingsScreenNavigationProp>();
   const [notificationsEnabled, setNotificationsEnabled] = useState<boolean | null>(null);
   const [clearCacheModalVisible, setClearCacheModalVisible] = useState(false);
   const [deleteAccountModalVisible, setDeleteAccountModalVisible] =
     useState(false);
-  const [currentLanguage, setCurrentLanguage] = useState<string>("Tamil");
   const [cacheSize, setCacheSize] = useState<string>("568 MB");
+  
+  // Get cached language data from contexts 
+  const { selectedLanguage } = useUserPreferences();
+  const { languages } = useLanguages();
+  
+  // Get display name for current language
+  const currentLanguage = languages.find(lang => lang.code === selectedLanguage)?.name || "Tamil";
   
   // Initialize error handling
   const { handleError, error: settingsError, hasError, clearError } = useErrorHandling();
-
-  const fetchUserLanguage = async () => {
-    try {
-      const response = await getUserProfile();
-      const audioLanguage = response.data.audio_language;
-
-      if (audioLanguage?.name) {
-        setCurrentLanguage(audioLanguage.name);
-      }
-    } catch (error) {
-      console.error("Failed to fetch user profile:", error);
-      handleError(error, 'SettingsScreen.fetchUserLanguage', {
-        showAlert: false, // Silent failure - keep default language
-        fallbackMessage: 'Unable to load language preference.'
-      });
-    }
-  };
 
    // Load cache size and notification preference on component mount
   useEffect(() => {
@@ -113,16 +105,15 @@ const SettingsScreen = () => {
   };
 
   useEffect(() => {
-    fetchUserLanguage();
     // Load cache size on component mount and perform cleanup
     loadCacheSize();
     performCacheCleanup().catch(console.error);
   }, []);
 
-  // Re-fetch when screen comes into focus
+  // Re-fetch cache size when screen comes into focus
   useFocusEffect(
     useCallback(() => {
-      fetchUserLanguage();
+      loadCacheSize();
     }, [])
   );
 
@@ -200,7 +191,7 @@ const SettingsScreen = () => {
         <BackButton
           onPress={handleGoBack}
           color="#FFFFFF"
-          label="Settings"
+          label={t("settings_screen.title")}
           labelStyle={[typography.heading1]}
         />
         <NetworkErrorFallback
@@ -208,7 +199,6 @@ const SettingsScreen = () => {
           onRetry={() => {
             clearError();
             // Retry loading settings
-            fetchUserLanguage();
             loadCacheSize();
             loadNotificationPreference();
           }}
@@ -223,7 +213,7 @@ const SettingsScreen = () => {
         <BackButton
           onPress={handleGoBack}
           color="#FFFFFF"
-          label="Settings"
+          label={t("settings_screen.title")}
           labelStyle={[typography.heading1]} // label styles not applied
         />
         <View style={styles.menuContainer}>
@@ -231,7 +221,7 @@ const SettingsScreen = () => {
             <View style={styles.menuItemText}>
               <NotificationIcon />
               <Text style={[typography.bodyText, styles.menuText]}>
-                Notification
+                {t("settings_screen.notification")}
               </Text>
             </View>
             <Switch
@@ -252,7 +242,7 @@ const SettingsScreen = () => {
           <Pressable style={styles.menuItem} onPress={handleLanguagePress}>
             <View style={styles.menuItemText}>
               <LanguageIcon />
-              <Text style={[typography.bodyText, styles.menuText]}>Language</Text>
+              <Text style={[typography.bodyText, styles.menuText]}>{t("settings_screen.language")}</Text>
             </View>
             <View style={styles.menuItemRight}>
               <Text style={[typography.bodyText, styles.menuValue]}>
@@ -266,7 +256,7 @@ const SettingsScreen = () => {
             <View style={styles.menuItemText}>
               <CacheIcon />
               <Text style={[typography.bodyText, styles.menuText]}>
-                Clear cache
+                {t("settings_screen.clear_cache")}
               </Text>
             </View>
             <View style={styles.menuItemRight}>
@@ -281,7 +271,7 @@ const SettingsScreen = () => {
             <View style={styles.menuItemText}>
               <DocumentIcon />
               <Text style={[typography.bodyText, styles.menuText]}>
-                Terms & Conditions
+                {t("settings_screen.terms_conditions")}
               </Text>
             </View>
             <RightArrow width={6} height={10} />
@@ -291,7 +281,7 @@ const SettingsScreen = () => {
             <View style={styles.menuItemText}>
               <PrivacyIcon />
               <Text style={[typography.bodyText, styles.menuText]}>
-                Privacy Policy
+                {t("settings_screen.privacy_policy")}
               </Text>
             </View>
             <RightArrow width={6} height={10} />
@@ -301,7 +291,7 @@ const SettingsScreen = () => {
             <View style={styles.menuItemText}>
               <DeleteIcon />
               <Text style={[typography.bodyText, styles.menuText]}>
-                Delete Account
+                {t("settings_screen.delete_account")}
               </Text>
             </View>
             <RightArrow width={6} height={10} />

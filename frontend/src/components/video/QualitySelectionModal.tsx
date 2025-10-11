@@ -77,7 +77,10 @@ const QualitySelectionModal: React.FC<Props> = ({
 
   const panResponder = useRef(
     PanResponder.create({
-      onStartShouldSetPanResponder: () => true,
+      // IMPORTANT: do NOT capture every touch start, otherwise child TouchableOpacity onPress
+      // will be delayed or require a second tap. We only want to become responder once a
+      // meaningful vertical drag is detected.
+      onStartShouldSetPanResponder: () => false,
       onMoveShouldSetPanResponder: (_, gestureState) => {
         return Math.abs(gestureState.dy) > 5;
       },
@@ -118,6 +121,8 @@ const QualitySelectionModal: React.FC<Props> = ({
           }).start();
         }
       },
+      // Allow other responders (like press handlers) to take over if needed
+      onPanResponderTerminationRequest: () => true,
     })
   ).current;
 
@@ -191,7 +196,7 @@ const QualitySelectionModal: React.FC<Props> = ({
                     flex: 1,
                   }}
                 >
-                  {t("videoPlayer.quality")}
+                  {t("quality_selection_modal.title")}
                 </Text>
               </View>
 

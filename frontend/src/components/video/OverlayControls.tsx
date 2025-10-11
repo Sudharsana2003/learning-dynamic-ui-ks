@@ -7,6 +7,7 @@ import AddToListFilledIcon from "@assets/videoPlayer/AddToListFilledIcon.svg";
 import PlaylistIcon from "@assets/videoPlayer/episodPlayIcon.svg";
 import ShareIcon from "@assets/videoPlayer/shareIcon.svg";
 import { typography } from "theme/typography";
+import { useTranslation } from "react-i18next";
 
 const { height } = Dimensions.get("window");
 
@@ -16,7 +17,10 @@ const OverlayControls: React.FC<any> = ({
   isInList,
   onShare,
   onEpisodesPress,
-}) => (
+}) => {
+  const { t } = useTranslation();
+  
+  return (
   <View
     style={{
       position: "absolute",
@@ -33,7 +37,7 @@ const OverlayControls: React.FC<any> = ({
     >
       <SettingsIcon width={30} height={30} />
       <Text style={[typography.smallText, { fontSize: 12, marginTop: 4 }]}>
-        Settings
+        {t("overlay_controls.settings")}
       </Text>
     </TouchableOpacity>
 
@@ -48,7 +52,7 @@ const OverlayControls: React.FC<any> = ({
         <AddToListIcon width={30} height={30} />
       )}
       <Text style={[typography.smallText, { fontSize: 12, marginTop: 4 }]}>
-        {isInList ? "Added " : "My List "}
+        {isInList ? t("overlay_controls.added") : t("overlay_controls.my_list")}
       </Text>
     </TouchableOpacity>
 
@@ -59,7 +63,7 @@ const OverlayControls: React.FC<any> = ({
     >
       <PlaylistIcon width={30} height={30} />
       <Text style={[typography.smallText, { fontSize: 12, marginTop: 4 }]}>
-        Episodes
+        {t("overlay_controls.episodes")}
       </Text>
     </TouchableOpacity>
 
@@ -70,10 +74,11 @@ const OverlayControls: React.FC<any> = ({
     >
       <ShareIcon width={30} height={30} />
       <Text style={[typography.smallText, { fontSize: 12, marginTop: 4 }]}>
-        Share
+        {t("overlay_controls.share")}
       </Text>
     </TouchableOpacity>
   </View>
-);
+  );
+};
 
 export default OverlayControls;

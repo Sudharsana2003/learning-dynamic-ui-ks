@@ -167,26 +167,100 @@
     "ep_prefix": "Ep."
   },
   "profile_screen": {
-    "error_alert_title": "Error",
-    "failed_to_load_profile": "Failed to load profile data",
+    "default_user_name": "User",
+    "id_label": "ID",
+    "my_coins": "My Coins",
+    "coins": "Coins",
+    "get_more_coins": "Get More Coins",
+    "current_coin_balance": "Current coin balance",
+    "settings": "Settings",
+    "help_feedback": "Helps & feedback",
+    "logout": "Logout",
     "purchase_successful": "Purchase Successful!",
     "purchase_successful_message": "You've successfully purchased {{coinAmount}} coins for {{currencySymbol}}{{price}}",
-    "logout_alert_title": "Logout",
-    "logout_alert_message": "Are you sure you want to logout?",
-    "cancel_button": "Cancel",
-    "logout_button": "Logout",
-    "failed_to_logout": "Failed to logout. Please try again.",
-    "copied_alert_title": "Copied",
-    "id_copied_to_clipboard": "ID copied to clipboard",
-    "failed_to_copy_id": "Failed to copy ID",
-    "user_placeholder": "User",
-    "id_prefix": "ID",
-    "my_coins_title": "My Coins",
-    "coins_suffix": "Coins",
-    "get_more_coins_button": "Get More Coins",
-    "current_coin_balance": "Current coin balance",
-    "settings_menu": "Settings",
-    "help_feedback_menu": "Helps & feedback"
+    "logout_title": "Logout",
+    "logout_message": "Are you sure you want to logout?",
+    "cancel": "Cancel",
+    "error": "Error",
+    "logout_error": "Failed to logout. Please try again.",
+    "copied": "Copied",
+    "id_copied": "ID copied to clipboard",
+    "copy_error": "Failed to copy ID",
+    "profile_error": "Profile Error",
+    "profile_error_message": "Unable to load profile. Please try logging out and back in."
+  },
+  "settings_modal": {
+    "title": "Settings",
+    "audio_language": "Audio Language",
+    "video_quality": "Video Quality",
+    "playback_speed": "Playback Speed",
+    "audio_language_accessibility": "Audio language {{language}}",
+    "video_quality_accessibility": "Video quality {{quality}}",
+    "playback_speed_accessibility": "Playback speed {{speed}}x",
+    "modal_accessibility": "Settings modal"
+  },
+  "settings_screen": {
+    "title": "Settings",
+    "notification": "Notification",
+    "language": "Language",
+    "clear_cache": "Clear cache",
+    "terms_conditions": "Terms & Conditions",
+    "privacy_policy": "Privacy Policy",
+        "delete_account": "Delete Account"
+  },
+  "clear_cache_modal": {
+    "confirmation": "Are you sure you want to clear all cache?",
+    "cancel": "Cancel",
+    "clear": "Clear"
+  },
+  "delete_account_modal": {
+    "confirmation": "Are you sure you want to delete your account?",
+    "warning": "This will permanently delete your profile and all data",
+    "cancel": "Cancel",
+    "delete": "Delete",
+    "error_title": "Error",
+    "error_message": "Failed to delete account. Please try again later."
+  },
+  "select_language_screen": {
+    "loading": "Loading languages...",
+    "title": "Select Language",
+    "description": "This will be the language used for audio playback in stories and shows",
+    "save": "Save",
+    "continue": "Continue",
+    "info_note": "Audio language can be changed anytime in Settings.",
+    "error_title": "Error",
+    "load_error": "Failed to load languages. Please try again.",
+    "selection_required": "Selection Required",
+    "selection_message": "Please select a language.",
+    "update_error": "Failed to update language. Please try again."
+  },
+  "verification_success_screen": {
+    "title": "Verified!!",
+    "message": "Your account has been verified successfully",
+    "button": "Start Exploring"
+  },
+  "topbar": {
+    "search": "Search"
+  },
+  "coin_purchase_component": {
+    "loading": "Loading packages...",
+    "load_error": "Failed to load coin packages",
+    "coins": "coins",
+    "bonus_coins": "bonus coins",
+    "per_coin": "coin"
+  },
+  "overlay_controls": {
+    "settings": "Settings",
+    "my_list": "My List",
+    "added": "Added",
+    "episodes": "Episodes",
+    "share": "Share"
+  },
+  "unlock_episode_modal": {
+    "title": "Unlock Episode",
+    "unlock_now": "Unlock Now",
+    "buy_more_coins": "Buy More Coins",
+    "need_more_coins": "You need more coins to unlock this episode"
   },
   "search_screen": {
     "search_placeholder": "Search shows",

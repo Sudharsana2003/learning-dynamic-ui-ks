@@ -1,11 +1,5 @@
 import React, { useState, useRef, useEffect, useContext } from "react";
-import {
-  View,
-  Text,
-  TextInput,
-  KeyboardAvoidingView,
-  Platform,
-} from "react-native";
+import { View, Text, TextInput } from "react-native";
 import StyledSolidButton from "../components/StyledSolidButton";
 import { useNavigation, useRoute } from "@react-navigation/native";
 import SecondaryLogo from "@assets/loginVerification/Secondary-logo.svg";
@@ -17,6 +11,7 @@ import { otpSchema } from "../schemas/validationSchemas";
 import { getErrorMessage } from "utils/error.";
 import { AuthContext } from "../../App";
 import { useTranslation } from "react-i18next";
+import KeyboardAwareContainer from "../components/KeyboardAwareContainer";
 
 const OTP_LENGTH = 6;
 
@@ -174,131 +169,127 @@ const OtpVerificationScreen: React.FC = () => {
   };
 
   return (
-    <KeyboardAvoidingView
-      style={{
-        flex: 1,
-        backgroundColor: "#121212",
-        paddingHorizontal: 20,
-        paddingTop: 60,
-      }}
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
+    <KeyboardAwareContainer
+      style={{ flex: 1, backgroundColor: "#121212" }}
+      contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 60 }}
+      initialScrollToBottom
+      stickToBottomOnKeyboard
+      lockToBottomOnKeyboard
+      footer={
+        <StyledSolidButton
+          title={String(t("otp_verification_screen.verify_otp_button"))}
+          onPress={handleVerify}
+          loading={loading}
+          disabled={otp.some((d) => !d)}
+        />
+      }
     >
-      <View style={{ flex: 1, justifyContent: "space-between" }}>
-        <View>
-          <View style={{ marginBottom: 16, alignItems: "center" }}>
-            <SecondaryLogo width={480} height={80} />
-          </View>
+      <View>
+        <View style={{ marginBottom: 16, alignItems: "center" }}>
+          <SecondaryLogo width={480} height={80} />
+        </View>
 
-          <View
-            style={{
-              height: 1,
-              backgroundColor: "#5C5C5C",
-              marginBottom: 32,
-            }}
-          />
+        <View
+          style={{
+            height: 1,
+            backgroundColor: "#5C5C5C",
+            marginBottom: 32,
+          }}
+        />
 
-          <View style={{ marginBottom: 24, alignItems: "center" }}>
-            <MobileIcon width={115} height={115} />
-          </View>
+        <View style={{ marginBottom: 24, alignItems: "center" }}>
+          <MobileIcon width={115} height={115} />
+        </View>
 
-          <Text style={[typography.heading1, { marginBottom: 12 }]}>
-            {t("otp_verification_screen.title")}
-          </Text>
-          <Text style={[typography.smallText, { marginBottom: 24 }]}>
-            {t("otp_verification_screen.subtitle")}
-          </Text>
+        <Text style={[typography.heading1, { marginBottom: 12 }]}>
+          {t("otp_verification_screen.title")}
+        </Text>
+        <Text style={[typography.smallText, { marginBottom: 24 }]}>
+          {t("otp_verification_screen.subtitle")}
+        </Text>
 
-          <Text style={[typography.heading2, { marginBottom: 15 }]}>
-            {t("otp_verification_screen.verification_code_label")}
-          </Text>
+        <Text style={[typography.heading2, { marginBottom: 15 }]}>
+          {t("otp_verification_screen.verification_code_label")}
+        </Text>
 
-          <View style={{ flexDirection: "row", marginBottom: 5 }}>
-            {otp.map((digit, index) => (
-              <TextInput
-                key={index}
-                style={{
-                  flex: 1,
-                  height: 50,
-                  borderWidth: 1,
-                  borderColor: errors.otp ? "red" : "#555",
-                  borderRadius: 8,
-                  textAlign: "center",
-                  color: "#5C5C5C",
-                  fontSize: 16,
-                  marginHorizontal: 3,
-                  backgroundColor: "#fff",
-                }}
-                keyboardType="numeric"
-                maxLength={6}
-                value={digit}
-                onChangeText={(text) => handleChange(text, index)}
-                onKeyPress={({ nativeEvent }) =>
-                  handleKeyPress(nativeEvent.key, index)
-                }
-                contextMenuHidden={false}
-                selectTextOnFocus
-                textContentType="oneTimeCode"
-                autoComplete="one-time-code"
-                ref={(ref) => {
-                  if (ref) inputRefs.current[index] = ref;
-                }}
-              />
-            ))}
-          </View>
-
-          {errors.otp && (
-            <Text
-              style={[
-                typography.smallText,
-                { color: "#FF2D55", marginBottom: 10 },
-              ]}
-            >
-              {errors.otp}
-            </Text>
-          )}
-
-          <View
-            style={{
-              flexDirection: "row",
-              justifyContent: "space-between",
-              marginBottom: 8,
-            }}
-          >
-            <Text style={typography.smallText}>
-              {t("otp_verification_screen.info_text")}
-            </Text>
-            <Text style={typography.smallText}>
-              {t("otp_verification_screen.timer", {
-                timer: timer.toString().padStart(2, "0"),
-              })}
-            </Text>
-          </View>
-
-          <Text style={typography.smallText}>
-            {t("otp_verification_screen.didnt_receive_otp")}
-            <Text
+        <View style={{ flexDirection: "row", marginBottom: 5 }}>
+          {otp.map((digit, index) => (
+            <TextInput
+              key={index}
               style={{
-                color: timer === 0 ? "#CF2E4E" : "#999",
+                flex: 1,
+                height: 50,
+                borderWidth: 1,
+                borderColor: errors.otp ? "red" : "#555",
+                borderRadius: 8,
+                textAlign: "center",
+                color: "#5C5C5C",
+                fontSize: 16,
+                marginHorizontal: 3,
+                backgroundColor: "#fff",
               }}
-              onPress={handleResendOtp}
-            >
-              {resending
-                ? t("otp_verification_screen.sending_otp")
-                : t("otp_verification_screen.resend_otp")}
-            </Text>
+              keyboardType="numeric"
+              maxLength={6}
+              value={digit}
+              onChangeText={(text) => handleChange(text, index)}
+              onKeyPress={({ nativeEvent }) =>
+                handleKeyPress(nativeEvent.key, index)
+              }
+              contextMenuHidden={false}
+              selectTextOnFocus
+              textContentType="oneTimeCode"
+              autoComplete="one-time-code"
+              ref={(ref) => {
+                if (ref) inputRefs.current[index] = ref;
+              }}
+            />
+          ))}
+        </View>
+
+        {errors.otp && (
+          <Text
+            style={[
+              typography.smallText,
+              { color: "#FF2D55", marginBottom: 10 },
+            ]}
+          >
+            {errors.otp}
+          </Text>
+        )}
+
+        <View
+          style={{
+            flexDirection: "row",
+            justifyContent: "space-between",
+            marginBottom: 8,
+          }}
+        >
+          <Text style={typography.smallText}>
+            {t("otp_verification_screen.info_text")}
+          </Text>
+          <Text style={typography.smallText}>
+            {t("otp_verification_screen.timer", {
+              timer: timer.toString().padStart(2, "0"),
+            })}
           </Text>
         </View>
 
-        <View style={{ marginBottom: 20 }}>
-          <StyledSolidButton
-            title={String(t("otp_verification_screen.verify_otp_button"))}
-            onPress={handleVerify}
-            loading={loading}
-            disabled={otp.some((d) => !d)}
-          />
-        </View>
+        <Text style={typography.smallText}>
+          {t("otp_verification_screen.didnt_receive_otp")}
+          <Text
+            style={{
+              color: timer === 0 ? "#CF2E4E" : "#999",
+            }}
+            onPress={handleResendOtp}
+          >
+            {resending
+              ? t("otp_verification_screen.sending_otp")
+              : t("otp_verification_screen.resend_otp")}
+          </Text>
+        </Text>
+        <View style={{ height: 24 }} />
       </View>
-    </KeyboardAvoidingView>
+    </KeyboardAwareContainer>
   );
 };
 

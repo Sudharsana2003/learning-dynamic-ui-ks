@@ -4,7 +4,7 @@ import { API_BASE_URL } from "../config/apiConfig";
 // Create a separate axios instance for network checking without auth interceptors
 const networkClient = axios.create({
   baseURL: `${API_BASE_URL.replace(/\/$/, '')}/api`, // Remove trailing slash to prevent double slashes
-  timeout: 8000, // 8 seconds timeout for network check
+  timeout: 5000, // 5 seconds timeout for network check
   headers: {
     "Content-Type": "application/json",
   },
@@ -17,12 +17,13 @@ export interface NetworkCheckResult {
 
 /**
  * Check network connectivity by calling the ping pong API
+ * @param timeout Optional timeout in milliseconds (default: 5000)
  * @returns Promise<NetworkCheckResult>
  */
-export const checkNetworkConnectivity = async (): Promise<NetworkCheckResult> => {
+export const checkNetworkConnectivity = async (timeout: number = 5000): Promise<NetworkCheckResult> => {
   try {
-    console.log(`[NetworkService] Attempting to connect to: ${networkClient.defaults.baseURL}/ping/`);
-    const response = await networkClient.get("/ping/");
+    console.log(`[NetworkService] Attempting to connect to: ${networkClient.defaults.baseURL}/ping/ (timeout: ${timeout}ms)`);
+    const response = await networkClient.get("/ping/", { timeout });
     
     console.log(`[NetworkService] Response status: ${response.status}`);
     console.log(`[NetworkService] Response data:`, response.data);

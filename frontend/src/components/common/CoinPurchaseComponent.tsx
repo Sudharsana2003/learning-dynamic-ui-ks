@@ -8,6 +8,7 @@ import { PurchaseService, CoinPackage } from "../../services/PurchaseService";
 import { typography } from "../../theme/typography";
 import { useCommerceAnalytics } from "../../hooks/useAnalytics";
 import AnalyticsService from "../../services/AnalyticsService";
+import { useTranslation } from "react-i18next";
 
 interface CoinPurchaseComponentProps {
   fetchCallback: () => void;
@@ -22,6 +23,7 @@ const CoinPurchaseComponent: React.FC<CoinPurchaseComponentProps> = ({
   fetchCallback,
   onPurchaseSuccess,
 }) => {
+  const { t } = useTranslation();
   const [coinPackages, setCoinPackages] = useState<CoinPackage[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -36,7 +38,7 @@ const CoinPurchaseComponent: React.FC<CoinPurchaseComponentProps> = ({
       setCoinPackages(response.data);
     } catch (error) {
       console.error("Failed to fetch coin packages:", error);
-      setError("Failed to load coin packages");
+      setError(t("coin_purchase_component.load_error"));
     } finally {
       setLoading(false);
     }
@@ -105,7 +107,7 @@ const CoinPurchaseComponent: React.FC<CoinPurchaseComponentProps> = ({
       {/* Loading/Error States */}
       {loading && (
         <View style={styles.loadingContainer}>
-          <Text style={[typography.bodyText]}>Loading packages...</Text>
+          <Text style={[typography.bodyText]}>{t("coin_purchase_component.loading")}</Text>
         </View>
       )}
 
@@ -134,7 +136,7 @@ const CoinPurchaseComponent: React.FC<CoinPurchaseComponentProps> = ({
               <View style={styles.packageContent}>
                 <View style={styles.packageHeader}>
                   <Text style={[typography.bodyText, styles.coinAmount]}>
-                    {pkg.coins} coins
+                    {pkg.coins} {t("coin_purchase_component.coins")}
                   </Text>
                   <Text style={[typography.bodyText, styles.price]}>
                     {pkg.currency === "INR" ? "₹" : "$"}
@@ -145,7 +147,7 @@ const CoinPurchaseComponent: React.FC<CoinPurchaseComponentProps> = ({
                 <View style={styles.packageDetails}>
                   {pkg.bonus_coins && (
                     <Text style={[typography.bodyText, styles.bonusText]}>
-                      + {pkg.bonus_coins} bonus coins
+                      + {pkg.bonus_coins} {t("coin_purchase_component.bonus_coins")}
                     </Text>
                   )}
                   <Text style={[typography.bodyText, styles.pricePerCoin]}>
@@ -153,7 +155,7 @@ const CoinPurchaseComponent: React.FC<CoinPurchaseComponentProps> = ({
                     {(pkg.price / (pkg.coins + (pkg.bonus_coins || 0))).toFixed(
                       2
                     )}
-                    /coin
+                    /{t("coin_purchase_component.per_coin")}
                   </Text>
                 </View>
               </View>

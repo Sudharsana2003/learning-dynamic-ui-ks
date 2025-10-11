@@ -14,7 +14,11 @@ import {
   type StreamCache,
   type StreamCacheEntry,
 } from "utils/streamUtils";
-import { useScreenAnalytics, useContentAnalytics, useEngagementAnalytics } from "../hooks/useAnalytics";
+import {
+  useScreenAnalytics,
+  useContentAnalytics,
+  useEngagementAnalytics,
+} from "../hooks/useAnalytics";
 import { useErrorHandling } from "../hooks/useErrorHandling";
 import NetworkErrorFallback from "../components/NetworkErrorFallback";
 import ErrorBoundary from "../components/ErrorBoundary";
@@ -52,7 +56,7 @@ const VideoFeedScreen: React.FC = () => {
   const [hasOpenModal, setHasOpenModal] = useState(false);
   
   // Initialize analytics
-  useScreenAnalytics('VideoFeedScreen', { showId, selectedEpisodeId });
+  useScreenAnalytics("VideoFeedScreen", { showId, selectedEpisodeId });
   const { logShowView, logEpisodeView } = useContentAnalytics();
   const { logUserInteraction, logEngagementMetric } = useEngagementAnalytics();
 
@@ -64,8 +68,6 @@ const VideoFeedScreen: React.FC = () => {
   const [streamCache, setStreamCache] = useState<StreamCache>({});
 
   const flatListRef = useRef<FlatList<Episode>>(null);
-
-  const selectedEpisodeIdRef = useRef<number | undefined>(selectedEpisodeId);
 
   // Initialize cache cleanup mechanisms for memory management
   useEffect(() => {
@@ -173,7 +175,7 @@ const VideoFeedScreen: React.FC = () => {
       const res = await getEpisodesForShow(showId);
       const episodeData = res.data || [];
       setEpisodes(episodeData);
-      
+
       // Track show view when episodes are loaded
       if (episodeData.length > 0) {
         logShowView(String(showId), `Show ${showId}`);
@@ -219,11 +221,11 @@ const VideoFeedScreen: React.FC = () => {
   }, [showId]);
 
   useEffect(() => {
-    if (episodes.length === 0 || !selectedEpisodeIdRef.current) return;
-    const selectedIndex = episodes.findIndex(
-      (e) => e.id === selectedEpisodeIdRef.current
-    );
-    if (selectedIndex >= 0 && selectedIndex !== activeIndex) {
+    if (episodes.length === 0 || !selectedEpisodeId) return;
+
+    const selectedIndex = episodes.findIndex((e) => e.id === selectedEpisodeId);
+
+    if (selectedIndex >= 0) {
       setActiveIndex(selectedIndex);
 
       try {
@@ -245,7 +247,7 @@ const VideoFeedScreen: React.FC = () => {
         `Deep link: Episode ${selectedEpisodeId} not found in show ${showId}`
       );
     }
-  }, [episodes, activeIndex]);
+  }, [episodes, selectedEpisodeId]);
 
   // Fetch playback data for visible episode
   useEffect(() => {
@@ -278,31 +280,32 @@ const VideoFeedScreen: React.FC = () => {
       ) {
         const newIndex = info.viewableItems[0].index!;
         const episode = info.viewableItems[0].item;
-        
+
         setActiveIndex(newIndex);
-        
+
         // Track episode view analytics
         if (episode) {
-          const episodeTitle = episode.title || episode.name || `Episode ${episode.id}`;
-            logEpisodeView(
-              String(episode.id), 
-              String(showId), 
-              episodeTitle, 
-              'video_feed'
-            );
-          
+          const episodeTitle =
+            episode.title || episode.name || `Episode ${episode.id}`;
+          logEpisodeView(
+            String(episode.id),
+            String(showId),
+            episodeTitle,
+            "video_feed"
+          );
+
           // Track engagement metrics for video swiping
-          logUserInteraction('swipe', `episode_${episode.id}`, 'card', {
+          logUserInteraction("swipe", `episode_${episode.id}`, "card", {
             episode_id: episode.id,
             show_id: showId,
             new_index: newIndex,
-            episode_title: episodeTitle
+            episode_title: episodeTitle,
           });
-          
+
           // Track video feed engagement depth
-          logEngagementMetric('scroll_depth', newIndex + 1, 'video_feed', {
+          logEngagementMetric("scroll_depth", newIndex + 1, "video_feed", {
             total_episodes: episodes.length,
-            show_id: showId
+            show_id: showId,
           });
         }
       }
@@ -313,7 +316,7 @@ const VideoFeedScreen: React.FC = () => {
     const index = episodes.findIndex((e) => e.id === episodeId);
     if (index >= 0) {
       const episode = episodes[index];
-      
+
       // Track manual episode selection
       if (episode) {
         const episodeTitle = episode.title || episode.name || `Episode ${episode.id}`;
@@ -324,7 +327,7 @@ const VideoFeedScreen: React.FC = () => {
             'manual_selection'
           );
       }
-      
+
       flatListRef.current?.scrollToIndex({ index, animated: true });
       setActiveIndex(index);
     }

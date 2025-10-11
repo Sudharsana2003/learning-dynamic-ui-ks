@@ -141,7 +141,7 @@ const LanguageSelectionModal: React.FC<Props> = ({
                   paddingVertical: 14,
                   paddingHorizontal: 8,
                   borderRadius: 8,
-                  backgroundColor: isSelected ? "rgba(255, 255, 255, 0.1)" : "transparent",
+                  backgroundColor:"transparent",
                 }}
                 onPress={() => {
                   Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
@@ -164,7 +164,7 @@ const LanguageSelectionModal: React.FC<Props> = ({
                   style={[
                     typography.bodyText,
                     { color: "#929596" },
-                    isSelected && { fontWeight: "bold" },
+                    isSelected && { fontFamily: "Roboto_700Bold", color: "#fff" },
                   ]}
                 >
                   {item.native} - {item.english}

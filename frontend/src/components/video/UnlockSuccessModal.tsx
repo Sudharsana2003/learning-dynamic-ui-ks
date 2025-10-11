@@ -11,6 +11,7 @@ interface UnlockSuccessModalProps {
   coinsSpent: number; // coins deducted
   newBalance: number; // balance after unlock
   onClose: () => void;
+  onModalHide?: () => void;
 }
 
 const UnlockSuccessModal: React.FC<UnlockSuccessModalProps> = ({
@@ -19,6 +20,7 @@ const UnlockSuccessModal: React.FC<UnlockSuccessModalProps> = ({
   coinsSpent,
   newBalance,
   onClose,
+  onModalHide,
 }) => {
   const previousBalance = useMemo(
     () => Math.max(0, (newBalance ?? 0) + (coinsSpent ?? 0)),
@@ -47,6 +49,7 @@ const UnlockSuccessModal: React.FC<UnlockSuccessModalProps> = ({
       style={styles.modal}
       onBackButtonPress={onClose}
       onBackdropPress={onClose}
+      onModalHide={onModalHide}
     >
       <View style={styles.squareContainer}>
         {/* Lottie Animation */}

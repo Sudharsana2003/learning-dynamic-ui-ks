@@ -4,6 +4,7 @@ import CoinsPurchaseIcon from "../../assets/topBar/CoinsPurchaseIcon.svg";
 import SearchIcon from "../../assets/topBar/Search.svg";
 import Logo from "../../assets/topBar/Logo.svg";
 import { typography } from "theme/typography";
+import { useTranslation } from "react-i18next";
 
 type Props = {
   onPressSearch: () => void;
@@ -11,6 +12,7 @@ type Props = {
 };
 
 const Topbar = React.memo(({ onPressSearch, onPressCoinPurchase }: Props) => {
+  const { t } = useTranslation();
   return (
     <View style={styles.header}>
       <Logo width={26} height={36} />
@@ -21,7 +23,7 @@ const Topbar = React.memo(({ onPressSearch, onPressCoinPurchase }: Props) => {
           hitSlop={8}
         >
           <SearchIcon width={16} height={16} fill="#fff" />
-          <Text style={typography.smallText}>Search </Text>
+          <Text style={typography.smallText}>{t("topbar.search")} </Text>
         </TouchableOpacity>
         <TouchableOpacity style={styles.coinBtn} onPress={onPressCoinPurchase}>
           <CoinsPurchaseIcon width={32} height={32} />

@@ -1,25 +1,14 @@
 import { useState, useEffect, useMemo, createContext, useRef } from "react";
-import {
-  Text,
-  StatusBar,
-  Platform,
-} from "react-native";
+import { Text, StatusBar, Platform } from "react-native";
 import {
   NavigationContainer,
   useNavigationContainerRef,
 } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
-import {
-  safeClarity,
-} from "./src/utils/nativeModuleGuards";
-import {
-  isClarityEnabled,
-} from "./src/utils/clarityUtils";
-import {
-  setNavigationRef,
-  setSignOutFunction,
-} from "./src/utils/sessionUtils";
+import { safeClarity } from "./src/utils/nativeModuleGuards";
+import { isClarityEnabled } from "./src/utils/clarityUtils";
+import { setNavigationRef, setSignOutFunction } from "./src/utils/sessionUtils";
 import {
   useAnalyticsInitialization,
   useAppLifecycleAnalytics,
@@ -62,6 +51,8 @@ import SettingsScreen from "./src/screens/SettingsScreen";
 import ForcedUpdateScreen from "@components/ForcedUpdateScreen";
 import { UserPreferencesProvider } from "./src/contexts/UserPreferencesContext";
 import { UserBalanceProvider } from "./src/contexts/UserBalanceContext";
+import { LanguagesProvider } from "./src/contexts/LanguagesContext";
+import { AuthSync } from "./src/components/AuthSync";
 import { registerForPushNotificationsAsync } from "./utils/notificationUtils";
 import { registerAllPushTokens } from "./services/notificationsAPI";
 import { getNotificationPreference } from "./src/utils/notificationPreferences";
@@ -147,16 +138,16 @@ export default function App() {
   // Periodic cache cleanup (every 6 hours)
   useEffect(() => {
     const cacheCleanupInterval = setInterval(() => {
-      console.log('[App] Running periodic cache cleanup...');
-      performCacheCleanup().catch(err => 
-        console.error('[App] Cache cleanup failed:', err)
+      console.log("[App] Running periodic cache cleanup...");
+      performCacheCleanup().catch((err) =>
+        console.error("[App] Cache cleanup failed:", err)
       );
     }, 6 * 60 * 60 * 1000); // Every 6 hours
 
     // Run cleanup on mount (but only after initialization completes)
     if (isInitialized) {
-      performCacheCleanup().catch(err => 
-        console.error('[App] Initial cache cleanup failed:', err)
+      performCacheCleanup().catch((err) =>
+        console.error("[App] Initial cache cleanup failed:", err)
       );
     }
 
@@ -196,7 +187,7 @@ export default function App() {
       signIn,
       signOut,
     }),
-    [signIn, signOut],
+    [signIn, signOut]
   );
 
   // Set up session management references
@@ -242,7 +233,7 @@ export default function App() {
   useEffect(() => {
     if (!isAuthenticated) {
       console.log(
-        "Skipping push notification registration – user not authenticated yet.",
+        "Skipping push notification registration – user not authenticated yet."
       );
       return;
     }
@@ -251,33 +242,39 @@ export default function App() {
       try {
         // Check user's notification preference first
         const notificationsEnabled = await getNotificationPreference();
-        
+
         if (!notificationsEnabled) {
-          console.log("Notifications disabled by user preference - skipping token registration");
+          console.log(
+            "Notifications disabled by user preference - skipping token registration"
+          );
           return;
         }
 
         const tokens = await registerForPushNotificationsAsync();
         console.log("Obtained push tokens:", tokens);
-        
+
         if ((tokens.fcmToken || tokens.expoToken) && mounted) {
           try {
             // Register both tokens non-blocking - failure of one doesn't affect the other
             const results = await registerAllPushTokens(
-              tokens.fcmToken, 
-              tokens.expoToken, 
+              tokens.fcmToken,
+              tokens.expoToken,
               Platform.OS
             );
-            
+
             if (results.fcm) {
-              console.log("✓ Push notification setup completed with dual token support");
+              console.log(
+                "✓ Push notification setup completed with dual token support"
+              );
             } else if (results.expo) {
-              console.log("✓ Push notification setup completed with Expo token");
+              console.log(
+                "✓ Push notification setup completed with Expo token"
+              );
             }
           } catch (apiErr: any) {
             console.error(
               "Failed to register FCM/Push token",
-              apiErr?.response?.data || apiErr.message,
+              apiErr?.response?.data || apiErr.message
             );
           }
         }
@@ -290,7 +287,7 @@ export default function App() {
     const notificationListener = Notifications.addNotificationReceivedListener(
       (notification: Notifications.Notification) => {
         console.log("Notification received:", notification);
-      },
+      }
     );
 
     return () => {
@@ -330,138 +327,148 @@ export default function App() {
         <AuthContext.Provider value={auth}>
           <UserBalanceProvider>
             <UserPreferencesProvider>
-            {/* Show splash while initializing - splash animation covers init time */}
-          {showSplash || !isInitialized ? (
-            <SafeAreaFullscreen>
-              {error ? (
-                // Show error overlay on splash if initialization failed
-                <InitializationErrorScreen
-                  error={error}
-                  onRetry={retry}
-                  isRetrying={isCheckingNetwork}
-                />
-              ) : (
-                // Show splash animation (initialization happens in background)
-                <SplashScreen onAnimationFinish={onSplashFinish} />
-              )}
-            </SafeAreaFullscreen>
-          ) : (
-            <SafeAreaFullscreen>
-              <NavigationContainer
-                ref={navigationRef}
-                linking={{
-                  // Only using scheme + Azure Static Web App domain now
-                  prefixes: [
-                    "kadhaishorts://",
-                    "https://calm-forest-0dc84d200.1.azurestaticapps.net",
-                  ],
-                  config: {
-                    screens: {
-                      EpisodeEntryScreen: {
-                        // Deep link entry: only episodeId is public; we resolve showId then navigate
-                        path: "video/:episodeId",
-                        parse: {
-                          episodeId: (episodeId: string) =>
-                            parseInt(episodeId, 10),
+              <LanguagesProvider>
+                {/* Sync user preferences from backend after authentication */}
+                <AuthSync isAuthenticated={isAuthenticated} />
+
+                {/* Show splash while initializing - splash animation covers init time */}
+                {showSplash || !isInitialized ? (
+                  <SafeAreaFullscreen>
+                    {error ? (
+                      // Show error overlay on splash if initialization failed
+                      <InitializationErrorScreen
+                        error={error}
+                        onRetry={retry}
+                        isRetrying={isCheckingNetwork}
+                      />
+                    ) : (
+                      // Show splash animation (initialization happens in background)
+                      <SplashScreen onAnimationFinish={onSplashFinish} />
+                    )}
+                  </SafeAreaFullscreen>
+                ) : (
+                  <SafeAreaFullscreen>
+                    <NavigationContainer
+                      ref={navigationRef}
+                      linking={{
+                        // Only using scheme + Azure Static Web App domain now
+                        prefixes: [
+                          "kadhaishorts://",
+                          "https://calm-forest-0dc84d200.1.azurestaticapps.net",
+                        ],
+                        config: {
+                          screens: {
+                            EpisodeEntryScreen: {
+                              // Deep link entry: only episodeId is public; we resolve showId then navigate
+                              path: "video/:episodeId",
+                              parse: {
+                                episodeId: (episodeId: string) =>
+                                  parseInt(episodeId, 10),
+                              },
+                            },
+                            CoinPurchaseScreen: "coins",
+                          } as any,
                         },
-                      },
-                      CoinPurchaseScreen: "coins",
-                    } as any,
-                  },
-                }}
-                onReady={() => {
-                  setNavReady(true);
-                  if (!__DEV__ && isClarityEnabled()) {
-                    const currentRoute = navigationRef.getCurrentRoute();
-                    if (currentRoute) {
-                      routeNameRef.current = currentRoute.name;
-                      safeClarity.setCurrentScreenName(currentRoute.name);
-                    }
-                  }
-                }}
-                onStateChange={() => {
-                  if (!__DEV__ && isClarityEnabled()) {
-                    const previousRouteName = routeNameRef.current;
-                    const currentRoute = navigationRef.getCurrentRoute();
-                    const currentRouteName = currentRoute?.name;
+                      }}
+                      onReady={() => {
+                        setNavReady(true);
+                        if (!__DEV__ && isClarityEnabled()) {
+                          const currentRoute = navigationRef.getCurrentRoute();
+                          if (currentRoute) {
+                            routeNameRef.current = currentRoute.name;
+                            safeClarity.setCurrentScreenName(currentRoute.name);
+                          }
+                        }
+                      }}
+                      onStateChange={() => {
+                        if (!__DEV__ && isClarityEnabled()) {
+                          const previousRouteName = routeNameRef.current;
+                          const currentRoute = navigationRef.getCurrentRoute();
+                          const currentRouteName = currentRoute?.name;
 
-                    if (
-                      previousRouteName !== currentRouteName &&
-                      currentRouteName
-                    ) {
-                      routeNameRef.current = currentRouteName;
-                      safeClarity.setCurrentScreenName(currentRouteName);
+                          if (
+                            previousRouteName !== currentRouteName &&
+                            currentRouteName
+                          ) {
+                            routeNameRef.current = currentRouteName;
+                            safeClarity.setCurrentScreenName(currentRouteName);
 
-                      // Optional: Send custom event for screen navigation
-                      safeClarity.sendCustomEvent(
-                        `Screen_${currentRouteName}_Viewed`,
-                      );
-                    }
-                  }
-                }}
-              >
-                {/* Force remount on auth boundary change and explicitly set initial route */}
-                <Stack.Navigator
-                  key={isAuthenticated ? "auth-stack" : "guest-stack"}
-                  screenOptions={{ headerShown: false }}
-                  initialRouteName={isAuthenticated ? "Root" : "PhoneNumber"}
-                >
-                  {isAuthenticated ? (
-                    <>
-                      <Stack.Screen
-                        name="Root"
-                        component={BottomTabNavigator}
-                      />
-                      <Stack.Screen name="Search" component={SearchScreen} />
-                      <Stack.Screen name="Home" component={HomeScreen} />
-                      <Stack.Screen
-                        name="SettingsScreen"
-                        component={SettingsScreen}
-                      />
-                      <Stack.Screen
-                        name="EpisodeEntryScreen"
-                        component={EpisodeEntryScreen}
-                      />
-                      <Stack.Screen
-                        name="VideoFeedScreen"
-                        component={VideoFeedScreen}
-                      />
-                      <Stack.Screen
-                        name="VerificationSuccessScreen"
-                        component={VerificationSuccessScreen}
-                      />
-                      <Stack.Screen
-                        name="SelectLanguageScreen"
-                        component={SelectLanguageScreen}
-                      />
-                    </>
-                  ) : (
-                    <>
-                      <Stack.Screen
-                        name="PhoneNumber"
-                        component={PhoneNumberVerifyScreen}
-                      />
-                      <Stack.Screen
-                        name="AddUserInfoScreen"
-                        component={AddUserInfoScreen}
-                      />
-                      <Stack.Screen
-                        name="OtpVerificationScreen"
-                        component={OtpVerificationScreen}
-                      />
-                      <Stack.Screen
-                        name="VerificationSuccessScreen"
-                        component={VerificationSuccessScreen}
-                      />
-                    </>
-                  )}
-                </Stack.Navigator>
-              </NavigationContainer>
-            </SafeAreaFullscreen>
-          )}
+                            // Optional: Send custom event for screen navigation
+                            safeClarity.sendCustomEvent(
+                              `Screen_${currentRouteName}_Viewed`
+                            );
+                          }
+                        }
+                      }}
+                    >
+                      {/* Force remount on auth boundary change and explicitly set initial route */}
+                      <Stack.Navigator
+                        key={isAuthenticated ? "auth-stack" : "guest-stack"}
+                        screenOptions={{ headerShown: false }}
+                        initialRouteName={
+                          isAuthenticated ? "Root" : "PhoneNumber"
+                        }
+                      >
+                        {isAuthenticated ? (
+                          <>
+                            <Stack.Screen
+                              name="Root"
+                              component={BottomTabNavigator}
+                            />
+                            <Stack.Screen
+                              name="Search"
+                              component={SearchScreen}
+                            />
+                            <Stack.Screen name="Home" component={HomeScreen} />
+                            <Stack.Screen
+                              name="SettingsScreen"
+                              component={SettingsScreen}
+                            />
+                            <Stack.Screen
+                              name="EpisodeEntryScreen"
+                              component={EpisodeEntryScreen}
+                            />
+                            <Stack.Screen
+                              name="VideoFeedScreen"
+                              component={VideoFeedScreen}
+                            />
+                            <Stack.Screen
+                              name="VerificationSuccessScreen"
+                              component={VerificationSuccessScreen}
+                            />
+                            <Stack.Screen
+                              name="SelectLanguageScreen"
+                              component={SelectLanguageScreen}
+                            />
+                          </>
+                        ) : (
+                          <>
+                            <Stack.Screen
+                              name="PhoneNumber"
+                              component={PhoneNumberVerifyScreen}
+                            />
+                            <Stack.Screen
+                              name="AddUserInfoScreen"
+                              component={AddUserInfoScreen}
+                            />
+                            <Stack.Screen
+                              name="OtpVerificationScreen"
+                              component={OtpVerificationScreen}
+                            />
+                            <Stack.Screen
+                              name="VerificationSuccessScreen"
+                              component={VerificationSuccessScreen}
+                            />
+                          </>
+                        )}
+                      </Stack.Navigator>
+                    </NavigationContainer>
+                  </SafeAreaFullscreen>
+                )}
 
-              {/* Analytics Debug Menu - Development Only */}
-              <AnalyticsDebugMenu />
+                {/* Analytics Debug Menu - Development Only */}
+                <AnalyticsDebugMenu />
+              </LanguagesProvider>
             </UserPreferencesProvider>
           </UserBalanceProvider>
         </AuthContext.Provider>

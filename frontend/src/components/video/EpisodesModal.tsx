@@ -89,7 +89,7 @@ const EpisodesModal: React.FC<Props> = ({
     if (visible) {
       refreshBalance();
     }
-  }, [visible, showBuyCoinsModal, refreshBalance]);
+  }, [visible, refreshBalance]); 
   // Handle unlock logic (deduct coins, unlock episode)
   const handleUnlock = async () => {
     const coinCost = selectedLockedEpisode?.coin_cost ?? 0;

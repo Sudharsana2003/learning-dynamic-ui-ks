@@ -18,6 +18,7 @@ import { useNavigation } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { RootStackParamList } from "../../types/navigation";
 import { CommonActions } from "@react-navigation/native";
+import { useTranslation } from "react-i18next";
 
 interface DeleteAccountModalProps {
   visible: boolean;
@@ -30,6 +31,7 @@ const DeleteAccountModal: React.FC<DeleteAccountModalProps> = ({
   visible,
   onClose,
 }) => {
+  const { t } = useTranslation();
   const [isLoading, setIsLoading] = useState(false);
   const { signOut } = useContext(AuthContext);
   const navigation = useNavigation<NavigationProp>();
@@ -48,7 +50,7 @@ const DeleteAccountModal: React.FC<DeleteAccountModalProps> = ({
       );
     } catch (error) {
       console.error("Delete account error:", error);
-      Alert.alert("Error", "Failed to delete account. Please try again later.");
+      Alert.alert(t("delete_account_modal.error_title"), t("delete_account_modal.error_message"));
     } finally {
       setIsLoading(false);
       onClose();
@@ -71,12 +73,12 @@ const DeleteAccountModal: React.FC<DeleteAccountModalProps> = ({
               { textAlign: "center", marginBottom: 16 },
             ]}
           >
-            Are you sure you want to delete your account?
+            {t("delete_account_modal.confirmation")}
           </Text>
           <View style={styles.descriptionContainer}>
             <InfoIcon size={20} color="#929596" />
             <Text style={[typography.smallText, styles.description]}>
-              This will permanently delete your profile and all data
+              {t("delete_account_modal.warning")}
             </Text>
           </View>
           <View style={styles.buttonContainer}>
@@ -85,7 +87,7 @@ const DeleteAccountModal: React.FC<DeleteAccountModalProps> = ({
               style={styles.cancelButton}
               disabled={isLoading}
             >
-              <Text style={typography.bodyText}>Cancel</Text>
+              <Text style={typography.bodyText}>{t("delete_account_modal.cancel")}</Text>
             </Pressable>
             <Pressable onPress={handleDeleteAccount} disabled={isLoading}>
               <LinearGradient
@@ -97,7 +99,7 @@ const DeleteAccountModal: React.FC<DeleteAccountModalProps> = ({
                 {isLoading ? (
                   <ActivityIndicator size="small" color="#FFFFFF" />
                 ) : (
-                  <Text style={[typography.bodyText]}>Delete</Text>
+                  <Text style={[typography.bodyText]}>{t("delete_account_modal.delete")}</Text>
                 )}
               </LinearGradient>
             </Pressable>

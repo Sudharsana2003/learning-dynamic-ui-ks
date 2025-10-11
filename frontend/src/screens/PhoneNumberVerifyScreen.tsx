@@ -4,8 +4,6 @@ import {
   Text,
   TextInput,
   TouchableOpacity,
-  KeyboardAvoidingView,
-  Platform,
   FlatList,
   Keyboard,
 } from "react-native";
@@ -21,6 +19,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useTranslation } from "react-i18next";
 import { useAuthAnalytics } from "../hooks/useAnalytics";
 import AnalyticsService from "../services/AnalyticsService";
+import KeyboardAwareContainer from "../components/KeyboardAwareContainer";
 
 const COUNTRY_CODES = [
   { code: "IN", name: "India", dial_code: "+91" },
@@ -38,7 +37,7 @@ const PhoneNumberVerifyScreen: React.FC = () => {
   const [modalVisible, setModalVisible] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState<{ phone?: string }>({});
-  
+
   // Initialize analytics
   const { logLoginAttempt } = useAuthAnalytics();
 
@@ -48,12 +47,12 @@ const PhoneNumberVerifyScreen: React.FC = () => {
     console.log(
       "verify_btn typeof In continue",
       typeof t("otp_verification_screen.verify_otp_button"),
-      t("otp_verification_screen.verify_otp_button")
+      t("otp_verification_screen.verify_otp_button"),
     );
     try {
       await phoneNumberSchema.validate(
         { phone, callingCode },
-        { abortEarly: false }
+        { abortEarly: false },
       );
     } catch (err: any) {
       const fieldErrors: Record<string, string> = {};
@@ -70,11 +69,11 @@ const PhoneNumberVerifyScreen: React.FC = () => {
     try {
       const fullPhoneNumber = `${callingCode.replace("+", "")}${phone}`;
       const res = await checkUserExists(fullPhoneNumber);
-      
+
       if (res.data.exists) {
         // Track existing user login attempt
-        logLoginAttempt('phone', true);
-        
+        logLoginAttempt("phone", true);
+
         const SendOTPRes = await sendOtp(callingCode.replace("+", ""), phone);
         navigation.navigate("OtpVerificationScreen", {
           verificationId: String(SendOTPRes?.data?.data?.verificationId),
@@ -83,12 +82,12 @@ const PhoneNumberVerifyScreen: React.FC = () => {
         });
       } else {
         // Track new user registration flow start
-        AnalyticsService.logEvent('registration_flow_start', {
-          registration_method: 'phone',
+        AnalyticsService.logEvent("registration_flow_start", {
+          registration_method: "phone",
           phone_country_code: callingCode,
-          flow_step: 'phone_verification'
+          flow_step: "phone_verification",
         });
-        
+
         await AsyncStorage.setItem("isNewUser", "true");
         navigation.navigate("AddUserInfoScreen", {
           phoneNumber: phone,
@@ -107,14 +106,17 @@ const PhoneNumberVerifyScreen: React.FC = () => {
   };
 
   return (
-    <KeyboardAvoidingView
-      style={{
-        flex: 1,
-        backgroundColor: "#121212",
-        paddingHorizontal: 20,
-        paddingTop: 60,
-      }}
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
+    <KeyboardAwareContainer
+      style={{ flex: 1, backgroundColor: "#121212" }}
+      contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 60 }}
+      footer={
+        <StyledSolidButton
+          title={"Continue"}
+          onPress={handleContinue}
+          loading={loading}
+          disabled={!phone}
+        />
+      }
     >
       <View style={{ flex: 1, justifyContent: "space-between" }}>
         <View>
@@ -179,7 +181,7 @@ const PhoneNumberVerifyScreen: React.FC = () => {
                 fontSize: 16,
               }}
               placeholder={t(
-                "phone_number_verify_screen.mobile_number_placeholder"
+                "phone_number_verify_screen.mobile_number_placeholder",
               )}
               placeholderTextColor="#999"
               keyboardType="phone-pad"
@@ -235,17 +237,8 @@ const PhoneNumberVerifyScreen: React.FC = () => {
             </View>
           )}
         </View>
-
-        <View style={{ marginBottom: 20 }}>
-          <StyledSolidButton
-            title={"Continue"}
-            onPress={handleContinue}
-            loading={loading}
-            disabled={!phone}
-          />
-        </View>
       </View>
-    </KeyboardAvoidingView>
+    </KeyboardAwareContainer>
   );
 };
 

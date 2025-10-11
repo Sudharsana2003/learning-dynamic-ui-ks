@@ -15,10 +15,10 @@ urlpatterns = [
     path("api/contents/", include("contents.urls")),
     path("api/languages/", include("language.urls")),
     path("api/notifications/", include("notification.urls")),
+    # Analytics and metrics API
+    path("api/analytics/", include("analytics.urls")),
     # Admin Dashboard for Content Management (Internal Only)
     path("dashboard/", include("admin_dashboard.urls")),
-    # Analytics and metrics
-    path("analytics/", include("analytics.urls")),
     path("", include("coin_management.urls")),
 ]
 

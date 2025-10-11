@@ -167,26 +167,100 @@
     "ep_prefix": "அத்."
   },
   "profile_screen": {
-    "error_alert_title": "பிழை",
-    "failed_to_load_profile": "சுயவிவர தரவை ஏற்ற முடியவில்லை",
+    "default_user_name": "பயனர்",
+    "id_label": "அடையாளம்",
+    "my_coins": "எனது நாணயங்கள்",
+    "coins": "நாணயங்கள்",
+    "get_more_coins": "மேலும் நாணயங்களை பெறவும்",
+    "current_coin_balance": "தற்போதைய நாணய இருப்பு",
+    "settings": "அமைப்புகள்",
+    "help_feedback": "உதவி மற்றும் கருத்து",
+    "logout": "வெளியேறவும்",
     "purchase_successful": "வாங்குதல் வெற்றிகரமானது!",
     "purchase_successful_message": "நீங்கள் வெற்றிகரமாக {{coinAmount}} நாணயங்களை {{currencySymbol}}{{price}} க்கு வாங்கியுள்ளீர்கள்",
-    "logout_alert_title": "வெளியேறவும்",
-    "logout_alert_message": "நீங்கள் வெளியேற விரும்புகிறீர்களா?",
-    "cancel_button": "ரத்து செய்யவும்",
-    "logout_button": "வெளியேறவும்",
-    "failed_to_logout": "வெளியேற முடியவில்லை. மீண்டும் முயற்சிக்கவும்.",
-    "copied_alert_title": "நகலெடுக்கப்பட்டது",
-    "id_copied_to_clipboard": "ID கிளிப்போர்டில் நகலெடுக்கப்பட்டது",
-    "failed_to_copy_id": "ID நகலெடுக்க முடியவில்லை",
-    "user_placeholder": "பயனர்",
-    "id_prefix": "ID",
-    "my_coins_title": "எனது நாணயங்கள்",
-    "coins_suffix": "நாணயங்கள்",
-    "get_more_coins_button": "மேலும் நாணயங்களை பெறவும்",
-    "current_coin_balance": "தற்போதைய நாணய இருப்பு",
-    "settings_menu": "அமைப்புகள்",
-    "help_feedback_menu": "உதவி மற்றும் கருத்து"
+    "logout_title": "வெளியேறவும்",
+    "logout_message": "நீங்கள் வெளியேற விரும்புகிறீர்களா?",
+    "cancel": "ரத்து செய்யவும்",
+    "error": "பிழை",
+    "logout_error": "வெளியேற முடியவில்லை. மீண்டும் முயற்சிக்கவும்.",
+    "copied": "நகலெடுக்கப்பட்டது",
+    "id_copied": "ID கிளிப்போர்டில் நகலெடுக்கப்பட்டது",
+    "copy_error": "ID நகலெடுக்க முடியவில்லை",
+    "profile_error": "சுயவிவர பிழை",
+    "profile_error_message": "சுயவிவரத்தை ஏற்ற முடியவில்லை. தயவுசெய்து வெளியேறி மீண்டும் உள்நுழையவும்."
+  },
+  "settings_modal": {
+    "title": "அமைப்புகள்",
+    "audio_language": "ஆடியோ மொழி",
+    "video_quality": "வீடியோ தரம்",
+    "playback_speed": "பின்னணி வேகம்",
+    "audio_language_accessibility": "ஆடியோ மொழி {{language}}",
+    "video_quality_accessibility": "வீடியோ தரம் {{quality}}",
+    "playback_speed_accessibility": "பின்னணி வேகம் {{speed}}x",
+    "modal_accessibility": "அமைப்புகள் மாதிரி"
+  },
+  "settings_screen": {
+    "title": "அமைப்புகள்",
+    "notification": "அறிவிப்பு",
+    "language": "மொழி",
+    "clear_cache": "தற்காலிக சேமிப்பை அழி",
+    "terms_conditions": "விதிமுறைகள் மற்றும் நிபந்தனைகள்",
+    "privacy_policy": "தனியுரிமை கொள்கை",
+    "delete_account": "கணக்கை நீக்கவும்"
+  },
+  "clear_cache_modal": {
+    "confirmation": "அனைத்து கேஷையும் அழிக்க வேண்டுமா?",
+    "cancel": "ரத்து செய்",
+    "clear": "அழி"
+  },
+  "delete_account_modal": {
+    "confirmation": "உங்கள் கணக்கை நீக்க வேண்டுமா?",
+    "warning": "இது உங்கள் சுயவிவரம் மற்றும் அனைத்து தரவுகளையும் நிரந்தரமாக நீக்கும்",
+    "cancel": "ரத்து செய்",
+    "delete": "நீக்கு",
+    "error_title": "பிழை",
+    "error_message": "கணக்கை நீக்க முடியவில்லை. பின்னர் முயற்சிக்கவும்."
+  },
+  "select_language_screen": {
+    "loading": "மொழிகளை ஏற்றுகிறது...",
+    "title": "மொழியை தேர்ந்தெடுக்கவும்",
+    "description": "கதைகள் மற்றும் நிகழ்ச்சிகளில் ஆடியோ பின்னணியில் பயன்படுத்தப்படும் மொழி இது",
+    "save": "சேமி",
+    "continue": "தொடர்க",
+    "info_note": "ஆடியோ மொழியை எப்போது வேண்டுமானாலும் அமைப்புகளில் மாற்றலாம்.",
+    "error_title": "பிழை",
+    "load_error": "மொழிகளை ஏற்ற முடியவில்லை. மீண்டும் முயற்சிக்கவும்.",
+    "selection_required": "தேர்வு தேவை",
+    "selection_message": "தயவுசெய்து ஒரு மொழியைத் தேர்ந்தெடுக்கவும்.",
+    "update_error": "மொழியை புதுப்பிக்க முடியவில்லை. மீண்டும் முயற்சிக்கவும்."
+  },
+  "verification_success_screen": {
+    "title": "சரிபார்க்கப்பட்டது!!",
+    "message": "உங்கள் கணக்கு வெற்றிகரமாக சரிபார்க்கப்பட்டுள்ளது",
+    "button": "ஆய்வைத் தொடங்குக"
+  },
+  "topbar": {
+    "search": "தேடல்"
+  },
+  "coin_purchase_component": {
+    "loading": "தொகுப்புகளை ஏற்றுகிறது...",
+    "load_error": "நாணயத் தொகுப்புகளை ஏற்ற முடியவில்லை",
+    "coins": "நாணயங்கள்",
+    "bonus_coins": "போனஸ் நாணயங்கள்",
+    "per_coin": "நாணயம்"
+  },
+  "overlay_controls": {
+    "settings": "அமைப்புகள்",
+    "my_list": "எனது பட்டியல்",
+    "added": "சேர்க்கப்பட்டது",
+    "episodes": "எபிசோட்கள்",
+    "share": "பகிர்ந்து"
+  },
+  "unlock_episode_modal": {
+    "title": "எபிசோட் திறக்கவும்",
+    "unlock_now": "இப்போது திறக்கவும்",
+    "buy_more_coins": "மேலும் நாணயங்கள் வாங்கவும்",
+    "need_more_coins": "இந்த எபிசோட்டைத் திறக்க உங்களுக்கு அதிக நாணயங்கள் தேவை"
   },
   "search_screen": {
     "search_placeholder": "நிகழ்ச்சிகளை தேடவும்",

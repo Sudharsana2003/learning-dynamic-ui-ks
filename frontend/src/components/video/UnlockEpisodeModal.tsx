@@ -4,6 +4,7 @@ import Modal from "react-native-modal";
 import CoinIcon from "@assets/videoPlayer/episodeDrawerIcons/CoinIcon.svg";
 import { typography } from "theme/typography";
 import CloseIcon from "@assets/CloseIcon";
+import { useTranslation } from "react-i18next";
 interface UnlockEpisodeModalProps {
   visible: boolean;
   episode: any;
@@ -13,6 +14,7 @@ interface UnlockEpisodeModalProps {
   onUnlock: () => void;
   onCloseEpisodesModal?: () => void;
   onOpenEpisodesList?: () => void;
+  onModalHide?: () => void;
 }
 
 const UnlockEpisodeModal: React.FC<UnlockEpisodeModalProps> = ({
@@ -24,7 +26,9 @@ const UnlockEpisodeModal: React.FC<UnlockEpisodeModalProps> = ({
   onUnlock,
   onCloseEpisodesModal,
   onOpenEpisodesList,
+  onModalHide,
 }) => {
+  const { t } = useTranslation();
   const cost = episode?.coin_cost ?? 0;
   const epNum = episode?.episode_number ?? 1;
   const epTitle = episode?.name || "Episode";
@@ -38,7 +42,8 @@ const UnlockEpisodeModal: React.FC<UnlockEpisodeModalProps> = ({
 
   const handleClose = () => {
     onClose();
-    setTimeout(() => onOpenEpisodesList?.(), 300);
+    // Remove setTimeout - episodes list opening will be handled by state machine
+    onOpenEpisodesList?.();
   };
 
   return (
@@ -51,6 +56,7 @@ const UnlockEpisodeModal: React.FC<UnlockEpisodeModalProps> = ({
       useNativeDriver
       onBackdropPress={handleClose}
       onBackButtonPress={handleClose}
+      onModalHide={onModalHide}
     >
       {/* CARD */}
       <View style={styles.card}>
@@ -63,7 +69,7 @@ const UnlockEpisodeModal: React.FC<UnlockEpisodeModalProps> = ({
         >
           <View style={{ flex: 1 }}>
             <Text style={[typography.heading2, { textAlign: "center" }]}>
-              Unlock Episode
+              {t("unlock_episode_modal.title")}
             </Text>
           </View>
           <Pressable onPress={handleClose} style={{ marginLeft: 8 }}>
@@ -111,14 +117,14 @@ const UnlockEpisodeModal: React.FC<UnlockEpisodeModalProps> = ({
             <Pressable style={styles.primaryBtn} onPress={handleUnlock}>
               <View style={styles.primaryInner}>
                 <CoinIcon width={15} height={15} />
-                <Text style={typography.bodyText}>Unlock Now</Text>
+                <Text style={typography.bodyText}>{t("unlock_episode_modal.unlock_now")}</Text>
               </View>
             </Pressable>
           ) : (
             <Pressable style={styles.primaryBtn} onPress={onBuyCoins}>
               <View style={styles.primaryInner}>
                 <CoinIcon width={14} height={14} />
-                <Text style={typography.bodyText}>Buy More Coins</Text>
+                <Text style={typography.bodyText}>{t("unlock_episode_modal.buy_more_coins")}</Text>
               </View>
             </Pressable>
           )}
@@ -126,7 +132,7 @@ const UnlockEpisodeModal: React.FC<UnlockEpisodeModalProps> = ({
 
         {!canUnlock && (
           <Text style={styles.helper}>
-            You need more coins to unlock this episode
+            {t("unlock_episode_modal.need_more_coins")}
           </Text>
         )}
       </View>

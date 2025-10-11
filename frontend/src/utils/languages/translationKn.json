@@ -25,5 +25,101 @@
   },
   "quality_selection_modal": {
     "title": "ವೀಡಿಯೊ ಗುಣಮಟ್ಟ"
+  },
+  "profile_screen": {
+    "default_user_name": "ಬಳಕೆದಾರ",
+    "id_label": "ಐಡಿ",
+    "my_coins": "ನನ್ನ ನಾಣ್ಯಗಳು",
+    "coins": "ನಾಣ್ಯಗಳು",
+    "get_more_coins": "ಹೆಚ್ಚಿನ ನಾಣ್ಯಗಳನ್ನು ಪಡೆಯಿರಿ",
+    "current_coin_balance": "ಪ್ರಸ್ತುತ ನಾಣ್ಯ ಬ್ಯಾಲೆನ್ಸ್",
+    "settings": "ಸೆಟ್ಟಿಂಗ್‌ಗಳು",
+    "help_feedback": "ಸಹಾಯ ಮತ್ತು ಅಭಿಪ್ರಾಯ",
+    "logout": "ಲಾಗ್ಔಟ್",
+    "purchase_successful": "ಖರೀದಿ ಯಶಸ್ವಿ!",
+    "purchase_successful_message": "ನೀವು ಯಶಸ್ವಿಯಾಗಿ {{coinAmount}} ನಾಣ್ಯಗಳನ್ನು {{currencySymbol}}{{price}} ಗೆ ಖರೀದಿಸಿದ್ದೀರಿ",
+    "logout_title": "ಲಾಗ್ಔಟ್",
+    "logout_message": "ನೀವು ಲಾಗ್ಔಟ್ ಮಾಡಲು ಬಯಸುತ್ತೀರಾ?",
+    "cancel": "ರದ್ದುಮಾಡಿ",
+    "error": "ದೋಷ",
+    "logout_error": "ಲಾಗ್ಔಟ್ ಮಾಡಲು ವಿಫಲವಾಗಿದೆ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
+    "copied": "ನಕಲಿಸಲಾಗಿದೆ",
+    "id_copied": "ಐಡಿ ಕ್ಲಿಪ್‌ಬೋರ್ಡ್‌ಗೆ ನಕಲಿಸಲಾಗಿದೆ",
+    "copy_error": "ಐಡಿ ನಕಲಿಸಲು ವಿಫಲವಾಗಿದೆ",
+    "profile_error": "ಪ್ರೊಫೈಲ್ ದೋಷ",
+    "profile_error_message": "ಪ್ರೊಫೈಲ್ ಲೋಡ್ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ದಯವಿಟ್ಟು ಲಾಗ್ಔಟ್ ಮಾಡಿ ಮತ್ತೆ ಲಾಗಿನ್ ಮಾಡಿ."
+  },
+  "settings_modal": {
+    "title": "ಸೆಟ್ಟಿಂಗ್‌ಗಳು",
+    "audio_language": "ಆಡಿಯೋ ಭಾಷೆ",
+    "video_quality": "ವೀಡಿಯೋ ಗುಣಮಟ್ಟ",
+    "playback_speed": "ಪ್ಲೇಬ್ಯಾಕ್ ವೇಗ",
+    "audio_language_accessibility": "ಆಡಿಯೋ ಭಾಷೆ {{language}}",
+    "video_quality_accessibility": "ವೀಡಿಯೋ ಗುಣಮಟ್ಟ {{quality}}",
+    "playback_speed_accessibility": "ಪ್ಲೇಬ್ಯಾಕ್ ವೇಗ {{speed}}x",
+    "modal_accessibility": "ಸೆಟ್ಟಿಂಗ್‌ಗಳ ಮೋಡಲ್"
+  },
+  "settings_screen": {
+    "title": "ಸೆಟ್ಟಿಂಗ್‌ಗಳು",
+    "notification": "ಅಧಿಸೂಚನೆ",
+    "language": "ಭಾಷೆ",
+    "clear_cache": "ಕ್ಯಾಶ್ ತೆರವುಗೊಳಿಸಿ",
+    "terms_conditions": "ನಿಯಮಗಳು ಮತ್ತು ಷರತ್ತುಗಳು",
+    "privacy_policy": "ಗೌಪ್ಯತೆ ನೀತಿ",
+    "delete_account": "ಖಾತೆ ಅಳಿಸಿ"
+  },
+  "clear_cache_modal": {
+    "confirmation": "ಎಲ್ಲಾ ಕ್ಯಾಶೆ ಅನ್ನು ಕ್ಲಿಯರ್ ಮಾಡಲು ಖಚಿತವೇ?",
+    "cancel": "ರದ್ದುಮಾಡಿ",
+    "clear": "ಕ್ಲಿಯರ್ ಮಾಡಿ"
+  },
+  "delete_account_modal": {
+    "confirmation": "ನಿಮ್ಮ ಖಾತೆಯನ್ನು ಅಳಿಸಲು ಖಚಿತವೇ?",
+    "warning": "ಇದು ನಿಮ್ಮ ಪ್ರೊಫೈಲ್ ಮತ್ತು ಎಲ್ಲಾ ಡೇಟಾವನ್ನು ಶಾಶ್ವತವಾಗಿ ಅಳಿಸುತ್ತದೆ",
+    "cancel": "ರದ್ದುಮಾಡಿ",
+    "delete": "ಅಳಿಸಿ",
+    "error_title": "ದೋಷ",
+    "error_message": "ಖಾತೆ ಅಳಿಸಲು ವಿಫಲವಾಗಿದೆ. ದಯವಿಟ್ಟು ನಂತರ ಪ್ರಯತ್ನಿಸಿ."
+  },
+  "select_language_screen": {
+    "loading": "ಭಾಷೆಗಳನ್ನು ಲೋಡ್ ಮಾಡುತ್ತಿದೆ...",
+    "title": "ಭಾಷೆ ಆಯ್ಕೆಮಾಡಿ",
+    "description": "ಕಥೆಗಳು ಮತ್ತು ಕಾರ್ಯಕ್ರಮಗಳಲ್ಲಿ ಆಡಿಯೋ ಪ್ಲೇಬ್ಯಾಕ್‌ಗಾಗಿ ಬಳಸುವ ಭಾಷೆ ಇದು",
+    "save": "ಉಳಿಸಿ",
+    "continue": "ಮುಂದುವರಿಸಿ",
+    "info_note": "ಆಡಿಯೋ ಭಾಷೆಯನ್ನು ಯಾವಾಗ ಬೇಕಾದರೂ ಸೆಟ್ಟಿಂಗ್ಸ್‌ನಲ್ಲಿ ಬದಲಾಯಿಸಬಹುದು.",
+    "error_title": "ದೋಷ",
+    "load_error": "ಭಾಷೆಗಳನ್ನು ಲೋಡ್ ಮಾಡುವಲ್ಲಿ ವಿಫಲವಾಗಿದೆ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
+    "selection_required": "ಆಯ್ಕೆ ಅಗತ್ಯವಿದೆ",
+    "selection_message": "ದಯವಿಟ್ಟು ಒಂದು ಭಾಷೆಯನ್ನು ಆಯ್ಕೆಮಾಡಿ.",
+    "update_error": "ಭಾಷೆ ಅಪ್‌ಡೇಟ್ ಮಾಡುವಲ್ಲಿ ವಿಫಲವಾಗಿದೆ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ."
+  },
+  "verification_success_screen": {
+    "title": "ಪರಿಶೀಲಿಸಲಾಗಿದೆ!!",
+    "message": "ನಿಮ್ಮ ಖಾತೆ ಯಶಸ್ವಿಯಾಗಿ ಪರಿಶೀಲಿಸಲಾಗಿದೆ",
+    "button": "ಪರಿಶೋಧನೆ ಪ್ರಾರಂಭಿಸಿ"
+  },
+  "topbar": {
+    "search": "ಹುಡುಕಿ"
+  },
+  "coin_purchase_component": {
+    "loading": "ಪ್ಯಾಕೇಜುಗಳನ್ನು ಲೋಡ್ ಮಾಡುತ್ತಿದೆ...",
+    "load_error": "ಕಾಯಿನ್ ಪ್ಯಾಕೇಜುಗಳನ್ನು ಲೋಡ್ ಮಾಡುವಲ್ಲಿ ವಿಫಲವಾಗಿದೆ",
+    "coins": "ಕಾಯಿನ್‌ಗಳು",
+    "bonus_coins": "ಬೋನಸ್ ಕಾಯಿನ್‌ಗಳು",
+    "per_coin": "ಕಾಯಿನ್"
+  },
+  "overlay_controls": {
+    "settings": "ಸೆಟ್ಟಿಂಗ್ಸ್",
+    "my_list": "ನನ್ನ ಪಟ್ಟಿ",
+    "added": "ಸೇರಿಸಲಾಗಿದೆ",
+    "episodes": "ಎಪಿಸೋಡ್‌ಗಳು",
+    "share": "ಹಂಚಿಕೊಳ್ಳಿ"
+  },
+  "unlock_episode_modal": {
+    "title": "ಎಪಿಸೋಡ್ ಅನ್‌ಲಾಕ್ ಮಾಡಿ",
+    "unlock_now": "ಈಗ ಅನ್‌ಲಾಕ್ ಮಾಡಿ",
+    "buy_more_coins": "ಹೆಚ್ಚು ಕಾಯಿನ್‌ಗಳನ್ನು ಖರೀದಿಸಿ",
+    "need_more_coins": "ಈ ಎಪಿಸೋಡ್ ಅನ್‌ಲಾಕ್ ಮಾಡಲು ನಿಮಗೆ ಹೆಚ್ಚು ಕಾಯಿನ್‌ಗಳು ಬೇಕು"
   }
 }

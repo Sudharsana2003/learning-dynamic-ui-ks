@@ -10,15 +10,15 @@ import {
   Clipboard,
   ActivityIndicator,
 } from "react-native";
+import { useTranslation } from "react-i18next";
 import { typography } from "../theme/typography";
 import { useNavigation } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { RootStackParamList } from "../types/navigation";
-import { UserProfile } from "../types/types";
-import { getUserProfile } from "../api/user";
 import { AuthContext } from "../../App";
 import { usePurchaseToast } from "../hooks/usePurchaseToast";
 import { useUserBalance } from "../contexts/UserBalanceContext";
+import { useUserPreferences } from "../contexts/UserPreferencesContext";
 import StyledPurchaseSuccessfulToast from "../components/common/StyledPurchaseSuccessfulToast";
 import Logo from "../assets/topBar/Logo.svg";
 import CoinIcon from "../assets/videoPlayer/episodeDrawerIcons/CoinIcon.svg";
@@ -39,12 +39,14 @@ type ProfileScreenNavigationProp =
   NativeStackNavigationProp<RootStackParamList>;
 
 const ProfileScreen = () => {
+  const { t } = useTranslation();
   const navigation = useNavigation<ProfileScreenNavigationProp>();
   const { signOut } = useContext(AuthContext);
   const [isCoinPurchaseModalVisible, setIsCoinPurchaseModalVisible] =
     useState(false);
-  const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+
+  // Get cached profile data from UserPreferencesContext (no API call needed)
+  const { userProfile, isProfileLoading } = useUserPreferences();
 
   // Get coin balance from global context (cached, instant display)
   const { balance: coinBalance, refreshBalance } = useUserBalance();
@@ -59,27 +61,6 @@ const ProfileScreen = () => {
 
   // Error handling
   const { handleError, error: profileError, hasError } = useErrorHandling('ProfileScreen');
-
-  useEffect(() => {
-    fetchUserProfile();
-  }, []);
-
-  const fetchUserProfile = async () => {
-    try {
-      setIsLoading(true);
-      const response = await getUserProfile();
-      setUserProfile(response.data);
-    } catch (error) {
-      console.error("Failed to fetch user profile:", error);
-      handleError(error, 'fetchUserProfile', {
-        showAlert: true,
-        fallbackMessage: 'Unable to load your profile. Please try again.',
-        retryCallback: () => fetchUserProfile(),
-      });
-    } finally {
-      setIsLoading(false);
-    }
-  };
 
   const handleGetMoreCoins = () => {
     setIsCoinPurchaseModalVisible(true);
@@ -99,8 +80,12 @@ const ProfileScreen = () => {
     // Show success toast with purchase details
     const currencySymbol = currency === "INR" ? "₹" : "$";
     showToast(
-      "Purchase Successful!",
-      `You've successfully purchased ${coinAmount} coins for ${currencySymbol}${price}`
+      t("profile_screen.purchase_successful"),
+      t("profile_screen.purchase_successful_message", {
+        coinAmount,
+        currencySymbol,
+        price,
+      })
     );
 
     // Close the modal after successful purchase
@@ -123,19 +108,19 @@ const ProfileScreen = () => {
 
   const handleLogout = () => {
     Alert.alert(
-      "Logout",
-      "Are you sure you want to logout?",
+      t("profile_screen.logout_title"),
+      t("profile_screen.logout_message"),
       [
-        { text: "Cancel", style: "cancel" },
+        { text: t("profile_screen.cancel"), style: "cancel" },
         {
-          text: "Logout",
+          text: t("profile_screen.logout"),
           style: "destructive",
           onPress: async () => {
             try {
               await signOut();
             } catch (error) {
               console.error("Logout error:", error);
-              Alert.alert("Error", "Failed to logout. Please try again.");
+              Alert.alert(t("profile_screen.error"), t("profile_screen.logout_error"));
             }
           },
         },
@@ -148,29 +133,33 @@ const ProfileScreen = () => {
     try {
       if (userProfile?.id) {
         await Clipboard.setString(userProfile.id.toString());
-        Alert.alert("Copied", "ID copied to clipboard");
+        Alert.alert(t("profile_screen.copied"), t("profile_screen.id_copied"));
       }
     } catch (error) {
-      Alert.alert("Error", "Failed to copy ID");
+      Alert.alert(t("profile_screen.error"), t("profile_screen.copy_error"));
     }
   };
 
   // Show error fallback if profile failed to load
-  if (hasError && profileError && !isLoading) {
+  if (hasError && profileError && !isProfileLoading) {
     return (
       <SafeAreaView style={styles.container}>
         <NetworkErrorFallback
           error={profileError}
           onRetry={() => {
-            fetchUserProfile();
+            // Profile error would be from AuthSync, so just inform user
+            Alert.alert(
+              t("profile_screen.profile_error"),
+              t("profile_screen.profile_error_message")
+            );
           }}
-          isRetrying={isLoading}
+          isRetrying={isProfileLoading}
         />
       </SafeAreaView>
     );
   }
 
-  if (isLoading) {
+  if (isProfileLoading) {
     return (
       <SafeAreaView style={styles.container}>
         <View style={styles.loadingContainer}>
@@ -208,11 +197,11 @@ const ProfileScreen = () => {
             </View>
             <View style={styles.userDetails}>
               <Text style={[typography.heading2, styles.userName]}>
-                {userProfile?.full_name || "User"}
+                {userProfile?.full_name || t("profile_screen.default_user_name")}
               </Text>
               <View>
                 <Text style={[typography.smallText, styles.userId]}>
-                  ID{" "}
+                  {t("profile_screen.id_label")}{" "}
                   <Text onPress={handleCopyId}>
                     {userProfile?.id || "000000"}{" "}
                     <CopyIcon width={12} height={12} />
@@ -230,7 +219,7 @@ const ProfileScreen = () => {
             <View style={styles.coinsContent}>
               <View style={styles.coinsHeader}>
                 <Text style={[typography.heading2, { color: "#5D3208" }]}>
-                  My Coins
+                  {t("profile_screen.my_coins")}
                 </Text>
               </View>
               <View style={styles.coinsBalance}>
@@ -242,10 +231,10 @@ const ProfileScreen = () => {
                       { color: "#5D3208", marginHorizontal: 5 },
                     ]}
                   >
-                    {coinBalance ?? userProfile?.coin_balance ?? 0}
+                    {coinBalance ?? 0}
                   </Text>
                   <Text style={[typography.smallText, { color: "#5D3208" }]}>
-                    Coins
+                    {t("profile_screen.coins")}
                   </Text>
                 </View>
                 <TouchableOpacity
@@ -255,12 +244,12 @@ const ProfileScreen = () => {
                   <CoinIcon width={20} height={20} />
                   <Text style={[typography.heading2, styles.getMoreCoinsText]}>
                     {" "}
-                    Get More Coins
+                    {t("profile_screen.get_more_coins")}
                   </Text>
                 </TouchableOpacity>
               </View>
               <Text style={[typography.smallText, { color: "#5D3208" }]}>
-                Current coin balance
+                {t("profile_screen.current_coin_balance")}
               </Text>
             </View>
           </View>
@@ -274,7 +263,7 @@ const ProfileScreen = () => {
                 <SettingsIcon width={20} height={20} />
               </View>
               <Text style={[typography.bodyText, styles.menuText]}>
-                Settings
+                {t("profile_screen.settings")}
               </Text>
             </View>
             <RightArrow width={6} height={10} stroke="#929596" />
@@ -289,7 +278,7 @@ const ProfileScreen = () => {
                 <QuestionMark width={20} height={20} />
               </View>
               <Text style={[typography.bodyText, styles.menuText]}>
-                Helps & feedback
+                {t("profile_screen.help_feedback")}
               </Text>
             </View>
             <RightArrow width={6} height={10} stroke="#929596" />
@@ -301,7 +290,7 @@ const ProfileScreen = () => {
                 <SettingsIcon width={20} height={20} />
               </View>
               <Text style={[typography.bodyText, styles.logoutText]}>
-                Logout
+                {t("profile_screen.logout")}
               </Text>
             </View>
             <RightArrow width={6} height={10} stroke="#812020FF" />
@@ -312,7 +301,7 @@ const ProfileScreen = () => {
       <CoinPurchaseModal
         isVisible={isCoinPurchaseModalVisible}
         onClose={handleCloseCoinPurchaseModal}
-        fetchCallback={fetchUserProfile}
+        fetchCallback={refreshBalance}
         onPurchaseSuccess={handlePurchaseSuccess}
       />
 
