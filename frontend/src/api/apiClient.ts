@@ -63,13 +63,19 @@ apiClient.interceptors.request.use(
       // Add request timestamp for performance tracking
       (config as any).requestStartTime = Date.now();
 
-      // Log request in development mode only
+      // Log request in development mode only (without sensitive data)
       if (__DEV__) {
+        const safeHeaders = { ...config.headers };
+        // Remove sensitive headers from logs
+        delete safeHeaders.Authorization;
+        delete safeHeaders.authorization;
+        
         console.log("API Request:", {
           url: `${config.baseURL}${config.url}`,
           method: config.method?.toUpperCase(),
-          headers: config.headers,
+          headers: safeHeaders,
           params: config.params,
+          data: config.data, // Request body (check if this contains sensitive data)
         });
       }
 

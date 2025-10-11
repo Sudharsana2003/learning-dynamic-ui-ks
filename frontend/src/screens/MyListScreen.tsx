@@ -13,6 +13,7 @@ import {
   ScrollView,
   Dimensions,
 } from "react-native";
+import * as Haptics from "expo-haptics";
 import { typography } from "../theme/typography";
 import RemoveIcon from "@assets/MyList/dustBin.svg";
 import MenuIcon from "@assets/MyList/MultiselectIcon.svg";
@@ -32,6 +33,7 @@ import RightArrowIcon from "@assets/videoPlayer/SettingsDrawerIcons/rightArrowIc
 import { useTranslation } from "react-i18next";
 import { useErrorHandling } from "../hooks/useErrorHandling";
 import NetworkErrorFallback from "../components/NetworkErrorFallback";
+import { scaleSize, scaleFontSize, getResponsiveSpacing } from "../utils/responsiveUtils";
 
 type TabKey = "following" | "history" | "reserved";
 
@@ -148,6 +150,7 @@ export default function MyListScreen() {
   }, [t, handleError]);
 
   const fetchHistory = useCallback(async (page: number = 1) => {
+    console.log('fetchHistory called with page:', page);
     if (page === 1) {
       setLoadingHistory(true);
       setHistory([]);
@@ -161,8 +164,12 @@ export default function MyListScreen() {
       const newHistory = res.data?.history || [];
       const pagination = res.data?.pagination;
       
+      console.log('fetchHistory response - newHistory count:', newHistory.length);
+      console.log('fetchHistory response - first few items:', newHistory.slice(0, 3));
+      
       if (page === 1) {
         setHistory(newHistory);
+        console.log('Set history state with', newHistory.length, 'items');
       } else {
         setHistory((prev) => [...prev, ...newHistory]);
       }
@@ -209,6 +216,8 @@ export default function MyListScreen() {
   );
 
   const toggleSelect = (id: number) => {
+    console.log(`Toggling select for tab: ${tab}, id: ${id}`);
+    console.log('Current selectedHistory before toggle:', selectedHistory);
     if (tab === "following") {
       setSelectedEpisodes((prev) =>
         prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
@@ -218,23 +227,29 @@ export default function MyListScreen() {
         prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
       );
     } else if (tab === "history") {
-      setSelectedHistory((prev) =>
-        prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
-      );
+      setSelectedHistory((prev) => {
+        const newSelection = prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id];
+        console.log('New history selection:', newSelection);
+        return newSelection;
+      });
     }
   };
 
   const enterChoose = () => {
+    console.log('Entering choose mode');
     setChoosing(true);
     setSelectedEpisodes([]);
     setSelectedShows([]);
     setSelectedHistory([]);
+    console.log('Reset all selections');
   };
   const exitChoose = () => {
+    console.log('Exiting choose mode');
     setChoosing(false);
     setSelectedEpisodes([]);
     setSelectedShows([]);
     setSelectedHistory([]);
+    console.log('Reset all selections on exit');
   };
 
   const onRemoveConfirmed = async () => {
@@ -255,25 +270,33 @@ export default function MyListScreen() {
         exitChoose();
       } else if (tab === "history") {
         if (!selectedHistory.length) return;
-        // Direct API call with episode IDs array
+        console.log('Deleting watch history with IDs:', selectedHistory);
+        // Direct API call with watch history IDs array
         await deleteWatchHistory(selectedHistory);
-        await fetchHistory();
+        console.log('Watch history deleted successfully');
+        console.log('About to call fetchHistory to refresh...');
+        try {
+          await fetchHistory();
+          console.log('fetchHistory completed successfully');
+        } catch (fetchError) {
+          console.error('Error in fetchHistory:', fetchError);
+        }
         setShowConfirm(false);
         exitChoose();
       }
     } catch (error) {
       handleError(error, 'removeItems', {
         showAlert: true,
-        fallbackMessage: t("my_list_screen.failed_to_remove_items"),
+        fallbackMessage: t("my_list_screen.failed_to_remove_items") || "Failed to remove items",
         retryCallback: onRemoveConfirmed,
       });
     }
   };
 
   const TABS: { key: TabKey; label: string }[] = [
-    { key: "following", label: t("my_list_screen.following_tab") },
-    { key: "history", label: t("my_list_screen.watch_history_tab") },
-    { key: "reserved", label: t("my_list_screen.reserved_tab") },
+    { key: "following", label: t("my_list_screen.following_tab") || "Following" },
+    { key: "history", label: t("my_list_screen.watch_history_tab") || "History" },
+    { key: "reserved", label: t("my_list_screen.reserved_tab") || "Reserved" },
   ];
 
   // Handle scroll to update tab state in real-time
@@ -337,43 +360,59 @@ export default function MyListScreen() {
 
     return (
       <View style={styles.header}>
-        <View
-          style={{
-            flexDirection: "row",
-            gap: 24,
+        {/* Tabs Row - Scrollable for large text sizes */}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{
+            flexGrow: 1,
+            justifyContent: "center",
             alignItems: "center",
-            width: "100%",
-            justifyContent: "space-between",
+            paddingHorizontal: scaleSize(8),
           }}
+          style={{ flex: 1 }}
         >
-          {TABS.map(({ key, label }) => {
-            const focused = key === tab;
-            return (
-              <TouchableOpacity key={key} onPress={() => scrollToTab(key)}>
-                <View style={styles.tabBtn}>
-                  <Text
-                    style={[
-                      typography.bodyText,
-                      { opacity: focused ? 1 : 0.6 },
-                    ]}
-                  >
-                    {label}
-                  </Text>
-                  {focused && <View style={styles.tabUnderline} />}
-                </View>
-              </TouchableOpacity>
-            );
-          })}
-          {/* Allow multi-select removal on both Following and Reserved */}
-          {(tab === "following" || tab === "reserved" || tab === "history") && (
+          <View
+            style={{
+              flexDirection: "row",
+              gap: scaleSize(24),
+              alignItems: "center",
+            }}
+          >
+            {TABS.map(({ key, label }) => {
+              const focused = key === tab;
+              return (
+                <TouchableOpacity key={key} onPress={() => scrollToTab(key)}>
+                  <View style={styles.tabBtn}>
+                    <Text
+                      style={[
+                        typography.bodyText,
+                        { opacity: focused ? 1 : 0.6 },
+                      ]}
+                    >
+                      {label}
+                    </Text>
+                    {focused && <View style={styles.tabUnderline} />}
+                  </View>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        </ScrollView>
+        
+        {/* Menu Icon - Always visible in top right */}
+        {(tab === "following" || tab === "reserved" || tab === "history") && (
+          <TouchableOpacity 
+            style={styles.menuIconContainer}
+            onPress={enterChoose}
+            activeOpacity={0.7}
+          >
             <MenuIcon
-              style={{ marginRight: 12, marginTop: 7 }}
-              onPress={enterChoose}
-              height={22}
-              width={22}
+              height={scaleSize(22)}
+              width={scaleSize(22)}
             />
-          )}
-        </View>
+          </TouchableOpacity>
+        )}
       </View>
     );
   };
@@ -398,15 +437,26 @@ export default function MyListScreen() {
             }
           }
         }}
+        onLongPress={() => {
+          if (!inChoose) {
+            // Provide haptic feedback
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+            // Enter choose mode and select this episode
+            enterChoose();
+            setTimeout(() => {
+              toggleSelect(episode.id);
+            }, 100); // Small delay to ensure choose mode is activated first
+          }
+        }}
         activeOpacity={0.8}
         style={styles.row}
       >
         {inChoose && (
           <TouchableOpacity onPress={() => toggleSelect(episode?.id)}>
             {isChecked ? (
-              <CircleTickIcon width={22} height={22} />
+              <CircleTickIcon width={scaleSize(22)} height={scaleSize(22)} />
             ) : (
-              <UnTickIcon width={22} height={22} />
+              <UnTickIcon width={scaleSize(22)} height={scaleSize(22)} />
             )}
           </TouchableOpacity>
         )}
@@ -441,13 +491,13 @@ export default function MyListScreen() {
   const renderHistoryItem = ({ item }: { item: HistoryItem }) => {
     const episode = item.episode;
     const inChoose = isChoosing;
-    const isChecked = selectedHistory.includes(episode?.id);
+    const isChecked = selectedHistory.includes(item.id); // Use watch history ID, not episode ID
 
     return (
       <TouchableOpacity
         onPress={() => {
           if (inChoose) {
-            toggleSelect(episode.id);
+            toggleSelect(item.id); // Use watch history ID for selection
           } else {
             const showId = episode?.show?.id;
             if (showId) {
@@ -458,15 +508,26 @@ export default function MyListScreen() {
             }
           }
         }}
+        onLongPress={() => {
+          if (!inChoose) {
+            // Provide haptic feedback
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+            // Enter choose mode and select this episode
+            enterChoose();
+            setTimeout(() => {
+              toggleSelect(episode.id);
+            }, 100); // Small delay to ensure choose mode is activated first
+          }
+        }}
         activeOpacity={0.8}
         style={styles.row}
       >
         {inChoose && (
-          <TouchableOpacity onPress={() => toggleSelect(episode?.id)}>
+          <TouchableOpacity onPress={() => toggleSelect(item.id)}> {/* Use watch history ID */}
             {isChecked ? (
-              <CircleTickIcon width={22} height={22} />
+              <CircleTickIcon width={scaleSize(22)} height={scaleSize(22)} />
             ) : (
-              <UnTickIcon width={22} height={22} />
+              <UnTickIcon width={scaleSize(22)} height={scaleSize(22)} />
             )}
           </TouchableOpacity>
         )}
@@ -481,14 +542,12 @@ export default function MyListScreen() {
 
         <View style={{ flex: 1 }}>
           <Text style={[typography.bodyText]}>
-            {episode?.show?.title ?? t("my_list_screen.untitled_show")}
+            {episode?.show?.title ?? (t("my_list_screen.untitled_show") || "Untitled Show")}
           </Text>
           <Text style={[typography.bodyText, styles.genre]}>
             {episode?.title
-              ? `${t("my_list_screen.ep_prefix")}${episode.episode_number}: ${
-                  episode.title
-                }`
-              : `${t("my_list_screen.ep_prefix")}${episode.episode_number}`}
+              ? `${t("my_list_screen.ep_prefix") || "Ep "}${episode.episode_number}: ${episode.title}`
+              : `${t("my_list_screen.ep_prefix") || "Ep "}${episode.episode_number}`}
           </Text>
           <Text style={[typography.bodyText, styles.ep]}>
             {episode?.show?.genre?.name || "—"}
@@ -513,15 +572,26 @@ export default function MyListScreen() {
             }
           }
         }}
+        onLongPress={() => {
+          if (!inChoose) {
+            // Provide haptic feedback
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+            // Enter choose mode and select this reservation
+            enterChoose();
+            setTimeout(() => {
+              toggleSelect(item.id);
+            }, 100); // Small delay to ensure choose mode is activated first
+          }
+        }}
         activeOpacity={inChoose ? 0.8 : 0.8}
         style={styles.row}
       >
         {inChoose && (
           <TouchableOpacity onPress={() => toggleSelect(item?.id)}>
             {isChecked ? (
-              <CircleTickIcon width={22} height={22} />
+              <CircleTickIcon width={scaleSize(22)} height={scaleSize(22)} />
             ) : (
-              <UnTickIcon width={22} height={22} />
+              <UnTickIcon width={scaleSize(22)} height={scaleSize(22)} />
             )}
           </TouchableOpacity>
         )}
@@ -543,7 +613,7 @@ export default function MyListScreen() {
           </Text>
           {show?.is_coming_soon ? (
             <Text
-              style={[typography.bodyText, { color: "#929596", marginTop: 10 }]}
+              style={[typography.bodyText, { color: "#929596", marginTop: scaleSize(10) }]}
             >
               {t("my_list_screen.coming_soon")}
             </Text>
@@ -557,7 +627,7 @@ export default function MyListScreen() {
               <Text style={[typography.bodyText, { color: "#929596" }]}>
                 {t("my_list_screen.online_watch_now")}
               </Text>
-              <RightArrowIcon width={14} height={14} fill="#929596" />
+              <RightArrowIcon width={scaleSize(14)} height={scaleSize(14)} fill="#929596" />
             </View>
           )}
         </View>
@@ -568,9 +638,21 @@ export default function MyListScreen() {
   const removeDisabled = () => {
     if (!isChoosing) return true;
 
-    if (tab === "following") return selectedEpisodes?.length === 0;
-    if (tab === "reserved") return selectedShows?.length === 0;
-    if (tab === "history") return selectedHistory?.length === 0;
+    if (tab === "following") {
+      const disabled = selectedEpisodes?.length === 0;
+      console.log('Remove disabled check - following:', disabled, 'selected:', selectedEpisodes?.length);
+      return disabled;
+    }
+    if (tab === "reserved") {
+      const disabled = selectedShows?.length === 0;
+      console.log('Remove disabled check - reserved:', disabled, 'selected:', selectedShows?.length);
+      return disabled;
+    }
+    if (tab === "history") {
+      const disabled = selectedHistory?.length === 0;
+      console.log('Remove disabled check - history:', disabled, 'selected:', selectedHistory?.length);
+      return disabled;
+    }
 
     return true;
   };
@@ -596,14 +678,14 @@ export default function MyListScreen() {
             data={following}
             keyExtractor={(i: any) => `episode:${i.episode.id}`}
             renderItem={renderFollowingItem}
-            ItemSeparatorComponent={() => <View style={{ height: 14 }} />}
+            ItemSeparatorComponent={() => <View style={{ height: scaleSize(14) }} />}
             contentContainerStyle={{
-              paddingHorizontal: 16,
-              paddingTop: 8,
-              paddingBottom: 80,
+              paddingHorizontal: scaleSize(16),
+              paddingTop: scaleSize(8),
+              paddingBottom: scaleSize(80),
             }}
             ListFooterComponent={
-              <View style={{ alignItems: "center", paddingVertical: 24 }}>
+              <View style={{ alignItems: "center", paddingVertical: scaleSize(24) }}>
                 <Text style={[typography.bodyText, { color: "#5C5C5C" }]}>
                   {loadingFollowing
                     ? t("my_list_screen.loading")
@@ -620,16 +702,16 @@ export default function MyListScreen() {
             data={history}
             keyExtractor={(i: any) => `history:${i.id}-${i.watched_at}`}
             renderItem={renderHistoryItem}
-            ItemSeparatorComponent={() => <View style={{ height: 14 }} />}
+            ItemSeparatorComponent={() => <View style={{ height: scaleSize(14) }} />}
             contentContainerStyle={{
-              paddingHorizontal: 16,
-              paddingTop: 8,
-              paddingBottom: 80,
+              paddingHorizontal: scaleSize(16),
+              paddingTop: scaleSize(8),
+              paddingBottom: scaleSize(80),
             }}
             onEndReached={loadMoreHistory}
             onEndReachedThreshold={0.5}
             ListFooterComponent={
-              <View style={{ alignItems: "center", paddingVertical: 24 }}>
+              <View style={{ alignItems: "center", paddingVertical: scaleSize(24) }}>
                 <Text style={[typography.bodyText, { color: "#5C5C5C" }]}>
                   {loadingHistory || loadingMoreHistory
                     ? t("my_list_screen.loading")
@@ -646,14 +728,14 @@ export default function MyListScreen() {
             data={reserved}
             keyExtractor={(i: any) => `reservation:${i.id}`}
             renderItem={renderReservedItem}
-            ItemSeparatorComponent={() => <View style={{ height: 14 }} />}
+            ItemSeparatorComponent={() => <View style={{ height: scaleSize(14) }} />}
             contentContainerStyle={{
-              paddingHorizontal: 16,
-              paddingTop: 8,
-              paddingBottom: 80,
+              paddingHorizontal: scaleSize(16),
+              paddingTop: scaleSize(8),
+              paddingBottom: scaleSize(80),
             }}
             ListFooterComponent={
-              <View style={{ alignItems: "center", paddingVertical: 24 }}>
+              <View style={{ alignItems: "center", paddingVertical: scaleSize(24) }}>
                 <Text style={[typography.bodyText, { color: "#5C5C5C" }]}>
                   {loadingReserved
                     ? t("my_list_screen.loading")
@@ -675,7 +757,7 @@ export default function MyListScreen() {
             style={[styles.removeBarBtn, removeDisabled() && { opacity: 0.3 }]}
             onPress={() => setShowConfirm(true)}
           >
-            <RemoveIcon width={24} height={20} fill="#fff" />
+            <RemoveIcon width={scaleSize(24)} height={scaleSize(20)} fill="#fff" />
             <Text style={typography.bodyText}>
               {t("my_list_screen.remove_button")}
             </Text>
@@ -725,95 +807,101 @@ export default function MyListScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: "black" },
   header: {
-    paddingTop: 12,
-    paddingHorizontal: 10,
-    paddingBottom: 8,
+    paddingTop: scaleSize(12),
+    paddingHorizontal: scaleSize(10),
+    paddingBottom: scaleSize(8),
     flexDirection: "row",
     alignItems: "center",
+    justifyContent: "space-between",
   },
-  tabBtn: { paddingVertical: 4 },
+  menuIconContainer: {
+    padding: scaleSize(4),
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  tabBtn: { paddingVertical: scaleSize(4) },
   tabUnderline: {
-    height: 2,
+    height: scaleSize(2),
     backgroundColor: "#CF2E4E",
-    marginTop: 6,
-    borderRadius: 2,
+    marginTop: scaleSize(6),
+    borderRadius: scaleSize(2),
   },
-  row: { flexDirection: "row", gap: 12, alignItems: "center" },
+  row: { flexDirection: "row", gap: scaleSize(12), alignItems: "center" },
   poster: {
-    width: 58,
-    height: 78,
-    borderRadius: 8,
+    width: scaleSize(58),
+    height: scaleSize(78),
+    borderRadius: scaleSize(8),
     backgroundColor: "#202020",
     alignItems: "center",
     justifyContent: "center",
   },
-  genre: { color: "#929596", marginTop: 2 },
-  ep: { color: "#929596", marginTop: 4 },
+  genre: { color: "#929596", marginTop: scaleSize(2) },
+  ep: { color: "#929596", marginTop: scaleSize(4) },
 
-  removeBarWrap: { position: "absolute", right: 16, bottom: 20 },
+  removeBarWrap: { position: "absolute", right: scaleSize(16), bottom: scaleSize(20) },
   removeBarBtn: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
-    paddingVertical: 12,
-    paddingHorizontal: 14,
+    gap: scaleSize(6),
+    paddingVertical: scaleSize(12),
+    paddingHorizontal: scaleSize(14),
     borderColor: "#2a2a2a",
   },
   onlineContainer: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 4,
+    gap: scaleSize(4),
     backgroundColor: "#2D2D2D",
-    borderRadius: 15,
+    borderRadius: scaleSize(15),
     alignSelf: "flex-start",
-    paddingHorizontal: 6,
-    paddingVertical: 4,
-    marginTop: 10,
+    paddingHorizontal: scaleSize(6),
+    paddingVertical: scaleSize(4),
+    marginTop: scaleSize(10),
   },
   modalBackdrop: {
     flex: 1,
     backgroundColor: "rgba(0,0,0,0.6)",
     alignItems: "center",
     justifyContent: "center",
-    padding: 24,
+    padding: scaleSize(24),
   },
   modalCard: {
     width: "100%",
     backgroundColor: "#151515",
-    borderRadius: 14,
-    padding: 20,
+    borderRadius: scaleSize(14),
+    padding: scaleSize(20),
     borderWidth: 1,
     borderColor: "#2b2b2b",
   },
   modalTitle: { textAlign: "center" },
   modalBody: {
     color: "#929596",
-    marginTop: 8,
-    lineHeight: 20,
+    marginTop: scaleSize(8),
+    lineHeight: scaleSize(20),
     textAlign: "center",
   },
   modalActions: {
-    marginTop: 20,
+    marginTop: scaleSize(20),
     flexDirection: "row",
     justifyContent: "center",
-    gap: 12,
+    gap: scaleSize(12),
   },
   cancelBtn: {
-    paddingVertical: 10,
-    paddingHorizontal: 22,
-    borderRadius: 30,
+    paddingVertical: scaleSize(10),
+    paddingHorizontal: scaleSize(22),
+    borderRadius: scaleSize(30),
     borderWidth: 1,
     borderColor: "#CF2E4E",
     alignItems: "center",
   },
   confirmBtn: {
-    paddingVertical: 10,
-    paddingHorizontal: 22,
-    borderRadius: 30,
+    paddingVertical: scaleSize(10),
+    paddingHorizontal: scaleSize(22),
+    borderRadius: scaleSize(30),
     alignItems: "center",
   },
   cancelText: { color: "#CF2E4E" },
   confirmText: { color: "white" },
-  image: { width: "100%", height: "100%", borderRadius: 8 },
+  image: { width: "100%", height: "100%", borderRadius: scaleSize(8) },
 });

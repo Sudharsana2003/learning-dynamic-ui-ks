@@ -11,6 +11,7 @@ import ShowCard, { cardMetrics } from "./ShowCard";
 import { Show, PaginationInfo } from "../../types/types";
 import ComingSoonLock from "@assets/homeScreen/ComingSoonLock.svg";
 import { typography } from "theme/typography";
+import { scaleSize, getResponsiveSpacing, scaleFontSize, isCompactDevice } from "../../utils/responsiveUtils";
 
 type Variant = "default" | "comingSoon" | "wide";
 
@@ -42,6 +43,18 @@ const Row = React.memo(function Row({
   isLoading = false,
 }: Props) {
   const metrics = cardMetrics(variant);
+  
+  // Smart height calculation - minimal space for small text, adequate for large text
+  const getRowHeight = () => {
+    const currentFontSize = scaleFontSize(14); // Current genre font size
+    const baseFontSize = 14; // Base genre font size
+    
+    // Only add buffer if text is actually scaled up
+    const textBuffer = Math.max(0, (currentFontSize - baseFontSize) * 2);
+    const minimalBuffer = scaleSize(5); // Very small base buffer
+    
+    return metrics.H + minimalBuffer + textBuffer;
+  };
 
   const renderCard = useCallback(
     ({ item }: ListRenderItemInfo<Show>) => (
@@ -91,11 +104,7 @@ const Row = React.memo(function Row({
         renderItem={renderCard}
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.hList}
-        getItemLayout={(_, index) => ({
-          length: metrics.W + metrics.GAP,
-          offset: (metrics.W + metrics.GAP) * index,
-          index,
-        })}
+        style={{ minHeight: getRowHeight() }} // Dynamic height based on screen size and text scaling
         onEndReached={handleEndReached}
         onEndReachedThreshold={0.5}
         ListFooterComponent={renderFooter}
@@ -105,10 +114,10 @@ const Row = React.memo(function Row({
 });
 
 const styles = StyleSheet.create({
-  section: { marginTop: 8 },
+  section: { marginTop: scaleSize(2) },
   header: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
+    paddingHorizontal: getResponsiveSpacing(16),
+    paddingVertical: getResponsiveSpacing(4), // Small vertical padding for better section title spacing
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
@@ -116,13 +125,16 @@ const styles = StyleSheet.create({
   lockRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 5,
-    marginBottom: 15,
+    gap: scaleSize(5),
+    marginBottom: scaleSize(8), // Reduced from 15 to 8
   },
-  hList: { paddingHorizontal: 12 },
+  hList: { 
+    paddingHorizontal: getResponsiveSpacing(12),
+    // Remove any height constraints that might clip the cards
+  },
   footerLoader: {
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    paddingHorizontal: getResponsiveSpacing(12),
+    paddingVertical: scaleSize(8),
     alignItems: "center",
     justifyContent: "center",
   }

@@ -7,6 +7,7 @@
  */
 
 import { getVideoStream } from "api/video";
+import { secureError } from "./secureLogging";
 
 export interface StreamCacheEntry {
   /** The complete stream data object returned from the API */
@@ -104,7 +105,7 @@ export const refreshStreamUrl = async (
       console.log(`[StreamUtils] Successfully refreshed stream URL for episode ${episodeId}`);
       return streamData;
     } else {
-      console.error(`[StreamUtils] Failed to refresh stream URL for episode ${episodeId}:`, {
+      secureError(`[StreamUtils] Failed to refresh stream URL for episode ${episodeId}:`, {
         responseData: response?.data,
         extractedStreamData: streamData,
         hasStreamUrl: !!(streamData?.stream_url)
@@ -112,7 +113,7 @@ export const refreshStreamUrl = async (
       return null;
     }
   } catch (error) {
-    console.error(`[StreamUtils] Error refreshing stream URL for episode ${episodeId}:`, error);
+    secureError(`[StreamUtils] Error refreshing stream URL for episode ${episodeId}:`, error);
     return null;
   }
 };

@@ -56,15 +56,6 @@ type KeyboardAwareContainerProps = {
   // Enable auto-scrolling focused input into view (avoids deprecated APIs by default)
   enableFocusScroll?: boolean;
 
-  // Auto-scroll to bottom after mount/content load
-  initialScrollToBottom?: boolean;
-
-  // When keyboard is visible, keep content stuck to bottom
-  stickToBottomOnKeyboard?: boolean;
-
-  // Enable auto-scrolling focused input into view (avoids deprecated APIs by default)
-  enableFocusScroll?: boolean;
-
   // While keyboard is visible, bounce back to bottom if user scrolls up
   lockToBottomOnKeyboard?: boolean;
 
@@ -135,9 +126,7 @@ const KeyboardAwareContainer: React.FC<KeyboardAwareContainerProps> = ({
     try {
       const input: any =
         // RN >= 0.63
-        (TextInput as any)?.State?.currentlyFocusedInput?.() ??
-        // Fallback
-        (TextInput as any)?.State?.currentlyFocusedField?.();
+        (TextInput as any)?.State?.currentlyFocusedInput?.();
 
       const handle =
         input && typeof input !== "number" ? findNodeHandle(input) : input;

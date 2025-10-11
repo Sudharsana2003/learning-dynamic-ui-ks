@@ -23,8 +23,9 @@ export const deleteReservedShows = (showIds: number[]) =>
 export const getWatchHistory = (page: number = 1) =>
   apiClient.get(`/user_progress/video/history/?page=${page}`);
 
-// Delete episodes from watch history
-export const deleteWatchHistory = (episodeIds: number[]) =>
-  apiClient.delete("/user_progress/video/history/", {
-    data: { episode_ids: episodeIds },
+// Delete specific watch history entries by their IDs
+export const deleteWatchHistory = async (watchHistoryIds: number[]) => {
+  return apiClient.delete("/user_progress/video/history/", {
+    data: { watch_history_ids: watchHistoryIds },
   });
+};

@@ -1,7 +1,8 @@
-import React from "react";
+import React, { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { View, Text, StyleSheet, Pressable, ScrollView } from "react-native";
 import { typography } from "theme/typography";
+import { scaleSize, getResponsiveSpacing } from "../../utils/responsiveUtils";
 
 type Props = {
   genres: string[];
@@ -11,9 +12,27 @@ type Props = {
 
 const GenreTabs = React.memo(({ genres, active, onChange }: Props) => {
   const { t } = useTranslation();
+  const scrollViewRef = useRef<ScrollView>(null);
+
+  // Auto-scroll to active tab when it changes (e.g., from swipe)
+  useEffect(() => {
+    const activeIndex = genres.indexOf(active);
+    if (activeIndex !== -1 && scrollViewRef.current) {
+      // Calculate scroll position to center the active tab
+      const tabWidth = 80; // Approximate tab width
+      const screenWidth = 350; // Approximate screen width
+      const scrollToX = Math.max(0, (activeIndex * (tabWidth + 24)) - screenWidth / 2 + tabWidth / 2);
+      
+      setTimeout(() => {
+        scrollViewRef.current?.scrollTo({ x: scrollToX, animated: true });
+      }, 100);
+    }
+  }, [active, genres]);
+
   return (
     <View style={styles.tabs}>
       <ScrollView
+        ref={scrollViewRef}
         horizontal
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.tabsContent}
@@ -29,7 +48,11 @@ const GenreTabs = React.memo(({ genres, active, onChange }: Props) => {
             >
               <Text
                 numberOfLines={1}
-                style={[typography.bodyText, styles.tabLabel]}
+                style={[
+                  typography.bodyText, 
+                  styles.tabLabel,
+                  isActive && styles.tabLabelActive
+                ]}
               >
                 {t(`genres.${g.toLowerCase()}`, { defaultValue: g })}
               </Text>
@@ -50,25 +73,28 @@ const GenreTabs = React.memo(({ genres, active, onChange }: Props) => {
 
 const styles = StyleSheet.create({
   tabs: {
-    paddingHorizontal: 12,
-    paddingTop: 6,
-    paddingBottom: 6,
+    paddingHorizontal: getResponsiveSpacing(12),
+    paddingTop: scaleSize(6),
+    paddingBottom: scaleSize(6),
   },
   tabsContent: {
-    gap: 24,
+    gap: getResponsiveSpacing(24),
     alignItems: "flex-end",
   },
   tabItem: {
-    paddingVertical: 6,
+    paddingVertical: scaleSize(6),
     alignItems: "flex-start",
   },
   tabLabel: {
     color: "#929596",
   },
+  tabLabelActive: {
+    color: "#FFFFFF",
+  },
   tabUnderline: {
-    height: 3,
-    borderRadius: 2,
-    marginTop: 6,
+    height: scaleSize(3),
+    borderRadius: scaleSize(2),
+    marginTop: scaleSize(6),
     width: "100%",
     backgroundColor: "transparent",
   },

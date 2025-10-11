@@ -31,7 +31,7 @@ const LanguageSelectionModal: React.FC<Props> = ({
   const { t } = useTranslation();
   const bounceAnim = useRef(new Animated.Value(0)).current;
 
-  const handleSwipeMove = (percentageShown: number, gestureState?: any) => {
+  const handleSwipeMove = (_percentageShown: number, gestureState?: any) => {
     // Detect swipe-up (negative dy) and trigger bounce animation
     if (gestureState && gestureState.dy < -20) {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -79,7 +79,6 @@ const LanguageSelectionModal: React.FC<Props> = ({
       onModalShow={() => {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
       }}
-      onModalHide={() => {}}
       swipeDirection={["down"]}
       swipeThreshold={50}
       style={{ justifyContent: "flex-end", margin: 0, zIndex: 1000 }}
@@ -134,18 +133,20 @@ const LanguageSelectionModal: React.FC<Props> = ({
           renderItem={({ item }) => {
             const isSelected = selectedLanguage === item.code;
             return (
-                            <TouchableOpacity
+              <TouchableOpacity
                 style={{
                   flexDirection: "row",
                   alignItems: "center",
                   paddingVertical: 14,
                   paddingHorizontal: 8,
                   borderRadius: 8,
-                  backgroundColor:"transparent",
+                  backgroundColor: "transparent",
                 }}
                 onPress={() => {
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-                  onSelectLanguage(item.code);
+                  if (item.code) {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                    onSelectLanguage(item.code);
+                  }
                 }}
                 activeOpacity={0.7}
                 accessibilityRole="button"

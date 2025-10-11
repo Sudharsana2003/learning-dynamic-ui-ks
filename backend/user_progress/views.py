@@ -601,40 +601,29 @@ class VideoProgressTrackingView(APIView):
                 f"percentage={percentage_watched}, session={session_id}"
             )
 
-            # Get the most recent watch history for this user-episode (if any)
-            try:
-                watch_history = VideoWatchHistory.objects.filter(
-                    user=request.user,
-                    episode=episode
-                ).latest('watched_at')
+            # Check if the last watch history entry (any episode) was for the same episode
+            # to prevent duplicate entries
+            last_watch_any_episode = VideoWatchHistory.objects.filter(
+                user=request.user
+            ).order_by('-watched_at').first()
+            
+            is_duplicate = (
+                last_watch_any_episode and 
+                last_watch_any_episode.episode_id == episode.id
+            )
 
-                # If previous watch was completed and user is starting fresh (repeat watch),
-                # create a new watch history record
-                if watch_history.completed and current_time < 10 and percentage_watched < 10:
-                    logger.info(
-                        f"Creating new watch history for repeat watch: "
-                        f"user={request.user.id}, episode={episode_id}"
-                    )
-                    watch_history = VideoWatchHistory.objects.create(
-                        user=request.user,
-                        episode=episode,
-                        last_position=current_time,
-                        total_duration=total_duration,
-                        watch_percentage=percentage_watched,
-                        completed=False
-                    )
-                else:
-                    # Update existing record with latest progress (don't go backwards)
-                    watch_history.last_position = current_time
-                    watch_history.total_duration = total_duration
-                    watch_history.watch_percentage = max(
-                        watch_history.watch_percentage, percentage_watched)
-                    watch_history.completed = watch_history.watch_percentage >= 90.0
-                    watch_history.watched_at = timezone.now()  # Update timestamp
-                    watch_history.save()
-
-            except VideoWatchHistory.DoesNotExist:
-                # Create first watch history record for this episode
+            if is_duplicate:
+                # Update the existing last watch history entry instead of creating a new one
+                watch_history = last_watch_any_episode
+                watch_history.last_position = current_time
+                watch_history.total_duration = total_duration
+                watch_history.watch_percentage = max(
+                    watch_history.watch_percentage, percentage_watched)
+                watch_history.completed = watch_history.watch_percentage >= 90.0
+                watch_history.watched_at = timezone.now()
+                watch_history.save()
+            else:
+                # Create new watch history entry - different episode than last watched
                 watch_history = VideoWatchHistory.objects.create(
                     user=request.user,
                     episode=episode,
@@ -657,6 +646,166 @@ class VideoProgressTrackingView(APIView):
         except Episode.DoesNotExist:
             return Response(
                 {"error": "Episode not found"}, status=status.HTTP_404_NOT_FOUND
+            )
+
+
+class VideoProgressBatchTrackingView(APIView):
+    """
+    Batch track video viewing progress for performance optimization
+
+    Handles multiple progress data points in a single API call to reduce
+    server load and prevent 503 errors from high-frequency individual requests.
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, episode_id):
+        """
+        Track video viewing progress in batch
+
+        Expected data:
+        - session_id: Unique session identifier  
+        - progress_data: Array of progress data points with:
+          - current_time: Current playback position in seconds
+          - total_duration: Total video duration in seconds  
+          - percentage_watched: Percentage of video watched
+          - completed: Boolean indicating if episode was completed
+          - timestamp: When this data point was captured
+        """
+        try:
+            episode = get_object_or_404(Episode, id=episode_id, is_active=True)
+
+            # Verify user has access to this episode
+            unlock_service = EpisodeUnlockService()
+            access_check = unlock_service.check_episode_access(request.user, episode_id)
+
+            if not access_check.get("has_access", False):
+                return Response(
+                    {
+                        "error": "No access to this episode",
+                        "access_reason": access_check.get("access_reason"),
+                        "episode_id": episode_id,
+                        "has_access": False,
+                        "coin_cost": episode.coin_cost or 0,
+                        "user_balance": access_check.get("user_balance", 0),
+                    },
+                    status=status.HTTP_403_FORBIDDEN,
+                )
+
+            session_id = request.data.get("session_id")
+            progress_data = request.data.get("progress_data", [])
+
+            if not progress_data:
+                return Response(
+                    {"error": "No progress data provided"},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+
+            # Process batch data points to find the latest/most complete state
+            latest_progress = None
+            max_percentage = 0
+            completion_detected = False
+
+            for data_point in progress_data:
+                current_time = data_point.get("current_time", 0)
+                total_duration = data_point.get("total_duration", 0)
+                percentage_watched = data_point.get("percentage_watched", 0)
+                completed = data_point.get("completed", False)
+
+                # Track highest percentage and completion status
+                if percentage_watched > max_percentage:
+                    max_percentage = percentage_watched
+                    latest_progress = data_point
+
+                if completed:
+                    completion_detected = True
+
+            if not latest_progress:
+                return Response(
+                    {"error": "Invalid progress data"},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+
+            # Extract final values from latest progress
+            final_time = latest_progress.get("current_time", 0)
+            final_duration = latest_progress.get("total_duration", 0)
+            final_percentage = max_percentage
+            final_completed = completion_detected or final_percentage >= 90.0
+
+            # Log batch processing details
+            logger.info(
+                f"Batch video progress: user={request.user.id}, episode={episode_id}, "
+                f"batch_size={len(progress_data)}, final_time={final_time}, "
+                f"final_percentage={final_percentage}, completed={final_completed}, "
+                f"session={session_id}"
+            )
+
+            # Update or create watch history with final batch state
+            try:
+                watch_history = VideoWatchHistory.objects.filter(
+                    user=request.user,
+                    episode=episode
+                ).latest('watched_at')
+
+                # Check if this is a fresh restart of completed content
+                if (watch_history.completed and final_time < 10 and
+                        final_percentage < 10):
+                    logger.info(
+                        f"Creating new watch history for repeat watch: "
+                        f"user={request.user.id}, episode={episode_id}"
+                    )
+                    watch_history = VideoWatchHistory.objects.create(
+                        user=request.user,
+                        episode=episode,
+                        last_position=final_time,
+                        total_duration=final_duration,
+                        watch_percentage=final_percentage,
+                        completed=final_completed
+                    )
+                else:
+                    # Update existing record (never decrease percentage)
+                    watch_history.last_position = final_time
+                    watch_history.total_duration = final_duration
+                    watch_history.watch_percentage = max(
+                        watch_history.watch_percentage, final_percentage
+                    )
+                    watch_history.completed = (
+                        watch_history.completed or final_completed
+                    )
+                    watch_history.watched_at = timezone.now()
+                    watch_history.save()
+
+            except VideoWatchHistory.DoesNotExist:
+                # Create first watch history record
+                watch_history = VideoWatchHistory.objects.create(
+                    user=request.user,
+                    episode=episode,
+                    last_position=final_time,
+                    total_duration=final_duration,
+                    watch_percentage=final_percentage,
+                    completed=final_completed
+                )
+
+            return Response(
+                {
+                    "message": f"Batch progress tracked successfully ({len(progress_data)} data points)",
+                    "episode_id": episode_id,
+                    "processed_count": len(progress_data),
+                    "final_time": final_time,
+                    "final_percentage": final_percentage,
+                    "completed": watch_history.completed,
+                }
+            )
+
+        except Episode.DoesNotExist:
+            return Response(
+                {"error": "Episode not found"}, status=status.HTTP_404_NOT_FOUND
+            )
+        except Exception as e:
+            logger.error(f"Error processing batch progress: {str(e)}")
+            return Response(
+                {"error": "Internal server error"},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
 
 
@@ -769,21 +918,21 @@ class UserVideoHistoryView(APIView):
         )
 
     def delete(self, request):
-        """Remove episodes from watch history"""
-        episode_ids = request.data.get("episode_ids", [])
+        """Remove specific watch history entries by their IDs"""
+        watch_history_ids = request.data.get("watch_history_ids", [])
 
-        if not episode_ids or not isinstance(episode_ids, list):
+        if not watch_history_ids or not isinstance(watch_history_ids, list):
             return Response(
-                {"error": "episode_ids array is required"},
+                {"error": "watch_history_ids array is required"},
                 status=status.HTTP_400_BAD_REQUEST
             )
 
         try:
             # Convert to integers and validate
-            episode_ids = [int(eid) for eid in episode_ids]
+            watch_history_ids = [int(wid) for wid in watch_history_ids]
         except (ValueError, TypeError):
             return Response(
-                {"error": "episode_ids must be an array of integers"},
+                {"error": "watch_history_ids must be an array of integers"},
                 status=status.HTTP_400_BAD_REQUEST
             )
 
@@ -791,21 +940,21 @@ class UserVideoHistoryView(APIView):
         existing = set(
             VideoWatchHistory.objects.filter(
                 user=request.user,
-                episode_id__in=episode_ids
-            ).values_list("episode_id", flat=True)
+                id__in=watch_history_ids
+            ).values_list("id", flat=True)
         )
 
         # Perform bulk deletion
         deleted_count, _ = VideoWatchHistory.objects.filter(
             user=request.user,
-            episode_id__in=episode_ids
+            id__in=watch_history_ids
         ).delete()
 
         removed_ids = sorted(existing)
 
         return Response(
             {
-                "message": f"Removed {len(removed_ids)} episodes from watch history"
+                "message": f"Removed {len(removed_ids)} watch history entries"
             },
             status=status.HTTP_200_OK
         )
@@ -1357,7 +1506,7 @@ class SearchView(APIView):
         from utils.translation_utils import get_request_language, activate_request_language
         language = get_request_language(request)
         activate_request_language(language)
-        
+
         query = request.query_params.get("q", "").strip()
         page = int(request.query_params.get("page", 1))
         limit = int(request.query_params.get("limit", 20))
@@ -1380,7 +1529,8 @@ class SearchView(APIView):
             )
         else:
             # Return newest shows for discovery/trending section
-            trending = Show.objects.order_by("-created_at")
+            # Exclude coming soon titles to keep discovery focused on available content
+            trending = Show.objects.filter(is_coming_soon=False).order_by("-created_at")
             shows_qs = trending
             # Add episode count for consistency with search results
             shows_qs = shows_qs.select_related('genre').annotate(

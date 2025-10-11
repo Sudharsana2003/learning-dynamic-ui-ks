@@ -1,0 +1,70 @@
+import { useState, useEffect, useCallback } from 'react';
+import { getEpisodesForShow, getVideoPlayback } from '../api/video';
+import { useErrorHandling } from './useErrorHandling';
+
+export type Episode = {
+  id: number;
+  name?: string;
+  title?: string;
+  coin_cost?: number;
+};
+
+export type PlaybackData = {
+  [episodeId: number]: any;
+};
+
+export const useEpisodeData = (showId: number, selectedEpisodeId?: number) => {
+  const [episodes, setEpisodes] = useState<Episode[]>([]);
+  const [playbackData, setPlaybackData] = useState<PlaybackData>({});
+  const [isLoading, setIsLoading] = useState(false);
+  
+  const { handleError } = useErrorHandling('EpisodeData');
+
+  const fetchEpisodes = useCallback(async () => {
+    if (!showId) return;
+    
+    try {
+      setIsLoading(true);
+      const res = await getEpisodesForShow(showId);
+      const episodesList = res.data || [];
+      setEpisodes(episodesList);
+      
+      console.log(`📚 Loaded ${episodesList.length} episodes for show ${showId}`);
+    } catch (error) {
+      console.error('Failed to load episodes:', error);
+      handleError(error, 'fetchEpisodes');
+    } finally {
+      setIsLoading(false);
+    }
+  }, [showId, handleError]);
+
+  const refreshPlaybackData = useCallback(async (episodeId: number) => {
+    try {
+      const res = await getVideoPlayback(episodeId);
+      setPlaybackData((prev) => ({
+        ...prev,
+        [episodeId]: res.data,
+      }));
+    } catch (error) {
+      console.error("Failed to refresh playback data:", error);
+      handleError(error, 'refreshPlaybackData', { showAlert: false });
+    }
+  }, [handleError]);
+
+  const refreshEpisodes = useCallback(async () => {
+    await fetchEpisodes();
+  }, [fetchEpisodes]);
+
+  useEffect(() => {
+    fetchEpisodes();
+  }, [fetchEpisodes]);
+
+  return {
+    episodes,
+    playbackData,
+    isLoading,
+    refreshEpisodes,
+    refreshPlaybackData,
+    setPlaybackData,
+  };
+};

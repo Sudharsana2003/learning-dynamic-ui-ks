@@ -1,9 +1,23 @@
 import * as Yup from "yup";
 
+// Country-specific phone number lengths
+const COUNTRY_PHONE_LENGTHS: Record<string, number> = {
+  "+91": 10,  // India
+  "+1": 10,   // United States
+  "+44": 10,  // United Kingdom
+  "+971": 9,  // United Arab Emirates
+  "+61": 9,   // Australia
+};
+
 export const phoneNumberSchema = Yup.object().shape({
   phone: Yup.string()
     .required("Phone number is required")
-    .matches(/^[0-9]{6,15}$/, "Invalid phone number"),
+    .matches(/^[0-9]+$/, "Phone number must contain only digits")
+    .test("country-length", "Invalid phone number length for selected country", function(value) {
+      const { callingCode } = this.parent;
+      const expectedLength = COUNTRY_PHONE_LENGTHS[callingCode] || 10;
+      return !value || value.length === expectedLength;
+    }),
   callingCode: Yup.string().required("Country code is required"),
 });
 

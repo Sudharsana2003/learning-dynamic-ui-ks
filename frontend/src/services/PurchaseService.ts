@@ -1,4 +1,5 @@
 import { safePurchases } from "../utils/nativeModuleGuards";
+import { sanitizeForLogging } from '../utils/secureLogging';
 import {
   createPurchaseOrder,
   verifyPurchaseOrder,
@@ -44,7 +45,7 @@ export class PurchaseService {
 
       // Extract order ID from backend response
       const orderId = orderResponse?.data?.id || orderResponse?.data?.order_id;
-      console.log("Order response:", orderResponse?.data);
+      console.log("Order response:", sanitizeForLogging(orderResponse?.data));
       console.log("Extracted order ID:", orderId);
 
       if (!orderId) {
@@ -117,7 +118,7 @@ export class PurchaseService {
         transactionId
       );
       const verifyResponse = await verifyPurchaseOrder(orderId, transactionId);
-      console.log("Backend response:", verifyResponse?.data);
+      console.log("Backend response:", sanitizeForLogging(verifyResponse?.data));
 
       if (verifyResponse?.data?.success) {
         // Handle successful coin grant
@@ -134,7 +135,7 @@ export class PurchaseService {
           totalCoins 
         };
       } else {
-        console.error("Coin grant failed:", verifyResponse?.data);
+        console.error("Coin grant failed:", sanitizeForLogging(verifyResponse?.data));
         const error = verifyResponse?.data?.error || "Failed to grant coins. Please contact support.";
         callbacks?.onError?.(error);
         return { success: false, error };
