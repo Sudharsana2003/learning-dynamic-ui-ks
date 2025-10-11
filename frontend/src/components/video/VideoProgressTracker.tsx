@@ -124,7 +124,7 @@ const VideoProgressTracker: React.FC<VideoProgressTrackerProps> = ({
 
       const totalDurationSeconds = duration;
       const watchPercentage = Math.min(
-        (currentTime / totalDurationSeconds) * 100,
+        (currentTime / duration) * 100,
         100,
       );
       const isCompleted = watchPercentage >= 95 || forceCompletion;
@@ -191,7 +191,7 @@ const VideoProgressTracker: React.FC<VideoProgressTrackerProps> = ({
             }
           }
         }
-      } catch (error) {
+      } catch {
         // Player was released, skip this interval
       }
     }, Math.min(trackingInterval, 10000)); // Check more frequently but only send based on interval
@@ -210,7 +210,7 @@ const VideoProgressTracker: React.FC<VideoProgressTrackerProps> = ({
           // Update parent component for analytics tracking only
           onCurrentTimeUpdate?.(newCurrentTime);
         }
-      } catch (error) {
+      } catch {
         // Player was released, skip analytics update
       }
     }, 5000); // Update analytics every 5 seconds

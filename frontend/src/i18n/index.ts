@@ -1,5 +1,6 @@
 import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
+import { AppState } from 'react-native';
 import * as Localization from 'expo-localization';
 import translationEn from "@/utils/languages/translationEn.json";
 import translationTa from "@/utils/languages/translationTa.json";
@@ -39,20 +40,19 @@ const getDeviceLanguage = (): string => {
     const primaryLocale = locales[0];
     const deviceLanguage = primaryLocale.languageCode?.toLowerCase() || 'en';
     
-    console.log('Device localization:', {
-      languageTag: primaryLocale.languageTag,
-      languageCode: deviceLanguage,
-      regionCode: primaryLocale.regionCode,
-      textDirection: primaryLocale.textDirection
-    });
+    console.log(`Device language detected: ${deviceLanguage}`);
     
     // Map device locales to our supported languages
     // Using exact match for reliability
     switch (deviceLanguage) {
-      case 'ta': return 'ta'; // Tamil
-      case 'te': return 'te'; // Telugu
-      case 'kn': return 'kn'; // Kannada  
-      case 'ml': return 'ml'; // Malayalam
+      case 'ta': 
+        return 'ta';
+      case 'te': 
+        return 'te';
+      case 'kn': 
+        return 'kn';
+      case 'ml': 
+        return 'ml';
       default:
         console.log(`Unsupported device language '${deviceLanguage}', defaulting to English`);
         return 'en';
@@ -63,10 +63,12 @@ const getDeviceLanguage = (): string => {
   }
 };
 
+const initialLanguage = getDeviceLanguage();
+
 i18n.use(initReactI18next).init({
   compatibilityJSON: "v4",
   resources,
-  lng: getDeviceLanguage(),
+  lng: initialLanguage,
   fallbackLng: "en",
   interpolation: {
     escapeValue: false,
@@ -75,7 +77,6 @@ i18n.use(initReactI18next).init({
 
 // For Android: Handle dynamic locale changes when app returns to foreground
 // This ensures UI language updates if user changes device language while app is backgrounded
-import { AppState } from 'react-native';
 
 let appStateSubscription: any = null;
 
@@ -91,9 +92,7 @@ const handleAppStateChange = (nextAppState: string) => {
 };
 
 // Set up app state listener for Android dynamic locale updates
-if (appStateSubscription) {
-  appStateSubscription.remove();
-}
+appStateSubscription?.remove();
 appStateSubscription = AppState.addEventListener('change', handleAppStateChange);
 
 export default i18n;
