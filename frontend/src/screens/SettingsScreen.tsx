@@ -6,6 +6,7 @@ import { RootStackParamList } from "../types/navigation";
 import { useTranslation } from "react-i18next";
 import { typography } from "../theme/typography";
 import RightArrow from "../assets/profilePage/RightArrow.svg";
+import { scaleSize, scaleFontSize, getResponsiveSpacing } from "../utils/responsiveUtils";
 import BackButton from "@/components/StyledBackButton";
 import NotificationIcon from "@/assets/settingsPage/notification.svg";
 import LanguageIcon from "@/assets/settingsPage/globe.svg";
@@ -248,7 +249,7 @@ const SettingsScreen = () => {
               <Text style={[typography.bodyText, styles.menuValue]}>
                 {currentLanguage}
               </Text>
-              <RightArrow width={6} height={10} />
+              <RightArrow width={scaleSize(6)} height={scaleSize(10)} />
             </View>
           </Pressable>
 
@@ -263,7 +264,7 @@ const SettingsScreen = () => {
               <Text style={[typography.bodyText, styles.menuValue]}>
                 {cacheSize}
               </Text>
-              <RightArrow width={6} height={10} />
+              <RightArrow width={scaleSize(6)} height={scaleSize(10)} />
             </View>
           </Pressable>
 
@@ -274,7 +275,7 @@ const SettingsScreen = () => {
                 {t("settings_screen.terms_conditions")}
               </Text>
             </View>
-            <RightArrow width={6} height={10} />
+            <RightArrow width={scaleSize(6)} height={scaleSize(10)} />
           </Pressable>
 
           <Pressable style={styles.menuItem} onPress={handlePrivacyPress}>
@@ -284,7 +285,7 @@ const SettingsScreen = () => {
                 {t("settings_screen.privacy_policy")}
               </Text>
             </View>
-            <RightArrow width={6} height={10} />
+            <RightArrow width={scaleSize(6)} height={scaleSize(10)} />
           </Pressable>
 
           <Pressable style={styles.menuItem} onPress={handleDeleteAccountPress}>
@@ -294,7 +295,7 @@ const SettingsScreen = () => {
                 {t("settings_screen.delete_account")}
               </Text>
             </View>
-            <RightArrow width={6} height={10} />
+            <RightArrow width={scaleSize(6)} height={scaleSize(10)} />
           </Pressable>
         </View>
 
@@ -315,21 +316,20 @@ const SettingsScreen = () => {
 
 const styles = StyleSheet.create({
   body: {
-    paddingVertical: 30,
-    paddingHorizontal: 20,
+    paddingVertical: scaleSize(30),
+    paddingHorizontal: scaleSize(20),
     flex: 1,
     backgroundColor: "#000",
   },
   menuContainer: {
-    marginTop: 30,
+    marginTop: scaleSize(30),
     flexDirection: "column",
   },
   menuItem: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-
-    marginVertical: 20,
+    marginVertical: scaleSize(20),
   },
   menuItemText: {
     flexDirection: "row",
@@ -342,11 +342,11 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   menuText: {
-    marginLeft: 10,
+    marginLeft: scaleSize(10),
   },
   menuValue: {
     color: "#929596",
-    marginRight: 15,
+    marginRight: scaleSize(15),
   },
 });
 

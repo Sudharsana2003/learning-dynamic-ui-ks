@@ -13,6 +13,7 @@ import {
 import { useTranslation } from "react-i18next";
 import { typography } from "../theme/typography";
 import { useNavigation } from "@react-navigation/native";
+import { scaleSize, scaleFontSize } from "../utils/responsiveUtils";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { RootStackParamList } from "../types/navigation";
 import { AuthContext } from "../../App";
@@ -175,7 +176,7 @@ const ProfileScreen = () => {
       <View style={styles.content}>
         {/* Logo */}
         <View style={styles.logoContainer}>
-          <Logo width={26} height={36} />
+          <Logo width={scaleSize(26)} height={scaleSize(36)} />
         </View>
 
         {/* User Profile Section */}
@@ -204,7 +205,7 @@ const ProfileScreen = () => {
                   {t("profile_screen.id_label")}{" "}
                   <Text onPress={handleCopyId}>
                     {userProfile?.id || "000000"}{" "}
-                    <CopyIcon width={12} height={12} />
+                    <CopyIcon width={scaleSize(12)} height={scaleSize(12)} />
                   </Text>
                 </Text>
               </View>
@@ -215,7 +216,7 @@ const ProfileScreen = () => {
         {/* My Coins Section */}
         <View style={styles.coinsSection}>
           <View style={styles.coinsContainer}>
-            <MyCoinsCardBG width="100%" height={150} style={styles.coinsBg} />
+            <MyCoinsCardBG width="100%" height={scaleSize(150)} style={styles.coinsBg} />
             <View style={styles.coinsContent}>
               <View style={styles.coinsHeader}>
                 <Text style={[typography.heading2, { color: "#5D3208" }]}>
@@ -224,11 +225,11 @@ const ProfileScreen = () => {
               </View>
               <View style={styles.coinsBalance}>
                 <View style={styles.coinsBalanceRow}>
-                  <DualCoinIcon width={30} height={30} />
+                  <DualCoinIcon width={scaleSize(30)} height={scaleSize(30)} />
                   <Text
                     style={[
                       typography.heading2,
-                      { color: "#5D3208", marginHorizontal: 5 },
+                      { color: "#5D3208", marginHorizontal: scaleSize(5) },
                     ]}
                   >
                     {coinBalance ?? 0}
@@ -241,14 +242,14 @@ const ProfileScreen = () => {
                   style={styles.getMoreCoinsButton}
                   onPress={handleGetMoreCoins}
                 >
-                  <CoinIcon width={20} height={20} />
+                  <CoinIcon width={scaleSize(20)} height={scaleSize(20)} />
                   <Text style={[typography.heading2, styles.getMoreCoinsText]}>
                     {" "}
                     {t("profile_screen.get_more_coins")}
                   </Text>
                 </TouchableOpacity>
               </View>
-              <Text style={[typography.smallText, { color: "#5D3208" }]}>
+              <Text style={[typography.smallText, { color: "#5D3208", marginBottom: scaleSize(10) }]}>
                 {t("profile_screen.current_coin_balance")}
               </Text>
             </View>
@@ -260,13 +261,13 @@ const ProfileScreen = () => {
           <TouchableOpacity style={styles.menuItem} onPress={handleSettings}>
             <View style={styles.menuItemLeft}>
               <View style={styles.menuIcon}>
-                <SettingsIcon width={20} height={20} />
+                <SettingsIcon width={scaleSize(20)} height={scaleSize(20)} />
               </View>
               <Text style={[typography.bodyText, styles.menuText]}>
                 {t("profile_screen.settings")}
               </Text>
             </View>
-            <RightArrow width={6} height={10} stroke="#929596" />
+            <RightArrow width={scaleSize(6)} height={scaleSize(10)} stroke="#929596" />
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -275,25 +276,25 @@ const ProfileScreen = () => {
           >
             <View style={styles.menuItemLeft}>
               <View style={styles.menuIcon}>
-                <QuestionMark width={20} height={20} />
+                <QuestionMark width={scaleSize(20)} height={scaleSize(20)} />
               </View>
               <Text style={[typography.bodyText, styles.menuText]}>
                 {t("profile_screen.help_feedback")}
               </Text>
             </View>
-            <RightArrow width={6} height={10} stroke="#929596" />
+            <RightArrow width={scaleSize(6)} height={scaleSize(10)} stroke="#929596" />
           </TouchableOpacity>
 
           <TouchableOpacity style={styles.menuItem} onPress={handleLogout}>
             <View style={styles.menuItemLeft}>
               <View style={styles.menuIcon}>
-                <SettingsIcon width={20} height={20} />
+                <SettingsIcon width={scaleSize(20)} height={scaleSize(20)} />
               </View>
               <Text style={[typography.bodyText, styles.logoutText]}>
                 {t("profile_screen.logout")}
               </Text>
             </View>
-            <RightArrow width={6} height={10} stroke="#812020FF" />
+            <RightArrow width={scaleSize(6)} height={scaleSize(10)} stroke="#812020FF" />
           </TouchableOpacity>
         </View>
       </View>
@@ -330,27 +331,27 @@ const styles = StyleSheet.create({
   },
   content: {
     flex: 1,
-    paddingHorizontal: 20,
-    paddingTop: 20,
+    paddingHorizontal: scaleSize(20),
+    paddingTop: scaleSize(20),
   },
   logoContainer: {
     alignSelf: "flex-start",
-    marginBottom: 30,
+    marginBottom: scaleSize(30),
   },
   profileSection: {
-    marginBottom: 30,
+    marginBottom: scaleSize(30),
   },
   userInfo: {
     flexDirection: "row",
     alignItems: "center",
-    paddingVertical: 15,
+    paddingVertical: scaleSize(15),
   },
   avatarContainer: {
-    width: 50,
-    height: 50,
-    borderRadius: 25,
+    width: scaleSize(50),
+    height: scaleSize(50),
+    borderRadius: scaleSize(25),
     overflow: "hidden",
-    marginRight: 15,
+    marginRight: scaleSize(15),
   },
   avatarImage: {
     width: "100%",
@@ -363,54 +364,48 @@ const styles = StyleSheet.create({
     backgroundColor: "#F5F5F5",
     justifyContent: "center",
     alignItems: "center",
-    borderWidth: 2,
+    borderWidth: scaleSize(2),
     borderColor: "#FFFFFF",
   },
   userDetails: {
     flex: 1,
   },
   userName: {
-    marginBottom: 4,
+    marginBottom: scaleSize(4),
   },
   userId: {
     color: "#929596",
   },
   chevronButton: {
-    padding: 5,
+    padding: scaleSize(5),
     color: "#929596",
   },
   coinsSection: {
-    marginBottom: 40,
-    height: 150,
+    height: scaleSize(150),
   },
   coinsContainer: {
-    borderRadius: 12,
+    borderRadius: scaleSize(12),
     position: "relative",
     overflow: "hidden",
   },
   coinsBg: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
+    position: "absolute"
   },
   coinsContent: {
-    padding: 20,
+    padding: scaleSize(20),
     zIndex: 1,
   },
   coinsHeader: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: 5,
-    marginTop: 10,
+    marginBottom: scaleSize(5),
   },
   coinsBalance: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: 8,
+    marginBottom: scaleSize(8),
   },
   coinsBalanceRow: {
     flexDirection: "row",
@@ -418,42 +413,42 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   coinsAmount: {
-    marginHorizontal: 8,
+    marginHorizontal: scaleSize(8),
   },
   getMoreCoinsButton: {
     backgroundColor: "#5D3208",
-    borderRadius: 10,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    width: 160,
-    height: 40,
+    borderRadius: scaleSize(10),
+    paddingHorizontal: scaleSize(16),
+    paddingVertical: scaleSize(8),
+    width: scaleSize(160),
+    height: scaleSize(40),
     flexDirection: "row",
     alignItems: "center",
   },
   getMoreCoinsText: {
     color: "#fff",
-    fontSize: 15,
+    fontSize: scaleFontSize(15),
   },
   menuSection: {
-    marginTop: 20,
+    marginTop: scaleSize(20),
   },
   menuItem: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    paddingVertical: 20,
+    paddingVertical: scaleSize(20),
   },
   menuItemLeft: {
     flexDirection: "row",
     alignItems: "center",
   },
   menuIcon: {
-    width: 23,
-    height: 23,
-    borderRadius: 12,
+    width: scaleSize(23),
+    height: scaleSize(23),
+    borderRadius: scaleSize(12),
     justifyContent: "center",
     alignItems: "center",
-    marginRight: 15,
+    marginRight: scaleSize(15),
   },
   menuText: {
     color: "#929596",

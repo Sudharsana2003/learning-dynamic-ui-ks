@@ -2,7 +2,8 @@ import React from "react";
 import { View, Text, StyleSheet, Image, Pressable } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { Show } from "../../types/types";
-import { typography } from "theme/typography";
+import { typography, createResponsiveTextStyle } from "theme/typography";
+import { getResponsiveCardDimensions, scaleSize } from "../../utils/responsiveUtils";
 import ReserveIcon from "@assets/homeScreen/ReserveButton.svg";
 
 type Variant = "default" | "comingSoon" | "wide";
@@ -14,13 +15,15 @@ type Props = {
   onReservePress?: () => void;
 };
 
-const SIZES = {
+// Legacy fixed sizes (kept for compatibility)
+const LEGACY_SIZES = {
   default: { W: 133, H: 272, IMAGE_H: 191, GAP: 10 },
   comingSoon: { W: 133, H: 272, IMAGE_H: 191, GAP: 10 },
   wide: { W: 208, H: 253, IMAGE_H: 130, GAP: 10 },
 } as const;
 
-export const cardMetrics = (variant: Variant = "default") => SIZES[variant];
+// New responsive card metrics - automatically scales with screen size
+export const cardMetrics = (variant: Variant = "default") => getResponsiveCardDimensions(variant);
 
 const ShowCard = React.memo(function ShowCard({
   show,
@@ -46,8 +49,8 @@ const ShowCard = React.memo(function ShowCard({
           <View style={styles.genreTag}>
             <Image
               source={{ uri: show.genre.tag_image }}
-              width={40}
-              height={40}
+              width={scaleSize(40)}
+              height={scaleSize(40)}
               resizeMode="cover"
             />
           </View>
@@ -61,9 +64,12 @@ const ShowCard = React.memo(function ShowCard({
               colors={["#C2C2C2", "#8C8C8CE5"]}
               style={styles.reservePill}
             >
-              <ReserveIcon width={14} height={14} />
+              <ReserveIcon width={scaleSize(14)} height={scaleSize(14)} />
               <Text
-                style={[typography.smallText, { fontSize: 12, marginLeft: 6 }]}
+                style={[
+                  createResponsiveTextStyle(12),
+                  { marginLeft: scaleSize(6) }
+                ]}
               >
                 Reserve
               </Text>
@@ -75,7 +81,17 @@ const ShowCard = React.memo(function ShowCard({
       <Text style={[typography.heading2, styles.title]} numberOfLines={2}>
         {show?.title}
       </Text>
-      <Text style={[typography.bodyText, styles.genre]} numberOfLines={1}>
+      <Text 
+        style={[
+          createResponsiveTextStyle(14, {
+            fontFamily: "Roboto_400Regular"
+          }),
+          styles.genre
+        ]} 
+        numberOfLines={1}
+        allowFontScaling={true}
+        maxFontSizeMultiplier={1.3}
+      >
         {show?.genre?.name}
       </Text>
     </Pressable>
@@ -83,25 +99,32 @@ const ShowCard = React.memo(function ShowCard({
 });
 
 const styles = StyleSheet.create({
-  card: { marginRight: 12 },
-  imageWrap: { borderRadius: 12, overflow: "hidden" },
+  card: { marginRight: scaleSize(12) },
+  imageWrap: { borderRadius: scaleSize(12), overflow: "hidden" },
   image: { width: "100%", height: "100%" },
-  title: { marginTop: 6, fontSize: 20 },
-  genre: { marginTop: 3 },
+  title: { 
+    marginTop: scaleSize(6),
+    // Remove fixed fontSize - handled by responsive typography
+  },
+  genre: { 
+    marginTop: scaleSize(3),
+    // Removed debug background - genre text is now visible
+    paddingVertical: scaleSize(4), // Increased padding for better visibility
+    minHeight: scaleSize(22), // Increased minimum height for text visibility
+  },
 
   reservePillContainer: {
     position: "absolute",
-    bottom: 8,
+    bottom: scaleSize(8),
     left: "50%",
-    transform: [{ translateX: -50 }],
-    marginLeft: 15,
+    transform: [{ translateX: -50 }], // Center the button properly
   },
   reservePill: {
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 12,
+    paddingHorizontal: scaleSize(10),
+    paddingVertical: scaleSize(4),
+    borderRadius: scaleSize(12),
   },
   genreTag: {
     position: "absolute",

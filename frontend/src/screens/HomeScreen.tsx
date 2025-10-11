@@ -27,6 +27,7 @@ import { useScreenAnalytics, useEngagementAnalytics, useContentAnalytics } from 
 import { useErrorHandling } from "../hooks/useErrorHandling";
 import NetworkErrorFallback from "../components/NetworkErrorFallback";
 import ErrorBoundary from "../components/ErrorBoundary";
+import { getResponsiveSpacing } from "../utils/responsiveUtils";
 
 type Section = {
   key: string;
@@ -423,7 +424,6 @@ const HomeScreen = () => {
           renderItem={renderRow}
           keyExtractor={(s) => s.key}
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={styles.content}
           ListHeaderComponent={renderListHeader}
         />
         <ReserveDrawer
@@ -495,7 +495,6 @@ const HomeScreen = () => {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: "#000" },
-  content: { paddingBottom: 24 },
 });
 
 export default HomeScreen;

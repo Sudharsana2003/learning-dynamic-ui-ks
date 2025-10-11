@@ -5,6 +5,7 @@ import SearchIcon from "../../assets/topBar/Search.svg";
 import Logo from "../../assets/topBar/Logo.svg";
 import { typography } from "theme/typography";
 import { useTranslation } from "react-i18next";
+import { scaleSize, getResponsiveSpacing } from "../../utils/responsiveUtils";
 
 type Props = {
   onPressSearch: () => void;
@@ -35,19 +36,27 @@ const Topbar = React.memo(({ onPressSearch, onPressCoinPurchase }: Props) => {
 
 const styles = StyleSheet.create({
   header: {
-    paddingHorizontal: 16,
-    paddingTop: 12,
-    paddingBottom: 8,
+    paddingHorizontal: getResponsiveSpacing(16),
+    paddingTop: scaleSize(12),
+    paddingBottom: scaleSize(8),
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
   },
-  headerActions: { flexDirection: "row", alignItems: "center", gap: 16 },
-  headerIconBtn: { flexDirection: "row", alignItems: "center", gap: 6 },
+  headerActions: { 
+    flexDirection: "row", 
+    alignItems: "center", 
+    gap: getResponsiveSpacing(16) 
+  },
+  headerIconBtn: { 
+    flexDirection: "row", 
+    alignItems: "center", 
+    gap: scaleSize(6) 
+  },
   coinBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 14,
+    width: scaleSize(32),
+    height: scaleSize(32),
+    borderRadius: scaleSize(14),
     alignItems: "center",
     justifyContent: "center",
   },

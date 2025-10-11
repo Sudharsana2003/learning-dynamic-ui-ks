@@ -12,10 +12,12 @@ import { StyleSheet, View } from "react-native";
 import MyListScreen from "@screens/MyListScreen";
 import { useTranslation } from "react-i18next";
 import { typography } from "theme/typography";
+import { scaleSize, getResponsiveSpacing } from "../utils/responsiveUtils";
 
 const Tab = createBottomTabNavigator();
 
-const iconSize = 25;
+// Responsive icon size that scales with screen dimensions
+const iconSize = scaleSize(22); // Reduced to leave more space for text labels
 
 export default function BottomTabNavigator() {
   const { t } = useTranslation();
@@ -27,9 +29,9 @@ export default function BottomTabNavigator() {
         tabBarInactiveTintColor: "#5C5C5C",
         tabBarLabelStyle: [typography.bodyText, styles.tabLabel],
         tabBarStyle: {
-          height: 60,
-          paddingBottom: 6,
-          paddingTop: 6,
+          height: scaleSize(70), // Increased height to accommodate responsive text
+          paddingBottom: getResponsiveSpacing(8), // Increased bottom padding
+          paddingTop: getResponsiveSpacing(4), // Reduced top padding to give more space for text
           backgroundColor: "black",
           borderBlockStartColor: "black",
         },
@@ -77,9 +79,10 @@ export default function BottomTabNavigator() {
 }
 
 const styles = StyleSheet.create({
-  // override only spacing/size, leave font to typography
+  // override only spacing/size, leave font to typography  
   tabLabel: {
     color: "#5C5C5C",
-    marginBottom: 2,
+    marginBottom: scaleSize(4), // Increased margin for better text positioning
+    marginTop: scaleSize(2), // Added top margin to center text better
   },
 });
