@@ -28,13 +28,15 @@ import { useScreenAnalytics, useEngagementAnalytics, useContentAnalytics } from 
 import { useErrorHandling } from "../hooks/useErrorHandling";
 import NetworkErrorFallback from "../components/NetworkErrorFallback";
 import ErrorBoundary from "../components/ErrorBoundary";
+import { ContinueWatchingSection } from "../components/ContinueWatchingSection";
+import { WatchAgainSection } from "../components/WatchAgainSection";
 import { getResponsiveSpacing } from "../utils/responsiveUtils";
 
 type Section = {
   key: string;
   title: string;
   data: Show[];
-  variant?: "default" | "comingSoon" | "wide";
+  variant?: "default" | "comingSoon" | "wide" | "enhanced";
   pagination?: PaginationInfo;
 };
 
@@ -63,6 +65,7 @@ const HomeScreen = () => {
   const [genres, setGenres] = useState<string[]>([]);
   const [activeGenreIndex, setActiveGenreIndex] = useState<number>(0);
   const [drawerVisible, setDrawerVisible] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
 
   // Debug log for activeGenreIndex changes
   useEffect(() => {
@@ -153,6 +156,32 @@ const HomeScreen = () => {
     }
   }, [genres, homeDataByGenre, handleError, t]);
 
+  // Refresh function for pull-to-refresh
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      // Clear existing data for current genre to force refetch
+      setHomeDataByGenre(prev => {
+        const newData = { ...prev };
+        delete newData[activeGenreIndex];
+        return newData;
+      });
+
+      // Reload genre data
+      await loadHomeDataForGenre(activeGenreIndex);
+
+      // If on "New" tab, refresh Continue Watching (Watch Again will refresh itself)
+      if (isNewGenreSelected) {
+        // Note: ContinueWatchingSection and WatchAgainSection have their own refresh mechanisms
+      }
+    } catch (error) {
+      console.error('Error during refresh:', error);
+      handleError(error, 'refresh', { showAlert: false });
+    } finally {
+      setRefreshing(false);
+    }
+  }, [activeGenreIndex, loadHomeDataForGenre, isNewGenreSelected, handleError]);
+
   // Load initial data when genres are available
   useEffect(() => {
     if (genres.length > 0) {
@@ -170,7 +199,6 @@ const HomeScreen = () => {
   const loadMoreForSection = useCallback(
     async (sectionKey: string) => {
       const sectionMap: { [key: string]: keyof PaginatedHomeData } = {
-        continue: "continue_watching",
         latest: "latest_releases",
         soon: "coming_soon",
         like: "you_might_like",
@@ -256,29 +284,20 @@ const HomeScreen = () => {
     () =>
       [
         {
-          key: "continue",
-          title: t("home_screen.continue_watching"),
-          data: currentHomeData.continue_watching.items,
-          pagination: currentHomeData.continue_watching.pagination,
-        },
-        {
           key: "latest",
           title: t("home_screen.latest_releases"),
           data: currentHomeData.latest_releases.items,
           pagination: currentHomeData.latest_releases.pagination,
+          variant: "enhanced" as const, // Enhanced card style with gradient and play icon
         },
-        // Only include Coming Soon section for "New" tab  
-        ...(isNewGenreSelected
-          ? [
-              {
-                key: "soon",
-                title: t("home_screen.coming_soon"),
-                data: currentHomeData.coming_soon.items,
-                pagination: currentHomeData.coming_soon.pagination,
-                variant: "comingSoon" as const,
-              },
-            ]
-          : []),
+        // Coming Soon section - now available in all genres with enhanced popularity scoring
+        {
+          key: "soon",
+          title: t("home_screen.coming_soon"),
+          data: currentHomeData.coming_soon.items,
+          pagination: currentHomeData.coming_soon.pagination,
+          variant: "comingSoon" as const,
+        },
         {
           key: "like",
           title: t("home_screen.you_might_like"),
@@ -287,7 +306,7 @@ const HomeScreen = () => {
           variant: "wide" as const,
         },
       ].filter((section) => section.data && section.data.length > 0),
-    [currentHomeData, isNewGenreSelected, t]
+    [currentHomeData, t]
   );
 
   const goToSearch = useCallback(
@@ -376,21 +395,52 @@ const HomeScreen = () => {
         onReservePress={handleReservePress}
       />
     ),
-    [navigation, handleReservePress, loadMoreForSection, sectionLoading]
+    [navigation, handleReservePress, loadMoreForSection, sectionLoading, isNewGenreSelected]
   );
 
   const renderListHeader = useCallback(() => {
-    // Coming Soon Carousel - only show for specific genres
-    if (comingSoonCarouselData.length > 0 && !isNewGenreSelected) {
-      return (
-        <ComingSoonCarousel
-          data={comingSoonCarouselData}
-          onReservePress={handleReservePress}
+    return (
+      <View>
+        {/* Continue Watching Section - available in all genres */}
+        <ContinueWatchingSection
+          key="home-continue-watching"
+          onSeriesPress={(showId, episodeId) => {
+            // Navigate to video feed screen for the resume episode
+            navigation.navigate("VideoFeedScreen", { 
+              showId,
+              episodeId,
+            });
+          }}
+          displayMode="carousel"
+          limit={6}
+          genreFilter={!isNewGenreSelected ? currentGenreName : undefined}
         />
-      );
-    }
-    return null;
-  }, [comingSoonCarouselData, isNewGenreSelected, handleReservePress]);
+
+        {/* Watch it Again Section - available in all genres */}
+        <WatchAgainSection
+          key="home-watch-again"
+          onSeriesPress={(showId: number, episodeId: number) => {
+            // Navigate to video feed screen to restart the series
+            navigation.navigate("VideoFeedScreen", { 
+              showId,
+              episodeId,
+            });
+          }}
+          displayMode="carousel"
+          limit={6}
+          genreFilter={!isNewGenreSelected ? currentGenreName : undefined}
+        />
+        
+        {/* Coming Soon Carousel - only show for specific genres */}
+        {comingSoonCarouselData.length > 0 && !isNewGenreSelected && (
+          <ComingSoonCarousel
+            data={comingSoonCarouselData}
+            onReservePress={handleReservePress}
+          />
+        )}
+      </View>
+    );
+  }, [comingSoonCarouselData, isNewGenreSelected, handleReservePress, navigation]);
 
   // Show error fallback if critical data failed to load
   if (hasError && error && sections.length === 0) {
@@ -453,6 +503,8 @@ const HomeScreen = () => {
               style={{ flex: 1 }}
               directionalLockEnabled={true}
               horizontal={false}
+              refreshing={refreshing}
+              onRefresh={onRefresh}
             />
           )}
         </SwipableGenreContainer>

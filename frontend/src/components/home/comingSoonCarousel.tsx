@@ -11,7 +11,7 @@ import {
   Pressable,
 } from "react-native";
 import ComingSoonLock from "@assets/homeScreen/ComingSoonLock.svg";
-import { typography } from "../../theme/typography";
+import { typography, cardTypography } from "../../theme/typography";
 import { useTranslation } from "react-i18next";
 
 const { width: screenWidth } = Dimensions.get("window");
@@ -167,11 +167,12 @@ const styles = StyleSheet.create({
   },
   comingSoonBadge: {
     position: "absolute",
-    top: 10,
-    right: 10,
-    backgroundColor: "#5C5C5C",
-    borderRadius: 5,
-    padding: 6,
+    top: 12,
+    right: 12,
+    backgroundColor: "#4A4A4A",
+    borderRadius: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
     zIndex: 10,
   },
   gradientBar: {
@@ -180,20 +181,20 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     zIndex: 10,
-    backgroundColor: "#5C5C5C80",
+    backgroundColor: "#4A4A4A90",
     borderBottomLeftRadius: 8,
     borderBottomRightRadius: 8,
-    paddingVertical: 8,
-    paddingLeft: 8,
+    paddingVertical: 10,
+    paddingHorizontal: 10,
     width: "100%",
   },
   genrePill: {
-    backgroundColor: "#CF2E4E",
-    borderRadius: 5,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
+    backgroundColor: "#D32F2F",
+    borderRadius: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
     alignSelf: "flex-start",
-    marginTop: 6,
+    marginTop: 8,
   },
   indicatorRow: {
     flexDirection: "row",
@@ -214,6 +215,21 @@ const styles = StyleSheet.create({
     width: 21,
     height: 5,
     borderRadius: 16,
+  },
+  nextEpisodeText: {
+    ...cardTypography.showTitle,
+    textShadowColor: "rgba(0,0,0,0.5)",
+    textShadowOffset: { width: 1, height: 1 },
+    textShadowRadius: 2,
+  },
+  seriesTitle: {
+    ...cardTypography.showTitle,
+    fontSize: 16,
+    fontWeight: "700" as const,
+    marginBottom: 4,
+  },
+  genrePillText: {
+    ...cardTypography.episodeTitle,
   },
 });
 

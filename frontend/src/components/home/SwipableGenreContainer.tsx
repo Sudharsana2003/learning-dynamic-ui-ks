@@ -74,11 +74,13 @@ const SwipableGenreContainer: React.FC<SwipableGenreContainerProps> = ({
   }, [currentIndex, genres.length, isAnimating, animateToIndex, onGenreChange]);
 
   const panResponder: PanResponderInstance = PanResponder.create({
-    onStartShouldSetPanResponder: () => true,
+    onStartShouldSetPanResponder: () => false,
     onMoveShouldSetPanResponder: (_, gestureState) => {
-      const isHorizontal = Math.abs(gestureState.dx) > Math.abs(gestureState.dy) * 1.5;
-      const hasMinDistance = Math.abs(gestureState.dx) > 15; // Slightly increased for more stable detection
-      return isHorizontal && hasMinDistance;
+      // Only capture if CLEARLY horizontal (much stricter ratio)
+      const isHorizontal = Math.abs(gestureState.dx) > Math.abs(gestureState.dy) * 2.5;
+      const hasMinDistance = Math.abs(gestureState.dx) > 20;
+      const notVertical = Math.abs(gestureState.dy) < 10; // Must not be vertical
+      return isHorizontal && hasMinDistance && notVertical;
     },
     onPanResponderGrant: () => {
       translateX.stopAnimation();

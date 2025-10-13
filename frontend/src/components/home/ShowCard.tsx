@@ -1,6 +1,7 @@
 import React from "react";
 import { View, Text, StyleSheet, Image, Pressable } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
+import * as Haptics from "expo-haptics";
 import { Show } from "../../types/types";
 import { typography, createResponsiveTextStyle } from "theme/typography";
 import { getResponsiveCardDimensions, scaleSize } from "../../utils/responsiveUtils";
@@ -36,7 +37,11 @@ const ShowCard = React.memo(function ShowCard({
   return (
     <Pressable
       style={[styles.card, { width: W, height: H }]}
-      onPress={variant === "comingSoon" ? onReservePress : onPress}
+      onPress={() => {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        const handler = variant === "comingSoon" ? onReservePress : onPress;
+        handler?.();
+      }}
     >
       <View style={[styles.imageWrap, { height: IMAGE_H }]}>
         <Image
@@ -57,7 +62,10 @@ const ShowCard = React.memo(function ShowCard({
         )}
         {variant === "comingSoon" && (
           <Pressable
-            onPress={onReservePress}
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              onReservePress?.();
+            }}
             style={[styles.reservePillContainer]}
           >
             <LinearGradient

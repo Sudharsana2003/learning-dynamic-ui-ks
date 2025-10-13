@@ -11,16 +11,19 @@ from rest_framework.decorators import api_view, permission_classes
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import transaction
-from django.db.models import F, Sum, Count, Q
+from django.db.models import F, Sum, Count, Q, Avg, Case, When, FloatField
+from django.db.models.functions import Extract, Coalesce
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
+from datetime import timedelta
 
 from coin_management.services import CoinAccountService
 from contents.cloudflare_utils import CloudflareStreamClient, create_authenticated_stream_url
 from contents.models import Episode, Show
 from contents.serializers import ShowListSerializer
 
-from .models import Reservation, UserEpisodeUnlock, SavedEpisode, VideoWatchHistory
+from .models import Reservation, UserEpisodeUnlock, SavedEpisode, VideoWatchHistory, EpisodeResumeState
+from .services import ContinueWatchingService
 from .serializers import (
     EpisodeAccessStatusSerializer,
     EpisodePlaybackSerializer,
@@ -37,6 +40,7 @@ from .serializers import (
     VideoWatchHistorySerializer
 )
 from .services import EpisodeUnlockService
+
 
 # Set up logging for video access tracking
 logger = logging.getLogger("video_access")
@@ -605,32 +609,31 @@ class VideoProgressTrackingView(APIView):
             # to prevent duplicate entries
             last_watch_any_episode = VideoWatchHistory.objects.filter(
                 user=request.user
-            ).order_by('-watched_at').first()
-            
+            ).order_by('-session_start').first()
+
             is_duplicate = (
-                last_watch_any_episode and 
+                last_watch_any_episode and
                 last_watch_any_episode.episode_id == episode.id
             )
 
             if is_duplicate:
                 # Update the existing last watch history entry instead of creating a new one
                 watch_history = last_watch_any_episode
-                watch_history.last_position = current_time
-                watch_history.total_duration = total_duration
-                watch_history.watch_percentage = max(
-                    watch_history.watch_percentage, percentage_watched)
-                watch_history.completed = watch_history.watch_percentage >= 90.0
-                watch_history.watched_at = timezone.now()
+                watch_history.position_reached = current_time
+                watch_history.total_video_duration = total_duration
+                current_percentage = max(
+                    watch_history.completion_percentage, percentage_watched)
+                watch_history.completion_percentage = current_percentage
+                # Set session_start to now (though auto_now_add would normally handle this)
                 watch_history.save()
             else:
                 # Create new watch history entry - different episode than last watched
                 watch_history = VideoWatchHistory.objects.create(
                     user=request.user,
                     episode=episode,
-                    last_position=current_time,
-                    total_duration=total_duration,
-                    watch_percentage=percentage_watched,
-                    completed=percentage_watched >= 90.0
+                    position_reached=current_time,
+                    total_video_duration=total_duration,
+                    completion_percentage=percentage_watched
                 )
 
             return Response(
@@ -639,7 +642,7 @@ class VideoProgressTrackingView(APIView):
                     "episode_id": episode_id,
                     "current_time": current_time,
                     "percentage_watched": percentage_watched,
-                    "completed": watch_history.completed,
+                    "completed": watch_history.completion_percentage >= 90.0,
                 }
             )
 
@@ -745,10 +748,10 @@ class VideoProgressBatchTrackingView(APIView):
                 watch_history = VideoWatchHistory.objects.filter(
                     user=request.user,
                     episode=episode
-                ).latest('watched_at')
+                ).latest('session_start')
 
                 # Check if this is a fresh restart of completed content
-                if (watch_history.completed and final_time < 10 and
+                if (watch_history.completion_percentage >= 90.0 and final_time < 10 and
                         final_percentage < 10):
                     logger.info(
                         f"Creating new watch history for repeat watch: "
@@ -757,22 +760,20 @@ class VideoProgressBatchTrackingView(APIView):
                     watch_history = VideoWatchHistory.objects.create(
                         user=request.user,
                         episode=episode,
-                        last_position=final_time,
-                        total_duration=final_duration,
-                        watch_percentage=final_percentage,
-                        completed=final_completed
+                        position_reached=final_time,
+                        total_video_duration=final_duration,
+                        completion_percentage=final_percentage
                     )
                 else:
                     # Update existing record (never decrease percentage)
-                    watch_history.last_position = final_time
-                    watch_history.total_duration = final_duration
-                    watch_history.watch_percentage = max(
-                        watch_history.watch_percentage, final_percentage
-                    )
-                    watch_history.completed = (
-                        watch_history.completed or final_completed
-                    )
-                    watch_history.watched_at = timezone.now()
+                    watch_history.position_reached = final_time
+                    watch_history.total_video_duration = final_duration
+
+                    current_percentage = watch_history.completion_percentage
+                    watch_history.completion_percentage = max(
+                        current_percentage, final_percentage)
+
+                    # completed is derived from completion_percentage
                     watch_history.save()
 
             except VideoWatchHistory.DoesNotExist:
@@ -780,11 +781,38 @@ class VideoProgressBatchTrackingView(APIView):
                 watch_history = VideoWatchHistory.objects.create(
                     user=request.user,
                     episode=episode,
-                    last_position=final_time,
-                    total_duration=final_duration,
-                    watch_percentage=final_percentage,
-                    completed=final_completed
+                    position_reached=final_time,
+                    total_video_duration=final_duration,
+                    completion_percentage=final_percentage
                 )
+
+            # Also update/create EpisodeResumeState for continue watching functionality
+            resume_state, created = EpisodeResumeState.objects.get_or_create(
+                user=request.user,
+                episode=episode,
+                defaults={
+                    'resume_position_seconds': final_time,
+                    'total_duration_seconds': final_duration,
+                    'watch_percentage': final_percentage,
+                    'is_completed': final_percentage >= 90.0,
+                }
+            )
+
+            if not created:
+                # Update existing resume state (never decrease percentage)
+                resume_state.resume_position_seconds = final_time
+                resume_state.total_duration_seconds = final_duration
+                resume_state.watch_percentage = max(
+                    resume_state.watch_percentage, final_percentage)
+                resume_state.is_completed = resume_state.watch_percentage >= 90.0
+                resume_state.last_watched_at = timezone.now()
+                resume_state.save()
+
+            logger.info(
+                f"Resume state updated: user={request.user.id}, episode={episode_id}, "
+                f"position={final_time:.1f}s, percentage={final_percentage:.1f}%, "
+                f"created_new={created}"
+            )
 
             return Response(
                 {
@@ -793,7 +821,7 @@ class VideoProgressBatchTrackingView(APIView):
                     "processed_count": len(progress_data),
                     "final_time": final_time,
                     "final_percentage": final_percentage,
-                    "completed": watch_history.completed,
+                    "completed": watch_history.completion_percentage >= 90.0,
                 }
             )
 
@@ -838,15 +866,14 @@ class UserVideoHistoryView(APIView):
             SELECT 
                 w.id,
                 w.episode_id,
-                w.watched_at,
-                w.last_position,
-                w.total_duration,
-                w.watch_percentage,
-                w.completed,
-                LAG(w.episode_id) OVER (ORDER BY w.watched_at DESC) as prev_episode
+                w.session_start,
+                w.position_reached,
+                w.total_video_duration,
+                w.completion_percentage,
+                LAG(w.episode_id) OVER (ORDER BY w.session_start DESC) as prev_episode
             FROM user_progress_videowatchhistory w
             WHERE w.user_id = %s
-            ORDER BY w.watched_at DESC
+            ORDER BY w.session_start DESC
         ),
         deduplicated AS (
             SELECT id
@@ -868,10 +895,10 @@ class UserVideoHistoryView(APIView):
             SELECT 
                 w.id,
                 w.episode_id,
-                LAG(w.episode_id) OVER (ORDER BY w.watched_at DESC) as prev_episode
+                LAG(w.episode_id) OVER (ORDER BY w.session_start DESC) as prev_episode
             FROM user_progress_videowatchhistory w
             WHERE w.user_id = %s
-            ORDER BY w.watched_at DESC
+            ORDER BY w.session_start DESC
         ),
         deduplicated AS (
             SELECT id
@@ -890,7 +917,7 @@ class UserVideoHistoryView(APIView):
         watch_history = (
             VideoWatchHistory.objects.filter(id__in=deduplicated_ids)
             .select_related("episode", "episode__show")
-            .order_by('-watched_at')
+            .order_by('-session_start')
         )
 
         # Convert to list to preserve ordering
@@ -1150,60 +1177,80 @@ class HomeScreenView(APIView):
         if section:
             return self._get_section_data(user, section, genre_filter, offset, limit, request)
 
-        # Continue Watching: Shows with recent viewing history (optimized query)
-        recent_watch_history = (
-            VideoWatchHistory.objects.filter(user=user)
-            .select_related('episode', 'episode__show', 'episode__show__genre')
-            .order_by('-watched_at')
-            .values('episode__show_id', 'episode__show')
-            .distinct()
-        )
-
-        recent_show_ids = [history['episode__show_id']
-                           for history in recent_watch_history]
-        continue_watching_qs = (
-            Show.objects.filter(id__in=recent_show_ids, is_coming_soon=False)
-            .select_related('genre')
-        )
-        if genre_filter:
-            continue_watching_qs = continue_watching_qs.filter(**genre_filter)
-
-        # Sort by most recent watch activity
-        continue_watching_list = list(continue_watching_qs)
-        continue_watching_list.sort(
-            key=lambda show: VideoWatchHistory.objects.filter(
-                user=user, episode__show=show
-            ).order_by('-watched_at').first().watched_at,
-            reverse=True
-        )
-
-        continue_watching_paginated = self._paginate_list(
-            continue_watching_list, offset, limit)
-
-        # Latest Releases (optimized query)
+        # Latest Releases (enhanced algorithm with popularity scoring)
         latest_releases_qs = (
             Show.objects.filter(is_coming_soon=False, **genre_filter)
             .select_related('genre')
-            .order_by("-created_at")
+            .annotate(
+                # Popularity metrics
+                total_views=Count('episodes__watch_history'),
+                unique_viewers=Count('episodes__watch_history__user', distinct=True),
+                avg_completion_rate=Avg(
+                    'episodes__watch_history__completion_percentage'),
+                recent_activity=Count(
+                    'episodes__watch_history',
+                    filter=Q(
+                        episodes__watch_history__session_start__gte=timezone.now() - timedelta(days=7))
+                ),
+
+                # Combined popularity score
+                popularity_score=Case(
+                    When(total_views__gt=0, then=(
+                        F('total_views') * 0.3 +
+                        F('unique_viewers') * 0.4 +
+                        Coalesce(F('avg_completion_rate'), 0.0) * 0.2 +
+                        F('recent_activity') * 0.1
+                    )),
+                    default=0.0,
+                    output_field=FloatField()
+                )
+            )
+            .order_by('-popularity_score', '-created_at')
         )
         latest_releases_paginated = self._paginate_queryset(
             latest_releases_qs, offset, limit)
 
-        # Coming Soon (optimized query)
+        # Coming Soon (enhanced with reservation popularity and release date priority)
         coming_soon_qs = (
             Show.objects.filter(is_coming_soon=True, **genre_filter)
             .select_related('genre')
-            .order_by("created_at")
+            .annotate(
+                # Reservation-based popularity
+                reservation_count=Count('reservations'),
+                recent_reservations=Count(
+                    'reservations',
+                    filter=Q(reservations__created_at__gte=timezone.now() -
+                             timedelta(days=7))
+                ),
+                # Calculate anticipation score based on reservations and recency
+                anticipation_score=Case(
+                    When(reservation_count__gt=0, then=(
+                        F('reservation_count') * 2.0 +
+                        F('recent_reservations') * 5.0
+                    )),
+                    default=0,
+                    output_field=FloatField()
+                )
+            )
+            # Most anticipated first, then by release order
+            .order_by('-anticipation_score', 'created_at')
         )
         coming_soon_paginated = self._paginate_queryset(coming_soon_qs, offset, limit)
 
-        # You Might Like (optimized query)
-        watched_show_ids = [
-            show.id for show in continue_watching_list] + recent_show_ids
-        watched_genre_ids = (
-            Show.objects.filter(id__in=watched_show_ids, is_coming_soon=False)
-            .values_list("genre_id", flat=True)
+        # You Might Like (based on user's watch history)
+        # Get genres from user's recently watched shows
+        recent_watch_history = (
+            VideoWatchHistory.objects.filter(user=user)
+            .select_related('episode', 'episode__show', 'episode__show__genre')
+            .order_by('-session_start')
+            .values('episode__show_id', 'episode__show__genre_id')
+            .distinct()[:20]  # Limit to recent activity
         )
+
+        watched_show_ids = [history['episode__show_id']
+                            for history in recent_watch_history]
+        watched_genre_ids = [history['episode__show__genre_id']
+                             for history in recent_watch_history if history['episode__show__genre_id']]
 
         you_might_like_qs = (
             Show.objects.filter(
@@ -1219,19 +1266,6 @@ class HomeScreenView(APIView):
             you_might_like_qs, offset, limit)
 
         data = {
-            "continue_watching": {
-                "items": ShowListSerializer(
-                    continue_watching_paginated['items'],
-                    many=True,
-                    context={"request": request}
-                ).data,
-                "pagination": {
-                    "has_next_page": continue_watching_paginated['has_next_page'],
-                    "total_count": continue_watching_paginated['total_count'],
-                    "current_page": page,
-                    "items_per_page": limit
-                }
-            },
             "latest_releases": {
                 "items": ShowListSerializer(
                     latest_releases_paginated['items'],
@@ -1302,48 +1336,59 @@ class HomeScreenView(APIView):
     def _get_section_data(self, user, section_name, genre_filter, offset, limit, request):
         """Load more data for a specific section"""
 
-        if section_name == "continue_watching":
-            recent_watch_history = (
-                VideoWatchHistory.objects.filter(user=user)
-                .select_related('episode', 'episode__show', 'episode__show__genre')
-                .order_by('-watched_at')
-                .values('episode__show_id', 'episode__show')
-                .distinct()
-            )
-
-            recent_show_ids = [history['episode__show_id']
-                               for history in recent_watch_history]
-            queryset = (
-                Show.objects.filter(id__in=recent_show_ids, is_coming_soon=False)
-                .select_related('genre')
-            )
-            if genre_filter:
-                queryset = queryset.filter(**genre_filter)
-
-            # Sort by most recent watch activity
-            shows_list = list(queryset)
-            shows_list.sort(
-                key=lambda show: VideoWatchHistory.objects.filter(
-                    user=user, episode__show=show
-                ).order_by('-watched_at').first().watched_at,
-                reverse=True
-            )
-
-            paginated = self._paginate_list(shows_list, offset, limit)
-
-        elif section_name == "latest_releases":
+        if section_name == "latest_releases":
+            # Enhanced Latest Releases with popularity scoring
             queryset = (
                 Show.objects.filter(is_coming_soon=False, **genre_filter)
                 .select_related('genre')
-                .order_by("-created_at")
+                .annotate(
+                    total_views=Count('episodes__watch_history'),
+                    unique_viewers=Count(
+                        'episodes__watch_history__user', distinct=True),
+                    avg_completion_rate=Avg(
+                        'episodes__watch_history__completion_percentage'),
+                    recent_activity=Count(
+                        'episodes__watch_history',
+                        filter=Q(
+                            episodes__watch_history__session_start__gte=timezone.now() - timedelta(days=7))
+                    ),
+                    popularity_score=Case(
+                        When(total_views__gt=0, then=(
+                            F('total_views') * 0.3 +
+                            F('unique_viewers') * 0.4 +
+                            Coalesce(F('avg_completion_rate'), 0.0) * 0.2 +
+                            F('recent_activity') * 0.1
+                        )),
+                        default=0.0,
+                        output_field=FloatField()
+                    )
+                )
+                .order_by('-popularity_score', '-created_at')
             )
             paginated = self._paginate_queryset(queryset, offset, limit)
 
         elif section_name == "coming_soon":
+            # Enhanced Coming Soon with reservation popularity
             queryset = (
                 Show.objects.filter(is_coming_soon=True, **genre_filter)
                 .select_related('genre')
-                .order_by("created_at")
+                .annotate(
+                    reservation_count=Count('reservations'),
+                    recent_reservations=Count(
+                        'reservations',
+                        filter=Q(reservations__created_at__gte=timezone.now() -
+                                 timedelta(days=7))
+                    ),
+                    anticipation_score=Case(
+                        When(reservation_count__gt=0, then=(
+                            F('reservation_count') * 2.0 +
+                            F('recent_reservations') * 5.0
+                        )),
+                        default=0,
+                        output_field=FloatField()
+                    )
+                )
+                .order_by('-anticipation_score', 'created_at')
             )
             paginated = self._paginate_queryset(queryset, offset, limit)
 
@@ -1352,7 +1397,7 @@ class HomeScreenView(APIView):
             recent_watch_history = (
                 VideoWatchHistory.objects.filter(user=user)
                 .select_related('episode', 'episode__show')
-                .order_by('-watched_at')
+                .order_by('-session_start')
                 .values('episode__show_id', 'episode__show')
                 .distinct()
             )
@@ -1684,3 +1729,416 @@ class MyListActionsViewSet(viewsets.ViewSet):
         ser = EpisodeInListStatusSerializer(
             {"episode_id": int(episode_id), "in_list": in_list})
         return Response(ser.data)
+
+
+# Continue Watching API Views
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def continue_watching_episodes(request):
+    """Returns episodes for continue watching based on: most recent episode is NOT last OR is last but NOT completed"""
+    limit = int(request.GET.get('limit', 10))
+    genre_name = request.GET.get('genre')
+
+    from contents.models import Show
+
+    # Build genre filter if specified
+    genre_filter = {}
+    if genre_name and genre_name.lower() != 'new':
+        try:
+            from contents.models import Genre
+            genre = Genre.objects.get(name=genre_name)
+            genre_filter['genre'] = genre
+        except Genre.DoesNotExist:
+            pass  # If genre doesn't exist, ignore filter
+
+    # Get all shows that have been watched, applying genre filter if specified
+    watched_shows_qs = EpisodeResumeState.objects.filter(
+        user=request.user,
+        watch_percentage__gt=0
+    ).values_list('episode__show', flat=True).distinct()
+
+    if genre_filter:
+        watched_shows_qs = watched_shows_qs.filter(
+            episode__show__genre=genre_filter['genre'])
+
+    watched_shows = list(watched_shows_qs)
+
+    data = []
+    for show_id in watched_shows:
+        show = Show.objects.get(id=show_id)
+
+        # Get the last episode in the series
+        last_episode = show.episodes.filter(
+            is_active=True).order_by('-episode_number').first()
+        if not last_episode:
+            continue
+
+        # Check if last episode is completed
+        last_episode_completed = False
+        try:
+            last_episode_state = EpisodeResumeState.objects.get(
+                user=request.user,
+                episode=last_episode
+            )
+            last_episode_completed = last_episode_state.is_completed
+        except EpisodeResumeState.DoesNotExist:
+            pass
+
+        # Get the most recently watched episode for this show
+        most_recent_state = EpisodeResumeState.objects.filter(
+            user=request.user,
+            episode__show=show,
+            watch_percentage__gt=0
+        ).order_by('-last_watched_at').first()
+
+        if not most_recent_state:
+            continue
+
+        most_recent_episode = most_recent_state.episode
+
+        # Logic: Show in Continue Watching if:
+        # 1. Most recent episode is NOT the last episode, OR
+        # 2. Most recent episode IS the last episode but NOT completed
+        should_show_in_continue = (
+            most_recent_episode.id != last_episode.id or  # Not the last episode
+            # Last episode but not completed
+            (most_recent_episode.id == last_episode.id and not last_episode_completed)
+        )
+
+        if should_show_in_continue:
+            episode_data = {
+                'episode_id': most_recent_episode.id,
+                'show_id': show.id,
+                'show_title': show.title,
+                'episode_title': most_recent_episode.title,
+                'episode_number': most_recent_episode.episode_number,
+                # Use show's thumbnail, fallback to None if empty
+                'thumbnail_url': show.thumbnail or None,
+            }
+            data.append(episode_data)
+
+    # Sort by most recently watched
+    data.sort(key=lambda x: EpisodeResumeState.objects.filter(
+        user=request.user,
+        episode_id=x['episode_id']
+    ).first().last_watched_at, reverse=True)
+
+    return Response({'continue_watching': data[:limit]})
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def continue_watching_series(request):
+    """Returns series for continue watching based on: most recent episode is NOT last OR is last but NOT completed"""
+    limit = int(request.GET.get('limit', 6))
+    genre_name = request.GET.get('genre')
+
+    from contents.models import Show
+
+    # Build genre filter if specified
+    genre_filter = {}
+    if genre_name and genre_name.lower() != 'new':
+        try:
+            from contents.models import Genre
+            genre = Genre.objects.get(name=genre_name)
+            genre_filter['genre'] = genre
+        except Genre.DoesNotExist:
+            pass  # If genre doesn't exist, ignore filter
+
+    # Get all shows that have been watched, applying genre filter if specified
+    watched_shows_qs = EpisodeResumeState.objects.filter(
+        user=request.user,
+        watch_percentage__gt=0
+    ).values_list('episode__show', flat=True).distinct()
+
+    if genre_filter:
+        watched_shows_qs = watched_shows_qs.filter(
+            episode__show__genre=genre_filter['genre'])
+
+    watched_shows = list(watched_shows_qs)
+
+    data = []
+    seen_shows = set()  # Track processed shows to prevent duplicates
+
+    for show_id in watched_shows:
+        # Skip if we've already processed this show
+        if show_id in seen_shows:
+            continue
+        seen_shows.add(show_id)
+
+        show = Show.objects.get(id=show_id)
+
+        # Get the last episode in the series
+        last_episode = show.episodes.filter(
+            is_active=True).order_by('-episode_number').first()
+        if not last_episode:
+            continue
+
+        # Check if last episode is completed
+        last_episode_completed = False
+        try:
+            last_episode_state = EpisodeResumeState.objects.get(
+                user=request.user,
+                episode=last_episode
+            )
+            last_episode_completed = last_episode_state.is_completed
+        except EpisodeResumeState.DoesNotExist:
+            pass
+
+        # Get the most recently watched episode for this show
+        most_recent_state = EpisodeResumeState.objects.filter(
+            user=request.user,
+            episode__show=show,
+            watch_percentage__gt=0
+        ).order_by('-last_watched_at').first()
+
+        if not most_recent_state:
+            continue
+
+        most_recent_episode = most_recent_state.episode
+
+        # Logic: Show in Continue Watching if:
+        # 1. Most recent episode is NOT the last episode, OR
+        # 2. Most recent episode IS the last episode but NOT completed
+        should_show_in_continue = (
+            most_recent_episode.id != last_episode.id or  # Not the last episode
+            # Last episode but not completed
+            (most_recent_episode.id == last_episode.id and not last_episode_completed)
+        )
+
+        if should_show_in_continue:
+            # Show the most recent episode (from start if it's the last episode)
+            next_episode = most_recent_episode
+
+            series_data = {
+                'show_id': show.id,
+                'show_title': show.title,
+                # Use thumbnail field, fallback to None if empty
+                'show_thumbnail': show.thumbnail or None,
+                'next_episode': {
+                    'episode_id': next_episode.id,
+                    'episode_number': next_episode.episode_number,
+                    'episode_title': next_episode.title,
+                }
+            }
+            data.append(series_data)
+
+    # Sort by most recently watched
+    data.sort(key=lambda x: EpisodeResumeState.objects.filter(
+        user=request.user,
+        episode_id=x['next_episode']['episode_id']
+    ).first().last_watched_at, reverse=True)
+
+    # Final deduplication by show_id (in case of any edge cases)
+    seen_show_ids = set()
+    deduplicated_data = []
+    for item in data:
+        if item['show_id'] not in seen_show_ids:
+            seen_show_ids.add(item['show_id'])
+            deduplicated_data.append(item)
+
+    return Response({'continue_watching_series': deduplicated_data[:limit]})
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def update_watch_progress(request):
+    """Updates watch progress for an episode"""
+    episode_id = request.data.get('episode_id')
+    position_seconds = float(request.data.get('position_seconds', 0))
+    duration_seconds = request.data.get('duration_seconds')
+    device_type = request.data.get('device_type', 'mobile')
+
+    if duration_seconds:
+        duration_seconds = float(duration_seconds)
+
+    result = ContinueWatchingService.update_watch_progress(
+        user=request.user,
+        episode_id=episode_id,
+        position_seconds=position_seconds,
+        duration_seconds=duration_seconds,
+        device_type=device_type
+    )
+
+    if result['success']:
+        return Response(result)
+    else:
+        return Response({'error': result['error']}, status=400)
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def next_episode_to_watch(request, show_id):
+    """Returns the next episode to watch in a series"""
+    next_episode = ContinueWatchingService.get_next_episode_to_watch(
+        user=request.user,
+        show_id=show_id
+    )
+
+    if next_episode:
+        episode_data = {
+            'episode_id': next_episode.id,
+            'episode_number': next_episode.episode_number,
+            'episode_title': next_episode.title,
+            'show_id': next_episode.show.id,
+            'show_title': next_episode.show.title,
+        }
+        return Response({'next_episode': episode_data})
+    else:
+        return Response({'next_episode': None})
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def watch_again_series(request):
+    """Returns series for watch again based on: last episode completed at least once"""
+    limit = int(request.GET.get('limit', 6))
+    genre_name = request.GET.get('genre')
+
+    from contents.models import Show
+
+    # Build genre filter if specified
+    genre_filter = {}
+    if genre_name and genre_name.lower() != 'new':
+        try:
+            from contents.models import Genre
+            genre = Genre.objects.get(name=genre_name)
+            genre_filter['genre'] = genre
+        except Genre.DoesNotExist:
+            pass  # If genre doesn't exist, ignore filter
+
+    # Get all shows that have been watched, applying genre filter if specified
+    watched_shows_qs = EpisodeResumeState.objects.filter(
+        user=request.user,
+        watch_percentage__gt=0
+    ).values_list('episode__show', flat=True).distinct()
+
+    if genre_filter:
+        watched_shows_qs = watched_shows_qs.filter(
+            episode__show__genre=genre_filter['genre'])
+
+    watched_shows = list(watched_shows_qs)
+
+    # Check which shows have their last episode completed
+    completed_series = []
+    seen_shows = set()  # Track processed shows to prevent duplicates
+
+    for show_id in watched_shows:
+        # Skip if we've already processed this show
+        if show_id in seen_shows:
+            continue
+        seen_shows.add(show_id)
+
+        show = Show.objects.get(id=show_id)
+
+        # Get the last episode (highest episode number) in the series
+        last_episode = show.episodes.filter(
+            is_active=True).order_by('-episode_number').first()
+
+        if last_episode:
+            # Check if the last episode is completed
+            try:
+                last_episode_state = EpisodeResumeState.objects.get(
+                    user=request.user,
+                    episode=last_episode
+                )
+
+                # If the last episode is completed, add to watch again
+                if last_episode_state.is_completed:
+                    completed_series.append({
+                        'show': show,
+                        'last_watched': last_episode_state.last_watched_at
+                    })
+
+            except EpisodeResumeState.DoesNotExist:
+                # Last episode not watched yet, series not completed
+                continue
+
+    # Sort by most recently completed
+    completed_series.sort(key=lambda x: x['last_watched'], reverse=True)
+
+    # Apply limit and format response
+    shows_data = []
+    seen_show_ids = set()  # Final deduplication by show_id
+
+    for item in completed_series:
+        show = item['show']
+
+        # Skip if we've already added this show
+        if show.id in seen_show_ids:
+            continue
+        seen_show_ids.add(show.id)
+
+        # Get the first episode for restart
+        first_episode = show.episodes.filter(
+            is_active=True).order_by('episode_number').first()
+
+        if first_episode:
+            series_data = {
+                'show_id': show.id,
+                'show_title': show.title,
+                # Use thumbnail field, fallback to None if empty
+                'show_thumbnail': show.thumbnail or None,
+                'first_episode': {
+                    'episode_id': first_episode.id,
+                    'episode_number': first_episode.episode_number,
+                    'episode_title': first_episode.title,
+                },
+                'total_episodes': show.episodes.filter(is_active=True).count(),
+                'completion_status': 'completed'
+            }
+            shows_data.append(series_data)
+
+            # Stop if we've reached the limit
+            if len(shows_data) >= limit:
+                break
+
+    return Response({'watch_again_series': shows_data})
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def watch_again_episodes(request):
+    """Returns completed episodes that can be watched again"""
+    limit = int(request.GET.get('limit', 10))
+    genre_name = request.GET.get('genre')
+
+    # Build genre filter if specified
+    genre_filter = {}
+    if genre_name and genre_name.lower() != 'new':
+        try:
+            from contents.models import Genre
+            genre = Genre.objects.get(name=genre_name)
+            genre_filter['episode__show__genre'] = genre
+        except Genre.DoesNotExist:
+            pass  # If genre doesn't exist, ignore filter
+
+    # Get completed episodes sorted by most recently completed, applying genre filter if specified
+    completed_episodes_qs = EpisodeResumeState.objects.filter(
+        user=request.user,
+        is_completed=True
+    ).select_related('episode', 'episode__show')
+
+    if genre_filter:
+        completed_episodes_qs = completed_episodes_qs.filter(**genre_filter)
+
+    completed_episodes = completed_episodes_qs.order_by('-last_watched_at')[:limit]
+
+    data = []
+    for resume_state in completed_episodes:
+        episode = resume_state.episode
+        episode_data = {
+            'episode_id': episode.id,
+            'show_id': episode.show.id,
+            'show_title': episode.show.title,
+            'episode_title': episode.title,
+            'episode_number': episode.episode_number,
+            # Use show's thumbnail, fallback to None if empty
+            'thumbnail_url': episode.show.thumbnail or None,
+            'completed_at': resume_state.last_watched_at,
+            'watch_percentage': resume_state.watch_percentage,
+        }
+        data.append(episode_data)
+
+    return Response({'watch_again_episodes': data})

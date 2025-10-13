@@ -18,7 +18,13 @@ from .views import (
     VideoQualitiesView,
     get_episodes_list,
     MyListView,
-    MyListActionsViewSet
+    MyListActionsViewSet,
+    continue_watching_episodes,
+    continue_watching_series,
+    update_watch_progress,
+    next_episode_to_watch,
+    watch_again_episodes,
+    watch_again_series,
 )
 
 # DRF Router for ViewSet-based endpoints
@@ -72,5 +78,20 @@ urlpatterns = [
         name="episode_metadata",
     ),
     path('show/<int:show_id>/episodes/', get_episodes_list, name='show-episodes'),
+
+    # Continue Watching API endpoints
+    path('continue-watching/episodes/', continue_watching_episodes,
+         name='continue-watching-episodes'),
+    path('continue-watching/series/', continue_watching_series,
+         name='continue-watching-series'),
+    path('watch-progress/update/', update_watch_progress, name='update-watch-progress'),
+    path('show/<int:show_id>/next-episode/',
+         next_episode_to_watch, name='next-episode-to-watch'),
+
+    # Watch Again API endpoints
+    path('watch-again/episodes/', watch_again_episodes,
+         name='watch-again-episodes'),
+    path('watch-again/series/', watch_again_series,
+         name='watch-again-series'),
 
 ]

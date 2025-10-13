@@ -40,3 +40,61 @@ export const createResponsiveTextStyle = (baseFontSize: number, options?: {
   allowFontScaling: options?.allowFontScaling ?? FONT_SCALING_PROPS.allowFontScaling,
   maxFontSizeMultiplier: options?.maxFontSizeMultiplier ?? FONT_SCALING_PROPS.maxFontSizeMultiplier,
 });
+
+// Standardized card typography styles for consistent UI across all components
+export const cardTypography = {
+  // Section headers (e.g., "Continue Watching", "Latest Releases")
+  sectionTitle: {
+    fontSize: 20,
+    fontWeight: 'bold' as const,
+    color: '#FFFFFF',
+  },
+  
+  // Show/Series title on cards
+  showTitle: {
+    fontSize: 14,
+    fontWeight: '600' as const,
+    color: '#FFFFFF',
+  },
+  
+  // Episode title or secondary text
+  episodeTitle: {
+    fontSize: 12,
+    fontWeight: '400' as const,
+    color: '#CCCCCC',
+  },
+  
+  // Genre or tertiary text
+  genreText: {
+    fontSize: 12,
+    fontWeight: '400' as const,
+    color: '#CCCCCC',
+  },
+  
+  // Badge text (episode count, etc.)
+  badgeText: {
+    fontSize: 10,
+    fontWeight: '600' as const,
+    color: '#FFFFFF',
+  },
+  
+  // Small overlay text
+  overlayText: {
+    fontSize: 12,
+    fontWeight: '600' as const,
+    color: '#FFFFFF',
+  },
+  
+  // Empty state text
+  emptyText: {
+    fontSize: 18,
+    fontWeight: '400' as const,
+    color: '#CCCCCC',
+  },
+  
+  emptySubtext: {
+    fontSize: 14,
+    fontWeight: '400' as const,
+    color: '#999999',
+  },
+};

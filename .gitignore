@@ -9,3 +9,5 @@ backend/firebase/serviceaccount.json
 **/serviceaccount.json
 service-account*.json
 firebase-adminsdk-*.json
+backend/db.sqlite3.backup
+db.sqlite3

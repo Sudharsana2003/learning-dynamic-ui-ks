@@ -180,9 +180,11 @@ class VideoAccessRequestSerializer(serializers.Serializer):
 
     def validate_quality(self, value):
         """Validate quality parameter"""
-        valid_qualities = ["auto", "240p", "360p", "480p", "720p", "1080p", "1440p", "2160p"]
+        valid_qualities = ["auto", "240p", "360p",
+                           "480p", "720p", "1080p", "1440p", "2160p"]
         if value not in valid_qualities:
-            raise serializers.ValidationError(f"Invalid quality. Must be one of: {', '.join(valid_qualities)}")
+            raise serializers.ValidationError(
+                f"Invalid quality. Must be one of: {', '.join(valid_qualities)}")
         return value
 
 
@@ -246,10 +248,10 @@ class VideoWatchHistorySerializer(serializers.ModelSerializer):
         fields = [
             "id",
             "episode",
-            "watched_at",
-            "last_position",
-            "total_duration",
-            "watch_percentage",
-            "completed"
+            "session_start",  # Updated from "watched_at"
+            "position_reached",  # Updated from "last_position"
+            "total_video_duration",  # Updated from "total_duration"
+            "completion_percentage",  # Updated from "watch_percentage"
+            "completed"  # This is a property, should still work
         ]
-        read_only_fields = ["watched_at"]
+        read_only_fields = ["session_start"]

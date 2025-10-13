@@ -8,12 +8,13 @@ import {
   ActivityIndicator,
 } from "react-native";
 import ShowCard, { cardMetrics } from "./ShowCard";
+import EnhancedShowCard, { enhancedCardMetrics } from "./EnhancedShowCard";
 import { Show, PaginationInfo } from "../../types/types";
 import ComingSoonLock from "@assets/homeScreen/ComingSoonLock.svg";
 import { typography } from "theme/typography";
 import { scaleSize, getResponsiveSpacing, scaleFontSize, isCompactDevice } from "../../utils/responsiveUtils";
 
-type Variant = "default" | "comingSoon" | "wide";
+type Variant = "default" | "comingSoon" | "wide" | "enhanced";
 
 type Props = {
   title: string;
@@ -42,7 +43,7 @@ const Row = React.memo(function Row({
   onLoadMore,
   isLoading = false,
 }: Props) {
-  const metrics = cardMetrics(variant);
+  const metrics = variant === "enhanced" ? enhancedCardMetrics() : cardMetrics(variant as "default" | "comingSoon" | "wide");
   
   // Smart height calculation - minimal space for small text, adequate for large text
   const getRowHeight = () => {
@@ -57,14 +58,28 @@ const Row = React.memo(function Row({
   };
 
   const renderCard = useCallback(
-    ({ item }: ListRenderItemInfo<Show>) => (
-      <ShowCard
-        show={item}
-        variant={variant}
-        onPress={() => onPressCard(item)}
-        onReservePress={onReservePress ? () => onReservePress(item) : undefined}
-      />
-    ),
+    ({ item }: ListRenderItemInfo<Show>) => {
+      // Use EnhancedShowCard for "enhanced" variant, regular ShowCard otherwise
+      if (variant === "enhanced") {
+        return (
+          <EnhancedShowCard
+            show={item}
+            variant={variant}
+            onPress={() => onPressCard(item)}
+            onReservePress={onReservePress ? () => onReservePress(item) : undefined}
+          />
+        );
+      }
+      
+      return (
+        <ShowCard
+          show={item}
+          variant={variant}
+          onPress={() => onPressCard(item)}
+          onReservePress={onReservePress ? () => onReservePress(item) : undefined}
+        />
+      );
+    },
     [onPressCard, onReservePress, reservedIds, variant]
   );
 

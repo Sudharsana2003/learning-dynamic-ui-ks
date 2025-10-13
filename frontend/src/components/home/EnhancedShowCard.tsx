@@ -1,0 +1,209 @@
+/**
+ * Enhanced Show Card Component
+ * 
+ * Inspired by Continue Watching card design with gradient overlay,
+ * play icon, and polished visual treatment for Latest Releases section.
+ */
+
+import React from "react";
+import { View, Text, StyleSheet, Image, Pressable, Dimensions } from "react-native";
+import { LinearGradient } from "expo-linear-gradient";
+import * as Haptics from "expo-haptics";
+import { Show } from "../../types/types";
+import { scaleSize } from "../../utils/responsiveUtils";
+import ReserveIcon from "@assets/homeScreen/ReserveButton.svg";
+import { cardTypography } from "../../theme/typography";
+
+type Variant = "default" | "comingSoon" | "wide" | "enhanced";
+
+type Props = {
+  show: Show;
+  onPress?: () => void;
+  variant?: Variant;
+  onReservePress?: () => void;
+};
+
+// Match Continue Watching section dimensions exactly
+const { width: screenWidth } = Dimensions.get('window');
+const ITEM_WIDTH = screenWidth * 0.4;
+const ITEM_HEIGHT = ITEM_WIDTH * 1.2;
+
+export const enhancedCardMetrics = () => {
+  return {
+    W: ITEM_WIDTH,
+    H: ITEM_HEIGHT + scaleSize(60), // Extra height for title + genre text
+    IMAGE_H: ITEM_HEIGHT,
+  };
+};
+
+const EnhancedShowCard = React.memo(function EnhancedShowCard({
+  show,
+  onPress,
+  variant = "enhanced",
+  onReservePress,
+}: Props) {
+  const { W, H, IMAGE_H } = enhancedCardMetrics();
+
+  return (
+    <Pressable
+      style={[styles.card, { width: W, height: H }]}
+      onPress={() => {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        const handler = variant === "comingSoon" ? onReservePress : onPress;
+        handler?.();
+      }}
+    >
+      <View style={[styles.imageWrap, { height: IMAGE_H }]}>
+        <Image
+          source={{ uri: show.thumbnail }}
+          style={styles.image}
+          resizeMode="cover"
+        />
+        
+        {/* Gradient Overlay - Creates depth and ensures text visibility */}
+        <LinearGradient
+          colors={['transparent', 'rgba(0,0,0,0.7)']}
+          style={styles.gradientOverlay}
+        />
+        
+        {/* Top-left genre tag */}
+        {show.genre.tag_image && (
+          <View style={styles.genreTag}>
+            <Image
+              source={{ uri: show.genre.tag_image }}
+              width={scaleSize(40)}
+              height={scaleSize(40)}
+              resizeMode="cover"
+            />
+          </View>
+        )}
+        
+        {/* Coming Soon Reserve Button */}
+        {variant === "comingSoon" && (
+          <Pressable
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              onReservePress?.();
+            }}
+            style={styles.reservePillContainer}
+          >
+            <LinearGradient
+              colors={["#C2C2C2", "#8C8C8CE5"]}
+              style={styles.reservePill}
+            >
+              <ReserveIcon width={scaleSize(14)} height={scaleSize(14)} />
+              <Text
+                style={{
+                  fontSize: 12,
+                  color: '#FFFFFF',
+                  marginLeft: scaleSize(6),
+                }}
+              >
+                Reserve
+              </Text>
+            </LinearGradient>
+          </Pressable>
+        )}
+        
+        {/* Episode count badge on image (subtle) */}
+        {show.episode_count && show.episode_count > 0 && (
+          <View style={styles.episodeBadge}>
+            <Text style={styles.episodeBadgeText}>
+              {show.episode_count} {show.episode_count === 1 ? 'Episode' : 'Episodes'}
+            </Text>
+          </View>
+        )}
+      </View>
+
+      {/* Title and Genre Info */}
+      <View style={styles.infoContainer}>
+        <Text style={styles.title} numberOfLines={2}>
+          {show?.title}
+        </Text>
+        <Text 
+          style={styles.genre} 
+          numberOfLines={1}
+        >
+          {show?.genre?.name}
+        </Text>
+      </View>
+    </Pressable>
+  );
+});
+
+const styles = StyleSheet.create({
+  card: { 
+    marginRight: scaleSize(12),
+  },
+  imageWrap: { 
+    borderRadius: scaleSize(12), 
+    overflow: "hidden",
+    position: "relative",
+  },
+  image: { 
+    width: "100%", 
+    height: "100%",
+  },
+  gradientOverlay: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    height: '40%',
+  },
+  
+  // Genre Tag
+  genreTag: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    zIndex: 10,
+    overflow: "hidden",
+  },
+  
+  // Episode Count Badge
+  episodeBadge: {
+    position: 'absolute',
+    top: scaleSize(8),
+    right: scaleSize(8),
+    backgroundColor: 'rgba(0,0,0,0.7)',
+    paddingHorizontal: scaleSize(8),
+    paddingVertical: scaleSize(4),
+    borderRadius: scaleSize(12),
+    zIndex: 8,
+  },
+  episodeBadgeText: {
+    ...cardTypography.badgeText,
+  },
+  
+  // Coming Soon Reserve Button
+  reservePillContainer: {
+    position: "absolute",
+    bottom: scaleSize(8),
+    left: "50%",
+    transform: [{ translateX: -50 }],
+    zIndex: 10,
+  },
+  reservePill: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: scaleSize(10),
+    paddingVertical: scaleSize(4),
+    borderRadius: scaleSize(12),
+  },
+  
+  // Info Section - Match Continue Watching font styles
+  infoContainer: {
+    paddingTop: scaleSize(8),
+  },
+  title: { 
+    ...cardTypography.showTitle,
+    marginBottom: scaleSize(2),
+  },
+  genre: { 
+    ...cardTypography.genreText,
+    marginTop: scaleSize(2),
+  },
+});
+
+export default EnhancedShowCard;
