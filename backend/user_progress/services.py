@@ -1,9 +1,12 @@
 from django.core.exceptions import ValidationError
 from django.db import models, transaction
+from django.db.models import Max, Q, F
+from django.utils import timezone
 
 from coin_management.services import CoinAccountService
+from contents.models import Episode, Show
 
-from .models import UserEpisodeUnlock
+from .models import UserEpisodeUnlock, VideoWatchHistory, EpisodeResumeState
 
 
 class EpisodeUnlockService:
@@ -178,4 +181,285 @@ class EpisodeUnlockService:
             "can_afford": can_afford,
             "already_unlocked": False,
             "coin_cost": episode.coin_cost,
+        }
+
+
+class ContinueWatchingService:
+    """Service for managing continue watching functionality with dual-model approach"""
+
+    @staticmethod
+    def get_continue_watching_episodes(user, limit=10):
+        """
+        Returns episodes with partial progress for 'Continue Watching' section.
+        Uses EpisodeResumeState for clean resume functionality.
+        """
+        return EpisodeResumeState.objects.filter(
+            user=user,
+            watch_percentage__gte=5.0,   # At least 5% watched
+            watch_percentage__lt=95.0,   # Less than 95% (not completed)
+        ).select_related(
+            'episode', 'episode__show'
+        ).order_by('-last_watched_at')[:limit]
+
+    @staticmethod
+    def get_continue_watching_series(user, limit=6):
+        """
+        Returns series with their last watched episode for 'Continue Watching' carousel.
+        One entry per series, showing the episode to resume.
+        """
+        # Get the most recent resume state per series for incomplete episodes
+        latest_per_series = EpisodeResumeState.objects.filter(
+            user=user,
+            watch_percentage__gte=5.0,
+            watch_percentage__lt=95.0,
+        ).values('episode__show').annotate(
+            latest_watch=Max('last_watched_at')
+        ).values_list('episode__show', 'latest_watch')
+
+        # Get the actual records
+        continue_watching = []
+        for show_id, latest_watch in latest_per_series[:limit]:
+            resume_state = EpisodeResumeState.objects.filter(
+                user=user,
+                episode__show_id=show_id,
+                last_watched_at=latest_watch
+            ).select_related('episode', 'episode__show').first()
+
+            if resume_state:
+                continue_watching.append(resume_state)
+
+        return sorted(continue_watching, key=lambda x: x.last_watched_at, reverse=True)
+
+    @staticmethod
+    def get_next_episode_to_watch(user, show_id):
+        """
+        Returns the next episode to watch in a series:
+        1. If there's incomplete episode, return that
+        2. If last episode completed, return next episode
+        3. If never watched, return first episode
+        """
+        # Check for incomplete episode
+        incomplete = EpisodeResumeState.objects.filter(
+            user=user,
+            episode__show_id=show_id,
+            watch_percentage__gte=5.0,
+            watch_percentage__lt=95.0,
+        ).order_by('-last_watched_at').first()
+
+        if incomplete:
+            return incomplete.episode
+
+        # Check for completed episodes
+        completed_episodes = EpisodeResumeState.objects.filter(
+            user=user,
+            episode__show_id=show_id,
+            is_completed=True
+        ).values_list('episode__episode_number', flat=True)
+
+        if completed_episodes:
+            # Get next episode after highest completed
+            max_completed = max(completed_episodes)
+            next_episode = Episode.objects.filter(
+                show_id=show_id,
+                episode_number=max_completed + 1
+            ).first()
+
+            if next_episode:
+                return next_episode
+
+        # Return first episode if never watched
+        return Episode.objects.filter(show_id=show_id).order_by('episode_number').first()
+
+    @staticmethod
+    def start_watch_session(user, episode_id, device_type='mobile', session_id=None):
+        """
+        Starts a new watch session for analytics tracking.
+        Returns the session ID for subsequent progress updates.
+        """
+        try:
+            episode = Episode.objects.get(id=episode_id)
+
+            session = VideoWatchHistory.objects.create(
+                user=user,
+                episode=episode,
+                device_type=device_type,
+                session_id=session_id or f"session_{episode_id}_{timezone.now().timestamp()}"
+            )
+
+            return {
+                'success': True,
+                'session_id': session.session_id,
+                'watch_session_id': session.id
+            }
+
+        except Episode.DoesNotExist:
+            return {'success': False, 'error': 'Episode not found'}
+        except Exception as e:
+            return {'success': False, 'error': str(e)}
+
+    @staticmethod
+    def update_watch_progress(user, episode_id, position_seconds, duration_seconds=None,
+                              device_type='mobile', session_id=None):
+        """
+        Updates both watch session and resume state.
+        Creates or updates resume state for continue watching functionality.
+        """
+        try:
+            episode = Episode.objects.get(id=episode_id)
+
+            # Update or create resume state for continue watching
+            resume_state, created = EpisodeResumeState.objects.get_or_create(
+                user=user,
+                episode=episode,
+                defaults={
+                    'last_device_type': device_type,
+                    'total_watch_count': 1
+                }
+            )
+
+            # Update resume position to the furthest point reached
+            if position_seconds > resume_state.resume_position_seconds:
+                resume_state.resume_position_seconds = position_seconds
+
+            if duration_seconds:
+                resume_state.total_duration_seconds = duration_seconds
+                resume_state.watch_percentage = (
+                    resume_state.resume_position_seconds / duration_seconds) * 100
+                resume_state.is_completed = resume_state.watch_percentage >= 95.0
+
+            resume_state.last_device_type = device_type
+
+            if not created:
+                # Increment watch count if this is a new session
+                current_session_exists = VideoWatchHistory.objects.filter(
+                    user=user,
+                    episode=episode,
+                    session_id=session_id
+                ).exists() if session_id else True
+
+                if not current_session_exists:
+                    resume_state.total_watch_count += 1
+
+            resume_state.save()
+
+            # Also create/update current watch session for analytics
+            if session_id:
+                session = VideoWatchHistory.objects.filter(
+                    user=user,
+                    episode=episode,
+                    session_id=session_id
+                ).first()
+
+                if session:
+                    session.position_reached = max(
+                        session.position_reached, position_seconds)
+                    if duration_seconds:
+                        session.total_video_duration = duration_seconds
+                        session.completion_percentage = (
+                            session.position_reached / duration_seconds) * 100
+                    session.save()
+
+            return {
+                'success': True,
+                'watch_percentage': resume_state.watch_percentage,
+                'is_completed': resume_state.is_completed,
+                'is_resumable': resume_state.is_resumable,
+                'resume_position': resume_state.resume_position_seconds
+            }
+
+        except Episode.DoesNotExist:
+            return {'success': False, 'error': 'Episode not found'}
+        except Exception as e:
+            return {'success': False, 'error': str(e)}
+
+    @staticmethod
+    def end_watch_session(user, episode_id, session_id, final_position, total_watch_duration):
+        """
+        Ends a watch session and updates analytics.
+        Called when user stops watching or switches episodes.
+        """
+        try:
+            session = VideoWatchHistory.objects.filter(
+                user=user,
+                episode_id=episode_id,
+                session_id=session_id
+            ).first()
+
+            if session:
+                session.session_end = timezone.now()
+                session.watch_duration_seconds = total_watch_duration
+                session.position_reached = final_position
+
+                if session.total_video_duration > 0:
+                    session.completion_percentage = (
+                        final_position / session.total_video_duration) * 100
+
+                session.save()
+
+                # Update resume state based on this completed session
+                resume_state = EpisodeResumeState.objects.filter(
+                    user=user,
+                    episode_id=episode_id
+                ).first()
+
+                if resume_state:
+                    resume_state.update_from_session(session)
+
+                return {'success': True}
+
+            return {'success': False, 'error': 'Session not found'}
+
+        except Exception as e:
+            return {'success': False, 'error': str(e)}
+
+    @staticmethod
+    def get_viewing_analytics(user, days=30):
+        """
+        Returns viewing analytics for the user over the specified period.
+        Uses VideoWatchHistory for detailed analytics.
+        """
+        from django.utils import timezone
+        from datetime import timedelta
+
+        start_date = timezone.now() - timedelta(days=days)
+
+        sessions = VideoWatchHistory.objects.filter(
+            user=user,
+            session_start__gte=start_date
+        ).select_related('episode', 'episode__show')
+
+        # Calculate analytics
+        total_sessions = sessions.count()
+        total_watch_time = sum(
+            s.watch_duration_seconds for s in sessions if s.watch_duration_seconds)
+        unique_episodes = sessions.values('episode').distinct().count()
+        unique_shows = sessions.values('episode__show').distinct().count()
+
+        # Daily breakdown
+        daily_stats = {}
+        for session in sessions:
+            date_key = session.session_start.date()
+            if date_key not in daily_stats:
+                daily_stats[date_key] = {
+                    'sessions': 0,
+                    'watch_time': 0,
+                    'episodes': set()
+                }
+            daily_stats[date_key]['sessions'] += 1
+            daily_stats[date_key]['watch_time'] += session.watch_duration_seconds or 0
+            daily_stats[date_key]['episodes'].add(session.episode_id)
+
+        # Convert sets to counts
+        for date_key in daily_stats:
+            daily_stats[date_key]['unique_episodes'] = len(
+                daily_stats[date_key]['episodes'])
+            del daily_stats[date_key]['episodes']
+
+        return {
+            'total_sessions': total_sessions,
+            'total_watch_time_hours': total_watch_time / 3600,
+            'unique_episodes_watched': unique_episodes,
+            'unique_shows_watched': unique_shows,
+            'average_session_length_minutes': (total_watch_time / total_sessions / 60) if total_sessions > 0 else 0,
+            'daily_breakdown': daily_stats
         }

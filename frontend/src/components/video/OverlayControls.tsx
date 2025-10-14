@@ -1,5 +1,6 @@
 import React from "react";
 import { View, TouchableOpacity, Text, Dimensions } from "react-native";
+import * as Haptics from "expo-haptics";
 
 import SettingsIcon from "@assets/videoPlayer/settings.svg";
 import AddToListIcon from "@assets/videoPlayer/AddToList.svg";
@@ -32,7 +33,10 @@ const OverlayControls: React.FC<any> = ({
   >
     {/* Settings */}
     <TouchableOpacity
-      onPress={onSettingsPress}
+      onPress={() => {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        onSettingsPress();
+      }}
       style={{ marginVertical: 12, alignItems: "center" }}
     >
       <SettingsIcon width={30} height={30} />
@@ -43,7 +47,10 @@ const OverlayControls: React.FC<any> = ({
 
     {/* Add to List */}
     <TouchableOpacity
-      onPress={onAddToList}
+      onPress={() => {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+        onAddToList();
+      }}
       style={{ marginVertical: 12, alignItems: "center", zIndex: 20 }}
     >
       {isInList ? (
@@ -58,7 +65,10 @@ const OverlayControls: React.FC<any> = ({
 
     {/* Episodes */}
     <TouchableOpacity
-      onPress={onEpisodesPress}
+      onPress={() => {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        onEpisodesPress();
+      }}
       style={{ marginVertical: 12, alignItems: "center" }}
     >
       <PlaylistIcon width={30} height={30} />
@@ -69,7 +79,10 @@ const OverlayControls: React.FC<any> = ({
 
     {/* Share */}
     <TouchableOpacity
-      onPress={onShare}
+      onPress={() => {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        onShare();
+      }}
       style={{ marginVertical: 12, alignItems: "center" }}
     >
       <ShareIcon width={30} height={30} />

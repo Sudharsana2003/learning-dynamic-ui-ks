@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { View, Text, StyleSheet, Pressable, ScrollView } from "react-native";
+import * as Haptics from "expo-haptics";
 import { typography } from "theme/typography";
 import { scaleSize, getResponsiveSpacing } from "../../utils/responsiveUtils";
 
@@ -42,7 +43,10 @@ const GenreTabs = React.memo(({ genres, active, onChange }: Props) => {
           return (
             <Pressable
               key={g}
-              onPress={() => onChange(g)}
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                onChange(g);
+              }}
               hitSlop={8}
               style={styles.tabItem}
             >

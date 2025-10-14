@@ -3,6 +3,7 @@ import { View, Text, Share, Alert, BackHandler, Platform } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { useEvent } from "expo";
 import { useVideoPlayer } from "expo-video";
+import * as Haptics from "expo-haptics";
 import Slider from "@react-native-community/slider";
 import { spendCoins } from "../api/coin";
 import { MyListStatusManager } from "../utils/myListStatusManager";
@@ -44,6 +45,7 @@ import { useErrorHandling } from "../hooks/useErrorHandling";
 import { useSafeExpoVideoControls } from "../hooks/useSafeExpoVideoControls";
 import { useModalStateMachine } from "../hooks/useModalStateMachine";
 import { useVideoPlayerDebug } from "../utils/videoDebugUtils";
+import { useResumePosition } from "../hooks/useResumePosition";
 import NetworkErrorFallback from "../components/NetworkErrorFallback";
 import ErrorBoundary from "../components/ErrorBoundary";
 
@@ -177,6 +179,15 @@ const VideoScreen = ({
   const thumbnailUrl = streamData?.thumbnail_url;
   const durationSeconds = streamData?.video_duration_seconds ?? 0;
   const episodeTitle = episodePlayback?.episode_title || "";
+  
+  // Resume position functionality
+  const {
+    resumePosition,
+    watchPercentage,
+    updateProgress,
+    setInitialPosition,
+    canResume
+  } = useResumePosition(episodeId, 'mobile');
 
   // Check if current episode is locked
   const currentEp = episodes.find((ep) => ep.id === episodeId);
@@ -227,6 +238,12 @@ const VideoScreen = ({
       
       // Use replace() to update video source without recreating player
       player.replace(streamData.stream_url);
+      
+      // CRITICAL FIX: Pause immediately after replace to prevent default audio from playing
+      // The correct audio track will be selected before playback starts
+      // This prevents users from hearing wrong audio during track detection
+      player.pause();
+      console.log('🔇 Player paused after source change - waiting for correct audio track selection');
       
     } catch (error) {
       console.error("Failed to update player source:", error);
@@ -436,6 +453,41 @@ const VideoScreen = ({
     getValidStreamData,
   ]);
 
+  // Fetch episode metadata and set initial resume position
+  useEffect(() => {
+    if (!episodeId || !streamData?.video_duration_seconds) return;
+
+    const fetchMetadata = async () => {
+      try {
+        const { getEpisodeMetadata } = await import('../api/video');
+        const response = await getEpisodeMetadata(episodeId);
+        const metadata = response.data;
+        
+        // Check if user has previous watch progress
+        if (metadata.resume_position && metadata.watch_percentage) {
+          const resumeSeconds = metadata.resume_position;
+          const watchPercent = metadata.watch_percentage;
+          
+          // Set initial position for resume functionality
+          setInitialPosition(resumeSeconds, watchPercent);
+          
+          // Only auto-resume if watch progress is between 5% and 95%
+          if (watchPercent > 5 && watchPercent < 95) {
+            console.log(`📺 Auto-resuming episode ${episodeId} at ${Math.round(watchPercent)}% (${resumeSeconds}s)`);
+            
+            // Set pending position restore for when player is ready
+            setPendingPositionRestore(resumeSeconds);
+          }
+        }
+      } catch (error) {
+        console.error('Failed to fetch episode metadata:', error);
+        // Not critical - continue without resume
+      }
+    };
+
+    fetchMetadata();
+  }, [episodeId, streamData?.video_duration_seconds, setInitialPosition]);
+
   // Initialize available qualities from frontend quality mapping
   useEffect(() => {
     const qualities = Object.keys(QUALITY_BANDWIDTH_MAP);
@@ -456,14 +508,36 @@ const VideoScreen = ({
     safeSeek(pendingPositionRestore);
 
     // Restore audio track if it was set
-    if (pendingAudioTrackRestore && player.availableAudioTracks?.length > 0) {
-      const matchingTrack = player.availableAudioTracks.find(
-        (track) =>
-          track.language === pendingAudioTrackRestore.language ||
-          track.label === pendingAudioTrackRestore.label,
-      );
-      if (matchingTrack) {
-        player.audioTrack = matchingTrack;
+    if (pendingAudioTrackRestore) {
+      // Safe access to availableAudioTracks
+      let availableAudioTracks;
+      try {
+        availableAudioTracks = player.availableAudioTracks;
+      } catch (audioTracksError) {
+        console.error('Error accessing availableAudioTracks during restore:', audioTracksError);
+        availableAudioTracks = null;
+      }
+
+      if (availableAudioTracks && availableAudioTracks.length > 0) {
+        const matchingTrack = availableAudioTracks.find(
+          (track) =>
+            track.language === pendingAudioTrackRestore.language ||
+            track.label === pendingAudioTrackRestore.label,
+        );
+        if (matchingTrack) {
+          // Validate matchingTrack is actually an audio track object before setting
+          if (matchingTrack && typeof matchingTrack === 'object' && 
+              (matchingTrack.label || matchingTrack.language || matchingTrack.id)) {
+            try {
+              player.audioTrack = matchingTrack;
+            } catch (trackError) {
+              console.error('Error restoring audio track:', trackError);
+              console.log('Matching track object:', matchingTrack);
+            }
+          } else {
+            console.error('Invalid matching track object found during restore:', matchingTrack);
+          }
+        }
       }
     }
 
@@ -485,7 +559,7 @@ const VideoScreen = ({
     safePlay,
   ]);
 
-  // Detect when audio tracks become available and auto-select the correct language
+  // Detect when audio tracks become available and auto-select the correct language BEFORE playback starts
   useEffect(() => {
     if (!player) return;
 
@@ -497,73 +571,77 @@ const VideoScreen = ({
         }
 
         // Test if player is released by attempting to access a property
-        const _ = player.playing;
+        try {
+          const _ = player.playing;
+          console.log('Player state access successful');
+        } catch (playerStateError) {
+          console.error('Player state access failed:', playerStateError);
+          return;
+        }
 
-        // Now safe to check audio tracks
+        // Now safe to check audio tracks - wrap in try-catch for native access
+        let availableAudioTracks;
+        try {
+          availableAudioTracks = player.availableAudioTracks;
+        } catch (audioTracksError) {
+          console.error('Error accessing availableAudioTracks property:', audioTracksError);
+          return;
+        }
+
         if (
-          player.availableAudioTracks &&
-          player.availableAudioTracks.length > 0 &&
+          availableAudioTracks &&
+          availableAudioTracks.length > 0 &&
           !audioTracksReady
         ) {
-          console.log(`🎵 Audio tracks detected (${player.availableAudioTracks.length} tracks) for episode ${episodeId}`);
+          console.log(`🎵 Audio tracks detected (${availableAudioTracks.length} tracks) for episode ${episodeId}`);
           
-          // FIRST: Auto-select the correct audio track if we have a selected language
+          // CRITICAL: Select the correct audio track BEFORE marking as ready
+          // This ensures the correct language is set before playback starts
           if (selectedLanguage) {
-            console.log('🎯 Selecting correct audio track before enabling playback:', selectedLanguage);
+            console.log('🎯 Pre-selecting audio track before playback:', selectedLanguage);
             const normalizedLang = selectedLanguage.toLowerCase();
             
-            const targetTrack = player.availableAudioTracks.find((track) => {
+            const targetTrack = availableAudioTracks.find((track) => {
               const trackLabel = track.label?.toLowerCase() || "";
               // Fast check: label starts with "ml ", "kn ", "te ", "ta ", "en ", etc.
               return trackLabel.startsWith(normalizedLang + " ");
             });
 
-            if (targetTrack && player.audioTrack !== targetTrack) {
-              console.log('✅ Setting correct audio track BEFORE playback:', targetTrack.label || targetTrack.language);
-              player.audioTrack = targetTrack;
-              setAudioTrackChangeTimestamp(Date.now());
+            if (targetTrack) {
+              // Always set the track, even if it appears to be current
+              // This ensures correct audio on initial load
+              console.log('✅ Setting audio track BEFORE playback starts:', targetTrack.label || targetTrack.language);
               
-              // Track analytics for auto-selection
-              AnalyticsService.logAudioTrackChange(
-                episodeId.toString(),
-                'default',
-                selectedLanguage,
-                player.currentTime || 0,
-              );
-            } else if (!targetTrack) {
+              // Validate targetTrack is actually an audio track object before setting
+              if (targetTrack && typeof targetTrack === 'object' && 
+                  (targetTrack.label || targetTrack.language || targetTrack.id)) {
+                try {
+                  player.audioTrack = targetTrack;
+                  setAudioTrackChangeTimestamp(Date.now());
+                  
+                  // Track analytics for auto-selection
+                  AnalyticsService.logAudioTrackChange(
+                    episodeId.toString(),
+                    'default',
+                    selectedLanguage,
+                    player.currentTime || 0,
+                  );
+                } catch (trackError) {
+                  console.error('Error setting audio track during auto-selection:', trackError);
+                  console.log('Target track object:', targetTrack);
+                }
+              } else {
+                console.error('Invalid audio track object found:', targetTrack);
+              }
+            } else {
               console.log('⚠️ No matching audio track found for language:', selectedLanguage);
             }
           }
           
-          // THEN: Mark audio tracks as ready for playback (after correct track is set)
-          console.log('✅ Audio tracks ready for playback with correct language');
+          // Mark audio tracks as ready AFTER correct track is selected
+          // This allows playback to start with the correct audio
+          console.log('✅ Audio tracks ready - playback can start with correct language');
           setAudioTracksReady(true);
-          
-          // Auto-select the correct audio track if we have a selected language (only on first detection)
-          if (selectedLanguage && !audioTracksReady) {
-            console.log('� Audio tracks became available, auto-selecting language:', selectedLanguage);
-            const normalizedLang = selectedLanguage.toLowerCase();
-            
-            const targetTrack = player.availableAudioTracks.find((track) => {
-              const trackLabel = track.label?.toLowerCase() || "";
-              // Fast check: label starts with "ml ", "kn ", "te ", "ta ", "en ", etc.
-              return trackLabel.startsWith(normalizedLang + " ");
-            });
-
-            if (targetTrack && player.audioTrack !== targetTrack) {
-              console.log('✅ Auto-selecting audio track:', targetTrack.label || targetTrack.language);
-              player.audioTrack = targetTrack;
-              setAudioTrackChangeTimestamp(Date.now());
-              
-              // Track analytics for auto-selection
-              AnalyticsService.logAudioTrackChange(
-                episodeId.toString(),
-                'default',
-                selectedLanguage,
-                player.currentTime || 0,
-              );
-            }
-          }
         }
       } catch (error) {
         // Player is released or in invalid state - silently skip check
@@ -574,7 +652,8 @@ const VideoScreen = ({
     // Check immediately
     checkAudioTracks();
 
-    // Also check periodically until tracks are available (video might still be loading)
+    // Check more frequently for faster audio track detection (100ms instead of 500ms)
+    // This reduces the delay between track availability and selection
     const interval = setInterval(() => {
       // Stop polling if player becomes invalid or tracks are ready
       if (!player || typeof player.play !== "function") {
@@ -587,7 +666,7 @@ const VideoScreen = ({
       } else {
         clearInterval(interval);
       }
-    }, 500);
+    }, 100); // Faster polling for quicker audio track detection
 
     return () => clearInterval(interval);
   }, [player, audioTracksReady, selectedLanguage, episodeId]);
@@ -603,10 +682,19 @@ const VideoScreen = ({
       currentTrack: player?.audioTrack?.language
     });
 
+    // Safe access to availableAudioTracks
+    let availableAudioTracks;
+    try {
+      availableAudioTracks = player?.availableAudioTracks;
+    } catch (audioTracksError) {
+      console.error('Error accessing availableAudioTracks in manual selection:', audioTracksError);
+      return;
+    }
+
     if (
       !player ||
       !selectedLanguage ||
-      !player.availableAudioTracks?.length ||
+      !availableAudioTracks?.length ||
       !audioTracksReady
     ) {
       console.log('🎵 Skipping manual language selection - missing requirements');
@@ -625,7 +713,7 @@ const VideoScreen = ({
       // Enhanced matching logic for multiple track formats - same as auto-selection
       const normalizedLang = selectedLanguage.toLowerCase();
       
-      const targetTrack = player.availableAudioTracks.find((track) => {
+      const targetTrack = availableAudioTracks.find((track) => {
         const trackLabel = track.label?.toLowerCase() || "";
         const trackLanguage = track.language?.toLowerCase() || "";
         const trackId = track.id?.toLowerCase() || "";
@@ -651,28 +739,40 @@ const VideoScreen = ({
           episodeId,
           selectedLanguage
         });
-        const wasPlaying = player.playing;
         
-        player.audioTrack = targetTrack;
-        setAudioTrackChangeTimestamp(Date.now());
-        
-        // Platform-specific playback handling for manual changes
-        if (Platform.OS === "android" && wasPlaying) {
-          safePause();
-          setTimeout(() => safePlay(), 50);
-        } else if (Platform.OS === "ios" && wasPlaying) {
-          setTimeout(() => safePlay(), 100);
+        // Validate targetTrack is actually an audio track object before setting
+        if (targetTrack && typeof targetTrack === 'object' && 
+            (targetTrack.label || targetTrack.language || targetTrack.id)) {
+          try {
+            const wasPlaying = player.playing;
+            
+            player.audioTrack = targetTrack;
+            setAudioTrackChangeTimestamp(Date.now());
+            
+            // Platform-specific playback handling for manual changes
+            if (Platform.OS === "android" && wasPlaying) {
+              safePause();
+              setTimeout(() => safePlay(), 50);
+            } else if (Platform.OS === "ios" && wasPlaying) {
+              setTimeout(() => safePlay(), 100);
+            }
+            
+            // Track analytics for manual language changes
+            AnalyticsService.logAudioTrackChange(
+              episodeId.toString(),
+              player.audioTrack?.language || "unknown", 
+              selectedLanguage,
+              player.currentTime || 0,
+            );
+          } catch (trackError) {
+            console.error('Error setting audio track during manual change:', trackError);
+            console.log('Target track object:', targetTrack);
+          }
+        } else {
+          console.error('Invalid audio track object found during manual change:', targetTrack);
         }
-        
-        // Track analytics for manual language changes
-        AnalyticsService.logAudioTrackChange(
-          episodeId.toString(),
-          player.audioTrack?.language || "unknown", 
-          selectedLanguage,
-          player.currentTime || 0,
-        );
       } else if (!targetTrack) {
-        console.log('🎵 No matching audio track found for language:', selectedLanguage, 'Available tracks:', player.availableAudioTracks.map(t => t.label || t.language));
+        console.log('🎵 No matching audio track found for language:', selectedLanguage, 'Available tracks:', availableAudioTracks.map(t => t.label || t.language));
       } else {
         console.log('🎵 Audio track already correct:', player.audioTrack?.language);
       }
@@ -807,6 +907,9 @@ const VideoScreen = ({
     if (player?.duration) {
       const progressPercent = (time / player.duration) * 100;
       logProgress(time, player.duration);
+
+      // Update resume position for continue watching functionality
+      updateProgress(time, player.duration);
 
       // Track completion when video reaches 95% or near end
       if (progressPercent >= 95 && time > 0) {
@@ -1119,10 +1222,14 @@ const VideoScreen = ({
       (currentTime >= duration - 0.5 || currentTime / duration >= 0.98);
 
     if (wasPlaying) {
+      // Pause - Medium haptic for important action
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
       safePause();
       logPause(currentTime);
       setUserPaused(true);
     } else {
+      // Play/Resume - Medium haptic for important action
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
       if (hasEnded) {
         // Force restart from beginning for reliability (some devices keep ct at duration - epsilon)
         try {
@@ -1231,8 +1338,10 @@ const VideoScreen = ({
         {loadingStream ? (
           <VideoLoadingScreen
             episodeTitle={episodeTitle}
+            episodeNumber={currentEpisodeNumber}
+            thumbnailUrl={thumbnailUrl}
             showEpisodeInfo={true}
-            spinnerColor="#E50914"
+            estimatedLoadTime={1300}
           />
         ) : (
           // Only render player when we have both player and stream URL
@@ -1427,6 +1536,9 @@ const VideoScreen = ({
             onSlidingComplete={(value) => {
               if (player) {
                 const oldTime = sliderCurrentTime;
+                
+                // Haptic feedback for seek completion
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                 
                 // Set pending seek value to prevent slider snap-back
                 setPendingSeekValue(value);

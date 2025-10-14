@@ -1,4 +1,5 @@
 from django.db import models
+from django.utils import timezone
 
 from contents.models import Episode, Show
 from user_management.models import CustomUser
@@ -76,31 +77,137 @@ class SavedEpisode(models.Model):
 
 
 class VideoWatchHistory(models.Model):
-    """Track actual video viewing history when users watch episodes
+    """Track actual video viewing sessions for analytics and recommendations
 
-    Supports multiple watch records per user-episode for repeat views.
-    Each watch session creates a new record to track viewing patterns.
+    Multiple records per user-episode to track viewing patterns, repeat watches,
+    daily views, and detailed analytics. Each time a user starts watching,
+    a new session is created.
     """
 
     user = models.ForeignKey(CustomUser, on_delete=models.CASCADE,
-                             related_name="watch_history")
+                             related_name="watch_history")  # Keep old name for compatibility
     episode = models.ForeignKey(
         Episode, on_delete=models.CASCADE, related_name="watch_history")
-    watched_at = models.DateTimeField(auto_now_add=True)
-    last_position = models.FloatField(default=0)  # Last watched position in seconds
-    total_duration = models.FloatField(default=0)  # Total video duration
-    watch_percentage = models.FloatField(default=0)  # Percentage watched (0-100)
-    completed = models.BooleanField(default=False)  # True if watched >90%
+
+    # Session tracking
+    session_start = models.DateTimeField(auto_now_add=True)
+    session_end = models.DateTimeField(null=True, blank=True)
+
+    # Watch analytics
+    watch_duration_seconds = models.FloatField(
+        default=0)  # How long they actually watched
+    # Furthest position reached in this session
+    position_reached = models.FloatField(default=0)
+    total_video_duration = models.FloatField(
+        default=0)  # Video duration at time of watch
+    # How much they watched in this session
+    completion_percentage = models.FloatField(default=0)
+
+    # Device and context
+    device_type = models.CharField(max_length=20, blank=True, default='mobile')
+    device_id = models.CharField(max_length=100, blank=True)
+    # For grouping related actions
+    session_id = models.CharField(max_length=100, blank=True)
+
+    # Quality and streaming info
+    quality_watched = models.CharField(max_length=10, blank=True)  # 1080p, 720p, etc.
+    bandwidth_used_mb = models.FloatField(null=True, blank=True)
 
     class Meta:
-        # Removed unique_together to allow multiple watch records for repeat views
-        ordering = ["-watched_at"]
+        # No unique constraint - allows multiple watch sessions
+        ordering = ["-session_start"]
         indexes = [
-            models.Index(fields=["user", "-watched_at"]),
-            models.Index(fields=["episode", "-watched_at"]),
-            # For efficient queries
-            models.Index(fields=["user", "episode", "-watched_at"]),
+            models.Index(fields=["user", "-session_start"]),
+            models.Index(fields=["episode", "-session_start"]),
+            models.Index(fields=["user", "episode", "-session_start"]),
+            # For analytics queries
+            models.Index(fields=["session_start"]),  # Daily/weekly stats
+            models.Index(fields=["user", "session_start"]),  # User activity patterns
         ]
 
     def __str__(self):
-        return f"{self.user.username} watched {self.episode.title} ({self.watch_percentage:.1f}%)"
+        return f"{self.user.username} watched {self.episode.title} ({self.completion_percentage:.1f}%) on {self.session_start.date()}"
+
+    @property
+    def completed(self):
+        """Returns True if the episode was completed (>=90% watched)"""
+        return self.completion_percentage >= 90.0
+
+
+class EpisodeResumeState(models.Model):
+    """Track resume position for continue watching functionality
+
+    One record per user-episode that gets updated with the latest viewing position.
+    This is separate from watch history to maintain clean resume functionality
+    while preserving detailed analytics.
+    """
+
+    user = models.ForeignKey(CustomUser, on_delete=models.CASCADE,
+                             related_name="resume_states")
+    episode = models.ForeignKey(
+        Episode, on_delete=models.CASCADE, related_name="resume_states")
+
+    # Resume functionality
+    resume_position_seconds = models.FloatField(default=0)  # Where to resume from
+    total_duration_seconds = models.FloatField(default=0)  # Last known video duration
+    watch_percentage = models.FloatField(default=0)  # Overall completion percentage
+    is_completed = models.BooleanField(default=False)  # True if >95% watched
+
+    # Metadata
+    last_watched_at = models.DateTimeField(auto_now=True)
+    first_watched_at = models.DateTimeField(auto_now_add=True)
+    total_watch_count = models.PositiveIntegerField(default=1)  # How many times watched
+
+    # Device info for cross-device resume
+    last_device_type = models.CharField(max_length=20, blank=True, default='mobile')
+    last_device_id = models.CharField(max_length=100, blank=True)
+
+    class Meta:
+        unique_together = ("user", "episode")  # One resume state per user-episode
+        ordering = ["-last_watched_at"]
+        indexes = [
+            models.Index(fields=["user", "-last_watched_at"]),
+            models.Index(fields=["user", "watch_percentage", "-last_watched_at"]),
+            models.Index(fields=["user", "is_completed", "-last_watched_at"]),
+        ]
+
+    def update_from_session(self, watch_session):
+        """Updates resume state based on a completed watch session"""
+        # Update resume position to furthest reached
+        if watch_session.position_reached > self.resume_position_seconds:
+            self.resume_position_seconds = watch_session.position_reached
+
+        # Update duration and completion
+        if watch_session.total_video_duration > 0:
+            self.total_duration_seconds = watch_session.total_video_duration
+            self.watch_percentage = (
+                self.resume_position_seconds / self.total_duration_seconds) * 100
+            self.is_completed = self.watch_percentage >= 95.0
+
+        # Update device info
+        self.last_device_type = watch_session.device_type
+        self.last_device_id = watch_session.device_id
+
+        # Increment watch count if this is a new session
+        self.total_watch_count = models.F('total_watch_count') + 1
+
+        self.save()
+
+    @property
+    def show(self):
+        return self.episode.show
+
+    @property
+    def is_resumable(self):
+        """Returns True if episode is worth showing in continue watching (5-95% watched)"""
+        return 5.0 <= self.watch_percentage < 95.0
+
+    @property
+    def resume_time_formatted(self):
+        """Returns formatted resume time like '2:34'"""
+        minutes = int(self.resume_position_seconds // 60)
+        seconds = int(self.resume_position_seconds % 60)
+        return f"{minutes}:{seconds:02d}"
+
+    def __str__(self):
+        return f"{self.user.username} resume state for {self.episode.title} at {self.resume_time_formatted} ({self.watch_percentage:.1f}%)"

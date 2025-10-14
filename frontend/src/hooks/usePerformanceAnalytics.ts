@@ -31,6 +31,9 @@ export const usePerformanceAnalytics = () => {
 
   const startTimer = useCallback((operationId: string) => {
     performanceTimers.current.set(operationId, performance.now());
+    if (__DEV__) {
+      console.log(`⏱️ Performance timer started: ${operationId}`);
+    }
   }, []);
 
   const endTimer = useCallback((
@@ -42,6 +45,11 @@ export const usePerformanceAnalytics = () => {
     if (startTime) {
       const duration = performance.now() - startTime;
       performanceTimers.current.delete(operationId);
+
+      // Log to console for debugging (development only)
+      if (__DEV__) {
+        console.log(`⏱️ Performance: ${operationId} took ${duration.toFixed(0)}ms (${operationType})`);
+      }
 
       AnalyticsService.logEvent('performance_metric', {
         operation_id: operationId,

@@ -115,6 +115,9 @@ export default function MyListScreen() {
   const [selectedHistory, setSelectedHistory] = useState<number[]>([]);
   const [showConfirm, setShowConfirm] = useState(false);
 
+  // Pull-to-refresh state
+  const [refreshing, setRefreshing] = useState(false);
+
   const navigation = useNavigation<any>();
   const { t } = useTranslation();
   const { handleError, executeWithRetry } = useErrorHandling('MyListScreen');
@@ -198,6 +201,25 @@ export default function MyListScreen() {
       fetchHistory(historyPage + 1);
     }
   }, [loadingMoreHistory, loadingHistory, historyHasNext, historyPage, fetchHistory]);
+
+  // Pull-to-refresh handler for current tab
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      if (tab === "following") {
+        await fetchFollowing();
+      } else if (tab === "reserved") {
+        await fetchReserved();
+      } else if (tab === "history") {
+        await fetchHistory(1);
+      }
+    } catch (error) {
+      console.error('Error during refresh:', error);
+      // Error already handled in individual fetch functions
+    } finally {
+      setRefreshing(false);
+    }
+  }, [tab, fetchFollowing, fetchReserved, fetchHistory]);
 
   // Refresh current tab data when tab changes
   useEffect(() => {
@@ -684,6 +706,8 @@ export default function MyListScreen() {
               paddingTop: scaleSize(8),
               paddingBottom: scaleSize(80),
             }}
+            refreshing={refreshing && tab === "following"}
+            onRefresh={onRefresh}
             ListFooterComponent={
               <View style={{ alignItems: "center", paddingVertical: scaleSize(24) }}>
                 <Text style={[typography.bodyText, { color: "#5C5C5C" }]}>
@@ -708,6 +732,8 @@ export default function MyListScreen() {
               paddingTop: scaleSize(8),
               paddingBottom: scaleSize(80),
             }}
+            refreshing={refreshing && tab === "history"}
+            onRefresh={onRefresh}
             onEndReached={loadMoreHistory}
             onEndReachedThreshold={0.5}
             ListFooterComponent={
@@ -734,6 +760,8 @@ export default function MyListScreen() {
               paddingTop: scaleSize(8),
               paddingBottom: scaleSize(80),
             }}
+            refreshing={refreshing && tab === "reserved"}
+            onRefresh={onRefresh}
             ListFooterComponent={
               <View style={{ alignItems: "center", paddingVertical: scaleSize(24) }}>
                 <Text style={[typography.bodyText, { color: "#5C5C5C" }]}>

@@ -137,6 +137,13 @@ const VideoFeedScreen: React.FC = () => {
     />
   );
 
+  // Calculate initial scroll index to start at selected episode
+  const initialScrollIndex = React.useMemo(() => {
+    if (!selectedEpisodeId || episodes.length === 0) return 0;
+    const index = episodes.findIndex((e) => e.id === selectedEpisodeId);
+    return index >= 0 ? index : 0;
+  }, [selectedEpisodeId, episodes]);
+
   return (
     <ErrorBoundary>
       <FlatList
@@ -157,6 +164,7 @@ const VideoFeedScreen: React.FC = () => {
           offset: safeHeight * i,
           index: i,
         })}
+        initialScrollIndex={initialScrollIndex}
         initialNumToRender={1}
         maxToRenderPerBatch={1}
         windowSize={1}
