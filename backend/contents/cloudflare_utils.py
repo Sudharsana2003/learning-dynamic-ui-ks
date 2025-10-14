@@ -38,7 +38,6 @@ class CloudflareStreamClient:
                 "CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN must be set in settings")
 
         self.client = Cloudflare(api_token=self.api_token)
-        logger.info("CloudflareStreamClient initialized successfully")
 
     def create_direct_upload(self, **kwargs) -> CloudflareResponse:
         """
@@ -281,6 +280,7 @@ class CloudflareStreamClient:
             }
 
             logger.debug(f"Successfully retrieved video details for {video_id}")
+            
             return CloudflareResponse.success_response(video_details)
 
         except Exception as e:
@@ -410,20 +410,20 @@ class CloudflareStreamClient:
         Returns:
             str: The signed JWT token for video access
         """
-        expires_in = kwargs.get("expires_in", 1800)  # 30 minutes default
-        downloadable = kwargs.get("downloadable", False)
-
         try:
+            expires_in = kwargs.get("expires_in", 1800)  # 30 minutes default
+            downloadable = kwargs.get("downloadable", False)
+            
             # Use the stream key manager to create signed JWT token
             token = create_signed_token(
                 video_id=video_id,
                 expires_in=expires_in,
                 downloadable=downloadable
             )
+            
             return token
 
         except Exception as e:
-            logger = logging.getLogger(__name__)
             logger.error(
                 f"Failed to create self-signed token for video {video_id}: {e}")
             raise Exception("Failed to generate signed token")
@@ -438,8 +438,8 @@ class CloudflareStreamClient:
         Creates a secure, time-limited streaming URL for video playback.
 
         Generates URLs with self-signed JWT tokens that provide authenticated
-        access to video content. For videos requiring signed URLs, creates
-        JWT tokens; for public videos, returns direct URLs.
+        access to video content. Assumes all videos require signed URLs for
+        better security and performance (avoids expensive API calls).
 
         Language selection is handled at the player level, not in the URL.
 
@@ -455,47 +455,15 @@ class CloudflareStreamClient:
             if expires_in is None:
                 expires_in = self.config.get_security_config()["default_ttl"]
 
-            # Check if video requires signed URLs
-            video_response = self.get_video_details(video_id)
-            if not video_response.success:
-                return video_response  # Forward the error
-
-            video_details = video_response.data
-            requires_signed = video_details.get("requireSignedURLs", False)
-
-            if not requires_signed:
-                # Return direct URL for videos that don't require signing
-                stream_url = f"https://videodelivery.net/{video_id}/manifest/video.m3u8"
-
-                # Apply quality parameters
-                params = []
-
-                # Import quality utilities here to avoid circular imports
-                from .quality_utils import VideoQualityManager
-                quality_bandwidth = VideoQualityManager.get_bandwidth_hint(quality)
-                if quality_bandwidth:
-                    params.append(f"clientBandwidthHint={quality_bandwidth}")
-
-                if params:
-                    stream_url += "?" + "&".join(params)
-
-                logger.debug(
-                    f"Generated direct URL for public video {video_id} with quality {quality}")
-                return CloudflareResponse.success_response({
-                    "url": stream_url,
-                    "type": "direct",
-                    "expires_in": None,
-                    "quality": quality
-                })
-
             # Create signed token for protected videos
             token = self.create_signed_token(video_id, expires_in=expires_in)
+            
             if not token:
                 return CloudflareResponse.error_response(
                     error="Failed to create signed token",
                     error_code="TOKEN_CREATION_FAILED"
                 )
-
+            
             # Build signed URL using JWT token format for Option 2
             stream_url = f"https://videodelivery.net/{token}/manifest/video.m3u8"
 
@@ -511,8 +479,6 @@ class CloudflareStreamClient:
             if params:
                 stream_url += "?" + "&".join(params)
 
-            logger.info(
-                f"Generated signed URL for video {video_id} with quality {quality}, expires in {expires_in}s")
             return CloudflareResponse.success_response({
                 "url": stream_url,
                 "type": "signed",

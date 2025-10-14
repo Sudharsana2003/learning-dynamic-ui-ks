@@ -247,35 +247,28 @@ class StreamKeyManager:
         Returns:
             str: The signed JWT token
         """
-        keys = self.get_or_create_signing_keys()
-
-        current_time = int(time.time())
-
-        # Cloudflare Stream JWT payload format (minimal required fields)
-        payload = {
-            "sub": video_id,  # Subject (video ID) - required
-            "kid": keys['key_id'],  # Key ID - required
-            "exp": current_time + expires_in,  # Expiration time - required
-        }
-
-        # Add optional Cloudflare-specific claims
-        if downloadable:
-            payload["downloadable"] = downloadable
-
-        if access_rules:
-            payload["accessRules"] = access_rules
-
-        # Add any additional claims
-        payload.update(kwargs)
-
-        # Create JWT token with proper headers
         try:
-            # Debug: Log key information (without exposing the actual key)
-            logger.debug(f"Creating JWT with key ID: {keys['key_id']}")
-            logger.debug(f"Private key starts with: {keys['private_key'][:50]}...")
-            logger.debug(
-                f"Private key format check: {'PEM' if keys['private_key'].strip().startswith('-----BEGIN') else 'Unknown'}")
+            keys = self.get_or_create_signing_keys()
+            current_time = int(time.time())
 
+            # Cloudflare Stream JWT payload format (minimal required fields)
+            payload = {
+                "sub": video_id,  # Subject (video ID) - required
+                "kid": keys['key_id'],  # Key ID - required
+                "exp": current_time + expires_in,  # Expiration time - required
+            }
+
+            # Add optional Cloudflare-specific claims
+            if downloadable:
+                payload["downloadable"] = downloadable
+
+            if access_rules:
+                payload["accessRules"] = access_rules
+
+            # Add any additional claims
+            payload.update(kwargs)
+
+            # Create JWT token with proper headers
             token = jwt.encode(
                 payload=payload,
                 key=keys['private_key'],
@@ -285,16 +278,14 @@ class StreamKeyManager:
                     'alg': 'RS256'
                 }
             )
+            
             logger.info(
                 f"Created JWT token for video {video_id}, expires in {expires_in}s")
             logger.debug(f"JWT payload: {payload}")
+            
             return token
         except Exception as e:
             logger.error(f"Failed to create JWT token: {e}")
-            logger.error(f"Key ID: {keys['key_id']}")
-            logger.error(
-                f"Private key format: {'PEM' if keys['private_key'].strip().startswith('-----BEGIN') else 'Base64 or other'}")
-            logger.error(f"Private key length: {len(keys['private_key'])}")
             raise Exception(f"Failed to create signed token: {str(e)}")
 
 
@@ -327,9 +318,72 @@ def get_signing_keys() -> Dict[str, str]:
     }
 
 
+def create_signed_token_optimized(video_id: str, expires_in: int = 1800, **kwargs) -> str:
+    """
+    Creates signed JWT token using environment keys for optimal performance.
+    
+    Fetches keys directly from environment and creates signed JWT token.
+    Falls back to StreamKeyManager if environment keys unavailable.
+    
+    Args:
+        video_id: Cloudflare video identifier for episode streaming
+        expires_in: Token validity duration in seconds (default: 30 minutes)
+        **kwargs: Additional parameters for token creation
+        
+    Returns:
+        Signed JWT token string for secure video streaming access
+    """
+    import base64
+    
+    try:
+        # Try to get keys directly from environment
+        key_id = getattr(settings, 'CLOUDFLARE_SIGNING_KEY_ID', None)
+        private_key_raw = getattr(settings, 'CLOUDFLARE_SIGNING_PRIVATE_KEY', None)
+        
+        if key_id and private_key_raw:
+            # Handle base64-encoded private key
+            private_key = private_key_raw
+            if not private_key_raw.strip().startswith('-----BEGIN'):
+                private_key = base64.b64decode(private_key_raw).decode('utf-8')
+            
+            # Build JWT payload
+            current_time = int(time.time())
+            payload = {
+                "sub": video_id,
+                "kid": key_id,
+                "exp": current_time + expires_in,
+                "downloadable": kwargs.get('downloadable', False),
+            }
+            
+            if 'access_rules' in kwargs:
+                payload["accessRules"] = kwargs['access_rules']
+            
+            for key, value in kwargs.items():
+                if key not in ['downloadable', 'access_rules']:
+                    payload[key] = value
+            
+            # Sign JWT token
+            token = jwt.encode(
+                payload=payload,
+                key=private_key,
+                algorithm='RS256',
+                headers={'kid': key_id, 'alg': 'RS256'}
+            )
+            
+            return token
+        else:
+            # Environment keys not available, use StreamKeyManager
+            raise ValueError("Environment keys not configured")
+            
+    except Exception:
+        # Fallback to StreamKeyManager
+        manager = get_key_manager()
+        return manager.create_signed_jwt_token(video_id, expires_in=expires_in, **kwargs)
+
+
 def create_signed_token(video_id: str, expires_in: int = 1800, **kwargs) -> str:
     """
-    Create a signed JWT token for video streaming.
+    Create a signed JWT token for video streaming with performance optimization.
 
     Args:
         video_id: The Cloudflare video identifier
@@ -339,5 +393,5 @@ def create_signed_token(video_id: str, expires_in: int = 1800, **kwargs) -> str:
     Returns:
         str: The signed JWT token
     """
-    manager = get_key_manager()
-    return manager.create_signed_jwt_token(video_id, expires_in=expires_in, **kwargs)
+    # Try optimized path first (uses environment keys directly)
+    return create_signed_token_optimized(video_id, expires_in, **kwargs)

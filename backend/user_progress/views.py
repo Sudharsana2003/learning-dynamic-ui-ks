@@ -199,37 +199,33 @@ class EpisodeVideoStreamView(APIView):
         6. Log access attempt
         7. Return streaming data
         """
-        serializer = VideoAccessRequestSerializer(data=request.data)
-        if not serializer.is_valid():
-            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            serializer = VideoAccessRequestSerializer(data=request.data)
+            if not serializer.is_valid():
+                return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
-        episode_id = serializer.validated_data["episode_id"]
-        quality = serializer.validated_data.get("quality", "auto")
+            episode_id = serializer.validated_data["episode_id"]
+            quality = serializer.validated_data.get("quality", "auto")
 
-        return self._handle_stream_request(
-            request, episode_id, quality
-        )
+            result = self._handle_stream_request(request, episode_id, quality)
+            
+            return result
+            
+        except Exception as e:
+            logger.error(f"Error in video stream request: {str(e)}")
+            return Response(
+                {"error": "Internal server error"}, 
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
 
     def _handle_stream_request(self, request, episode_id, quality="auto"):
-        """Handle the actual stream request with performance tracking and quality support"""
-
+        """Handle the actual stream request with quality support"""
         try:
             episode = get_object_or_404(Episode, id=episode_id, is_active=True)
 
             # Access logging with user context
             user_agent = request.META.get("HTTP_USER_AGENT", "")
             client_ip = self._get_client_ip(request)
-
-            logger.info(
-                f"Video stream request: user={request.user.id}, "
-                f"episode={episode_id}, user_agent={user_agent[:100]}, ip={client_ip}",
-                extra={
-                    "user_id": request.user.id,
-                    "episode_id": episode_id,
-                    "client_ip": client_ip,
-                    "user_agent": user_agent[:100]
-                }
-            )
 
             # Check if episode is streamable
             if not episode.is_streamable:
@@ -244,7 +240,6 @@ class EpisodeVideoStreamView(APIView):
 
             # On first stream, sync metadata and cache it
             if not episode.metadata_synced:
-
                 episode.sync_metadata_from_cloudflare()
                 episode.refresh_from_db()
 
@@ -263,12 +258,7 @@ class EpisodeVideoStreamView(APIView):
                 logger.warning(
                     f"Using fallback duration for episode {episode_id} - video length unknown")
 
-            # Log duration determination for debugging
-            logger.info(
-                f"Token duration determined: user={request.user.id}, "
-                f"episode={episode_id}, granted={safe_duration}, "
-                f"video_length={video_duration}"
-            )
+            # Duration determination for debugging
 
             # Perform entitlement check
             unlock_service = EpisodeUnlockService()
@@ -366,21 +356,13 @@ class EpisodeVideoStreamView(APIView):
                 "ip_restricted": True,
             }
 
-            # Log successful access with security details
-            logger.info(
-                f"Video access granted: user={request.user.id}, "
-                f"episode={episode_id}, "
-                f"token_duration={safe_duration}, video_duration={video_duration}"
-            )
+            # Successful access with security details
+
             # Increment view count atomically only after successful stream URL generation
             try:
                 with transaction.atomic():
                     Episode.objects.filter(id=episode_id).update(
                         total_views=F('total_views') + 1
-                    )
-                    logger.info(
-                        f"View count incremented: user={request.user.id}, "
-                        f"episode={episode_id}, total_views={episode.total_views + 1}"
                     )
             except Exception as e:
                 logger.warning(
@@ -390,20 +372,20 @@ class EpisodeVideoStreamView(APIView):
                 # Don't fail the entire request if view count update fails
 
             try:
-                return Response(
-                    {
-                        "episode_id": episode_id,
-                        "stream_data": response_stream_data,
-                        "access_granted_at": timezone.now(),
-                        "message": "Streaming URL generated successfully",
-                        "security_notes": {
-                            "duration_validated": True,
-                            "duration_source": "database" if episode.video_duration else "cloudflare_api",
-                            "token_expires_in": safe_duration,
-                            "quality_requested": quality,
-                        }
+                response_data = {
+                    "episode_id": episode_id,
+                    "stream_data": response_stream_data,
+                    "access_granted_at": timezone.now(),
+                    "message": "Streaming URL generated successfully",
+                    "security_notes": {
+                        "duration_validated": True,
+                        "duration_source": "database" if episode.video_duration else "cloudflare_api",
+                        "token_expires_in": safe_duration,
+                        "quality_requested": quality,
                     }
-                )
+                }
+                
+                return Response(response_data, status=status.HTTP_200_OK)
             except Exception as e:
                 logger.error(
                     f"Failed to build response: user={request.user.id}, "
