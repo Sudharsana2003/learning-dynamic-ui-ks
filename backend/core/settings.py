@@ -158,6 +158,7 @@ INSTALLED_APPS = [
     "analytics",  # Analytics and metrics tracking
     "contents.apps.ContentsConfig",  # Contents app with translations
     "language.apps.AppConfig",
+    "translations",  # Dynamic translation API with ETag caching
     "admin_dashboard",  # Custom Admin Dashboard (depends on contents models)
     "user_management",
     "user_progress",

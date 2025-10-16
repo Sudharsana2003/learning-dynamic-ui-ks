@@ -15,6 +15,8 @@ urlpatterns = [
     path("api/contents/", include("contents.urls")),
     path("api/languages/", include("language.urls")),
     path("api/notifications/", include("notification.urls")),
+    # Translation API with caching
+    path("api/translations/", include("translations.urls")),
     # Analytics and metrics API
     path("api/analytics/", include("analytics.urls")),
     # Admin Dashboard for Content Management (Internal Only)
