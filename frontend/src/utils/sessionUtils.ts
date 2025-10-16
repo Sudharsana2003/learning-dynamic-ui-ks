@@ -61,3 +61,48 @@ export const isTokenExpired = (token: string): boolean => {
     return true; // If we can't parse the token, consider it expired
   }
 };
+
+// Import token utilities
+import { shouldRefreshToken, refreshAccessToken } from './tokenRefresh';
+
+// Global flag to prevent multiple concurrent refresh attempts
+let isRefreshing = false;
+let refreshPromise: Promise<string | null> | null = null;
+
+// Proactively refresh token if it's close to expiry
+export const refreshTokenIfNeeded = async (): Promise<string | null> => {
+  try {
+    const accessToken = await SecureStore.getItemAsync("accessToken");
+    const refreshTokenValue = await SecureStore.getItemAsync("refreshToken");
+    
+    if (!accessToken || !refreshTokenValue) {
+      return null;
+    }
+    
+    // If not close to expiry, return current token
+    if (!shouldRefreshToken(accessToken)) {
+      return accessToken;
+    }
+    
+    // If already refreshing, wait for that promise
+    if (isRefreshing && refreshPromise) {
+      return await refreshPromise;
+    }
+    
+    // Start refresh process
+    isRefreshing = true;
+    refreshPromise = refreshAccessToken(refreshTokenValue);
+    
+    try {
+      const newToken = await refreshPromise;
+      return newToken || accessToken; // Return current token if refresh fails
+    } finally {
+      isRefreshing = false;
+      refreshPromise = null;
+    }
+  } catch (error) {
+    console.error("Error in refreshTokenIfNeeded:", error);
+    // Return stored token as fallback
+    return await SecureStore.getItemAsync("accessToken");
+  }
+};

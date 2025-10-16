@@ -8,6 +8,7 @@
 import { Alert, Platform } from 'react-native';
 import ApiErrorManager from './ApiErrorManager';
 import AnalyticsService from '../services/AnalyticsService';
+import { authManager } from './AuthManager';
 
 export interface ErrorHandlerOptions {
   showAlert?: boolean;
@@ -96,27 +97,44 @@ export const handleNetworkError = (
 };
 
 /**
- * Handle authentication errors
+ * Handle authentication errors with automatic recovery attempt
  */
-export const handleAuthError = (
+export const handleAuthError = async (
   error: any,
   context: string,
-  signOutCallback?: () => void
-): void => {
+  options: {
+    retryCallback?: () => void;
+    signOutCallback?: () => void;
+  } = {}
+): Promise<void> => {
+  const { retryCallback, signOutCallback } = options;
   const apiError = ApiErrorManager.categorizeError(error);
 
   if (apiError.category === 'AUTHENTICATION') {
-    Alert.alert(
-      'Session Expired',
-      'Your session has expired. Please sign in again.',
-      [
-        {
-          text: 'Sign In',
-          onPress: () => signOutCallback?.(),
-        },
-      ],
-      { cancelable: false }
-    );
+    // Try to recover authentication automatically
+    const isAuthenticated = await authManager.isAuthenticated();
+    
+    if (!isAuthenticated) {
+      // Clear auth data and show sign-in prompt
+      await authManager.clearAuth();
+      
+      Alert.alert(
+        'Session Expired',
+        'Your session has expired. Please sign in again.',
+        [
+          {
+            text: 'Sign In',
+            onPress: () => signOutCallback?.(),
+          },
+        ],
+        { cancelable: false }
+      );
+    } else if (retryCallback) {
+      // Authentication recovered, retry the original operation
+      setTimeout(() => {
+        retryCallback();
+      }, 500);
+    }
   } else {
     handleApiError(error, context);
   }

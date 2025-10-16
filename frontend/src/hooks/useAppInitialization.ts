@@ -31,10 +31,8 @@ import {
   setClarityAuthStatus,
   initializeClarity,
 } from '../utils/clarityUtils';
-import {
-  isTokenExpired,
-} from '../utils/sessionUtils';
 import { validateToken } from '../api/auth';
+import { authManager } from '../utils/AuthManager';
 import { performCacheCleanup, getCacheStats } from '../utils/cacheManager';
 import { useNetworkCheck } from './useNetworkCheck';
 
@@ -392,50 +390,37 @@ export const useAppInitialization = (
     if (state.currentPhase === InitializationPhase.AUTH) {
       const checkAuth = async () => {
         try {
-          const token = await SecureStore.getItemAsync('accessToken');
+          // Use AuthManager to get a valid token (handles refresh automatically)
+          const validToken = await authManager.getValidToken();
           
-          if (token) {
-            // Check if token is expired
-            if (isTokenExpired(token)) {
-              console.log('[Auth] Token expired, clearing authentication');
-              await SecureStore.deleteItemAsync('accessToken');
-              await SecureStore.deleteItemAsync('refreshToken');
-              await SecureStore.deleteItemAsync('userId');
-              setState(prev => ({ ...prev, isAuthenticated: false }));
+          if (validToken) {
+            // We have a valid token (either existing or refreshed)
+            try {
+              // Validate token with backend to ensure it's still accepted
+              const response = await validateToken();
               
-              if (!__DEV__) {
-                setClarityAuthStatus(false);
-              }
-            } else {
-              // Validate token with backend
-              try {
-                const response = await validateToken();
+              if (response.data?.is_valid) {
+                setState(prev => ({ ...prev, isAuthenticated: true }));
                 
-                if (response.data?.is_valid) {
-                  setState(prev => ({ ...prev, isAuthenticated: true }));
-                  
-                  if (!__DEV__) {
-                    setClarityAuthStatus(true);
-                  }
-                } else {
-                  console.log('[Auth] Token validation failed');
-                  await SecureStore.deleteItemAsync('accessToken');
-                  await SecureStore.deleteItemAsync('refreshToken');
-                  await SecureStore.deleteItemAsync('userId');
-                  setState(prev => ({ ...prev, isAuthenticated: false }));
-                  
-                  if (!__DEV__) {
-                    setClarityAuthStatus(false);
-                  }
+                if (!__DEV__) {
+                  setClarityAuthStatus(true);
                 }
-              } catch (error) {
-                console.log('[Auth] Token validation error:', error);
-                // Network error during validation - keep token but mark as unauthenticated
+              } else {
+                console.log('[Auth] Token validation failed');
+                await authManager.clearAuth();
                 setState(prev => ({ ...prev, isAuthenticated: false }));
                 
                 if (!__DEV__) {
                   setClarityAuthStatus(false);
                 }
+              }
+            } catch (error) {
+              console.log('[Auth] Token validation error:', error);
+              // Network error during validation - keep token but mark as unauthenticated
+              setState(prev => ({ ...prev, isAuthenticated: false }));
+              
+              if (!__DEV__) {
+                setClarityAuthStatus(false);
               }
             }
           } else {
