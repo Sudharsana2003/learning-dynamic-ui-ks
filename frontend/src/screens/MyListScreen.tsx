@@ -18,6 +18,7 @@ import {
   ActivityIndicator,
   ScrollView,
   Dimensions,
+  BackHandler,
 } from "react-native";
 import * as Haptics from "expo-haptics";
 import { typography } from "../theme/typography";
@@ -262,6 +263,22 @@ export default function MyListScreen() {
     }, [tab, fetchFollowing, fetchReserved, fetchHistory]),
   );
 
+  // Handle Android back button when in selection mode
+  useEffect(() => {
+    const backHandler = BackHandler.addEventListener(
+      "hardwareBackPress",
+      () => {
+        if (isChoosing) {
+          exitChoose();
+          return true; // Prevent default back behavior
+        }
+        return false; // Allow default back behavior
+      }
+    );
+
+    return () => backHandler.remove();
+  }, [isChoosing]);
+
   const toggleSelect = (id: number) => {
     console.log(`Toggling select for tab: ${tab}, id: ${id}`);
     console.log("Current selectedHistory before toggle:", selectedHistory);
@@ -291,6 +308,10 @@ export default function MyListScreen() {
     setSelectedShows([]);
     setSelectedHistory([]);
     console.log("Reset all selections");
+    // Hide the bottom tab bar when entering selection mode
+    navigation.setOptions({
+      tabBarStyle: { display: "none" },
+    });
   };
   const exitChoose = () => {
     console.log("Exiting choose mode");
@@ -299,6 +320,17 @@ export default function MyListScreen() {
     setSelectedShows([]);
     setSelectedHistory([]);
     console.log("Reset all selections on exit");
+    // Show the bottom tab bar when exiting selection mode
+    navigation.setOptions({
+      tabBarStyle: {
+        height: scaleSize(70),
+        paddingBottom: getResponsiveSpacing(8),
+        paddingTop: getResponsiveSpacing(4),
+        backgroundColor: "black",
+        borderBlockStartColor: "black",
+        display: "flex",
+      },
+    });
   };
 
   const onRemoveConfirmed = async () => {
@@ -579,10 +611,10 @@ export default function MyListScreen() {
           if (!inChoose) {
             // Provide haptic feedback
             Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-            // Enter choose mode and select this episode
+            // Enter choose mode and select this history item
             enterChoose();
             setTimeout(() => {
-              toggleSelect(episode.id);
+              toggleSelect(item.id); // Use watch history ID, not episode ID
             }, 100); // Small delay to ensure choose mode is activated first
           }
         }}
@@ -762,6 +794,7 @@ export default function MyListScreen() {
         onMomentumScrollEnd={handleMomentumScrollEnd}
         bounces={true}
         decelerationRate="fast"
+        scrollEnabled={!isChoosing}
       >
         {/* Following Tab */}
         <View style={{ width: SCREEN_WIDTH }}>
@@ -954,7 +987,7 @@ const styles = StyleSheet.create({
   removeBarWrap: {
     position: "absolute",
     right: scaleSize(16),
-    bottom: scaleSize(20),
+    bottom: scaleSize(100),
   },
   removeBarBtn: {
     flexDirection: "row",
