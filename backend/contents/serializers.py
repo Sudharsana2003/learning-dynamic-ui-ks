@@ -34,7 +34,6 @@ class ShowSerializer(serializers.ModelSerializer):
         """Return translated show description based on current language"""
         return get_translated_field_value(obj, 'description')
 
-
 class ShowListSerializer(serializers.ModelSerializer):
     """Optimized serializer for show lists with translation support"""
 
@@ -59,9 +58,17 @@ class ShowListSerializer(serializers.ModelSerializer):
             "episode_count",
             "trailer_url",
             "reserved_count",
-            "total_views"
+            "total_views",
         ]
-        
+
+    def to_representation(self, obj):
+        representation = super().to_representation(obj)  
+        if obj.is_coming_soon:
+            from user_progress.models import Reservation
+            user = self.context['request'].user
+            is_reserved = Reservation.objects.filter(user=user, show=obj).exists()
+            representation['is_reserved'] = is_reserved
+        return representation
     
     def get_reserved_count(self, obj):
         from user_progress.models import Reservation

@@ -1,0 +1,271 @@
+{
+  "forced_update_screen": {
+    "title": "புதுப்பிப்பு தேவை",
+    "message": "தொடர்ந்து பயன்படுத்த பயன்பாட்டின் புதிய பதிப்பு தேவை. தயவுசெய்து ஸ்டோரிலிருந்து சமீபத்திய பதிப்பிற்கு புதுப்பிக்கவும்.",
+    "update_button": "இப்போது புதுப்பிக்கவும்"
+  },
+  "styled_calendar": {
+    "select_year": "வருடத்தை தேர்வு செய்யவும்",
+    "close": "மூடு",
+    "select_month": "மாதத்தை தேர்வு செய்யவும்",
+    "months": {
+      "january": "ஜனவரி",
+      "february": "பிப்ரவரி",
+      "march": "மார்ச்",
+      "april": "ஏப்ரல்",
+      "may": "மே",
+      "june": "ஜூன்",
+      "july": "ஜூலை",
+      "august": "ஆகஸ்ட்",
+      "september": "செப்டம்பர்",
+      "october": "அக்டோபர்",
+      "november": "நவம்பர்",
+      "december": "டிசம்பர்"
+    },
+    "date_range_info": "{{minYear}} மற்றும் {{maxYear}} இடையே தேதி தேர்வு செய்யவும் (வயது ≥ {{maxYearsAgo}})"
+  },
+  "coin_purchase_modal": {
+    "accessibility_label": "நாணயம் வாங்கும் மாடல்",
+    "title": "நாணயங்களை வாங்கவும்",
+    "balance": "இருப்பு:",
+    "message": "உங்கள் விருப்பமான தொடர் பார்க்க நாணயங்களை வாங்கவும்"
+  },
+  "coming_soon_carousel": {
+    "coming_soon": "விரைவில்"
+  },
+  "home_screen": {
+    "new_genre": "புதிய",
+    "continue_watching": "பார்ப்பதைத் தொடரவும்",
+    "latest_releases": "சமீபத்திய வெளியீடுகள்",
+    "coming_soon": "விரைவில்",
+    "you_might_like": "உங்களுக்குப் பிடிக்கலாம்",
+    "reserved_alert_title": "முன்பதிவு",
+    "reserved_alert_message": "நிகழ்ச்சி வெற்றிகரமாக முன்பதிவு செய்யப்பட்டது!",
+    "reserve_failed_alert_title": "முன்பதிவு",
+    "reserve_failed_alert_message": "இந்த நிகழ்ச்சியை முன்பதிவு செய்வதில் தோல்வி.",
+    "watch_trailer_alert_title": "டிரெய்லர் பார்க்கவும்",
+    "watch_trailer_alert_message": "டிரெய்லர் அம்சம் விரைவில்!",
+    "purchase_successful_toast_message": "வாங்குதல் வெற்றிகரமானது!",
+    "purchase_successful_toast_sub_message": "நீங்கள் வெற்றிகரமாக {{coinAmount}} நாணயங்களை {{currencySymbol}}{{price}} க்கு வாங்கியுள்ளீர்கள்"
+  },
+  "reserve_drawer": {
+    "accessibility_label": "முன்பதிவு டிராயர் மாடல்",
+    "episodes": "{{count}} அத்தியாயங்கள்",
+    "coming_soon": "விரைவில்",
+    "reserved": "{{count}} முன்பதிவு",
+    "watch_trailer_button": "டிரெய்லர் பார்க்கவும்",
+    "reserve_button": "முன்பதிவு"
+  },
+  "buy_coins_modal": {
+    "accessibility_label": "நாணயம் வாங்கும் மாடல்",
+    "title": "நாணயங்களை வாங்கவும்",
+    "this_episode": "இந்த அத்தியாயம்:",
+    "balance": "இருப்பு:",
+    "loading": "ஏற்றுகிறது...",
+    "failed_to_load_packages": "பேக்கேஜ்களை ஏற்ற முடியவில்லை",
+    "verification_failed": "சரிபார்ப்பு தோல்வி: {{error}}",
+    "purchase_failed": "வாங்குதல் தோல்வி",
+    "order_creation_failed": "வாங்குதல் ஆணை உருவாக்க முடியவில்லை. மீண்டும் முயற்சிக்கவும்.",
+    "dev_mode_error": "டெவலப்மென்ட் பயன்முறையில் வாங்குதல் கிடைக்கவில்லை. தயவுசெய்து உற்பத்தி பில்டில் சோதிக்கவும்.",
+    "package_not_available": "தேர்ந்தெடுக்கப்பட்ட நாணயம் பேக்கேஜ் வாங்க கிடைக்கவில்லை.",
+    "invalid_transaction": "சரியான பரிவர்த்தனை ஐடியைப் பெற முடியவில்லை. ஆதரவைத் தொடர்பு கொள்ளவும்.",
+    "coin_grant_failed": "நாணயங்கள் வழங்க முடியவில்லை. ஆதரவைத் தொடர்பு கொள்ளவும்.",
+    "network_error": "நெட்வொர்க் பிழை. உங்கள் இணைப்பைச் சரிபார்த்து மீண்டும் முயற்சிக்கவும்.",
+    "purchase_cancelled": "வாங்குதல் ரத்து செய்யப்பட்டது.",
+    "billing_error": "பில்லிங் பிழை. உங்கள் கட்டண முறையைச் சரிபார்க்கவும்."
+  },
+  "episodes_modal": {
+    "accessibility_label": "அத்தியாயங்கள் மாடல்",
+    "all_episodes": "அனைத்து {{count}} அத்தியாயங்கள்",
+    "open_episode_accessibility_label": "அத்தியாயம் {{name}} திறக்கவும்",
+    "unlock_now_message": "இப்போது திறக்க {{cost}} நாணயங்கள்"
+  },
+  "language_selection_modal": {
+    "accessibility_label": "மொழி தேர்வு மாடல்",
+    "title": "ஆடியோ மொழி",
+    "select_language_accessibility_label": "ஆடியோ மொழி {{language}} தேர்வு செய்யவும்"
+  },
+  "quality_selection_modal": {
+    "accessibility_label": "தர தேர்வு மாடல்",
+    "title": "வீடியோ தரம்",
+    "select_quality_accessibility_label": "வீடியோ தரம் {{quality}} தேர்வு செய்யவும்"
+  },
+  "add_user_info_screen": {
+    "title": "உங்களைப் பற்றி சற்று சொல்லுங்கள்",
+    "subtitle": "உங்கள் அனுபவத்தை தனிப்பயனாக்க",
+    "full_name_label": "முழு பெயர்",
+    "full_name_placeholder": "உங்கள் பெயரை உள்ளிடவும்",
+    "dob_label": "பிறந்த தேதி",
+    "dob_placeholder": "DD/MM/YYYY",
+    "dob_info": "உங்கள் அனுபவத்தை சரியாக தனிப்பயனாக்க (13+ இருக்க வேண்டும்)",
+    "continue_button": "தொடரவும்",
+    "something_went_wrong": "ஏதோ தவறாகி விட்டது"
+  },
+  "phone_number_verify_screen": {
+    "title": "உங்கள் மொபைல் எண்ணை உள்ளிடவும்",
+    "subtitle": "முக்கியமான புதுப்பிப்புகள் அனுப்ப மற்றும் உங்கள் அடையாளத்தை சரிபார்க்க",
+    "mobile_number_placeholder": "மொபைல் எண்",
+    "continue_button": "தொடரவும்",
+    "unable_to_verify_phone": "தொலைபேசி எண்ணை சரிபார்க்க முடியவில்லை"
+  },
+  "otp_verification_screen": {
+    "title": "OTP சரிபார்ப்பு",
+    "subtitle": "உங்கள் மொபைல் எண்ணுக்கு OTP அனுப்பப்பட்டுள்ளது",
+    "verification_code_label": "சரிபார்ப்பு குறியீடு *",
+    "info_text": "உங்கள் மொபைல் எண்ணுக்கு அனுப்பப்பட்ட 6 இலக்க குறியீட்டை உள்ளிடவும்",
+    "didnt_receive_otp": "OTP பெறவில்லையா?",
+    "resend_otp": "OTP மீண்டும் அனுப்பவும்",
+    "resend_in": "மீண்டும் அனுப்ப",
+    "sending": "மீண்டும் அனுப்புகிறது...",
+    "verify_button": "சரிபார்க்கவும்",
+    "invalid_otp": "தவறான OTP",
+    "otp_verification_failed": "OTP சரிபார்ப்பு தோல்வி",
+    "failed_to_resend_otp": "OTP மீண்டும் அனுப்ப முடியவில்லை",
+    "timer": "0:{{timer}}",
+    "verify_otp_button": "OTP சரிபார்க்கவும்",
+    "sending_otp": "அனுப்புகிறது..."
+  },
+  "coin_purchase_screen": {
+    "title": "நாணயங்களை வாங்கவும்",
+    "subtitle": "INR இல் வாங்க நாணயம் பேக்கேஜை தேர்வு செய்யவும்"
+  },
+  "bottom_tabs": {
+    "home": "முகப்பு",
+    "my_list": "எனது பட்டியல்",
+    "profile": "சுயவிவரம்"
+  },
+  "genres": {
+    "action": "அதிரடி",
+    "comedy": "நகைச்சுவை",
+    "drama": "நாடகம்",
+    "horror": "பயம்",
+    "romance": "காதல்",
+    "thriller": "த்ரில்லர்"
+  },
+  "my_list_screen": {
+    "my_list_alert_title": "எனது பட்டியல்",
+    "failed_to_load_saved_episodes": "உங்கள் சேமிக்கப்பட்ட அத்தியாயங்களை ஏற்ற முடியவில்லை.",
+    "reserved_alert_title": "முன்பதிவு",
+    "failed_to_load_reservations": "உங்கள் முன்பதிவுகளை ஏற்ற முடியவில்லை.",
+    "history_alert_title": "வரலாறு",
+    "failed_to_load_history": "உங்கள் வரலாற்றை ஏற்ற முடியவில்லை.",
+    "remove_alert_title": "நீக்கவும்",
+    "failed_to_remove_items": "உருப்படிகளை நீக்க முடியவில்லை.",
+    "following_tab": "பின்தொடர்தல்",
+    "watch_history_tab": "பார்வை வரலாறு",
+    "reserved_tab": "முன்பதிவு",
+    "choose_header": "தேர்வு செய்யவும்",
+    "cancel_button": "ரத்து செய்யவும்",
+    "untitled_show": "தலைப்பில்லாத நிகழ்ச்சி",
+    "coming_soon": "விரைவில்",
+    "online_watch_now": "ஆன்லைன் • இப்போது பார்க்கவும்",
+    "loading": "ஏற்றுகிறது...",
+    "no_more_content": "இனி உள்ளடக்கம் இல்லை",
+    "remove_button": "நீக்கவும்",
+    "remove_videos_modal_title": "வீடியோக்களை நீக்கவும்",
+    "remove_videos_modal_body": "தேர்ந்தெடுக்கப்பட்ட உள்ளடக்கத்தை பட்டியலிலிருந்து நீக்க விரும்புகிறீர்களா?",
+    "ep_prefix": "அத்."
+  },
+  "profile_screen": {
+    "default_user_name": "பயனர்",
+    "id_label": "அடையாளம்",
+    "my_coins": "எனது நாணயங்கள்",
+    "coins": "நாணயங்கள்",
+    "get_more_coins": "மேலும் நாணயங்களை பெறவும்",
+    "current_coin_balance": "தற்போதைய நாணய இருப்பு",
+    "settings": "அமைப்புகள்",
+    "help_feedback": "உதவி மற்றும் கருத்து",
+    "logout": "வெளியேறவும்",
+    "purchase_successful": "வாங்குதல் வெற்றிகரமானது!",
+    "purchase_successful_message": "நீங்கள் வெற்றிகரமாக {{coinAmount}} நாணயங்களை {{currencySymbol}}{{price}} க்கு வாங்கியுள்ளீர்கள்",
+    "logout_title": "வெளியேறவும்",
+    "logout_message": "நீங்கள் வெளியேற விரும்புகிறீர்களா?",
+    "cancel": "ரத்து செய்யவும்",
+    "error": "பிழை",
+    "logout_error": "வெளியேற முடியவில்லை. மீண்டும் முயற்சிக்கவும்.",
+    "copied": "நகலெடுக்கப்பட்டது",
+    "id_copied": "ID கிளிப்போர்டில் நகலெடுக்கப்பட்டது",
+    "copy_error": "ID நகலெடுக்க முடியவில்லை",
+    "profile_error": "சுயவிவர பிழை",
+    "profile_error_message": "சுயவிவரத்தை ஏற்ற முடியவில்லை. தயவுசெய்து வெளியேறி மீண்டும் உள்நுழையவும்."
+  },
+  "settings_modal": {
+    "title": "அமைப்புகள்",
+    "audio_language": "ஆடியோ மொழி",
+    "video_quality": "வீடியோ தரம்",
+    "playback_speed": "பின்னணி வேகம்",
+    "audio_language_accessibility": "ஆடியோ மொழி {{language}}",
+    "video_quality_accessibility": "வீடியோ தரம் {{quality}}",
+    "playback_speed_accessibility": "பின்னணி வேகம் {{speed}}x",
+    "modal_accessibility": "அமைப்புகள் மாதிரி"
+  },
+  "settings_screen": {
+    "title": "அமைப்புகள்",
+    "notification": "அறிவிப்பு",
+    "language": "மொழி",
+    "clear_cache": "தற்காலிக சேமிப்பை அழி",
+    "terms_conditions": "விதிமுறைகள் மற்றும் நிபந்தனைகள்",
+    "privacy_policy": "தனியுரிமை கொள்கை",
+    "delete_account": "கணக்கை நீக்கவும்"
+  },
+  "clear_cache_modal": {
+    "confirmation": "அனைத்து கேஷையும் அழிக்க வேண்டுமா?",
+    "cancel": "ரத்து செய்",
+    "clear": "அழி"
+  },
+  "delete_account_modal": {
+    "confirmation": "உங்கள் கணக்கை நீக்க வேண்டுமா?",
+    "warning": "இது உங்கள் சுயவிவரம் மற்றும் அனைத்து தரவுகளையும் நிரந்தரமாக நீக்கும்",
+    "cancel": "ரத்து செய்",
+    "delete": "நீக்கு",
+    "error_title": "பிழை",
+    "error_message": "கணக்கை நீக்க முடியவில்லை. பின்னர் முயற்சிக்கவும்."
+  },
+  "select_language_screen": {
+    "loading": "மொழிகளை ஏற்றுகிறது...",
+    "title": "மொழியை தேர்ந்தெடுக்கவும்",
+    "description": "கதைகள் மற்றும் நிகழ்ச்சிகளில் ஆடியோ பின்னணியில் பயன்படுத்தப்படும் மொழி இது",
+    "save": "சேமி",
+    "continue": "தொடர்க",
+    "info_note": "ஆடியோ மொழியை எப்போது வேண்டுமானாலும் அமைப்புகளில் மாற்றலாம்.",
+    "error_title": "பிழை",
+    "load_error": "மொழிகளை ஏற்ற முடியவில்லை. மீண்டும் முயற்சிக்கவும்.",
+    "selection_required": "தேர்வு தேவை",
+    "selection_message": "தயவுசெய்து ஒரு மொழியைத் தேர்ந்தெடுக்கவும்.",
+    "update_error": "மொழியை புதுப்பிக்க முடியவில்லை. மீண்டும் முயற்சிக்கவும்."
+  },
+  "verification_success_screen": {
+    "title": "சரிபார்க்கப்பட்டது!!",
+    "message": "உங்கள் கணக்கு வெற்றிகரமாக சரிபார்க்கப்பட்டுள்ளது",
+    "button": "ஆய்வைத் தொடங்குக"
+  },
+  "topbar": {
+    "search": "தேடல்"
+  },
+  "coin_purchase_component": {
+    "loading": "தொகுப்புகளை ஏற்றுகிறது...",
+    "load_error": "நாணயத் தொகுப்புகளை ஏற்ற முடியவில்லை",
+    "coins": "நாணயங்கள்",
+    "bonus_coins": "போனஸ் நாணயங்கள்",
+    "per_coin": "நாணயம்"
+  },
+  "overlay_controls": {
+    "settings": "அமைப்புகள்",
+    "my_list": "எனது பட்டியல்",
+    "added": "சேர்க்கப்பட்டது",
+    "episodes": "எபிசோட்கள்",
+    "share": "பகிர்ந்து"
+  },
+  "unlock_episode_modal": {
+    "title": "எபிசோட் திறக்கவும்",
+    "unlock_now": "இப்போது திறக்கவும்",
+    "buy_more_coins": "மேலும் நாணயங்கள் வாங்கவும்",
+    "need_more_coins": "இந்த எபிசோட்டைத் திறக்க உங்களுக்கு அதிக நாணயங்கள் தேவை"
+  },
+  "search_screen": {
+    "search_placeholder": "நிகழ்ச்சிகளை தேடவும்",
+    "results_title": "முடிவுகள்",
+    "trending_searches_title": "டிரெண்டிங் தேடல்கள்",
+    "views_suffix": "பார்வைகள்"
+  }
+}

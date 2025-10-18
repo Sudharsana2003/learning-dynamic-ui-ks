@@ -18,6 +18,7 @@ import { useTranslation } from "react-i18next";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useScreenAnalytics, useContentAnalytics } from "../hooks/useAnalytics";
 import AnalyticsService from "../services/AnalyticsService";
+import { scaleSize } from "../utils/responsiveUtils";
 import { useErrorHandling } from "../hooks/useErrorHandling";
 import NetworkErrorFallback from "../components/NetworkErrorFallback";
 import ErrorBoundary from "../components/ErrorBoundary";
@@ -38,7 +39,7 @@ const SearchScreen = () => {
     total_count: 0,
     current_page: 1,
     items_per_page: 20,
-    total_pages: 1
+    total_pages: 1,
   });
   const [isLoading, setIsLoading] = useState(false);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
@@ -46,13 +47,18 @@ const SearchScreen = () => {
 
   const navigation = useNavigation<any>();
   const { t } = useTranslation();
-  
+
   // Initialize analytics
-  useScreenAnalytics('SearchScreen');
+  useScreenAnalytics("SearchScreen");
   const { logSearch, logContentInteraction } = useContentAnalytics();
 
   // Error handling
-  const { handleError, error: searchError, hasError, clearError } = useErrorHandling('SearchScreen');
+  const {
+    handleError,
+    error: searchError,
+    hasError,
+    clearError,
+  } = useErrorHandling("SearchScreen");
 
   // Cleanup timeout on component unmount
   useEffect(() => {
@@ -67,7 +73,11 @@ const SearchScreen = () => {
    * Performs search or fetches trending shows with pagination support.
    * Handles both search queries and browsing scenarios.
    */
-  const performSearch = async (searchQuery: string, page: number = 1, append: boolean = false) => {
+  const performSearch = async (
+    searchQuery: string,
+    page: number = 1,
+    append: boolean = false,
+  ) => {
     try {
       if (page === 1) {
         setIsLoading(true);
@@ -79,7 +89,6 @@ const SearchScreen = () => {
       const searchData = response?.data;
 
       if (searchData) {
-      
         const resultsCount = searchData.results?.length || 0;
 
         // Track search analytics for new searches (not pagination)
@@ -87,44 +96,40 @@ const SearchScreen = () => {
           logSearch(searchQuery, resultsCount);
 
           // Track additional search metadata
-          AnalyticsService.logEvent('search_performed', {
+          AnalyticsService.logEvent("search_performed", {
             query: searchQuery,
             results_count: resultsCount,
             total_count: searchData.pagination?.total_count || 0,
             search_timestamp: new Date().toISOString(),
-            has_results: resultsCount > 0
-
-          }); 
-
-        } 
+            has_results: resultsCount > 0,
+          });
+        }
 
         if (append) {
-        
-        // Append new results for pagination
-          setResults(prev => [...prev, ...searchData.results]);
-        // Track pagination usage
-          AnalyticsService.logEvent('search_pagination', {
+          // Append new results for pagination
+          setResults((prev) => [...prev, ...searchData.results]);
+          // Track pagination usage
+          AnalyticsService.logEvent("search_pagination", {
             query: searchQuery,
             page: page,
-            results_loaded: resultsCount
-          }); 
-
+            results_loaded: resultsCount,
+          });
         } else {
-        
-        // Replace results for new search
+          // Replace results for new search
           setResults(searchData.results);
         }
         setPagination(searchData.pagination);
       }
     } catch (error) {
-      console.error('Search error:', error);
-      
+      console.error("Search error:", error);
+
       // Only show alert for first page errors (critical)
       if (page === 1) {
         clearError();
-        handleError(error, 'performSearch', {
+        handleError(error, "performSearch", {
           showAlert: true,
-          fallbackMessage: 'Unable to search. Please check your connection and try again.',
+          fallbackMessage:
+            "Unable to search. Please check your connection and try again.",
           retryCallback: () => performSearch(searchQuery, 1, false),
         });
         // Reset results on error
@@ -134,11 +139,11 @@ const SearchScreen = () => {
           total_count: 0,
           current_page: 1,
           items_per_page: 20,
-          total_pages: 1
+          total_pages: 1,
         });
       } else {
         // Silent failure for pagination
-        handleError(error, 'performSearch', { showAlert: false });
+        handleError(error, "performSearch", { showAlert: false });
       }
     } finally {
       setIsLoading(false);
@@ -169,7 +174,13 @@ const SearchScreen = () => {
       const nextPage = pagination.current_page + 1;
       performSearch(query, nextPage, true);
     }
-  }, [pagination.has_next_page, pagination.current_page, isLoadingMore, isLoading, query]);
+  }, [
+    pagination.has_next_page,
+    pagination.current_page,
+    isLoadingMore,
+    isLoading,
+    query,
+  ]);
 
   const handleEndReached = useCallback(() => {
     handleLoadMore();
@@ -177,18 +188,18 @@ const SearchScreen = () => {
 
   const handleShowPress = (show: Show) => {
     // Track search result interaction
-    logContentInteraction('show_click_from_search', show.id.toString(), 'show');
-    
+    logContentInteraction("show_click_from_search", show.id.toString(), "show");
+
     // Track additional search result click analytics
-    AnalyticsService.logEvent('search_result_clicked', {
+    AnalyticsService.logEvent("search_result_clicked", {
       query: query,
       show_id: show.id,
       show_title: show.title,
-      result_position: results.findIndex(r => r.id === show.id) + 1,
+      result_position: results.findIndex((r) => r.id === show.id) + 1,
       total_results: results.length,
-      click_timestamp: new Date().toISOString()
+      click_timestamp: new Date().toISOString(),
     });
-    
+
     navigation.navigate("VideoFeedScreen", { showId: show.id });
   };
 
@@ -217,7 +228,8 @@ const SearchScreen = () => {
 
   const renderShow = ({ item, index }: { item: Show; index: number }) => {
     // Calculate global rank based on current page
-    const globalIndex = (pagination.current_page - 1) * pagination.items_per_page + index;
+    const globalIndex =
+      (pagination.current_page - 1) * pagination.items_per_page + index;
     const rank = globalIndex + 1;
     return (
       <TouchableOpacity
@@ -258,7 +270,7 @@ const SearchScreen = () => {
         <View style={styles.viewsPill}>
           <Text style={[typography.smallText, styles.viewsText]}>
             {`${formatViews(item.total_views || 0)} ${t(
-              "search_screen.views_suffix"
+              "search_screen.views_suffix",
             )}`}
           </Text>
         </View>
@@ -268,11 +280,11 @@ const SearchScreen = () => {
   // Temporary adding for user tracking, Will be replaced once got UI from design team
   const renderFooter = () => {
     if (!isLoadingMore) return null;
-    
+
     return (
       <View style={styles.footerLoader}>
         <ActivityIndicator size="small" color="#007AFF" />
-        <Text style={[typography.smallText, styles.loadingText]}> 
+        <Text style={[typography.smallText, styles.loadingText]}>
           Loading more results...
         </Text>
       </View>
@@ -345,7 +357,9 @@ const SearchScreen = () => {
             data={results}
             renderItem={renderShow}
             keyExtractor={(item) => String(item.id)}
-            ItemSeparatorComponent={() => <View style={{ height: 12 }} />}
+            ItemSeparatorComponent={() => (
+              <View style={{ height: scaleSize(35) }} />
+            )}
             contentContainerStyle={{ paddingBottom: 24 }}
             onEndReached={handleEndReached}
             onEndReachedThreshold={0.3}

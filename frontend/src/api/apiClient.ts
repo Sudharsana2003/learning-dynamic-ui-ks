@@ -5,6 +5,16 @@ import { handleSessionExpired } from "../utils/sessionUtils";
 import Constants from "expo-constants";
 import ApiErrorManager from "../utils/ApiErrorManager";
 import i18n from "../i18n";
+import { authManager } from "../utils/AuthManager";
+
+// Centralized list of endpoints that don't require authentication
+const PUBLIC_ENDPOINTS = [
+  "/user/send_otp",
+  "/user/verify_otp",
+  "/user/check_user_exists", 
+  "/user/token/refresh",
+  "/user/validate_token"
+];
 
 // Request tracking for retries
 interface RetryConfig {
@@ -27,10 +37,19 @@ const apiClient = axios.create({
 apiClient.interceptors.request.use(
   async (config: InternalAxiosRequestConfig) => {
     try {
-      // Add authentication token
-      const token = await SecureStore.getItemAsync("accessToken");
+      // Get valid authentication token (industry standard approach)
+      // This ensures token is fresh before making any API call
+      const token = await authManager.getValidToken();
+      
+      // Check if this is a public endpoint that doesn't require authentication
+      const isPublicEndpoint = PUBLIC_ENDPOINTS.some(endpoint => config.url?.includes(endpoint));
+      
       if (token && config.headers) {
         config.headers.Authorization = `Bearer ${token}`;
+      } else if (config.url && !isPublicEndpoint) {
+        if (__DEV__) {
+          console.warn("No valid token for authenticated endpoint:", config.url);
+        }
       }
 
       // Add app version header for forced update support
@@ -132,17 +151,62 @@ apiClient.interceptors.response.use(
 
     // Handle 401 Unauthorized errors (token expired/invalid)
     if (error.response?.status === 401) {
-      // Avoid handling session expiry for login/auth endpoints
+      // Avoid handling session expiry for public/auth endpoints
       const url = originalConfig?.url || "";
-      const isAuthEndpoint = [
-        "/user/send_otp/",
-        "/user/verify_otp/",
-        "/user/check_user_exists/",
-      ].some((endpoint) => url.includes(endpoint));
+      const isAuthEndpoint = PUBLIC_ENDPOINTS.some((endpoint) => url.includes(endpoint));
 
-      if (!isAuthEndpoint) {
+      if (!isAuthEndpoint && originalConfig && !originalConfig._retry) {
         if (__DEV__) {
-          console.log("Token expired or invalid, handling session expiry...");
+          console.log("401 error - attempting token recovery for:", originalConfig.url);
+        }
+        
+        try {
+          // Check if we have tokens before attempting refresh
+          const hasAccessToken = await SecureStore.getItemAsync('accessToken');
+          const hasRefreshToken = await SecureStore.getItemAsync('refreshToken');
+          
+          // If no tokens exist at all, this is likely a fresh install or already logged out
+          // Don't trigger session expired alert - just reject silently
+          if (!hasAccessToken && !hasRefreshToken) {
+            if (__DEV__) {
+              console.log("No tokens found - likely fresh install or already logged out");
+            }
+            return Promise.reject(error);
+          }
+          
+          // Use auth manager for safe token refresh
+          const newToken = await authManager.getValidToken();
+          
+          if (newToken) {
+            if (__DEV__) {
+              console.log("Token recovery successful, retrying request");
+            }
+            
+            // Update the failed request with new token
+            if (originalConfig.headers) {
+              originalConfig.headers.Authorization = `Bearer ${newToken}`;
+            }
+            
+            // Mark as retry to prevent infinite loops
+            originalConfig._retry = true;
+            
+            // Retry the original request
+            return await apiClient.request(originalConfig);
+          } else {
+            if (__DEV__) {
+              console.warn("Token recovery failed - no valid token available");
+            }
+          }
+        } catch (refreshError) {
+          if (__DEV__) {
+            console.error("Token recovery failed:", refreshError);
+          }
+          // If refresh fails, proceed to session expiry handling
+        }
+        
+        // If we reach here, token refresh failed or no refresh token available
+        if (__DEV__) {
+          console.log("Token refresh unsuccessful, handling session expiry...");
         }
         await handleSessionExpired();
       }

@@ -34,7 +34,10 @@ import openExternalLink from "@/utils/externalLinking";
 import { useErrorHandling } from "../hooks/useErrorHandling";
 import NetworkErrorFallback from "../components/NetworkErrorFallback";
 import ErrorBoundary from "../components/ErrorBoundary";
-import { useScreenAnalytics, useEngagementAnalytics } from "../hooks/useAnalytics";
+import {
+  useScreenAnalytics,
+  useEngagementAnalytics,
+} from "../hooks/useAnalytics";
 
 type ProfileScreenNavigationProp =
   NativeStackNavigationProp<RootStackParamList>;
@@ -57,11 +60,15 @@ const ProfileScreen = () => {
     usePurchaseToast();
 
   // Initialize analytics
-  useScreenAnalytics('ProfileScreen');
+  useScreenAnalytics("ProfileScreen");
   const { logUserInteraction } = useEngagementAnalytics();
 
   // Error handling
-  const { handleError, error: profileError, hasError } = useErrorHandling('ProfileScreen');
+  const {
+    handleError,
+    error: profileError,
+    hasError,
+  } = useErrorHandling("ProfileScreen");
 
   const handleGetMoreCoins = () => {
     setIsCoinPurchaseModalVisible(true);
@@ -76,7 +83,7 @@ const ProfileScreen = () => {
   const handlePurchaseSuccess = (
     coinAmount: number,
     price: number,
-    currency: string
+    currency: string,
   ) => {
     // Show success toast with purchase details
     const currencySymbol = currency === "INR" ? "₹" : "$";
@@ -86,7 +93,7 @@ const ProfileScreen = () => {
         coinAmount,
         currencySymbol,
         price,
-      })
+      }),
     );
 
     // Close the modal after successful purchase
@@ -103,7 +110,7 @@ const ProfileScreen = () => {
 
   const handleHelpAndFeedback = () => {
     openExternalLink(
-      "https://calm-forest-0dc84d200.1.azurestaticapps.net/help"
+      "https://calm-forest-0dc84d200.1.azurestaticapps.net/help",
     );
   };
 
@@ -121,12 +128,15 @@ const ProfileScreen = () => {
               await signOut();
             } catch (error) {
               console.error("Logout error:", error);
-              Alert.alert(t("profile_screen.error"), t("profile_screen.logout_error"));
+              Alert.alert(
+                t("profile_screen.error"),
+                t("profile_screen.logout_error"),
+              );
             }
           },
         },
       ],
-      { cancelable: true }
+      { cancelable: true },
     );
   };
 
@@ -151,7 +161,7 @@ const ProfileScreen = () => {
             // Profile error would be from AuthSync, so just inform user
             Alert.alert(
               t("profile_screen.profile_error"),
-              t("profile_screen.profile_error_message")
+              t("profile_screen.profile_error_message"),
             );
           }}
           isRetrying={isProfileLoading}
@@ -173,147 +183,174 @@ const ProfileScreen = () => {
   return (
     <ErrorBoundary>
       <SafeAreaView style={styles.container}>
-      <View style={styles.content}>
-        {/* Logo */}
-        <View style={styles.logoContainer}>
-          <Logo width={scaleSize(26)} height={scaleSize(36)} />
-        </View>
+        <View style={styles.content}>
+          {/* Logo */}
+          <View style={styles.logoContainer}>
+            <Logo width={scaleSize(26)} height={scaleSize(36)} />
+          </View>
 
-        {/* User Profile Section */}
-        <View style={styles.profileSection}>
-          <View style={styles.userInfo}>
-            <View style={styles.avatarContainer}>
-              {userProfile?.image ? (
-                <Image
-                  source={{ uri: userProfile.image }}
-                  style={styles.avatarImage}
-                />
-              ) : (
-                <View style={styles.avatarPlaceholder}>
-                  <Text style={[typography.heading2, { color: "#000000" }]}>
-                    {userProfile?.full_name?.charAt(0).toUpperCase()}
+          {/* User Profile Section */}
+          <View style={styles.profileSection}>
+            <View style={styles.userInfo}>
+              <View style={styles.avatarContainer}>
+                {userProfile?.image ? (
+                  <Image
+                    source={{ uri: userProfile.image }}
+                    style={styles.avatarImage}
+                  />
+                ) : (
+                  <View style={styles.avatarPlaceholder}>
+                    <Text style={[typography.heading2, { color: "#000000" }]}>
+                      {userProfile?.full_name?.charAt(0).toUpperCase()}
+                    </Text>
+                  </View>
+                )}
+              </View>
+              <View style={styles.userDetails}>
+                <Text style={[typography.heading2, styles.userName]}>
+                  {userProfile?.full_name ||
+                    t("profile_screen.default_user_name")}
+                </Text>
+                <View>
+                  <Text style={[typography.smallText, styles.userId]}>
+                    {t("profile_screen.id_label")}{" "}
+                    <Text onPress={handleCopyId}>
+                      {userProfile?.id || "000000"}{" "}
+                      <CopyIcon width={scaleSize(12)} height={scaleSize(12)} />
+                    </Text>
                   </Text>
                 </View>
-              )}
-            </View>
-            <View style={styles.userDetails}>
-              <Text style={[typography.heading2, styles.userName]}>
-                {userProfile?.full_name || t("profile_screen.default_user_name")}
-              </Text>
-              <View>
-                <Text style={[typography.smallText, styles.userId]}>
-                  {t("profile_screen.id_label")}{" "}
-                  <Text onPress={handleCopyId}>
-                    {userProfile?.id || "000000"}{" "}
-                    <CopyIcon width={scaleSize(12)} height={scaleSize(12)} />
-                  </Text>
-                </Text>
               </View>
             </View>
           </View>
-        </View>
 
-        {/* My Coins Section */}
-        <View style={styles.coinsSection}>
-          <View style={styles.coinsContainer}>
-            <MyCoinsCardBG width="100%" height={scaleSize(150)} style={styles.coinsBg} />
-            <View style={styles.coinsContent}>
-              <View style={styles.coinsHeader}>
-                <Text style={[typography.heading2, { color: "#5D3208" }]}>
-                  {t("profile_screen.my_coins")}
-                </Text>
-              </View>
-              <View style={styles.coinsBalance}>
-                <View style={styles.coinsBalanceRow}>
-                  <DualCoinIcon width={scaleSize(30)} height={scaleSize(30)} />
-                  <Text
-                    style={[
-                      typography.heading2,
-                      { color: "#5D3208", marginHorizontal: scaleSize(5) },
-                    ]}
+          {/* My Coins Section */}
+          <View style={styles.coinsSection}>
+            <View style={styles.coinsContainer}>
+              <MyCoinsCardBG
+                width="100%"
+                height={scaleSize(150)}
+                style={styles.coinsBg}
+              />
+              <View style={styles.coinsContent}>
+                <View style={styles.coinsHeader}>
+                  <Text style={[typography.heading2, { color: "#5D3208" }]}>
+                    {t("profile_screen.my_coins")}
+                  </Text>
+                </View>
+                <View style={styles.coinsBalance}>
+                  <View style={styles.coinsBalanceRow}>
+                    <DualCoinIcon
+                      width={scaleSize(30)}
+                      height={scaleSize(30)}
+                    />
+                    <Text
+                      style={[
+                        typography.heading2,
+                        { color: "#5D3208", marginHorizontal: scaleSize(5) },
+                      ]}
+                    >
+                      {coinBalance ?? 0}
+                    </Text>
+                    <Text style={[typography.smallText, { color: "#5D3208" }]}>
+                      {t("profile_screen.coins")}
+                    </Text>
+                  </View>
+                  <TouchableOpacity
+                    style={styles.getMoreCoinsButton}
+                    onPress={handleGetMoreCoins}
                   >
-                    {coinBalance ?? 0}
-                  </Text>
-                  <Text style={[typography.smallText, { color: "#5D3208" }]}>
-                    {t("profile_screen.coins")}
-                  </Text>
+                    <CoinIcon width={scaleSize(20)} height={scaleSize(20)} />
+                    <Text
+                      style={[typography.heading2, styles.getMoreCoinsText]}
+                    >
+                      {" "}
+                      {t("profile_screen.get_more_coins")}
+                    </Text>
+                  </TouchableOpacity>
                 </View>
-                <TouchableOpacity
-                  style={styles.getMoreCoinsButton}
-                  onPress={handleGetMoreCoins}
+                <Text
+                  style={[
+                    typography.smallText,
+                    { color: "#5D3208", marginBottom: scaleSize(10) },
+                  ]}
                 >
-                  <CoinIcon width={scaleSize(20)} height={scaleSize(20)} />
-                  <Text style={[typography.heading2, styles.getMoreCoinsText]}>
-                    {" "}
-                    {t("profile_screen.get_more_coins")}
-                  </Text>
-                </TouchableOpacity>
+                  {t("profile_screen.current_coin_balance")}
+                </Text>
               </View>
-              <Text style={[typography.smallText, { color: "#5D3208", marginBottom: scaleSize(10) }]}>
-                {t("profile_screen.current_coin_balance")}
-              </Text>
             </View>
+          </View>
+
+          {/* Menu Options */}
+          <View style={styles.menuSection}>
+            <TouchableOpacity style={styles.menuItem} onPress={handleSettings}>
+              <View style={styles.menuItemLeft}>
+                <View style={styles.menuIcon}>
+                  <SettingsIcon width={scaleSize(20)} height={scaleSize(20)} />
+                </View>
+                <Text style={[typography.bodyText, styles.menuText]}>
+                  {t("profile_screen.settings")}
+                </Text>
+              </View>
+              <RightArrow
+                width={scaleSize(6)}
+                height={scaleSize(10)}
+                stroke="#FFFFFF"
+              />
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.menuItem}
+              onPress={handleHelpAndFeedback}
+            >
+              <View style={styles.menuItemLeft}>
+                <View style={styles.menuIcon}>
+                  <QuestionMark width={scaleSize(20)} height={scaleSize(20)} />
+                </View>
+                <Text style={[typography.bodyText, styles.menuText]}>
+                  {t("profile_screen.help_feedback")}
+                </Text>
+              </View>
+              <RightArrow
+                width={scaleSize(6)}
+                height={scaleSize(10)}
+                stroke="#FFFFFF"
+              />
+            </TouchableOpacity>
+
+            <TouchableOpacity style={styles.menuItem} onPress={handleLogout}>
+              <View style={styles.menuItemLeft}>
+                <View style={styles.menuIcon}>
+                  <SettingsIcon width={scaleSize(20)} height={scaleSize(20)} />
+                </View>
+                <Text style={[typography.bodyText, styles.menuText]}>
+                  {t("profile_screen.logout")}
+                </Text>
+              </View>
+              <RightArrow
+                width={scaleSize(6)}
+                height={scaleSize(10)}
+                stroke="#FFFFFF"
+              />
+            </TouchableOpacity>
           </View>
         </View>
 
-        {/* Menu Options */}
-        <View style={styles.menuSection}>
-          <TouchableOpacity style={styles.menuItem} onPress={handleSettings}>
-            <View style={styles.menuItemLeft}>
-              <View style={styles.menuIcon}>
-                <SettingsIcon width={scaleSize(20)} height={scaleSize(20)} />
-              </View>
-              <Text style={[typography.bodyText, styles.menuText]}>
-                {t("profile_screen.settings")}
-              </Text>
-            </View>
-            <RightArrow width={scaleSize(6)} height={scaleSize(10)} stroke="#929596" />
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.menuItem}
-            onPress={handleHelpAndFeedback}
-          >
-            <View style={styles.menuItemLeft}>
-              <View style={styles.menuIcon}>
-                <QuestionMark width={scaleSize(20)} height={scaleSize(20)} />
-              </View>
-              <Text style={[typography.bodyText, styles.menuText]}>
-                {t("profile_screen.help_feedback")}
-              </Text>
-            </View>
-            <RightArrow width={scaleSize(6)} height={scaleSize(10)} stroke="#929596" />
-          </TouchableOpacity>
-
-          <TouchableOpacity style={styles.menuItem} onPress={handleLogout}>
-            <View style={styles.menuItemLeft}>
-              <View style={styles.menuIcon}>
-                <SettingsIcon width={scaleSize(20)} height={scaleSize(20)} />
-              </View>
-              <Text style={[typography.bodyText, styles.logoutText]}>
-                {t("profile_screen.logout")}
-              </Text>
-            </View>
-            <RightArrow width={scaleSize(6)} height={scaleSize(10)} stroke="#812020FF" />
-          </TouchableOpacity>
-        </View>
-      </View>
-
-      <CoinPurchaseModal
-        isVisible={isCoinPurchaseModalVisible}
-        onClose={handleCloseCoinPurchaseModal}
-        fetchCallback={refreshBalance}
-        onPurchaseSuccess={handlePurchaseSuccess}
-      />
-
-      {/* Purchase Success Toast */}
-      {toastMessage && (
-        <StyledPurchaseSuccessfulToast
-          opacity={toastOpacity}
-          message={toastMessage}
-          subMessage={toastSubMessage}
+        <CoinPurchaseModal
+          isVisible={isCoinPurchaseModalVisible}
+          onClose={handleCloseCoinPurchaseModal}
+          fetchCallback={refreshBalance}
+          onPurchaseSuccess={handlePurchaseSuccess}
         />
-      )}
+
+        {/* Purchase Success Toast */}
+        {toastMessage && (
+          <StyledPurchaseSuccessfulToast
+            opacity={toastOpacity}
+            message={toastMessage}
+            subMessage={toastSubMessage}
+          />
+        )}
       </SafeAreaView>
     </ErrorBoundary>
   );
@@ -378,7 +415,7 @@ const styles = StyleSheet.create({
   },
   chevronButton: {
     padding: scaleSize(5),
-    color: "#929596",
+    color: "#FFFFFF",
   },
   coinsSection: {
     height: scaleSize(150),
@@ -389,7 +426,7 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   coinsBg: {
-    position: "absolute"
+    position: "absolute",
   },
   coinsContent: {
     padding: scaleSize(20),
@@ -449,12 +486,13 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     marginRight: scaleSize(15),
+    color: "#FFFFFF",
   },
   menuText: {
-    color: "#929596",
+    color: "#FFFFFF",
   },
   logoutText: {
-    color: "#FF4444",
+    color: "#FFFFFF",
   },
 });
 

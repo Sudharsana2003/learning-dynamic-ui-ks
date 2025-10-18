@@ -1,0 +1,271 @@
+{
+  "forced_update_screen": {
+    "title": "అప్డేట్ అవసరం",
+    "message": "కొనసాగించడానికి యాప్ యొక్క కొత్త వెర్షన్ అవసరం. దయచేసి స్టోర్ నుండి తాజా వెర్షన్కి అప్డేట్ చేయండి.",
+    "update_button": "ఇప్పుడు అప్డేట్ చేయండి"
+  },
+  "styled_calendar": {
+    "select_year": "సంవత్సరం ఎంచుకోండి",
+    "close": "మూసివేయండి",
+    "select_month": "నెల ఎంచుకోండి",
+    "months": {
+      "january": "జనవరి",
+      "february": "ఫిబ్రవరి",
+      "march": "మార్చ్",
+      "april": "ఏప్రిల్",
+      "may": "మే",
+      "june": "జూన్",
+      "july": "జులై",
+      "august": "ఆగస్టు",
+      "september": "సెప్టెంబర్",
+      "october": "అక్టోబర్",
+      "november": "నవంబర్",
+      "december": "డిసెంబర్"
+    },
+    "date_range_info": "{{minYear}} మరియు {{maxYear}} మధ్య తేదీ ఎంచుకోండి (వయస్సు ≥ {{maxYearsAgo}})"
+  },
+  "coin_purchase_modal": {
+    "accessibility_label": "కాయిన్ కొనుగోలు మోడల్",
+    "title": "కాయిన్లు కొనండి",
+    "balance": "బ్యాలెన్స్:",
+    "message": "మీ ఇష్టమైన సిరీస్ చూడటానికి కాయిన్లు కొనండి"
+  },
+  "coming_soon_carousel": {
+    "coming_soon": "త్వరలో"
+  },
+  "home_screen": {
+    "new_genre": "కొత్తది",
+    "continue_watching": "చూడటం కొనసాగించండి",
+    "latest_releases": "తాజా విడుదలలు",
+    "coming_soon": "త్వరలో",
+    "you_might_like": "మీకు నచ్చవచ్చు",
+    "reserved_alert_title": "రిజర్వ్ చేయబడింది",
+    "reserved_alert_message": "షో విజయవంతంగా రిజర్వ్ చేయబడింది!",
+    "reserve_failed_alert_title": "రిజర్వ్",
+    "reserve_failed_alert_message": "ఈ షో రిజర్వ్ చేయడంలో విఫలమైంది.",
+    "watch_trailer_alert_title": "ట్రైలర్ చూడండి",
+    "watch_trailer_alert_message": "ట్రైలర్ ఫీచర్ త్వరలో!",
+    "purchase_successful_toast_message": "కొనుగోలు విజయవంతం!",
+    "purchase_successful_toast_sub_message": "మీరు విజయవంతంగా {{coinAmount}} కాయిన్లను {{currencySymbol}}{{price}} కి కొనుగోలు చేసారు"
+  },
+  "reserve_drawer": {
+    "accessibility_label": "రిజర్వ్ డ్రాయర్ మోడల్",
+    "episodes": "{{count}} ఎపిసోడ్లు",
+    "coming_soon": "త్వరలో",
+    "reserved": "{{count}} రిజర్వ్",
+    "watch_trailer_button": "ట్రైలర్ చూడండి",
+    "reserve_button": "రిజర్వ్"
+  },
+  "buy_coins_modal": {
+    "accessibility_label": "కాయిన్ కొనుగోలు మోడల్",
+    "title": "కాయిన్లు కొనండి",
+    "this_episode": "ఈ ఎపిసోడ్:",
+    "balance": "బ్యాలెన్స్:",
+    "loading": "లోడ్ అవుతోంది...",
+    "failed_to_load_packages": "ప్యాకేజీలను లోడ్ చేయడంలో విఫలమైంది",
+    "verification_failed": "ధృవీకరణ విఫలమైంది: {{error}}",
+    "purchase_failed": "కొనుగోలు విఫలమైంది",
+    "order_creation_failed": "కొనుగోలు ఆర్డర్ సృష్టించడంలో విఫలమైంది. దయచేసి మళ్లీ ప్రయత్నించండి.",
+    "dev_mode_error": "డెవలప్మెంట్ మోడ్లో కొనుగోలులు అందుబాటులో లేవు. దయచేసి ప్రొడక్షన్ బిల్డ్లో పరీక్షించండి.",
+    "package_not_available": "ఎంచుకున్న కాయిన్ ప్యాకేజీ కొనుగోలుకు అందుబాటులో లేదు.",
+    "invalid_transaction": "చెల్లుబాటు అయ్యే లావాదేవీ ID పొందడంలో విఫలమైంది. దయచేసి సపోర్టును సంప్రదించండి.",
+    "coin_grant_failed": "కాయిన్లు మంజూరు చేయడంలో విఫలమైంది. దయచేసి సపోర్టును సంప్రదించండి.",
+    "network_error": "నెట్వర్క్ లోపం. దయచేసి మీ కనెక్షన్ తనిఖీ చేసి మళ్లీ ప్రయత్నించండి.",
+    "purchase_cancelled": "కొనుగోలు రద్దు చేయబడింది.",
+    "billing_error": "బిల్లింగ్ లోపం. దయచేసి మీ చెల్లింపు పద్ధతి తనిఖీ చేయండి."
+  },
+  "episodes_modal": {
+    "accessibility_label": "ఎపిసోడ్లు మోడల్",
+    "all_episodes": "అన్ని {{count}} ఎపిసోడ్లు",
+    "open_episode_accessibility_label": "ఎపిసోడ్ {{name}} తెరవండి",
+    "unlock_now_message": "ఇప్పుడు అన్లాక్ చేయడానికి {{cost}} కాయిన్లు"
+  },
+  "language_selection_modal": {
+    "accessibility_label": "భాష ఎంపిక మోడల్",
+    "title": "ఆడియో భాష",
+    "select_language_accessibility_label": "ఆడియో భాష {{language}} ఎంచుకోండి"
+  },
+  "quality_selection_modal": {
+    "accessibility_label": "నాణ్యత ఎంపిక మోడల్",
+    "title": "వీడియో నాణ్యత",
+    "select_quality_accessibility_label": "వీడియో నాణ్యత {{quality}} ఎంచుకోండి"
+  },
+  "add_user_info_screen": {
+    "title": "మీ గురించి కొంచెం చెప్పండి",
+    "subtitle": "మీ అనుభవాన్ని అనుకూలీకరించడానికి",
+    "full_name_label": "పూర్తి పేరు",
+    "full_name_placeholder": "మీ పేరు నమోదు చేయండి",
+    "dob_label": "పుట్టిన తేదీ",
+    "dob_placeholder": "DD/MM/YYYY",
+    "dob_info": "మీ అనుభవాన్ని సరిగ్గా అనుకూలీకరించడానికి (తప్పనిసరిగా 13+)",
+    "continue_button": "కొనసాగించండి",
+    "something_went_wrong": "ఏదో తప్పు జరిగింది"
+  },
+  "phone_number_verify_screen": {
+    "title": "మీ మొబైల్ నంబర్ నమోదు చేయండి",
+    "subtitle": "ముఖ్యమైన అప్డేట్లు పంపడానికి మరియు మీ గుర్తింపు ధృవీకరించడానికి",
+    "mobile_number_placeholder": "మొబైల్ నంబర్",
+    "continue_button": "కొనసాగించండి",
+    "unable_to_verify_phone": "ఫోన్ నంబర్ ధృవీకరించడంలో అసమర్థత"
+  },
+  "otp_verification_screen": {
+    "title": "OTP ధృవీకరణ",
+    "subtitle": "మీ మొబైల్ నంబర్కు OTP పంపబడింది",
+    "verification_code_label": "ధృవీకరణ కోడ్ *",
+    "info_text": "మీ మొబైల్ నంబర్కు పంపిన 6 అంకెల కోడ్ నమోదు చేయండి",
+    "didnt_receive_otp": "OTP రాలేదా?",
+    "resend_otp": "OTP మళ్లీ పంపండి",
+    "resend_in": "మళ్లీ పంపండి",
+    "sending": "మళ్లీ పంపుతోంది...",
+    "verify_button": "ధృవీకరించండి",
+    "invalid_otp": "చెల్లని OTP",
+    "otp_verification_failed": "OTP ధృవీకరణ విఫలమైంది",
+    "failed_to_resend_otp": "OTP మళ్లీ పంపడంలో విఫలమైంది",
+    "timer": "0:{{timer}}",
+    "verify_otp_button": "OTP ధృవీకరించండి",
+    "sending_otp": "పంపుతోంది..."
+  },
+  "coin_purchase_screen": {
+    "title": "కాయిన్లు కొనండి",
+    "subtitle": "INR తో కొనుగోలు చేయడానికి కాయిన్ ప్యాకేజీ ఎంచుకోండి"
+  },
+  "bottom_tabs": {
+    "home": "హోమ్",
+    "my_list": "నా జాబితా",
+    "profile": "ప్రొఫైల్"
+  },
+  "genres": {
+    "action": "యాక్షన్",
+    "comedy": "కామెడీ",
+    "drama": "డ్రామా",
+    "horror": "భయం",
+    "romance": "రొమాన్స్",
+    "thriller": "థ్రిల్లర్"
+  },
+  "my_list_screen": {
+    "my_list_alert_title": "నా జాబితా",
+    "failed_to_load_saved_episodes": "మీ సేవ్ చేసిన ఎపిసోడ్లను లోడ్ చేయడంలో విఫలమైంది.",
+    "reserved_alert_title": "రిజర్వ్",
+    "failed_to_load_reservations": "మీ రిజర్వేషన్లను లోడ్ చేయడంలో విఫలమైంది.",
+    "history_alert_title": "చరిత్ర",
+    "failed_to_load_history": "మీ చరిత్రను లోడ్ చేయడంలో విఫలమైంది.",
+    "remove_alert_title": "తీసివేయండి",
+    "failed_to_remove_items": "అంశాలను తీసివేయడంలో విఫలమైంది.",
+    "following_tab": "ఫాలోయింగ్",
+    "watch_history_tab": "వీక్షణ చరిత్ర",
+    "reserved_tab": "రిజర్వ్",
+    "choose_header": "ఎంచుకోండి",
+    "cancel_button": "రద్దు చేయండి",
+    "untitled_show": "శీర్షిక లేని షో",
+    "coming_soon": "త్వరలో",
+    "online_watch_now": "ఆన్లైన్ • ఇప్పుడు చూడండి",
+    "loading": "లోడ్ అవుతోంది...",
+    "no_more_content": "ఇక కంటెంట్ లేదు",
+    "remove_button": "తీసివేయండి",
+    "remove_videos_modal_title": "వీడియోలను తీసివేయండి",
+    "remove_videos_modal_body": "ఎంచుకున్న కంటెంట్ను జాబితా నుండి తీసివేయాలని మీరు ఖచ్చితంగా అనుకుంటున్నారా?",
+    "ep_prefix": "ఎపి."
+  },
+  "profile_screen": {
+    "default_user_name": "వినియోగదారు",
+    "id_label": "గుర్తింపు",
+    "my_coins": "నా కాయిన్లు",
+    "coins": "కాయిన్లు",
+    "get_more_coins": "మరిన్ని కాయిన్లు పొందండి",
+    "current_coin_balance": "ప్రస్తుత కాయిన్ బ్యాలెన్స్",
+    "settings": "సెట్టింగ్లు",
+    "help_feedback": "సహాయం & ఫీడ్బ్యాక్",
+    "logout": "లాగ్అవుట్",
+    "purchase_successful": "కొనుగోలు విజయవంతం!",
+    "purchase_successful_message": "మీరు విజయవంతంగా {{coinAmount}} కాయిన్లను {{currencySymbol}}{{price}} కి కొనుగోలు చేసారు",
+    "logout_title": "లాగ్అవుట్",
+    "logout_message": "మీరు లాగ్అవుట్ చేయాలని అనుకుంటున్నారా?",
+    "cancel": "రద్దు చేయండి",
+    "error": "లోపం",
+    "logout_error": "లాగ్అవుట్ చేయడంలో విఫలమైంది. దయచేసి మళ్లీ ప్రయత్నించండి.",
+    "copied": "కాపీ చేయబడింది",
+    "id_copied": "ID క్లిప్బోర్డ్కు కాపీ చేయబడింది",
+    "copy_error": "ID కాపీ చేయడంలో విఫలమైంది",
+    "profile_error": "ప్రొఫైల్ లోపం",
+    "profile_error_message": "ప్రొఫైల్ లోడ్ చేయలేకపోయింది. దయచేసి లాగ్ అవుట్ చేసి మళ్లీ లాగిన్ చేయండి."
+  },
+  "settings_modal": {
+    "title": "సెట్టింగ్లు",
+    "audio_language": "ఆడియో భాష",
+    "video_quality": "వీడియో నాణ్యత",
+    "playback_speed": "ప్లేబ్యాక్ వేగం",
+    "audio_language_accessibility": "ఆడియో భాష {{language}}",
+    "video_quality_accessibility": "వీడియో నాణ్యత {{quality}}",
+    "playback_speed_accessibility": "ప్లేబ్యాక్ వేగం {{speed}}x",
+    "modal_accessibility": "సెట్టింగ్లు మోడల్"
+  },
+  "settings_screen": {
+    "title": "సెట్టింగ్లు",
+    "notification": "నోటిఫికేషన్",
+    "language": "భాష",
+    "clear_cache": "కాష్ క్లియర్ చేయండి",
+    "terms_conditions": "నిబంధనలు & షరతులు",
+    "privacy_policy": "గోప్యతా విధానం",
+    "delete_account": "ఖాతాను తొలగించండి"
+  },
+  "clear_cache_modal": {
+    "confirmation": "అన్ని కాష్‌ను క్లియర్ చేయాలనుకుంటున్నారా?",
+    "cancel": "రద్దు చేయండి",
+    "clear": "క్లియర్ చేయండి"
+  },
+  "delete_account_modal": {
+    "confirmation": "మీ ఖాతాను తొలగించాలనుకుంటున్నారా?",
+    "warning": "ఇది మీ ప్రొఫైల్ మరియు అన్ని డేటాను శాశ్వతంగా తొలగిస్తుంది",
+    "cancel": "రద్దు చేయండి",
+    "delete": "తొలగించండి",
+    "error_title": "లోపం",
+    "error_message": "ఖాతా తొలగించడంలో విఫలమైంది. దయచేసి మళ్ళీ ప్రయత్నించండి."
+  },
+  "select_language_screen": {
+    "loading": "భాషలను లోడ్ చేస్తోంది...",
+    "title": "భాష ఎంచుకోండి",
+    "description": "కథలు మరియు షోలలో ఆడియో ప్లేబ్యాక్ కోసం ఉపయోగించే భాష ఇది",
+    "save": "సేవ్ చేయండి",
+    "continue": "కొనసాగించండి",
+    "info_note": "ఆడియో భాష ఎప్పుడైనా సెట్టింగ్స్‌లో మార్చవచ్చు.",
+    "error_title": "లోపం",
+    "load_error": "భాషలను లోడ్ చేయడంలో విఫలమైంది. దయచేసి మళ్ళీ ప్రయత్నించండి.",
+    "selection_required": "ఎంపిక అవసరం",
+    "selection_message": "దయచేసి ఒక భాషను ఎంచుకోండి.",
+    "update_error": "భాషను అప్‌డేట్ చేయడంలో విఫలమైంది. దయచేసి మళ్ళీ ప్రయత్నించండి."
+  },
+  "verification_success_screen": {
+    "title": "వెరిఫై చేయబడింది!!",
+    "message": "మీ ఖాతా విజయవంతంగా వెరిఫై చేయబడింది",
+    "button": "అన్వేషణ ప్రారంభించండి"
+  },
+  "topbar": {
+    "search": "వెతకండి"
+  },
+  "coin_purchase_component": {
+    "loading": "ప్యాకేజీలను లోడ్ చేస్తోంది...",
+    "load_error": "కాయిన్ ప్యాకేజీలను లోడ్ చేయడంలో విఫలమైంది",
+    "coins": "కాయిన్లు",
+    "bonus_coins": "బోనస్ కాయిన్లు",
+    "per_coin": "కాయిన్"
+  },
+  "overlay_controls": {
+    "settings": "సెట్టింగులు",
+    "my_list": "నా జాబితా",
+    "added": "జోడించబడింది",
+    "episodes": "ఎపిసోడ్లు",
+    "share": "షేర్ చేయండి"
+  },
+  "unlock_episode_modal": {
+    "title": "ఎపిసోడ్ అన్‌లాక్ చేయండి",
+    "unlock_now": "ఇప్పుడే అన్‌లాక్ చేయండి",
+    "buy_more_coins": "మరిన్ని కాయిన్లు కొనండి",
+    "need_more_coins": "ఈ ఎపిసోడ్‌ను అన్‌లాక్ చేయడానికి మీకు మరిన్ని కాయిన్లు అవసరం"
+  },
+  "search_screen": {
+    "search_placeholder": "షోలను వెతకండి",
+    "results_title": "ఫలితాలు",
+    "trending_searches_title": "ట్రెండింగ్ సెర్చ్లు",
+    "views_suffix": "వీక్షణలు"
+  }
+}

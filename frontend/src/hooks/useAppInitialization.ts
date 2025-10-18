@@ -31,10 +31,8 @@ import {
   setClarityAuthStatus,
   initializeClarity,
 } from '../utils/clarityUtils';
-import {
-  isTokenExpired,
-} from '../utils/sessionUtils';
 import { validateToken } from '../api/auth';
+import { authManager } from '../utils/AuthManager';
 import { performCacheCleanup, getCacheStats } from '../utils/cacheManager';
 import { useNetworkCheck } from './useNetworkCheck';
 
@@ -392,53 +390,63 @@ export const useAppInitialization = (
     if (state.currentPhase === InitializationPhase.AUTH) {
       const checkAuth = async () => {
         try {
-          const token = await SecureStore.getItemAsync('accessToken');
+          // First check if we have any tokens at all (distinguishes fresh install from expired session)
+          const accessToken = await SecureStore.getItemAsync('accessToken');
+          const refreshToken = await SecureStore.getItemAsync('refreshToken');
           
-          if (token) {
-            // Check if token is expired
-            if (isTokenExpired(token)) {
-              console.log('[Auth] Token expired, clearing authentication');
-              await SecureStore.deleteItemAsync('accessToken');
-              await SecureStore.deleteItemAsync('refreshToken');
-              await SecureStore.deleteItemAsync('userId');
-              setState(prev => ({ ...prev, isAuthenticated: false }));
+          // Fresh install - no tokens exist, proceed silently to login
+          if (!accessToken && !refreshToken) {
+            console.log('[Auth] Fresh install - no tokens found, proceeding to login');
+            setState(prev => ({ ...prev, isAuthenticated: false }));
+            
+            if (!__DEV__) {
+              setClarityAuthStatus(false);
+            }
+            
+            updatePhase(InitializationPhase.SERVICES, 80);
+            return;
+          }
+          
+          // Tokens exist - use AuthManager to get a valid token (handles refresh automatically)
+          const validToken = await authManager.getValidToken();
+          
+          if (validToken) {
+            // We have a valid token (either existing or refreshed)
+            try {
+              // Validate token with backend to ensure it's still accepted
+              const response = await validateToken();
               
-              if (!__DEV__) {
-                setClarityAuthStatus(false);
-              }
-            } else {
-              // Validate token with backend
-              try {
-                const response = await validateToken();
+              if (response.data?.is_valid) {
+                console.log('[Auth] Token validated successfully');
+                setState(prev => ({ ...prev, isAuthenticated: true }));
                 
-                if (response.data?.is_valid) {
-                  setState(prev => ({ ...prev, isAuthenticated: true }));
-                  
-                  if (!__DEV__) {
-                    setClarityAuthStatus(true);
-                  }
-                } else {
-                  console.log('[Auth] Token validation failed');
-                  await SecureStore.deleteItemAsync('accessToken');
-                  await SecureStore.deleteItemAsync('refreshToken');
-                  await SecureStore.deleteItemAsync('userId');
-                  setState(prev => ({ ...prev, isAuthenticated: false }));
-                  
-                  if (!__DEV__) {
-                    setClarityAuthStatus(false);
-                  }
+                if (!__DEV__) {
+                  setClarityAuthStatus(true);
                 }
-              } catch (error) {
-                console.log('[Auth] Token validation error:', error);
-                // Network error during validation - keep token but mark as unauthenticated
+              } else {
+                console.log('[Auth] Token validation failed - will require re-login');
+                await authManager.clearAuth();
                 setState(prev => ({ ...prev, isAuthenticated: false }));
                 
                 if (!__DEV__) {
                   setClarityAuthStatus(false);
                 }
               }
+            } catch (error: any) {
+              console.log('[Auth] Token validation error:', error?.message || error);
+              
+              // Don't treat validation errors as critical - just proceed to login
+              await authManager.clearAuth();
+              setState(prev => ({ ...prev, isAuthenticated: false }));
+              
+              if (!__DEV__) {
+                setClarityAuthStatus(false);
+              }
             }
           } else {
+            // Token refresh failed - clear auth and proceed to login
+            console.log('[Auth] Token refresh failed - clearing auth');
+            await authManager.clearAuth();
             setState(prev => ({ ...prev, isAuthenticated: false }));
             
             if (!__DEV__) {
@@ -451,13 +459,28 @@ export const useAppInitialization = (
           
           updatePhase(InitializationPhase.SERVICES, 80);
         } catch (error) {
-          setError({
-            type: InitializationErrorType.AUTH_ERROR,
-            message: 'Authentication check failed',
-            userMessage: 'Unable to verify your session. Please try again.',
-            retryable: true,
-            error,
-          });
+          // Only set error for critical failures that prevent initialization
+          console.error('[Auth] Critical authentication check error:', error);
+          
+          // Clear auth and proceed - don't block app initialization
+          try {
+            await authManager.clearAuth();
+          } catch (clearError) {
+            console.warn('[Auth] Failed to clear auth during error recovery:', clearError);
+          }
+          
+          setState(prev => ({ 
+            ...prev, 
+            isAuthenticated: false,
+            error: null // Don't show error for auth issues
+          }));
+          
+          if (!__DEV__) {
+            setClarityAuthStatus(false);
+          }
+          
+          // Continue to next phase
+          updatePhase(InitializationPhase.SERVICES, 80);
         }
       };
 

@@ -37,3 +37,7 @@ export async function getLanguages(): Promise<any> {
 
 // Token validation - checks if the stored token is still valid
 export const validateToken = () => apiClient.get("/user/validate_token/");
+
+// Token refresh - gets new access token using refresh token
+export const refreshToken = (refresh: string) =>
+  apiClient.post("/user/token/refresh/", { refresh });

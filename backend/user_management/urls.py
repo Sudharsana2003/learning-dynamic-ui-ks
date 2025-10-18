@@ -1,4 +1,5 @@
 from django.urls import path
+from rest_framework_simplejwt.views import TokenRefreshView
 
 from .views import (
     check_user_exists_view,
@@ -20,4 +21,5 @@ urlpatterns = [
     path("profile/update/", update_user_profile, name="update-user-profile"),
     path("validate_token/", validate_token_view, name="validate-token"),
     path("delete_account/", delete_account_view, name="delete-account"),
+    path("token/refresh/", TokenRefreshView.as_view(), name="token-refresh"),
 ]

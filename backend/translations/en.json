@@ -1,0 +1,271 @@
+{
+  "forced_update_screen": {
+    "title": "Update Required",
+    "message": "A new version of the app is required to continue. Please update to the latest version from the store.",
+    "update_button": "Update Now"
+  },
+  "styled_calendar": {
+    "select_year": "Select Year",
+    "close": "Close",
+    "select_month": "Select Month",
+    "months": {
+      "january": "January",
+      "february": "February",
+      "march": "March",
+      "april": "April",
+      "may": "May",
+      "june": "June",
+      "july": "July",
+      "august": "August",
+      "september": "September",
+      "october": "October",
+      "november": "November",
+      "december": "December"
+    },
+    "date_range_info": "Select a date between {{minYear}} and {{maxYear}} (age ≥ {{maxYearsAgo}})"
+  },
+  "coin_purchase_modal": {
+    "accessibility_label": "Purchase coin modal",
+    "title": "Buy Coins",
+    "balance": "Balance:",
+    "message": "Buy coins to watch your favorite series"
+  },
+  "coming_soon_carousel": {
+    "coming_soon": "Coming Soon"
+  },
+  "home_screen": {
+    "new_genre": "New",
+    "continue_watching": "Continue Watching",
+    "latest_releases": "Latest Releases",
+    "coming_soon": "Coming Soon",
+    "you_might_like": "You Might Like",
+    "reserved_alert_title": "Reserved",
+    "reserved_alert_message": "Show reserved successfully!",
+    "reserve_failed_alert_title": "Reserve",
+    "reserve_failed_alert_message": "Failed to reserve this show.",
+    "watch_trailer_alert_title": "Watch Trailer",
+    "watch_trailer_alert_message": "Trailer feature coming soon!",
+    "purchase_successful_toast_message": "Purchase Successful!",
+    "purchase_successful_toast_sub_message": "You've successfully purchased {{coinAmount}} coins for {{currencySymbol}}{{price}}"
+  },
+  "reserve_drawer": {
+    "accessibility_label": "Reserve drawer modal",
+    "episodes": "{{count}} episodes",
+    "coming_soon": "Coming Soon",
+    "reserved": "{{count}} Reserved",
+    "watch_trailer_button": "Watch Trailer",
+    "reserve_button": "Reserve"
+  },
+  "buy_coins_modal": {
+    "accessibility_label": "Purchase coin modal",
+    "title": "Buy Coins",
+    "this_episode": "This Episode:",
+    "balance": "Balance:",
+    "loading": "Loading...",
+    "failed_to_load_packages": "Failed to load packages",
+    "verification_failed": "Verification failed: {{error}}",
+    "purchase_failed": "Purchase failed",
+    "order_creation_failed": "Failed to create purchase order. Please try again.",
+    "dev_mode_error": "Purchases are not available in development mode. Please test on a production build.",
+    "package_not_available": "Selected coin package is not available for purchase.",
+    "invalid_transaction": "Could not get valid transaction ID. Please contact support.",
+    "coin_grant_failed": "Failed to grant coins. Please contact support.",
+    "network_error": "Network error. Please check your connection and try again.",
+    "purchase_cancelled": "Purchase was cancelled.",
+    "billing_error": "Billing error. Please check your payment method."
+  },
+  "episodes_modal": {
+    "accessibility_label": "Episodes modal",
+    "all_episodes": "All {{count}} episodes",
+    "open_episode_accessibility_label": "Open episode {{name}}",
+    "unlock_now_message": "{{cost}} coins to unlock now"
+  },
+  "language_selection_modal": {
+    "accessibility_label": "Language selection modal",
+    "title": "Audio Language",
+    "select_language_accessibility_label": "Select audio language {{language}}"
+  },
+  "quality_selection_modal": {
+    "accessibility_label": "Quality selection modal",
+    "title": "Video Quality",
+    "select_quality_accessibility_label": "Select video quality {{quality}}"
+  },
+  "add_user_info_screen": {
+    "title": "Tell us a bit about you",
+    "subtitle": "So we can tailor your experience",
+    "full_name_label": "Full Name",
+    "full_name_placeholder": "Enter your name",
+    "dob_label": "Date of Birth",
+    "dob_placeholder": "DD/MM/YYYY",
+    "dob_info": "To tailor your experience appropriately (must be 13+)",
+    "continue_button": "Continue",
+    "something_went_wrong": "Something went wrong"
+  },
+  "phone_number_verify_screen": {
+    "title": "Enter your mobile number",
+    "subtitle": "To send important updates & verify your identity",
+    "mobile_number_placeholder": "Mobile number",
+    "continue_button": "Continue",
+    "unable_to_verify_phone": "Unable to verify phone number"
+  },
+  "otp_verification_screen": {
+    "title": "OTP Verification",
+    "subtitle": "OTP has been sent to your mobile number",
+    "verification_code_label": "Verification Code *",
+    "info_text": "Enter 6 digit code sent to your mobile number",
+    "didnt_receive_otp": "Didn't receive an OTP?",
+    "resend_otp": "Resend OTP",
+    "resend_in": "Resend in",
+    "sending": "Resending...",
+    "verify_button": "Verify",
+    "invalid_otp": "Invalid OTP",
+    "otp_verification_failed": "OTP verification failed",
+    "failed_to_resend_otp": "Failed to resend OTP",
+    "timer": "0:{{timer}}",
+    "verify_otp_button": "Verify OTP",
+    "sending_otp": "Sending..."
+  },
+  "coin_purchase_screen": {
+    "title": "Buy Coins",
+    "subtitle": "Choose a coin package to purchase with INR"
+  },
+  "bottom_tabs": {
+    "home": "Home",
+    "my_list": "My List",
+    "profile": "Profile"
+  },
+  "genres": {
+    "action": "Action",
+    "comedy": "Comedy",
+    "drama": "Drama",
+    "horror": "Horror",
+    "romance": "Romance",
+    "thriller": "Thriller"
+  },
+  "my_list_screen": {
+    "my_list_alert_title": "My List",
+    "failed_to_load_saved_episodes": "Failed to load your saved episodes.",
+    "reserved_alert_title": "Reserved",
+    "failed_to_load_reservations": "Failed to load your reservations.",
+    "history_alert_title": "History",
+    "failed_to_load_history": "Failed to load your history.",
+    "remove_alert_title": "Remove",
+    "failed_to_remove_items": "Failed to remove items.",
+    "following_tab": "Following",
+    "watch_history_tab": "Watch History",
+    "reserved_tab": "Reserved",
+    "choose_header": "Choose",
+    "cancel_button": "Cancel",
+    "untitled_show": "Untitled Show",
+    "coming_soon": "Coming Soon",
+    "online_watch_now": "Online • Watch Now",
+    "loading": "Loading...",
+    "no_more_content": "No more content",
+    "remove_button": "Remove",
+    "remove_videos_modal_title": "Remove Videos",
+    "remove_videos_modal_body": "Are you sure you want to remove the selected content from the list?",
+    "ep_prefix": "Ep."
+  },
+  "profile_screen": {
+    "default_user_name": "User",
+    "id_label": "ID",
+    "my_coins": "My Coins",
+    "coins": "Coins",
+    "get_more_coins": "Get More Coins",
+    "current_coin_balance": "Current coin balance",
+    "settings": "Settings",
+    "help_feedback": "Helps & feedback",
+    "logout": "Logout",
+    "purchase_successful": "Purchase Successful!",
+    "purchase_successful_message": "You've successfully purchased {{coinAmount}} coins for {{currencySymbol}}{{price}}",
+    "logout_title": "Logout",
+    "logout_message": "Are you sure you want to logout?",
+    "cancel": "Cancel",
+    "error": "Error",
+    "logout_error": "Failed to logout. Please try again.",
+    "copied": "Copied",
+    "id_copied": "ID copied to clipboard",
+    "copy_error": "Failed to copy ID",
+    "profile_error": "Profile Error",
+    "profile_error_message": "Unable to load profile. Please try logging out and back in."
+  },
+  "settings_modal": {
+    "title": "Settings",
+    "audio_language": "Audio Language",
+    "video_quality": "Video Quality",
+    "playback_speed": "Playback Speed",
+    "audio_language_accessibility": "Audio language {{language}}",
+    "video_quality_accessibility": "Video quality {{quality}}",
+    "playback_speed_accessibility": "Playback speed {{speed}}x",
+    "modal_accessibility": "Settings modal"
+  },
+  "settings_screen": {
+    "title": "Settings",
+    "notification": "Notification",
+    "language": "Language",
+    "clear_cache": "Clear cache",
+    "terms_conditions": "Terms & Conditions",
+    "privacy_policy": "Privacy Policy",
+        "delete_account": "Delete Account"
+  },
+  "clear_cache_modal": {
+    "confirmation": "Are you sure you want to clear all cache?",
+    "cancel": "Cancel",
+    "clear": "Clear"
+  },
+  "delete_account_modal": {
+    "confirmation": "Are you sure you want to delete your account?",
+    "warning": "This will permanently delete your profile and all data",
+    "cancel": "Cancel",
+    "delete": "Delete",
+    "error_title": "Error",
+    "error_message": "Failed to delete account. Please try again later."
+  },
+  "select_language_screen": {
+    "loading": "Loading languages...",
+    "title": "Select Language",
+    "description": "This will be the language used for audio playback in stories and shows",
+    "save": "Save",
+    "continue": "Continue",
+    "info_note": "Audio language can be changed anytime in Settings.",
+    "error_title": "Error",
+    "load_error": "Failed to load languages. Please try again.",
+    "selection_required": "Selection Required",
+    "selection_message": "Please select a language.",
+    "update_error": "Failed to update language. Please try again."
+  },
+  "verification_success_screen": {
+    "title": "Verified!!",
+    "message": "Your account has been verified successfully",
+    "button": "Start Exploring"
+  },
+  "topbar": {
+    "search": "Search"
+  },
+  "coin_purchase_component": {
+    "loading": "Loading packages...",
+    "load_error": "Failed to load coin packages",
+    "coins": "coins",
+    "bonus_coins": "bonus coins",
+    "per_coin": "coin"
+  },
+  "overlay_controls": {
+    "settings": "Settings",
+    "my_list": "My List",
+    "added": "Added",
+    "episodes": "Episodes",
+    "share": "Share"
+  },
+  "unlock_episode_modal": {
+    "title": "Unlock Episode",
+    "unlock_now": "Unlock Now",
+    "buy_more_coins": "Buy More Coins",
+    "need_more_coins": "You need more coins to unlock this episode"
+  },
+  "search_screen": {
+    "search_placeholder": "Search shows",
+    "results_title": "Results",
+    "trending_searches_title": "Trending Searches",
+    "views_suffix": "views"
+  }
+}
