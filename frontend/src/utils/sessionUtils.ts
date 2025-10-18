@@ -18,9 +18,22 @@ export const setSignOutFunction = (signOut: () => Promise<void>) => {
   signOutFunction = signOut;
 };
 
+// Track if we've already shown a session expired alert to prevent duplicates
+let sessionExpiredAlertShown = false;
+
 // Show session expired alert and navigate to login
 export const handleSessionExpired = async () => {
   try {
+    // Prevent duplicate alerts during the same session
+    if (sessionExpiredAlertShown) {
+      console.log('[SessionUtils] Session expired alert already shown, skipping duplicate');
+      return;
+    }
+    
+    // Check if there were actually tokens before showing the alert
+    const hadAccessToken = await SecureStore.getItemAsync("accessToken");
+    const hadRefreshToken = await SecureStore.getItemAsync("refreshToken");
+    
     // Clear stored tokens
     await SecureStore.deleteItemAsync("accessToken");
     await SecureStore.deleteItemAsync("refreshToken");
@@ -31,23 +44,36 @@ export const handleSessionExpired = async () => {
       await signOutFunction();
     }
 
-    // Show alert
-    Alert.alert(
-      "Session Expired",
-      "Your session has expired. Please log in again.",
-      [
-        {
-          text: "OK",
-          onPress: () => {
-            // Navigation will be handled by the auth context change
-            // The app will automatically navigate to login screen
+    // Only show alert if user actually had an active session that expired
+    // Don't show alert on fresh install or if tokens never existed
+    if (hadAccessToken || hadRefreshToken) {
+      sessionExpiredAlertShown = true;
+      
+      // Show alert
+      Alert.alert(
+        "Session Expired",
+        "Your session has expired. Please log in again.",
+        [
+          {
+            text: "OK",
+            onPress: () => {
+              // Navigation will be handled by the auth context change
+              // The app will automatically navigate to login screen
+              // Reset the flag after alert is dismissed
+              setTimeout(() => {
+                sessionExpiredAlertShown = false;
+              }, 1000);
+            },
           },
-        },
-      ],
-      { cancelable: false }
-    );
+        ],
+        { cancelable: false }
+      );
+    } else {
+      console.log('[SessionUtils] No previous session found - silently proceeding to login');
+    }
   } catch (error) {
     console.error("Error handling session expiry:", error);
+    sessionExpiredAlertShown = false; // Reset on error
   }
 };
 

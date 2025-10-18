@@ -5,13 +5,8 @@
     "owner": "victopia",
     "version": "1.0.4",
     "orientation": "portrait",
-    "icon": "./src/assets/Kadhaishorts_Logo.png",
+    "icon": "./src/assets/KadhaishortsAppLogo.png",
     "userInterfaceStyle": "dark",
-    "splash": {
-      "image": "./src/assets/Kadhaishorts_Logo.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#000000"
-    },
     "assetBundlePatterns": [
       "**/*"
     ],
@@ -25,7 +20,7 @@
     "android": {
       "package": "com.victopialabs.kadhaishorts",
       "adaptiveIcon": {
-        "foregroundImage": "./src/assets/Kadhaishorts_Logo.png",
+        "foregroundImage": "./src/assets/KadhaishortsAppLogo.png",
         "backgroundColor": "#000000"
       },
       "permissions": ["BILLING", "READ_MEDIA_IMAGES", "NOTIFICATIONS"],
@@ -47,9 +42,17 @@
       ]
     },
     "web": {
-      "favicon": "./src/assets/Kadhaishorts_Logo.png"
+      "favicon": "./src/assets/KadhaishortsAppLogo.png"
     },
     "plugins": [
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#ffffff",
+          "image": "./src/assets/white-splash.png",
+          "resizeMode": "cover"
+        }
+      ],
       "expo-font",
       "expo-secure-store",
       "expo-dev-client",
@@ -63,7 +66,7 @@
       }
     },
     "notification": {
-      "icon": "./src/assets/Kadhaishorts_Logo.png",
+      "icon": "./src/assets/KadhaishortsAppLogo.png",
       "color": "#FFFFFF"
     }
   }

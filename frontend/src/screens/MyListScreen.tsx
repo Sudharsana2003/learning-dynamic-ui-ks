@@ -591,7 +591,6 @@ export default function MyListScreen() {
       >
         {inChoose && (
           <TouchableOpacity onPress={() => toggleSelect(item.id)}>
-            {" "}
             {/* Use watch history ID */}
             {isChecked ? (
               <CircleTickIcon width={scaleSize(22)} height={scaleSize(22)} />

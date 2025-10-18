@@ -12,7 +12,8 @@ const PUBLIC_ENDPOINTS = [
   "/user/send_otp",
   "/user/verify_otp",
   "/user/check_user_exists", 
-  "/user/token/refresh"
+  "/user/token/refresh",
+  "/user/validate_token"
 ];
 
 // Request tracking for retries
@@ -160,6 +161,19 @@ apiClient.interceptors.response.use(
         }
         
         try {
+          // Check if we have tokens before attempting refresh
+          const hasAccessToken = await SecureStore.getItemAsync('accessToken');
+          const hasRefreshToken = await SecureStore.getItemAsync('refreshToken');
+          
+          // If no tokens exist at all, this is likely a fresh install or already logged out
+          // Don't trigger session expired alert - just reject silently
+          if (!hasAccessToken && !hasRefreshToken) {
+            if (__DEV__) {
+              console.log("No tokens found - likely fresh install or already logged out");
+            }
+            return Promise.reject(error);
+          }
+          
           // Use auth manager for safe token refresh
           const newToken = await authManager.getValidToken();
           
