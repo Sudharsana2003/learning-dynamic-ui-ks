@@ -1,0 +1,44 @@
+{% comment %}
+Permission-aware button/link helper
+Usage:
+    {% include 'admin_dashboard/includes/permission_button.html' with 
+        permission_check=user_permissions.content.can_create 
+        button_class="btn btn-primary"
+        button_text="Create Show"
+        button_icon="fa-plus"
+        url="admin_dashboard:show_create"
+        required_role="Content Manager or higher"
+    %}
+{% endcomment %}
+
+{% if is_super_admin or permission_check %}
+    <a href="{% if url_args %}{% url url with url_args %}{% else %}{% url url %}{% endif %}" 
+       class="{{ button_class|default:'btn btn-primary' }}">
+        {% if button_icon %}<i class="fas {{ button_icon }} me-2"></i>{% endif %}
+        {{ button_text }}
+    </a>
+{% else %}
+    <div class="permission-tooltip d-inline-block">
+        <button type="button" 
+                class="{{ button_class|default:'btn btn-primary' }} disabled-permission-btn" 
+                disabled
+                style="cursor: not-allowed; opacity: 0.6;">
+            {% if button_icon %}<i class="fas {{ button_icon }} me-2"></i>{% endif %}
+            {{ button_text }}
+            <i class="fas fa-lock ms-2" style="font-size: 0.8rem;"></i>
+        </button>
+        <span class="tooltip-content">
+            <div class="tooltip-header">
+                <i class="fas fa-shield-alt"></i>
+                <span>Permission Required</span>
+            </div>
+            <div class="tooltip-body">
+                You don't have permission to {{ action_description|default:"perform this action" }}.
+                <div class="required-role">
+                    <i class="fas fa-key"></i>
+                    <span>Required: {{ required_role }}</span>
+                </div>
+            </div>
+        </span>
+    </div>
+{% endif %}

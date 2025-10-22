@@ -1,5 +1,6 @@
 from django.urls import path
 from . import views
+from . import access_views
 
 app_name = 'admin_dashboard'
 
@@ -10,6 +11,17 @@ urlpatterns = [
 
     # Dashboard home
     path('', views.dashboard_home, name='dashboard_home'),
+
+    # Access Management (User Reader+ can access)
+    path('access-management/', access_views.access_management, name='access_management'),
+    path('access-management/toggle-cms-access/',
+         access_views.toggle_cms_access, name='toggle_cms_access'),
+    path('access-management/assign-role/', access_views.assign_role, name='assign_role'),
+    path('access-management/remove-cms-access/',
+         access_views.remove_cms_access, name='remove_cms_access'),
+    path('access-management/search-users/',
+         access_views.search_non_cms_users, name='search_non_cms_users'),
+    path('access-management/add-user/', access_views.add_user_to_cms, name='add_user_to_cms'),
 
     # Show management
     path('shows/', views.show_list, name='show_list'),
@@ -45,7 +57,27 @@ urlpatterns = [
     path('episodes/<int:episode_id>/video-webhook/',
          views.video_upload_webhook, name='video_upload_webhook'),
 
-    # Analytics AJAX endpoints
-    path('ajax/realtime-analytics/', views.get_realtime_analytics, name='realtime_analytics'),
+    # User Management
+    path('users/', views.user_list, name='user_list'),
+    path('users/<int:user_id>/', views.user_detail, name='user_detail'),
+    path('users/<int:user_id>/edit/', views.user_edit, name='user_edit'),
+    path('users/search/', views.user_search, name='user_search'),
+    path('users/bulk-actions/', views.user_bulk_actions, name='user_bulk_actions'),
+
+    # Purchase & Revenue Management
+    path('purchases/', views.purchase_list, name='purchase_list'),
+    path('purchases/<str:order_id>/', views.purchase_detail, name='purchase_detail'),
+    path('purchases/<str:order_id>/refund/',
+         views.purchase_refund, name='purchase_refund'),
+    path('revenue/', views.revenue_dashboard, name='revenue_dashboard'),
+    path('coin-packages/', views.coin_package_management, name='coin_package_management'),
+    path('analytics/', views.analytics_dashboard, name='analytics_dashboard'),
+
+    # Analytics endpoints
+    path('api/analytics/episode-views/', views.episode_views_api, name='episode_views_api'),
     path('ajax/analytics-charts/', views.get_analytics_chart_data, name='analytics_charts'),
+    path('ajax/user-analytics/', views.get_user_analytics, name='user_analytics'),
+    path('ajax/revenue-analytics/', views.get_revenue_analytics, name='revenue_analytics'),
+    path('ajax/realtime-analytics/', views.get_realtime_analytics, name='realtime_analytics'),
+    path('ajax/user-actions/', views.handle_user_actions, name='user_actions'),
 ]

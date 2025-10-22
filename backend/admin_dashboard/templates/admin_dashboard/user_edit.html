@@ -1,0 +1,356 @@
+{% extends 'admin_dashboard/base.html' %}
+{% load static %}
+
+{% block title %}Edit {{ user_profile.username }} - KadhaiShorts Admin{% endblock %}
+
+{% block extra_css %}
+{% include 'admin_dashboard/includes/permission_styles.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <!-- Back Button -->
+    <div class="mb-3">
+        <a href="{% url 'admin_dashboard:user_detail' user_profile.id %}" class="btn btn-outline-secondary">
+            <i class="fas fa-arrow-left"></i> Back to User Profile
+        </a>
+    </div>
+
+    <!-- Header -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h1 class="h2 mb-0">Edit User: {{ user_profile.username }}</h1>
+            <p class="text-muted">Manage user profile and account settings</p>
+        </div>
+    </div>
+
+    <div class="row">
+        <!-- Profile Information -->
+        <div class="col-md-8">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="fas fa-user-edit"></i> Profile Information</h5>
+                </div>
+                <div class="card-body">
+                    <form method="post">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="update_profile">
+                        
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="full_name" class="form-label">Full Name</label>
+                                    <input type="text" class="form-control" id="full_name" name="full_name" 
+                                           value="{{ user_profile.full_name|default:'' }}">
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="username" class="form-label">Username</label>
+                                    <input type="text" class="form-control" id="username" name="username" 
+                                           value="{{ user_profile.username }}" readonly>
+                                    <div class="form-text">Username cannot be changed</div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="email" class="form-label">Email</label>
+                                    <input type="email" class="form-control" id="email" name="email" 
+                                           value="{{ user_profile.email|default:'' }}">
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="phone_number" class="form-label">Phone Number</label>
+                                    <input type="tel" class="form-control" id="phone_number" name="phone_number" 
+                                           value="{{ user_profile.phone_number|default:'' }}">
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="audio_language" class="form-label">Preferred Audio Language</label>
+                                    <select class="form-select" id="audio_language" name="audio_language">
+                                        <option value="">Select Language</option>
+                                        {% for language in languages %}
+                                        <option value="{{ language.id }}" 
+                                                {% if user_profile.audio_language_id == language.id %}selected{% endif %}>
+                                            {{ language.name }}
+                                        </option>
+                                        {% endfor %}
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="date_of_birth" class="form-label">Date of Birth</label>
+                                    <input type="date" class="form-control" id="date_of_birth" name="date_of_birth" 
+                                           value="{{ user_profile.date_of_birth|date:'Y-m-d'|default:'' }}">
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="notifications_enabled" 
+                                       name="notifications_enabled" {% if user_profile.notifications_enabled %}checked{% endif %}>
+                                <label class="form-check-label" for="notifications_enabled">
+                                    Enable push notifications
+                                </label>
+                            </div>
+                        </div>
+                        
+                        <div class="d-flex gap-2">
+                            {# Save Changes - User Manager access #}
+                            {% if is_super_admin or user_permissions.user.can_update %}
+                                <button type="submit" class="btn btn-primary" title="Save Profile Changes">
+                                    <i class="fas fa-save"></i> Save Changes
+                                </button>
+                            {% else %}
+                                <span class="disabled-permission-btn">
+                                    <span class="permission-tooltip">
+                                        <button type="button" class="btn btn-primary" disabled>
+                                            <i class="fas fa-save"></i> Save Changes
+                                        </button>
+                                        <span class="tooltip-content">
+                                            <strong>Permission Required</strong><br>
+                                            Required: User Manager or higher
+                                        </span>
+                                    </span>
+                                </span>
+                            {% endif %}
+                            <a href="{% url 'admin_dashboard:user_detail' user_profile.id %}" class="btn btn-outline-secondary">
+                                Cancel
+                            </a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- Account Actions -->
+        <div class="col-md-4">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="fas fa-cogs"></i> Account Actions</h5>
+                </div>
+                <div class="card-body">
+                    <!-- Account Status -->
+                    <div class="mb-4">
+                        <h6>Account Status</h6>
+                        <div class="d-flex align-items-center justify-content-between">
+                            <span>
+                                {% if user_profile.is_deleted %}
+                                <span class="badge bg-secondary">Deleted</span>
+                                {% elif user_profile.is_active %}
+                                <span class="badge bg-success">Active</span>
+                                {% else %}
+                                <span class="badge bg-warning">Inactive</span>
+                                {% endif %}
+                            </span>
+                            {# Toggle Status - User Manager access #}
+                            {% if is_super_admin or user_permissions.user.can_update %}
+                                <form method="post" class="d-inline">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="action" value="toggle_status">
+                                    <button type="submit" class="btn btn-sm btn-outline-primary"
+                                            title="Toggle Account Status"
+                                            onclick="return confirm('Are you sure you want to change the account status?')">
+                                        {% if user_profile.is_active %}
+                                        <i class="fas fa-user-times"></i> Deactivate
+                                        {% else %}
+                                        <i class="fas fa-user-check"></i> Activate
+                                        {% endif %}
+                                    </button>
+                                </form>
+                            {% else %}
+                                <span class="disabled-permission-btn">
+                                    <span class="permission-tooltip">
+                                        <button type="button" class="btn btn-sm btn-outline-primary" disabled>
+                                            <i class="fas fa-user-times"></i> Toggle
+                                        </button>
+                                        <span class="tooltip-content">
+                                            <strong>Permission Required</strong><br>
+                                            Required: User Manager or higher
+                                        </span>
+                                    </span>
+                                </span>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <!-- Account Info -->
+                    <div class="mb-4">
+                        <h6>Account Information</h6>
+                        <div class="text-muted small">
+                            <div><strong>User ID:</strong> {{ user_profile.id }}</div>
+                            <div><strong>Joined:</strong> {{ user_profile.date_joined|date:"M j, Y" }}</div>
+                            {% if user_profile.last_login %}
+                            <div><strong>Last Login:</strong> {{ user_profile.last_login|date:"M j, Y g:i A" }}</div>
+                            {% endif %}
+                            {% if user_profile.is_deleted %}
+                            <div class="text-danger"><strong>Deleted:</strong> {{ user_profile.deleted_at|date:"M j, Y g:i A" }}</div>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    {# Dangerous Actions - User Admin access #}
+                    {% if is_super_admin or user_permissions.user.can_delete %}
+                        <!-- Dangerous Actions -->
+                        <div class="border-top pt-3">
+                            <h6 class="text-danger">Dangerous Actions</h6>
+                            
+                            {% if not user_profile.is_deleted %}
+                            <form method="post" class="mb-2">
+                                {% csrf_token %}
+                                <input type="hidden" name="action" value="soft_delete">
+                                <button type="submit" class="btn btn-sm btn-outline-danger w-100"
+                                        title="Soft Delete Account"
+                                        onclick="return confirm('Are you sure you want to soft delete this account? This action can be reversed.')">
+                                    <i class="fas fa-trash"></i> Soft Delete Account
+                                </button>
+                            </form>
+                            {% else %}
+                            <form method="post" class="mb-2">
+                                {% csrf_token %}
+                                <input type="hidden" name="action" value="restore">
+                                <button type="submit" class="btn btn-sm btn-outline-success w-100"
+                                        title="Restore Account"
+                                        onclick="return confirm('Are you sure you want to restore this account?')">
+                                    <i class="fas fa-undo"></i> Restore Account
+                                </button>
+                            </form>
+                            {% endif %}
+                            
+                            <div class="alert alert-warning small mt-2">
+                                <i class="fas fa-exclamation-triangle"></i>
+                                <strong>Note:</strong> Soft delete anonymizes user data but preserves transaction history.
+                            </div>
+                        </div>
+                    {% else %}
+                        <!-- Dangerous Actions - Disabled -->
+                        <div class="border-top pt-3">
+                            <h6 class="text-danger">Dangerous Actions</h6>
+                            
+                            <span class="disabled-permission-btn d-block">
+                                <span class="permission-tooltip">
+                                    <button type="button" class="btn btn-sm btn-outline-danger w-100" disabled>
+                                        <i class="fas fa-trash"></i> Delete Account
+                                    </button>
+                                    <span class="tooltip-content">
+                                        <strong>Permission Required</strong><br>
+                                        Required: User Admin (full access)
+                                    </span>
+                                </span>
+                            </span>
+                            
+                            <div class="alert alert-warning small mt-2">
+                                <i class="fas fa-exclamation-triangle"></i>
+                                <strong>Note:</strong> Only User Admins can delete accounts.
+                            </div>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- Quick Stats -->
+            <div class="card mt-3">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="fas fa-chart-pie"></i> Quick Stats</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row text-center">
+                        <div class="col-6 border-end">
+                            <h5 class="text-warning">{{ user_profile.coin_account.balance|default:0|floatformat:0 }}</h5>
+                            <small class="text-muted">Coins</small>
+                        </div>
+                        <div class="col-6">
+                            <h5 class="text-info">{{ user_profile.userepisodeunlock_set.count }}</h5>
+                            <small class="text-muted">Unlocks</small>
+                        </div>
+                    </div>
+                    <hr>
+                    <div class="row text-center">
+                        <div class="col-6 border-end">
+                            <h5 class="text-success">{{ user_profile.watch_history.count }}</h5>
+                            <small class="text-muted">Watched</small>
+                        </div>
+                        <div class="col-6">
+                            <h5 class="text-primary">{{ completed_purchases_count|default:0 }}</h5>
+                            <small class="text-muted">Purchases</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Form validation
+document.querySelector('form').addEventListener('submit', function(e) {
+    const email = document.getElementById('email').value;
+    const phone = document.getElementById('phone_number').value;
+    
+    // Basic validation
+    if (email && !isValidEmail(email)) {
+        alert('Please enter a valid email address.');
+        e.preventDefault();
+        return;
+    }
+    
+    if (phone && !isValidPhone(phone)) {
+        alert('Please enter a valid phone number.');
+        e.preventDefault();
+        return;
+    }
+});
+
+function isValidEmail(email) {
+    const re = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    return re.test(email);
+}
+
+function isValidPhone(phone) {
+    const re = /^[\+]?[1-9][\d]{0,15}$/;
+    return re.test(phone.replace(/[\s\-\(\)]/g, ''));
+}
+
+// Permission tooltip click handler
+document.addEventListener('DOMContentLoaded', function() {
+    document.addEventListener('click', function(e) {
+        const disabledBtn = e.target.closest('.disabled-permission-btn');
+        if (disabledBtn) {
+            const tooltip = disabledBtn.querySelector('.permission-tooltip');
+            if (tooltip) {
+                // Toggle active state
+                const wasActive = tooltip.classList.contains('active');
+                
+                // Close all other tooltips
+                document.querySelectorAll('.permission-tooltip.active').forEach(t => {
+                    t.classList.remove('active');
+                });
+                
+                // Toggle this tooltip
+                if (!wasActive) {
+                    tooltip.classList.add('active');
+                }
+            }
+            e.stopPropagation();
+        } else {
+            // Close all tooltips when clicking outside
+            document.querySelectorAll('.permission-tooltip.active').forEach(t => {
+                t.classList.remove('active');
+            });
+        }
+    });
+});
+</script>
+{% endblock %}

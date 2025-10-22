@@ -1,42 +1,42 @@
 #!/bin/sh
 
-# ----------------------
-# Step 1: Setup Venv
-# ----------------------
-([ -d "antenv" ] || python3 -m venv antenv)
+# ================================================
+# KadhaiShorts Backend Deployment Script
+# ================================================
+
+# Setup virtual environment (only if doesn't exist)
+[ -d "antenv" ] || python3 -m venv antenv
 . antenv/bin/activate
 
-# ----------------------
-# Step 2: Install Deps
-# ----------------------
-pip install --upgrade pip
+# Install dependencies
+pip install --upgrade pip setuptools
 pip install -r requirements.txt
 
-# ----------------------
-# Step 3: Django Setup
-# ----------------------
-# Set production environment
-export DJANGO_ENVIRONMENT=production
+# Set environment (defaults to production, override with DJANGO_ENVIRONMENT env var)
+export DJANGO_ENVIRONMENT=${DJANGO_ENVIRONMENT:-production}
 export DJANGO_SETTINGS_MODULE=core.auto_settings
 
+# Run critical Django setup (fast operations only)
+python manage.py migrate --noinput
 python manage.py collectstatic --noinput
-python manage.py migrate
+python manage.py init_cms_roles
 
-# ----------------------
-# Step 4: Calculate Gunicorn Workers
-# ----------------------
-# Detect number of CPU cores
-CPU_CORES=$(nproc)
-# Apply Gunicorn rule: (2 x cores) + 1
+# Calculate optimal Gunicorn workers: (2 x cores) + 1
+CPU_CORES=$(nproc 2>/dev/null || echo 2)
 WORKERS=$(expr 2 \* "$CPU_CORES" + 1)
 
-echo "Detected $CPU_CORES CPU cores. Starting Gunicorn with $WORKERS workers."
-
-# ----------------------
-# Step 5: Run Gunicorn
-# ----------------------
-gunicorn core.wsgi:application \
+# Start Gunicorn with optimized settings
+exec gunicorn core.wsgi:application \
     --bind=0.0.0.0:8000 \
     --workers=$WORKERS \
+    --worker-class=sync \
+    --worker-tmp-dir=/dev/shm \
+    --threads=2 \
     --timeout=600 \
-    --access-logfile=-
+    --keep-alive=5 \
+    --max-requests=1000 \
+    --max-requests-jitter=50 \
+    --access-logfile=- \
+    --error-logfile=- \
+    --log-level=info \
+    --preload

@@ -313,11 +313,11 @@ async function updateOnlineCount() {
 
 async function loadRecentEvents() {
     try {
-        const response = await fetch('/analytics/ajax/realtime-stats/');
+        const response = await fetch('/dashboard/ajax/realtime-analytics/');
         const data = await response.json();
         
-        if (data.success && data.recent_events) {
-            const eventsHtml = data.recent_events.map(event => `
+        if (data.success && data.data && data.data.recent_events) {
+            const eventsHtml = data.data.recent_events.map(event => `
                 <tr>
                     <td>${event.event_type}</td>
                     <td>${event.user || 'Anonymous'}</td>

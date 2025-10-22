@@ -59,6 +59,12 @@ class CustomUser(AbstractUser):
     date_of_birth = models.DateField(null=True, blank=True)
     notifications_enabled = models.BooleanField(default=True)
 
+    # CMS Access Control
+    allow_cms_login = models.BooleanField(
+        default=False,
+        help_text="Allow this user to access the CMS admin dashboard"
+    )
+
     # Soft delete fields
     is_deleted = models.BooleanField(default=False)
     deleted_at = models.DateTimeField(null=True, blank=True)

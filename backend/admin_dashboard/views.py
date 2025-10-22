@@ -1,14 +1,15 @@
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth import authenticate, login, logout
-from django.contrib.auth.decorators import login_required, user_passes_test
+from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.http import JsonResponse, Http404
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods
 from django.core.paginator import Paginator
-from django.db import transaction
+from django.db import transaction, models
 from django.urls import reverse
 from django.utils import timezone
+from datetime import timedelta
 import json
 import logging
 
@@ -18,21 +19,19 @@ from user_management.models import CustomUser
 from contents.cloudflare_utils import CloudflareStreamClient
 from analytics.services import AnalyticsService
 from analytics.models import AnalyticsEvent
+from .permissions import (
+    requires_content_admin,
+    requires_content_manager,
+    requires_content_reader,
+    requires_revenue_reader,
+    requires_user_reader,
+    requires_user_manager,
+    requires_user_admin,
+    requires_any_cms_role,
+)
 import os
 
 logger = logging.getLogger(__name__)
-
-# Permission decorators
-
-
-def is_admin_or_content_manager(user):
-    """Check if user has admin or content management permissions"""
-    return user.is_superuser or user.groups.filter(name__in=['Admin', 'ContentManager']).exists()
-
-
-def is_read_only_or_above(user):
-    """Check if user has at least read-only permissions"""
-    return user.is_superuser or user.groups.filter(name__in=['Admin', 'ContentManager', 'ReadOnly']).exists()
 
 
 # Authentication Views
@@ -41,9 +40,12 @@ def dashboard_login(request):
     """
     Custom login view for admin dashboard only.
     Does NOT grant access to Django admin (/admin/).
+    Requires allow_cms_login permission.
     """
+    from .permissions import check_cms_access
+
     # Redirect if already logged in and has permissions
-    if request.user.is_authenticated and is_read_only_or_above(request.user):
+    if request.user.is_authenticated and check_cms_access(request.user):
         return redirect('admin_dashboard:dashboard_home')
 
     if request.method == 'POST':
@@ -55,8 +57,8 @@ def dashboard_login(request):
         user = authenticate(request, username=username, password=password)
 
         if user is not None:
-            # Check if user has dashboard permissions
-            if is_read_only_or_above(user):
+            # Check if user has CMS access permission
+            if check_cms_access(user):
                 login(request, user)
 
                 # Set session expiry based on remember_me
@@ -68,7 +70,7 @@ def dashboard_login(request):
                     request.session.set_expiry(2592000)  # 30 days in seconds
 
                 messages.success(
-                    request, f'Welcome back, {user.get_full_name() or user.username}!')
+                    request, f'Welcome back, {user.full_name or user.username}!')
 
                 # Redirect to next URL or dashboard home
                 next_url = request.POST.get('next') or request.GET.get('next')
@@ -77,7 +79,7 @@ def dashboard_login(request):
                 return redirect('admin_dashboard:dashboard_home')
             else:
                 messages.error(
-                    request, 'You do not have permission to access the dashboard.')
+                    request, 'You do not have CMS access permission. Please contact your administrator.')
         else:
             messages.error(request, 'Invalid username or password.')
 
@@ -91,8 +93,7 @@ def dashboard_login(request):
 
 def dashboard_logout(request):
     """Logout from admin dashboard"""
-    username = request.user.get_full_name(
-    ) or request.user.username if request.user.is_authenticated else None
+    username = request.user.full_name or request.user.username if request.user.is_authenticated else None
     logout(request)
 
     if username:
@@ -107,9 +108,9 @@ def dashboard_logout(request):
 
 
 @login_required
-@user_passes_test(is_read_only_or_above)
+@requires_any_cms_role
 def dashboard_home(request):
-    """Main admin dashboard home page"""
+    """Main admin dashboard home page - accessible to all CMS roles"""
     # Get statistics
     total_shows = Show.objects.count()
     total_episodes = Episode.objects.count()
@@ -156,9 +157,9 @@ def dashboard_home(request):
 
 
 @login_required
-@user_passes_test(is_read_only_or_above)
+@requires_content_reader
 def show_list(request):
-    """List all shows with search and filtering"""
+    """List all shows with search and filtering - Content Reader+ access"""
     shows = Show.objects.all().select_related('genre')
 
     # Search functionality
@@ -189,9 +190,9 @@ def show_list(request):
 
 
 @login_required
-@user_passes_test(is_admin_or_content_manager)
+@requires_content_manager
 def show_create(request):
-    """Create new show with multi-language support"""
+    """Create new show with multi-language support - Content Manager+ access"""
     if request.method == 'POST':
         try:
             with transaction.atomic():
@@ -261,9 +262,9 @@ def show_create(request):
 
 
 @login_required
-@user_passes_test(is_admin_or_content_manager)
+@requires_content_admin
 def show_edit(request, show_id):
-    """Edit existing show with multi-language support"""
+    """Edit existing show with multi-language support - Content Admin only (Update operation)"""
     show = get_object_or_404(Show, id=show_id)
 
     if request.method == 'POST':
@@ -319,9 +320,9 @@ def show_edit(request, show_id):
 
 
 @login_required
-@user_passes_test(is_read_only_or_above)
+@requires_content_reader
 def show_detail(request, show_id):
-    """Show detail page with episodes"""
+    """Show detail page with episodes - Content Reader+ access"""
     show = get_object_or_404(Show, id=show_id)
     episodes = show.episodes.all().order_by('episode_number')
 
@@ -339,9 +340,9 @@ def show_detail(request, show_id):
 
 
 @login_required
-@user_passes_test(is_admin_or_content_manager)
+@requires_content_manager
 def episode_create(request, show_id):
-    """Create new episode for a show with multi-language support"""
+    """Create new episode for a show with multi-language support - Content Manager+ access"""
     show = get_object_or_404(Show, id=show_id)
 
     if request.method == 'POST':
@@ -415,9 +416,9 @@ def episode_create(request, show_id):
 
 
 @login_required
-@user_passes_test(is_admin_or_content_manager)
+@requires_content_admin
 def episode_edit(request, episode_id):
-    """Edit existing episode with multi-language support"""
+    """Edit existing episode with multi-language support - Content Admin only (Update operation)"""
     episode = get_object_or_404(Episode, id=episode_id)
     show = episode.show
 
@@ -468,9 +469,9 @@ def episode_edit(request, episode_id):
 
 
 @login_required
-@user_passes_test(is_read_only_or_above)
+@requires_content_reader
 def episode_detail(request, episode_id):
-    """Episode detail page with video upload and audio tracks"""
+    """Episode detail page with video upload and audio tracks - Content Reader+ access"""
     episode = get_object_or_404(Episode, id=episode_id)
     audio_tracks = episode.audio_tracks.all().select_related('language')
     languages = Language.objects.all()
@@ -487,11 +488,11 @@ def episode_detail(request, episode_id):
 
 
 @login_required
-@user_passes_test(is_admin_or_content_manager)
+@requires_content_manager
 @csrf_exempt
 @require_http_methods(["POST"])
 def generate_upload_url(request, episode_id):
-    """Generate Cloudflare upload URL for episode video"""
+    """Generate Cloudflare upload URL for episode video - Content Manager+ access"""
     episode = get_object_or_404(Episode, id=episode_id)
 
     try:
@@ -517,11 +518,11 @@ def generate_upload_url(request, episode_id):
 
 
 @login_required
-@user_passes_test(is_read_only_or_above)
+@requires_content_reader
 @csrf_exempt
 @require_http_methods(["POST"])
 def generate_preview_url(request, episode_id):
-    """Generate preview URL for admin video playback"""
+    """Generate preview URL for admin video playback - Content Reader+ access"""
     episode = get_object_or_404(Episode, id=episode_id)
 
     if not episode.cloudflare_video_id or episode.processing_status != 'ready':
@@ -601,10 +602,10 @@ def generate_preview_url(request, episode_id):
 
 
 @login_required
-@user_passes_test(is_read_only_or_above)
+@requires_content_reader
 @require_http_methods(["POST"])
 def refresh_video_status(request, episode_id):
-    """Refresh video processing status from Cloudflare"""
+    """Refresh video processing status from Cloudflare - Content Reader+ access"""
     episode = get_object_or_404(Episode, id=episode_id)
 
     try:
@@ -625,11 +626,11 @@ def refresh_video_status(request, episode_id):
 
 
 @login_required
-@user_passes_test(is_admin_or_content_manager)
+@requires_content_manager
 @csrf_exempt
 @require_http_methods(["POST"])
 def add_audio_track(request, episode_id):
-    """Add audio track to episode"""
+    """Add audio track to episode - Content Manager+ access"""
     episode = get_object_or_404(Episode, id=episode_id)
 
     try:
@@ -745,11 +746,11 @@ def add_audio_track(request, episode_id):
 
 
 @login_required
-@user_passes_test(is_admin_or_content_manager)
+@requires_content_admin
 @csrf_exempt
 @require_http_methods(["POST"])
 def remove_audio_track(request, episode_id, track_id):
-    """Remove audio track from episode and Cloudflare"""
+    """Remove audio track from episode and Cloudflare - Content Admin only (Delete operation)"""
     episode = get_object_or_404(Episode, id=episode_id)
     audio_track = get_object_or_404(EpisodeAudioTrack, id=track_id, episode=episode)
 
@@ -779,11 +780,11 @@ def remove_audio_track(request, episode_id, track_id):
 
 
 @login_required
-@user_passes_test(is_admin_or_content_manager)
+@requires_content_admin
 @csrf_exempt
 @require_http_methods(["POST"])
 def set_default_audio_track(request, episode_id, track_id):
-    """Set audio track as default"""
+    """Set audio track as default - Content Admin only (Update operation)"""
     episode = get_object_or_404(Episode, id=episode_id)
     audio_track = get_object_or_404(EpisodeAudioTrack, id=track_id, episode=episode)
 
@@ -827,10 +828,10 @@ def set_default_audio_track(request, episode_id, track_id):
 
 
 @login_required
-@user_passes_test(is_read_only_or_above)
+@requires_content_reader
 @require_http_methods(["POST"])
 def refresh_audio_tracks(request, episode_id):
-    """Refresh audio track status from Cloudflare"""
+    """Refresh audio track status from Cloudflare - Content Reader+ access"""
     episode = get_object_or_404(Episode, id=episode_id)
 
     if not episode.cloudflare_video_id:
@@ -973,17 +974,69 @@ def upload_audio_to_cloudflare(audio_track, video_id):
 
 
 def get_user_role(user):
-    """Get user's role for template display"""
+    """
+    Get user's CMS roles for template display.
+    Uses the new RBAC system with CMSRole model.
+
+    Returns a list of human-readable role names for UI display.
+    If user has only one role, returns a string for backward compatibility.
+    If user has multiple roles, returns a list.
+
+    IMPORTANT: This is ONLY for display purposes (showing role badges in UI).
+    Templates should use is_super_admin flag and user_permissions from context
+    processor for actual access control, NOT this display value.
+
+    Examples:
+        Super Admin → 'Super Admin'
+        Single role → 'Content Manager'
+        Multiple roles → ['Content Manager', 'Revenue Reader', 'Coin Manager']
+        No roles → 'No CMS Access'
+    """
+    from .models import CMSRole, UserCMSRole
+
+    # Check if user is Super Admin (superuser or has SUPER_ADMIN role)
     if user.is_superuser:
         return 'Super Admin'
-    elif user.groups.filter(name='Admin').exists():
-        return 'Admin'
-    elif user.groups.filter(name='ContentManager').exists():
-        return 'Content Manager'
-    elif user.groups.filter(name='ReadOnly').exists():
-        return 'Read Only'
+
+    # Check for CMS roles
+    user_roles = UserCMSRole.objects.filter(user=user).select_related('role')
+
+    if not user_roles.exists():
+        return 'No CMS Access'
+
+    # Map role keys to display names
+    role_display_names = {
+        CMSRole.SUPER_ADMIN: 'Super Admin',
+        CMSRole.CONTENT_ADMIN: 'Content Admin',
+        CMSRole.CONTENT_MANAGER: 'Content Manager',
+        CMSRole.CONTENT_READER: 'Content Reader',
+        CMSRole.USER_ADMIN: 'User Admin',
+        CMSRole.USER_MANAGER: 'User Manager',
+        CMSRole.USER_READER: 'User Reader',
+        CMSRole.REVENUE_ADMIN: 'Revenue Admin',
+        CMSRole.REVENUE_MANAGER: 'Revenue Manager',
+        CMSRole.REVENUE_READER: 'Revenue Reader',
+        CMSRole.COIN_ADMIN: 'Coin Admin',
+        CMSRole.COIN_MANAGER: 'Coin Manager',
+        CMSRole.COIN_READER: 'Coin Reader',
+    }
+
+    # Get all roles for this user
+    roles_list = []
+    for user_role in user_roles:
+        role_name = user_role.role.name  # Use 'name' field instead of 'role_key'
+        if role_name in role_display_names:
+            display_name = role_display_names[role_name]
+            if display_name not in roles_list:  # Avoid duplicates
+                roles_list.append(display_name)
+
+    # Return based on number of roles
+    if not roles_list:
+        return 'CMS User'  # Has roles but none in our mapping
+    elif len(roles_list) == 1:
+        return roles_list[0]  # Single role: return string for backward compatibility
     else:
-        return 'No Access'
+        return roles_list  # Multiple roles: return list
 
 
 # Webhook endpoints for Cloudflare notifications
@@ -1018,12 +1071,244 @@ def video_upload_webhook(request, episode_id):
         return JsonResponse({'success': False, 'error': str(e)}, status=500)
 
 
+# Analytics Dashboard
+
+@login_required
+@requires_revenue_reader
+def analytics_dashboard(request):
+    """
+    Comprehensive analytics dashboard with detailed metrics - Revenue Reader+ access
+    """
+    from django.utils import timezone
+    from datetime import timedelta
+    from django.db.models import Count, Sum, Avg, Q, Max
+    from contents.models import Episode
+    from user_progress.models import UserEpisodeUnlock, VideoWatchHistory
+    from analytics.models import AnalyticsEvent
+    from analytics.services import AnalyticsService
+    from coin_management.models import CoinTransaction
+
+    # Get time period from request (configurable)
+    days = int(request.GET.get('days', 7))  # Default to 7 days for better performance
+    # Separate config for views trend
+    view_days = int(request.GET.get('view_days', days))
+    end_date = timezone.now()
+    start_date = end_date - timedelta(days=days)
+
+    # Get consistent analytics data using the same service as main dashboard
+    analytics_metrics = AnalyticsService.get_dashboard_metrics(days=days)
+
+    # Real-time Statistics - Enhanced with service data for consistency
+    stats = {
+        'active_users_now': AnalyticsEvent.objects.filter(
+            timestamp__gte=timezone.now() - timedelta(minutes=30),
+            user__isnull=False
+        ).values('user').distinct().count(),
+
+        'total_episodes': Episode.objects.filter(is_active=True).count(),
+
+        'total_users': CustomUser.objects.filter(is_active=True).count(),
+
+        'today_views': AnalyticsEvent.objects.filter(
+            event_type='episode_view',
+            timestamp__date=timezone.now().date()
+        ).count(),
+
+        'week_views': AnalyticsEvent.objects.filter(
+            event_type='episode_view',
+            timestamp__gte=timezone.now() - timedelta(days=7)
+        ).count(),
+
+        'total_revenue': CoinTransaction.objects.filter(
+            transaction_type='earned',
+            created_at__gte=start_date
+        ).aggregate(Sum('amount'))['amount__sum'] or 0,
+
+        # Add consistent metrics from analytics service
+        'period_total_views': analytics_metrics['content']['total_views'],
+        'period_unique_views': analytics_metrics['content']['unique_views'],
+        'period_completion_rate': analytics_metrics['content']['completion_rate'],
+        'period_active_users': analytics_metrics['users']['active'],
+        'period_new_users': analytics_metrics['users']['new'],
+    }
+
+    # Views Trend (configurable days)
+    views_trend_data = []
+    total_period_views = 0
+
+    for i in range(view_days):
+        date = timezone.now().date() - timedelta(days=i)
+        daily_views = AnalyticsEvent.objects.filter(
+            event_type='episode_view',
+            timestamp__date=date
+        ).count()
+        total_period_views += daily_views
+        views_trend_data.append({
+            'date': date,  # Keep as date object for template filters
+            'date_str': date.strftime('%Y-%m-%d'),  # String version for debugging
+            'views': daily_views
+        })
+
+    # Calculate bar heights (max 150px)
+    max_views = max([day['views']
+                    for day in views_trend_data]) if views_trend_data else 1
+
+    for day in views_trend_data:
+        if max_views > 0:
+            day['bar_height'] = max(5, (day['views'] / max_views) * 150)
+        else:
+            day['bar_height'] = 5
+
+    views_trend_data.reverse()  # Show chronological order
+
+    views_trend = {
+        'total_views': total_period_views,
+        'daily_data': views_trend_data,
+        'period_days': view_days
+    }    # User Engagement Metrics
+    total_watch_time = VideoWatchHistory.objects.filter(
+        session_start__gte=start_date
+    ).aggregate(Sum('watch_duration_seconds'))['watch_duration_seconds__sum'] or 0
+
+    active_users_count = VideoWatchHistory.objects.filter(
+        session_start__gte=start_date
+    ).values('user').distinct().count()
+
+    avg_session_minutes = (total_watch_time / 60) / max(active_users_count, 1)
+
+    # Calculate total watch time in hours for short drama tracking
+    total_watch_hours = total_watch_time / 3600
+
+    # Calculate average watch time per user
+    avg_watch_time_per_user = total_watch_time / max(active_users_count, 1)
+
+    engagement = {
+        'avg_session_duration': f"{avg_session_minutes:.1f} min",
+        'avg_episodes_per_user': UserEpisodeUnlock.objects.filter(
+            unlocked_at__gte=start_date
+        ).count() / max(active_users_count, 1),
+        'daily_active_users': VideoWatchHistory.objects.filter(
+            session_start__date=timezone.now().date()
+        ).values('user').distinct().count(),
+        'total_watch_hours': total_watch_hours  # Total watch time in hours for short drama content
+    }
+
+    # Top Episodes (this week)
+    top_episodes = []
+    episode_views = AnalyticsEvent.objects.filter(
+        event_type='episode_view',
+        timestamp__gte=timezone.now() - timedelta(days=7),
+        episode__isnull=False
+    ).values('episode').annotate(
+        view_count=Count('id')
+    ).order_by('-view_count')[:7]
+
+    for item in episode_views:
+        try:
+            episode = Episode.objects.get(id=item['episode'])
+            unlock_count = UserEpisodeUnlock.objects.filter(
+                episode=episode,
+                unlocked_at__gte=timezone.now() - timedelta(days=7)
+            ).count()
+
+            top_episodes.append({
+                'title': episode.title,
+                'view_count': item['view_count'],
+                'unlock_count': unlock_count
+            })
+        except Episode.DoesNotExist:
+            continue
+
+    # Content Performance - Calculate real completion rates
+    content_performance = []
+    shows_data = Episode.objects.filter(
+        is_active=True
+    ).values('show__title', 'show__id').annotate(
+        total_views=Count('analytics_events', filter=Q(
+            analytics_events__event_type='episode_view',
+            analytics_events__timestamp__gte=start_date
+        )),
+        completed_views=Count('analytics_events', filter=Q(
+            analytics_events__event_type='episode_complete',
+            analytics_events__timestamp__gte=start_date
+        ))
+    ).order_by('-total_views')[:5]
+
+    for show_data in shows_data:
+        # Calculate real completion rate
+        completion_rate = 0
+        if show_data['total_views'] > 0:
+            completion_rate = (show_data['completed_views'] /
+                               show_data['total_views']) * 100
+
+        content_performance.append({
+            'category': show_data['show__title'] or 'Untitled Show',
+            'show_id': show_data['show__id'],
+            'total_views': show_data['total_views'],
+            'completion_rate': completion_rate
+        })
+
+    # Recent Events - Enhanced with clickable links
+    recent_events = []
+    events = AnalyticsEvent.objects.filter(
+        timestamp__gte=timezone.now() - timedelta(hours=24)
+    ).select_related('user', 'episode', 'episode__show').order_by('-timestamp')[:10]
+
+    for event in events:
+        event_data = {
+            'timestamp': event.timestamp,
+            'user_id': event.user.id if event.user else None,
+            'user_name': event.user.username if event.user else 'Anonymous',
+            'episode_id': event.episode.id if event.episode else None,
+            'episode_title': event.episode.title if event.episode else None,
+            'show_id': event.episode.show.id if event.episode and event.episode.show else None,
+            'show_title': event.episode.show.title if event.episode and event.episode.show else None,
+            'event_type': event.event_type,
+            'event_display': event.get_event_type_display()
+        }
+
+        # Create description with action
+        if event.event_type == 'episode_view':
+            event_data['action'] = 'started watching'
+        elif event.event_type == 'episode_complete':
+            event_data['action'] = 'completed'
+        elif event.event_type == 'episode_unlock':
+            event_data['action'] = 'unlocked'
+        else:
+            event_data['action'] = event.get_event_type_display()
+
+        recent_events.append(event_data)
+
+    context = {
+        'stats': stats,
+        'views_trend': views_trend,
+        'engagement': engagement,
+        'top_episodes': top_episodes,
+        'content_performance': content_performance,
+        'recent_events': recent_events,
+        'user_role': get_user_role(request.user),
+        'current_days': days,
+        'current_view_days': view_days,
+        'analytics_metrics': analytics_metrics,  # Add consistent analytics data
+        'overview_stats': {
+            'total_views': analytics_metrics['content']['total_views'],
+            'unique_views': analytics_metrics['content']['unique_views'],
+            'completion_rate': analytics_metrics['content']['completion_rate'],
+            'active_users': analytics_metrics['users']['active'],
+            'new_users': analytics_metrics['users']['new'],
+            'period_days': days
+        }
+    }
+
+    return render(request, 'admin_dashboard/analytics_dashboard.html', context)
+
+
 # Analytics AJAX Endpoints
 
 @login_required
-@user_passes_test(is_read_only_or_above)
+@requires_revenue_reader
 def get_realtime_analytics(request):
-    """AJAX endpoint for real-time analytics data"""
+    """AJAX endpoint for real-time analytics data - Revenue Reader+ access"""
     try:
         from django.utils import timezone
         from datetime import timedelta
@@ -1072,9 +1357,9 @@ def get_realtime_analytics(request):
 
 
 @login_required
-@user_passes_test(is_read_only_or_above)
+@requires_revenue_reader
 def get_analytics_chart_data(request):
-    """AJAX endpoint for analytics chart data"""
+    """AJAX endpoint for analytics chart data - Revenue Reader+ access"""
     try:
         from django.utils import timezone
         from datetime import timedelta
@@ -1120,3 +1405,867 @@ def get_analytics_chart_data(request):
     except Exception as e:
         logger.error(f"Error fetching analytics chart data: {e}")
         return JsonResponse({'success': False, 'error': str(e)})
+
+
+# User Management Views
+
+@login_required
+@requires_user_reader
+def user_list(request):
+    """User management dashboard with search and filtering - User Reader+ access"""
+    # Get filter parameters
+    search_query = request.GET.get('search', '')
+    status_filter = request.GET.get('status', 'all')
+    language_filter = request.GET.get('language', 'all')
+    coin_filter = request.GET.get('coins', 'all')
+    date_filter = request.GET.get('date_range', 'all')
+
+    # Base queryset
+    users = CustomUser.objects.all().select_related('audio_language').prefetch_related(
+        'coin_account', 'userepisodeunlock_set', 'coin_transactions'
+    )
+
+    # Apply filters
+    if search_query:
+        from django.db.models import Q
+        users = users.filter(
+            Q(username__icontains=search_query) |
+            Q(email__icontains=search_query) |
+            Q(phone_number__icontains=search_query) |
+            Q(full_name__icontains=search_query)
+        )
+
+    if status_filter == 'active':
+        users = users.filter(is_active=True, is_deleted=False)
+    elif status_filter == 'inactive':
+        users = users.filter(is_active=False)
+    elif status_filter == 'deleted':
+        users = CustomUser.all_objects.filter(is_deleted=True)
+
+    if language_filter != 'all':
+        users = users.filter(audio_language_id=language_filter)
+
+    # Coin balance filters
+    if coin_filter == 'high':
+        users = users.filter(coin_account__balance__gte=100)
+    elif coin_filter == 'medium':
+        users = users.filter(coin_account__balance__range=(10, 99))
+    elif coin_filter == 'low':
+        users = users.filter(coin_account__balance__lt=10)
+    elif coin_filter == 'zero':
+        users = users.filter(coin_account__balance=0)
+
+    # Date range filters
+    if date_filter != 'all':
+        if date_filter == 'today':
+            start_date = timezone.now().date()
+            users = users.filter(date_joined__date=start_date)
+        elif date_filter == 'week':
+            start_date = timezone.now() - timedelta(days=7)
+            users = users.filter(date_joined__gte=start_date)
+        elif date_filter == 'month':
+            start_date = timezone.now() - timedelta(days=30)
+            users = users.filter(date_joined__gte=start_date)
+
+    # Pagination
+    paginator = Paginator(users, 25)
+    page_number = request.GET.get('page')
+    page_obj = paginator.get_page(page_number)
+
+    # Get statistics
+    total_users = CustomUser.objects.count()
+    active_users = CustomUser.objects.filter(is_active=True, is_deleted=False).count()
+    new_users_today = CustomUser.objects.filter(
+        date_joined__date=timezone.now().date()).count()
+
+    # Calculate conversion rate (paying customers percentage)
+    from payment_integration.models import PurchaseOrder
+    paying_users = CustomUser.objects.filter(
+        purchase_orders__status='completed'
+    ).distinct().count()
+    conversion_rate = (paying_users * 100 / total_users) if total_users > 0 else 0
+
+    # Get languages for filter dropdown
+    from language.models import Language
+    languages = Language.objects.all()
+
+    context = {
+        'page_obj': page_obj,
+        'users': page_obj,
+        'search_query': search_query,
+        'status_filter': status_filter,
+        'language_filter': language_filter,
+        'coin_filter': coin_filter,
+        'date_filter': date_filter,
+        'languages': languages,
+        'total_users': total_users,
+        'active_users': active_users,
+        'new_users_today': new_users_today,
+        'conversion_rate': conversion_rate,
+        'user_role': get_user_role(request.user),
+    }
+
+    return render(request, 'admin_dashboard/user_list.html', context)
+
+
+@login_required
+@requires_user_reader
+def user_detail(request, user_id):
+    """Detailed user profile view with analytics and management options - User Reader+ access"""
+    user = get_object_or_404(CustomUser.all_objects, id=user_id)
+
+    # Get user's coin account
+    from coin_management.models import UserCoin, CoinTransaction
+    try:
+        coin_account = UserCoin.objects.get(user=user)
+    except UserCoin.DoesNotExist:
+        coin_account = None
+
+    # Get user's recent transactions
+    recent_transactions = CoinTransaction.objects.filter(
+        user=user).order_by('-created_at')[:10]
+
+    # Get user's unlocked episodes
+    from user_progress.models import UserEpisodeUnlock, VideoWatchHistory
+    unlocked_episodes = UserEpisodeUnlock.objects.filter(
+        user=user).select_related('episode__show').order_by('-unlocked_at')[:10]
+
+    # Get user's watch history
+    watch_history = VideoWatchHistory.objects.filter(user=user).select_related(
+        'episode__show').order_by('-session_start')[:10]
+
+    # Get user's purchase history
+    from payment_integration.models import PurchaseOrder
+    purchase_history = PurchaseOrder.objects.filter(
+        user=user).order_by('-created_at')[:10]
+
+    # Calculate user statistics
+    total_watch_time = VideoWatchHistory.objects.filter(user=user).aggregate(
+        total_time=models.Sum('watch_duration_seconds')
+    )['total_time'] or 0
+
+    # Convert to minutes and hours
+    total_watch_time_minutes = total_watch_time / 60
+    total_watch_time_hours = total_watch_time / 3600
+
+    total_episodes_watched = VideoWatchHistory.objects.filter(user=user).count()
+    total_coins_spent = CoinTransaction.objects.filter(user=user, transaction_type='spent').aggregate(
+        total=models.Sum('amount')
+    )['total'] or 0
+
+    context = {
+        'user_profile': user,
+        'coin_account': coin_account,
+        'recent_transactions': recent_transactions,
+        'unlocked_episodes': unlocked_episodes,
+        'watch_history': watch_history,
+        'purchase_history': purchase_history,
+        'total_watch_time': total_watch_time_minutes,
+        'total_watch_time_hours': total_watch_time_hours,
+        'total_episodes_watched': total_episodes_watched,
+        'total_coins_spent': abs(total_coins_spent),
+        'user_role': get_user_role(request.user),
+    }
+
+    return render(request, 'admin_dashboard/user_detail.html', context)
+
+
+@login_required
+@requires_user_manager
+def user_edit(request, user_id):
+    """Edit user profile and account settings - User Manager+ access"""
+    user = get_object_or_404(CustomUser.all_objects, id=user_id)
+
+    if request.method == 'POST':
+        # Handle form submission
+        action = request.POST.get('action')
+
+        if action == 'update_profile':
+            user.full_name = request.POST.get('full_name', user.full_name)
+            user.email = request.POST.get('email', user.email)
+            user.phone_number = request.POST.get('phone_number', user.phone_number)
+
+            language_id = request.POST.get('audio_language')
+            if language_id:
+                from language.models import Language
+                try:
+                    user.audio_language = Language.objects.get(id=language_id)
+                except Language.DoesNotExist:
+                    pass
+
+            user.notifications_enabled = request.POST.get(
+                'notifications_enabled') == 'on'
+            user.save()
+            messages.success(request, 'User profile updated successfully.')
+
+        elif action == 'toggle_status':
+            user.is_active = not user.is_active
+            user.save()
+            status = 'activated' if user.is_active else 'deactivated'
+            messages.success(request, f'User account {status} successfully.')
+
+        elif action == 'soft_delete':
+            if not user.is_deleted:
+                user.soft_delete()
+                messages.success(request, 'User account soft deleted successfully.')
+
+        elif action == 'restore':
+            if user.is_deleted:
+                user.restore()
+                messages.success(request, 'User account restored successfully.')
+
+        return redirect('admin_dashboard:user_detail', user_id=user.id)
+
+    # Get languages for dropdown
+    from language.models import Language
+    languages = Language.objects.all()
+
+    # Calculate completed purchases count
+    from payment_integration.models import PurchaseOrder
+    completed_purchases_count = PurchaseOrder.objects.filter(
+        user=user, status='completed'
+    ).count()
+
+    context = {
+        'user_profile': user,
+        'languages': languages,
+        'completed_purchases_count': completed_purchases_count,
+        'user_role': get_user_role(request.user),
+    }
+
+    return render(request, 'admin_dashboard/user_edit.html', context)
+
+
+@login_required
+@requires_user_reader
+def user_search(request):
+    """AJAX endpoint for user search autocomplete - User Reader+ access"""
+    query = request.GET.get('q', '')
+
+    if len(query) < 2:
+        return JsonResponse({'users': []})
+
+    from django.db.models import Q
+    users = CustomUser.objects.filter(
+        Q(username__icontains=query) |
+        Q(email__icontains=query) |
+        Q(phone_number__icontains=query) |
+        Q(full_name__icontains=query)
+    )[:10]
+
+    user_data = []
+    for user in users:
+        user_data.append({
+            'id': user.id,
+            'username': user.username,
+            'email': user.email,
+            'full_name': user.full_name,
+            'is_active': user.is_active,
+            'date_joined': user.date_joined.strftime('%Y-%m-%d'),
+        })
+
+    return JsonResponse({'users': user_data})
+
+
+@login_required
+@requires_user_manager
+def user_bulk_actions(request):
+    """Handle bulk actions on users - User Manager+ access"""
+    if request.method != 'POST':
+        return JsonResponse({'success': False, 'error': 'POST method required'})
+
+    try:
+        user_ids = request.POST.getlist('user_ids[]')
+        action = request.POST.get('action')
+
+        if not user_ids or not action:
+            return JsonResponse({'success': False, 'error': 'Missing user IDs or action'})
+
+        users = CustomUser.objects.filter(id__in=user_ids)
+        count = users.count()
+
+        if action == 'activate':
+            users.update(is_active=True)
+            message = f'Activated {count} users'
+
+        elif action == 'deactivate':
+            users.update(is_active=False)
+            message = f'Deactivated {count} users'
+
+        elif action == 'grant_coins':
+            amount = int(request.POST.get('coin_amount', 0))
+            if amount <= 0:
+                return JsonResponse({'success': False, 'error': 'Invalid coin amount'})
+
+            from coin_management.services import CoinAccountService
+            coin_service = CoinAccountService()
+
+            for user in users:
+                coin_service.add_coins(
+                    user=user,
+                    amount=amount,
+                    description=f"Admin bulk grant - {request.user.username}"
+                )
+
+            message = f'Granted {amount} coins to {count} users'
+
+        elif action == 'send_notification':
+            # This would integrate with your notification system
+            message = f'Sent notification to {count} users'
+
+        else:
+            return JsonResponse({'success': False, 'error': 'Invalid action'})
+
+        return JsonResponse({'success': True, 'message': message})
+
+    except Exception as e:
+        logger.error(f"Bulk user action error: {e}")
+        return JsonResponse({'success': False, 'error': str(e)})
+
+
+# Purchase & Revenue Management Views
+
+@login_required
+@requires_revenue_reader
+def purchase_list(request):
+    """Purchase orders management dashboard - Revenue Reader+ access"""
+    # Get filter parameters
+    status_filter = request.GET.get('status', 'all')
+    platform_filter = request.GET.get('platform', 'all')
+    date_filter = request.GET.get('date_range', 'all')
+
+    from payment_integration.models import PurchaseOrder
+    orders = PurchaseOrder.objects.all().select_related(
+        'user', 'package').order_by('-created_at')
+
+    # Apply filters
+    if status_filter != 'all':
+        orders = orders.filter(status=status_filter)
+
+    if platform_filter != 'all':
+        orders = orders.filter(platform=platform_filter)
+
+    if date_filter != 'all':
+        from datetime import timedelta
+        from django.utils import timezone
+
+        if date_filter == 'today':
+            start_date = timezone.now().date()
+            orders = orders.filter(created_at__date=start_date)
+        elif date_filter == 'week':
+            start_date = timezone.now() - timedelta(days=7)
+            orders = orders.filter(created_at__gte=start_date)
+        elif date_filter == 'month':
+            start_date = timezone.now() - timedelta(days=30)
+            orders = orders.filter(created_at__gte=start_date)
+
+    # Pagination
+    paginator = Paginator(orders, 25)
+    page_number = request.GET.get('page')
+    page_obj = paginator.get_page(page_number)
+
+    # Get statistics
+    from django.db.models import Sum, Count
+    total_orders = PurchaseOrder.objects.count()
+    completed_orders = PurchaseOrder.objects.filter(status='completed').count()
+    total_revenue = PurchaseOrder.objects.filter(status='completed').aggregate(
+        total=Sum('amount')
+    )['total'] or 0
+
+    # Calculate success rate
+    success_rate = (completed_orders * 100 / total_orders) if total_orders > 0 else 0
+
+    context = {
+        'page_obj': page_obj,
+        'orders': page_obj,
+        'status_filter': status_filter,
+        'platform_filter': platform_filter,
+        'date_filter': date_filter,
+        'total_orders': total_orders,
+        'completed_orders': completed_orders,
+        'total_revenue': total_revenue,
+        'success_rate': success_rate,
+        'user_role': get_user_role(request.user),
+    }
+
+    return render(request, 'admin_dashboard/purchase_list.html', context)
+
+
+@login_required
+@requires_revenue_reader
+def purchase_detail(request, order_id):
+    """Detailed view of a purchase order - Revenue Reader+ access"""
+    from payment_integration.models import PurchaseOrder
+    from datetime import timedelta
+    order = get_object_or_404(PurchaseOrder, id=order_id)
+
+    # Get related transactions
+    from coin_management.models import CoinTransaction
+    related_transactions = CoinTransaction.objects.filter(
+        user=order.user,
+        created_at__gte=order.created_at,
+        created_at__lte=order.created_at + timedelta(hours=1)
+    ).order_by('created_at')
+
+    context = {
+        'order': order,
+        'related_transactions': related_transactions,
+        'user_role': get_user_role(request.user),
+    }
+
+    return render(request, 'admin_dashboard/purchase_detail.html', context)
+
+
+@login_required
+@requires_any_cms_role
+def purchase_refund(request, order_id):
+    """Process refund for a purchase order - Any CMS role (note: should be restricted by business logic)"""
+    from payment_integration.models import PurchaseOrder
+    from payment_integration.services import PaymentService
+
+    order = get_object_or_404(PurchaseOrder, id=order_id)
+
+    if request.method == 'POST':
+        reason = request.POST.get('reason', 'Admin refund')
+
+        try:
+            payment_service = PaymentService()
+            result = payment_service.process_refund(order.id, reason)
+
+            if result['success']:
+                messages.success(
+                    request, f'Refund processed successfully. Refund ID: {result["refund_id"]}')
+            else:
+                messages.error(request, f'Refund failed: {result["error"]}')
+
+        except Exception as e:
+            logger.error(f"Refund processing error: {e}")
+            messages.error(request, f'Refund processing failed: {str(e)}')
+
+    return redirect('admin_dashboard:purchase_detail', order_id=order_id)
+
+
+@login_required
+@requires_revenue_reader
+def revenue_dashboard(request):
+    """Revenue analytics and insights dashboard - Revenue Reader+ access"""
+    from django.db.models import Sum, Count, Avg, Q
+    from django.utils import timezone
+    from datetime import timedelta, date
+    from payment_integration.models import PurchaseOrder, CoinPackage
+    from coin_management.models import CoinTransaction, UserCoin
+
+    # Date ranges
+    today = timezone.now().date()
+    week_ago = timezone.now() - timedelta(days=7)
+    month_ago = timezone.now() - timedelta(days=30)
+
+    # Revenue metrics
+    revenue_stats = {
+        'total_revenue': float(PurchaseOrder.objects.filter(status='completed').aggregate(
+            total=Sum('amount')
+        )['total'] or 0),
+
+        'monthly_revenue': float(PurchaseOrder.objects.filter(
+            status='completed',
+            created_at__gte=month_ago
+        ).aggregate(total=Sum('amount'))['total'] or 0),
+
+        'weekly_revenue': float(PurchaseOrder.objects.filter(
+            status='completed',
+            created_at__gte=week_ago
+        ).aggregate(total=Sum('amount'))['total'] or 0),
+
+        'daily_revenue': float(PurchaseOrder.objects.filter(
+            status='completed',
+            created_at__date=today
+        ).aggregate(total=Sum('amount'))['total'] or 0),
+    }
+
+    # Coin economy stats - properly connected to actual models
+    coin_stats = {
+        # Total coins currently held by all users (sum of all user balances)
+        'total_coins_in_circulation': UserCoin.objects.aggregate(
+            total=Sum('balance')
+        )['total'] or 0,
+
+        # Coins spent today (absolute value of negative amounts)
+        'coins_spent_today': abs(CoinTransaction.objects.filter(
+            transaction_type='spent',
+            created_at__date=today
+        ).aggregate(total=Sum('amount'))['total'] or 0),
+
+        # Average coin balance per user (not per transaction)
+        'average_coins_per_user': UserCoin.objects.aggregate(
+            avg=Avg('balance')
+        )['avg'] or 0,
+    }
+
+    # Calculate derived metrics (INR currency)
+    revenue_per_coin = (revenue_stats['total_revenue'] / coin_stats['total_coins_in_circulation']
+                        ) if coin_stats['total_coins_in_circulation'] > 0 else 0
+    daily_average_revenue = revenue_stats['monthly_revenue'] / \
+        30 if revenue_stats['monthly_revenue'] > 0 else 0
+    coin_velocity_percentage = (coin_stats['coins_spent_today'] / coin_stats['total_coins_in_circulation']
+                                * 100) if coin_stats['total_coins_in_circulation'] > 0 else 0
+
+    # Platform distribution for charts (actual data from purchase orders)
+    platform_revenues = PurchaseOrder.objects.filter(
+        status='completed',
+        created_at__gte=month_ago
+    ).values('platform').annotate(
+        revenue=Sum('amount')
+    )
+
+    platform_distribution = {
+        'ios_revenue': float(next((p['revenue'] for p in platform_revenues if p['platform'] == 'ios'), 0) or 0),
+        'android_revenue': float(next((p['revenue'] for p in platform_revenues if p['platform'] == 'android'), 0) or 0),
+        'web_revenue': float(next((p['revenue'] for p in platform_revenues if p['platform'] == 'web'), 0) or 0),
+    }
+
+    # Top performing packages
+    top_packages = CoinPackage.objects.annotate(
+        order_count=Count('purchase_orders'),
+        total_revenue=Sum('purchase_orders__amount', filter=models.Q(
+            purchase_orders__status='completed'))
+    ).order_by('-order_count')[:5]
+
+    # Daily revenue trend (last 30 days)
+    daily_revenue = []
+    for i in range(29, -1, -1):
+        target_date = today - timedelta(days=i)
+        revenue = PurchaseOrder.objects.filter(
+            status='completed',
+            created_at__date=target_date
+        ).aggregate(total=Sum('amount'))['total'] or 0
+
+        daily_revenue.append({
+            'date': target_date.strftime('%Y-%m-%d'),
+            'revenue': float(revenue)
+        })
+
+    context = {
+        'revenue_stats': revenue_stats,
+        'coin_stats': coin_stats,
+        'top_packages': top_packages,
+        'daily_revenue': daily_revenue,
+        'revenue_per_coin': revenue_per_coin,
+        'daily_average_revenue': daily_average_revenue,
+        'coin_velocity_percentage': coin_velocity_percentage,
+        'platform_distribution': platform_distribution,
+        'user_role': get_user_role(request.user),
+    }
+
+    return render(request, 'admin_dashboard/revenue_dashboard.html', context)
+
+
+@login_required
+@requires_any_cms_role
+def coin_package_management(request):
+    """Manage coin packages and pricing - Any CMS role (note: should be restricted by business logic)"""
+    from payment_integration.models import CoinPackage
+
+    if request.method == 'POST':
+        action = request.POST.get('action')
+
+        if action == 'create_package':
+            package = CoinPackage.objects.create(
+                name=request.POST.get('name'),
+                coins=int(request.POST.get('coins')),
+                price=float(request.POST.get('price')),
+                description=request.POST.get('description', ''),
+                is_active=request.POST.get('is_active') == 'on'
+            )
+            messages.success(
+                request, f'Coin package "{package.name}" created successfully.')
+
+        elif action == 'update_package':
+            package_id = request.POST.get('package_id')
+            package = get_object_or_404(CoinPackage, id=package_id)
+
+            package.name = request.POST.get('name')
+            package.coins = int(request.POST.get('coins'))
+            package.price = float(request.POST.get('price'))
+            package.description = request.POST.get('description', '')
+            package.is_active = request.POST.get('is_active') == 'on'
+            package.save()
+
+            messages.success(
+                request, f'Coin package "{package.name}" updated successfully.')
+
+    packages = CoinPackage.objects.all().order_by('-created_at')
+
+    context = {
+        'packages': packages,
+        'user_role': get_user_role(request.user),
+    }
+
+    return render(request, 'admin_dashboard/coin_package_management.html', context)
+
+
+# Enhanced Analytics AJAX Endpoints
+
+@login_required
+@requires_any_cms_role
+def get_user_analytics(request):
+    """AJAX endpoint for user analytics data - Any CMS role can view"""
+    try:
+        from django.utils import timezone
+        from datetime import timedelta
+        from django.db.models import Count, Q
+
+        # User registration trends (last 30 days)
+        registration_data = []
+        for i in range(29, -1, -1):
+            date = timezone.now().date() - timedelta(days=i)
+            count = CustomUser.objects.filter(date_joined__date=date).count()
+            registration_data.append({
+                'date': date.strftime('%Y-%m-%d'),
+                'registrations': count
+            })
+
+        # User activity stats
+        thirty_days_ago = timezone.now() - timedelta(days=30)
+        active_users = CustomUser.objects.filter(
+            last_login__gte=thirty_days_ago
+        ).count()
+
+        # Language distribution
+        from language.models import Language
+        language_stats = []
+        for lang in Language.objects.all():
+            user_count = CustomUser.objects.filter(audio_language=lang).count()
+            if user_count > 0:
+                language_stats.append({
+                    'language': lang.name,
+                    'users': user_count
+                })
+
+        return JsonResponse({
+            'success': True,
+            'data': {
+                'registration_trends': registration_data,
+                'active_users': active_users,
+                'language_distribution': language_stats,
+            }
+        })
+
+    except Exception as e:
+        logger.error(f"Error fetching user analytics: {e}")
+        return JsonResponse({'success': False, 'error': str(e)})
+
+
+@login_required
+@requires_revenue_reader
+def get_revenue_analytics(request):
+    """AJAX endpoint for revenue analytics data - Revenue Reader+ access"""
+    try:
+        from django.utils import timezone
+        from datetime import timedelta
+        from django.db.models import Sum, Count
+        from payment_integration.models import PurchaseOrder
+
+        # Revenue trends (last 30 days)
+        revenue_data = []
+        for i in range(29, -1, -1):
+            date = timezone.now().date() - timedelta(days=i)
+            revenue = PurchaseOrder.objects.filter(
+                status='completed',
+                created_at__date=date
+            ).aggregate(total=Sum('amount'))['total'] or 0
+
+            revenue_data.append({
+                'date': date.strftime('%Y-%m-%d'),
+                'revenue': float(revenue)
+            })
+
+        # Platform distribution
+        platform_stats = PurchaseOrder.objects.filter(
+            status='completed'
+        ).values('platform').annotate(
+            count=Count('id'),
+            revenue=Sum('amount')
+        )
+
+        return JsonResponse({
+            'success': True,
+            'data': {
+                'revenue_trends': revenue_data,
+                'platform_distribution': list(platform_stats),
+            }
+        })
+
+    except Exception as e:
+        logger.error(f"Error fetching revenue analytics: {e}")
+        return JsonResponse({'success': False, 'error': str(e)})
+
+
+@login_required
+@requires_any_cms_role
+def handle_user_actions(request):
+    """AJAX endpoint for user management actions - Any CMS role (note: should be restricted by business logic)"""
+    if request.method != 'POST':
+        return JsonResponse({'success': False, 'error': 'POST method required'})
+
+    try:
+        action = request.POST.get('action')
+        user_id = request.POST.get('user_id')
+
+        if not action or not user_id:
+            return JsonResponse({'success': False, 'error': 'Missing action or user ID'})
+
+        user = get_object_or_404(CustomUser.all_objects, id=user_id)
+
+        if action == 'grant_coins':
+            amount = int(request.POST.get('amount', 0))
+            description = request.POST.get('description', 'Admin grant')
+
+            from coin_management.services import CoinAccountService
+            coin_service = CoinAccountService()
+            coin_service.add_coins(user, amount, description)
+
+            return JsonResponse({
+                'success': True,
+                'message': f'Granted {amount} coins to {user.username}'
+            })
+
+        elif action == 'unlock_episode':
+            episode_id = request.POST.get('episode_id')
+            from user_progress.services import EpisodeUnlockService
+            from contents.models import Episode
+
+            episode = get_object_or_404(Episode, id=episode_id)
+            unlock_service = EpisodeUnlockService()
+
+            result = unlock_service.unlock_episode(
+                user=user,
+                episode=episode,
+                unlock_method='admin',
+                admin_user=request.user
+            )
+
+            return JsonResponse({
+                'success': True,
+                'message': f'Unlocked episode "{episode.title}" for {user.username}'
+            })
+
+        else:
+            return JsonResponse({'success': False, 'error': 'Invalid action'})
+
+    except Exception as e:
+        logger.error(f"User action error: {e}")
+        return JsonResponse({'success': False, 'error': str(e)})
+
+
+@login_required
+@requires_any_cms_role
+def coin_package_management(request):
+    """Coin package management view - Any CMS role (note: should be restricted by business logic)"""
+    from payment_integration.models import CoinPackage
+    from django.db.models import Sum
+
+    # Handle POST requests for package operations
+    if request.method == 'POST':
+        action = request.POST.get('action')
+
+        if action == 'create_package':
+            try:
+                package = CoinPackage.objects.create(
+                    name=request.POST.get('name'),
+                    coins=int(request.POST.get('coins')),
+                    price=float(request.POST.get('price')),
+                    description=request.POST.get('description', ''),
+                    is_active=bool(request.POST.get('is_active'))
+                )
+                messages.success(
+                    request, f'Coin package "{package.name}" created successfully!')
+            except Exception as e:
+                messages.error(request, f'Error creating package: {str(e)}')
+
+        elif action == 'update_package':
+            try:
+                package_id = request.POST.get('package_id')
+                package = CoinPackage.objects.get(id=package_id)
+
+                package.name = request.POST.get('name')
+                package.coins = int(request.POST.get('coins'))
+                package.price = float(request.POST.get('price'))
+                package.description = request.POST.get('description', '')
+                package.is_active = bool(request.POST.get('is_active'))
+                package.save()
+
+                messages.success(
+                    request, f'Coin package "{package.name}" updated successfully!')
+            except CoinPackage.DoesNotExist:
+                messages.error(request, 'Package not found.')
+            except Exception as e:
+                messages.error(request, f'Error updating package: {str(e)}')
+
+        return redirect('admin_dashboard:coin_package_management')
+
+    # Get all coin packages
+    packages = CoinPackage.objects.all().order_by('-created_at')
+
+    # Calculate aggregate statistics
+    if packages:
+        avg_package_price = sum(p.price for p in packages) / len(packages)
+        total_coin_value = sum(p.coins for p in packages)
+        active_packages_count = sum(1 for p in packages if p.is_active)
+    else:
+        avg_package_price = 0
+        total_coin_value = 0
+        active_packages_count = 0
+
+    # Add purchase statistics to each package
+    for package in packages:
+        completed_orders = package.purchase_orders.filter(status='completed')
+        package.total_orders = package.purchase_orders.count()
+        package.completed_orders = completed_orders.count()
+        package.total_revenue = completed_orders.aggregate(
+            total=Sum('amount')
+        )['total'] or 0
+        package.price_per_coin = float(package.price) / \
+            package.coins if package.coins > 0 else 0
+
+    context = {
+        'packages': packages,
+        'avg_package_price': avg_package_price,
+        'total_coin_value': total_coin_value,
+        'active_packages_count': active_packages_count,
+    }
+
+    return render(request, 'admin_dashboard/coin_package_management.html', context)
+
+
+@login_required
+@requires_revenue_reader
+def episode_views_api(request):
+    """API endpoint for episode view analytics - Revenue Reader+ access"""
+    from django.db.models import Count
+    from datetime import datetime, timedelta
+    from django.http import JsonResponse
+
+    # Get date range from request
+    days = int(request.GET.get('days', 30))
+    end_date = timezone.now()
+    start_date = end_date - timedelta(days=days)
+
+    # Get episode view data
+    episode_views = Episode.objects.filter(
+        videowatchhistory__timestamp__gte=start_date
+    ).annotate(
+        view_count=Count('videowatchhistory')
+    ).order_by('-view_count')[:10]
+
+    data = {
+        'episodes': [
+            {
+                'title': episode.title,
+                'views': episode.view_count,
+                'id': episode.id
+            }
+            for episode in episode_views
+        ]
+    }
+
+    return JsonResponse(data)

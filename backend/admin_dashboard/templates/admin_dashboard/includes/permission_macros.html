@@ -1,0 +1,51 @@
+{% comment %}
+Permission-aware UI macros for Django templates
+These helper functions create buttons/links with automatic permission checking and tooltips.
+
+Include at top of your template:
+{% include 'admin_dashboard/includes/permission_macros.html' %}
+
+Then use like:
+{{ permission_button(...) }}
+{{ permission_link(...) }}
+{% endcomment %}
+
+{% comment %}
+USAGE EXAMPLES:
+
+1. Button with permission check:
+   {% include 'admin_dashboard/includes/permission_button_macro.html' with 
+       has_permission=user_permissions.content.can_create
+       url='admin_dashboard:show_create'
+       text='Create New Show'
+       icon='fa-plus'
+       btn_class='btn-primary'
+       required_role='Content Manager or higher'
+   %}
+
+2. Link with permission check:
+   {% include 'admin_dashboard/includes/permission_link_macro.html' with 
+       has_permission=user_permissions.content.can_update
+       url='admin_dashboard:show_edit' 
+       url_id=show.id
+       text='Edit'
+       icon='fa-edit'
+       required_role='Content Admin only'
+   %}
+
+3. Icon button (small):
+   {% include 'admin_dashboard/includes/permission_icon_button.html' with 
+       has_permission=user_permissions.content.can_delete
+       url='admin_dashboard:show_delete'
+       url_id=show.id
+       icon='fa-trash'
+       title='Delete Show'
+       btn_class='btn-sm btn-danger'
+       required_role='Content Admin only'
+   %}
+{% endcomment %}
+
+{% comment %}
+These are template includes, not Python macros.
+Each component is in its own file for modularity.
+{% endcomment %}

@@ -2,17 +2,41 @@
 
 {% block title %}Shows - KathaiShorts Admin{% endblock %}
 
+{% block extra_css %}
+{% include 'admin_dashboard/includes/permission_styles.html' %}
+{% endblock %}
+
 {% block content %}
 <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
     <h1 class="h2">Shows Management</h1>
     <div class="btn-toolbar mb-2 mb-md-0">
-        {% if user_role != 'Read Only' %}
         <div class="btn-group me-2">
-            <a href="{% url 'admin_dashboard:show_create' %}" class="btn btn-sm btn-primary">
-                <i class="fas fa-plus"></i> New Show
-            </a>
+            {% if is_super_admin or user_permissions.content.can_create %}
+                <a href="{% url 'admin_dashboard:show_create' %}" class="btn btn-sm btn-primary">
+                    <i class="fas fa-plus"></i> New Show
+                </a>
+            {% else %}
+                <div class="permission-tooltip">
+                    <button type="button" class="btn btn-sm btn-primary disabled-permission-btn" disabled>
+                        <i class="fas fa-plus"></i> New Show
+                        <i class="fas fa-lock ms-2" style="font-size: 0.7rem;"></i>
+                    </button>
+                    <span class="tooltip-content">
+                        <div class="tooltip-header">
+                            <i class="fas fa-shield-alt"></i>
+                            <span>Create Permission Required</span>
+                        </div>
+                        <div class="tooltip-body">
+                            You need content creation permissions to create new shows.
+                            <div class="required-role">
+                                <i class="fas fa-key"></i>
+                                <span>Required: Content Manager or higher</span>
+                            </div>
+                        </div>
+                    </span>
+                </div>
+            {% endif %}
         </div>
-        {% endif %}
     </div>
 </div>
 
@@ -109,11 +133,31 @@
                                            class="btn btn-sm btn-outline-primary" title="View Details">
                                             <i class="fas fa-eye"></i>
                                         </a>
-                                        {% if user_role != 'Read Only' %}
+                                        
+                                        {% if is_super_admin or user_permissions.content.can_create %}
                                             <a href="{% url 'admin_dashboard:episode_create' show.id %}" 
                                                class="btn btn-sm btn-outline-success" title="Add Episode">
                                                 <i class="fas fa-plus"></i>
                                             </a>
+                                        {% else %}
+                                            <div class="permission-tooltip">
+                                                <button type="button" class="btn btn-sm btn-outline-success disabled-permission-btn" disabled title="Add Episode">
+                                                    <i class="fas fa-plus"></i>
+                                                </button>
+                                                <span class="tooltip-content">
+                                                    <div class="tooltip-header">
+                                                        <i class="fas fa-shield-alt"></i>
+                                                        <span>Create Permission Required</span>
+                                                    </div>
+                                                    <div class="tooltip-body">
+                                                        You need content creation permissions to add episodes.
+                                                        <div class="required-role">
+                                                            <i class="fas fa-key"></i>
+                                                            <span>Required: Content Manager or higher</span>
+                                                        </div>
+                                                    </div>
+                                                </span>
+                                            </div>
                                         {% endif %}
                                     </div>
                                 </div>
@@ -175,4 +219,30 @@
         {% endif %}
     </div>
 </div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Handle clicks on disabled permission buttons to show tooltip
+    document.querySelectorAll('.disabled-permission-btn, .disabled-permission-link').forEach(function(element) {
+        element.addEventListener('click', function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            
+            // Find the tooltip within this container
+            const tooltip = this.querySelector('.permission-tooltip');
+            if (tooltip) {
+                // Add a visible class temporarily
+                tooltip.classList.add('show-tooltip');
+                
+                // Remove the class after 2 seconds
+                setTimeout(function() {
+                    tooltip.classList.remove('show-tooltip');
+                }, 2000);
+            }
+        });
+    });
+});
+</script>
 {% endblock %}

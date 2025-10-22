@@ -1,0 +1,218 @@
+{% extends 'admin_dashboard/base.html' %}
+{% load static %}
+
+{% block title %}Access Denied - KadhaiShorts CMS{% endblock %}
+
+{% block extra_css %}
+<style>
+    .error-container {
+        min-height: 80vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 2rem;
+    }
+
+    .error-card {
+        max-width: 600px;
+        text-align: center;
+        background: white;
+        border-radius: 16px;
+        padding: 3rem 2rem;
+        box-shadow: 0 10px 40px rgba(0, 0, 0, 0.1);
+    }
+
+    .error-icon {
+        width: 120px;
+        height: 120px;
+        margin: 0 auto 2rem;
+        background: linear-gradient(135deg, #f97316 0%, #dc2626 100%);
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 4rem;
+        color: white;
+        animation: pulse 2s ease-in-out infinite;
+    }
+
+    @keyframes pulse {
+        0%, 100% {
+            transform: scale(1);
+            box-shadow: 0 0 0 0 rgba(249, 115, 22, 0.4);
+        }
+        50% {
+            transform: scale(1.05);
+            box-shadow: 0 0 0 20px rgba(249, 115, 22, 0);
+        }
+    }
+
+    .error-code {
+        font-size: 1.5rem;
+        font-weight: 700;
+        color: #dc2626;
+        margin-bottom: 1rem;
+        letter-spacing: 0.05em;
+    }
+
+    .error-title {
+        font-size: 2rem;
+        font-weight: 700;
+        color: #1f2937;
+        margin-bottom: 1rem;
+    }
+
+    .error-message {
+        font-size: 1.1rem;
+        color: #6b7280;
+        margin-bottom: 2rem;
+        line-height: 1.6;
+    }
+
+    .error-details {
+        background: #f9fafb;
+        border-left: 4px solid #f97316;
+        padding: 1rem 1.5rem;
+        text-align: left;
+        border-radius: 8px;
+        margin-bottom: 2rem;
+    }
+
+    .error-details h5 {
+        font-size: 0.875rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        color: #f97316;
+        margin-bottom: 0.5rem;
+        letter-spacing: 0.05em;
+    }
+
+    .error-details p {
+        margin: 0;
+        color: #4b5563;
+        font-size: 0.95rem;
+    }
+
+    .error-details ul {
+        margin: 0.5rem 0 0 0;
+        padding-left: 1.5rem;
+        color: #4b5563;
+    }
+
+    .error-details li {
+        margin-bottom: 0.25rem;
+    }
+
+    .error-actions {
+        display: flex;
+        gap: 1rem;
+        justify-content: center;
+        flex-wrap: wrap;
+    }
+
+    .btn-primary-action {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        border: none;
+        padding: 0.75rem 2rem;
+        border-radius: 8px;
+        font-weight: 600;
+        text-decoration: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        transition: all 0.3s ease;
+    }
+
+    .btn-primary-action:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+        color: white;
+    }
+
+    .btn-secondary-action {
+        background: #f3f4f6;
+        color: #374151;
+        border: 2px solid #e5e7eb;
+        padding: 0.75rem 2rem;
+        border-radius: 8px;
+        font-weight: 600;
+        text-decoration: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        transition: all 0.3s ease;
+    }
+
+    .btn-secondary-action:hover {
+        background: #e5e7eb;
+        border-color: #d1d5db;
+        color: #374151;
+    }
+
+    .help-text {
+        margin-top: 2rem;
+        padding-top: 2rem;
+        border-top: 1px solid #e5e7eb;
+        color: #9ca3af;
+        font-size: 0.875rem;
+    }
+
+    .help-text a {
+        color: #667eea;
+        text-decoration: none;
+        font-weight: 600;
+    }
+
+    .help-text a:hover {
+        text-decoration: underline;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="error-container">
+    <div class="error-card">
+        <div class="error-icon">
+            <i class="fas fa-shield-alt"></i>
+        </div>
+
+        <div class="error-code">403 FORBIDDEN</div>
+        <h1 class="error-title">Access Denied</h1>
+        <p class="error-message">
+            You don't have permission to access this page. This area requires special privileges.
+        </p>
+
+        <div class="error-details">
+            <h5>Required Permissions</h5>
+            {% if required_permission %}
+            <p><i class="fas fa-lock me-2"></i>{{ required_permission }}</p>
+            {% else %}
+            <p><i class="fas fa-lock me-2"></i>You need one of the following roles to access this page:</p>
+            <ul>
+                <li><strong>Super Admin</strong> - Full access to all features</li>
+                <li><strong>User Admin</strong> - Manage users and roles</li>
+                <li><strong>User Manager</strong> - View and update user access</li>
+                <li><strong>User Reader</strong> - View user information</li>
+            </ul>
+            {% endif %}
+        </div>
+
+        <div class="error-actions">
+            <a href="{% url 'admin_dashboard:dashboard_home' %}" class="btn-primary-action">
+                <i class="fas fa-home"></i>
+                Go to Dashboard
+            </a>
+            <a href="javascript:history.back()" class="btn-secondary-action">
+                <i class="fas fa-arrow-left"></i>
+                Go Back
+            </a>
+        </div>
+
+        <div class="help-text">
+            Need access? Contact your administrator or 
+            <a href="mailto:admin@kadhaishorts.com">request permissions</a>
+        </div>
+    </div>
+</div>
+{% endblock %}

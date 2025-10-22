@@ -1,0 +1,290 @@
+{% extends 'admin_dashboard/base.html' %}
+{% load static %}
+
+{% block title %}Edit Roles - {{ target_user.full_name|default:target_user.email }} - KadhaiShorts CMS{% endblock %}
+
+{% block extra_css %}
+<style>
+    .user-header {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        padding: 32px;
+        border-radius: 12px;
+        margin-bottom: 24px;
+    }
+    
+    .user-avatar-large {
+        width: 80px;
+        height: 80px;
+        border-radius: 50%;
+        background: rgba(255, 255, 255, 0.2);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 2rem;
+        font-weight: 600;
+        margin-right: 24px;
+    }
+    
+    .access-toggle-card {
+        background: white;
+        border-radius: 12px;
+        padding: 24px;
+        margin-bottom: 24px;
+        box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+    }
+    
+    .access-status {
+        display: inline-flex;
+        align-items: center;
+        padding: 8px 16px;
+        border-radius: 20px;
+        font-weight: 600;
+        font-size: 0.875rem;
+    }
+    
+    .access-allowed {
+        background: #d1fae5;
+        color: #065f46;
+    }
+    
+    .access-denied {
+        background: #fee2e2;
+        color: #991b1b;
+    }
+    
+    .roles-card {
+        background: white;
+        border-radius: 12px;
+        padding: 24px;
+        box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+    }
+    
+    .role-option {
+        padding: 16px;
+        border: 2px solid #e5e7eb;
+        border-radius: 8px;
+        margin-bottom: 12px;
+        cursor: pointer;
+        transition: all 0.3s ease;
+    }
+    
+    .role-option:hover {
+        border-color: #667eea;
+        background: #f9fafb;
+    }
+    
+    .role-option input[type="checkbox"]:checked + .role-content {
+        background: linear-gradient(135deg, #667eea20 0%, #764ba220 100%);
+    }
+    
+    .role-content {
+        padding: 8px;
+        border-radius: 6px;
+        transition: all 0.3s ease;
+    }
+    
+    .role-header {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 8px;
+    }
+    
+    .role-checkbox {
+        width: 20px;
+        height: 20px;
+        cursor: pointer;
+    }
+    
+    .role-name {
+        font-weight: 600;
+        font-size: 1rem;
+        margin: 0;
+    }
+    
+    .role-permissions {
+        display: flex;
+        gap: 8px;
+        margin-top: 8px;
+        margin-left: 32px;
+    }
+    
+    .permission-badge {
+        padding: 4px 8px;
+        border-radius: 6px;
+        font-size: 0.75rem;
+        font-weight: 500;
+    }
+    
+    .can-create { background: #dbeafe; color: #1e40af; }
+    .can-read { background: #d1fae5; color: #065f46; }
+    .can-update { background: #fef3c7; color: #92400e; }
+    .can-delete { background: #fee2e2; color: #991b1b; }
+    
+    .btn-save {
+        background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+        color: white;
+        border: none;
+        padding: 12px 32px;
+        border-radius: 8px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.3s ease;
+    }
+    
+    .btn-save:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 12px rgba(16, 185, 129, 0.4);
+    }
+    
+    .btn-toggle-access {
+        padding: 10px 24px;
+        border-radius: 8px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.3s ease;
+        border: none;
+    }
+    
+    .btn-enable {
+        background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+        color: white;
+    }
+    
+    .btn-disable {
+        background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+        color: white;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <!-- User Header -->
+    <div class="user-header">
+        <div class="d-flex align-items-center">
+            <div class="user-avatar-large">
+                {% if target_user.full_name %}{{ target_user.full_name.0|upper }}{% else %}{{ target_user.email.0|upper }}{% endif %}
+            </div>
+            <div>
+                <h1 class="h3 mb-2">{{ target_user.full_name|default:target_user.email }}</h1>
+                <p class="mb-0 opacity-75">{{ target_user.email }}</p>
+                {% if target_user.phone_number %}
+                    <p class="mb-0 opacity-75">{{ target_user.phone_number }}</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    
+    <!-- CMS Access Toggle -->
+    <div class="access-toggle-card">
+        <div class="d-flex justify-content-between align-items-center">
+            <div>
+                <h3 class="h5 mb-2">CMS Access Status</h3>
+                <span class="access-status {% if target_user.allow_cms_login %}access-allowed{% else %}access-denied{% endif %}">
+                    {% if target_user.allow_cms_login %}
+                        ✅ Access Allowed
+                    {% else %}
+                        🚫 Access Denied
+                    {% endif %}
+                </span>
+            </div>
+            <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="toggle_access" value="1">
+                <button type="submit" class="btn-toggle-access {% if target_user.allow_cms_login %}btn-disable{% else %}btn-enable{% endif %}">
+                    {% if target_user.allow_cms_login %}
+                        🔒 Disable CMS Access
+                    {% else %}
+                        🔓 Enable CMS Access
+                    {% endif %}
+                </button>
+            </form>
+        </div>
+        <p class="text-muted mb-0 mt-3">
+            {% if target_user.allow_cms_login %}
+                This user can log into the CMS dashboard with their assigned roles.
+            {% else %}
+                This user cannot access the CMS dashboard. Enable access to allow login.
+            {% endif %}
+        </p>
+    </div>
+    
+    <!-- Role Assignment -->
+    <div class="roles-card">
+        <h3 class="h5 mb-4">📋 Assign CMS Roles</h3>
+        
+        <form method="post">
+            {% csrf_token %}
+            
+            {% for role in all_roles %}
+                <label class="role-option">
+                    <input type="checkbox" 
+                           name="roles" 
+                           value="{{ role.id }}"
+                           class="role-checkbox"
+                           {% if role.id in user_role_ids %}checked{% endif %}>
+                    <div class="role-content">
+                        <div class="role-header">
+                            <h4 class="role-name">{{ role.get_name_display }}</h4>
+                        </div>
+                        <div class="role-permissions">
+                            {% if role.can_create %}
+                                <span class="permission-badge can-create">✏️ Create</span>
+                            {% endif %}
+                            {% if role.can_read %}
+                                <span class="permission-badge can-read">👁️ Read</span>
+                            {% endif %}
+                            {% if role.can_update %}
+                                <span class="permission-badge can-update">🔄 Update</span>
+                            {% endif %}
+                            {% if role.can_delete %}
+                                <span class="permission-badge can-delete">🗑️ Delete</span>
+                            {% endif %}
+                        </div>
+                    </div>
+                </label>
+            {% endfor %}
+            
+            <div class="d-flex gap-3 mt-4">
+                <button type="submit" class="btn-save">
+                    💾 Save Roles
+                </button>
+                <a href="{% url 'admin_dashboard:role_management_list' %}" class="btn btn-secondary">
+                    Cancel
+                </a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+// Enhance role selection UX
+document.querySelectorAll('.role-option').forEach(option => {
+    const checkbox = option.querySelector('input[type="checkbox"]');
+    const content = option.querySelector('.role-content');
+    
+    option.addEventListener('click', (e) => {
+        if (e.target !== checkbox) {
+            checkbox.checked = !checkbox.checked;
+            updateRoleStyle(checkbox, content);
+        }
+    });
+    
+    checkbox.addEventListener('change', () => {
+        updateRoleStyle(checkbox, content);
+    });
+    
+    updateRoleStyle(checkbox, content);
+});
+
+function updateRoleStyle(checkbox, content) {
+    if (checkbox.checked) {
+        content.style.background = 'linear-gradient(135deg, rgba(102, 126, 234, 0.12) 0%, rgba(118, 75, 162, 0.12) 100%)';
+    } else {
+        content.style.background = 'transparent';
+    }
+}
+</script>
+{% endblock %}

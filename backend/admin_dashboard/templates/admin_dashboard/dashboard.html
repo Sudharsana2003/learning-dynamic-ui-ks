@@ -237,7 +237,7 @@
         <div class="card">
             <div class="card-header d-flex justify-content-between">
                 <h5 class="card-title mb-0">Analytics Overview</h5>
-                <button class="btn btn-sm btn-outline-secondary" onclick="refreshAnalytics()">
+                <button class="btn btn-sm btn-outline-secondary" onclick="refreshAnalytics(event)">
                     <i class="fas fa-sync-alt"></i>
                 </button>
             </div>
@@ -272,7 +272,7 @@
                 
                 <!-- View Full Analytics Button -->
                 <div class="mt-3 d-grid">
-                    <a href="#" class="btn btn-sm btn-primary" onclick="openAnalyticsModal()">
+                    <a href="{% url 'admin_dashboard:analytics_dashboard' %}" class="btn btn-sm btn-primary">
                         <i class="fas fa-chart-bar me-2"></i>View Full Analytics
                     </a>
                 </div>
@@ -311,79 +311,6 @@
     </div>
 </div>
 {% endif %}
-
-<!-- Analytics Modal -->
-<div class="modal fade" id="analyticsModal" tabindex="-1">
-    <div class="modal-dialog modal-xl">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title">📊 Detailed Analytics Dashboard</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-            </div>
-            <div class="modal-body">
-                <div class="row mb-4">
-                    <div class="col-md-3">
-                        <div class="card bg-primary text-white">
-                            <div class="card-body text-center">
-                                <h3 id="modal-total-views">-</h3>
-                                <p class="mb-0">Total Views (30d)</p>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="col-md-3">
-                        <div class="card bg-success text-white">
-                            <div class="card-body text-center">
-                                <h3 id="modal-active-users">-</h3>
-                                <p class="mb-0">Active Users</p>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="col-md-3">
-                        <div class="card bg-info text-white">
-                            <div class="card-body text-center">
-                                <h3 id="modal-completion-rate">-</h3>
-                                <p class="mb-0">Completion Rate</p>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="col-md-3">
-                        <div class="card bg-warning text-white">
-                            <div class="card-body text-center">
-                                <h3 id="modal-engagement">-</h3>
-                                <p class="mb-0">Engagement Score</p>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                
-                <div class="row">
-                    <div class="col-md-8">
-                        <div class="card">
-                            <div class="card-header">
-                                <h6 class="mb-0">📈 Daily Views Trend</h6>
-                            </div>
-                            <div class="card-body">
-                                <canvas id="daily-trend-chart" width="400" height="200"></canvas>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="col-md-4">
-                        <div class="card">
-                            <div class="card-header">
-                                <h6 class="mb-0">🏆 Top Episodes</h6>
-                            </div>
-                            <div class="card-body">
-                                <div id="top-episodes-list">
-                                    Loading...
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-</div>
 
 <script>
 // Analytics Dashboard JavaScript
@@ -459,17 +386,20 @@ function createMiniChart() {
     if (!analyticsData?.daily_views) return;
     
     const canvas = document.getElementById('daily-views-chart');
-    const ctx = canvas.getContext('2d');
+    if (!canvas) return;
     
-    // Simple line chart implementation
+    const ctx = canvas.getContext('2d');
     const data = analyticsData.daily_views;
     const maxViews = Math.max(...data.map(d => d.views));
     
+    // Clear canvas
     ctx.clearRect(0, 0, canvas.width, canvas.height);
+    
+    // Draw simple line chart
     ctx.strokeStyle = '#007bff';
     ctx.lineWidth = 2;
-    
     ctx.beginPath();
+    
     data.forEach((point, index) => {
         const x = (index / (data.length - 1)) * canvas.width;
         const y = canvas.height - ((point.views / maxViews) * canvas.height * 0.8);
@@ -483,133 +413,23 @@ function createMiniChart() {
     ctx.stroke();
 }
 
-function openAnalyticsModal() {
-    // Load detailed analytics and show modal
-    loadDetailedAnalytics();
-    const modal = new bootstrap.Modal(document.getElementById('analyticsModal'));
-    modal.show();
-}
-
-async function loadDetailedAnalytics() {
-    try {
-        // Load more comprehensive analytics data
-        const response = await fetch('/dashboard/ajax/analytics/dashboard/?detailed=true');
-        const data = await response.json();
-        
-        if (data.success !== false) {
-            // Update modal content
-            document.getElementById('modal-total-views').textContent = 
-                data.content?.total_views || '0';
-            document.getElementById('modal-active-users').textContent = 
-                data.users?.active || '0';
-            document.getElementById('modal-completion-rate').textContent = 
-                (data.content?.completion_rate || 0).toFixed(1) + '%';
-            document.getElementById('modal-engagement').textContent = 
-                (data.engagement?.completion_rate || 0).toFixed(1) + '%';
-            
-            // Update top episodes list
-            const topEpisodesList = document.getElementById('top-episodes-list');
-            if (data.top_episodes?.length > 0) {
-                topEpisodesList.innerHTML = data.top_episodes.slice(0, 5)
-                    .map((episode, index) => 
-                        `<div class="d-flex justify-content-between align-items-center py-2">
-                            <div>
-                                <span class="badge bg-primary me-2">${index + 1}</span>
-                                <strong>${episode.episode__title}</strong><br>
-                                <small class="text-muted">${episode.episode__show__title}</small>
-                            </div>
-                            <div class="text-end">
-                                <div class="fw-bold">${episode.views}</div>
-                                <small class="text-muted">views</small>
-                            </div>
-                        </div>`
-                    ).join('');
-            } else {
-                topEpisodesList.innerHTML = '<p class="text-muted">No data available</p>';
-            }
-            
-            // Create detailed trend chart
-            createDetailedTrendChart(data.daily_views || []);
-        }
-    } catch (error) {
-        console.error('Failed to load detailed analytics:', error);
-    }
-}
-
-function createDetailedTrendChart(dailyData) {
-    const canvas = document.getElementById('daily-trend-chart');
-    const ctx = canvas.getContext('2d');
-    
-    if (!dailyData || dailyData.length === 0) {
-        ctx.fillText('No data available', canvas.width / 2, canvas.height / 2);
-        return;
-    }
-    
-    // Clear canvas
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    
-    const padding = 40;
-    const chartWidth = canvas.width - 2 * padding;
-    const chartHeight = canvas.height - 2 * padding;
-    
-    const maxViews = Math.max(...dailyData.map(d => d.views));
-    
-    // Draw axes
-    ctx.strokeStyle = '#e0e0e0';
-    ctx.lineWidth = 1;
-    
-    // Y-axis
-    ctx.beginPath();
-    ctx.moveTo(padding, padding);
-    ctx.lineTo(padding, canvas.height - padding);
-    ctx.stroke();
-    
-    // X-axis
-    ctx.beginPath();
-    ctx.moveTo(padding, canvas.height - padding);
-    ctx.lineTo(canvas.width - padding, canvas.height - padding);
-    ctx.stroke();
-    
-    // Draw data line
-    ctx.strokeStyle = '#007bff';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    
-    dailyData.forEach((point, index) => {
-        const x = padding + (index / (dailyData.length - 1)) * chartWidth;
-        const y = canvas.height - padding - ((point.views / maxViews) * chartHeight);
-        
-        if (index === 0) {
-            ctx.moveTo(x, y);
-        } else {
-            ctx.lineTo(x, y);
-        }
-    });
-    ctx.stroke();
-    
-    // Draw data points
-    ctx.fillStyle = '#007bff';
-    dailyData.forEach((point, index) => {
-        const x = padding + (index / (dailyData.length - 1)) * chartWidth;
-        const y = canvas.height - padding - ((point.views / maxViews) * chartHeight);
-        
-        ctx.beginPath();
-        ctx.arc(x, y, 4, 0, 2 * Math.PI);
-        ctx.fill();
-    });
-}
-
-function refreshAnalytics() {
+function refreshAnalytics(event) {
     loadRealTimeStats();
     loadAnalyticsData();
     
     // Show refresh animation
-    const refreshBtn = event.target.closest('button');
-    const icon = refreshBtn.querySelector('i');
-    icon.style.animation = 'spin 1s linear';
-    setTimeout(() => {
-        icon.style.animation = '';
-    }, 1000);
+    if (event) {
+        const refreshBtn = event.target.closest('button');
+        if (refreshBtn) {
+            const icon = refreshBtn.querySelector('i');
+            if (icon) {
+                icon.style.animation = 'spin 1s linear';
+                setTimeout(() => {
+                    icon.style.animation = '';
+                }, 1000);
+            }
+        }
+    }
 }
 
 // Add CSS animation for refresh button
