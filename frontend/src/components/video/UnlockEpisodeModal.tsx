@@ -15,6 +15,7 @@ interface UnlockEpisodeModalProps {
   onCloseEpisodesModal?: () => void;
   onOpenEpisodesList?: () => void;
   onModalHide?: () => void;
+  allEpisodes?: any[]; // All episodes to determine earliest locked (for sequential unlock enforcement)
 }
 
 const UnlockEpisodeModal: React.FC<UnlockEpisodeModalProps> = ({
@@ -27,6 +28,7 @@ const UnlockEpisodeModal: React.FC<UnlockEpisodeModalProps> = ({
   onCloseEpisodesModal,
   onOpenEpisodesList,
   onModalHide,
+  allEpisodes,
 }) => {
   const { t } = useTranslation();
   const cost = episode?.coin_cost ?? 0;
@@ -34,6 +36,20 @@ const UnlockEpisodeModal: React.FC<UnlockEpisodeModalProps> = ({
   const epTitle = episode?.name || "Episode";
   const poster = episode?.show?.thumbnail || "";
   const canUnlock = useMemo(() => userBalance >= cost, [userBalance, cost]);
+  
+  // Check if this is the earliest locked episode (sequential unlock enforcement)
+  const isEarliestLocked = useMemo(() => {
+    if (!allEpisodes || !episode) return true; // Default to allowing if no data
+    
+    const earliestLocked = allEpisodes.find((e) => e.locked === true);
+    return !earliestLocked || earliestLocked.id === episode.id;
+  }, [allEpisodes, episode]);
+  
+  // Get the actual earliest locked episode for display
+  const actualEarliestLocked = useMemo(() => {
+    if (!allEpisodes) return null;
+    return allEpisodes.find((e) => e.locked === true);
+  }, [allEpisodes]);
 
   const handleUnlock = () => {
     onCloseEpisodesModal?.();
@@ -113,24 +129,46 @@ const UnlockEpisodeModal: React.FC<UnlockEpisodeModalProps> = ({
             <Text style={typography.bodyText}>Cancel</Text>
           </Pressable>
 
-          {canUnlock ? (
-            <Pressable style={styles.primaryBtn} onPress={handleUnlock}>
-              <View style={styles.primaryInner}>
-                <CoinIcon width={15} height={15} />
-                <Text style={typography.bodyText}>{t("unlock_episode_modal.unlock_now")}</Text>
-              </View>
+          {/* Check if this is the earliest locked episode (sequential unlock enforcement) */}
+          {!isEarliestLocked ? (
+            // Must unlock previous episodes first
+            <Pressable 
+              style={[styles.primaryBtn, styles.primaryBtnDisabled]} 
+              disabled
+            >
+              <Text style={[typography.bodyText, styles.disabledBtnText]}>
+                {t("unlock_episode_modal.unlock_previous_first")}
+              </Text>
             </Pressable>
           ) : (
-            <Pressable style={styles.primaryBtn} onPress={onBuyCoins}>
-              <View style={styles.primaryInner}>
-                <CoinIcon width={14} height={14} />
-                <Text style={typography.bodyText}>{t("unlock_episode_modal.buy_more_coins")}</Text>
-              </View>
-            </Pressable>
+            // Primary action: Unlock or Buy Coins
+            canUnlock ? (
+              <Pressable style={styles.primaryBtn} onPress={handleUnlock}>
+                <View style={styles.primaryInner}>
+                  <CoinIcon width={15} height={15} />
+                  <Text style={typography.bodyText}>{t("unlock_episode_modal.unlock_now")}</Text>
+                </View>
+              </Pressable>
+            ) : (
+              <Pressable style={styles.primaryBtn} onPress={onBuyCoins}>
+                <View style={styles.primaryInner}>
+                  <CoinIcon width={14} height={14} />
+                  <Text style={typography.bodyText}>{t("unlock_episode_modal.buy_more_coins")}</Text>
+                </View>
+              </Pressable>
+            )
           )}
         </View>
 
-        {!canUnlock && (
+        {/* Helper messages */}
+        {!isEarliestLocked && actualEarliestLocked && (
+          <Text style={styles.helper}>
+            {t("unlock_episode_modal.sequential_unlock_message", {
+              episodeNumber: actualEarliestLocked.episode_number
+            })}
+          </Text>
+        )}
+        {isEarliestLocked && !canUnlock && (
           <Text style={styles.helper}>
             {t("unlock_episode_modal.need_more_coins")}
           </Text>
@@ -200,6 +238,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     borderRadius: 6,
     backgroundColor: "#CF2E4E",
+  },
+
+  primaryBtnDisabled: {
+    backgroundColor: "#3A3A3A",
+    opacity: 0.6,
+  },
+
+  disabledBtnText: {
+    color: "#929596",
   },
   primaryInner: {
     flexDirection: "row",

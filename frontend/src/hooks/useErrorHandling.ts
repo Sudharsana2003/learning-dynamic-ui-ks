@@ -90,7 +90,7 @@ export const useErrorHandling = (componentName?: string): UseErrorHandlingReturn
 
   const handleAuthErrorWrapper = useCallback(
     (err: any, context: string, signOutCallback?: () => void) => {
-      handleAuthError(err, context, signOutCallback);
+      handleAuthError(err, context, { signOutCallback });
     },
     []
   );

@@ -546,15 +546,36 @@ def generate_preview_url(request, episode_id):
             thumbnail_url = f"https://videodelivery.net/{episode.cloudflare_video_id}/thumbnails/thumbnail.jpg"
 
             # Get available audio tracks for proper switching
+            # Include all audio tracks for admin preview, not just active ones
             audio_tracks = []
-            for track in episode.audio_tracks.filter(is_active=True):
-                audio_tracks.append({
+            episode_audio_tracks = episode.audio_tracks.all().order_by('-is_default', 'language__name')
+
+            logger.info(
+                f"Found {episode_audio_tracks.count()} audio tracks for episode {episode_id}")
+
+            for track in episode_audio_tracks:
+                track_data = {
                     'language_code': track.language.code,
                     'language_name': track.language.name,
                     'cloudflare_track_id': track.cloudflare_track_id,
                     'cloudflare_label': track.cloudflare_label,
-                    'is_default': track.is_default
-                })
+                    'is_default': track.is_default,
+                    'is_active': track.is_active,
+                    'processing_status': getattr(track, 'processing_status', None)
+                }
+                audio_tracks.append(track_data)
+                logger.info(f"Audio track: {track.language.name} ({track.language.code}) - "
+                            f"CF_ID: {track.cloudflare_track_id}, Default: {track.is_default}, "
+                            f"Active: {track.is_active}")
+
+            if not audio_tracks:
+                logger.warning(f"No audio tracks found for episode {episode_id}")
+            elif len(audio_tracks) == 1:
+                logger.info(
+                    f"Single audio track found for episode {episode_id}: {audio_tracks[0]['language_name']}")
+            else:
+                logger.info(
+                    f"Multiple audio tracks found for episode {episode_id}: {[t['language_name'] for t in audio_tracks]}")
 
             return JsonResponse({
                 'success': True,
