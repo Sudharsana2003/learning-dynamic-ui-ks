@@ -954,31 +954,93 @@ let currentPreviewUrl = null;
 let hlsPlayer = null;
 let backendAudioTracks = null; // Store audio tracks from backend
 
-// Debug function for troubleshooting audio tracks
+// Enhanced debug function for troubleshooting audio tracks
 function debugAudioTracks() {
     console.log('=== AUDIO TRACK DEBUG INFO ===');
-    console.log('Backend audio tracks:', backendAudioTracks);
+    console.log('Timestamp:', new Date().toISOString());
     
-    if (hlsPlayer) {
-        console.log('HLS Player audio tracks:', hlsPlayer.audioTracks ? hlsPlayer.audioTracks.map(t => ({
-            id: t.id,
-            name: t.name,
-            lang: t.lang,
-            default: t.default
-        })) : 'No audioTracks array');
-        console.log('Current HLS audio track index:', hlsPlayer.audioTrack);
+    // Backend audio tracks info
+    console.log('📋 Backend audio tracks:', backendAudioTracks);
+    if (backendAudioTracks && backendAudioTracks.length > 0) {
+        console.log('Backend track details:');
+        backendAudioTracks.forEach((track, index) => {
+            console.log(`  ${index + 1}. ${track.language_name} (${track.language_code})`);
+            console.log(`     - Cloudflare ID: ${track.cloudflare_track_id || 'NOT SET'}`);
+            console.log(`     - Cloudflare Label: ${track.cloudflare_label || 'NOT SET'}`);
+            console.log(`     - Is Default: ${track.is_default}`);
+            console.log(`     - Is Active: ${track.is_active}`);
+            console.log(`     - Processing Status: ${track.processing_status || 'UNKNOWN'}`);
+        });
     } else {
-        console.log('HLS Player: Not initialized');
+        console.warn('❌ No backend audio tracks available');
     }
     
+    // HLS Player info
+    if (hlsPlayer) {
+        console.log('🎬 HLS Player status:');
+        console.log('  - Player initialized:', !!hlsPlayer);
+        console.log('  - Has audioTracks array:', !!hlsPlayer.audioTracks);
+        console.log('  - Audio tracks count:', hlsPlayer.audioTracks ? hlsPlayer.audioTracks.length : 0);
+        
+        if (hlsPlayer.audioTracks && hlsPlayer.audioTracks.length > 0) {
+            console.log('  - HLS audio tracks:', hlsPlayer.audioTracks.map(t => ({
+                id: t.id,
+                name: t.name,
+                lang: t.lang,
+                default: t.default,
+                url: t.url || 'N/A'
+            })));
+            console.log('  - Current track index:', hlsPlayer.audioTrack);
+            console.log('  - Current track:', hlsPlayer.audioTracks[hlsPlayer.audioTrack] || 'NONE');
+        } else {
+            console.warn('  ❌ No HLS audio tracks detected');
+        }
+        
+        // Video element status
+        const video = document.getElementById('video-preview-player');
+        if (video) {
+            console.log('🎥 Video element status:');
+            console.log('  - Ready state:', video.readyState);
+            console.log('  - Network state:', video.networkState);
+            console.log('  - Has source:', !!video.src);
+            console.log('  - Duration:', video.duration);
+            console.log('  - Current time:', video.currentTime);
+            console.log('  - Paused:', video.paused);
+        }
+    } else {
+        console.warn('❌ HLS Player: Not initialized');
+    }
+    
+    // UI Elements status
     const audioSelect = document.getElementById('audio-track-select');
+    const audioSelection = document.getElementById('audio-track-selection');
+    
+    console.log('🔧 UI Elements status:');
     if (audioSelect) {
-        console.log('UI Select options:', Array.from(audioSelect.options).map(opt => ({
+        console.log('  - Select element found:', !!audioSelect);
+        console.log('  - Options count:', audioSelect.options.length);
+        console.log('  - Selected index:', audioSelect.selectedIndex);
+        console.log('  - Selected value:', audioSelect.value);
+        console.log('  - Options:', Array.from(audioSelect.options).map(opt => ({
             value: opt.value,
             text: opt.textContent,
-            selected: opt.selected
+            selected: opt.selected,
+            cfId: opt.getAttribute('data-cloudflare-id'),
+            cfLabel: opt.getAttribute('data-cloudflare-label'),
+            isDefault: opt.getAttribute('data-is-default')
         })));
+        console.log('  - Selection visibility:', audioSelection ? audioSelection.style.display : 'Element not found');
+    } else {
+        console.warn('  ❌ Audio select element not found');
     }
+    
+    // Environment info
+    console.log('🌐 Environment:');
+    console.log('  - User agent:', navigator.userAgent);
+    console.log('  - HLS.js supported:', typeof Hls !== 'undefined' && Hls.isSupported());
+    console.log('  - Native HLS supported:', document.createElement('video').canPlayType('application/vnd.apple.mpegurl'));
+    console.log('  - Current preview URL:', currentPreviewUrl ? 'SET' : 'NOT SET');
+    
     console.log('==============================');
 }
 
@@ -1098,10 +1160,17 @@ function initializeHLSPlayer(videoUrl) {
         hlsPlayer.on(Hls.Events.MANIFEST_PARSED, function() {
             console.log('HLS manifest parsed, video is ready to play');
             
-            // Log available audio tracks for debugging
-            setTimeout(() => {
+            // Implement retry mechanism for audio track detection
+            let retryCount = 0;
+            const maxRetries = 5;
+            const retryInterval = 200;
+            
+            function checkAudioTracks() {
+                retryCount++;
+                console.log(`Checking audio tracks (attempt ${retryCount}/${maxRetries})`);
+                
                 if (hlsPlayer.audioTracks && hlsPlayer.audioTracks.length > 0) {
-                    console.log('Available HLS audio tracks:', hlsPlayer.audioTracks.map(track => ({
+                    console.log('✅ Available HLS audio tracks:', hlsPlayer.audioTracks.map(track => ({
                         id: track.id,
                         name: track.name,
                         lang: track.lang,
@@ -1115,34 +1184,112 @@ function initializeHLSPlayer(videoUrl) {
                             value: opt.value,
                             text: opt.textContent,
                             cfId: opt.getAttribute('data-cloudflare-id'),
-                            cfLabel: opt.getAttribute('data-cloudflare-label')
+                            cfLabel: opt.getAttribute('data-cloudflare-label'),
+                            isDefault: opt.getAttribute('data-is-default')
                         })));
+                        
+                        // Check for mismatches between backend and HLS tracks
+                        const backendLanguages = Array.from(audioSelect.options).map(opt => opt.value);
+                        const hlsLanguages = hlsPlayer.audioTracks.map(track => track.lang);
+                        
+                        console.log('Backend languages:', backendLanguages);
+                        console.log('HLS stream languages:', hlsLanguages);
+                        
+                        // Find any missing languages
+                        const missingInHLS = backendLanguages.filter(lang => !hlsLanguages.includes(lang));
+                        const extraInHLS = hlsLanguages.filter(lang => !backendLanguages.includes(lang));
+                        
+                        if (missingInHLS.length > 0) {
+                            console.warn('⚠️ Languages in backend but not in HLS stream:', missingInHLS);
+                        }
+                        if (extraInHLS.length > 0) {
+                            console.info('ℹ️ Extra languages in HLS stream:', extraInHLS);
+                        }
                     }
-                } else {
-                    console.log('No multiple audio tracks detected in HLS stream');
+                    
+                    // Auto-run debug after successful detection
+                    debugAudioTracks();
+                    return; // Success, stop retrying
                 }
                 
-                // Auto-run debug after initialization
-                debugAudioTracks();
-            }, 100); // Small delay to ensure tracks are loaded
+                // No audio tracks detected yet
+                if (retryCount < maxRetries) {
+                    console.log(`⏳ No audio tracks detected yet, retrying in ${retryInterval}ms...`);
+                    setTimeout(checkAudioTracks, retryInterval);
+                } else {
+                    console.warn('❌ No multiple audio tracks detected in HLS stream after max retries');
+                    // Still run debug to show current state
+                    debugAudioTracks();
+                }
+            }
+            
+            // Start checking for audio tracks
+            checkAudioTracks();
         });
         
         hlsPlayer.on(Hls.Events.ERROR, function(event, data) {
-            console.error('HLS error:', data);
+            console.error('❌ HLS Error:', {
+                type: data.type,
+                details: data.details,
+                fatal: data.fatal,
+                reason: data.reason,
+                response: data.response,
+                url: data.url
+            });
+            
             if (data.fatal) {
                 switch(data.type) {
                     case Hls.ErrorTypes.NETWORK_ERROR:
-                        showAlert('error', 'Network error occurred while loading video');
-                        hlsPlayer.startLoad();
+                        console.log('🔄 Attempting to recover from network error...');
+                        showAlert('warning', '🌐 Network error - attempting to reload...');
+                        try {
+                            hlsPlayer.startLoad();
+                        } catch (recoverError) {
+                            console.error('❌ Failed to recover from network error:', recoverError);
+                            showAlert('error', 'Network error - please reload the preview');
+                        }
                         break;
+                        
                     case Hls.ErrorTypes.MEDIA_ERROR:
-                        showAlert('error', 'Media error occurred while playing video');
-                        hlsPlayer.recoverMediaError();
+                        console.log('🔄 Attempting to recover from media error...');
+                        showAlert('warning', '🎬 Media error - attempting to recover...');
+                        try {
+                            hlsPlayer.recoverMediaError();
+                        } catch (recoverError) {
+                            console.error('❌ Failed to recover from media error:', recoverError);
+                            showAlert('error', 'Media playback error - please reload the preview');
+                        }
                         break;
+                        
+                    case Hls.ErrorTypes.MUX_ERROR:
+                        console.error('❌ Mux error (stream format issue)');
+                        showAlert('error', 'Video format error - the stream may be corrupted');
+                        break;
+                        
+                    case Hls.ErrorTypes.KEY_SYSTEM_ERROR:
+                        console.error('❌ Key system error (DRM/encryption issue)');
+                        showAlert('error', 'Video encryption error - please check stream permissions');
+                        break;
+                        
                     default:
-                        showAlert('error', 'Fatal error occurred while playing video');
-                        hlsPlayer.destroy();
+                        console.error('❌ Unknown fatal error');
+                        showAlert('error', `Fatal video error: ${data.details || 'Unknown error'}`);
+                        try {
+                            hlsPlayer.destroy();
+                            hlsPlayer = null;
+                        } catch (destroyError) {
+                            console.error('❌ Error destroying HLS player:', destroyError);
+                        }
                         break;
+                }
+            } else {
+                // Non-fatal errors - just log them
+                console.warn('⚠️ Non-fatal HLS error:', data.details);
+                
+                // Check if it's audio-related
+                if (data.details && data.details.includes('audio')) {
+                    console.warn('⚠️ Audio-related error detected');
+                    showAlert('info', 'Audio loading issue detected - this may affect track switching');
                 }
             }
         });
@@ -1161,9 +1308,12 @@ function initializeHLSPlayer(videoUrl) {
 }
 
 function switchAudioTrack() {
+    console.log('🔄 switchAudioTrack() called');
+    
     const select = document.getElementById('audio-track-select');
     if (!select) {
-        console.error('Audio track select element not found');
+        console.error('❌ Audio track select element not found');
+        showAlert('error', 'Audio track selector not found');
         return;
     }
     
@@ -1171,33 +1321,127 @@ function switchAudioTrack() {
     const selectedOption = select.options[select.selectedIndex];
     const trackName = selectedOption ? selectedOption.textContent : languageCode;
     
+    console.log('🎯 Switching to:', {
+        languageCode,
+        trackName,
+        selectedIndex: select.selectedIndex,
+        cloudflareId: selectedOption?.getAttribute('data-cloudflare-id'),
+        cloudflareLabel: selectedOption?.getAttribute('data-cloudflare-label'),
+        isDefault: selectedOption?.getAttribute('data-is-default')
+    });
+    
     if (!hlsPlayer) {
+        console.warn('⚠️ HLS player not initialized');
         showAlert('warning', 'Please load the video preview first');
+        debugAudioTracks(); // Show debug info for troubleshooting
         return;
     }
     
-    console.log('Attempting to switch to language:', languageCode, 'Track name:', trackName);
+    // Check if player is in valid state
+    try {
+        const playerState = {
+            destroyed: hlsPlayer.media === null,
+            hasMedia: !!hlsPlayer.media,
+            hasAudioTracks: !!hlsPlayer.audioTracks,
+            audioTracksCount: hlsPlayer.audioTracks ? hlsPlayer.audioTracks.length : 0
+        };
+        console.log('🎬 HLS Player state:', playerState);
+        
+        if (playerState.destroyed) {
+            console.error('❌ HLS player has been destroyed');
+            showAlert('error', 'Video player is not available. Please reload the preview.');
+            return;
+        }
+    } catch (error) {
+        console.error('❌ Error checking HLS player state:', error);
+        showAlert('error', 'Error accessing video player');
+        return;
+    }
     
     // Use HLS.js native audio track switching
     if (hlsPlayer.audioTracks && hlsPlayer.audioTracks.length > 1) {
-        console.log('Available audio tracks:', hlsPlayer.audioTracks.map(t => ({
+        console.log('🎵 Available audio tracks for switching:', hlsPlayer.audioTracks.map(t => ({
             id: t.id,
             name: t.name,
             lang: t.lang,
-            index: hlsPlayer.audioTracks.indexOf(t)
+            index: hlsPlayer.audioTracks.indexOf(t),
+            url: t.url || 'N/A'
         })));
         
-        // Try multiple matching strategies
+        // Try multiple matching strategies with detailed logging
         let trackIndex = -1;
+        const matchingStrategies = [];
         
-        // First try exact language code match
+        // Strategy 1: Exact language code match
         trackIndex = hlsPlayer.audioTracks.findIndex(track => track.lang === languageCode);
-        console.log('Exact lang match result:', trackIndex);
+        matchingStrategies.push(`Exact lang match (${languageCode}): ${trackIndex}`);
         
-        // If not found, try name match
+        // Strategy 2: Name match
         if (trackIndex === -1) {
             trackIndex = hlsPlayer.audioTracks.findIndex(track => track.name === languageCode);
-            console.log('Name match result:', trackIndex);
+            matchingStrategies.push(`Name match (${languageCode}): ${trackIndex}`);
+        }
+        
+        // Strategy 3: Case-insensitive name match
+        if (trackIndex === -1) {
+            trackIndex = hlsPlayer.audioTracks.findIndex(track => {
+                return track.name && track.name.toLowerCase() === languageCode.toLowerCase();
+            });
+            matchingStrategies.push(`Case-insensitive name match: ${trackIndex}`);
+        }
+        
+        // Strategy 4: Partial language code match (e.g., 'en-US' matches 'en')
+        if (trackIndex === -1) {
+            trackIndex = hlsPlayer.audioTracks.findIndex(track => {
+                return track.lang && (
+                    track.lang.startsWith(languageCode) || 
+                    languageCode.startsWith(track.lang.split('-')[0])
+                );
+            });
+            matchingStrategies.push(`Partial lang match: ${trackIndex}`);
+        }
+        
+        console.log('🔍 Matching strategies results:', matchingStrategies);
+        
+        if (trackIndex !== -1) {
+            try {
+                const oldIndex = hlsPlayer.audioTrack;
+                hlsPlayer.audioTrack = trackIndex;
+                const newTrack = hlsPlayer.audioTracks[trackIndex];
+                
+                console.log('✅ Successfully switched audio track:', {
+                    fromIndex: oldIndex,
+                    toIndex: trackIndex,
+                    trackInfo: newTrack
+                });
+                
+                showAlert('success', `✅ Switched to ${trackName} audio track`);
+                
+                // Log successful switch for debugging
+                setTimeout(() => {
+                    console.log('🔄 Post-switch verification:', {
+                        currentIndex: hlsPlayer.audioTrack,
+                        currentTrack: hlsPlayer.audioTracks[hlsPlayer.audioTrack]
+                    });
+                }, 100);
+                
+                return;
+            } catch (switchError) {
+                console.error('❌ Error during audio track switch:', switchError);
+                showAlert('error', `Failed to switch audio track: ${switchError.message}`);
+                debugAudioTracks();
+                return;
+            }
+        }
+        
+        console.error('❌ Audio track switching failed - no matching track found');
+        console.log('Available tracks for debugging:', hlsPlayer.audioTracks.map(t => ({
+            lang: t.lang,
+            name: t.name,
+            id: t.id
+        })));
+        debugAudioTracks(); // Show comprehensive debug info
+        showAlert('warning', `❌ Audio track for "${languageCode}" not found in HLS stream`);
         }
         
         // If still not found, try case-insensitive match
@@ -1219,38 +1463,99 @@ function switchAudioTrack() {
         debugAudioTracks(); // Show debug info when switching fails
         showAlert('warning', `Audio track for ${languageCode} not found in HLS stream`);
     } else {
-        console.warn('HLS player has no audio tracks array, trying URL parameter fallback');
+        console.warn('⚠️ HLS player has no audio tracks array or only one track, trying URL parameter fallback');
         
         // Fallback to URL parameter method for streams without multiple embedded tracks
+        if (!currentPreviewUrl) {
+            console.error('❌ No current preview URL available for fallback');
+            showAlert('error', 'Cannot switch audio track - no preview URL available');
+            return;
+        }
+        
         try {
+            console.log('🔄 Attempting URL parameter fallback method');
+            
             let newUrl = currentPreviewUrl;
             const urlParts = newUrl.split('?');
             const baseUrl = urlParts[0];
             const params = new URLSearchParams(urlParts[1] || '');
             
+            // Add or update language parameter
+            const oldLang = params.get('lang');
             params.set('lang', languageCode);
             newUrl = baseUrl + '?' + params.toString();
             
-            console.log('Attempting URL parameter fallback with:', newUrl);
+            console.log('🔗 URL fallback details:', {
+                originalUrl: currentPreviewUrl,
+                newUrl: newUrl,
+                oldLang: oldLang,
+                newLang: languageCode
+            });
             
-            // Store current playback position
+            // Store current playback state
             const video = document.getElementById('video-preview-player');
-            const currentTime = video.currentTime;
+            const currentTime = video ? video.currentTime : 0;
+            const wasPlaying = video ? !video.paused : false;
+            
+            console.log('💾 Saving playback state:', { currentTime, wasPlaying });
+            
+            // Show loading indicator
+            showAlert('info', `🔄 Switching to ${trackName}...`);
+            
+            // Update current preview URL for future operations
+            currentPreviewUrl = newUrl;
             
             // Reinitialize HLS player with new URL
             initializeHLSPlayer(newUrl);
             
-            // Restore playback position after a short delay
-            setTimeout(() => {
-                if (video.readyState >= 2) { // HAVE_CURRENT_DATA
-                    video.currentTime = currentTime;
-                }
-            }, 1000);
+            // Restore playback position and state after player is ready
+            let restoreAttempts = 0;
+            const maxRestoreAttempts = 10;
             
-            showAlert('info', `Switched to ${select.options[select.selectedIndex].text} audio track`);
+            function attemptRestore() {
+                restoreAttempts++;
+                
+                if (!video) {
+                    console.warn('⚠️ Video element not found for restore');
+                    return;
+                }
+                
+                if (video.readyState >= 2 && video.duration > 0) { // HAVE_CURRENT_DATA and valid duration
+                    try {
+                        if (currentTime > 0 && currentTime < video.duration) {
+                            video.currentTime = currentTime;
+                            console.log('✅ Restored playback position:', currentTime);
+                        }
+                        
+                        if (wasPlaying) {
+                            video.play().then(() => {
+                                console.log('✅ Resumed playback after audio switch');
+                            }).catch(playError => {
+                                console.warn('⚠️ Could not resume playback:', playError);
+                            });
+                        }
+                        
+                        showAlert('success', `✅ Switched to ${trackName} using URL method`);
+                    } catch (restoreError) {
+                        console.error('❌ Error during playback restore:', restoreError);
+                        showAlert('warning', `Switched to ${trackName} but could not restore position`);
+                    }
+                } else if (restoreAttempts < maxRestoreAttempts) {
+                    // Try again in 200ms
+                    setTimeout(attemptRestore, 200);
+                } else {
+                    console.warn('⚠️ Could not restore playback state after max attempts');
+                    showAlert('warning', `Switched to ${trackName} but could not restore playback position`);
+                }
+            }
+            
+            // Start restore attempts after a brief delay
+            setTimeout(attemptRestore, 300);
+            
         } catch (error) {
-            console.error('Error in URL parameter fallback:', error);
-            showAlert('error', 'Failed to switch audio track');
+            console.error('❌ Error in URL parameter fallback:', error);
+            showAlert('error', `Failed to switch audio track: ${error.message}`);
+            debugAudioTracks();
         }
     }
 }

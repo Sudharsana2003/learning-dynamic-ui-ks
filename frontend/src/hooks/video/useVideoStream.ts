@@ -24,7 +24,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { getVideoStream } from '@/api/video';
 
-interface UseVideoStreamOptions {
+export interface UseVideoStreamOptions {
   /** Episode ID to fetch stream for */
   episodeId: number;
   

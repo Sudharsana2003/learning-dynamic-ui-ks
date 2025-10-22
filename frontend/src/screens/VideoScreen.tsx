@@ -1473,6 +1473,7 @@ const VideoScreen = ({
           }}
           onUnlock={handleUnlock}
           onOpenEpisodesList={handleOpenEpisodesList}
+          allEpisodes={episodes}
         />
 
         {/* UnlockSuccessModal integration */}
