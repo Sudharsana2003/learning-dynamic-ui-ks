@@ -1,0 +1,516 @@
+{% extends 'admin_dashboard/base.html' %}
+{% load static %}
+
+{% block title %}Revenue Dashboard - KadhaiShorts Admin{% endblock %}
+
+{% block extra_css %}
+<style>
+.revenue-card {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+    border-radius: 0.75rem;
+    padding: 1.5rem;
+    margin-bottom: 1rem;
+    transition: transform 0.2s ease;
+}
+
+.revenue-card:hover {
+    transform: translateY(-2px);
+}
+
+.revenue-number {
+    font-size: 2.5rem;
+    font-weight: bold;
+    margin-bottom: 0.5rem;
+}
+
+.revenue-change {
+    font-size: 0.875rem;
+    opacity: 0.9;
+}
+
+.revenue-change.positive {
+    color: #bbf7d0;
+}
+
+.revenue-change.negative {
+    color: #fecaca;
+}
+
+.chart-container {
+    position: relative;
+    height: 300px;
+}
+
+.package-card {
+    border: none;
+    border-radius: 0.5rem;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+    transition: transform 0.2s ease;
+    margin-bottom: 1rem;
+}
+
+.package-card:hover {
+    transform: translateY(-2px);
+}
+
+.package-header {
+    background: linear-gradient(135deg, #ffecd2 0%, #fcb69f 100%);
+    color: #8b5a2b;
+    border-radius: 0.5rem 0.5rem 0 0;
+    padding: 1rem;
+    font-weight: bold;
+}
+
+.metric-icon {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.2rem;
+    margin-right: 1rem;
+}
+
+.icon-revenue {
+    background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+    color: white;
+}
+
+.icon-orders {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+}
+
+.icon-coins {
+    background: linear-gradient(135deg, #ffecd2 0%, #fcb69f 100%);
+    color: #8b5a2b;
+}
+
+.icon-users {
+    background: linear-gradient(135deg, #a8edea 0%, #fed6e3 100%);
+    color: #6b46c1;
+}
+
+.trend-up {
+    color: #10b981;
+}
+
+.trend-down {
+    color: #ef4444;
+}
+
+.analytics-section {
+    background: #f8fafc;
+    border-radius: 0.5rem;
+    padding: 1.5rem;
+    margin-bottom: 1.5rem;
+}
+
+.top-package {
+    border-left: 4px solid #667eea;
+    padding-left: 1rem;
+    margin-bottom: 1rem;
+}
+
+.top-package:first-child {
+    border-left-color: #fbbf24;
+}
+
+.top-package:nth-child(2) {
+    border-left-color: #9ca3af;
+}
+
+.top-package:nth-child(3) {
+    border-left-color: #cd7930;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <!-- Header -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h1 class="h2 mb-0">Revenue Dashboard</h1>
+            <p class="text-muted">Track revenue, coin economy, and financial metrics</p>
+        </div>
+        <div class="btn-group">
+            <a href="{% url 'admin_dashboard:purchase_list' %}" class="btn btn-primary">
+                <i class="fas fa-list"></i> View Orders
+            </a>
+        </div>
+    </div>
+
+    <!-- Revenue Overview Cards -->
+    <div class="row mb-4">
+        <div class="col-md-3">
+            <div class="revenue-card">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <div class="revenue-number">₹{{ revenue_stats.total_revenue|floatformat:0 }}</div>
+                        <div>Total Revenue</div>
+                        <div class="revenue-change positive">
+                            <i class="fas fa-arrow-up"></i> All time
+                        </div>
+                    </div>
+                    <div class="metric-icon icon-revenue">
+                        <i class="fas fa-dollar-sign"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="revenue-card" style="background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <div class="revenue-number">₹{{ revenue_stats.monthly_revenue|floatformat:0 }}</div>
+                        <div>Monthly Revenue</div>
+                        <div class="revenue-change positive">
+                            <i class="fas fa-arrow-up"></i> Last 30 days
+                        </div>
+                    </div>
+                    <div class="metric-icon icon-orders">
+                        <i class="fas fa-calendar-alt"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="revenue-card" style="background: linear-gradient(135deg, #ffecd2 0%, #fcb69f 100%); color: #8b5a2b;">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <div class="revenue-number">₹{{ revenue_stats.weekly_revenue|floatformat:0 }}</div>
+                        <div>Weekly Revenue</div>
+                        <div class="revenue-change">
+                            <i class="fas fa-chart-line"></i> Last 7 days
+                        </div>
+                    </div>
+                    <div class="metric-icon icon-coins">
+                        <i class="fas fa-chart-line"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="revenue-card" style="background: linear-gradient(135deg, #a8edea 0%, #fed6e3 100%); color: #6b46c1;">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <div class="revenue-number">₹{{ revenue_stats.daily_revenue|floatformat:0 }}</div>
+                        <div>Today's Revenue</div>
+                        <div class="revenue-change">
+                            <i class="fas fa-today"></i> Current day
+                        </div>
+                    </div>
+                    <div class="metric-icon icon-users">
+                        <i class="fas fa-calendar-day"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Coin Economy Stats -->
+    <div class="analytics-section">
+        <h4 class="mb-3"><i class="fas fa-coins text-warning"></i> Coin Economy Overview</h4>
+        <div class="row">
+            <div class="col-md-3">
+                <div class="card text-center">
+                    <div class="card-body">
+                        <h3 class="text-warning">{{ coin_stats.total_coins_in_circulation|floatformat:0 }}</h3>
+                        <p class="text-muted mb-0">Total Coins in Circulation</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card text-center">
+                    <div class="card-body">
+                        <h3 class="text-info">{{ coin_stats.coins_spent_today|floatformat:0 }}</h3>
+                        <p class="text-muted mb-0">Coins Spent Today</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card text-center">
+                    <div class="card-body">
+                        <h3 class="text-success">{{ coin_stats.average_coins_per_user|floatformat:1 }}</h3>
+                        <p class="text-muted mb-0">Average Coins per User</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card text-center">
+                    <div class="card-body">
+                        <h3 class="text-primary">
+                            ₹{{ revenue_per_coin|floatformat:2 }}
+                        </h3>
+                        <p class="text-muted mb-0">Revenue per Coin</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <!-- Revenue Trend Chart -->
+        <div class="col-md-8">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="fas fa-chart-line"></i> Revenue Trend (Last 30 Days)</h5>
+                </div>
+                <div class="card-body">
+                    <div class="chart-container">
+                        <canvas id="revenueChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Top Packages -->
+        <div class="col-md-4">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="fas fa-trophy"></i> Top Coin Packages</h5>
+                </div>
+                <div class="card-body">
+                    {% if top_packages %}
+                    {% for package in top_packages %}
+                    <div class="top-package">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <h6 class="mb-1">{{ package.name }}</h6>
+                                <div class="text-muted small">{{ package.coins }} coins - ₹{{ package.price }}</div>
+                            </div>
+                            <div class="text-end">
+                                <div class="fw-bold">{{ package.order_count|default:0 }}</div>
+                                <div class="text-muted small">orders</div>
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                    {% else %}
+                    <div class="text-center text-muted py-3">
+                        <i class="fas fa-box fa-2x mb-2"></i>
+                        <div>No package data available</div>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Additional Analytics -->
+    <div class="row mt-4">
+        <!-- Platform Distribution -->
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="fas fa-mobile-alt"></i> Platform Revenue Distribution</h5>
+                </div>
+                <div class="card-body">
+                    <div class="chart-container">
+                        <canvas id="platformChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Quick Stats -->
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="fas fa-tachometer-alt"></i> Quick Metrics</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row text-center">
+                        <div class="col-6 border-end">
+                            <h4 class="text-primary">{{ daily_average_revenue|floatformat:0 }}</h4>
+                            <p class="text-muted mb-0">Daily Average</p>
+                        </div>
+                        <div class="col-6">
+                            <h4 class="text-success">
+                                {% widthratio revenue_stats.weekly_revenue revenue_stats.monthly_revenue 100 %}%
+                            </h4>
+                            <p class="text-muted mb-0">Weekly Contribution</p>
+                        </div>
+                    </div>
+                    <hr>
+                    <div class="row text-center">
+                        <div class="col-6 border-end">
+                            <h4 class="text-warning">{{ coin_velocity_percentage|floatformat:1 }}%</h4>
+                            <p class="text-muted mb-0">Daily Coin Velocity</p>
+                        </div>
+                        <div class="col-6">
+                            <h4 class="text-info">
+                                ₹{{ daily_average_revenue|floatformat:0 }}
+                            </h4>
+                            <p class="text-muted mb-0">Revenue per Package</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+// Revenue Trend Chart
+const revenueCtx = document.getElementById('revenueChart').getContext('2d');
+const revenueData = {{ daily_revenue|safe }};
+
+new Chart(revenueCtx, {
+    type: 'line',
+    data: {
+        labels: revenueData.map(item => {
+            const date = new Date(item.date);
+            return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+        }),
+        datasets: [{
+            label: 'Daily Revenue',
+            data: revenueData.map(item => item.revenue),
+            borderColor: '#667eea',
+            backgroundColor: 'rgba(102, 126, 234, 0.1)',
+            borderWidth: 3,
+            fill: true,
+            tension: 0.4,
+            pointBackgroundColor: '#667eea',
+            pointBorderColor: '#ffffff',
+            pointBorderWidth: 2,
+            pointRadius: 5,
+            pointHoverRadius: 7
+        }]
+    },
+    options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+            legend: {
+                display: false
+            }
+        },
+        scales: {
+            y: {
+                beginAtZero: true,
+                ticks: {
+                    callback: function(value) {
+                        return '₹' + value.toLocaleString();
+                    }
+                },
+                grid: {
+                    color: 'rgba(0,0,0,0.1)'
+                }
+            },
+            x: {
+                grid: {
+                    display: false
+                }
+            }
+        },
+        elements: {
+            point: {
+                hoverBackgroundColor: '#667eea'
+            }
+        },
+        interaction: {
+            intersect: false,
+            mode: 'index'
+        }
+    }
+});
+
+// Platform Distribution Chart (Pie Chart)
+const platformCtx = document.getElementById('platformChart').getContext('2d');
+
+// Sample platform data - this would come from your backend
+const platformData = [
+    { platform: 'iOS', revenue: {{ platform_distribution.ios_revenue|floatformat:0 }} },
+    { platform: 'Android', revenue: {{ platform_distribution.android_revenue|floatformat:0 }} },
+    { platform: 'Web', revenue: {{ platform_distribution.web_revenue|floatformat:0 }} }
+];
+
+new Chart(platformCtx, {
+    type: 'doughnut',
+    data: {
+        labels: platformData.map(item => item.platform),
+        datasets: [{
+            data: platformData.map(item => item.revenue),
+            backgroundColor: [
+                '#667eea',
+                '#38ef7d',
+                '#fcb69f'
+            ],
+            borderColor: '#ffffff',
+            borderWidth: 3
+        }]
+    },
+    options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+            legend: {
+                position: 'bottom',
+                labels: {
+                    padding: 20,
+                    usePointStyle: true,
+                    generateLabels: function(chart) {
+                        const data = chart.data;
+                        if (data.labels.length && data.datasets.length) {
+                            return data.labels.map((label, i) => {
+                                const value = data.datasets[0].data[i];
+                                return {
+                                    text: `${label}: ₹${value.toLocaleString()}`,
+                                    fillStyle: data.datasets[0].backgroundColor[i],
+                                    pointStyle: 'circle'
+                                };
+                            });
+                        }
+                        return [];
+                    }
+                }
+            },
+            tooltip: {
+                callbacks: {
+                    label: function(context) {
+                        const total = context.dataset.data.reduce((a, b) => a + b, 0);
+                        const percentage = ((context.raw / total) * 100).toFixed(1);
+                        return `${context.label}: ₹${context.raw.toLocaleString()} (${percentage}%)`;
+                    }
+                }
+            }
+        }
+    }
+});
+
+// Real-time updates
+function updateDashboard() {
+    fetch('{% url "admin_dashboard:revenue_analytics" %}')
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                // Update charts with new data
+                console.log('Dashboard updated with new data');
+            }
+        })
+        .catch(error => {
+            console.error('Error updating dashboard:', error);
+        });
+}
+
+// Update every 5 minutes
+setInterval(updateDashboard, 300000);
+
+function showAlert(type, message) {
+    const alertHtml = `
+        <div class="alert alert-${type === 'error' ? 'danger' : type} alert-dismissible fade show" role="alert">
+            ${message}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    `;
+    document.querySelector('.container-fluid').insertAdjacentHTML('afterbegin', alertHtml);
+}
+</script>
+{% endblock %}

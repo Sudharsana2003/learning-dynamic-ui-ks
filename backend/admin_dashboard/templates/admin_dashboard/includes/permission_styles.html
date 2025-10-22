@@ -1,0 +1,181 @@
+{% comment %}
+Permission Tooltip Styles - Include this in any template that needs permission indicators
+Usage: {% include 'admin_dashboard/includes/permission_styles.html' %}
+{% endcomment %}
+
+<style>
+    /* Disabled button/link styles */
+    .disabled-permission-btn,
+    .disabled-permission-link {
+        cursor: not-allowed !important;
+        opacity: 0.6 !important;
+        pointer-events: auto !important;
+        position: relative;
+    }
+    
+    .disabled-permission-link {
+        color: #adb5bd !important;
+        text-decoration: none;
+    }
+    
+    .disabled-permission-link:hover {
+        color: #adb5bd !important;
+        background-color: transparent !important;
+    }
+    
+    /* Tooltip container */
+    .permission-tooltip {
+        position: relative;
+        display: inline-block;
+    }
+    
+    /* Tooltip content */
+    .permission-tooltip .tooltip-content {
+        visibility: hidden;
+        width: 280px;
+        background-color: #2c3e50;
+        color: #fff;
+        text-align: left;
+        border-radius: 8px;
+        padding: 12px 15px;
+        position: absolute;
+        z-index: 1050;
+        left: 50%;
+        transform: translateX(-50%);
+        bottom: 125%;
+        opacity: 0;
+        transition: opacity 0.3s, visibility 0.3s;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+        font-size: 0.875rem;
+        line-height: 1.5;
+        pointer-events: none;
+    }
+    
+    /* Tooltip arrow */
+    .permission-tooltip .tooltip-content::after {
+        content: "";
+        position: absolute;
+        top: 100%;
+        left: 50%;
+        margin-left: -8px;
+        border-width: 8px;
+        border-style: solid;
+        border-color: #2c3e50 transparent transparent transparent;
+    }
+    
+    /* Show tooltip on hover */
+    .permission-tooltip:hover .tooltip-content,
+    .permission-tooltip .disabled-permission-btn:hover + .tooltip-content,
+    .permission-tooltip .disabled-permission-link:hover + .tooltip-content,
+    .disabled-permission-btn:hover .tooltip-content {
+        visibility: visible;
+        opacity: 1;
+    }
+    
+    /* Show tooltip on click (triggered by JavaScript) */
+    .permission-tooltip.show-tooltip .tooltip-content,
+    .disabled-permission-btn.show-tooltip .tooltip-content {
+        visibility: visible !important;
+        opacity: 1 !important;
+    }
+    
+    /* Tooltip header */
+    .tooltip-content .tooltip-header {
+        font-weight: 600;
+        margin-bottom: 8px;
+        padding-bottom: 6px;
+        border-bottom: 1px solid rgba(255,255,255,0.2);
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+    
+    /* Tooltip body */
+    .tooltip-content .tooltip-body {
+        font-size: 0.8125rem;
+        color: #e8eaed;
+    }
+    
+    /* Required role badge */
+    .tooltip-content .required-role {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        background: rgba(255,255,255,0.15);
+        padding: 3px 8px;
+        border-radius: 4px;
+        font-size: 0.75rem;
+        font-weight: 500;
+        margin-top: 6px;
+    }
+    
+    /* Lock icon */
+    .lock-icon {
+        font-size: 0.875rem;
+        color: #e74c3c;
+    }
+    
+    /* Inline permissions (for table rows, cards, etc.) */
+    .permission-indicator {
+        position: relative;
+        display: inline-block;
+    }
+    
+    .permission-indicator.disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+    }
+    
+    /* Responsive adjustments */
+    @media (max-width: 767.98px) {
+        .permission-tooltip .tooltip-content {
+            width: 240px;
+            left: 50%;
+            bottom: auto;
+            top: 125%;
+            transform: translateX(-50%);
+        }
+        
+        .permission-tooltip .tooltip-content::after {
+            top: auto;
+            bottom: 100%;
+            border-color: transparent transparent #2c3e50 transparent;
+        }
+    }
+    
+    /* Tooltip positioning variants */
+    .permission-tooltip.tooltip-right .tooltip-content {
+        left: 110%;
+        top: 50%;
+        bottom: auto;
+        transform: translateY(-50%);
+    }
+    
+    .permission-tooltip.tooltip-right .tooltip-content::after {
+        top: 50%;
+        left: auto;
+        right: 100%;
+        bottom: auto;
+        margin-top: -8px;
+        margin-left: 0;
+        border-color: transparent #2c3e50 transparent transparent;
+    }
+    
+    .permission-tooltip.tooltip-left .tooltip-content {
+        left: auto;
+        right: 110%;
+        top: 50%;
+        bottom: auto;
+        transform: translateY(-50%);
+    }
+    
+    .permission-tooltip.tooltip-left .tooltip-content::after {
+        top: 50%;
+        right: auto;
+        left: 100%;
+        bottom: auto;
+        margin-top: -8px;
+        margin-left: 0;
+        border-color: transparent transparent transparent #2c3e50;
+    }
+</style>

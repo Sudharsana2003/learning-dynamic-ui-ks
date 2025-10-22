@@ -1,0 +1,815 @@
+{% extends 'admin_dashboard/base.html' %}
+{% load static %}
+{% load chart_filters %}
+
+{% block title %}Analytics Dashboard{% endblock %}
+
+{% block extra_css %}
+<style>
+    .analytics-container {
+        padding: 20px;
+        max-width: 1400px;
+        margin: 0 auto;
+    }
+    
+    .analytics-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+        gap: 20px;
+        margin-bottom: 20px;
+    }
+    
+    .analytics-card {
+        background: white;
+        border-radius: 12px;
+        box-shadow: 0 4px 6px rgba(0,0,0,0.07);
+        padding: 24px;
+        border: 1px solid rgba(0,0,0,0.05);
+        transition: transform 0.2s ease, box-shadow 0.2s ease;
+        position: relative;
+        overflow: hidden;
+        height: fit-content;
+    }
+    
+    .analytics-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 8px 25px rgba(0,0,0,0.1);
+    }
+    
+    .analytics-card h3 {
+        margin: 0 0 20px 0;
+        color: #1a1a1a;
+        font-size: 18px;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+    }
+    
+    /* Special styling for views chart - make it wider */
+    .views-chart-container {
+        grid-column: 1 / -1;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        position: relative;
+        min-height: 400px;
+    }
+    
+    .views-chart-container::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><pattern id="grain" width="100" height="100" patternUnits="userSpaceOnUse"><circle cx="25" cy="25" r="1" fill="white" opacity="0.1"/><circle cx="75" cy="75" r="1" fill="white" opacity="0.1"/><circle cx="50" cy="10" r="0.5" fill="white" opacity="0.1"/></pattern></defs><rect width="100" height="100" fill="url(%23grain)"/></svg>');
+        pointer-events: none;
+    }
+    
+    .views-chart-container h3 {
+        color: white;
+        margin-bottom: 16px;
+    }
+    
+    .stat-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 12px 0;
+        border-bottom: 1px solid #f8f9fa;
+    }
+    
+    .stat-row:last-child {
+        border-bottom: none;
+    }
+    
+    .stat-label {
+        color: #6c757d;
+        font-weight: 500;
+    }
+    
+    .stat-value {
+        font-weight: 700;
+        color: #1a1a1a;
+        font-size: 16px;
+    }
+    
+    .engagement-badge {
+        padding: 6px 12px;
+        border-radius: 20px;
+        font-size: 12px;
+        font-weight: 600;
+        letter-spacing: 0.5px;
+    }
+    
+    .engagement-excellent {
+        background: linear-gradient(135deg, #10b981, #059669);
+        color: white;
+    }
+    
+    .engagement-good {
+        background: linear-gradient(135deg, #f59e0b, #d97706);
+        color: white;
+    }
+    
+    .engagement-needs-improvement {
+        background: linear-gradient(135deg, #ef4444, #dc2626);
+        color: white;
+    }
+    
+    .episode-item {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 16px 0;
+        border-bottom: 1px solid #f8f9fa;
+    }
+    
+    .episode-item:last-child {
+        border-bottom: none;
+    }
+    
+    .episode-title {
+        font-weight: 600;
+        color: #1a1a1a;
+        flex: 1;
+        margin-right: 16px;
+    }
+    
+    .episode-stats {
+        display: flex;
+        gap: 16px;
+        font-size: 14px;
+        color: #6c757d;
+        font-weight: 500;
+    }
+    
+    .event-item {
+        padding: 14px 0;
+        border-bottom: 1px solid #f8f9fa;
+    }
+    
+    .event-item:last-child {
+        border-bottom: none;
+    }
+    
+    .event-timestamp {
+        color: #9ca3af;
+        font-size: 11px;
+        font-weight: 500;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+    }
+    
+    .event-description {
+        color: #374151;
+        margin-top: 6px;
+        font-size: 14px;
+        line-height: 1.4;
+    }
+    
+    .content-performance-item {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 14px 0;
+        border-bottom: 1px solid #f8f9fa;
+    }
+    
+    .content-performance-item:last-child {
+        border-bottom: none;
+    }
+    
+    .performance-metric {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        font-size: 13px;
+    }
+    
+    .performance-value {
+        font-weight: 700;
+        color: #1a1a1a;
+        font-size: 15px;
+    }
+    
+    .performance-label {
+        color: #6c757d;
+        font-size: 11px;
+        margin-top: 2px;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+    }
+    
+    .empty-state {
+        text-align: center;
+        color: #9ca3af;
+        padding: 40px 20px;
+    }
+    
+    .empty-state i {
+        font-size: 2.5rem;
+        margin-bottom: 16px;
+        opacity: 0.5;
+    }
+    
+    .empty-state p {
+        margin: 0 0 8px 0;
+        font-weight: 600;
+        color: #6b7280;
+    }
+    
+    .empty-state small {
+        font-size: 12px;
+        color: #9ca3af;
+    }
+    
+    /* Chart styling */
+    .chart-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 32px;
+        position: relative;
+        z-index: 1;
+    }
+    
+    .chart-total h4 {
+        margin: 0;
+        font-size: 48px;
+        font-weight: 900;
+        color: white;
+        text-shadow: 0 2px 8px rgba(0,0,0,0.2);
+        line-height: 1;
+    }
+    
+    .chart-total p {
+        margin: 8px 0 0 0;
+        color: rgba(255,255,255,0.9);
+        font-size: 16px;
+        font-weight: 600;
+        letter-spacing: 0.5px;
+    }
+    
+    .chart-breakdown small {
+        color: rgba(255,255,255,0.8);
+        font-size: 13px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+    }
+    
+        /* Chart Grid Lines */
+        .chart-grid {
+            position: absolute;
+            top: 24px;
+            left: 24px;
+            right: 24px;
+            bottom: 60px;
+            pointer-events: none;
+        }
+        
+        .grid-line {
+            position: absolute;
+            left: 0;
+            right: 0;
+            height: 1px;
+            background: linear-gradient(90deg, 
+                transparent 0%, 
+                rgba(255,255,255,0.1) 20%, 
+                rgba(255,255,255,0.1) 80%, 
+                transparent 100%);
+            animation: gridFadeIn 1s ease-out;
+        }
+        
+        @keyframes gridFadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        
+        /* Enhanced Bar Chart Styles with Animations */
+        .bar-chart {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            height: 180px;
+            padding: 24px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 16px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255,255,255,0.2);
+            margin-top: 20px;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .enhanced-chart::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(135deg, rgba(102,126,234,0.1) 0%, rgba(118,75,162,0.1) 100%);
+            border-radius: 16px;
+            z-index: 0;
+        }
+        
+        .bar-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            flex: 1;
+            max-width: 80px;
+            position: relative;
+            z-index: 1;
+        }
+        
+        .enhanced-bar {
+            width: 24px;
+            background: linear-gradient(45deg, 
+                rgba(102,126,234,0.9) 0%, 
+                rgba(139,92,246,0.9) 50%, 
+                rgba(168,85,247,0.9) 100%);
+            border-radius: 12px 12px 4px 4px;
+            margin: 8px 0;
+            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: 0 4px 16px rgba(102,126,234,0.3);
+            position: relative;
+            min-height: 8px;
+            cursor: pointer;
+            animation: barGrowth 0.8s ease-out forwards;
+            transform: scaleY(0);
+            transform-origin: bottom;
+        }
+        
+        @keyframes barGrowth {
+            to {
+                transform: scaleY(1);
+            }
+        }
+        
+        .bar-highlight {
+            position: absolute;
+            top: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 8px;
+            height: 100%;
+            background: linear-gradient(180deg, 
+                rgba(255,255,255,0.6) 0%, 
+                rgba(255,255,255,0.2) 50%, 
+                transparent 100%);
+            border-radius: 4px;
+            opacity: 0.8;
+        }
+        
+        .enhanced-bar:hover {
+            background: linear-gradient(45deg, #FFD700, #FFA500, #FF6347);
+            transform: scale(1.05) translateY(-2px);
+            box-shadow: 0 8px 25px rgba(255,215,0,0.5);
+            width: 28px;
+        }
+        
+        .enhanced-bar:hover .bar-tooltip {
+            opacity: 1;
+            transform: translateX(-50%) translateY(-10px);
+            pointer-events: auto;
+        }
+        
+        .bar-tooltip {
+            position: absolute;
+            bottom: 100%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0,0,0,0.9);
+            color: white;
+            padding: 8px 12px;
+            border-radius: 8px;
+            font-size: 12px;
+            white-space: nowrap;
+            opacity: 0;
+            pointer-events: none;
+            transition: all 0.3s ease;
+            z-index: 10;
+            border: 1px solid rgba(255,255,255,0.2);
+            backdrop-filter: blur(10px);
+        }
+        
+        .bar-tooltip::after {
+            content: '';
+            position: absolute;
+            top: 100%;
+            left: 50%;
+            transform: translateX(-50%);
+            border: 5px solid transparent;
+            border-top-color: rgba(0,0,0,0.9);
+        }
+        
+        .enhanced-label {
+            color: white;
+            font-size: 13px;
+            font-weight: 700;
+            margin-bottom: 8px;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.4);
+            transition: all 0.3s ease;
+        }
+        
+        .bar-item:hover .enhanced-label {
+            color: #FFD700;
+            transform: scale(1.1);
+        }
+        
+        .enhanced-date {
+            color: rgba(255,255,255,0.9);
+            font-size: 11px;
+            text-align: center;
+            font-weight: 600;
+            transition: all 0.3s ease;
+        }
+        
+        .bar-item:hover .enhanced-date {
+            color: rgba(255,215,0,0.9);
+            transform: scale(1.05);
+        }
+        
+        /* Add some sparkle effects */
+        .enhanced-chart::after {
+            content: '';
+            position: absolute;
+            top: 10%;
+            right: 10%;
+            width: 4px;
+            height: 4px;
+            background: white;
+            border-radius: 50%;
+            animation: sparkle 2s infinite;
+        }
+        
+        @keyframes sparkle {
+            0%, 100% { opacity: 0; transform: scale(0.5); }
+            50% { opacity: 1; transform: scale(1); }
+        }    /* Responsive design */
+    @media (max-width: 768px) {
+        .analytics-grid {
+            grid-template-columns: 1fr;
+            gap: 16px;
+        }
+        
+        .analytics-container {
+            padding: 16px;
+        }
+        
+        .views-chart-container {
+            min-height: 300px;
+        }
+    }
+    
+    @media (max-width: 480px) {
+        .analytics-card {
+            padding: 16px;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="analytics-container">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 32px;">
+        <h2 style="margin: 0; color: #1a1a1a; font-weight: 800; font-size: 28px;">Analytics Dashboard</h2>
+        
+        <!-- Date Range Controls -->
+        <div style="display: flex; gap: 12px; align-items: center;">
+            <div style="display: flex; gap: 8px;">
+                <a href="?days=7&view_days=7" 
+                   class="{% if current_view_days == 7 %}active{% endif %}"
+                   style="padding: 8px 16px; border-radius: 8px; text-decoration: none; font-weight: 600; font-size: 14px;
+                          {% if current_view_days == 7 %}background: #667eea; color: white;{% else %}background: #f8f9fa; color: #374151;{% endif %}">
+                    7 Days
+                </a>
+                <a href="?days=14&view_days=14" 
+                   class="{% if current_view_days == 14 %}active{% endif %}"
+                   style="padding: 8px 16px; border-radius: 8px; text-decoration: none; font-weight: 600; font-size: 14px;
+                          {% if current_view_days == 14 %}background: #667eea; color: white;{% else %}background: #f8f9fa; color: #374151;{% endif %}">
+                    14 Days
+                </a>
+                <a href="?days=30&view_days=30" 
+                   class="{% if current_view_days == 30 %}active{% endif %}"
+                   style="padding: 8px 16px; border-radius: 8px; text-decoration: none; font-weight: 600; font-size: 14px;
+                          {% if current_view_days == 30 %}background: #667eea; color: white;{% else %}background: #f8f9fa; color: #374151;{% endif %}">
+                    30 Days
+                </a>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Views Trend Chart - Revenue Trend Design -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="fas fa-chart-line"></i> Views Trend (Last {{ views_trend.period_days }} Day{{ views_trend.period_days|pluralize }})</h5>
+                </div>
+                <div class="card-body">
+                    <div class="chart-container" style="position: relative; height: 400px;">
+                        <canvas id="viewsChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="analytics-grid">
+        
+        <!-- Real-time Statistics -->
+        <!-- Analytics Overview - Connected to Main Dashboard -->
+        <div class="analytics-card overview-card">
+            <h3><i class="fas fa-chart-bar" style="color: #8b5cf6; margin-right: 8px;"></i>📊 Analytics Overview ({{ current_days }} Day{{ current_days|pluralize }})</h3>
+            <div class="stat-row">
+                <span class="stat-label">Total Views</span>
+                <span class="stat-value">{{ overview_stats.total_views }}</span>
+            </div>
+            <div class="stat-row">
+                <span class="stat-label">Unique Views</span>
+                <span class="stat-value">{{ overview_stats.unique_views }}</span>
+            </div>
+            <div class="stat-row">
+                <span class="stat-label">Completion Rate</span>
+                <span class="stat-value">{{ overview_stats.completion_rate|floatformat:1 }}%</span>
+            </div>
+            <div class="stat-row">
+                <span class="stat-label">Active Users</span>
+                <span class="stat-value">{{ overview_stats.active_users }}</span>
+            </div>
+            <div class="stat-row">
+                <span class="stat-label">New Users</span>
+                <span class="stat-value">{{ overview_stats.new_users }}</span>
+            </div>
+            <div style="margin-top: 12px; padding: 8px; background: rgba(255,255,255,0.1); border-radius: 8px; border: 1px solid rgba(255,255,255,0.2);">
+                <small style="color: rgba(255,255,255,0.9);">
+                    <i class="fas fa-link" style="margin-right: 4px;"></i>
+                    Connected to main dashboard data
+                </small>
+            </div>
+        </div>
+
+        <!-- Real-time Statistics -->
+        <div class="analytics-card stats-card">
+            <h3><i class="fas fa-tachometer-alt" style="color: #667eea; margin-right: 8px;"></i>Real-time Statistics</h3>
+            <div class="stat-row">
+                <span class="stat-label">Active Users Now</span>
+                <span class="stat-value">{{ stats.active_users_now }}</span>
+            </div>
+            <div class="stat-row">
+                <span class="stat-label">Total Episodes</span>
+                <span class="stat-value">{{ stats.total_episodes }}</span>
+            </div>
+            <div class="stat-row">
+                <span class="stat-label">Total Users</span>
+                <span class="stat-value">{{ stats.total_users }}</span>
+            </div>
+            <div class="stat-row">
+                <span class="stat-label">Today's Views</span>
+                <span class="stat-value">{{ stats.today_views }}</span>
+            </div>
+            <div class="stat-row">
+                <span class="stat-label">This Week's Views</span>
+                <span class="stat-value">{{ stats.week_views }}</span>
+            </div>
+            <div class="stat-row">
+                <span class="stat-label">Revenue (₹)</span>
+                <span class="stat-value">₹{{ stats.total_revenue|floatformat:2 }}</span>
+            </div>
+        </div>
+        
+        <!-- User Engagement Metrics -->
+        <div class="analytics-card engagement-card">
+            <h3><i class="fas fa-users" style="color: #10b981; margin-right: 8px;"></i>User Engagement</h3>
+            <div class="stat-row">
+                <span class="stat-label">Avg. Session Duration</span>
+                <span class="stat-value">{{ engagement.avg_session_duration }}</span>
+            </div>
+            <div class="stat-row">
+                <span class="stat-label">Avg. Episodes per User</span>
+                <span class="stat-value">{{ engagement.avg_episodes_per_user|floatformat:1 }}</span>
+            </div>
+            <div class="stat-row">
+                <span class="stat-label">Daily Active Users</span>
+                <span class="stat-value">{{ engagement.daily_active_users }}</span>
+            </div>
+            <div class="stat-row">
+                <span class="stat-label">Total Watch Hours</span>
+                <span class="stat-value">{{ engagement.total_watch_hours|floatformat:1 }} hrs</span>
+            </div>
+        </div>
+        
+        <!-- Top Episodes -->
+        <div class="analytics-card top-episodes-card">
+            <h3><i class="fas fa-trophy" style="color: #f59e0b; margin-right: 8px;"></i>Top Episodes (This Week)</h3>
+            {% if top_episodes %}
+                {% for episode in top_episodes %}
+                <div class="episode-item">
+                    <div class="episode-title">{{ episode.title|truncatechars:35 }}</div>
+                    <div class="episode-stats">
+                        <span><strong>{{ episode.view_count }}</strong> views</span>
+                        <span><strong>{{ episode.unlock_count }}</strong> unlocks</span>
+                    </div>
+                </div>
+                {% endfor %}
+            {% else %}
+                <div class="empty-state">
+                    <i class="fas fa-play-circle"></i>
+                    <p>No top episodes this week</p>
+                    <small>Episodes will appear here once they receive views</small>
+                </div>
+            {% endif %}
+        </div>
+        
+        <!-- Content Performance -->
+        <div class="analytics-card content-performance-card">
+            <h3><i class="fas fa-chart-bar" style="color: #8b5cf6; margin-right: 8px;"></i>Content Performance</h3>
+            {% if content_performance %}
+                {% for performance in content_performance %}
+                <div class="content-performance-item">
+                    <div style="flex: 1;">
+                        <div style="font-weight: 600; color: #1a1a1a; margin-bottom: 8px;">{{ performance.category|truncatechars:30 }}</div>
+                        <div style="display: flex; gap: 24px;">
+                            <div class="performance-metric">
+                                <span class="performance-value">{{ performance.total_views }}</span>
+                                <span class="performance-label">Views</span>
+                            </div>
+                            <div class="performance-metric">
+                                <span class="performance-value">{{ performance.completion_rate|floatformat:1 }}%</span>
+                                <span class="performance-label">Completion</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            {% else %}
+                <div class="empty-state">
+                    <i class="fas fa-tv"></i>
+                    <p>No content performance data</p>
+                    <small>Data will appear once episodes start receiving views</small>
+                </div>
+            {% endif %}
+        </div>
+        
+        <!-- Recent Events -->
+        <div class="analytics-card recent-events-card">
+            <h3><i class="fas fa-clock" style="color: #ef4444; margin-right: 8px;"></i>Recent Events</h3>
+            {% if recent_events %}
+                {% for event in recent_events %}
+                <div class="event-item">
+                    <div class="event-timestamp">{{ event.timestamp|date:"M d, H:i" }}</div>
+                    <div class="event-description">
+                        {% if event.user_id %}
+                            <a href="{% url 'admin_dashboard:user_detail' event.user_id %}" 
+                               style="color: #667eea; text-decoration: none; font-weight: 600;">
+                                {{ event.user_name }}
+                            </a>
+                        {% else %}
+                            <span style="color: #6b7280; font-weight: 600;">{{ event.user_name }}</span>
+                        {% endif %}
+                        
+                        <span style="color: #374151;">{{ event.action }}</span>
+                        
+                        {% if event.episode_id %}
+                            <a href="{% url 'admin_dashboard:episode_detail' event.episode_id %}" 
+                               style="color: #10b981; text-decoration: none; font-weight: 600;">
+                                {{ event.episode_title|truncatechars:25 }}
+                            </a>
+                        {% elif event.show_id %}
+                            <a href="{% url 'admin_dashboard:show_detail' event.show_id %}" 
+                               style="color: #f59e0b; text-decoration: none; font-weight: 600;">
+                                {{ event.show_title|truncatechars:25 }}
+                            </a>
+                        {% endif %}
+                    </div>
+                </div>
+                {% endfor %}
+            {% else %}
+                <div class="empty-state">
+                    <i class="fas fa-clock"></i>
+                    <p>No recent events</p>
+                    <small>User activity will be tracked here</small>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+// Enhanced analytics dashboard functionality
+console.log('Enhanced Analytics Dashboard loaded');
+
+// Views Trend Chart (Chart.js - Revenue Trend Design)
+const viewsCtx = document.getElementById('viewsChart');
+if (viewsCtx) {
+    const viewsData = [
+        {% for day in views_trend.daily_data %}
+        { date: '{{ day.date|date:"Y-m-d" }}', views: {{ day.views }} }{% if not forloop.last %},{% endif %}
+        {% endfor %}
+    ];
+
+    new Chart(viewsCtx, {
+        type: 'line',
+        data: {
+            labels: viewsData.map(item => {
+                const date = new Date(item.date);
+                return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+            }),
+            datasets: [{
+                label: 'Daily Views',
+                data: viewsData.map(item => item.views),
+                borderColor: '#667eea',
+                backgroundColor: 'rgba(102, 126, 234, 0.1)',
+                borderWidth: 3,
+                fill: true,
+                tension: 0.4,
+                pointBackgroundColor: '#667eea',
+                pointBorderColor: '#ffffff',
+                pointBorderWidth: 2,
+                pointRadius: 5,
+                pointHoverRadius: 7
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: {
+                    display: false
+                },
+                tooltip: {
+                    backgroundColor: 'rgba(0, 0, 0, 0.8)',
+                    padding: 12,
+                    titleColor: '#fff',
+                    bodyColor: '#fff',
+                    callbacks: {
+                        label: function(context) {
+                            return context.parsed.y.toLocaleString() + ' views';
+                        }
+                    }
+                }
+            },
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    ticks: {
+                        callback: function(value) {
+                            return value.toLocaleString();
+                        }
+                    },
+                    grid: {
+                        color: 'rgba(0,0,0,0.1)'
+                    }
+                },
+                x: {
+                    grid: {
+                        display: false
+                    }
+                }
+            },
+            elements: {
+                point: {
+                    hoverBackgroundColor: '#667eea'
+                }
+            },
+            interaction: {
+                intersect: false,
+                mode: 'index'
+            }
+        }
+    });
+}
+
+// Real-time updates every 30 seconds
+setInterval(function() {
+    // Future: AJAX update for real-time statistics
+    console.log('Refreshing real-time stats...');
+}, 30000);
+
+// Add smooth scroll animation for grid items
+document.addEventListener('DOMContentLoaded', function() {
+    const cards = document.querySelectorAll('.analytics-card');
+    
+    const observer = new IntersectionObserver((entries) => {
+        entries.forEach(entry => {
+            if (entry.isIntersecting) {
+                entry.target.style.opacity = '1';
+                entry.target.style.transform = 'translateY(0)';
+            }
+        });
+    });
+
+    cards.forEach(card => {
+        card.style.opacity = '0';
+        card.style.transform = 'translateY(20px)';
+        card.style.transition = 'opacity 0.6s ease, transform 0.6s ease';
+        observer.observe(card);
+    });
+});
+</script>
+{% endblock %}

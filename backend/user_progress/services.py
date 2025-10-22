@@ -132,7 +132,6 @@ class EpisodeUnlockService:
             return {
                 "has_access": False,
                 "access_reason": "Episode not found or not available",
-                "user_balance": 0,
                 "can_afford": False,
                 "already_unlocked": False,
             }
@@ -146,7 +145,6 @@ class EpisodeUnlockService:
             return {
                 "has_access": True,
                 "access_reason": "Already unlocked",
-                "user_balance": 0,  # Will be updated below
                 "can_afford": True,
                 "already_unlocked": True,
                 "unlock_method": existing_unlock.unlock_method,
@@ -158,7 +156,6 @@ class EpisodeUnlockService:
             return {
                 "has_access": True,
                 "access_reason": "Free episode",
-                "user_balance": 0,
                 "can_afford": True,
                 "already_unlocked": False,
             }

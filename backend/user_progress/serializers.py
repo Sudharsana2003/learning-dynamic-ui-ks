@@ -248,10 +248,10 @@ class VideoWatchHistorySerializer(serializers.ModelSerializer):
         fields = [
             "id",
             "episode",
-            "session_start",  # Updated from "watched_at"
-            "position_reached",  # Updated from "last_position"
-            "total_video_duration",  # Updated from "total_duration"
-            "completion_percentage",  # Updated from "watch_percentage"
-            "completed"  # This is a property, should still work
+            "session_start",  # Timestamp when viewing session began
+            "position_reached",  # Last playback position in seconds
+            "total_video_duration",  # Total episode duration in seconds
+            "completion_percentage",  # Calculated percentage of video watched
+            "completed"  # Boolean property indicating full completion
         ]
         read_only_fields = ["session_start"]

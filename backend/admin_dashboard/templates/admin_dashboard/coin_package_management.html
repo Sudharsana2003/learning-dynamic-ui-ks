@@ -1,0 +1,496 @@
+{% extends 'admin_dashboard/base.html' %}
+{% load static %}
+
+{% block title %}Coin Package Management - KadhaiShorts Admin{% endblock %}
+
+{% block extra_css %}
+<style>
+.package-card {
+    border: none;
+    border-radius: 0.75rem;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+    margin-bottom: 1.5rem;
+}
+
+.package-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 25px rgba(0,0,0,0.15);
+}
+
+.package-header {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+    border-radius: 0.75rem 0.75rem 0 0;
+    padding: 1.5rem;
+    position: relative;
+    overflow: hidden;
+}
+
+.package-header::before {
+    content: '';
+    position: absolute;
+    top: -50%;
+    right: -20%;
+    width: 100px;
+    height: 100px;
+    background: rgba(255,255,255,0.1);
+    border-radius: 50%;
+}
+
+.package-popular {
+    background: linear-gradient(135deg, #fbbf24 0%, #f59e0b 100%);
+}
+
+.package-premium {
+    background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%);
+}
+
+.coin-icon {
+    width: 60px;
+    height: 60px;
+    background: rgba(255,255,255,0.2);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.5rem;
+    margin-bottom: 1rem;
+}
+
+.package-price {
+    font-size: 2.5rem;
+    font-weight: bold;
+    margin-bottom: 0.5rem;
+}
+
+.package-coins {
+    font-size: 1.2rem;
+    opacity: 0.9;
+    margin-bottom: 1rem;
+}
+
+.package-actions {
+    padding: 1rem 1.5rem;
+}
+
+.stats-card {
+    background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+    color: white;
+    border-radius: 0.5rem;
+    padding: 1.5rem;
+    margin-bottom: 1rem;
+}
+
+.active-badge {
+    position: absolute;
+    top: 1rem;
+    right: 1rem;
+    background: rgba(34, 197, 94, 0.9);
+    color: white;
+    padding: 0.25rem 0.5rem;
+    border-radius: 0.25rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+}
+
+.inactive-badge {
+    background: rgba(239, 68, 68, 0.9);
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <!-- Header -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h1 class="h2 mb-0">Coin Package Management</h1>
+            <p class="text-muted">Manage coin packages, pricing, and promotional offers</p>
+        </div>
+        <div class="btn-group">
+            <button type="button" class="btn btn-success" data-bs-toggle="modal" data-bs-target="#createPackageModal">
+                <i class="fas fa-plus"></i> Create Package
+            </button>
+            <a href="{% url 'admin_dashboard:revenue_dashboard' %}" class="btn btn-outline-primary">
+                <i class="fas fa-chart-line"></i> Revenue Dashboard
+            </a>
+        </div>
+    </div>
+
+    <!-- Statistics Overview -->
+    <div class="row mb-4">
+        <div class="col-md-3">
+            <div class="stats-card">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h5 class="card-title mb-0">Total Packages</h5>
+                        <h2 class="mb-0">{{ packages|length }}</h2>
+                    </div>
+                    <i class="fas fa-box fa-2x opacity-75"></i>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="stats-card" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h5 class="card-title mb-0">Active Packages</h5>
+                        <h2 class="mb-0">{{ active_packages_count }}</h2>
+                    </div>
+                    <i class="fas fa-check-circle fa-2x opacity-75"></i>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="stats-card" style="background: linear-gradient(135deg, #fbbf24 0%, #f59e0b 100%);">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h5 class="card-title mb-0">Avg Package Value</h5>
+                        <h2 class="mb-0">₹{{ avg_package_price|floatformat:0 }}</h2>
+                    </div>
+                    <i class="fas fa-dollar-sign fa-2x opacity-75"></i>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="stats-card" style="background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%);">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h5 class="card-title mb-0">Total Coin Value</h5>
+                        <h2 class="mb-0">{{ total_coin_value|floatformat:0 }}</h2>
+                    </div>
+                    <i class="fas fa-coins fa-2x opacity-75"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Package Grid -->
+    <div class="row">
+        {% for package in packages %}
+        <div class="col-md-4">
+            <div class="package-card">
+                <div class="package-header {% if forloop.counter == 2 %}package-popular{% elif forloop.counter == 3 %}package-premium{% endif %}">
+                    {% if package.is_active %}
+                    <div class="active-badge">Active</div>
+                    {% else %}
+                    <div class="active-badge inactive-badge">Inactive</div>
+                    {% endif %}
+                    
+                    <div class="coin-icon">
+                        <i class="fas fa-coins"></i>
+                    </div>
+                    
+                    <div class="package-price">₹{{ package.price }}</div>
+                    <div class="package-coins">{{ package.coins|floatformat:0 }} Coins</div>
+                    <h5 class="mb-0">{{ package.name }}</h5>
+                    
+                    {% if forloop.counter == 2 %}
+                    <div class="mt-2">
+                        <span class="badge bg-warning text-dark">
+                            <i class="fas fa-star"></i> Most Popular
+                        </span>
+                    </div>
+                    {% elif forloop.counter == 3 %}
+                    <div class="mt-2">
+                        <span class="badge bg-light text-dark">
+                            <i class="fas fa-crown"></i> Best Value
+                        </span>
+                    </div>
+                    {% endif %}
+                </div>
+                
+                <div class="package-actions">
+                    {% if package.description %}
+                    <p class="text-muted small mb-3">{{ package.description }}</p>
+                    {% endif %}
+                    
+                    <div class="row text-center mb-3">
+                        <div class="col-4">
+                            <div class="small text-muted">Price per Coin</div>
+                            <div class="fw-bold">₹{{ package.price_per_coin|floatformat:3 }}</div>
+                        </div>
+                        <div class="col-4">
+                            <div class="small text-muted">Orders</div>
+                            <div class="fw-bold">{{ package.total_orders|default:0 }}</div>
+                        </div>
+                        <div class="col-4">
+                            <div class="small text-muted">Revenue</div>
+                            <div class="fw-bold">₹{{ package.total_revenue|default:0|floatformat:0 }}</div>
+                        </div>
+                    </div>
+                    
+                    <div class="d-flex gap-2">
+                        <button type="button" class="btn btn-outline-primary btn-sm flex-fill" 
+                                onclick="editPackage({{ package.id }}, '{{ package.name }}', {{ package.coins }}, {{ package.price }}, '{{ package.description|default:"" }}', {{ package.is_active|yesno:"true,false" }})">
+                            <i class="fas fa-edit"></i> Edit
+                        </button>
+                        <button type="button" class="btn btn-outline-secondary btn-sm" 
+                                onclick="togglePackageStatus({{ package.id }}, {{ package.is_active|yesno:"false,true" }})">
+                            {% if package.is_active %}
+                            <i class="fas fa-pause"></i>
+                            {% else %}
+                            <i class="fas fa-play"></i>
+                            {% endif %}
+                        </button>
+                        <button type="button" class="btn btn-outline-info btn-sm" 
+                                onclick="viewPackageAnalytics({{ package.id }})">
+                            <i class="fas fa-chart-bar"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% empty %}
+        <div class="col-12">
+            <div class="text-center py-5">
+                <i class="fas fa-box-open fa-3x text-muted mb-3"></i>
+                <h5>No Coin Packages</h5>
+                <p class="text-muted">Create your first coin package to start monetizing your content.</p>
+                <button type="button" class="btn btn-success" data-bs-toggle="modal" data-bs-target="#createPackageModal">
+                    <i class="fas fa-plus"></i> Create First Package
+                </button>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+
+<!-- Create Package Modal -->
+<div class="modal fade" id="createPackageModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Create Coin Package</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="create_package">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label for="packageName" class="form-label">Package Name</label>
+                        <input type="text" class="form-control" id="packageName" name="name" required
+                               placeholder="e.g., Starter Pack, Premium Bundle">
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="packageCoins" class="form-label">Number of Coins</label>
+                                <input type="number" class="form-control" id="packageCoins" name="coins" 
+                                       min="1" max="10000" required>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="packagePrice" class="form-label">Price (INR)</label>
+                                <input type="number" class="form-control" id="packagePrice" name="price" 
+                                       min="0.01" step="0.01" max="999.99" required>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="packageDescription" class="form-label">Description (Optional)</label>
+                        <textarea class="form-control" id="packageDescription" name="description" rows="3"
+                                  placeholder="Brief description of the package benefits..."></textarea>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="packageActive" name="is_active" checked>
+                            <label class="form-check-label" for="packageActive">
+                                Make package active immediately
+                            </label>
+                        </div>
+                    </div>
+                    
+                    <div class="alert alert-info">
+                        <div class="d-flex align-items-center">
+                            <i class="fas fa-calculator me-2"></i>
+                            <div>
+                                <strong>Price per Coin:</strong> 
+                                <span id="pricePerCoin">₹0.00</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-success">Create Package</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Edit Package Modal -->
+<div class="modal fade" id="editPackageModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Edit Coin Package</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="update_package">
+                <input type="hidden" name="package_id" id="editPackageId">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label for="editPackageName" class="form-label">Package Name</label>
+                        <input type="text" class="form-control" id="editPackageName" name="name" required>
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="editPackageCoins" class="form-label">Number of Coins</label>
+                                <input type="number" class="form-control" id="editPackageCoins" name="coins" 
+                                       min="1" max="10000" required>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="editPackagePrice" class="form-label">Price (INR)</label>
+                                <input type="number" class="form-control" id="editPackagePrice" name="price" 
+                                       min="0.01" step="0.01" max="999.99" required>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="editPackageDescription" class="form-label">Description (Optional)</label>
+                        <textarea class="form-control" id="editPackageDescription" name="description" rows="3"></textarea>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="editPackageActive" name="is_active">
+                            <label class="form-check-label" for="editPackageActive">
+                                Package is active
+                            </label>
+                        </div>
+                    </div>
+                    
+                    <div class="alert alert-info">
+                        <div class="d-flex align-items-center">
+                            <i class="fas fa-calculator me-2"></i>
+                            <div>
+                                <strong>Price per Coin:</strong> 
+                                <span id="editPricePerCoin">₹0.00</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Update Package</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Calculate price per coin dynamically
+function updatePricePerCoin(coinsInput, priceInput, displayElement) {
+    const coins = parseFloat(coinsInput.value) || 0;
+    const price = parseFloat(priceInput.value) || 0;
+    const pricePerCoin = coins > 0 ? price / coins : 0;
+    displayElement.textContent = '₹' + pricePerCoin.toFixed(3);
+}
+
+// Create package modal
+const packageCoins = document.getElementById('packageCoins');
+const packagePrice = document.getElementById('packagePrice');
+const pricePerCoin = document.getElementById('pricePerCoin');
+
+[packageCoins, packagePrice].forEach(input => {
+    input.addEventListener('input', () => {
+        updatePricePerCoin(packageCoins, packagePrice, pricePerCoin);
+    });
+});
+
+// Edit package modal
+const editPackageCoins = document.getElementById('editPackageCoins');
+const editPackagePrice = document.getElementById('editPackagePrice');
+const editPricePerCoin = document.getElementById('editPricePerCoin');
+
+[editPackageCoins, editPackagePrice].forEach(input => {
+    input.addEventListener('input', () => {
+        updatePricePerCoin(editPackageCoins, editPackagePrice, editPricePerCoin);
+    });
+});
+
+function editPackage(id, name, coins, price, description, isActive) {
+    document.getElementById('editPackageId').value = id;
+    document.getElementById('editPackageName').value = name;
+    document.getElementById('editPackageCoins').value = coins;
+    document.getElementById('editPackagePrice').value = price;
+    document.getElementById('editPackageDescription').value = description;
+    document.getElementById('editPackageActive').checked = isActive;
+    
+    // Update price per coin display
+    updatePricePerCoin(editPackageCoins, editPackagePrice, editPricePerCoin);
+    
+    new bootstrap.Modal(document.getElementById('editPackageModal')).show();
+}
+
+function togglePackageStatus(packageId, newStatus) {
+    const action = newStatus ? 'activate' : 'deactivate';
+    
+    if (!confirm(`Are you sure you want to ${action} this package?`)) {
+        return;
+    }
+    
+    // This would be an AJAX call to update the package status
+    showAlert('info', 'Package status update feature coming soon!');
+}
+
+function viewPackageAnalytics(packageId) {
+    // This would show detailed analytics for the package
+    showAlert('info', 'Package analytics feature coming soon!');
+}
+
+function showAlert(type, message) {
+    const alertHtml = `
+        <div class="alert alert-${type === 'error' ? 'danger' : type} alert-dismissible fade show" role="alert">
+            ${message}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    `;
+    document.querySelector('.container-fluid').insertAdjacentHTML('afterbegin', alertHtml);
+}
+
+// Form validation
+document.querySelector('#createPackageModal form').addEventListener('submit', function(e) {
+    const coins = parseInt(document.getElementById('packageCoins').value);
+    const price = parseFloat(document.getElementById('packagePrice').value);
+    
+    if (coins < 1) {
+        alert('Please enter at least 1 coin.');
+        e.preventDefault();
+        return;
+    }
+    
+    if (price < 0.01) {
+        alert('Please enter a price of at least ₹0.01.');
+        e.preventDefault();
+        return;
+    }
+    
+    const pricePerCoin = price / coins;
+    if (pricePerCoin > 1) {
+        if (!confirm('This package has a price per coin over ₹1.00. Are you sure you want to create it?')) {
+            e.preventDefault();
+            return;
+        }
+    }
+});
+</script>
+{% endblock %}

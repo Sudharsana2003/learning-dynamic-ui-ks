@@ -1,0 +1,270 @@
+{% extends 'admin_dashboard/base.html' %}
+{% load static %}
+
+{% block title %}Role Management - KadhaiShorts CMS{% endblock %}
+
+{% block extra_css %}
+<style>
+    .role-badge {
+        display: inline-block;
+        padding: 4px 10px;
+        border-radius: 12px;
+        font-size: 0.75rem;
+        font-weight: 500;
+        margin: 2px;
+    }
+    
+    .role-super-admin { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; }
+    .role-admin { background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); color: white; }
+    .role-manager { background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%); color: white; }
+    .role-reader { background: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%); color: white; }
+    
+    .access-indicator {
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        display: inline-block;
+        margin-right: 8px;
+    }
+    
+    .access-allowed { background: #10b981; }
+    .access-denied { background: #ef4444; }
+    
+    .filters-card {
+        background: white;
+        border-radius: 12px;
+        padding: 20px;
+        margin-bottom: 24px;
+        box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+    }
+    
+    .user-card {
+        background: white;
+        border-radius: 12px;
+        padding: 20px;
+        margin-bottom: 16px;
+        box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        transition: all 0.3s ease;
+    }
+    
+    .user-card:hover {
+        box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        transform: translateY(-2px);
+    }
+    
+    .user-info {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+    }
+    
+    .user-avatar {
+        width: 48px;
+        height: 48px;
+        border-radius: 50%;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: white;
+        font-weight: 600;
+        font-size: 1.25rem;
+    }
+    
+    .user-details h4 {
+        margin: 0;
+        font-size: 1rem;
+        font-weight: 600;
+    }
+    
+    .user-details p {
+        margin: 4px 0 0 0;
+        color: #6b7280;
+        font-size: 0.875rem;
+    }
+    
+    .roles-list {
+        margin-top: 12px;
+    }
+    
+    .btn-edit-roles {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        border: none;
+        padding: 8px 16px;
+        border-radius: 8px;
+        cursor: pointer;
+        transition: all 0.3s ease;
+    }
+    
+    .btn-edit-roles:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row mb-4">
+        <div class="col-12">
+            <h1 class="h3 mb-0">👥 CMS Role Management</h1>
+            <p class="text-muted">Manage CMS access and roles for users</p>
+        </div>
+    </div>
+    
+    <!-- Filters -->
+    <div class="filters-card">
+        <form method="get" class="row g-3">
+            <div class="col-md-4">
+                <label class="form-label">Search Users</label>
+                <input type="text" name="search" class="form-control" 
+                       placeholder="Name, email, or phone" 
+                       value="{{ search_query }}">
+            </div>
+            
+            <div class="col-md-3">
+                <label class="form-label">Filter by Role</label>
+                <select name="role" class="form-select">
+                    <option value="">All Roles</option>
+                    {% for role in all_roles %}
+                        <option value="{{ role.name }}" 
+                                {% if role_filter == role.name %}selected{% endif %}>
+                            {{ role.get_name_display }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+            
+            <div class="col-md-3">
+                <label class="form-label">CMS Access</label>
+                <select name="access" class="form-select">
+                    <option value="">All Users</option>
+                    <option value="allowed" {% if access_filter == 'allowed' %}selected{% endif %}>
+                        Access Allowed
+                    </option>
+                    <option value="denied" {% if access_filter == 'denied' %}selected{% endif %}>
+                        Access Denied
+                    </option>
+                </select>
+            </div>
+            
+            <div class="col-md-2 d-flex align-items-end">
+                <button type="submit" class="btn btn-primary w-100">
+                    🔍 Filter
+                </button>
+            </div>
+        </form>
+    </div>
+    
+    <!-- Quick Stats -->
+    <div class="row mb-4">
+        <div class="col-md-3">
+            <div class="stat-card">
+                <div class="stat-value">{{ page_obj.paginator.count }}</div>
+                <div class="stat-label">Total Users</div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="stat-card">
+                <div class="stat-value">{{ all_roles|length }}</div>
+                <div class="stat-label">Available Roles</div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Users List -->
+    <div class="row">
+        <div class="col-12">
+            {% for user in page_obj %}
+                <div class="user-card">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <div class="user-info flex-grow-1">
+                            <div class="user-avatar">
+                                {% if user.full_name %}{{ user.full_name.0|upper }}{% else %}{{ user.email.0|upper }}{% endif %}
+                            </div>
+                            <div class="user-details flex-grow-1">
+                                <div class="d-flex align-items-center">
+                                    <span class="access-indicator {% if user.allow_cms_login %}access-allowed{% else %}access-denied{% endif %}"></span>
+                                    <h4>{{ user.full_name|default:user.email }}</h4>
+                                </div>
+                                <p>
+                                    {{ user.email }}
+                                    {% if user.phone_number %} • {{ user.phone_number }}{% endif %}
+                                    • Joined {{ user.date_joined|date:"M d, Y" }}
+                                </p>
+                                <div class="roles-list">
+                                    {% if user.cms_roles.all %}
+                                        {% for user_role in user.cms_roles.all %}
+                                            {% with role=user_role.role %}
+                                                <span class="role-badge 
+                                                    {% if 'super' in role.name %}role-super-admin
+                                                    {% elif 'admin' in role.name %}role-admin
+                                                    {% elif 'manager' in role.name %}role-manager
+                                                    {% else %}role-reader{% endif %}">
+                                                    {{ role.get_name_display }}
+                                                </span>
+                                            {% endwith %}
+                                        {% endfor %}
+                                    {% else %}
+                                        <span class="text-muted">No roles assigned</span>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </div>
+                        <div>
+                            <a href="{% url 'admin_dashboard:user_role_edit' user.id %}" 
+                               class="btn-edit-roles">
+                                ✏️ Edit Roles
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            {% empty %}
+                <div class="alert alert-info">
+                    No users found matching your filters.
+                </div>
+            {% endfor %}
+        </div>
+    </div>
+    
+    <!-- Pagination -->
+    {% if page_obj.has_other_pages %}
+        <nav aria-label="User pagination">
+            <ul class="pagination justify-content-center">
+                {% if page_obj.has_previous %}
+                    <li class="page-item">
+                        <a class="page-link" href="?page=1{% if search_query %}&search={{ search_query }}{% endif %}{% if role_filter %}&role={{ role_filter }}{% endif %}{% if access_filter %}&access={{ access_filter }}{% endif %}">
+                            First
+                        </a>
+                    </li>
+                    <li class="page-item">
+                        <a class="page-link" href="?page={{ page_obj.previous_page_number }}{% if search_query %}&search={{ search_query }}{% endif %}{% if role_filter %}&role={{ role_filter }}{% endif %}{% if access_filter %}&access={{ access_filter }}{% endif %}">
+                            Previous
+                        </a>
+                    </li>
+                {% endif %}
+                
+                <li class="page-item active">
+                    <span class="page-link">
+                        Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}
+                    </span>
+                </li>
+                
+                {% if page_obj.has_next %}
+                    <li class="page-item">
+                        <a class="page-link" href="?page={{ page_obj.next_page_number }}{% if search_query %}&search={{ search_query }}{% endif %}{% if role_filter %}&role={{ role_filter }}{% endif %}{% if access_filter %}&access={{ access_filter }}{% endif %}">
+                            Next
+                        </a>
+                    </li>
+                    <li class="page-item">
+                        <a class="page-link" href="?page={{ page_obj.paginator.num_pages }}{% if search_query %}&search={{ search_query }}{% endif %}{% if role_filter %}&role={{ role_filter }}{% endif %}{% if access_filter %}&access={{ access_filter }}{% endif %}">
+                            Last
+                        </a>
+                    </li>
+                {% endif %}
+            </ul>
+        </nav>
+    {% endif %}
+</div>
+{% endblock %}

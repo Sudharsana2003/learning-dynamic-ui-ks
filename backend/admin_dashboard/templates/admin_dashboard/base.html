@@ -84,6 +84,119 @@
             font-size: 2rem;
             opacity: 0.8;
         }
+        
+        /* Disabled menu item styles */
+        .nav-link.disabled-menu-item {
+            color: #adb5bd !important;
+            cursor: not-allowed;
+            opacity: 0.6;
+            pointer-events: auto !important;
+            position: relative;
+        }
+        
+        .nav-link.disabled-menu-item:hover {
+            background-color: transparent !important;
+            color: #adb5bd !important;
+        }
+        
+        .nav-link.disabled-menu-item i {
+            opacity: 0.5;
+        }
+        
+        /* Tooltip styling */
+        .permission-tooltip {
+            position: relative;
+            display: inline-block;
+            width: 100%;
+        }
+        
+        .permission-tooltip .tooltip-content {
+            visibility: hidden;
+            width: 280px;
+            background-color: #2c3e50;
+            color: #fff;
+            text-align: left;
+            border-radius: 8px;
+            padding: 12px 15px;
+            position: absolute;
+            z-index: 1000;
+            left: 105%;
+            top: 50%;
+            transform: translateY(-50%);
+            opacity: 0;
+            transition: opacity 0.3s, visibility 0.3s;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+            font-size: 0.875rem;
+            line-height: 1.5;
+        }
+        
+        .permission-tooltip .tooltip-content::after {
+            content: "";
+            position: absolute;
+            top: 50%;
+            right: 100%;
+            margin-top: -8px;
+            border-width: 8px;
+            border-style: solid;
+            border-color: transparent #2c3e50 transparent transparent;
+        }
+        
+        .permission-tooltip:hover .tooltip-content {
+            visibility: visible;
+            opacity: 1;
+        }
+        
+        .tooltip-content .tooltip-header {
+            font-weight: 600;
+            margin-bottom: 8px;
+            padding-bottom: 6px;
+            border-bottom: 1px solid rgba(255,255,255,0.2);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .tooltip-content .tooltip-body {
+            font-size: 0.8125rem;
+            color: #e8eaed;
+        }
+        
+        .tooltip-content .required-role {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            background: rgba(255,255,255,0.15);
+            padding: 3px 8px;
+            border-radius: 4px;
+            font-size: 0.75rem;
+            font-weight: 500;
+            margin-top: 6px;
+        }
+        
+        .lock-icon {
+            font-size: 0.875rem;
+            color: #e74c3c;
+        }
+        
+        @media (max-width: 767.98px) {
+            .permission-tooltip .tooltip-content {
+                left: 50%;
+                top: 100%;
+                transform: translateX(-50%);
+                margin-top: 10px;
+                width: 240px;
+            }
+            
+            .permission-tooltip .tooltip-content::after {
+                top: auto;
+                bottom: 100%;
+                right: auto;
+                left: 50%;
+                margin-left: -8px;
+                margin-top: 0;
+                border-color: transparent transparent #2c3e50 transparent;
+            }
+        }
     </style>
     
     {% block extra_css %}{% endblock %}
@@ -116,37 +229,287 @@
             <nav id="sidebarMenu" class="col-md-3 col-lg-2 d-md-block bg-light sidebar collapse">
                 <div class="sidebar-sticky pt-3">
                     <ul class="nav flex-column">
+                        <!-- Dashboard - All CMS users -->
                         <li class="nav-item">
                             <a class="nav-link {% if request.resolver_match.url_name == 'dashboard_home' %}active{% endif %}" 
                                href="{% url 'admin_dashboard:dashboard_home' %}">
                                 <i class="fas fa-tachometer-alt me-2"></i>Dashboard
                             </a>
                         </li>
+                        
+                        <!-- Content - Content Reader+ -->
                         <li class="nav-item">
-                            <a class="nav-link {% if 'show' in request.resolver_match.url_name %}active{% endif %}" 
-                               href="{% url 'admin_dashboard:show_list' %}">
-                                <i class="fas fa-tv me-2"></i>Shows
-                            </a>
+                            {% if user_permissions.content.can_read %}
+                                <a class="nav-link {% if 'show' in request.resolver_match.url_name or 'episode' in request.resolver_match.url_name %}active{% endif %}" 
+                                   href="{% url 'admin_dashboard:show_list' %}">
+                                    <i class="fas fa-tv me-2"></i>Content
+                                </a>
+                            {% else %}
+                                <div class="permission-tooltip">
+                                    <a class="nav-link disabled-menu-item" href="javascript:void(0)">
+                                        <i class="fas fa-tv me-2"></i>Content
+                                        <i class="fas fa-lock lock-icon ms-auto" style="font-size: 0.7rem;"></i>
+                                    </a>
+                                    <span class="tooltip-content">
+                                        <div class="tooltip-header">
+                                            <i class="fas fa-shield-alt"></i>
+                                            <span>Access Restricted</span>
+                                        </div>
+                                        <div class="tooltip-body">
+                                            You need content management permissions to access this section.
+                                            <div class="required-role">
+                                                <i class="fas fa-key"></i>
+                                                <span>Required: Content Reader or higher</span>
+                                            </div>
+                                        </div>
+                                    </span>
+                                </div>
+                            {% endif %}
                         </li>
+                        
+                        <!-- Users - User Reader+ -->
                         <li class="nav-item">
-                            <a class="nav-link" href="{% url 'analytics:dashboard' %}">
-                                <i class="fas fa-chart-line me-2"></i>Analytics
-                            </a>
+                            {% if user_permissions.user.can_read %}
+                                <a class="nav-link {% if 'user' in request.resolver_match.url_name %}active{% endif %}" 
+                                   href="{% url 'admin_dashboard:user_list' %}">
+                                    <i class="fas fa-users me-2"></i>Users
+                                </a>
+                            {% else %}
+                                <div class="permission-tooltip">
+                                    <a class="nav-link disabled-menu-item" href="javascript:void(0)">
+                                        <i class="fas fa-users me-2"></i>Users
+                                        <i class="fas fa-lock lock-icon ms-auto" style="font-size: 0.7rem;"></i>
+                                    </a>
+                                    <span class="tooltip-content">
+                                        <div class="tooltip-header">
+                                            <i class="fas fa-shield-alt"></i>
+                                            <span>Access Restricted</span>
+                                        </div>
+                                        <div class="tooltip-body">
+                                            You need user management permissions to access user profiles.
+                                            <div class="required-role">
+                                                <i class="fas fa-key"></i>
+                                                <span>Required: User Reader or higher</span>
+                                            </div>
+                                        </div>
+                                    </span>
+                                </div>
+                            {% endif %}
+                        </li>
+                        
+                        <!-- Orders - Revenue Reader+ -->
+                        <li class="nav-item">
+                            {% if user_permissions.revenue.can_read %}
+                                <a class="nav-link {% if 'purchase' in request.resolver_match.url_name %}active{% endif %}" 
+                                   href="{% url 'admin_dashboard:purchase_list' %}">
+                                    <i class="fas fa-shopping-cart me-2"></i>Orders
+                                </a>
+                            {% else %}
+                                <div class="permission-tooltip">
+                                    <a class="nav-link disabled-menu-item" href="javascript:void(0)">
+                                        <i class="fas fa-shopping-cart me-2"></i>Orders
+                                        <i class="fas fa-lock lock-icon ms-auto" style="font-size: 0.7rem;"></i>
+                                    </a>
+                                    <span class="tooltip-content">
+                                        <div class="tooltip-header">
+                                            <i class="fas fa-shield-alt"></i>
+                                            <span>Access Restricted</span>
+                                        </div>
+                                        <div class="tooltip-body">
+                                            You need revenue management permissions to view purchase orders.
+                                            <div class="required-role">
+                                                <i class="fas fa-key"></i>
+                                                <span>Required: Revenue Reader or higher</span>
+                                            </div>
+                                        </div>
+                                    </span>
+                                </div>
+                            {% endif %}
+                        </li>
+                        
+                        <!-- Revenue - Revenue Reader+ -->
+                        <li class="nav-item">
+                            {% if user_permissions.revenue.can_read %}
+                                <a class="nav-link {% if 'revenue' in request.resolver_match.url_name %}active{% endif %}" 
+                                   href="{% url 'admin_dashboard:revenue_dashboard' %}">
+                                    <i class="fas fa-chart-line me-2"></i>Revenue
+                                </a>
+                            {% else %}
+                                <div class="permission-tooltip">
+                                    <a class="nav-link disabled-menu-item" href="javascript:void(0)">
+                                        <i class="fas fa-chart-line me-2"></i>Revenue
+                                        <i class="fas fa-lock lock-icon ms-auto" style="font-size: 0.7rem;"></i>
+                                    </a>
+                                    <span class="tooltip-content">
+                                        <div class="tooltip-header">
+                                            <i class="fas fa-shield-alt"></i>
+                                            <span>Access Restricted</span>
+                                        </div>
+                                        <div class="tooltip-body">
+                                            You need revenue management permissions to view revenue analytics.
+                                            <div class="required-role">
+                                                <i class="fas fa-key"></i>
+                                                <span>Required: Revenue Reader or higher</span>
+                                            </div>
+                                        </div>
+                                    </span>
+                                </div>
+                            {% endif %}
+                        </li>
+                        
+                        <!-- Analytics - Revenue Reader+ -->
+                        <li class="nav-item">
+                            {% if user_permissions.revenue.can_read %}
+                                <a class="nav-link {% if 'analytics' in request.resolver_match.url_name %}active{% endif %}" 
+                                   href="{% url 'admin_dashboard:analytics_dashboard' %}">
+                                    <i class="fas fa-chart-bar me-2"></i>Analytics
+                                </a>
+                            {% else %}
+                                <div class="permission-tooltip">
+                                    <a class="nav-link disabled-menu-item" href="javascript:void(0)">
+                                        <i class="fas fa-chart-bar me-2"></i>Analytics
+                                        <i class="fas fa-lock lock-icon ms-auto" style="font-size: 0.7rem;"></i>
+                                    </a>
+                                    <span class="tooltip-content">
+                                        <div class="tooltip-header">
+                                            <i class="fas fa-shield-alt"></i>
+                                            <span>Access Restricted</span>
+                                        </div>
+                                        <div class="tooltip-body">
+                                            You need revenue management permissions to view analytics.
+                                            <div class="required-role">
+                                                <i class="fas fa-key"></i>
+                                                <span>Required: Revenue Reader or higher</span>
+                                            </div>
+                                        </div>
+                                    </span>
+                                </div>
+                            {% endif %}
+                        </li>
+                        
+                        <!-- Coin Packages - Coin Reader+ -->
+                        <li class="nav-item">
+                            {% if user_permissions.coin.can_read %}
+                                <a class="nav-link {% if 'coin' in request.resolver_match.url_name %}active{% endif %}" 
+                                   href="{% url 'admin_dashboard:coin_package_management' %}">
+                                    <i class="fas fa-coins me-2"></i>Coin Packages
+                                </a>
+                            {% else %}
+                                <div class="permission-tooltip">
+                                    <a class="nav-link disabled-menu-item" href="javascript:void(0)">
+                                        <i class="fas fa-coins me-2"></i>Coin Packages
+                                        <i class="fas fa-lock lock-icon ms-auto" style="font-size: 0.7rem;"></i>
+                                    </a>
+                                    <span class="tooltip-content">
+                                        <div class="tooltip-header">
+                                            <i class="fas fa-shield-alt"></i>
+                                            <span>Access Restricted</span>
+                                        </div>
+                                        <div class="tooltip-body">
+                                            You need coin management permissions to view coin packages.
+                                            <div class="required-role">
+                                                <i class="fas fa-key"></i>
+                                                <span>Required: Coin Reader or higher</span>
+                                            </div>
+                                        </div>
+                                    </span>
+                                </div>
+                            {% endif %}
+                        </li>
+                        
+                        <!-- Access Management - User Reader+ -->
+                        <li class="nav-item">
+                            {% if user_permissions.user.can_read %}
+                                <a class="nav-link {% if 'access' in request.resolver_match.url_name %}active{% endif %}" 
+                                   href="{% url 'admin_dashboard:access_management' %}">
+                                    <i class="fas fa-key me-2"></i>Access Management
+                                </a>
+                            {% else %}
+                                <div class="permission-tooltip">
+                                    <a class="nav-link disabled-menu-item" href="javascript:void(0)">
+                                        <i class="fas fa-key me-2"></i>Access Management
+                                        <i class="fas fa-lock lock-icon ms-auto" style="font-size: 0.7rem;"></i>
+                                    </a>
+                                    <span class="tooltip-content">
+                                        <div class="tooltip-header">
+                                            <i class="fas fa-shield-alt"></i>
+                                            <span>Access Restricted</span>
+                                        </div>
+                                        <div class="tooltip-body">
+                                            You need user management permissions to access CMS role management.
+                                            <div class="required-role">
+                                                <i class="fas fa-key"></i>
+                                                <span>Required: User Reader or higher</span>
+                                            </div>
+                                        </div>
+                                    </span>
+                                </div>
+                            {% endif %}
                         </li>
                     </ul>
 
-                    {% if user_role != 'Read Only' %}
                     <h6 class="sidebar-heading d-flex justify-content-between align-items-center px-3 mt-4 mb-1 text-muted">
                         <span>Quick Actions</span>
                     </h6>
                     <ul class="nav flex-column mb-2">
+                        <!-- New Show - Content Manager+ -->
                         <li class="nav-item">
-                            <a class="nav-link" href="{% url 'admin_dashboard:show_create' %}">
-                                <i class="fas fa-plus me-2"></i>New Show
-                            </a>
+                            {% if user_permissions.content.can_create %}
+                                <a class="nav-link" href="{% url 'admin_dashboard:show_create' %}">
+                                    <i class="fas fa-plus me-2"></i>New Show
+                                </a>
+                            {% else %}
+                                <div class="permission-tooltip">
+                                    <a class="nav-link disabled-menu-item" href="javascript:void(0)">
+                                        <i class="fas fa-plus me-2"></i>New Show
+                                        <i class="fas fa-lock lock-icon ms-auto" style="font-size: 0.7rem;"></i>
+                                    </a>
+                                    <span class="tooltip-content">
+                                        <div class="tooltip-header">
+                                            <i class="fas fa-shield-alt"></i>
+                                            <span>Create Permission Required</span>
+                                        </div>
+                                        <div class="tooltip-body">
+                                            You need content creation permissions to create new shows.
+                                            <div class="required-role">
+                                                <i class="fas fa-key"></i>
+                                                <span>Required: Content Manager or higher</span>
+                                            </div>
+                                        </div>
+                                    </span>
+                                </div>
+                            {% endif %}
+                        </li>
+                        
+                        <!-- Find User - User Reader+ -->
+                        <li class="nav-item">
+                            {% if user_permissions.user.can_read %}
+                                <a class="nav-link" href="#" data-bs-toggle="modal" data-bs-target="#quickUserModal">
+                                    <i class="fas fa-user-plus me-2"></i>Find User
+                                </a>
+                            {% else %}
+                                <div class="permission-tooltip">
+                                    <a class="nav-link disabled-menu-item" href="javascript:void(0)">
+                                        <i class="fas fa-user-plus me-2"></i>Find User
+                                        <i class="fas fa-lock lock-icon ms-auto" style="font-size: 0.7rem;"></i>
+                                    </a>
+                                    <span class="tooltip-content">
+                                        <div class="tooltip-header">
+                                            <i class="fas fa-shield-alt"></i>
+                                            <span>Access Restricted</span>
+                                        </div>
+                                        <div class="tooltip-body">
+                                            You need user management permissions to search for users.
+                                            <div class="required-role">
+                                                <i class="fas fa-key"></i>
+                                                <span>Required: User Reader or higher</span>
+                                            </div>
+                                        </div>
+                                    </span>
+                                </div>
+                            {% endif %}
                         </li>
                     </ul>
-                    {% endif %}
 
                     <h6 class="sidebar-heading d-flex justify-content-between align-items-center px-3 mt-4 mb-1 text-muted">
                         <span>System</span>
@@ -178,11 +541,32 @@
         </div>
     </div>
 
+    <!-- Quick User Search Modal -->
+    <div class="modal fade" id="quickUserModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Quick User Search</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label for="quickUserSearch" class="form-label">Search Users</label>
+                        <input type="text" class="form-control" id="quickUserSearch" 
+                               placeholder="Enter username, email, or phone..." autocomplete="off">
+                    </div>
+                    <div id="quickUserResults" class="list-group" style="max-height: 300px; overflow-y: auto;"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- Bootstrap JS -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
     <!-- CSRF Token for AJAX -->
     <script>
-        const csrftoken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+        const csrfTokenElement = document.querySelector('[name=csrfmiddlewaretoken]');
+        const csrftoken = csrfTokenElement ? csrfTokenElement.value : null;
         
         // Setup AJAX defaults
         function getCookie(name) {
@@ -205,6 +589,144 @@
     
     <!-- HLS.js for video streaming -->
     <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+    
+    <!-- Quick User Search functionality -->
+    <script>
+    // Quick user search functionality
+    document.addEventListener('DOMContentLoaded', function() {
+        const quickUserSearch = document.getElementById('quickUserSearch');
+        const quickUserResults = document.getElementById('quickUserResults');
+        
+        if (quickUserSearch) {
+            let searchTimeout;
+            
+            quickUserSearch.addEventListener('input', function() {
+                const query = this.value.trim();
+                
+                clearTimeout(searchTimeout);
+                
+                if (query.length < 2) {
+                    quickUserResults.innerHTML = '';
+                    return;
+                }
+                
+                searchTimeout = setTimeout(() => {
+                    fetch(`/dashboard/users/search/?q=${encodeURIComponent(query)}`)
+                        .then(response => response.json())
+                        .then(data => {
+                            quickUserResults.innerHTML = '';
+                            
+                            if (data.users && data.users.length > 0) {
+                                data.users.forEach(user => {
+                                    const resultItem = document.createElement('a');
+                                    resultItem.href = `/dashboard/users/${user.id}/`;
+                                    resultItem.className = 'list-group-item list-group-item-action';
+                                    resultItem.innerHTML = `
+                                        <div class="d-flex justify-content-between align-items-center">
+                                            <div>
+                                                <h6 class="mb-1">${user.full_name || user.username}</h6>
+                                                <small class="text-muted">${user.email} • Joined ${user.date_joined}</small>
+                                            </div>
+                                            <span class="badge ${user.is_active ? 'bg-success' : 'bg-secondary'}">
+                                                ${user.is_active ? 'Active' : 'Inactive'}
+                                            </span>
+                                        </div>
+                                    `;
+                                    quickUserResults.appendChild(resultItem);
+                                });
+                            } else {
+                                quickUserResults.innerHTML = '<div class="text-center text-muted p-3">No users found</div>';
+                            }
+                        })
+                        .catch(error => {
+                            console.error('User search error:', error);
+                            quickUserResults.innerHTML = '<div class="text-center text-danger p-3">Search failed</div>';
+                        });
+                }, 300);
+            });
+            
+            // Clear results when modal is hidden
+            document.getElementById('quickUserModal').addEventListener('hidden.bs.modal', function() {
+                quickUserSearch.value = '';
+                quickUserResults.innerHTML = '';
+            });
+        }
+        
+        // Handle clicks on disabled menu items
+        document.addEventListener('DOMContentLoaded', function() {
+            const disabledMenuItems = document.querySelectorAll('.disabled-menu-item');
+            
+            disabledMenuItems.forEach(item => {
+                item.addEventListener('click', function(e) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    
+                    // Get the permission requirement text
+                    const tooltipContent = this.nextElementSibling;
+                    const requiredRole = tooltipContent.querySelector('.required-role span');
+                    const roleText = requiredRole ? requiredRole.textContent : 'appropriate permissions';
+                    
+                    // Create a styled alert
+                    const alertDiv = document.createElement('div');
+                    alertDiv.className = 'alert alert-warning alert-dismissible fade show position-fixed';
+                    alertDiv.style.cssText = 'top: 80px; right: 20px; z-index: 9999; min-width: 300px; box-shadow: 0 4px 12px rgba(0,0,0,0.15);';
+                    alertDiv.innerHTML = `
+                        <div class="d-flex align-items-start">
+                            <i class="fas fa-lock me-3 mt-1" style="font-size: 1.5rem; color: #856404;"></i>
+                            <div>
+                                <h6 class="alert-heading mb-1">Access Restricted</h6>
+                                <p class="mb-0" style="font-size: 0.875rem;">${roleText}</p>
+                            </div>
+                        </div>
+                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                    `;
+                    
+                    document.body.appendChild(alertDiv);
+                    
+                    // Auto-dismiss after 4 seconds
+                    setTimeout(() => {
+                        if (alertDiv && alertDiv.parentElement) {
+                            const bsAlert = new bootstrap.Alert(alertDiv);
+                            bsAlert.close();
+                        }
+                    }, 4000);
+                });
+            });
+            
+            // Global handler for disabled permission buttons (click-to-show tooltip)
+            document.addEventListener('click', function(e) {
+                const disabledBtn = e.target.closest('.disabled-permission-btn');
+                const permissionTooltip = e.target.closest('.permission-tooltip');
+                
+                if (disabledBtn || permissionTooltip) {
+                    // Find the tooltip container (could be nested structure)
+                    const tooltipContainer = disabledBtn || permissionTooltip;
+                    
+                    // Toggle show-tooltip class
+                    const wasActive = tooltipContainer.classList.contains('show-tooltip');
+                    
+                    // Close all other tooltips
+                    document.querySelectorAll('.permission-tooltip.show-tooltip, .disabled-permission-btn.show-tooltip').forEach(t => {
+                        t.classList.remove('show-tooltip');
+                    });
+                    
+                    // Toggle this tooltip
+                    if (!wasActive) {
+                        tooltipContainer.classList.add('show-tooltip');
+                    }
+                    
+                    e.stopPropagation();
+                    e.preventDefault();
+                } else {
+                    // Close all tooltips when clicking outside
+                    document.querySelectorAll('.permission-tooltip.show-tooltip, .disabled-permission-btn.show-tooltip').forEach(t => {
+                        t.classList.remove('show-tooltip');
+                    });
+                }
+            });
+        });
+    });
+    </script>
     
     {% block extra_js %}
     {% endblock %}

@@ -1,0 +1,690 @@
+{% extends 'admin_dashboard/base.html' %}
+{% load static %}
+
+{% block title %}Access Management - KadhaiShorts Admin{% endblock %}
+
+{% block extra_css %}
+<style>
+.access-matrix {
+    background: white;
+    border-radius: 0.5rem;
+    overflow: hidden;
+}
+
+.matrix-header {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+    padding: 1.5rem;
+}
+
+.user-row {
+    border-bottom: 1px solid #e5e7eb;
+    padding: 1rem;
+    transition: background-color 0.2s;
+}
+
+.user-row:hover {
+    background-color: #f9fafb;
+}
+
+.user-row:last-child {
+    border-bottom: none;
+}
+
+.user-info {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+}
+
+.user-avatar {
+    width: 48px;
+    height: 48px;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    font-weight: bold;
+    font-size: 1.2rem;
+    flex-shrink: 0;
+}
+
+.user-details h6 {
+    margin: 0;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+}
+
+.user-details small {
+    color: #6b7280;
+}
+
+.super-admin-badge {
+    font-size: 0.65rem !important;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    padding: 0.25rem 0.6rem;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    border: none;
+    box-shadow: 0 2px 4px rgba(102, 126, 234, 0.3);
+    animation: pulse-glow 2s ease-in-out infinite;
+}
+
+.super-admin-badge i {
+    margin-right: 0.25rem;
+    font-size: 0.7rem;
+}
+
+@keyframes pulse-glow {
+    0%, 100% {
+        box-shadow: 0 2px 4px rgba(102, 126, 234, 0.3);
+    }
+    50% {
+        box-shadow: 0 2px 8px rgba(102, 126, 234, 0.6);
+    }
+}
+
+.role-dropdown {
+    min-width: 150px;
+    font-size: 0.875rem;
+}
+
+.role-category {
+    font-weight: 600;
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    color: #6b7280;
+    letter-spacing: 0.05em;
+}
+
+.cms-toggle {
+    position: relative;
+    display: inline-block;
+    width: 52px;
+    height: 28px;
+}
+
+.cms-toggle input {
+    opacity: 0;
+    width: 0;
+    height: 0;
+}
+
+.toggle-slider {
+    position: absolute;
+    cursor: pointer;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background-color: #cbd5e1;
+    transition: .4s;
+    border-radius: 28px;
+}
+
+.toggle-slider:before {
+    position: absolute;
+    content: "";
+    height: 20px;
+    width: 20px;
+    left: 4px;
+    bottom: 4px;
+    background-color: white;
+    transition: .4s;
+    border-radius: 50%;
+}
+
+input:checked + .toggle-slider {
+    background-color: #10b981;
+}
+
+input:checked + .toggle-slider:before {
+    transform: translateX(24px);
+}
+
+.status-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.25rem 0.75rem;
+    border-radius: 9999px;
+    font-size: 0.75rem;
+    font-weight: 600;
+}
+
+.status-enabled {
+    background-color: #dcfce7;
+    color: #166534;
+}
+
+.status-disabled {
+    background-color: #fee2e2;
+    color: #991b1b;
+}
+
+.filter-section {
+    background: #f8fafc;
+    border-radius: 0.5rem;
+    padding: 1.5rem;
+    margin-bottom: 1.5rem;
+}
+
+.stats-card {
+    background: white;
+    border-radius: 0.5rem;
+    padding: 1.5rem;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+    transition: all 0.3s ease;
+}
+
+.super-admin-stats {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+    border: 2px solid rgba(255, 255, 255, 0.3);
+}
+
+.super-admin-stats h3,
+.super-admin-stats p {
+    color: white;
+}
+
+.super-admin-stats:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+    margin-bottom: 1.5rem;
+}
+
+.stats-card h3 {
+    font-size: 2rem;
+    font-weight: 700;
+    margin: 0;
+}
+
+.stats-card p {
+    color: #6b7280;
+    margin: 0;
+    font-size: 0.875rem;
+}
+
+.save-indicator {
+    position: fixed;
+    bottom: 2rem;
+    right: 2rem;
+    background: #10b981;
+    color: white;
+    padding: 1rem 1.5rem;
+    border-radius: 0.5rem;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+    display: none;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.save-indicator.show {
+    display: flex;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <!-- Header -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h1 class="h2 mb-0">CMS Access Management</h1>
+            <p class="text-muted">Manage user access to CMS and assign roles</p>
+        </div>
+        <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addUserModal">
+            <i class="fas fa-user-plus me-2"></i>Add User to CMS
+        </button>
+    </div>
+
+    <!-- Statistics -->
+    <div class="row mb-4">
+        <div class="col-md-3">
+            <div class="stats-card">
+                <h3>{{ total_cms_users }}</h3>
+                <p>Total CMS Users</p>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="stats-card super-admin-stats">
+                <h3><i class="fas fa-crown text-warning me-2"></i>{{ super_admins_count }}</h3>
+                <p>Super Admins</p>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="stats-card">
+                <h3>{{ admin_count }}</h3>
+                <p>Admins</p>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="stats-card">
+                <h3>{{ active_users_count }}</h3>
+                <p>Active Users</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Filters -->
+    <div class="filter-section">
+        <form method="get" id="filterForm">
+            <div class="row g-3">
+                <div class="col-md-4">
+                    <label class="form-label">Search Users</label>
+                    <input type="text" name="search" class="form-control" placeholder="Name, email, phone..." value="{{ search_query }}">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">CMS Access</label>
+                    <select name="access" class="form-select" onchange="this.form.submit()">
+                        <option value="all" {% if access_filter == 'all' %}selected{% endif %}>All Users</option>
+                        <option value="enabled" {% if access_filter == 'enabled' %}selected{% endif %}>CMS Enabled</option>
+                        <option value="disabled" {% if access_filter == 'disabled' %}selected{% endif %}>CMS Disabled</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">
+                        Role Category
+                        <i class="fas fa-info-circle text-muted" 
+                           data-bs-toggle="tooltip" 
+                           data-bs-placement="top" 
+                           title="Super Admin has full access to all modules and can manage all users and roles"></i>
+                    </label>
+                    <select name="category" class="form-select" onchange="this.form.submit()">
+                        <option value="all" {% if category_filter == 'all' %}selected{% endif %}>All Categories</option>
+                        <option value="super_admin" {% if category_filter == 'super_admin' %}selected{% endif %}>👑 Super Admin</option>
+                        <option value="content" {% if category_filter == 'content' %}selected{% endif %}>Content</option>
+                        <option value="user" {% if category_filter == 'user' %}selected{% endif %}>User Management</option>
+                        <option value="coin" {% if category_filter == 'coin' %}selected{% endif %}>Coin Management</option>
+                        <option value="revenue" {% if category_filter == 'revenue' %}selected{% endif %}>Revenue & Analytics</option>
+                    </select>
+                </div>
+                <div class="col-md-2 d-flex align-items-end">
+                    <button type="submit" class="btn btn-primary w-100">
+                        <i class="fas fa-search me-2"></i>Filter
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+
+    <!-- Access Matrix -->
+    <div class="access-matrix">
+        <div class="matrix-header">
+            <div class="row align-items-center">
+                <div class="col-md-3">
+                    <strong>User</strong>
+                </div>
+                <div class="col-md-2 text-center">
+                    <strong>CMS Access</strong>
+                </div>
+                <div class="col-md-2">
+                    <strong>Content</strong>
+                </div>
+                <div class="col-md-2">
+                    <strong>User Mgmt</strong>
+                </div>
+                <div class="col-md-3">
+                    <strong>Coin/Revenue</strong>
+                </div>
+            </div>
+        </div>
+
+        {% for user in users %}
+        <div class="user-row" data-user-id="{{ user.id }}">
+            <div class="row align-items-center">
+                <!-- User Info -->
+                <div class="col-md-3">
+                    <div class="user-info">
+                        <div class="user-avatar">
+                            {{ user.email.0|upper }}
+                        </div>
+                        <div class="user-details">
+                            <h6>
+                                {{ user.full_name|default:user.username }}
+                                {% if user.has_role.super_admin %}
+                                <span class="badge bg-gradient-primary super-admin-badge">
+                                    <i class="fas fa-crown"></i> SUPER ADMIN
+                                </span>
+                                {% endif %}
+                            </h6>
+                            <small>{{ user.email }}</small>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- CMS Access Toggle -->
+                <div class="col-md-2 text-center">
+                    <label class="cms-toggle">
+                        <input type="checkbox" 
+                               class="cms-access-toggle" 
+                               data-user-id="{{ user.id }}"
+                               {% if user.allow_cms_login %}checked{% endif %}>
+                        <span class="toggle-slider"></span>
+                    </label>
+                    <div class="mt-1">
+                        <span class="status-badge {% if user.allow_cms_login %}status-enabled{% else %}status-disabled{% endif %}">
+                            {% if user.allow_cms_login %}Enabled{% else %}Disabled{% endif %}
+                        </span>
+                    </div>
+                </div>
+
+                <!-- Content Role -->
+                <div class="col-md-2">
+                    <select class="form-select form-select-sm role-dropdown" 
+                            data-user-id="{{ user.id }}" 
+                            data-category="content"
+                            {% if not user.allow_cms_login %}disabled{% endif %}>
+                        <option value="">None</option>
+                        <option value="content_admin" {% if user.has_role.content_admin %}selected{% endif %}>Admin</option>
+                        <option value="content_manager" {% if user.has_role.content_manager %}selected{% endif %}>Manager</option>
+                        <option value="content_reader" {% if user.has_role.content_reader %}selected{% endif %}>Reader</option>
+                    </select>
+                </div>
+
+                <!-- User Management Role -->
+                <div class="col-md-2">
+                    <select class="form-select form-select-sm role-dropdown" 
+                            data-user-id="{{ user.id }}" 
+                            data-category="user"
+                            {% if not user.allow_cms_login %}disabled{% endif %}>
+                        <option value="">None</option>
+                        <option value="user_admin" {% if user.has_role.user_admin %}selected{% endif %}>Admin</option>
+                        <option value="user_manager" {% if user.has_role.user_manager %}selected{% endif %}>Manager</option>
+                        <option value="user_reader" {% if user.has_role.user_reader %}selected{% endif %}>Reader</option>
+                    </select>
+                </div>
+
+                <!-- Coin/Revenue Role -->
+                <div class="col-md-3">
+                    <div class="mb-1">
+                        <small class="role-category">Coin</small>
+                        <select class="form-select form-select-sm role-dropdown" 
+                                data-user-id="{{ user.id }}" 
+                                data-category="coin"
+                                {% if not user.allow_cms_login %}disabled{% endif %}>
+                            <option value="">None</option>
+                            <option value="coin_admin" {% if user.has_role.coin_admin %}selected{% endif %}>Admin</option>
+                            <option value="coin_manager" {% if user.has_role.coin_manager %}selected{% endif %}>Manager</option>
+                            <option value="coin_reader" {% if user.has_role.coin_reader %}selected{% endif %}>Reader</option>
+                        </select>
+                    </div>
+                    <div>
+                        <small class="role-category">Revenue</small>
+                        <select class="form-select form-select-sm role-dropdown" 
+                                data-user-id="{{ user.id }}" 
+                                data-category="revenue"
+                                {% if not user.allow_cms_login %}disabled{% endif %}>
+                            <option value="">None</option>
+                            <option value="revenue_admin" {% if user.has_role.revenue_admin %}selected{% endif %}>Admin</option>
+                            <option value="revenue_manager" {% if user.has_role.revenue_manager %}selected{% endif %}>Manager</option>
+                            <option value="revenue_reader" {% if user.has_role.revenue_reader %}selected{% endif %}>Reader</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% empty %}
+        <div class="user-row text-center py-5">
+            <p class="text-muted mb-0">No users found matching the selected filters</p>
+        </div>
+        {% endfor %}
+    </div>
+
+    <!-- Pagination -->
+    {% if page_obj.has_other_pages %}
+    <nav class="mt-4">
+        <ul class="pagination justify-content-center">
+            {% if page_obj.has_previous %}
+            <li class="page-item">
+                <a class="page-link" href="?page={{ page_obj.previous_page_number }}&search={{ search_query }}&access={{ access_filter }}&category={{ category_filter }}">Previous</a>
+            </li>
+            {% endif %}
+
+            {% for num in page_obj.paginator.page_range %}
+                {% if page_obj.number == num %}
+                <li class="page-item active"><span class="page-link">{{ num }}</span></li>
+                {% elif num > page_obj.number|add:'-3' and num < page_obj.number|add:'3' %}
+                <li class="page-item"><a class="page-link" href="?page={{ num }}&search={{ search_query }}&access={{ access_filter }}&category={{ category_filter }}">{{ num }}</a></li>
+                {% endif %}
+            {% endfor %}
+
+            {% if page_obj.has_next %}
+            <li class="page-item">
+                <a class="page-link" href="?page={{ page_obj.next_page_number }}&search={{ search_query }}&access={{ access_filter }}&category={{ category_filter }}">Next</a>
+            </li>
+            {% endif %}
+        </ul>
+    </nav>
+    {% endif %}
+</div>
+
+<!-- Add User to CMS Modal -->
+<div class="modal fade" id="addUserModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Add User to CMS</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form id="addUserForm">
+                    <div class="mb-3">
+                        <label class="form-label">Search User</label>
+                        <input type="text" class="form-control" id="userSearch" placeholder="Search by email or phone..." autocomplete="off">
+                        <div id="userSearchResults" class="list-group mt-2" style="display:none;"></div>
+                    </div>
+                    <input type="hidden" id="selectedUserId">
+                    <div id="selectedUserInfo" style="display:none;" class="alert alert-info">
+                        <strong>Selected:</strong> <span id="selectedUserName"></span>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary" id="confirmAddUser" disabled>
+                    <i class="fas fa-check me-2"></i>Enable CMS Access
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Save Indicator -->
+<div class="save-indicator" id="saveIndicator">
+    <i class="fas fa-check-circle"></i>
+    <span>Changes saved</span>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// CMS Access Toggle
+document.querySelectorAll('.cms-access-toggle').forEach(toggle => {
+    toggle.addEventListener('change', async function() {
+        const userId = this.dataset.userId;
+        const enabled = this.checked;
+        
+        try {
+            const response = await fetch('{% url "admin_dashboard:toggle_cms_access" %}', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': '{{ csrf_token }}'
+                },
+                body: JSON.stringify({ user_id: userId, enabled: enabled })
+            });
+            
+            const data = await response.json();
+            
+            if (data.success) {
+                // Update UI
+                const row = document.querySelector(`[data-user-id="${userId}"]`);
+                const badge = row.querySelector('.status-badge');
+                const dropdowns = row.querySelectorAll('.role-dropdown');
+                
+                if (enabled) {
+                    badge.textContent = 'Enabled';
+                    badge.classList.remove('status-disabled');
+                    badge.classList.add('status-enabled');
+                    dropdowns.forEach(d => d.disabled = false);
+                } else {
+                    badge.textContent = 'Disabled';
+                    badge.classList.remove('status-enabled');
+                    badge.classList.add('status-disabled');
+                    dropdowns.forEach(d => d.disabled = true);
+                }
+                
+                showSaveIndicator();
+            } else {
+                alert('Error: ' + data.message);
+                this.checked = !enabled;
+            }
+        } catch (error) {
+            console.error('Error:', error);
+            alert('Failed to update CMS access');
+            this.checked = !enabled;
+        }
+    });
+});
+
+// Role Dropdown Changes
+document.querySelectorAll('.role-dropdown').forEach(select => {
+    select.addEventListener('change', async function() {
+        const userId = this.dataset.userId;
+        const category = this.dataset.category;
+        const role = this.value;
+        
+        try {
+            const response = await fetch('{% url "admin_dashboard:assign_role" %}', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': '{{ csrf_token }}'
+                },
+                body: JSON.stringify({ 
+                    user_id: userId, 
+                    category: category,
+                    role: role 
+                })
+            });
+            
+            const data = await response.json();
+            
+            if (data.success) {
+                showSaveIndicator();
+            } else {
+                alert('Error: ' + data.message);
+            }
+        } catch (error) {
+            console.error('Error:', error);
+            alert('Failed to assign role');
+        }
+    });
+});
+
+// User Search in Modal
+let searchTimeout;
+document.getElementById('userSearch').addEventListener('input', function() {
+    clearTimeout(searchTimeout);
+    const query = this.value.trim();
+    
+    if (query.length < 2) {
+        document.getElementById('userSearchResults').style.display = 'none';
+        return;
+    }
+    
+    searchTimeout = setTimeout(async () => {
+        try {
+            const response = await fetch(`{% url "admin_dashboard:search_non_cms_users" %}?q=${encodeURIComponent(query)}`);
+            const data = await response.json();
+            
+            const results = document.getElementById('userSearchResults');
+            results.innerHTML = '';
+            
+            if (data.users && data.users.length > 0) {
+                data.users.forEach(user => {
+                    const item = document.createElement('a');
+                    item.href = '#';
+                    item.className = 'list-group-item list-group-item-action';
+                    item.innerHTML = `
+                        <strong>${user.name}</strong><br>
+                        <small class="text-muted">${user.email} • ${user.phone_number}</small>
+                    `;
+                    item.addEventListener('click', (e) => {
+                        e.preventDefault();
+                        selectUser(user);
+                    });
+                    results.appendChild(item);
+                });
+                results.style.display = 'block';
+            } else {
+                results.innerHTML = '<div class="list-group-item">No users found</div>';
+                results.style.display = 'block';
+            }
+        } catch (error) {
+            console.error('Error:', error);
+        }
+    }, 300);
+});
+
+function selectUser(user) {
+    document.getElementById('selectedUserId').value = user.id;
+    document.getElementById('selectedUserName').textContent = `${user.name} (${user.email})`;
+    document.getElementById('selectedUserInfo').style.display = 'block';
+    document.getElementById('userSearchResults').style.display = 'none';
+    document.getElementById('confirmAddUser').disabled = false;
+}
+
+// Confirm Add User
+document.getElementById('confirmAddUser').addEventListener('click', async function() {
+    const userId = document.getElementById('selectedUserId').value;
+    
+    if (!userId) return;
+    
+    try {
+        const response = await fetch('{% url "admin_dashboard:add_user_to_cms" %}', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': '{{ csrf_token }}'
+            },
+            body: JSON.stringify({ user_id: userId })
+        });
+        
+        const data = await response.json();
+        
+        if (data.success) {
+            location.reload();
+        } else {
+            alert('Error: ' + data.message);
+        }
+    } catch (error) {
+        console.error('Error:', error);
+        alert('Failed to add user to CMS');
+    }
+});
+
+function showSaveIndicator() {
+    const indicator = document.getElementById('saveIndicator');
+    indicator.classList.add('show');
+    setTimeout(() => {
+        indicator.classList.remove('show');
+    }, 2000);
+}
+
+// Initialize Bootstrap tooltips
+document.addEventListener('DOMContentLoaded', function() {
+    const tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
+    tooltipTriggerList.map(function (tooltipTriggerEl) {
+        return new bootstrap.Tooltip(tooltipTriggerEl);
+    });
+});
+</script>
+{% endblock %}

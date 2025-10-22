@@ -1,0 +1,90 @@
+{% comment %}
+User Role Display Component - Shows CMS roles as badges
+
+Usage:
+    {% include 'admin_dashboard/includes/user_role_display.html' with user_role=user_role %}
+
+The user_role variable can be:
+    - String (single role): 'Content Manager'
+    - List (multiple roles): ['Content Manager', 'Revenue Reader']
+    - Special cases: 'Super Admin', 'No CMS Access'
+{% endcomment %}
+
+{% if user_role == 'Super Admin' %}
+    {# Super Admin - Special gold badge #}
+    <span class="badge badge-warning" style="background: linear-gradient(135deg, #f39c12 0%, #e67e22 100%); font-weight: 600;">
+        <i class="fas fa-crown"></i> Super Admin
+    </span>
+
+{% elif user_role == 'No CMS Access' %}
+    {# No access - Gray badge #}
+    <span class="badge badge-secondary">
+        <i class="fas fa-user"></i> No CMS Access
+    </span>
+
+{% elif user_role is not iterable or user_role is string %}
+    {# Single role - Colored badge based on role type #}
+    {% if 'Content' in user_role %}
+        <span class="badge badge-primary">
+            <i class="fas fa-tv"></i> {{ user_role }}
+        </span>
+    {% elif 'User' in user_role %}
+        <span class="badge badge-info">
+            <i class="fas fa-users"></i> {{ user_role }}
+        </span>
+    {% elif 'Revenue' in user_role %}
+        <span class="badge badge-success">
+            <i class="fas fa-dollar-sign"></i> {{ user_role }}
+        </span>
+    {% elif 'Coin' in user_role %}
+        <span class="badge badge-warning">
+            <i class="fas fa-coins"></i> {{ user_role }}
+        </span>
+    {% else %}
+        <span class="badge badge-secondary">
+            <i class="fas fa-user-shield"></i> {{ user_role }}
+        </span>
+    {% endif %}
+
+{% else %}
+    {# Multiple roles - Show all as small badges #}
+    <div class="user-roles-list">
+        {% for role in user_role %}
+            {% if 'Content' in role %}
+                <span class="badge badge-primary badge-sm mr-1">
+                    <i class="fas fa-tv"></i> {{ role }}
+                </span>
+            {% elif 'User' in role %}
+                <span class="badge badge-info badge-sm mr-1">
+                    <i class="fas fa-users"></i> {{ role }}
+                </span>
+            {% elif 'Revenue' in role %}
+                <span class="badge badge-success badge-sm mr-1">
+                    <i class="fas fa-dollar-sign"></i> {{ role }}
+                </span>
+            {% elif 'Coin' in role %}
+                <span class="badge badge-warning badge-sm mr-1">
+                    <i class="fas fa-coins"></i> {{ role }}
+                </span>
+            {% else %}
+                <span class="badge badge-secondary badge-sm mr-1">
+                    <i class="fas fa-user-shield"></i> {{ role }}
+                </span>
+            {% endif %}
+        {% endfor %}
+        <small class="text-muted">({{ user_role|length }} roles)</small>
+    </div>
+{% endif %}
+
+<style>
+    .badge-sm {
+        font-size: 0.75rem;
+        padding: 0.25rem 0.5rem;
+    }
+    .user-roles-list {
+        display: inline-flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 0.25rem;
+    }
+</style>

@@ -11,11 +11,11 @@ A comprehensive content management dashboard for KathaiShorts episodic video pla
 - **Audio Tracks**: Multi-language audio track management
 - **Real-time Status**: Live video processing status updates
 
-### 🔐 Role-Based Access Control
-- **Super Admin**: Full system access
-- **Admin**: Complete content management
-- **Content Manager**: Create and edit content
-- **Read Only**: View-only access
+### 🔐 Granular Role-Based Access Control
+- **13 Specialized Roles**: Super Admin, User Admin, Content Creator, Revenue Analyst, etc.
+- **4 Permission Modules**: User Management, Content, Revenue, Coin Management
+- **CRUD Permissions**: Granular create, read, update, delete controls per role
+- **Multi-Role Support**: Users can have multiple roles across different modules
 
 ### 🚀 Quick Features
 - **Drag & Drop Upload**: Easy video file uploads
@@ -27,12 +27,17 @@ A comprehensive content management dashboard for KathaiShorts episodic video pla
 ## Installation & Setup
 
 ### 1. Database Migration
-The admin dashboard uses existing models, so no additional migrations are needed.
-
-### 2. Setup User Groups
 ```bash
 cd backend
-python manage.py setup_admin_dashboard
+python manage.py migrate
+```
+
+### 2. Initialize CMS Roles
+```bash
+python manage.py shell
+from admin_dashboard.models import CMSRole
+from admin_dashboard.management.commands.initialize_cms_roles import Command
+Command().handle()
 ```
 
 ### 3. Access the Dashboard
@@ -42,53 +47,60 @@ Visit: `http://localhost:8000/dashboard/`
 
 ### Creating Admin Users
 ```python
-# Create a superuser
+# Create a superuser (Super Admin by default)
 python manage.py createsuperuser
 
-# Or assign users to groups programmatically
-from django.contrib.auth.models import Group
+# Or assign CMS roles programmatically
+from admin_dashboard.models import CMSRole, UserCMSRole
 from user_management.models import CustomUser
 
 user = CustomUser.objects.get(username='your_user')
 
-# Assign to Admin group
-admin_group = Group.objects.get(name='Admin')
-user.groups.add(admin_group)
+# Enable CMS access
+user.has_cms_access = True
+user.save()
 
-# Assign to Content Manager group
-content_group = Group.objects.get(name='ContentManager')
-user.groups.add(content_group)
+# Assign Super Admin role
+super_admin_role = CMSRole.objects.get(name='super_admin')
+UserCMSRole.objects.create(user=user, role=super_admin_role)
 
-# Assign to Read Only group
-readonly_group = Group.objects.get(name='ReadOnly')
-user.groups.add(readonly_group)
+# Assign Content Creator role
+content_creator = CMSRole.objects.get(name='content_creator')
+UserCMSRole.objects.create(user=user, role=content_creator, module='content')
+
+# Assign Revenue Reader role
+revenue_reader = CMSRole.objects.get(name='revenue_reader')
+UserCMSRole.objects.create(user=user, role=revenue_reader, module='revenue')
 ```
 
-## User Role Permissions
+## Role-Based Permissions
 
-### Super Admin (is_superuser=True)
-- Full system access
-- Django admin access
-- All dashboard features
-- User management
+### Super Admin (name='super_admin')
+- Full system access across all modules
+- Can manage all users and roles
+- Access to Django admin interface
+- All CRUD operations enabled
 
-### Admin Group
-- Complete content management
-- Create/edit/delete shows and episodes
-- Upload videos and manage audio tracks
-- View all statistics and reports
+### User Management Module
+- **User Admin**: Full user management (CRUD)
+- **User Manager**: Create, read, update users and roles
+- **User Reader**: Read-only access to user data
 
-### Content Manager Group
-- Create and edit shows and episodes
-- Upload videos and audio tracks
-- Cannot delete content
-- Limited user management
+### Content Module
+- **Content Admin**: Full content management (CRUD)
+- **Content Manager**: Create, read, update content
+- **Content Creator**: Create and read content
+- **Content Reader**: Read-only content access
 
-### Read Only Group
-- View all content and statistics
-- Cannot create, edit, or delete
-- Cannot upload content
-- Dashboard access only
+### Revenue Module
+- **Revenue Admin**: Full revenue operations (CRUD)
+- **Revenue Manager**: Create, read, update revenue data
+- **Revenue Reader**: Read-only revenue analytics
+
+### Coin Management Module
+- **Coin Admin**: Full coin system management (CRUD)
+- **Coin Manager**: Create, read, update coin packages
+- **Coin Reader**: Read-only coin analytics
 
 ## Video Upload Process
 
@@ -203,7 +215,7 @@ All API endpoints return JSON with standardized format:
 ### Authentication
 - Django authentication required
 - Session-based login
-- Role-based access control
+- Granular role-based access control (RBAC)
 
 ### Upload Security
 - Time-limited upload URLs (24 hours)
@@ -212,9 +224,10 @@ All API endpoints return JSON with standardized format:
 - Size limits enforced by Cloudflare
 
 ### Permissions
-- Group-based permissions
-- View-level permission checks
-- Template-level role filtering
+- Decorator-based view protection (@requires_user_reader, @requires_content_manager, etc.)
+- View-level permission checks using CMSRole and UserCMSRole models
+- Template-level permission rendering via context processors
+- Multi-module role support with granular CRUD controls
 
 ## Customization
 
@@ -236,10 +249,18 @@ All API endpoints return JSON with standardized format:
 
 #### 1. Permission Denied
 **Problem**: User can't access dashboard
-**Solution**: Check user groups and permissions
+**Solution**: Check user's CMS access and assigned roles
 ```python
-user.groups.all()  # Check user groups
-user.user_permissions.all()  # Check permissions
+# Check CMS access status
+user.has_cms_access
+
+# Check assigned roles
+from admin_dashboard.models import UserCMSRole
+UserCMSRole.objects.filter(user=user).select_related('role')
+
+# Check specific permission
+from admin_dashboard.permissions import check_role_permission
+check_role_permission(user, 'content', 'read')
 ```
 
 #### 2. Upload URL Generation Fails
