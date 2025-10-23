@@ -6,7 +6,7 @@ import { RootStackParamList } from "../types/navigation";
 import { useTranslation } from "react-i18next";
 import { typography } from "../theme/typography";
 import RightArrow from "../assets/profilePage/RightArrow.svg";
-import { scaleSize, scaleFontSize, getResponsiveSpacing } from "../utils/responsiveUtils";
+import { scaleSize } from "../utils/responsiveUtils";
 import BackButton from "@/components/StyledBackButton";
 import NotificationIcon from "@/assets/settingsPage/notification.svg";
 import LanguageIcon from "@/assets/settingsPage/globe.svg";
@@ -26,11 +26,11 @@ import {
   getNotificationPreference,
   setNotificationPreference,
   toggleNotificationPreference,
-  getNotificationPreferenceFromServer
-} from '@/utils/notificationPreferences';
-import { useErrorHandling } from '../hooks/useErrorHandling';
-import NetworkErrorFallback from '../components/NetworkErrorFallback';
-import ErrorBoundary from '../components/ErrorBoundary';
+  getNotificationPreferenceFromServer,
+} from "@/utils/notificationPreferences";
+import { useErrorHandling } from "../hooks/useErrorHandling";
+import NetworkErrorFallback from "../components/NetworkErrorFallback";
+import ErrorBoundary from "../components/ErrorBoundary";
 
 import ClearCacheModal from "@/components/settingsScreen/ClearCacheModal";
 import DeleteAccountModal from "@/components/settingsScreen/DeleteAccountModal";
@@ -40,23 +40,31 @@ type SettingsScreenNavigationProp =
 const SettingsScreen = () => {
   const { t } = useTranslation();
   const navigation = useNavigation<SettingsScreenNavigationProp>();
-  const [notificationsEnabled, setNotificationsEnabled] = useState<boolean | null>(null);
+  const [notificationsEnabled, setNotificationsEnabled] = useState<
+    boolean | null
+  >(null);
   const [clearCacheModalVisible, setClearCacheModalVisible] = useState(false);
   const [deleteAccountModalVisible, setDeleteAccountModalVisible] =
     useState(false);
   const [cacheSize, setCacheSize] = useState<string>("568 MB");
-  
-  // Get cached language data from contexts 
+
+  // Get cached language data from contexts
   const { selectedLanguage } = useUserPreferences();
   const { languages } = useLanguages();
-  
-  // Get display name for current language
-  const currentLanguage = languages.find(lang => lang.code === selectedLanguage)?.name || "Tamil";
-  
-  // Initialize error handling
-  const { handleError, error: settingsError, hasError, clearError } = useErrorHandling();
 
-   // Load cache size and notification preference on component mount
+  // Get display name for current language
+  const currentLanguage =
+    languages.find((lang) => lang.code === selectedLanguage)?.name || "Tamil";
+
+  // Initialize error handling
+  const {
+    handleError,
+    error: settingsError,
+    hasError,
+    clearError,
+  } = useErrorHandling();
+
+  // Load cache size and notification preference on component mount
   useEffect(() => {
     loadCacheSize();
     loadNotificationPreference();
@@ -70,7 +78,7 @@ const SettingsScreen = () => {
     } catch (error) {
       console.error("Error loading cache size:", error);
       setCacheSize("0 MB");
-      handleError(error, 'SettingsScreen.loadCacheSize', {
+      handleError(error, "SettingsScreen.loadCacheSize", {
         showAlert: false, // Silent failure - show 0 MB
       });
     }
@@ -81,7 +89,7 @@ const SettingsScreen = () => {
       // First try to get from local storage
       let enabled = await getNotificationPreference();
       setNotificationsEnabled(enabled);
-      
+
       // Then sync from server to ensure consistency
       try {
         const serverEnabled = await getNotificationPreferenceFromServer();
@@ -91,15 +99,18 @@ const SettingsScreen = () => {
           setNotificationsEnabled(serverEnabled);
         }
       } catch (serverError) {
-        console.warn('Could not sync notification preference from server:', serverError);
-        handleError(serverError, 'SettingsScreen.syncNotificationPreference', {
+        console.warn(
+          "Could not sync notification preference from server:",
+          serverError
+        );
+        handleError(serverError, "SettingsScreen.syncNotificationPreference", {
           showAlert: false, // Silent failure - use local preference
         });
       }
     } catch (error) {
-      console.error('Error loading notification preference:', error);
+      console.error("Error loading notification preference:", error);
       setNotificationsEnabled(true); // Default to enabled
-      handleError(error, 'SettingsScreen.loadNotificationPreference', {
+      handleError(error, "SettingsScreen.loadNotificationPreference", {
         showAlert: false, // Silent failure - default to enabled
       });
     }
@@ -128,16 +139,17 @@ const SettingsScreen = () => {
     toggleNotificationPreference(value)
       .then((result) => {
         // API call succeeded
-        console.log('Notification preference updated:', result);
+        console.log("Notification preference updated:", result);
       })
       .catch((error) => {
         // API call failed - revert UI state
-        console.error('Failed to update notification preference:', error);
+        console.error("Failed to update notification preference:", error);
         setNotificationsEnabled(previousValue);
-        handleError(error, 'SettingsScreen.handleNotificationToggle', {
+        handleError(error, "SettingsScreen.handleNotificationToggle", {
           showAlert: true,
-          fallbackMessage: 'Failed to update notification preference. Please try again.',
-          retryCallback: () => handleNotificationToggle(value)
+          fallbackMessage:
+            "Failed to update notification preference. Please try again.",
+          retryCallback: () => handleNotificationToggle(value),
         });
       });
   };
@@ -173,10 +185,10 @@ const SettingsScreen = () => {
       console.log("Cache cleared successfully");
     } catch (error) {
       console.error("Error clearing cache:", error);
-      handleError(error, 'SettingsScreen.handleClearCacheConfirm', {
+      handleError(error, "SettingsScreen.handleClearCacheConfirm", {
         showAlert: true,
-        fallbackMessage: 'Failed to clear cache. Please try again.',
-        retryCallback: handleClearCacheConfirm
+        fallbackMessage: "Failed to clear cache. Please try again.",
+        retryCallback: handleClearCacheConfirm,
       });
     }
   };
@@ -225,25 +237,25 @@ const SettingsScreen = () => {
                 {t("settings_screen.notification")}
               </Text>
             </View>
-            <Switch
-              value={notificationsEnabled ?? true}
-              onValueChange={handleNotificationToggle}
-              trackColor={{ 
-                false: "#929596", 
-                true: "#CF2E4E" 
-              }}
-              thumbColor={
-                notificationsEnabled
-                    ? "#FFFFFF" 
-                    : "#f4f3f4"
-              }
-            />
+            <View style={styles.switchContainer}>
+              <Switch
+                value={notificationsEnabled ?? true}
+                onValueChange={handleNotificationToggle}
+                trackColor={{
+                  false: "#929596",
+                  true: "#CF2E4E",
+                }}
+                thumbColor={notificationsEnabled ? "#FFFFFF" : "#f4f3f4"}
+              />
+            </View>
           </View>
 
           <Pressable style={styles.menuItem} onPress={handleLanguagePress}>
             <View style={styles.menuItemText}>
               <LanguageIcon />
-              <Text style={[typography.bodyText, styles.menuText]}>{t("settings_screen.language")}</Text>
+              <Text style={[typography.bodyText, styles.menuText]}>
+                {t("settings_screen.language")}
+              </Text>
             </View>
             <View style={styles.menuItemRight}>
               <Text style={[typography.bodyText, styles.menuValue]}>
@@ -322,19 +334,19 @@ const styles = StyleSheet.create({
     backgroundColor: "#000",
   },
   menuContainer: {
-    marginTop: scaleSize(30),
+    marginTop: scaleSize(50),
     flexDirection: "column",
+    gap: scaleSize(35),
   },
   menuItem: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginVertical: scaleSize(20),
   },
   menuItemText: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
+    gap: scaleSize(8),
   },
   menuItemRight: {
     flexDirection: "row",
@@ -347,6 +359,11 @@ const styles = StyleSheet.create({
   menuValue: {
     color: "#929596",
     marginRight: scaleSize(15),
+  },
+  switchContainer: {
+    justifyContent: "center",
+    alignItems: "center",
+    height: scaleSize(18),
   },
 });
 
