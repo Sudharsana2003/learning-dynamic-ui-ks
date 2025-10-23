@@ -28,7 +28,8 @@
     "accessibility_label": "Purchase coin modal",
     "title": "Buy Coins",
     "balance": "Balance:",
-    "message": "Buy coins to watch your favorite series"
+    "message": "Buy coins to watch your favorite series",
+    "profile_message": "Choose a coin package to purchase with INR"
   },
   "coming_soon_carousel": {
     "coming_soon": "Coming Soon"
@@ -206,7 +207,7 @@
     "clear_cache": "Clear cache",
     "terms_conditions": "Terms & Conditions",
     "privacy_policy": "Privacy Policy",
-        "delete_account": "Delete Account"
+    "delete_account": "Delete Account"
   },
   "clear_cache_modal": {
     "confirmation": "Are you sure you want to clear all cache?",

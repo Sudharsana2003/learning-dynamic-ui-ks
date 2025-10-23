@@ -9,6 +9,7 @@ import PlaylistIcon from "@assets/videoPlayer/episodPlayIcon.svg";
 import ShareIcon from "@assets/videoPlayer/shareIcon.svg";
 import { typography } from "theme/typography";
 import { useTranslation } from "react-i18next";
+import { scaleSize } from "../../utils/responsiveUtils";
 
 const { height } = Dimensions.get("window");
 
@@ -20,77 +21,79 @@ const OverlayControls: React.FC<any> = ({
   onEpisodesPress,
 }) => {
   const { t } = useTranslation();
-  
+
   return (
-  <View
-    style={{
-      position: "absolute",
-      top: height * 0.46,
-      right: 10,
-      zIndex: 15,
-      alignItems: "center",
-    }}
-  >
-    {/* Settings */}
-    <TouchableOpacity
-      onPress={() => {
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-        onSettingsPress();
+    <View
+      style={{
+        position: "absolute",
+        bottom: scaleSize(200),
+        right: 10,
+        zIndex: 15,
+        alignItems: "center",
       }}
-      style={{ marginVertical: 12, alignItems: "center" }}
     >
-      <SettingsIcon width={30} height={30} />
-      <Text style={[typography.smallText, { fontSize: 12, marginTop: 4 }]}>
-        {t("overlay_controls.settings")}
-      </Text>
-    </TouchableOpacity>
+      {/* Settings */}
+      <TouchableOpacity
+        onPress={() => {
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+          onSettingsPress();
+        }}
+        style={{ marginVertical: 12, alignItems: "center" }}
+      >
+        <SettingsIcon width={30} height={30} />
+        <Text style={[typography.smallText, { fontSize: 12, marginTop: 4 }]}>
+          {t("overlay_controls.settings")}
+        </Text>
+      </TouchableOpacity>
 
-    {/* Add to List */}
-    <TouchableOpacity
-      onPress={() => {
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-        onAddToList();
-      }}
-      style={{ marginVertical: 12, alignItems: "center", zIndex: 20 }}
-    >
-      {isInList ? (
-        <AddToListFilledIcon width={30} height={30} />
-      ) : (
-        <AddToListIcon width={30} height={30} />
-      )}
-      <Text style={[typography.smallText, { fontSize: 12, marginTop: 4 }]}>
-        {isInList ? t("overlay_controls.added") : t("overlay_controls.my_list")}
-      </Text>
-    </TouchableOpacity>
+      {/* Add to List */}
+      <TouchableOpacity
+        onPress={() => {
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+          onAddToList();
+        }}
+        style={{ marginVertical: 12, alignItems: "center", zIndex: 20 }}
+      >
+        {isInList ? (
+          <AddToListFilledIcon width={30} height={30} />
+        ) : (
+          <AddToListIcon width={30} height={30} />
+        )}
+        <Text style={[typography.smallText, { fontSize: 12, marginTop: 4 }]}>
+          {isInList
+            ? t("overlay_controls.added")
+            : t("overlay_controls.my_list")}
+        </Text>
+      </TouchableOpacity>
 
-    {/* Episodes */}
-    <TouchableOpacity
-      onPress={() => {
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-        onEpisodesPress();
-      }}
-      style={{ marginVertical: 12, alignItems: "center" }}
-    >
-      <PlaylistIcon width={30} height={30} />
-      <Text style={[typography.smallText, { fontSize: 12, marginTop: 4 }]}>
-        {t("overlay_controls.episodes")}
-      </Text>
-    </TouchableOpacity>
+      {/* Episodes */}
+      <TouchableOpacity
+        onPress={() => {
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+          onEpisodesPress();
+        }}
+        style={{ marginVertical: 12, alignItems: "center" }}
+      >
+        <PlaylistIcon width={30} height={30} />
+        <Text style={[typography.smallText, { fontSize: 12, marginTop: 4 }]}>
+          {t("overlay_controls.episodes")}
+        </Text>
+      </TouchableOpacity>
 
-    {/* Share */}
-    <TouchableOpacity
-      onPress={() => {
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-        onShare();
-      }}
-      style={{ marginVertical: 12, alignItems: "center" }}
-    >
-      <ShareIcon width={30} height={30} />
-      <Text style={[typography.smallText, { fontSize: 12, marginTop: 4 }]}>
-        {t("overlay_controls.share")}
-      </Text>
-    </TouchableOpacity>
-  </View>
+      {/* Share */}
+      <TouchableOpacity
+        onPress={() => {
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+          onShare();
+        }}
+        style={{ marginVertical: 12, alignItems: "center" }}
+      >
+        <ShareIcon width={30} height={30} />
+        <Text style={[typography.smallText, { fontSize: 12, marginTop: 4 }]}>
+          {t("overlay_controls.share")}
+        </Text>
+      </TouchableOpacity>
+    </View>
   );
 };
 

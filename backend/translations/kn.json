@@ -18,7 +18,8 @@
   "coin_purchase_modal": {
     "title": "ಕಾಯಿನ್‌ಗಳನ್ನು ಖರೀದಿಸಿ",
     "balance": "ಬ್ಯಾಲೆನ್ಸ್:",
-    "loading": "ಲೋಡ್ ಆಗುತ್ತಿದೆ..."
+    "loading": "ಲೋಡ್ ಆಗುತ್ತಿದೆ...",
+    "profile_message": "INR ನಿಂದ ಖರೀದಿಸಲು ನಾಣ್ಯದ ಪ್ಯಾಕೇಜ್ ಆಯ್ಕೆಮಾಡಿ"
   },
   "language_selection_modal": {
     "title": "ಆಡಿಯೊ ಭಾಷೆ"

@@ -18,7 +18,8 @@
   "coin_purchase_modal": {
     "title": "കോയിനുകൾ വാങ്ങുക",
     "balance": "ബാലൻസ്:",
-    "loading": "ലോഡ് ചെയ്യുന്നു..."
+    "loading": "ലോഡ് ചെയ്യുന്നു...",
+    "profile_message": "INR ഉപയോഗിച്ച് വാങ്ങാൻ നാണയ പാക്കേജ് തിരഞ്ഞെടുക്കുക"
   },
   "language_selection_modal": {
     "title": "ഓഡിയോ ഭാഷ"

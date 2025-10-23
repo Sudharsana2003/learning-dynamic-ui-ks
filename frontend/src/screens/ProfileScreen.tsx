@@ -29,7 +29,7 @@ import SettingsIcon from "../assets/profilePage/Settings.svg";
 import QuestionMark from "../assets/profilePage/QuestionMark.svg";
 import RightArrow from "../assets/profilePage/RightArrow.svg";
 import MyCoinsCardBG from "../assets/profilePage/MyCoinsCardBG.svg";
-import CoinPurchaseModal from "../components/home/CoinPurchaseModal";
+import CoinPurchaseBottomSheet from "../components/home/CoinPurchaseBottomSheet";
 import openExternalLink from "@/utils/externalLinking";
 import { useErrorHandling } from "../hooks/useErrorHandling";
 import NetworkErrorFallback from "../components/NetworkErrorFallback";
@@ -83,7 +83,7 @@ const ProfileScreen = () => {
   const handlePurchaseSuccess = (
     coinAmount: number,
     price: number,
-    currency: string,
+    currency: string
   ) => {
     // Show success toast with purchase details
     const currencySymbol = currency === "INR" ? "₹" : "$";
@@ -93,7 +93,7 @@ const ProfileScreen = () => {
         coinAmount,
         currencySymbol,
         price,
-      }),
+      })
     );
 
     // Close the modal after successful purchase
@@ -110,7 +110,7 @@ const ProfileScreen = () => {
 
   const handleHelpAndFeedback = () => {
     openExternalLink(
-      "https://calm-forest-0dc84d200.1.azurestaticapps.net/help",
+      "https://calm-forest-0dc84d200.1.azurestaticapps.net/help"
     );
   };
 
@@ -130,13 +130,13 @@ const ProfileScreen = () => {
               console.error("Logout error:", error);
               Alert.alert(
                 t("profile_screen.error"),
-                t("profile_screen.logout_error"),
+                t("profile_screen.logout_error")
               );
             }
           },
         },
       ],
-      { cancelable: true },
+      { cancelable: true }
     );
   };
 
@@ -161,7 +161,7 @@ const ProfileScreen = () => {
             // Profile error would be from AuthSync, so just inform user
             Alert.alert(
               t("profile_screen.profile_error"),
-              t("profile_screen.profile_error_message"),
+              t("profile_screen.profile_error_message")
             );
           }}
           isRetrying={isProfileLoading}
@@ -336,7 +336,7 @@ const ProfileScreen = () => {
           </View>
         </View>
 
-        <CoinPurchaseModal
+        <CoinPurchaseBottomSheet
           isVisible={isCoinPurchaseModalVisible}
           onClose={handleCloseCoinPurchaseModal}
           fetchCallback={refreshBalance}
