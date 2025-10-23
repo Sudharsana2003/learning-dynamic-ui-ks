@@ -6,6 +6,50 @@ import Constants from "expo-constants";
 import ApiErrorManager from "../utils/ApiErrorManager";
 import i18n from "../i18n";
 import { authManager } from "../utils/AuthManager";
+import { ErrorType } from "../types/tokenManager";
+
+// ============================================================================
+// ERROR CLASSIFICATION
+// ============================================================================
+
+/**
+ * Classify error type for proper handling
+ * Auth errors (401/403) trigger logout
+ * Network errors trigger retry without logout
+ */
+function classifyErrorType(error: AxiosError): ErrorType {
+  // Authentication/Authorization errors
+  if (error.response?.status === 401 || error.response?.status === 403) {
+    return ErrorType.AUTH_ERROR;
+  }
+  
+  // Network errors (no response from server)
+  if (!error.response) {
+    // Check specific network error codes
+    if (error.code === 'ECONNABORTED' || 
+        error.code === 'ETIMEDOUT' ||
+        error.message?.includes('Network Error') ||
+        error.message?.includes('timeout')) {
+      return ErrorType.NETWORK_ERROR;
+    }
+  }
+  
+  // Server errors (5xx)
+  if (error.response?.status && error.response.status >= 500) {
+    return ErrorType.SERVER_ERROR;
+  }
+  
+  // Client errors (4xx except 401/403)
+  if (error.response?.status && error.response.status >= 400 && error.response.status < 500) {
+    return ErrorType.CLIENT_ERROR;
+  }
+  
+  return ErrorType.UNKNOWN_ERROR;
+}
+
+// ============================================================================
+// CONFIGURATION
+// ============================================================================
 
 // Centralized list of endpoints that don't require authentication
 const PUBLIC_ENDPOINTS = [
@@ -24,6 +68,10 @@ interface RetryConfig {
 
 const requestRetryMap = new Map<string, RetryConfig>();
 
+// ============================================================================
+// AXIOS INSTANCE
+// ============================================================================
+
 // Create axios instance
 const apiClient = axios.create({
   baseURL: `${API_BASE_URL.replace(/\/$/, '')}/api`, // Remove trailing slash to prevent double slashes
@@ -33,7 +81,17 @@ const apiClient = axios.create({
   },
 });
 
-// Request Interceptor → Add Auth Token and tracking
+// ============================================================================
+// REQUEST INTERCEPTOR
+// ============================================================================
+
+/**
+ * Request Interceptor
+ * - Validates and attaches JWT token before each request
+ * - Adds version header for forced update checks
+ * - Adds language header for translation support
+ * - Tracks request performance in development mode
+ */
 apiClient.interceptors.request.use(
   async (config: InternalAxiosRequestConfig) => {
     try {
@@ -114,7 +172,17 @@ apiClient.interceptors.request.use(
   }
 );
 
-// Response Interceptor → Handle errors globally with retry logic
+// ============================================================================
+// RESPONSE INTERCEPTOR
+// ============================================================================
+
+/**
+ * Response Interceptor
+ * - Handles authentication errors with token recovery
+ * - Retries network/server errors with exponential backoff
+ * - Tracks response performance in development mode
+ * - Clears retry tracking on successful responses
+ */
 apiClient.interceptors.response.use(
   (response: AxiosResponse) => {
     // Log response time in development
@@ -135,6 +203,9 @@ apiClient.interceptors.response.use(
   async (error: AxiosError) => {
     const originalConfig = error.config as AxiosRequestConfig & { _retry?: boolean };
 
+    // Classify error type for proper handling
+    const errorType = classifyErrorType(error);
+    
     // Categorize the error using ApiErrorManager
     const apiError = ApiErrorManager.categorizeError(error);
 
@@ -144,20 +215,26 @@ apiClient.interceptors.response.use(
         url: originalConfig?.url,
         method: originalConfig?.method,
         status: error.response?.status,
+        errorType: errorType,
         category: apiError.category,
         message: apiError.message,
+        code: error.code,
       });
     }
 
-    // Handle 401 Unauthorized errors (token expired/invalid)
-    if (error.response?.status === 401) {
+    // ------------------------------------------------------------------------
+    // Authentication Errors (401/403) - Token recovery or logout
+    // ------------------------------------------------------------------------
+
+    // Handle Authentication Errors (401/403) - These require logout
+    if (errorType === ErrorType.AUTH_ERROR) {
       // Avoid handling session expiry for public/auth endpoints
       const url = originalConfig?.url || "";
       const isAuthEndpoint = PUBLIC_ENDPOINTS.some((endpoint) => url.includes(endpoint));
 
       if (!isAuthEndpoint && originalConfig && !originalConfig._retry) {
         if (__DEV__) {
-          console.log("401 error - attempting token recovery for:", originalConfig.url);
+          console.log("Authentication error - attempting token recovery for:", originalConfig.url);
         }
         
         try {
@@ -205,8 +282,9 @@ apiClient.interceptors.response.use(
         }
         
         // If we reach here, token refresh failed or no refresh token available
+        // This is a genuine auth error - trigger logout
         if (__DEV__) {
-          console.log("Token refresh unsuccessful, handling session expiry...");
+          console.log("Auth error unrecoverable - handling session expiry...");
         }
         await handleSessionExpired();
       }
@@ -214,7 +292,62 @@ apiClient.interceptors.response.use(
       return Promise.reject(error);
     }
 
-    // Retry logic for retryable errors
+    // ------------------------------------------------------------------------
+    // Network & Server Errors - Automatic retry with exponential backoff
+    // ------------------------------------------------------------------------
+
+    // Handle Network Errors - Retry without logout
+    if (errorType === ErrorType.NETWORK_ERROR || errorType === ErrorType.SERVER_ERROR) {
+      if (originalConfig && !originalConfig._retry) {
+        const requestKey = `${originalConfig.method}:${originalConfig.url}`;
+        const retryInfo = requestRetryMap.get(requestKey) || { retryCount: 0, lastRetryTime: 0 };
+
+        // Check if we should retry (max 3 attempts for network errors)
+        const maxRetries = errorType === ErrorType.NETWORK_ERROR ? 3 : 2;
+        
+        if (retryInfo.retryCount < maxRetries) {
+          retryInfo.retryCount += 1;
+          retryInfo.lastRetryTime = Date.now();
+          requestRetryMap.set(requestKey, retryInfo);
+
+          // Mark as retry to prevent infinite loops
+          originalConfig._retry = true;
+
+          // Calculate delay with exponential backoff (1s, 2s, 4s)
+          const delay = Math.min(1000 * Math.pow(2, retryInfo.retryCount - 1), 4000);
+
+          if (__DEV__) {
+            console.log(`Network/Server error - retrying request (attempt ${retryInfo.retryCount}/${maxRetries}) after ${delay}ms:`, requestKey);
+          }
+
+          // Wait before retrying
+          await new Promise(resolve => setTimeout(resolve, delay));
+
+          try {
+            // Retry the request
+            return await apiClient.request(originalConfig);
+          } catch (retryError) {
+            // If retry also fails, continue to rejection
+            if (__DEV__) {
+              console.error("Retry failed:", retryError);
+            }
+          }
+        } else {
+          // Max retries reached
+          requestRetryMap.delete(requestKey);
+          if (__DEV__) {
+            console.log(`Max retries (${maxRetries}) reached for network/server error:`, requestKey);
+          }
+        }
+      }
+    }
+
+    // ------------------------------------------------------------------------
+    // Fallback Retry Logic - Handle other retryable errors
+    // ------------------------------------------------------------------------
+
+    // Retry logic for other retryable errors (original behavior)
+    // Skip if already handled by auth or network error retry
     if (originalConfig && !originalConfig._retry && apiError.shouldRetry) {
       const requestKey = `${originalConfig.method}:${originalConfig.url}`;
       const retryInfo = requestRetryMap.get(requestKey) || { retryCount: 0, lastRetryTime: 0 };
@@ -260,6 +393,10 @@ apiClient.interceptors.response.use(
   }
 );
 
+// ============================================================================
+// HELPER FUNCTIONS
+// ============================================================================
+
 /**
  * Helper function to get user-friendly error message
  */
@@ -271,14 +408,44 @@ export const getApiErrorMessage = (error: any): string => {
  * Helper function to check if error is network related
  */
 export const isNetworkError = (error: any): boolean => {
+  if (axios.isAxiosError(error)) {
+    const errorType = classifyErrorType(error);
+    return errorType === ErrorType.NETWORK_ERROR;
+  }
   const apiError = ApiErrorManager.categorizeError(error);
   return apiError.category === 'NETWORK' || apiError.category === 'TIMEOUT';
+};
+
+/**
+ * Helper function to check if error is authentication related
+ */
+export const isAuthError = (error: any): boolean => {
+  if (axios.isAxiosError(error)) {
+    const errorType = classifyErrorType(error);
+    return errorType === ErrorType.AUTH_ERROR;
+  }
+  return false;
+};
+
+/**
+ * Helper function to get error type classification
+ */
+export const getErrorType = (error: any): ErrorType => {
+  if (axios.isAxiosError(error)) {
+    return classifyErrorType(error);
+  }
+  return ErrorType.UNKNOWN_ERROR;
 };
 
 /**
  * Helper function to check if request should be retried
  */
 export const shouldRetryRequest = (error: any): boolean => {
+  if (axios.isAxiosError(error)) {
+    const errorType = classifyErrorType(error);
+    // Network and server errors should be retried
+    return errorType === ErrorType.NETWORK_ERROR || errorType === ErrorType.SERVER_ERROR;
+  }
   const apiError = ApiErrorManager.categorizeError(error);
   return apiError.shouldRetry;
 };
