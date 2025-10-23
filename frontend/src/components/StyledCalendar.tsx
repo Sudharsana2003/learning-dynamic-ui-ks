@@ -136,6 +136,80 @@ const StyledCalendar: React.FC<StyledCalendarProps> = ({
     onClose();
   };
 
+  // Memoize render functions for better performance
+  const renderMonthItem = useMemo(
+    () => (monthName: string, isSelected: boolean, position: string) => (
+      <Text
+        style={[
+          typography.heading2,
+          {
+            color: isSelected ? "#fff" : "#5C5C5C",
+            fontSize: scaleFontSize(18),
+            fontWeight: isSelected ? "600" : "400",
+          },
+        ]}
+      >
+        {monthName.slice(0, 3)}
+      </Text>
+    ),
+    []
+  );
+
+  const renderDayItem = useMemo(
+    () => (day: number, isSelected: boolean, position: string) => (
+      <Text
+        style={[
+          typography.heading2,
+          {
+            color: isSelected ? "#fff" : "#5C5C5C",
+            fontSize: scaleFontSize(18),
+            fontWeight: isSelected ? "600" : "400",
+          },
+        ]}
+      >
+        {day}
+      </Text>
+    ),
+    []
+  );
+
+  const renderYearItem = useMemo(
+    () => (year: number, isSelected: boolean, position: string) => (
+      <Text
+        style={[
+          typography.heading2,
+          {
+            color: isSelected ? "#fff" : "#5C5C5C",
+            fontSize: scaleFontSize(18),
+            fontWeight: isSelected ? "600" : "400",
+          },
+        ]}
+      >
+        {year}
+      </Text>
+    ),
+    []
+  );
+
+  const handleMonthSelect = (monthName: string) => {
+    const monthIndex = monthNames.indexOf(monthName);
+    setSelectedMonth(monthIndex);
+    // Adjust day if it's invalid for the new month
+    const daysInNewMonth = getDaysInMonth(monthIndex, selectedYear);
+    if (selectedDay > daysInNewMonth) {
+      setSelectedDay(daysInNewMonth);
+    }
+  };
+
+  const handleYearSelect = (year: number) => {
+    setSelectedYear(year);
+    // Adjust day if it's invalid for the new year (leap year)
+    const daysInMonth = getDaysInMonth(selectedMonth, year);
+    if (selectedDay > daysInMonth) {
+      setSelectedDay(daysInMonth);
+    }
+  };
+
   const SpinnerColumn = ({
     data,
     selectedValue,
@@ -151,7 +225,10 @@ const StyledCalendar: React.FC<StyledCalendarProps> = ({
       position: "top" | "center" | "bottom"
     ) => React.ReactNode;
   }) => {
+    const scrollViewRef = useRef<ScrollView>(null);
     const selectedIndex = data.findIndex((item) => item === selectedValue);
+    const isScrolling = useRef(false);
+    const [currentScrollIndex, setCurrentScrollIndex] = useState(selectedIndex);
 
     // Scaled values for consistent positioning
     const columnHeight = scaleSize(216);
@@ -159,6 +236,20 @@ const StyledCalendar: React.FC<StyledCalendarProps> = ({
     const gapHeight = scaleSize(36);
     const totalRowHeight = rowHeight + gapHeight; // scaleSize(84)
     const verticalPadding = columnHeight / 2 - rowHeight / 2; // Center the selected item properly
+    
+    // Calculate max scroll position to prevent scrolling past last item
+    const maxScrollY = (data.length - 1) * totalRowHeight;
+
+    // Scroll to initial position on mount or when selectedValue changes externally
+    useEffect(() => {
+      if (scrollViewRef.current && !isScrolling.current) {
+        setCurrentScrollIndex(selectedIndex);
+        scrollViewRef.current.scrollTo({
+          y: selectedIndex * totalRowHeight,
+          animated: false,
+        });
+      }
+    }, [selectedIndex, totalRowHeight]);
 
     return (
       <View
@@ -166,100 +257,196 @@ const StyledCalendar: React.FC<StyledCalendarProps> = ({
           flex: 1,
           height: columnHeight,
           marginHorizontal: scaleSize(8),
-          overflow: "hidden", // Prevent content overflow
+          position: "relative",
         }}
       >
-        {/* Scrollable content */}
-        <ScrollView
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={{
-            paddingVertical: verticalPadding,
-            paddingBottom: verticalPadding + scaleSize(10), // Extra padding at bottom
-          }}
-          snapToInterval={totalRowHeight}
-          decelerationRate="fast"
-          style={{ height: columnHeight }} // Explicit height constraint
-          onMomentumScrollEnd={(event) => {
-            const index = Math.round(
-              event.nativeEvent.contentOffset.y / totalRowHeight
-            );
-            const clampedIndex = Math.max(0, Math.min(index, data.length - 1));
-            onSelect(data[clampedIndex]);
-          }}
-          contentOffset={{ x: 0, y: selectedIndex * totalRowHeight }}
-        >
-          {data.map((item, index) => {
-            const isSelected = item === selectedValue;
-            const relativePosition = index - selectedIndex;
-            let position: "top" | "center" | "bottom";
-
-            if (relativePosition === -1) position = "top";
-            else if (relativePosition === 0) position = "center";
-            else if (relativePosition === 1) position = "bottom";
-            else position = "center"; // fallback
-
-            return (
-              <View
-                key={index}
-                style={{
-                  height: totalRowHeight,
-                  justifyContent: "center",
-                  alignItems: "center",
-                  paddingBottom: scaleSize(4), // Prevent text clipping at bottom
-                }}
-              >
-                <TouchableOpacity
-                  style={{
-                    height: rowHeight,
-                    justifyContent: "center",
-                    alignItems: "center",
-                    opacity: isSelected ? 1 : 0.5,
-                    paddingVertical: scaleSize(4), // Extra padding for text
-                  }}
-                  onPress={() => onSelect(item)}
-                >
-                  {renderItem(item, isSelected, position)}
-                </TouchableOpacity>
-              </View>
-            );
-          })}
-        </ScrollView>
-
-        {/* Fixed overlay with borders */}
+        {/* Border lines - behind the ScrollView */}
         <View
+          pointerEvents="none"
           style={{
             position: "absolute",
             top: 0,
             left: 0,
             right: 0,
-            height: columnHeight,
-            pointerEvents: "none", // Allow touches to pass through
+            bottom: 0,
+            zIndex: 1,
           }}
         >
-          {/* First row border (under top visible row) */}
+          {/* Top border line */}
           <View
             style={{
               position: "absolute",
-              top: totalRowHeight, // After first row
+              top: totalRowHeight,
               left: 0,
               right: 0,
-              height: 1,
+              height: 2,
               backgroundColor: "#FFFFFF",
+              opacity: 1
             }}
           />
 
-          {/* Second row border (under center/selected row) */}
+          {/* Bottom border line */}
           <View
             style={{
               position: "absolute",
-              top: totalRowHeight * 2, // After second row
+              top: totalRowHeight * 2,
               left: 0,
               right: 0,
-              height: 1,
+              height: 2,
               backgroundColor: "#FFFFFF",
+              opacity: 1,
             }}
           />
         </View>
+
+        {/* Scrollable content - on top with full touch area */}
+        <ScrollView
+          ref={scrollViewRef}
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={{
+            paddingTop: verticalPadding,
+            paddingBottom: verticalPadding,
+          }}
+          snapToInterval={totalRowHeight}
+          snapToAlignment="start"
+          decelerationRate="fast"
+          style={{
+            flex: 1,
+            zIndex: 2,
+          }}
+          scrollEnabled={true}
+          removeClippedSubviews={false}
+          nestedScrollEnabled={true}
+          scrollEventThrottle={16}
+          bounces={false}
+          overScrollMode="never"
+          showsHorizontalScrollIndicator={false}
+          onScrollBeginDrag={() => {
+            isScrolling.current = true;
+          }}
+          onScroll={(event) => {
+            // Update current scroll index in real-time for immediate visual feedback
+            let offsetY = event.nativeEvent.contentOffset.y;
+            
+            // Actively prevent scrolling past maxScrollY
+            if (offsetY > maxScrollY + 1) {
+              scrollViewRef.current?.scrollTo({ y: maxScrollY, animated: false });
+              offsetY = maxScrollY;
+            } else if (offsetY < -1) {
+              scrollViewRef.current?.scrollTo({ y: 0, animated: false });
+              offsetY = 0;
+            }
+            
+            // Clamp offset to valid range
+            if (offsetY < 0) offsetY = 0;
+            if (offsetY > maxScrollY) offsetY = maxScrollY;
+            
+            const index = Math.round(offsetY / totalRowHeight);
+            const clampedIndex = Math.max(0, Math.min(index, data.length - 1));
+            
+            if (clampedIndex !== currentScrollIndex) {
+              setCurrentScrollIndex(clampedIndex);
+            }
+          }}
+          onScrollEndDrag={(event) => {
+            // Immediately clamp if user dragged past bounds
+            let offsetY = event.nativeEvent.contentOffset.y;
+            
+            if (offsetY < 0) {
+              scrollViewRef.current?.scrollTo({ y: 0, animated: false });
+              setCurrentScrollIndex(0);
+            } else if (offsetY > maxScrollY) {
+              scrollViewRef.current?.scrollTo({ y: maxScrollY, animated: false });
+              setCurrentScrollIndex(data.length - 1);
+            }
+          }}
+          onMomentumScrollBegin={(event) => {
+            // Prevent momentum scroll if already at bounds
+            const offsetY = event.nativeEvent.contentOffset.y;
+            
+            if (offsetY <= 0) {
+              scrollViewRef.current?.scrollTo({ y: 0, animated: false });
+              setCurrentScrollIndex(0);
+            } else if (offsetY >= maxScrollY) {
+              scrollViewRef.current?.scrollTo({ y: maxScrollY, animated: false });
+              setCurrentScrollIndex(data.length - 1);
+            }
+          }}
+          onMomentumScrollEnd={(event) => {
+            let offsetY = event.nativeEvent.contentOffset.y;
+            
+            // Hard clamp to valid range
+            if (offsetY < 0) {
+              offsetY = 0;
+            } else if (offsetY > maxScrollY) {
+              offsetY = maxScrollY;
+            }
+            
+            const index = Math.round(offsetY / totalRowHeight);
+            const clampedIndex = Math.max(0, Math.min(index, data.length - 1));
+            
+            // Ensure we're at the exact target offset
+            const targetOffset = clampedIndex * totalRowHeight;
+            if (Math.abs(offsetY - targetOffset) > 2) {
+              scrollViewRef.current?.scrollTo({
+                y: targetOffset,
+                animated: false,
+              });
+            }
+            
+            // Update scroll index
+            setCurrentScrollIndex(clampedIndex);
+            
+            // Notify parent component of selection change
+            if (data[clampedIndex] !== selectedValue) {
+              onSelect(data[clampedIndex]);
+            }
+            
+            isScrolling.current = false;
+          }}
+        >
+          {data.map((item, index) => {
+            // Use currentScrollIndex for immediate visual feedback during scroll
+            const isSelected = index === currentScrollIndex;
+            const relativePosition = index - currentScrollIndex;
+            let position: "top" | "center" | "bottom";
+
+            if (relativePosition === -1) position = "top";
+            else if (relativePosition === 0) position = "center";
+            else if (relativePosition === 1) position = "bottom";
+            else position = "center";
+
+            return (
+              <TouchableOpacity
+                key={`${index}-${item}`}
+                style={{
+                  height: totalRowHeight,
+                  justifyContent: "center",
+                  alignItems: "center",
+                }}
+                onPress={() => {
+                  onSelect(item);
+                  scrollViewRef.current?.scrollTo({
+                    y: index * totalRowHeight,
+                    animated: true,
+                  });
+                }}
+                activeOpacity={1}
+              >
+                <View
+                  style={{
+                    height: rowHeight,
+                    justifyContent: "center",
+                    alignItems: "center",
+                    opacity: isSelected ? 1 : 0.5,
+                  }}
+                >
+                  {renderItem(item, isSelected, position)}
+                </View>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
       </View>
     );
   };
@@ -321,32 +508,8 @@ const StyledCalendar: React.FC<StyledCalendarProps> = ({
               <SpinnerColumn
                 data={monthNames}
                 selectedValue={monthNames[selectedMonth]}
-                onSelect={(monthName) => {
-                  const monthIndex = monthNames.indexOf(monthName);
-                  setSelectedMonth(monthIndex);
-                  // Adjust day if it's invalid for the new month
-                  const daysInNewMonth = getDaysInMonth(
-                    monthIndex,
-                    selectedYear
-                  );
-                  if (selectedDay > daysInNewMonth) {
-                    setSelectedDay(daysInNewMonth);
-                  }
-                }}
-                renderItem={(monthName, isSelected, position) => (
-                  <Text
-                    style={[
-                      typography.heading2,
-                      {
-                        color: isSelected ? "#fff" : "#666",
-                        fontSize: scaleFontSize(18),
-                        fontWeight: isSelected ? "600" : "400",
-                      },
-                    ]}
-                  >
-                    {monthName.slice(0, 3)}
-                  </Text>
-                )}
+                onSelect={handleMonthSelect}
+                renderItem={renderMonthItem}
               />
 
               {/* Day Spinner */}
@@ -354,48 +517,15 @@ const StyledCalendar: React.FC<StyledCalendarProps> = ({
                 data={days}
                 selectedValue={selectedDay}
                 onSelect={setSelectedDay}
-                renderItem={(day, isSelected, position) => (
-                  <Text
-                    style={[
-                      typography.heading2,
-                      {
-                        color: isSelected ? "#fff" : "#666",
-                        fontSize: scaleFontSize(18),
-                        fontWeight: isSelected ? "600" : "400",
-                      },
-                    ]}
-                  >
-                    {day}
-                  </Text>
-                )}
+                renderItem={renderDayItem}
               />
 
               {/* Year Spinner */}
               <SpinnerColumn
                 data={years}
                 selectedValue={selectedYear}
-                onSelect={(year) => {
-                  setSelectedYear(year);
-                  // Adjust day if it's invalid for the new year (leap year)
-                  const daysInMonth = getDaysInMonth(selectedMonth, year);
-                  if (selectedDay > daysInMonth) {
-                    setSelectedDay(daysInMonth);
-                  }
-                }}
-                renderItem={(year, isSelected, position) => (
-                  <Text
-                    style={[
-                      typography.heading2,
-                      {
-                        color: isSelected ? "#fff" : "#666",
-                        fontSize: scaleFontSize(18),
-                        fontWeight: isSelected ? "600" : "400",
-                      },
-                    ]}
-                  >
-                    {year}
-                  </Text>
-                )}
+                onSelect={handleYearSelect}
+                renderItem={renderYearItem}
               />
             </View>
 
