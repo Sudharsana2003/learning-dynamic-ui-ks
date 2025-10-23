@@ -33,7 +33,8 @@ type Props = {
   onEpisodePress: (episode: Episode) => void;
   showTitle: string;
   genre: string;
-  onRefreshEpisodes?: () => void; // New callback to refresh episodes data
+  onRefreshEpisodes?: () => void; // Callback to refresh episodes list
+  refreshPlaybackData?: (episodeId: number) => Promise<void>; // Callback to refresh playback data
 };
 
 const EpisodesModal: React.FC<Props> = ({
@@ -44,6 +45,7 @@ const EpisodesModal: React.FC<Props> = ({
   showTitle,
   genre,
   onRefreshEpisodes,
+  refreshPlaybackData,
 }) => {
   const { t } = useTranslation();
   const [selectedLockedEpisode, setSelectedLockedEpisode] =
@@ -94,23 +96,42 @@ const EpisodesModal: React.FC<Props> = ({
   const handleUnlock = async () => {
     const coinCost = selectedLockedEpisode?.coin_cost ?? 0;
     const currentBalance = userBalance ?? 0;
+    
     if (selectedLockedEpisode && currentBalance >= coinCost) {
       try {
+        // Store the episode reference before ANY async operations
+        const unlockedEpisode = selectedLockedEpisode;
+        const unlockedEpisodeId = selectedLockedEpisode.id;
+        
         // Optimistically deduct coins (instant UI feedback)
         deductCoins(coinCost);
         
         await spendCoins(
-          selectedLockedEpisode.id,
+          unlockedEpisodeId,
           selectedLockedEpisode.coin_cost || 0
         );
+        
+        // Refresh episodes data to update locked status - wait for completion
+        await onRefreshEpisodes?.();
+        
+        // Navigate immediately after episodes refresh
+        onEpisodePress(unlockedEpisode);
+        
+        // Close unlock modal and show success modal
         setShowUnlockModal(false);
         onClose();
         setTimeout(() => {
           setShowUnlockSuccessModal(true);
-        }, 100);
-
-        // Refresh episodes data to update locked status
-        onRefreshEpisodes?.();
+        }, 300);
+        
+        // Close unlock modal and show success modal
+        setShowUnlockModal(false);
+        onClose();
+        
+        // Show success modal after a brief delay
+        setTimeout(() => {
+          setShowUnlockSuccessModal(true);
+        }, 300);
       } catch (e) {
         // Optionally show error to user
         console.error("Failed to unlock episode:", e);
@@ -118,12 +139,10 @@ const EpisodesModal: React.FC<Props> = ({
     }
   };
 
-  // Handle success modal close and navigate to unlocked episode
+  // Handle success modal close - no longer navigates here
   const handleSuccessModalClose = () => {
     setShowUnlockSuccessModal(false);
-    if (selectedLockedEpisode) {
-      onEpisodePress(selectedLockedEpisode);
-    }
+    // Navigation now happens in handleUnlock after data refresh
   };
 
   // Handle after successful coin purchase

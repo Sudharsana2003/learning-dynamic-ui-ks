@@ -56,6 +56,7 @@ const VideoFeedItem: React.FC<VideoFeedItemProps> = React.memo(({
         cachedStream={cachedStream}
         onCacheStream={onCacheStream}
         onRefreshEpisodes={onRefreshEpisodes}
+        refreshPlaybackData={refreshPlaybackData}
         getValidStreamData={getValidStreamData}
         onModalStateChange={onModalStateChange}
       />

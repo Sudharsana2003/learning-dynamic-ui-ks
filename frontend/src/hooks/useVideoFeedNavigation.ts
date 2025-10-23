@@ -7,17 +7,23 @@ export const useVideoFeedNavigation = (episodes: Episode[], selectedEpisodeId?: 
   const [activeIndex, setActiveIndex] = useState(0);
   const [hasOpenModal, setHasOpenModal] = useState(false);
   const flatListRef = useRef<FlatList<Episode>>(null);
+  const hasInitialized = useRef(false);
 
   // Set initial active index for selected episode
   // Note: FlatList's initialScrollIndex handles the actual scrolling
+  // Only run on initial mount to avoid resetting during episodes refresh
   useEffect(() => {
     if (episodes.length === 0 || !selectedEpisodeId) return;
+    
+    // Only set initial index once
+    if (hasInitialized.current) return;
 
     const selectedIndex = episodes.findIndex((e) => e.id === selectedEpisodeId);
     
     if (selectedIndex >= 0) {
       console.log(`🎯 Setting initial episode ${selectedEpisodeId} at index ${selectedIndex}`);
       setActiveIndex(selectedIndex);
+      hasInitialized.current = true;
     } else if (selectedEpisodeId && selectedIndex === -1) {
       console.warn(
         `⚠️ Deep link: Episode ${selectedEpisodeId} not found in show`

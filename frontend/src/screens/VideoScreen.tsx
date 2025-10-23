@@ -70,6 +70,9 @@ type VideoScreenProps = {
   // refresh episodes data after unlock
   onRefreshEpisodes?: () => void;
 
+  // refresh playback data for a specific episode
+  refreshPlaybackData?: (episodeId: number) => Promise<void>;
+
   // function to get valid stream data with expiration handling
   getValidStreamData?: (episodeId: number) => Promise<any>;
 
@@ -88,6 +91,7 @@ const VideoScreen = ({
   cachedStream,
   onCacheStream,
   onRefreshEpisodes,
+  refreshPlaybackData,
   getValidStreamData,
   onModalStateChange,
 }: VideoScreenProps) => {
@@ -222,6 +226,12 @@ const VideoScreen = ({
   useEffect(() => {
     // Language preference loaded from context
   }, [preferencesLoading, selectedLanguage]);
+
+  //Clear stream data when episode changes to prevent old video audio playing
+  useEffect(() => {
+    setStreamData(null);
+    setLoadingStream(false);
+  }, [episodeId]);
 
   // Reset audio tracks ready state when episode changes or stream URL changes (new video loading)
   useEffect(() => {
@@ -390,30 +400,36 @@ const VideoScreen = ({
     if (!isActive) return; // Only fetch for the active episode
     if (!episodePlayback) return;
 
-    // Use cached stream data if available
-    if (cachedStream) {
+    // Use cached stream data if available and it's for the current episode
+    if (cachedStream && cachedStream.episode_id === episodeId) {
       setStreamData(cachedStream);
       return;
     }
 
     const canAccess = episodePlayback?.has_access === true;
+    const hasStreamUrl = streamData?.stream_url != null;
 
-    if (!canAccess) {
-      setStreamData(episodePlayback?.stream_data ?? null);
-      return;
-    }
-
-    // Cache existing stream URL if available
-    if (episodePlayback?.stream_data?.stream_url) {
+    // If episode has access and we have stream data in playback, use it
+    if (canAccess && episodePlayback?.stream_data?.stream_url) {
       setStreamData(episodePlayback.stream_data);
       onCacheStream?.(episodeId, episodePlayback.stream_data);
       return;
     }
 
-    // Fetch stream data with automatic expiration handling
+    // If no access, set stream data to null (locked state)
+    if (!canAccess) {
+      setStreamData(episodePlayback?.stream_data ?? null);
+      return;
+    }
+
+    if (hasStreamUrl) {
+      return;
+    }
+
+    // At this point: has access but no stream URL - fetch it
     let cancelled = false;
     const fetchStreamUrl = async () => {
-      console.log(`🎬 Starting stream fetch for episode ${episodeId}`);
+      console.log(`🎬 Starting stream fetch for episode ${episodeId} (has_access: ${canAccess})`);
       setLoadingStream(true);
 
       try {
@@ -479,8 +495,10 @@ const VideoScreen = ({
     episodeId,
     episodePlayback,
     cachedStream,
+    streamData,  // Add streamData to detect when we need to fetch
     onCacheStream,
     getValidStreamData,
+    executeWithRetry,
   ]);
 
   // Fetch episode metadata and set initial resume position
@@ -1186,12 +1204,15 @@ const VideoScreen = ({
       deductCoins(coinCost);
 
       await spendCoins(currentEpisode.id, coinCost);
-
-      // Transition to success modal (no delays needed)
-      modalStateMachine.transitionToModal("success", currentEpisode);
-
-      // Refresh episodes data
-      onRefreshEpisodes?.();
+      
+      // Refresh episodes data and WAIT for completion
+      await onRefreshEpisodes?.();
+      
+      // Refresh playback data for this episode to update has_access flag
+      await refreshPlaybackData?.(currentEpisode.id);
+      
+      // Transition to success modal
+      modalStateMachine.transitionToModal('success', currentEpisode);
     } catch (error) {
       console.error("Failed to unlock episode:", error);
 
@@ -1576,6 +1597,7 @@ const VideoScreen = ({
           showTitle={episodes[0]?.show?.title}
           genre={episodes[0]?.genre?.name}
           onRefreshEpisodes={onRefreshEpisodes}
+          refreshPlaybackData={refreshPlaybackData}
         />
 
         {/* Unlock Episode Modal */}
