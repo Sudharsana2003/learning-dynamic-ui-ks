@@ -29,6 +29,7 @@ import CopyIcon from "../assets/profilePage/CopyIcon.svg";
 import SettingsIcon from "../assets/profilePage/Settings.svg";
 import QuestionMark from "../assets/profilePage/QuestionMark.svg";
 import RightArrow from "../assets/profilePage/RightArrow.svg";
+import LogoutIcon from "../assets/profilePage/logout.svg";
 import MyCoinsCardBG from "../assets/profilePage/MyCoinsCardBG.svg";
 import CoinPurchaseBottomSheet from "../components/home/CoinPurchaseBottomSheet";
 import openExternalLink from "@/utils/externalLinking";
@@ -138,7 +139,6 @@ const ProfileScreen = () => {
     try {
       if (userProfile?.id) {
         await Clipboard.setString(userProfile.id.toString());
-        Alert.alert(t("profile_screen.copied"), t("profile_screen.id_copied"));
       }
     } catch (error) {
       Alert.alert(t("profile_screen.error"), t("profile_screen.copy_error"));
@@ -177,14 +177,14 @@ const ProfileScreen = () => {
   return (
     <ErrorBoundary>
       <SafeAreaView style={styles.container}>
+        <View style={styles.logoContainer}>
+          <Logo width={scaleSize(26)} height={scaleSize(36)} />
+        </View>
         <View style={styles.content}>
           {/* Logo */}
-          <View style={styles.logoContainer}>
-            <Logo width={scaleSize(26)} height={scaleSize(36)} />
-          </View>
 
           {/* User Profile Section */}
-          <View style={styles.profileSection}>
+          <View>
             <View style={styles.userInfo}>
               <View style={styles.avatarContainer}>
                 {userProfile?.image ? (
@@ -315,17 +315,12 @@ const ProfileScreen = () => {
             <TouchableOpacity style={styles.menuItem} onPress={handleLogout}>
               <View style={styles.menuItemLeft}>
                 <View style={styles.menuIcon}>
-                  <SettingsIcon width={scaleSize(20)} height={scaleSize(20)} />
+                  <LogoutIcon width={scaleSize(18)} height={scaleSize(18)} />
                 </View>
-                <Text style={[typography.bodyText, styles.menuText]}>
+                <Text style={[typography.bodyText, styles.logoutText]}>
                   {t("profile_screen.logout")}
                 </Text>
               </View>
-              <RightArrow
-                width={scaleSize(6)}
-                height={scaleSize(10)}
-                stroke="#FFFFFF"
-              />
             </TouchableOpacity>
           </View>
         </View>
@@ -371,18 +366,17 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingHorizontal: scaleSize(20),
     paddingTop: scaleSize(20),
+    gap: scaleSize(32),
   },
   logoContainer: {
     alignSelf: "flex-start",
-    marginBottom: scaleSize(30),
-  },
-  profileSection: {
-    marginBottom: scaleSize(30),
+    paddingRight: scaleSize(24),
+    paddingLeft: scaleSize(24),
+    paddingTop: scaleSize(24),
   },
   userInfo: {
     flexDirection: "row",
     alignItems: "center",
-    paddingVertical: scaleSize(15),
   },
   avatarContainer: {
     width: scaleSize(50),
@@ -468,13 +462,12 @@ const styles = StyleSheet.create({
     fontSize: scaleFontSize(15),
   },
   menuSection: {
-    marginTop: scaleSize(20),
+    gap: scaleSize(32),
   },
   menuItem: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    paddingVertical: scaleSize(20),
   },
   menuItemLeft: {
     flexDirection: "row",
@@ -493,7 +486,7 @@ const styles = StyleSheet.create({
     color: "#FFFFFF",
   },
   logoutText: {
-    color: "#FFFFFF",
+    color: "#F55555", // Match the red color from logout.svg
   },
 });
 
