@@ -53,7 +53,7 @@ class AnalyticsService {
       flushInterval: 30000, // 30 seconds
       maxRetries: 3,
       enableDebugLogging: __DEV__,
-      enabled: false // Can be set to false to completely disable analytics
+      enabled: __DEV__ ? false : true, // Disable in dev by default
     };
 
     if (!__DEV__) {
