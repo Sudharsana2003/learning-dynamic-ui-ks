@@ -1,9 +1,19 @@
-import React, { useMemo, useState, useEffect } from "react";
-import { Modal, View, TouchableOpacity, Text, FlatList } from "react-native";
-import { Calendar } from "react-native-calendars";
-import { AntDesign } from "@expo/vector-icons";
+import React, { useMemo, useState, useEffect, useRef } from "react";
+import {
+  Modal,
+  View,
+  TouchableOpacity,
+  Text,
+  ScrollView,
+  Animated,
+} from "react-native";
 import { typography } from "theme/typography";
 import { useTranslation } from "react-i18next";
+import {
+  scaleSize,
+  scaleFontSize,
+  getResponsiveSpacing,
+} from "../utils/responsiveUtils";
 
 interface StyledCalendarProps {
   visible: boolean;
@@ -31,11 +41,6 @@ const formatDob = (d: Date) => {
   return `${dd}/${mm}/${yyyy}`;
 };
 
-const localKey = (d: Date) =>
-  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
-    d.getDate()
-  ).padStart(2, "0")}`;
-
 const StyledCalendar: React.FC<StyledCalendarProps> = ({
   visible,
   value,
@@ -46,6 +51,7 @@ const StyledCalendar: React.FC<StyledCalendarProps> = ({
 }) => {
   const { t } = useTranslation();
   const today = useMemo(() => new Date(), []);
+
   const maxSelectable = useMemo(
     () =>
       new Date(
@@ -55,6 +61,7 @@ const StyledCalendar: React.FC<StyledCalendarProps> = ({
       ),
     [today, maxYearsAgo]
   );
+
   const minSelectable = useMemo(
     () =>
       new Date(
@@ -64,24 +71,22 @@ const StyledCalendar: React.FC<StyledCalendarProps> = ({
       ),
     [today, minYearsAgo]
   );
-  const minYear = minSelectable.getFullYear();
-  const maxYear = maxSelectable.getFullYear();
 
   const initial = parseDob(value) || maxSelectable;
-  const [activeYear, setActiveYear] = useState<number>(initial.getFullYear());
-  const [activeMonth, setActiveMonth] = useState<number>(initial.getMonth());
-  const [selectedDate, setSelectedDate] = useState<Date | null>(
-    parseDob(value)
+  const [selectedMonth, setSelectedMonth] = useState<number>(
+    initial.getMonth()
   );
-  const [showYearPicker, setShowYearPicker] = useState(false);
-  const [showMonthPicker, setShowMonthPicker] = useState(false);
+  const [selectedDay, setSelectedDay] = useState<number>(initial.getDate());
+  const [selectedYear, setSelectedYear] = useState<number>(
+    initial.getFullYear()
+  );
 
   useEffect(() => {
     const parsed = parseDob(value);
     if (parsed) {
-      setSelectedDate(parsed);
-      setActiveYear(parsed.getFullYear());
-      setActiveMonth(parsed.getMonth());
+      setSelectedMonth(parsed.getMonth());
+      setSelectedDay(parsed.getDate());
+      setSelectedYear(parsed.getFullYear());
     }
   }, [value]);
 
@@ -100,346 +105,161 @@ const StyledCalendar: React.FC<StyledCalendarProps> = ({
     t("styled_calendar.months.december"),
   ];
 
-  const years: number[] = useMemo(() => {
+  const years = useMemo(() => {
     const arr: number[] = [];
-    for (let y = maxYear; y >= minYear; y--) arr.push(y);
+    for (
+      let y = minSelectable.getFullYear();
+      y <= maxSelectable.getFullYear();
+      y++
+    ) {
+      arr.push(y);
+    }
     return arr;
-  }, [minYear, maxYear]);
+  }, [minSelectable, maxSelectable]);
 
-  const isDisabledDate = (d: Date) => d < minSelectable || d > maxSelectable;
+  const getDaysInMonth = (month: number, year: number) => {
+    return new Date(year, month + 1, 0).getDate();
+  };
 
-  const onDayPress = (day: any) => {
-    const [y, m, d] = day.dateString.split("-").map(Number);
-    const picked = new Date(y, m - 1, d);
-    if (isDisabledDate(picked)) return;
-    setSelectedDate(picked);
-    onChange(formatDob(picked));
+  const days = useMemo(() => {
+    const daysInMonth = getDaysInMonth(selectedMonth, selectedYear);
+    const arr: number[] = [];
+    for (let d = 1; d <= daysInMonth; d++) {
+      arr.push(d);
+    }
+    return arr;
+  }, [selectedMonth, selectedYear]);
+
+  const handleSetDate = () => {
+    const newDate = new Date(selectedYear, selectedMonth, selectedDay);
+    onChange(formatDob(newDate));
     onClose();
   };
 
-  const handleMonthChange = (dateString: string) => {
-    const [y, m] = dateString.split("-").map(Number);
-    setActiveYear(y);
-    setActiveMonth(m - 1);
-  };
+  const SpinnerColumn = ({
+    data,
+    selectedValue,
+    onSelect,
+    renderItem,
+  }: {
+    data: any[];
+    selectedValue: any;
+    onSelect: (value: any) => void;
+    renderItem: (
+      item: any,
+      isSelected: boolean,
+      position: "top" | "center" | "bottom"
+    ) => React.ReactNode;
+  }) => {
+    const selectedIndex = data.findIndex((item) => item === selectedValue);
 
-  const markedDates = useMemo(() => {
-    if (!selectedDate) return {};
-    return {
-      [localKey(selectedDate)]: {
-        selected: true,
-        selectedColor: "#5D3208",
-        selectedTextColor: "#fff",
-      },
-    };
-  }, [selectedDate]);
+    // Scaled values for consistent positioning
+    const columnHeight = scaleSize(216);
+    const rowHeight = scaleSize(48);
+    const gapHeight = scaleSize(36);
+    const totalRowHeight = rowHeight + gapHeight; // scaleSize(84)
+    const verticalPadding = columnHeight / 2 - rowHeight / 2; // Center the selected item properly
 
-  const yearPicker = () => (
-    <Modal
-      visible={showYearPicker}
-      transparent
-      animationType="fade"
-      onRequestClose={() => setShowYearPicker(false)}
-    >
-      <View
-        style={{
-          flex: 1,
-          backgroundColor: "rgba(0,0,0,0.7)",
-          justifyContent: "center",
-          padding: 24,
-        }}
-      >
-        <View
-          style={{
-            backgroundColor: "#1E1E1E",
-            borderRadius: 12,
-            maxHeight: "70%",
-            padding: 16,
-          }}
-        >
-          <Text
-            style={[typography.heading2, { color: "#fff", marginBottom: 12 }]}
-          >
-            {t("styled_calendar.select_year")}
-          </Text>
-          <FlatList
-            data={years}
-            keyExtractor={(item) => item.toString()}
-            initialNumToRender={30}
-            initialScrollIndex={
-              years.indexOf(activeYear) > 5 ? years.indexOf(activeYear) - 3 : 0
-            }
-            getItemLayout={(_, index) => ({
-              length: 48,
-              offset: 48 * index,
-              index,
-            })}
-            renderItem={({ item }) => {
-              const selected = item === activeYear;
-              return (
-                <TouchableOpacity
-                  style={{
-                    paddingVertical: 12,
-                    borderRadius: 6,
-                    paddingHorizontal: 8,
-                    backgroundColor: selected ? "#5D3208" : "transparent",
-                  }}
-                  onPress={() => {
-                    setActiveYear(item);
-                    if (selectedDate) {
-                      const newDate = new Date(
-                        item,
-                        selectedDate.getMonth(),
-                        selectedDate.getDate()
-                      );
-                      if (!isDisabledDate(newDate)) setSelectedDate(newDate);
-                      else setSelectedDate(null);
-                    }
-                    setShowYearPicker(false);
-                  }}
-                >
-                  <Text
-                    style={{ color: "#fff", fontSize: 16, textAlign: "center" }}
-                  >
-                    {item}
-                  </Text>
-                </TouchableOpacity>
-              );
-            }}
-          />
-          <TouchableOpacity
-            onPress={() => setShowYearPicker(false)}
-            style={{ marginTop: 12, alignSelf: "flex-end" }}
-          >
-            <Text style={[typography.bodyText, { color: "#929596" }]}>
-              {t("styled_calendar.close")}
-            </Text>
-          </TouchableOpacity>
-        </View>
-      </View>
-    </Modal>
-  );
-
-  const monthPicker = () => (
-    <Modal
-      visible={showMonthPicker}
-      transparent
-      animationType="fade"
-      onRequestClose={() => setShowMonthPicker(false)}
-    >
-      <View
-        style={{
-          flex: 1,
-          backgroundColor: "rgba(0,0,0,0.7)",
-          justifyContent: "center",
-          padding: 24,
-        }}
-      >
-        <View
-          style={{ backgroundColor: "#1E1E1E", borderRadius: 12, padding: 16 }}
-        >
-          <Text
-            style={[typography.heading2, { color: "#fff", marginBottom: 12 }]}
-          >
-            {t("styled_calendar.select_month")}
-          </Text>
-          <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
-            {monthNames.map((mName, idx) => {
-              const disabled =
-                (activeYear === minYear && idx < minSelectable.getMonth()) ||
-                (activeYear === maxYear && idx > maxSelectable.getMonth());
-              const selected = idx === activeMonth;
-              return (
-                <TouchableOpacity
-                  key={mName}
-                  disabled={disabled}
-                  onPress={() => {
-                    setActiveMonth(idx);
-                    if (selectedDate) {
-                      const newDayMax = new Date(
-                        activeYear,
-                        idx + 1,
-                        0
-                      ).getDate();
-                      const newDay = Math.min(
-                        selectedDate.getDate(),
-                        newDayMax
-                      );
-                      const newDate = new Date(activeYear, idx, newDay);
-                      if (!isDisabledDate(newDate)) setSelectedDate(newDate);
-                      else setSelectedDate(null);
-                    }
-                    setShowMonthPicker(false);
-                  }}
-                  style={{ width: "25%", padding: 8 }}
-                >
-                  <View
-                    style={{
-                      paddingVertical: 10,
-                      borderRadius: 6,
-                      backgroundColor: selected ? "#5D3208" : "#2A2A2A",
-                      opacity: disabled ? 0.3 : 1,
-                    }}
-                  >
-                    <Text
-                      style={{
-                        color: "#fff",
-                        fontSize: 12,
-                        textAlign: "center",
-                      }}
-                    >
-                      {mName.slice(0, 3)}
-                    </Text>
-                  </View>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-          <TouchableOpacity
-            onPress={() => setShowMonthPicker(false)}
-            style={{ marginTop: 16, alignSelf: "flex-end" }}
-          >
-            <Text style={[typography.bodyText, { color: "#929596" }]}>
-              {t("styled_calendar.close")}
-            </Text>
-          </TouchableOpacity>
-        </View>
-      </View>
-    </Modal>
-  );
-
-  const calendarHeader = (date: Date) => {
-    const headerYear = date.getFullYear();
-    const headerMonth = date.getMonth();
-    const prevCalc = () => {
-      let newMonth = headerMonth - 1;
-      let newYear = headerYear;
-      if (newMonth < 0) {
-        newMonth = 11;
-        newYear -= 1;
-      }
-      return { newMonth, newYear };
-    };
-    const nextCalc = () => {
-      let newMonth = headerMonth + 1;
-      let newYear = headerYear;
-      if (newMonth > 11) {
-        newMonth = 0;
-        newYear += 1;
-      }
-      return { newMonth, newYear };
-    };
-    const { newMonth: prevMonth, newYear: prevYear } = prevCalc();
-    const { newMonth: nextMonth, newYear: nextYear } = nextCalc();
-    const canPrev = !(
-      prevYear < minYear ||
-      (prevYear === minYear && prevMonth < minSelectable.getMonth())
-    );
-    const canNext = !(
-      nextYear > maxYear ||
-      (nextYear === maxYear && nextMonth > maxSelectable.getMonth())
-    );
     return (
       <View
         style={{
-          flexDirection: "row",
-          alignItems: "center",
-          justifyContent: "space-between",
-          paddingHorizontal: 2,
-          paddingBottom: 6,
-          height: 38,
+          flex: 1,
+          height: columnHeight,
+          marginHorizontal: scaleSize(8),
+          overflow: "hidden", // Prevent content overflow
         }}
       >
-        <TouchableOpacity
-          disabled={!canPrev}
-          onPress={() => {
-            if (canPrev) {
-              setActiveYear(prevYear);
-              setActiveMonth(prevMonth);
-            }
+        {/* Scrollable content */}
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={{
+            paddingVertical: verticalPadding,
+            paddingBottom: verticalPadding + scaleSize(10), // Extra padding at bottom
           }}
-          style={{
-            width: 38,
-            height: 38,
-            alignItems: "center",
-            justifyContent: "center",
-            opacity: canPrev ? 1 : 0.35,
+          snapToInterval={totalRowHeight}
+          decelerationRate="fast"
+          style={{ height: columnHeight }} // Explicit height constraint
+          onMomentumScrollEnd={(event) => {
+            const index = Math.round(
+              event.nativeEvent.contentOffset.y / totalRowHeight
+            );
+            const clampedIndex = Math.max(0, Math.min(index, data.length - 1));
+            onSelect(data[clampedIndex]);
           }}
-          hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+          contentOffset={{ x: 0, y: selectedIndex * totalRowHeight }}
         >
+          {data.map((item, index) => {
+            const isSelected = item === selectedValue;
+            const relativePosition = index - selectedIndex;
+            let position: "top" | "center" | "bottom";
+
+            if (relativePosition === -1) position = "top";
+            else if (relativePosition === 0) position = "center";
+            else if (relativePosition === 1) position = "bottom";
+            else position = "center"; // fallback
+
+            return (
+              <View
+                key={index}
+                style={{
+                  height: totalRowHeight,
+                  justifyContent: "center",
+                  alignItems: "center",
+                  paddingBottom: scaleSize(4), // Prevent text clipping at bottom
+                }}
+              >
+                <TouchableOpacity
+                  style={{
+                    height: rowHeight,
+                    justifyContent: "center",
+                    alignItems: "center",
+                    opacity: isSelected ? 1 : 0.5,
+                    paddingVertical: scaleSize(4), // Extra padding for text
+                  }}
+                  onPress={() => onSelect(item)}
+                >
+                  {renderItem(item, isSelected, position)}
+                </TouchableOpacity>
+              </View>
+            );
+          })}
+        </ScrollView>
+
+        {/* Fixed overlay with borders */}
+        <View
+          style={{
+            position: "absolute",
+            top: 0,
+            left: 0,
+            right: 0,
+            height: columnHeight,
+            pointerEvents: "none", // Allow touches to pass through
+          }}
+        >
+          {/* First row border (under top visible row) */}
           <View
             style={{
-              width: 28,
-              height: 28,
-              borderRadius: 14,
-              backgroundColor: "#2F2F2F",
-              alignItems: "center",
-              justifyContent: "center",
+              position: "absolute",
+              top: totalRowHeight, // After first row
+              left: 0,
+              right: 0,
+              height: 1,
+              backgroundColor: "#FFFFFF",
             }}
-          >
-            <AntDesign
-              name="left"
-              size={16}
-              color={canPrev ? "#fff" : "#555"}
-            />
-          </View>
-        </TouchableOpacity>
-        <View style={{ flexDirection: "row", alignItems: "center" }}>
-          <TouchableOpacity
-            onPress={() => setShowMonthPicker(true)}
-            style={{ paddingHorizontal: 8, paddingVertical: 4 }}
-          >
-            <Text
-              style={[typography.heading2, { color: "#fff", fontSize: 16 }]}
-            >
-              {monthNames[headerMonth]}
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            onPress={() => setShowYearPicker(true)}
-            style={{ paddingHorizontal: 8, paddingVertical: 4 }}
-          >
-            <Text
-              style={[typography.heading2, { color: "#D28B32", fontSize: 16 }]}
-            >
-              {headerYear}
-            </Text>
-          </TouchableOpacity>
+          />
+
+          {/* Second row border (under center/selected row) */}
+          <View
+            style={{
+              position: "absolute",
+              top: totalRowHeight * 2, // After second row
+              left: 0,
+              right: 0,
+              height: 1,
+              backgroundColor: "#FFFFFF",
+            }}
+          />
         </View>
-        <TouchableOpacity
-          disabled={!canNext}
-          onPress={() => {
-            if (canNext) {
-              setActiveYear(nextYear);
-              setActiveMonth(nextMonth);
-            }
-          }}
-          style={{
-            width: 38,
-            height: 38,
-            alignItems: "center",
-            justifyContent: "center",
-            opacity: canNext ? 1 : 0.35,
-          }}
-          hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-        >
-          <View
-            style={{
-              width: 28,
-              height: 28,
-              borderRadius: 14,
-              backgroundColor: "#2F2F2F",
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            <AntDesign
-              name="right"
-              size={16}
-              color={canNext ? "#fff" : "#555"}
-            />
-          </View>
-        </TouchableOpacity>
       </View>
     );
   };
@@ -451,80 +271,189 @@ const StyledCalendar: React.FC<StyledCalendarProps> = ({
       animationType="fade"
       onRequestClose={onClose}
     >
-      <View
+      <TouchableOpacity
         style={{
           flex: 1,
-          backgroundColor: "rgba(0,0,0,0.6)",
+          backgroundColor: "rgba(0,0,0,0.8)",
           justifyContent: "center",
-          padding: 20,
+          padding: getResponsiveSpacing(20),
         }}
+        activeOpacity={1}
+        onPress={onClose}
       >
-        <View
-          style={{ backgroundColor: "#1E1E1E", borderRadius: 12, padding: 16 }}
+        <TouchableOpacity
+          activeOpacity={1}
+          onPress={(e) => e.stopPropagation()}
         >
-          <Calendar
-            initialDate={`${activeYear}-${String(activeMonth + 1).padStart(
-              2,
-              "0"
-            )}-01`}
-            current={`${activeYear}-${String(activeMonth + 1).padStart(
-              2,
-              "0"
-            )}-01`}
-            minDate={`${minYear}-01-01`}
-            maxDate={`${maxYear}-12-31`}
-            onDayPress={onDayPress}
-            onMonthChange={(m) => handleMonthChange(m.dateString)}
-            markedDates={markedDates}
-            hideArrows
-            renderHeader={calendarHeader}
-            enableSwipeMonths
-            hideExtraDays
-            theme={{
-              backgroundColor: "#1E1E1E",
-              calendarBackground: "#1E1E1E",
-              dayTextColor: "#fff",
-              monthTextColor: "#fff",
-              arrowColor: "#fff",
-              todayTextColor: "#D28B32",
-              selectedDayBackgroundColor: "#5D3208",
-              selectedDayTextColor: "#fff",
-            }}
-          />
           <View
             style={{
-              flexDirection: "row",
-              justifyContent: "flex-end",
-              marginTop: 8,
+              backgroundColor: "#000000",
+              borderRadius: scaleSize(8),
+              padding: getResponsiveSpacing(24),
+              borderWidth: 0.3,
+              borderColor: "#FFFFFF",
+              minHeight: scaleSize(240),
             }}
           >
-            <TouchableOpacity
-              onPress={onClose}
-              style={{ paddingVertical: 6, paddingHorizontal: 14 }}
+            {/* Title */}
+            <Text
+              style={[
+                typography.heading1,
+                {
+                  color: "#fff",
+                  marginBottom: getResponsiveSpacing(24),
+                },
+              ]}
             >
-              <Text style={[typography.bodyText, { color: "#929596" }]}>
-                {t("styled_calendar.close")}
-              </Text>
-            </TouchableOpacity>
+              Set date
+            </Text>
+
+            {/* Spinner Container */}
+            <View
+              style={{
+                flexDirection: "row",
+                height: scaleSize(216),
+                marginBottom: getResponsiveSpacing(24),
+                marginHorizontal: -scaleSize(8), // Compensate for column margins
+              }}
+            >
+              {/* Month Spinner */}
+              <SpinnerColumn
+                data={monthNames}
+                selectedValue={monthNames[selectedMonth]}
+                onSelect={(monthName) => {
+                  const monthIndex = monthNames.indexOf(monthName);
+                  setSelectedMonth(monthIndex);
+                  // Adjust day if it's invalid for the new month
+                  const daysInNewMonth = getDaysInMonth(
+                    monthIndex,
+                    selectedYear
+                  );
+                  if (selectedDay > daysInNewMonth) {
+                    setSelectedDay(daysInNewMonth);
+                  }
+                }}
+                renderItem={(monthName, isSelected, position) => (
+                  <Text
+                    style={[
+                      typography.heading2,
+                      {
+                        color: isSelected ? "#fff" : "#666",
+                        fontSize: scaleFontSize(18),
+                        fontWeight: isSelected ? "600" : "400",
+                      },
+                    ]}
+                  >
+                    {monthName.slice(0, 3)}
+                  </Text>
+                )}
+              />
+
+              {/* Day Spinner */}
+              <SpinnerColumn
+                data={days}
+                selectedValue={selectedDay}
+                onSelect={setSelectedDay}
+                renderItem={(day, isSelected, position) => (
+                  <Text
+                    style={[
+                      typography.heading2,
+                      {
+                        color: isSelected ? "#fff" : "#666",
+                        fontSize: scaleFontSize(18),
+                        fontWeight: isSelected ? "600" : "400",
+                      },
+                    ]}
+                  >
+                    {day}
+                  </Text>
+                )}
+              />
+
+              {/* Year Spinner */}
+              <SpinnerColumn
+                data={years}
+                selectedValue={selectedYear}
+                onSelect={(year) => {
+                  setSelectedYear(year);
+                  // Adjust day if it's invalid for the new year (leap year)
+                  const daysInMonth = getDaysInMonth(selectedMonth, year);
+                  if (selectedDay > daysInMonth) {
+                    setSelectedDay(daysInMonth);
+                  }
+                }}
+                renderItem={(year, isSelected, position) => (
+                  <Text
+                    style={[
+                      typography.heading2,
+                      {
+                        color: isSelected ? "#fff" : "#666",
+                        fontSize: scaleFontSize(18),
+                        fontWeight: isSelected ? "600" : "400",
+                      },
+                    ]}
+                  >
+                    {year}
+                  </Text>
+                )}
+              />
+            </View>
+
+            {/* Info Text */}
+            <Text
+              style={{
+                color: "#666",
+                fontSize: scaleFontSize(12),
+                textAlign: "center",
+                marginBottom: getResponsiveSpacing(24),
+              }}
+            >
+              {t("styled_calendar.date_range_info", {
+                minYear: minSelectable.getFullYear(),
+                maxYear: maxSelectable.getFullYear(),
+                maxYearsAgo,
+              })}
+            </Text>
+
+            {/* Buttons */}
+            <View
+              style={{
+                flexDirection: "row",
+                justifyContent: "flex-end",
+                gap: getResponsiveSpacing(24),
+              }}
+            >
+              <TouchableOpacity onPress={onClose}>
+                <Text
+                  style={[
+                    typography.bodyText,
+                    {
+                      color: "#929596",
+                      fontSize: scaleFontSize(16),
+                    },
+                  ]}
+                >
+                  CANCEL
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={handleSetDate}>
+                <Text
+                  style={[
+                    typography.bodyText,
+                    {
+                      color: "#CF2E4E",
+                      fontSize: scaleFontSize(16),
+                      fontWeight: "600",
+                    },
+                  ]}
+                >
+                  SET
+                </Text>
+              </TouchableOpacity>
+            </View>
           </View>
-          <Text
-            style={{
-              marginTop: 8,
-              color: "#666",
-              fontSize: 11,
-              textAlign: "center",
-            }}
-          >
-            {t("styled_calendar.date_range_info", {
-              minYear,
-              maxYear,
-              maxYearsAgo,
-            })}
-          </Text>
-        </View>
-        {yearPicker()}
-        {monthPicker()}
-      </View>
+        </TouchableOpacity>
+      </TouchableOpacity>
     </Modal>
   );
 };
