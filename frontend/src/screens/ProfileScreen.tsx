@@ -21,6 +21,7 @@ import { usePurchaseToast } from "../hooks/usePurchaseToast";
 import { useUserBalance } from "../contexts/UserBalanceContext";
 import { useUserPreferences } from "../contexts/UserPreferencesContext";
 import StyledPurchaseSuccessfulToast from "../components/common/StyledPurchaseSuccessfulToast";
+import StyledLogoutPopup from "../components/StyledLogoutPopup";
 import Logo from "../assets/topBar/Logo.svg";
 import CoinIcon from "../assets/videoPlayer/episodeDrawerIcons/CoinIcon.svg";
 import DualCoinIcon from "../assets/profilePage/DualCoinIcon.svg";
@@ -48,6 +49,7 @@ const ProfileScreen = () => {
   const { signOut } = useContext(AuthContext);
   const [isCoinPurchaseModalVisible, setIsCoinPurchaseModalVisible] =
     useState(false);
+  const [isLogoutPopupVisible, setIsLogoutPopupVisible] = useState(false);
 
   // Get cached profile data from UserPreferencesContext (no API call needed)
   const { userProfile, isProfileLoading } = useUserPreferences();
@@ -115,29 +117,21 @@ const ProfileScreen = () => {
   };
 
   const handleLogout = () => {
-    Alert.alert(
-      t("profile_screen.logout_title"),
-      t("profile_screen.logout_message"),
-      [
-        { text: t("profile_screen.cancel"), style: "cancel" },
-        {
-          text: t("profile_screen.logout"),
-          style: "destructive",
-          onPress: async () => {
-            try {
-              await signOut();
-            } catch (error) {
-              console.error("Logout error:", error);
-              Alert.alert(
-                t("profile_screen.error"),
-                t("profile_screen.logout_error")
-              );
-            }
-          },
-        },
-      ],
-      { cancelable: true }
-    );
+    setIsLogoutPopupVisible(true);
+  };
+
+  const handleLogoutCancel = () => {
+    setIsLogoutPopupVisible(false);
+  };
+
+  const handleLogoutConfirm = async () => {
+    setIsLogoutPopupVisible(false);
+    try {
+      await signOut();
+    } catch (error) {
+      console.error("Logout error:", error);
+      Alert.alert(t("profile_screen.error"), t("profile_screen.logout_error"));
+    }
   };
 
   const handleCopyId = async () => {
@@ -341,6 +335,13 @@ const ProfileScreen = () => {
           onClose={handleCloseCoinPurchaseModal}
           fetchCallback={refreshBalance}
           onPurchaseSuccess={handlePurchaseSuccess}
+        />
+
+        {/* Styled Logout Popup */}
+        <StyledLogoutPopup
+          isVisible={isLogoutPopupVisible}
+          onCancel={handleLogoutCancel}
+          onLogout={handleLogoutConfirm}
         />
 
         {/* Purchase Success Toast */}

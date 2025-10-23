@@ -77,17 +77,6 @@ export const handleSessionExpired = async () => {
   }
 };
 
-// Check if token is expired (basic JWT check)
-export const isTokenExpired = (token: string): boolean => {
-  try {
-    const payload = JSON.parse(atob(token.split(".")[1]));
-    const currentTime = Math.floor(Date.now() / 1000);
-    return payload.exp < currentTime;
-  } catch {
-    return true; // If we can't parse the token, consider it expired
-  }
-};
-
 // Import token utilities
 import { shouldRefreshToken, refreshAccessToken } from './tokenRefresh';
 

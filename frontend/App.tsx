@@ -14,10 +14,12 @@ import {
   useAppLifecycleAnalytics,
 } from "./src/hooks/useAnalytics";
 import AnalyticsDebugMenu from "./src/components/AnalyticsDebugMenu";
+import { TokenDebugPanel } from "./src/components/TokenDebugPanel";
 import { usePerformanceAnalytics } from "./src/hooks/usePerformanceAnalytics";
 import { useAppInitialization } from "./src/hooks/useAppInitialization";
 import InitializationErrorScreen from "./src/components/InitializationErrorScreen";
 import ErrorBoundary from "./src/components/ErrorBoundary";
+import { authManager } from "./src/utils/AuthManager";
 import "./src/i18n";
 
 /**
@@ -92,6 +94,15 @@ function SafeAreaFullscreen({ children }: { children: React.ReactNode }) {
 export default function App() {
   const navigationRef = useNavigationContainerRef();
   const routeNameRef = useRef<string | undefined>(undefined);
+
+  // Initialize AuthManager with lifecycle monitoring
+  useEffect(() => {
+    authManager.initialize();
+    
+    return () => {
+      authManager.cleanup();
+    };
+  }, []);
 
   // New centralized initialization hook
   const {
@@ -468,6 +479,9 @@ export default function App() {
 
                 {/* Analytics Debug Menu - Development Only */}
                 <AnalyticsDebugMenu />
+                
+                {/* Token Debug Panel - Development Only */}
+                <TokenDebugPanel />
               </LanguagesProvider>
             </UserPreferencesProvider>
           </UserBalanceProvider>
