@@ -174,7 +174,7 @@
                     <div class="video-preview-section mb-4">
                         <div class="d-flex justify-content-between align-items-center mb-3">
                             <h6 class="mb-0"><i class="fas fa-play-circle"></i> Video Preview</h6>
-                            <button type="button" class="btn btn-sm btn-outline-primary" onclick="loadVideoPreview()">
+                            <button type="button" class="btn btn-sm btn-outline-primary" id="load-preview-btn">
                                 <i class="fas fa-eye"></i> Load Preview
                             </button>
                         </div>
@@ -499,7 +499,13 @@
 
 {% block extra_js %}
 <script>
-const episodeId = {{ episode.id }};
+// Ensure episode ID is properly defined
+const episodeId = {{ episode.id|default:"null" }};
+
+// Validate episode ID exists
+if (!episodeId || episodeId === null) {
+    console.error('Episode ID is not defined! Cannot initialize page functions.');
+}
 
 // Global variables for upload management
 let currentUploadUrl = '';
@@ -1442,26 +1448,6 @@ function switchAudioTrack() {
         })));
         debugAudioTracks(); // Show comprehensive debug info
         showAlert('warning', `❌ Audio track for "${languageCode}" not found in HLS stream`);
-        }
-        
-        // If still not found, try case-insensitive match
-        if (trackIndex === -1) {
-            trackIndex = hlsPlayer.audioTracks.findIndex(track => {
-                return track.name && track.name.toLowerCase() === languageCode.toLowerCase();
-            });
-            console.log('Case-insensitive match result:', trackIndex);
-        }
-        
-        if (trackIndex !== -1) {
-            hlsPlayer.audioTrack = trackIndex;
-            console.log('Successfully switched to track:', hlsPlayer.audioTracks[trackIndex]);
-            showAlert('info', `Switched to ${select.options[select.selectedIndex].text} audio track`);
-            return;
-        }
-        
-        console.error('Audio track switching failed - no matching track found');
-        debugAudioTracks(); // Show debug info when switching fails
-        showAlert('warning', `Audio track for ${languageCode} not found in HLS stream`);
     } else {
         console.warn('⚠️ HLS player has no audio tracks array or only one track, trying URL parameter fallback');
         
@@ -1583,6 +1569,23 @@ window.addEventListener('beforeunload', function() {
         hlsPlayer.destroy();
     }
 });
+
+// Initialize video preview button when DOM is ready
+document.addEventListener('DOMContentLoaded', function() {
+    const loadPreviewBtn = document.getElementById('load-preview-btn');
+    if (loadPreviewBtn) {
+        loadPreviewBtn.addEventListener('click', function(event) {
+            loadVideoPreview();
+        });
+        console.log('✅ Video preview button initialized successfully');
+    } else {
+        console.warn('⚠️ Load preview button not found - preview may not be available for this episode');
+    }
+});
+
+// Make function available globally for debugging
+window.loadVideoPreview = loadVideoPreview;
+window.debugAudioTracks = debugAudioTracks;
 
 </script>
 {% endblock %}
