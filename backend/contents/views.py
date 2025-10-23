@@ -6,7 +6,14 @@ from .serializers import GenreSerializer, EpisodeDetailSerializer
 
 class GenreListAPIView(TranslationMixin, APIView):
     def get(self, request):
-        genres = Genre.objects.filter(is_active=True).order_by("display_order", "name")
+        """
+        Returns list of active genres that have at least one associated show.
+        Filters out genres with no shows to keep the list relevant.
+        """
+        genres = Genre.objects.filter(
+            is_active=True,
+            shows__isnull=False
+        ).distinct().order_by("display_order", "name")
         serializer = GenreSerializer(genres, many=True)
         return Response(serializer.data)
 
