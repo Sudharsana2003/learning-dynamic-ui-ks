@@ -429,7 +429,9 @@ const VideoScreen = ({
     // At this point: has access but no stream URL - fetch it
     let cancelled = false;
     const fetchStreamUrl = async () => {
-      console.log(`🎬 Starting stream fetch for episode ${episodeId} (has_access: ${canAccess})`);
+      console.log(
+        `🎬 Starting stream fetch for episode ${episodeId} (has_access: ${canAccess})`
+      );
       setLoadingStream(true);
 
       try {
@@ -495,7 +497,7 @@ const VideoScreen = ({
     episodeId,
     episodePlayback,
     cachedStream,
-    streamData,  // Add streamData to detect when we need to fetch
+    streamData, // Add streamData to detect when we need to fetch
     onCacheStream,
     getValidStreamData,
     executeWithRetry,
@@ -912,7 +914,7 @@ const VideoScreen = ({
       setCurrentEpisode(currentEp);
       modalStateMachine.showModal("unlock", currentEp);
       // Refresh balance from context (uses cache if fresh)
-      refreshBalance();
+      refreshBalance(true);
     } else {
       modalStateMachine.closeModal();
     }
@@ -1204,15 +1206,15 @@ const VideoScreen = ({
       deductCoins(coinCost);
 
       await spendCoins(currentEpisode.id, coinCost);
-      
+
       // Refresh episodes data and WAIT for completion
       await onRefreshEpisodes?.();
-      
+
       // Refresh playback data for this episode to update has_access flag
       await refreshPlaybackData?.(currentEpisode.id);
-      
+
       // Transition to success modal
-      modalStateMachine.transitionToModal('success', currentEpisode);
+      modalStateMachine.transitionToModal("success", currentEpisode);
     } catch (error) {
       console.error("Failed to unlock episode:", error);
 
