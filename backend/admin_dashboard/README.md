@@ -1,6 +1,6 @@
-# KathaiShorts Admin Dashboard
+# Kadhai Shorts Admin Dashboard
 
-A comprehensive content management dashboard for KathaiShorts episodic video platform with Cloudflare Stream integration.
+A comprehensive content management dashboard for Kadhai Shorts episodic video platform with Cloudflare Stream integration.
 
 ## Features
 
@@ -34,10 +34,7 @@ python manage.py migrate
 
 ### 2. Initialize CMS Roles
 ```bash
-python manage.py shell
-from admin_dashboard.models import CMSRole
-from admin_dashboard.management.commands.initialize_cms_roles import Command
-Command().handle()
+python manage.py init_cms_roles
 ```
 
 ### 3. Access the Dashboard
@@ -224,10 +221,29 @@ All API endpoints return JSON with standardized format:
 - Size limits enforced by Cloudflare
 
 ### Permissions
-- Decorator-based view protection (@requires_user_reader, @requires_content_manager, etc.)
+- Decorator-based view protection (@requires_content_reader, @requires_content_manager, @requires_content_admin, etc.)
 - View-level permission checks using CMSRole and UserCMSRole models
 - Template-level permission rendering via context processors
 - Multi-module role support with granular CRUD controls
+
+### Available Permission Decorators
+Role-specific decorators:
+- `@requires_super_admin` - Super Admin only
+- `@requires_content_admin`, `@requires_content_manager`, `@requires_content_reader` - Content module
+- `@requires_user_admin`, `@requires_user_manager`, `@requires_user_reader` - User module
+- `@requires_coin_admin`, `@requires_coin_manager`, `@requires_coin_reader` - Coin module
+- `@requires_revenue_admin`, `@requires_revenue_manager`, `@requires_revenue_reader` - Revenue module
+
+Convenience decorators:
+- `@requires_any_cms_role` - Any CMS user
+- `@requires_admin_role` - Any admin-level role
+- `@requires_manager_role` - Any manager-level role or higher
+
+Low-level decorators:
+- `@requires_cms_access` - Basic CMS access check
+- `@requires_permission(module, permission_type)` - Custom permission checks
+- `@requires_role(role_name)` - Specific role requirement
+- `@requires_any_role(role_names)` - Any of specified roles
 
 ## Customization
 
@@ -339,4 +355,4 @@ For issues or feature requests, check:
 
 ---
 
-**Built with ❤️ for KathaiShorts Content Management**
+**Built with ❤️ for Kadhai Shorts Content Management**

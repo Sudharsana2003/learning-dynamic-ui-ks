@@ -3,7 +3,7 @@ import { ExpoConfig, ConfigContext } from "@expo/config";
 export default ({ config }: ConfigContext): ExpoConfig => {
   return {
     ...config,
-    name: config.name ?? "Kadhai shorts",
+    name: config.name ?? "Kadhai Shorts",
     slug: config.slug ?? "kadhai-shorts",
     version: config.version ?? "1.0.3",
     android: {

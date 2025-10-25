@@ -1,8 +1,10 @@
-# KadhaiShorts - AI Coding Instructions
+# Kadhai Shorts - AI Coding Instructions
+
+> **Note to AI Agents & Developers**: When making architectural changes, introducing new patterns, or updating critical workflows, please update this document to keep it current and useful for future development. Describe the **current state** (what exists and why), not what changed—that's what Git is for.
 
 ## Architecture Overview
 
-**KadhaiShorts** is a cross-platform video streaming platform with a Django REST API backend and React Native Expo frontend. Key characteristics:
+**Kadhai Shorts** is a cross-platform video streaming platform with a Django REST API backend and React Native Expo frontend. Key characteristics:
 
 - **Backend**: Django 5.2 + DRF with modular app architecture
 - **Frontend**: React Native Expo with TypeScript
@@ -21,6 +23,54 @@ Episode (content) → EpisodeAudioTrack (multi-language) → UserEpisodeUnlock (
 - `contents/models.py`: `Episode`, `EpisodeAudioTrack`, `EpisodeMetadata` - Content management with Cloudflare integration
 - `user_progress/models.py`: `UserEpisodeUnlock`, `VideoWatchHistory` - Access control and analytics
 - `coin_management/models.py`: Virtual currency for episode purchases
+- `admin_dashboard/models.py`: `CMSRole`, `UserCMSRole` - Role-based access control for admin dashboard
+
+## Admin Dashboard (Django Templates CMS)
+
+The platform includes a comprehensive admin dashboard built with Django templates for content management:
+
+**Access**: `http://localhost:8000/dashboard/`
+
+### Key Features
+- **Content Management**: Shows, episodes, multi-language audio tracks
+- **Video Upload**: Direct Cloudflare Stream integration with drag-and-drop
+- **Role-Based Access Control**: 13 specialized roles across 4 modules (User, Content, Revenue, Coin)
+- **Real-time Monitoring**: Live video processing status updates
+- **Revenue Analytics**: Purchase tracking and revenue reporting
+- **User Management**: User roles and permissions
+
+### Important Files
+- `admin_dashboard/views.py` - Django view functions for dashboard pages
+- `admin_dashboard/templates/admin_dashboard/` - HTML templates using Django template language
+- `admin_dashboard/models.py` - CMS roles and permissions models
+- `admin_dashboard/permissions.py` - Permission decorators and RBAC logic
+- `admin_dashboard/README.md` - Complete dashboard documentation
+
+### Permission Decorators
+Views are protected with role-based decorators:
+```python
+# Role-specific decorators (hierarchical)
+@requires_content_reader   # Read access
+@requires_content_manager  # Create + Read
+@requires_content_admin    # Full CRUD
+
+# Module-specific: user, content, coin, revenue
+@requires_user_reader, @requires_coin_manager, @requires_revenue_admin
+
+# Convenience decorators
+@requires_any_cms_role     # Any CMS user
+@requires_admin_role       # Any admin-level role
+@requires_manager_role     # Any manager or admin
+```
+
+### Creating CMS Users
+```bash
+# Create superuser with CMS access
+python manage.py createsuperuser
+
+# Initialize CMS roles
+python manage.py init_cms_roles
+```
 
 ## Key Architectural Patterns
 
@@ -62,9 +112,30 @@ Single API serves web, iOS, and Android with platform-specific optimizations:
 
 ## Development Workflows
 
-### Backend Development
+### Python Virtual Environment
+**Always use `.venv` at the project root** for Python dependency management:
+
 ```bash
+# Create virtual environment if it doesn't exist (Python 3.12+)
+python3.12 -m venv .venv
+
+# Activate virtual environment (from project root)
+source .venv/bin/activate               # macOS/Linux
+.venv\Scripts\activate                  # Windows
+
+# All Python commands should run with .venv activated
+```
+
+### Backend Development
+**Important**: Virtual environment (`.venv`) is at project root, but Django commands run from `backend/` directory:
+```bash
+# From project root - activate virtual environment first
+source .venv/bin/activate
+
+# Then navigate to backend directory
 cd backend
+
+# Now run Django commands
 pip install -r requirements.txt          # Install dependencies
 python manage.py migrate                 # Run migrations
 python manage.py runserver              # Start development server
@@ -82,12 +153,12 @@ expo run:android                       # Android emulator
 
 ### Key Management Commands
 ```bash
-# Backend utilities
+# Backend utilities (run from backend/ directory with .venv activated)
 python manage.py shell                 # Django shell
 python manage.py collectstatic         # Static files (production)
 python manage.py createsuperuser      # Admin access
 
-# Database operations
+# Database operations (run from backend/ directory)
 python manage.py makemigrations app_name
 python manage.py migrate
 python manage.py dbshell              # Direct DB access
@@ -123,6 +194,23 @@ Custom throttle classes for sensitive operations:
 class EpisodeUnlockThrottle(UserRateThrottle):
     scope = "episode_unlock"
     rate = "10/min"
+```
+
+### Error Handling Pattern
+Cloudflare operations use standardized `CloudflareResponse` objects:
+```python
+# contents/cloudflare_utils.py
+class CloudflareResponse:
+    def __init__(self, success: bool, data: Dict = None, error: str = None)
+    
+# Usage pattern
+response = client.get_video_details(video_id)
+if response.success:
+    # Handle success - response.data contains the result
+    video_data = response.data
+else:
+    # Handle error - response.error contains error message
+    logger.error(f"Failed: {response.error}")
 ```
 
 ## Database & Deployment Notes
@@ -170,13 +258,16 @@ ExpoPushService.send_to_all_users("New Episode!", "Watch now!")
 
 ## Common Gotchas
 
-1. **Cloudflare Stream IDs**: Always validate `cloudflare_video_id` exists before generating stream URLs
-2. **Language Switching**: Audio tracks are switched client-side during playback, not via new URL requests
-3. **Download Security**: Never set `downloadable=True` in token generation - defaults to `False` for security
-4. **Coin Transactions**: Must use `CoinAccountService` to ensure transaction consistency
-5. **Cross-Platform URLs**: Mobile apps require different URL patterns than web for deep linking
-6. **Signed URLs**: Have 30-minute TTL by default - implement refresh logic for long sessions
-7. **Push Notifications**: Both FCM and Expo Push API implemented - use Expo for bulk notifications
+1. **Virtual Environment**: Always activate `.venv` from project root before running any Python commands
+2. **Django Settings Module**: When running Python scripts directly, set `DJANGO_SETTINGS_MODULE=core.settings`
+3. **Working Directory**: Django's `manage.py` must be run from `backend/` directory
+4. **Cloudflare Stream IDs**: Always validate `cloudflare_video_id` exists before generating stream URLs
+5. **Language Switching**: Audio tracks are switched client-side during playback, not via new URL requests
+6. **Download Security**: Never set `downloadable=True` in token generation - defaults to `False` for security
+7. **Coin Transactions**: Must use `CoinAccountService` to ensure transaction consistency
+8. **Cross-Platform URLs**: Mobile apps require different URL patterns than web for deep linking
+9. **Signed URLs**: Have 30-minute TTL by default - implement refresh logic for long sessions
+10. **Push Notifications**: Both FCM and Expo Push API implemented - use Expo for bulk notifications
 
 ## File Structure Priorities
 
@@ -184,19 +275,48 @@ When working on features, focus on these key directories:
 - `backend/user_progress/` - Core streaming and access logic
 - `backend/contents/` - Content management and Cloudflare integration  
 - `backend/coin_management/` - Virtual economy
+- `backend/admin_dashboard/` - Django templates-based CMS with role-based access
 - `frontend/src/api/` - API integration layer
 - `frontend/src/components/` - Reusable UI components
 
+## Additional Documentation
+
+For specialized topics, refer to these documentation files:
+- `README.md` - Project overview and quick start guide
+- `PERFORMANCE_OPTIMIZATION_GUIDE.md` - Performance best practices and optimization strategies
+- `TRANSLATION_SYSTEM_README.md` - Multi-language content management
+- `FCM_Implementation_Guide.md` - Firebase Cloud Messaging setup and usage
+- `backend/DEPLOY_EXPLAINED.md` - Detailed deployment process and Azure configuration
+- `backend/admin_dashboard/ACCESS_MANAGEMENT_README.md` - Role-based access control system
+- `backend/tests/README.md` - Testing strategy and test organization
+- `Agent/architecture.md` - System architecture diagrams and explanations
+
 ## Code Quality Standards
 
-### Comments & Documentation
-- **Present-focused**: Describe what code currently does, not historical changes
+### Maintaining This Documentation
+When working with Copilot, update `.github/copilot-instructions.md` if you:
+- Add new architectural patterns or services
+- Change critical API endpoints or workflows
+- Update environment variables or configuration
+- Modify deployment processes or CI/CD pipelines
+- Introduce new development dependencies or tools
+- Change database schemas or models significantly
+
+**Remember**: Document what exists now and why it's designed that way. Don't write "Added X" or "Changed Y to Z"—explain the current purpose and architecture. Git tracks the history; this file explains the present.
+
+### Comments & Documentation Philosophy
+**Document the present, not the past.** All comments, docstrings, and documentation (including .md files) should describe the current state and behavior of the code.
+
+- **Present-focused**: Describe what code currently does, not what changed
 - **Intent over implementation**: Explain the "why" and business purpose
+- **No diff language**: Git tracks changes; comments explain current functionality
 - **Examples**:
   - ✅ Good: "Authenticates user with email and OTP verification"
   - ❌ Avoid: "Removed password field, now uses OTP"
   - ✅ Good: "Generates signed URLs with 30-minute expiration for secure video streaming"
   - ❌ Avoid: "Updated to use new Cloudflare API endpoint"
+  - ✅ Good: "Supports both FCM and Expo Push API for cross-platform notifications"
+  - ❌ Avoid: "Added Expo Push API support alongside existing FCM implementation"
 
 ### Function Documentation
 ```python
