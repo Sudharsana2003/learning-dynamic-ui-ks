@@ -166,6 +166,21 @@ const EpisodesModal: React.FC<Props> = ({
 
   const handleEpisodePress = (item: Episode) => {
     const locked = item.locked ?? false; // Use locked field from backend
+    
+    // Find the index of the current episode
+    const currentIndex = episodes.findIndex((ep) => ep.id === item.id);
+    
+    // Check if there are any locked episodes before the current one
+    const hasBlockingLockedEpisodes = episodes
+      .slice(0, currentIndex)
+      .some((ep) => ep.locked);
+    
+    // Block access if there are previous locked episodes (even for free episodes)
+    if (hasBlockingLockedEpisodes) {
+      setShowUnlockTooltip(true);
+      return;
+    }
+    
     if (locked) {
       // If this is not the earliest locked episode, show tooltip instead of unlock modal
       if (earliestLockedEpisode && item.id !== earliestLockedEpisode.id) {
