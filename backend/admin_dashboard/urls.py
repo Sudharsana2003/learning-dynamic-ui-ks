@@ -8,6 +8,9 @@ urlpatterns = [
     # Authentication
     path('login/', views.dashboard_login, name='dashboard_login'),
     path('logout/', views.dashboard_logout, name='dashboard_logout'),
+    
+    # Profile
+    path('profile/', views.profile, name='profile'),
 
     # Dashboard home
     path('', views.dashboard_home, name='dashboard_home'),
@@ -28,6 +31,7 @@ urlpatterns = [
     path('shows/create/', views.show_create, name='show_create'),
     path('shows/<int:show_id>/', views.show_detail, name='show_detail'),
     path('shows/<int:show_id>/edit/', views.show_edit, name='show_edit'),
+    path('shows/<int:show_id>/toggle-active/', views.toggle_show_active, name='toggle_show_active'),
 
     # Episode management
     path('shows/<int:show_id>/episodes/create/',
@@ -66,6 +70,7 @@ urlpatterns = [
 
     # Purchase & Revenue Management
     path('purchases/', views.purchase_list, name='purchase_list'),
+    path('purchases/export/', views.export_purchase_orders, name='export_purchase_orders'),
     path('purchases/<str:order_id>/', views.purchase_detail, name='purchase_detail'),
     path('purchases/<str:order_id>/refund/',
          views.purchase_refund, name='purchase_refund'),

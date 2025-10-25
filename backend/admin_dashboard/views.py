@@ -6,7 +6,7 @@ from django.http import JsonResponse, Http404
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods
 from django.core.paginator import Paginator
-from django.db import transaction, models
+from django.db import transaction, models, IntegrityError
 from django.urls import reverse
 from django.utils import timezone
 from datetime import timedelta
@@ -105,6 +105,27 @@ def dashboard_logout(request):
         messages.success(request, 'You have been logged out successfully.')
 
     return redirect('admin_dashboard:dashboard_login')
+
+
+@login_required
+@requires_any_cms_role
+def profile(request):
+    """User profile page showing account info and permissions"""
+    from .permissions import user_permissions
+    
+    user_roles = request.user.cms_roles.select_related('role').all()
+    
+    # Get permissions using the context processor
+    permissions_context = user_permissions(request)
+    
+    context = {
+        'user_roles': user_roles,
+        'user_permissions': permissions_context.get('user_permissions', {}),
+        'user_role': permissions_context.get('user_role', ''),
+        'is_super_admin': permissions_context.get('is_super_admin', False),
+    }
+    
+    return render(request, 'admin_dashboard/profile.html', context)
 
 # Dashboard Views
 
@@ -247,6 +268,12 @@ def show_create(request):
                     messages.info(request, 'Tip: Add translations by editing the show.')
 
                 return redirect('admin_dashboard:show_detail', show_id=show.id)
+        except IntegrityError as e:
+            if 'unique constraint' in str(e).lower() or 'UNIQUE constraint' in str(e):
+                show_title = request.POST.get('title')
+                messages.error(request, f'A show with the title "{show_title}" already exists. Please choose a different title.')
+            else:
+                messages.error(request, f'Error creating show: {str(e)}')
         except Exception as e:
             messages.error(request, f'Error creating show: {str(e)}')
 
@@ -304,6 +331,12 @@ def show_edit(request, show_id):
 
                 messages.success(request, f'Show "{show.title}" updated successfully!')
                 return redirect('admin_dashboard:show_detail', show_id=show.id)
+        except IntegrityError as e:
+            if 'unique constraint' in str(e).lower() or 'UNIQUE constraint' in str(e):
+                show_title = request.POST.get('title')
+                messages.error(request, f'A show with the title "{show_title}" already exists. Please choose a different title.')
+            else:
+                messages.error(request, f'Error updating show: {str(e)}')
         except Exception as e:
             messages.error(request, f'Error updating show: {str(e)}')
 
@@ -319,6 +352,33 @@ def show_edit(request, show_id):
         'mode': 'edit',
     }
     return render(request, 'admin_dashboard/show_form.html', context)
+
+
+@login_required
+@requires_content_manager
+def toggle_show_active(request, show_id):
+    """Toggle show active status - Content Manager+ access"""
+    if request.method != 'POST':
+        return JsonResponse({'success': False, 'message': 'Invalid request method'}, status=405)
+    
+    try:
+        show = get_object_or_404(Show, id=show_id)
+        
+        # Toggle the is_active status
+        show.is_active = not show.is_active
+        show.save()
+        
+        status_text = 'enabled' if show.is_active else 'disabled'
+        
+        return JsonResponse({
+            'success': True,
+            'is_active': show.is_active,
+            'message': f'Show "{show.title}" has been {status_text} successfully.'
+        })
+    except Show.DoesNotExist:
+        return JsonResponse({'success': False, 'message': 'Show not found'}, status=404)
+    except Exception as e:
+        return JsonResponse({'success': False, 'message': str(e)}, status=500)
 
 
 @login_required
@@ -397,6 +457,12 @@ def episode_create(request, show_id):
                         request, f'Episode "{episode.title}" created successfully!')
 
                 return redirect('admin_dashboard:episode_detail', episode_id=episode.id)
+        except IntegrityError as e:
+            if 'unique constraint' in str(e).lower() or 'UNIQUE constraint' in str(e):
+                episode_title = request.POST.get('title')
+                messages.error(request, f'An episode with the title "{episode_title}" already exists. Please choose a different title.')
+            else:
+                messages.error(request, f'Error creating episode: {str(e)}')
         except Exception as e:
             messages.error(request, f'Error creating episode: {str(e)}')
 
@@ -454,6 +520,12 @@ def episode_edit(request, episode_id):
                 messages.success(
                     request, f'Episode "{episode.title}" updated successfully!')
                 return redirect('admin_dashboard:episode_detail', episode_id=episode.id)
+        except IntegrityError as e:
+            if 'unique constraint' in str(e).lower() or 'UNIQUE constraint' in str(e):
+                episode_title = request.POST.get('title')
+                messages.error(request, f'An episode with the title "{episode_title}" already exists. Please choose a different title.')
+            else:
+                messages.error(request, f'Error updating episode: {str(e)}')
         except Exception as e:
             messages.error(request, f'Error updating episode: {str(e)}')
 
@@ -527,6 +599,7 @@ def generate_preview_url(request, episode_id):
     """Generate preview URL for admin video playback with audio track support - Content Reader+ access"""
     episode = get_object_or_404(Episode, id=episode_id)
 
+    # Admin preview check: video must be ready but doesn't need to be active
     if not episode.cloudflare_video_id or episode.processing_status != 'ready':
         return JsonResponse({
             'success': False,
@@ -537,13 +610,25 @@ def generate_preview_url(request, episode_id):
     try:
         from contents.cloudflare_utils import create_authenticated_stream_url
 
-        # Generate signed URL for preview (shorter expiry - 30 minutes)
-        # Audio track switching is now handled client-side via HLS.js
-        preview_url = create_authenticated_stream_url(
-            episode=episode,
+        # For admin preview, we bypass the is_active check by directly calling
+        # the CloudflareStreamClient instead of using create_authenticated_stream_url
+        # which checks is_streamable (includes is_active requirement)
+        from contents.cloudflare_utils import CloudflareStreamClient
+        
+        client = CloudflareStreamClient()
+        url_response = client.create_signed_url(
+            video_id=episode.cloudflare_video_id,
             expires_in=1800,     # 30 minutes
             quality='auto'
         )
+
+        if url_response.success:
+            preview_url = url_response.data["url"]
+        else:
+            return JsonResponse({
+                'success': False,
+                'error': f'Failed to generate preview URL: {url_response.error}'
+            }, status=500)
 
         if preview_url:
             # Also get thumbnail URL if available
@@ -597,10 +682,10 @@ def generate_preview_url(request, episode_id):
             }, status=500)
 
     except Exception as e:
-        logger.error(f"Error generating preview URL for episode {episode_id}: {str(e)}")
+        logger.error(f"Error generating preview URL for episode {episode_id}: {str(e)}", exc_info=True)
         return JsonResponse({
             'success': False,
-            'error': 'Failed to generate preview URL'
+            'error': f'Failed to generate preview URL: {str(e)}'
         }, status=500)
 
 
@@ -1902,8 +1987,9 @@ def purchase_list(request):
     status_filter = request.GET.get('status', 'all')
     platform_filter = request.GET.get('platform', 'all')
     date_filter = request.GET.get('date_range', 'all')
+    package_filter = request.GET.get('package', 'all')
 
-    from payment_integration.models import PurchaseOrder
+    from payment_integration.models import PurchaseOrder, CoinPackage
     orders = PurchaseOrder.objects.all().select_related(
         'user', 'package').order_by('-created_at')
 
@@ -1913,6 +1999,9 @@ def purchase_list(request):
 
     if platform_filter != 'all':
         orders = orders.filter(platform=platform_filter)
+    
+    if package_filter != 'all':
+        orders = orders.filter(package_id=package_filter)
 
     if date_filter != 'all':
         from datetime import timedelta
@@ -1944,12 +2033,17 @@ def purchase_list(request):
     # Calculate success rate
     success_rate = (completed_orders * 100 / total_orders) if total_orders > 0 else 0
 
+    # Get all coin packages for filter dropdown
+    coin_packages = CoinPackage.objects.filter(is_active=True).order_by('name')
+
     context = {
         'page_obj': page_obj,
         'orders': page_obj,
         'status_filter': status_filter,
         'platform_filter': platform_filter,
         'date_filter': date_filter,
+        'package_filter': package_filter,
+        'coin_packages': coin_packages,
         'total_orders': total_orders,
         'completed_orders': completed_orders,
         'total_revenue': total_revenue,
@@ -1958,6 +2052,102 @@ def purchase_list(request):
     }
 
     return render(request, 'admin_dashboard/purchase_list.html', context)
+
+
+@login_required
+@requires_revenue_reader
+def export_purchase_orders(request):
+    """Export purchase orders to CSV - Revenue Reader+ access"""
+    try:
+        import csv
+        from django.http import HttpResponse
+        from payment_integration.models import PurchaseOrder
+        from datetime import timedelta
+        from django.utils import timezone
+
+        # Get filter parameters (same as purchase_list)
+        status_filter = request.GET.get('status', 'all')
+        platform_filter = request.GET.get('platform', 'all')
+        date_filter = request.GET.get('date_range', 'all')
+        package_filter = request.GET.get('package', 'all')
+
+        orders = PurchaseOrder.objects.all().select_related(
+            'user', 'package').order_by('-created_at')
+
+        # Apply same filters as purchase_list
+        if status_filter != 'all':
+            orders = orders.filter(status=status_filter)
+
+        if platform_filter != 'all':
+            orders = orders.filter(platform=platform_filter)
+        
+        if package_filter != 'all':
+            orders = orders.filter(package_id=package_filter)
+
+        if date_filter != 'all':
+            if date_filter == 'today':
+                start_date = timezone.now().date()
+                orders = orders.filter(created_at__date=start_date)
+            elif date_filter == 'week':
+                start_date = timezone.now() - timedelta(days=7)
+                orders = orders.filter(created_at__gte=start_date)
+            elif date_filter == 'month':
+                start_date = timezone.now() - timedelta(days=30)
+                orders = orders.filter(created_at__gte=start_date)
+
+        # Create CSV response
+        response = HttpResponse(content_type='text/csv')
+        response['Content-Disposition'] = f'attachment; filename="purchase_orders_{timezone.now().strftime("%Y%m%d_%H%M%S")}.csv"'
+
+        writer = csv.writer(response)
+        
+        # Write header
+        writer.writerow([
+            'Order ID',
+            'User Phone',
+            'Package Name',
+            'Coins',
+            'Amount',
+            'Currency',
+            'Status',
+            'Platform',
+            'Transaction ID',
+            'Store Transaction ID',
+            'Order Date',
+            'Completed Date'
+        ])
+
+        # Write data
+        for order in orders:
+            # Format phone number as text to prevent scientific notation
+            phone_number = ''
+            if order.user and order.user.phone_number:
+                phone_number = f"'{order.user.phone_number}"  # Prefix with ' to force text format in Excel
+            else:
+                phone_number = 'N/A'
+            
+            writer.writerow([
+                str(order.id),
+                phone_number,
+                order.package.name if order.package else 'N/A',
+                order.coins_to_grant if order.coins_to_grant else 0,
+                f'{order.amount:.2f}' if order.amount else '0.00',
+                order.currency if order.currency else 'USD',
+                order.status.upper(),
+                order.platform.upper() if order.platform else 'N/A',
+                order.revenuecat_transaction_id if order.revenuecat_transaction_id else 'N/A',
+                order.store_transaction_id if order.store_transaction_id else 'N/A',
+                order.created_at.strftime('%Y-%m-%d %H:%M:%S') if order.created_at else 'N/A',
+                order.completed_at.strftime('%Y-%m-%d %H:%M:%S') if order.completed_at else 'N/A'
+            ])
+
+        return response
+    
+    except Exception as e:
+        logger.error(f"Error exporting purchase orders: {str(e)}")
+        import traceback
+        logger.error(traceback.format_exc())
+        return JsonResponse({'error': str(e)}, status=500)
 
 
 @login_required

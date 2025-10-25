@@ -192,7 +192,7 @@
     <!-- Filters -->
     <div class="filter-section">
         <form method="get" class="row g-3">
-            <div class="col-md-3">
+            <div class="col-md-2">
                 <label for="status" class="form-label">Order Status</label>
                 <select class="form-select" id="status" name="status">
                     <option value="all" {% if status_filter == 'all' %}selected{% endif %}>All Status</option>
@@ -202,13 +202,24 @@
                     <option value="refunded" {% if status_filter == 'refunded' %}selected{% endif %}>Refunded</option>
                 </select>
             </div>
-            <div class="col-md-3">
+            <div class="col-md-2">
                 <label for="platform" class="form-label">Platform</label>
                 <select class="form-select" id="platform" name="platform">
                     <option value="all" {% if platform_filter == 'all' %}selected{% endif %}>All Platforms</option>
                     <option value="ios" {% if platform_filter == 'ios' %}selected{% endif %}>iOS</option>
                     <option value="android" {% if platform_filter == 'android' %}selected{% endif %}>Android</option>
                     <option value="web" {% if platform_filter == 'web' %}selected{% endif %}>Web</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label for="package" class="form-label">Coin Package</label>
+                <select class="form-select" id="package" name="package">
+                    <option value="all" {% if package_filter == 'all' %}selected{% endif %}>All Packages</option>
+                    {% for package in coin_packages %}
+                        <option value="{{ package.id }}" {% if package_filter == package.id|stringformat:"s" %}selected{% endif %}>
+                            {{ package.name }} ({{ package.coins }} coins - ₹{{ package.price }})
+                        </option>
+                    {% endfor %}
                 </select>
             </div>
             <div class="col-md-3">
@@ -220,7 +231,7 @@
                     <option value="month" {% if date_filter == 'month' %}selected{% endif %}>This Month</option>
                 </select>
             </div>
-            <div class="col-md-3">
+            <div class="col-md-2">
                 <label class="form-label">&nbsp;</label>
                 <button type="submit" class="btn btn-primary d-block w-100">
                     <i class="fas fa-filter"></i> Apply Filters
@@ -234,6 +245,9 @@
         <div class="card-header d-flex justify-content-between align-items-center">
             <h5 class="mb-0">Orders ({{ page_obj.paginator.count }} results)</h5>
             <div class="d-flex gap-2">
+                <button type="button" class="btn btn-sm btn-success" onclick="exportOrders()">
+                    <i class="fas fa-file-export"></i> Export CSV
+                </button>
                 <button type="button" class="btn btn-sm btn-outline-secondary" onclick="refreshOrders()">
                     <i class="fas fa-sync-alt"></i> Refresh
                 </button>
@@ -498,6 +512,64 @@ function viewReceipt(orderId) {
 
 function refreshOrders() {
     location.reload();
+}
+
+function exportOrders() {
+    // Get current filter parameters from the URL
+    const urlParams = new URLSearchParams(window.location.search);
+    const exportParams = new URLSearchParams();
+    
+    // Copy relevant filter parameters
+    ['status', 'platform', 'package', 'date_range'].forEach(param => {
+        const value = urlParams.get(param);
+        if (value) {
+            exportParams.set(param, value);
+        }
+    });
+    
+    // Build export URL with filters
+    const exportUrl = `/dashboard/purchases/export/?${exportParams.toString()}`;
+    
+    // Show loading state
+    const exportBtn = event.target.closest('button');
+    const originalHtml = exportBtn.innerHTML;
+    exportBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Exporting...';
+    exportBtn.disabled = true;
+    
+    // Trigger download
+    fetch(exportUrl, {
+        method: 'GET',
+        headers: {
+            'X-CSRFToken': '{{ csrf_token }}'
+        }
+    })
+    .then(response => {
+        if (!response.ok) {
+            throw new Error('Export failed');
+        }
+        return response.blob();
+    })
+    .then(blob => {
+        // Create download link
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `purchase_orders_${new Date().toISOString().split('T')[0]}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        window.URL.revokeObjectURL(url);
+        document.body.removeChild(a);
+        
+        showAlert('success', 'Orders exported successfully!');
+    })
+    .catch(error => {
+        console.error('Export error:', error);
+        showAlert('error', 'Failed to export orders');
+    })
+    .finally(() => {
+        exportBtn.innerHTML = originalHtml;
+        exportBtn.disabled = false;
+    });
 }
 
 // Auto-refresh functionality

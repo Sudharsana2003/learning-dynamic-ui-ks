@@ -69,6 +69,25 @@
                     {% endif %}
                 </p>
                 
+                <p><strong>Visibility:</strong>
+                    <span id="show-status-badge">
+                        {% if show.is_active %}
+                            <span class="badge bg-success">Active</span>
+                        {% else %}
+                            <span class="badge bg-secondary">Inactive</span>
+                        {% endif %}
+                    </span>
+                    {% if user_role != 'Read Only' %}
+                        <button type="button" id="toggle-show-btn" class="btn btn-sm {% if show.is_active %}btn-warning{% else %}btn-success{% endif %} ms-2" onclick="toggleShowActive()">
+                            {% if show.is_active %}
+                                <i class="fas fa-eye-slash"></i> Disable Show
+                            {% else %}
+                                <i class="fas fa-eye"></i> Enable Show
+                            {% endif %}
+                        </button>
+                    {% endif %}
+                </p>
+                
                 <p><strong>Created:</strong> {{ show.created_at|date:"M d, Y" }}</p>
                 <p><strong>Episodes:</strong> {{ episodes.paginator.count }} total</p>
             </div>
@@ -200,4 +219,74 @@
         {% endif %}
     </div>
 </div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function showAlert(type, message) {
+    const alertClass = type === 'success' ? 'alert-success' : 
+                     type === 'error' ? 'alert-danger' : 
+                     type === 'info' ? 'alert-info' : 'alert-warning';
+    
+    const alert = document.createElement('div');
+    alert.className = `alert ${alertClass} alert-dismissible fade show`;
+    alert.innerHTML = `
+        ${message}
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    `;
+    document.querySelector('.main').prepend(alert);
+    
+    // Auto-dismiss after 5 seconds
+    setTimeout(() => {
+        if (alert.parentNode) {
+            alert.remove();
+        }
+    }, 5000);
+}
+
+function toggleShowActive() {
+    const showId = {{ show.id }};
+    const btn = document.getElementById('toggle-show-btn');
+    const badgeContainer = document.getElementById('show-status-badge');
+    
+    // Disable button during request
+    btn.disabled = true;
+    
+    fetch(`/dashboard/shows/${showId}/toggle-active/`, {
+        method: 'POST',
+        headers: {
+            'X-CSRFToken': '{{ csrf_token }}',
+            'Content-Type': 'application/json'
+        }
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            // Update badge
+            const badgeClass = data.is_active ? 'badge bg-success' : 'badge bg-secondary';
+            const badgeText = data.is_active ? 'Active' : 'Inactive';
+            badgeContainer.innerHTML = `<span class="${badgeClass}">${badgeText}</span>`;
+            
+            // Update button
+            const btnClass = data.is_active ? 'btn btn-sm btn-warning ms-2' : 'btn btn-sm btn-success ms-2';
+            const btnIcon = data.is_active ? '<i class="fas fa-eye-slash"></i>' : '<i class="fas fa-eye"></i>';
+            const btnText = data.is_active ? ' Disable Show' : ' Enable Show';
+            btn.className = btnClass;
+            btn.innerHTML = btnIcon + btnText;
+            
+            // Show success message
+            showAlert('success', data.message);
+        } else {
+            showAlert('error', data.message);
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        showAlert('error', 'Failed to update show status');
+    })
+    .finally(() => {
+        btn.disabled = false;
+    });
+}
+</script>
 {% endblock %}

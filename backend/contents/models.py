@@ -19,7 +19,7 @@ class Genre(models.Model):
 
 
 class Show(models.Model):
-    title = models.CharField(max_length=255)
+    title = models.CharField(max_length=255, unique=True)
     genre = models.ForeignKey(
         Genre, on_delete=models.SET_NULL, null=True, blank=True, related_name="shows"
     )
@@ -28,14 +28,18 @@ class Show(models.Model):
     )
     description = models.TextField(blank=True)
     is_coming_soon = models.BooleanField(default=False)
+    is_active = models.BooleanField(default=True, help_text="Show is visible to users when active")
     created_at = models.DateTimeField(default=timezone.now)
     tags = models.CharField(max_length=255, blank=True)
     trailer_url = models.URLField(blank=True, null=True)
 
+    def __str__(self):
+        return self.title
+
 
 class Episode(models.Model):
     show = models.ForeignKey(Show, on_delete=models.CASCADE, related_name="episodes")
-    title = models.CharField(max_length=255)
+    title = models.CharField(max_length=255, unique=True)
     episode_number = models.IntegerField()
 
     # Cloudflare Stream integration
