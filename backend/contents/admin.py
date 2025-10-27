@@ -167,7 +167,7 @@ class EpisodeAdmin(TranslationAdmin):
     )
     list_filter = ("show", "is_active", "processing_status", "metadata_synced")
     search_fields = ("title", "show__title")
-    readonly_fields = ("cloudflare_video_id", "video_upload_url",
+    readonly_fields = ("video_upload_url",
                        "created_at", "upload_action_buttons", "audio_tracks_summary")
 
     class Media:
