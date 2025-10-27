@@ -123,6 +123,7 @@
 {% endblock %}
 
 {% block content %}
+{% csrf_token %}
 <div class="container-fluid">
     <!-- Back Button -->
     <div class="mb-3">
@@ -495,46 +496,52 @@
             </div>
         </div>
     </div>
-</div>
 
-<!-- Grant Coins Modal -->
-<div class="modal fade" id="grantCoinsModal" tabindex="-1">
-    <div class="modal-dialog">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title">Grant Coins to {{ user_profile.username }}</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-            </div>
-            <div class="modal-body">
-                <div class="mb-3">
-                    <label for="coinAmount" class="form-label">Coin Amount</label>
-                    <input type="number" class="form-control" id="coinAmount" min="1" max="1000" value="10">
+    <!-- Grant Coins Modal -->
+    <div class="modal fade" id="grantCoinsModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Grant Coins to {{ user_profile.username }}</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
-                <div class="mb-3">
-                    <label for="coinDescription" class="form-label">Description</label>
-                    <input type="text" class="form-control" id="coinDescription" value="Admin grant for {{ user_profile.username }}">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label for="coinAmount" class="form-label">Coin Amount</label>
+                        <input type="number" class="form-control" id="coinAmount" min="1" max="1000" value="10">
+                    </div>
+                    <div class="mb-3">
+                        <label for="coinDescription" class="form-label">Description</label>
+                        <input type="text" class="form-control" id="coinDescription" value="Admin grant for {{ user_profile.username }}">
+                    </div>
+                    <div class="alert alert-info">
+                        <i class="fas fa-info-circle"></i>
+                        Current balance: <strong>{{ coin_account.balance|default:0|floatformat:0 }} coins</strong>
+                    </div>
                 </div>
-                <div class="alert alert-info">
-                    <i class="fas fa-info-circle"></i>
-                    Current balance: <strong>{{ coin_account.balance|default:0|floatformat:0 }} coins</strong>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-success" onclick="executeGrantCoins()">Grant Coins</button>
                 </div>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                <button type="button" class="btn btn-success" onclick="executeGrantCoins()">Grant Coins</button>
             </div>
         </div>
     </div>
 </div>
-{% endblock %}
 
-{% block extra_js %}
 <script>
-function showGrantCoinsModal() {
-    new bootstrap.Modal(document.getElementById('grantCoinsModal')).show();
+// Grant Coins Modal Functions - Inline to ensure they load
+window.showGrantCoinsModal = function() {
+    console.log('showGrantCoinsModal called');
+    var modal = document.getElementById('grantCoinsModal');
+    console.log('Modal element:', modal);
+    if (modal) {
+        new bootstrap.Modal(modal).show();
+    } else {
+        console.error('Modal not found!');
+    }
 }
 
-function executeGrantCoins() {
+window.executeGrantCoins = function() {
     const amount = document.getElementById('coinAmount').value;
     const description = document.getElementById('coinDescription').value;
     
@@ -571,7 +578,74 @@ function executeGrantCoins() {
     });
 }
 
-function toggleUserStatus() {
+function showAlert(type, message) {
+    const alertClass = type === 'error' ? 'danger' : type;
+    const alertHtml = `
+        <div class="alert alert-${alertClass} alert-dismissible fade show" role="alert">
+            ${message}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    `;
+    document.querySelector('.container-fluid').insertAdjacentHTML('afterbegin', alertHtml);
+    
+    setTimeout(() => {
+        const alert = document.querySelector('.alert');
+        if (alert) {
+            bootstrap.Alert.getInstance(alert)?.close();
+        }
+    }, 5000);
+}
+
+console.log('Grant Coins functions loaded');
+</script>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Define functions in global scope
+window.showGrantCoinsModal = function() {
+    new bootstrap.Modal(document.getElementById('grantCoinsModal')).show();
+}
+
+window.executeGrantCoins = function() {
+    const amount = document.getElementById('coinAmount').value;
+    const description = document.getElementById('coinDescription').value;
+    
+    if (!amount || amount < 1) {
+        alert('Please enter a valid coin amount.');
+        return;
+    }
+    
+    fetch('{% url "admin_dashboard:user_actions" %}', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/x-www-form-urlencoded',
+            'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value
+        },
+        body: new URLSearchParams({
+            'action': 'grant_coins',
+            'user_id': {{ user_profile.id }},
+            'amount': amount,
+            'description': description
+        })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            showAlert('success', data.message);
+            bootstrap.Modal.getInstance(document.getElementById('grantCoinsModal')).hide();
+            setTimeout(() => location.reload(), 1000);
+        } else {
+            showAlert('error', data.error);
+        }
+    })
+    .catch(error => {
+        showAlert('error', 'An error occurred: ' + error.message);
+    });
+}
+
+window.toggleUserStatus = function() {
     const action = {{ user_profile.is_active|yesno:"'deactivate','activate'" }};
     const message = {{ user_profile.is_active|yesno:"'deactivate','activate'" }} + ' this user account?';
     
@@ -583,7 +657,7 @@ function toggleUserStatus() {
     window.location.href = '{% url "admin_dashboard:user_edit" user_profile.id %}';
 }
 
-function softDeleteUser() {
+window.softDeleteUser = function() {
     if (!confirm('Are you sure you want to soft delete this user account? This action can be reversed.')) {
         return;
     }
@@ -592,7 +666,7 @@ function softDeleteUser() {
     window.location.href = '{% url "admin_dashboard:user_edit" user_profile.id %}';
 }
 
-function restoreUser() {
+window.restoreUser = function() {
     if (!confirm('Are you sure you want to restore this user account?')) {
         return;
     }
@@ -601,11 +675,11 @@ function restoreUser() {
     window.location.href = '{% url "admin_dashboard:user_edit" user_profile.id %}';
 }
 
-function sendNotification() {
+window.sendNotification = function() {
     alert('Notification feature coming soon!');
 }
 
-function viewLoginHistory() {
+window.viewLoginHistory = function() {
     alert('Login history feature coming soon!');
 }
 

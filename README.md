@@ -1,4 +1,4 @@
-# 🎬 KadhaiShorts - Video Streaming Platform
+# 🎬 Kadhai Shorts - Video Streaming Platform
 
 **Cross-platform short video streaming platform with multi-language support and coin-based access control.**
 

@@ -222,10 +222,30 @@ input:checked + .toggle-slider:before {
     display: none;
     align-items: center;
     gap: 0.5rem;
+    z-index: 1000;
 }
 
 .save-indicator.show {
     display: flex;
+}
+
+.save-indicator.error {
+    background: #ef4444;
+}
+
+.pending-changes-badge {
+    background: #f59e0b;
+    color: white;
+    padding: 0.25rem 0.5rem;
+    border-radius: 0.25rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    margin-left: 0.5rem;
+}
+
+.changed-input {
+    border-color: #f59e0b !important;
+    background-color: #fffbeb !important;
 }
 </style>
 {% endblock %}
@@ -238,9 +258,14 @@ input:checked + .toggle-slider:before {
             <h1 class="h2 mb-0">CMS Access Management</h1>
             <p class="text-muted">Manage user access to CMS and assign roles</p>
         </div>
-        <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addUserModal">
-            <i class="fas fa-user-plus me-2"></i>Add User to CMS
-        </button>
+        <div class="d-flex gap-2">
+            <button class="btn btn-success" id="saveAllChanges" style="display: none;">
+                <i class="fas fa-save me-2"></i>Save All Changes
+            </button>
+            <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addUserModal">
+                <i class="fas fa-user-plus me-2"></i>Add User to CMS
+            </button>
+        </div>
     </div>
 
     <!-- Statistics -->
@@ -505,12 +530,112 @@ input:checked + .toggle-slider:before {
 
 {% block extra_js %}
 <script>
-// CMS Access Toggle
+// Track pending changes
+const pendingChanges = {
+    cmsAccess: new Map(), // userId -> boolean
+    roles: new Map() // userId-category -> role
+};
+
+// Track original values
+const originalValues = {
+    cmsAccess: new Map(),
+    roles: new Map()
+};
+
+// Initialize original values
+document.addEventListener('DOMContentLoaded', function() {
+    // Store original CMS access values
+    document.querySelectorAll('.cms-access-toggle').forEach(toggle => {
+        const userId = toggle.dataset.userId;
+        originalValues.cmsAccess.set(userId, toggle.checked);
+    });
+    
+    // Store original role values
+    document.querySelectorAll('.role-dropdown').forEach(select => {
+        const userId = select.dataset.userId;
+        const category = select.dataset.category;
+        const key = `${userId}-${category}`;
+        originalValues.roles.set(key, select.value);
+    });
+    
+    // Initialize Bootstrap tooltips
+    const tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
+    tooltipTriggerList.map(function (tooltipTriggerEl) {
+        return new bootstrap.Tooltip(tooltipTriggerEl);
+    });
+});
+
+// CMS Access Toggle - Track changes only
 document.querySelectorAll('.cms-access-toggle').forEach(toggle => {
-    toggle.addEventListener('change', async function() {
+    toggle.addEventListener('change', function() {
         const userId = this.dataset.userId;
         const enabled = this.checked;
+        const originalValue = originalValues.cmsAccess.get(userId);
         
+        if (enabled !== originalValue) {
+            pendingChanges.cmsAccess.set(userId, enabled);
+            this.parentElement.classList.add('changed-input');
+        } else {
+            pendingChanges.cmsAccess.delete(userId);
+            this.parentElement.classList.remove('changed-input');
+        }
+        
+        // Enable/disable related dropdowns immediately for UX
+        const row = document.querySelector(`[data-user-id="${userId}"]`);
+        const dropdowns = row.querySelectorAll('.role-dropdown');
+        dropdowns.forEach(d => d.disabled = !enabled);
+        
+        updateSaveButton();
+    });
+});
+
+// Role Dropdown Changes - Track changes only
+document.querySelectorAll('.role-dropdown').forEach(select => {
+    select.addEventListener('change', function() {
+        const userId = this.dataset.userId;
+        const category = this.dataset.category;
+        const key = `${userId}-${category}`;
+        const role = this.value;
+        const originalValue = originalValues.roles.get(key);
+        
+        if (role !== originalValue) {
+            pendingChanges.roles.set(key, { userId, category, role });
+            this.classList.add('changed-input');
+        } else {
+            pendingChanges.roles.delete(key);
+            this.classList.remove('changed-input');
+        }
+        
+        updateSaveButton();
+    });
+});
+
+// Update save button visibility
+function updateSaveButton() {
+    const saveButton = document.getElementById('saveAllChanges');
+    const hasChanges = pendingChanges.cmsAccess.size > 0 || pendingChanges.roles.size > 0;
+    
+    if (hasChanges) {
+        saveButton.style.display = 'block';
+        const totalChanges = pendingChanges.cmsAccess.size + pendingChanges.roles.size;
+        saveButton.innerHTML = `<i class="fas fa-save me-2"></i>Save ${totalChanges} Change${totalChanges > 1 ? 's' : ''}`;
+    } else {
+        saveButton.style.display = 'none';
+    }
+}
+
+// Save all changes
+document.getElementById('saveAllChanges').addEventListener('click', async function() {
+    const saveButton = this;
+    saveButton.disabled = true;
+    saveButton.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Saving...';
+    
+    let successCount = 0;
+    let errorCount = 0;
+    const errors = [];
+    
+    // Save CMS access changes
+    for (const [userId, enabled] of pendingChanges.cmsAccess) {
         try {
             const response = await fetch('{% url "admin_dashboard:toggle_cms_access" %}', {
                 method: 'POST',
@@ -524,43 +649,36 @@ document.querySelectorAll('.cms-access-toggle').forEach(toggle => {
             const data = await response.json();
             
             if (data.success) {
-                // Update UI
+                successCount++;
+                // Update original value and UI
+                originalValues.cmsAccess.set(userId, enabled);
+                const toggle = document.querySelector(`.cms-access-toggle[data-user-id="${userId}"]`);
+                toggle.parentElement.classList.remove('changed-input');
+                
+                // Update badge
                 const row = document.querySelector(`[data-user-id="${userId}"]`);
                 const badge = row.querySelector('.status-badge');
-                const dropdowns = row.querySelectorAll('.role-dropdown');
-                
                 if (enabled) {
                     badge.textContent = 'Enabled';
                     badge.classList.remove('status-disabled');
                     badge.classList.add('status-enabled');
-                    dropdowns.forEach(d => d.disabled = false);
                 } else {
                     badge.textContent = 'Disabled';
                     badge.classList.remove('status-enabled');
                     badge.classList.add('status-disabled');
-                    dropdowns.forEach(d => d.disabled = true);
                 }
-                
-                showSaveIndicator();
             } else {
-                alert('Error: ' + data.message);
-                this.checked = !enabled;
+                errorCount++;
+                errors.push(`CMS access: ${data.message}`);
             }
         } catch (error) {
-            console.error('Error:', error);
-            alert('Failed to update CMS access');
-            this.checked = !enabled;
+            errorCount++;
+            errors.push(`CMS access: ${error.message}`);
         }
-    });
-});
-
-// Role Dropdown Changes
-document.querySelectorAll('.role-dropdown').forEach(select => {
-    select.addEventListener('change', async function() {
-        const userId = this.dataset.userId;
-        const category = this.dataset.category;
-        const role = this.value;
-        
+    }
+    
+    // Save role changes
+    for (const [key, change] of pendingChanges.roles) {
         try {
             const response = await fetch('{% url "admin_dashboard:assign_role" %}', {
                 method: 'POST',
@@ -569,24 +687,53 @@ document.querySelectorAll('.role-dropdown').forEach(select => {
                     'X-CSRFToken': '{{ csrf_token }}'
                 },
                 body: JSON.stringify({ 
-                    user_id: userId, 
-                    category: category,
-                    role: role 
+                    user_id: change.userId, 
+                    category: change.category,
+                    role: change.role 
                 })
             });
             
             const data = await response.json();
             
             if (data.success) {
-                showSaveIndicator();
+                successCount++;
+                // Update original value and UI
+                originalValues.roles.set(key, change.role);
+                const select = document.querySelector(`.role-dropdown[data-user-id="${change.userId}"][data-category="${change.category}"]`);
+                select.classList.remove('changed-input');
             } else {
-                alert('Error: ' + data.message);
+                errorCount++;
+                errors.push(`${change.category} role: ${data.message}`);
+                
+                // Check if it's a missing role error
+                if (data.message.includes('does not exist')) {
+                    showRoleMissingError();
+                }
             }
         } catch (error) {
-            console.error('Error:', error);
-            alert('Failed to assign role');
+            errorCount++;
+            errors.push(`${change.category} role: ${error.message}`);
         }
-    });
+    }
+    
+    // Clear pending changes
+    pendingChanges.cmsAccess.clear();
+    pendingChanges.roles.clear();
+    
+    // Update UI
+    saveButton.disabled = false;
+    updateSaveButton();
+    
+    // Show result
+    if (errorCount === 0) {
+        showSaveIndicator(`All ${successCount} changes saved successfully!`, 'success');
+    } else if (successCount > 0) {
+        showSaveIndicator(`${successCount} changes saved, ${errorCount} failed. See details below.`, 'warning');
+        showErrorDetails(errors);
+    } else {
+        showSaveIndicator(`Failed to save changes. See details below.`, 'error');
+        showErrorDetails(errors);
+    }
 });
 
 // User Search in Modal
@@ -671,20 +818,62 @@ document.getElementById('confirmAddUser').addEventListener('click', async functi
     }
 });
 
-function showSaveIndicator() {
+function showSaveIndicator(message, type = 'success') {
     const indicator = document.getElementById('saveIndicator');
-    indicator.classList.add('show');
+    indicator.innerHTML = `
+        <i class="fas fa-${type === 'success' ? 'check-circle' : type === 'error' ? 'exclamation-circle' : 'exclamation-triangle'}"></i>
+        <span>${message}</span>
+    `;
+    indicator.className = 'save-indicator show';
+    if (type === 'error') {
+        indicator.classList.add('error');
+    }
     setTimeout(() => {
         indicator.classList.remove('show');
-    }, 2000);
+    }, 4000);
 }
 
-// Initialize Bootstrap tooltips
-document.addEventListener('DOMContentLoaded', function() {
-    const tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
-    tooltipTriggerList.map(function (tooltipTriggerEl) {
-        return new bootstrap.Tooltip(tooltipTriggerEl);
-    });
-});
+function showErrorDetails(errors) {
+    const errorHtml = `
+        <div class="alert alert-danger alert-dismissible fade show mt-3" role="alert">
+            <h5 class="alert-heading"><i class="fas fa-exclamation-triangle me-2"></i>Save Errors</h5>
+            <ul class="mb-0">
+                ${errors.map(err => `<li>${err}</li>`).join('')}
+            </ul>
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    `;
+    
+    // Insert after the header
+    const existingAlert = document.querySelector('.alert-danger');
+    if (existingAlert) {
+        existingAlert.remove();
+    }
+    
+    const container = document.querySelector('.container-fluid');
+    const header = container.querySelector('.d-flex.justify-content-between');
+    header.insertAdjacentHTML('afterend', errorHtml);
+    
+    // Auto scroll to error
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function showRoleMissingError() {
+    const errorHtml = `
+        <div class="alert alert-warning alert-dismissible fade show mt-3" role="alert">
+            <h5 class="alert-heading"><i class="fas fa-exclamation-circle me-2"></i>CMS Roles Not Initialized</h5>
+            <p>Some CMS roles are missing from the database. Please run the following command to initialize them:</p>
+            <code class="d-block bg-dark text-light p-2 rounded">python manage.py init_cms_roles</code>
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    `;
+    
+    const existingAlert = document.querySelector('.alert-warning');
+    if (!existingAlert) {
+        const container = document.querySelector('.container-fluid');
+        const header = container.querySelector('.d-flex.justify-content-between');
+        header.insertAdjacentHTML('afterend', errorHtml);
+    }
+}
 </script>
 {% endblock %}

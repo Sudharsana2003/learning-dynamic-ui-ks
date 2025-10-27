@@ -1,10 +1,10 @@
 # Translation System - Dynamic Loading with 3-Tier Caching
 
-This document explains the new dynamic translation system implemented in KadhaiShorts.
+This document explains the new dynamic translation system implemented in Kadhai Shorts.
 
 ## 🎯 Overview
 
-KadhaiShorts uses a dynamic backend-driven translation system with intelligent 3-tier caching for optimal performance and offline capability.
+Kadhai Shorts uses a dynamic backend-driven translation system with intelligent 3-tier caching for optimal performance and offline capability.
 
 ### **Key Features**
 
@@ -121,7 +121,7 @@ GET /api/translations/{language_code}.json
   ```json
   {
     "home": {
-      "welcome": "Welcome to KadhaiShorts",
+      "welcome": "Welcome to Kadhai Shorts",
       "featured": "Featured Shows"
     },
     "video": {

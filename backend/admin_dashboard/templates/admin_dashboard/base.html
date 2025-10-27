@@ -198,6 +198,29 @@
             }
         }
 
+        /* User dropdown menu styling */
+        .navbar-nav .dropdown {
+            position: relative;
+        }
+
+        .navbar-nav .dropdown-menu {
+            position: absolute;
+            top: 100%;
+            right: 0;
+            left: auto;
+            margin-top: 0.125rem;
+            min-width: 200px;
+        }
+
+        .navbar-nav .dropdown-toggle {
+            cursor: pointer;
+            white-space: nowrap;
+        }
+
+        .navbar-nav .dropdown-toggle::after {
+            margin-left: 0.5rem;
+        }
+
         /* Collapsible Sidebar Section Styles */
         .sidebar-section {
             margin-bottom: 0.5rem;
@@ -291,13 +314,25 @@
             <span class="navbar-toggler-icon"></span>
         </button>
         
-        <div class="navbar-nav">
-            <div class="nav-item text-nowrap">
-                <div class="nav-link px-3">
-                    <i class="fas fa-user me-1"></i>
+        <div class="navbar-nav ms-auto">
+            <div class="nav-item dropdown">
+                <a class="nav-link dropdown-toggle px-3" href="#" id="userDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false" style="cursor: pointer;">
+                    <i class="fas fa-user-circle me-1"></i>
                     {{ user.username }}
-                    <span class="badge bg-secondary ms-2">{{ user_role }}</span>
-                </div>
+                </a>
+                <ul class="dropdown-menu dropdown-menu-end shadow" aria-labelledby="userDropdown">
+                    <li>
+                        <a class="dropdown-item" href="{% url 'admin_dashboard:profile' %}">
+                            <i class="fas fa-user me-2"></i>My Profile
+                        </a>
+                    </li>
+                    <li><hr class="dropdown-divider"></li>
+                    <li>
+                        <a class="dropdown-item" href="{% url 'admin_dashboard:dashboard_logout' %}">
+                            <i class="fas fa-sign-out-alt me-2"></i>Logout
+                        </a>
+                    </li>
+                </ul>
             </div>
         </div>
     </nav>
@@ -541,13 +576,6 @@
                                     </div>
                                 </li>
                                 {% endif %}
-
-                                <!-- Logout -->
-                                <li class="nav-item">
-                                    <a class="nav-link" href="{% url 'admin_dashboard:dashboard_logout' %}">
-                                        <i class="fas fa-sign-out-alt me-2"></i>Logout
-                                    </a>
-                                </li>
                             </ul>
                         </div>
                     </div>
@@ -558,7 +586,7 @@
             <main class="col-md-9 ms-sm-auto col-lg-10 px-md-4 main">
                 {% if messages %}
                     {% for message in messages %}
-                        <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+                        <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags }}{% endif %} alert-dismissible fade show" role="alert">
                             {{ message }}
                             <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
                         </div>

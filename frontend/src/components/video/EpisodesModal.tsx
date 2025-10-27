@@ -1,5 +1,12 @@
 import React, { useState, useEffect, useMemo, useRef } from "react";
-import { View, Text, TouchableOpacity, FlatList, Image, Animated } from "react-native";
+import {
+  View,
+  Text,
+  TouchableOpacity,
+  FlatList,
+  Image,
+  Animated,
+} from "react-native";
 import Modal from "react-native-modal";
 import * as Haptics from "expo-haptics";
 import { useTranslation } from "react-i18next";
@@ -18,6 +25,7 @@ import { typography } from "theme/typography";
 type Episode = {
   id: number;
   name: string;
+  episode_number?: number; 
   video_duration?: string;
   unlock_time?: any;
   coin_cost?: number;
@@ -54,9 +62,13 @@ const EpisodesModal: React.FC<Props> = ({
   const [showUnlockSuccessModal, setShowUnlockSuccessModal] = useState(false);
   const [showBuyCoinsModal, setShowBuyCoinsModal] = useState(false);
   const [showUnlockTooltip, setShowUnlockTooltip] = useState(false);
-  
+
   // Get user balance from context (replaces manual API calls)
-  const { balance: userBalance, refreshBalance, spendCoins: deductCoins } = useUserBalance();
+  const {
+    balance: userBalance,
+    refreshBalance,
+    spendCoins: deductCoins,
+  } = useUserBalance();
 
   const bounceAnim = useRef(new Animated.Value(0)).current;
 
@@ -91,43 +103,43 @@ const EpisodesModal: React.FC<Props> = ({
     if (visible) {
       refreshBalance();
     }
-  }, [visible, refreshBalance]); 
+  }, [visible, refreshBalance]);
   // Handle unlock logic (deduct coins, unlock episode)
   const handleUnlock = async () => {
     const coinCost = selectedLockedEpisode?.coin_cost ?? 0;
     const currentBalance = userBalance ?? 0;
-    
+
     if (selectedLockedEpisode && currentBalance >= coinCost) {
       try {
         // Store the episode reference before ANY async operations
         const unlockedEpisode = selectedLockedEpisode;
         const unlockedEpisodeId = selectedLockedEpisode.id;
-        
+
         // Optimistically deduct coins (instant UI feedback)
         deductCoins(coinCost);
-        
+
         await spendCoins(
           unlockedEpisodeId,
           selectedLockedEpisode.coin_cost || 0
         );
-        
+
         // Refresh episodes data to update locked status - wait for completion
         await onRefreshEpisodes?.();
-        
+
         // Navigate immediately after episodes refresh
         onEpisodePress(unlockedEpisode);
-        
+
         // Close unlock modal and show success modal
         setShowUnlockModal(false);
         onClose();
         setTimeout(() => {
           setShowUnlockSuccessModal(true);
         }, 300);
-        
+
         // Close unlock modal and show success modal
         setShowUnlockModal(false);
         onClose();
-        
+
         // Show success modal after a brief delay
         setTimeout(() => {
           setShowUnlockSuccessModal(true);
@@ -166,6 +178,21 @@ const EpisodesModal: React.FC<Props> = ({
 
   const handleEpisodePress = (item: Episode) => {
     const locked = item.locked ?? false; // Use locked field from backend
+    
+    // Find the index of the current episode
+    const currentIndex = episodes.findIndex((ep) => ep.id === item.id);
+    
+    // Check if there are any locked episodes before the current one
+    const hasBlockingLockedEpisodes = episodes
+      .slice(0, currentIndex)
+      .some((ep) => ep.locked);
+    
+    // Block access if there are previous locked episodes (even for free episodes)
+    if (hasBlockingLockedEpisodes) {
+      setShowUnlockTooltip(true);
+      return;
+    }
+    
     if (locked) {
       // If this is not the earliest locked episode, show tooltip instead of unlock modal
       if (earliestLockedEpisode && item.id !== earliestLockedEpisode.id) {
@@ -216,7 +243,7 @@ const EpisodesModal: React.FC<Props> = ({
               paddingBottom: 30,
               width: "100%",
             },
-            { transform: [{ translateY: bounceAnim }] }
+            { transform: [{ translateY: bounceAnim }] },
           ]}
         >
           {/* Drag indicator */}
@@ -299,7 +326,9 @@ const EpisodesModal: React.FC<Props> = ({
 
                   {/* Title & Info */}
                   <View style={{ flex: 1 }}>
-                    <Text style={typography.bodyText}>{item?.name}</Text>
+                    <Text style={typography.bodyText}>
+                      {`Ep ${item?.episode_number} - "${item?.name}"`}
+                    </Text>
 
                     {/* Duration or lock info */}
                     {locked ? (

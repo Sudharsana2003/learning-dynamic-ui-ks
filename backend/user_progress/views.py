@@ -1161,7 +1161,7 @@ class HomeScreenView(APIView):
 
         # Latest Releases (enhanced algorithm with popularity scoring)
         latest_releases_qs = (
-            Show.objects.filter(is_coming_soon=False, **genre_filter)
+            Show.objects.filter(is_active=True, is_coming_soon=False, **genre_filter)
             .select_related('genre')
             .annotate(
                 # Popularity metrics
@@ -1194,7 +1194,7 @@ class HomeScreenView(APIView):
 
         # Coming Soon (enhanced with reservation popularity and release date priority)
         coming_soon_qs = (
-            Show.objects.filter(is_coming_soon=True, **genre_filter)
+            Show.objects.filter(is_active=True, is_coming_soon=True, **genre_filter)
             .select_related('genre')
             .annotate(
                 # Reservation-based popularity
@@ -1236,6 +1236,7 @@ class HomeScreenView(APIView):
 
         you_might_like_qs = (
             Show.objects.filter(
+                is_active=True,
                 genre_id__in=watched_genre_ids,
                 is_coming_soon=False,
                 **genre_filter
@@ -1321,7 +1322,7 @@ class HomeScreenView(APIView):
         if section_name == "latest_releases":
             # Enhanced Latest Releases with popularity scoring
             queryset = (
-                Show.objects.filter(is_coming_soon=False, **genre_filter)
+                Show.objects.filter(is_active=True, is_coming_soon=False, **genre_filter)
                 .select_related('genre')
                 .annotate(
                     total_views=Count('episodes__watch_history'),
@@ -1352,7 +1353,7 @@ class HomeScreenView(APIView):
         elif section_name == "coming_soon":
             # Enhanced Coming Soon with reservation popularity
             queryset = (
-                Show.objects.filter(is_coming_soon=True, **genre_filter)
+                Show.objects.filter(is_active=True, is_coming_soon=True, **genre_filter)
                 .select_related('genre')
                 .annotate(
                     reservation_count=Count('reservations'),
@@ -1387,12 +1388,13 @@ class HomeScreenView(APIView):
             recent_show_ids = [history['episode__show_id']
                                for history in recent_watch_history]
             watched_genre_ids = (
-                Show.objects.filter(id__in=recent_show_ids, is_coming_soon=False)
+                Show.objects.filter(id__in=recent_show_ids, is_active=True, is_coming_soon=False)
                 .values_list("genre_id", flat=True)
             )
 
             queryset = (
                 Show.objects.filter(
+                    is_active=True,
                     genre_id__in=watched_genre_ids,
                     is_coming_soon=False,
                     **genre_filter
@@ -1546,6 +1548,7 @@ class SearchView(APIView):
             shows_qs = (
                 Show.objects.filter(
                     Q(title__icontains=query) | Q(description__icontains=query),
+                    is_active=True,
                     is_coming_soon=False
                 )
                 .select_related('genre')
@@ -1557,7 +1560,7 @@ class SearchView(APIView):
         else:
             # Return newest shows for discovery/trending section
             # Exclude coming soon titles to keep discovery focused on available content
-            trending = Show.objects.filter(is_coming_soon=False).order_by("-created_at")
+            trending = Show.objects.filter(is_active=True, is_coming_soon=False).order_by("-created_at")
             shows_qs = trending
             # Add episode count for consistency with search results
             shows_qs = shows_qs.select_related('genre').annotate(
@@ -1748,7 +1751,11 @@ def continue_watching_episodes(request):
 
     data = []
     for show_id in watched_shows:
-        show = Show.objects.get(id=show_id)
+        show = Show.objects.filter(id=show_id, is_active=True).first()
+        
+        # Skip if show is not active
+        if not show:
+            continue
 
         # Get the last episode in the series
         last_episode = show.episodes.filter(
@@ -1849,7 +1856,11 @@ def continue_watching_series(request):
             continue
         seen_shows.add(show_id)
 
-        show = Show.objects.get(id=show_id)
+        show = Show.objects.filter(id=show_id, is_active=True).first()
+        
+        # Skip if show is not active
+        if not show:
+            continue
 
         # Get the last episode in the series
         last_episode = show.episodes.filter(
@@ -2012,7 +2023,11 @@ def watch_again_series(request):
             continue
         seen_shows.add(show_id)
 
-        show = Show.objects.get(id=show_id)
+        show = Show.objects.filter(id=show_id, is_active=True).first()
+        
+        # Skip if show is not active
+        if not show:
+            continue
 
         # Get the last episode (highest episode number) in the series
         last_episode = show.episodes.filter(
