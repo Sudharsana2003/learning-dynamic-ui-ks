@@ -96,6 +96,34 @@ def create_authenticated_stream_url(episode, expires_in=1800, quality='auto')
 
 **Security**: All tokens have `downloadable=False` by default to prevent video downloads.
 
+**Video Upload Methods**:
+- **Direct Upload**: For files <200MB, uses Cloudflare's direct upload API via browser
+- **URL Import**: For any file size, Cloudflare downloads from publicly accessible URLs (Dropbox, direct links, etc.)
+
+**Why TUS Protocol Was Removed**:
+TUS (resumable upload protocol) requires exposing the Cloudflare API token in browser requests, which grants full account access. This is a security risk. Browser-based TUS was removed in favor of the Azure Blob → Cloudflare URL import pattern.
+
+**Future Large File Upload Pattern** (not yet implemented):
+- Upload large video files to Azure Blob Storage (same pattern as audio files today)
+- Use URL import to pull from Azure Blob to Cloudflare Stream
+- Provides reliable large file handling without API token exposure
+- Azure handles the chunked upload from browser, Cloudflare downloads from Azure
+
+```python
+# Dashboard UI exposes two methods:
+# 1. Direct upload for small files
+episode.generate_upload_url()  # Returns uploadURL for <200MB files
+
+# 2. URL import for cloud files
+CloudflareStreamClient().upload_from_url(video_url)  # Any size, Cloudflare downloads
+
+# Future: Azure Blob → Cloudflare pattern (similar to audio uploads)
+# 1. Upload video to Azure Blob Storage (browser → Azure, no API token needed)
+# 2. Get public/SAS URL from Azure Blob
+# 3. Call CloudflareStreamClient().upload_from_url(azure_blob_url)
+# This mirrors the proven audio upload architecture
+```
+
 ### 3. Multi-Language Audio Support
 Episodes have multiple audio tracks, switched seamlessly during playback:
 ```python
@@ -268,6 +296,8 @@ ExpoPushService.send_to_all_users("New Episode!", "Watch now!")
 8. **Cross-Platform URLs**: Mobile apps require different URL patterns than web for deep linking
 9. **Signed URLs**: Have 30-minute TTL by default - implement refresh logic for long sessions
 10. **Push Notifications**: Both FCM and Expo Push API implemented - use Expo for bulk notifications
+11. **Upload Methods**: Dashboard UI exposes direct upload (<200MB) and URL import (any size). For future large file support, use Azure Blob → Cloudflare pattern like audio files.
+12. **Google Drive URLs**: Not recommended for URL import - use Dropbox with `?dl=1` or direct server URLs instead
 
 ## File Structure Priorities
 

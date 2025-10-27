@@ -112,19 +112,19 @@ def dashboard_logout(request):
 def profile(request):
     """User profile page showing account info and permissions"""
     from .permissions import user_permissions
-    
+
     user_roles = request.user.cms_roles.select_related('role').all()
-    
+
     # Get permissions using the context processor
     permissions_context = user_permissions(request)
-    
+
     context = {
         'user_roles': user_roles,
         'user_permissions': permissions_context.get('user_permissions', {}),
         'user_role': permissions_context.get('user_role', ''),
         'is_super_admin': permissions_context.get('is_super_admin', False),
     }
-    
+
     return render(request, 'admin_dashboard/profile.html', context)
 
 # Dashboard Views
@@ -271,7 +271,8 @@ def show_create(request):
         except IntegrityError as e:
             if 'unique constraint' in str(e).lower() or 'UNIQUE constraint' in str(e):
                 show_title = request.POST.get('title')
-                messages.error(request, f'A show with the title "{show_title}" already exists. Please choose a different title.')
+                messages.error(
+                    request, f'A show with the title "{show_title}" already exists. Please choose a different title.')
             else:
                 messages.error(request, f'Error creating show: {str(e)}')
         except Exception as e:
@@ -334,7 +335,8 @@ def show_edit(request, show_id):
         except IntegrityError as e:
             if 'unique constraint' in str(e).lower() or 'UNIQUE constraint' in str(e):
                 show_title = request.POST.get('title')
-                messages.error(request, f'A show with the title "{show_title}" already exists. Please choose a different title.')
+                messages.error(
+                    request, f'A show with the title "{show_title}" already exists. Please choose a different title.')
             else:
                 messages.error(request, f'Error updating show: {str(e)}')
         except Exception as e:
@@ -360,16 +362,16 @@ def toggle_show_active(request, show_id):
     """Toggle show active status - Content Manager+ access"""
     if request.method != 'POST':
         return JsonResponse({'success': False, 'message': 'Invalid request method'}, status=405)
-    
+
     try:
         show = get_object_or_404(Show, id=show_id)
-        
+
         # Toggle the is_active status
         show.is_active = not show.is_active
         show.save()
-        
+
         status_text = 'enabled' if show.is_active else 'disabled'
-        
+
         return JsonResponse({
             'success': True,
             'is_active': show.is_active,
@@ -460,7 +462,8 @@ def episode_create(request, show_id):
         except IntegrityError as e:
             if 'unique constraint' in str(e).lower() or 'UNIQUE constraint' in str(e):
                 episode_title = request.POST.get('title')
-                messages.error(request, f'An episode with the title "{episode_title}" already exists. Please choose a different title.')
+                messages.error(
+                    request, f'An episode with the title "{episode_title}" already exists. Please choose a different title.')
             else:
                 messages.error(request, f'Error creating episode: {str(e)}')
         except Exception as e:
@@ -523,7 +526,8 @@ def episode_edit(request, episode_id):
         except IntegrityError as e:
             if 'unique constraint' in str(e).lower() or 'UNIQUE constraint' in str(e):
                 episode_title = request.POST.get('title')
-                messages.error(request, f'An episode with the title "{episode_title}" already exists. Please choose a different title.')
+                messages.error(
+                    request, f'An episode with the title "{episode_title}" already exists. Please choose a different title.')
             else:
                 messages.error(request, f'Error updating episode: {str(e)}')
         except Exception as e:
@@ -592,6 +596,88 @@ def generate_upload_url(request, episode_id):
 
 
 @login_required
+@requires_content_manager
+@csrf_exempt
+@require_http_methods(["POST"])
+def upload_from_url(request, episode_id):
+    """
+    Upload video from public URL (Google Drive, Dropbox, etc.) - Content Manager+ access.
+
+    Cloudflare downloads the video from the provided URL. Ideal for large files
+    stored in cloud services. The URL must be publicly accessible.
+    """
+    episode = get_object_or_404(Episode, id=episode_id)
+
+    try:
+        request_data = json.loads(request.body) if request.body else {}
+        video_url = request_data.get('video_url', '').strip()
+
+        if not video_url:
+            return JsonResponse({
+                'success': False,
+                'error': 'Video URL is required'
+            }, status=400)
+
+        logger.info(f"Uploading from URL for episode {episode_id}: {video_url}")
+
+        # Use CloudflareStreamClient to upload from URL
+        from contents.cloudflare_utils import CloudflareStreamClient
+        client = CloudflareStreamClient()
+
+        # Prepare metadata for Cloudflare
+        metadata = {
+            'episode_id': str(episode.id),
+            'episode_number': str(episode.episode_number),
+            'source': 'url_upload',
+            'source_url': video_url
+        }
+
+        if episode.show:
+            metadata['show_id'] = str(episode.show.id)
+            metadata['show_title'] = episode.show.title
+
+        response = client.upload_from_url(
+            video_url=video_url,
+            meta=metadata,
+            require_signed_urls=True
+        )
+
+        if response.success:
+            # Update episode with new video ID
+            episode.cloudflare_video_id = response.data['video_id']
+            episode.processing_status = 'queued'
+            episode.save(update_fields=['cloudflare_video_id', 'processing_status'])
+
+            logger.info(
+                f"URL upload initiated for episode {episode_id}, video_id: {response.data['video_id']}")
+
+            return JsonResponse({
+                'success': True,
+                'video_id': response.data['video_id'],
+                'status': response.data.get('status', 'queued'),
+                'message': 'Video upload from URL initiated. Cloudflare is downloading the video.',
+                'recommended_for': 'Large files from cloud storage (any size)'
+            })
+        else:
+            return JsonResponse({
+                'success': False,
+                'error': response.error or 'Failed to upload from URL'
+            }, status=400)
+
+    except json.JSONDecodeError:
+        return JsonResponse({
+            'success': False,
+            'error': 'Invalid JSON in request body'
+        }, status=400)
+    except Exception as e:
+        logger.error(f"Error uploading from URL for episode {episode_id}: {str(e)}")
+        return JsonResponse({
+            'success': False,
+            'error': f'Failed to upload from URL: {str(e)}'
+        }, status=500)
+
+
+@login_required
 @requires_content_reader
 @csrf_exempt
 @require_http_methods(["POST"])
@@ -614,7 +700,7 @@ def generate_preview_url(request, episode_id):
         # the CloudflareStreamClient instead of using create_authenticated_stream_url
         # which checks is_streamable (includes is_active requirement)
         from contents.cloudflare_utils import CloudflareStreamClient
-        
+
         client = CloudflareStreamClient()
         url_response = client.create_signed_url(
             video_id=episode.cloudflare_video_id,
@@ -682,7 +768,8 @@ def generate_preview_url(request, episode_id):
             }, status=500)
 
     except Exception as e:
-        logger.error(f"Error generating preview URL for episode {episode_id}: {str(e)}", exc_info=True)
+        logger.error(
+            f"Error generating preview URL for episode {episode_id}: {str(e)}", exc_info=True)
         return JsonResponse({
             'success': False,
             'error': f'Failed to generate preview URL: {str(e)}'
@@ -1999,7 +2086,7 @@ def purchase_list(request):
 
     if platform_filter != 'all':
         orders = orders.filter(platform=platform_filter)
-    
+
     if package_filter != 'all':
         orders = orders.filter(package_id=package_filter)
 
@@ -2080,7 +2167,7 @@ def export_purchase_orders(request):
 
         if platform_filter != 'all':
             orders = orders.filter(platform=platform_filter)
-        
+
         if package_filter != 'all':
             orders = orders.filter(package_id=package_filter)
 
@@ -2100,7 +2187,7 @@ def export_purchase_orders(request):
         response['Content-Disposition'] = f'attachment; filename="purchase_orders_{timezone.now().strftime("%Y%m%d_%H%M%S")}.csv"'
 
         writer = csv.writer(response)
-        
+
         # Write header
         writer.writerow([
             'Order ID',
@@ -2122,10 +2209,11 @@ def export_purchase_orders(request):
             # Format phone number as text to prevent scientific notation
             phone_number = ''
             if order.user and order.user.phone_number:
-                phone_number = f"'{order.user.phone_number}"  # Prefix with ' to force text format in Excel
+                # Prefix with ' to force text format in Excel
+                phone_number = f"'{order.user.phone_number}"
             else:
                 phone_number = 'N/A'
-            
+
             writer.writerow([
                 str(order.id),
                 phone_number,
@@ -2137,12 +2225,14 @@ def export_purchase_orders(request):
                 order.platform.upper() if order.platform else 'N/A',
                 order.revenuecat_transaction_id if order.revenuecat_transaction_id else 'N/A',
                 order.store_transaction_id if order.store_transaction_id else 'N/A',
-                order.created_at.strftime('%Y-%m-%d %H:%M:%S') if order.created_at else 'N/A',
-                order.completed_at.strftime('%Y-%m-%d %H:%M:%S') if order.completed_at else 'N/A'
+                order.created_at.strftime(
+                    '%Y-%m-%d %H:%M:%S') if order.created_at else 'N/A',
+                order.completed_at.strftime(
+                    '%Y-%m-%d %H:%M:%S') if order.completed_at else 'N/A'
             ])
 
         return response
-    
+
     except Exception as e:
         logger.error(f"Error exporting purchase orders: {str(e)}")
         import traceback

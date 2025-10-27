@@ -8,7 +8,7 @@ urlpatterns = [
     # Authentication
     path('login/', views.dashboard_login, name='dashboard_login'),
     path('logout/', views.dashboard_logout, name='dashboard_logout'),
-    
+
     # Profile
     path('profile/', views.profile, name='profile'),
 
@@ -31,7 +31,8 @@ urlpatterns = [
     path('shows/create/', views.show_create, name='show_create'),
     path('shows/<int:show_id>/', views.show_detail, name='show_detail'),
     path('shows/<int:show_id>/edit/', views.show_edit, name='show_edit'),
-    path('shows/<int:show_id>/toggle-active/', views.toggle_show_active, name='toggle_show_active'),
+    path('shows/<int:show_id>/toggle-active/',
+         views.toggle_show_active, name='toggle_show_active'),
 
     # Episode management
     path('shows/<int:show_id>/episodes/create/',
@@ -42,6 +43,8 @@ urlpatterns = [
     # Video upload API endpoints
     path('episodes/<int:episode_id>/generate-upload-url/',
          views.generate_upload_url, name='generate_upload_url'),
+    path('episodes/<int:episode_id>/upload-from-url/',
+         views.upload_from_url, name='upload_from_url'),
     path('episodes/<int:episode_id>/refresh-status/',
          views.refresh_video_status, name='refresh_video_status'),
     path('episodes/<int:episode_id>/preview-url/',

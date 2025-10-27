@@ -28,7 +28,8 @@ class Show(models.Model):
     )
     description = models.TextField(blank=True)
     is_coming_soon = models.BooleanField(default=False)
-    is_active = models.BooleanField(default=True, help_text="Show is visible to users when active")
+    is_active = models.BooleanField(
+        default=True, help_text="Show is visible to users when active")
     created_at = models.DateTimeField(default=timezone.now)
     tags = models.CharField(max_length=255, blank=True)
     trailer_url = models.URLField(blank=True, null=True)
