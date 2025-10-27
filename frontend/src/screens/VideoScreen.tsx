@@ -917,12 +917,13 @@ const VideoScreen = ({
     if (isLocked) {
       setCurrentEpisode(currentEp);
       modalStateMachine.showModal("unlock", currentEp);
+
       // Refresh balance from context (uses cache if fresh)
       refreshBalance(true);
     } else {
       modalStateMachine.closeModal();
     }
-  }, [isActive, episodeId, episodePlayback, episodes, refreshBalance]);
+  }, [isActive, episodeId, episodes, refreshBalance]);
 
   // Safe wrapper for playingChange event to prevent "shared object released" errors
   const { isPlaying } = useEvent(player, "playingChange", {
