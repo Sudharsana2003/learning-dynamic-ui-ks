@@ -1605,7 +1605,7 @@ const VideoScreen = ({
             onSelectEpisode?.(ep.id);
           }}
           showTitle={episodes[0]?.show?.title}
-          genre={episodes[0]?.genre?.name}
+          genre={episodes[0]?.show?.genre?.name}
           onRefreshEpisodes={onRefreshEpisodes}
           refreshPlaybackData={refreshPlaybackData}
         />
