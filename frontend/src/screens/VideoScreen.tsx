@@ -1,5 +1,8 @@
 import React, { useState, useRef, useEffect } from "react";
 import { View, Text, Share, Alert, BackHandler, Platform } from "react-native";
+import { useNavigation } from "@react-navigation/native"; // 1. Add useNavigation
+import BackButton from "@/components/StyledBackButton"; // 3. Add BackButton
+import { scaleSize } from "../utils/responsiveUtils"; // 4. Add scaleSize
 import { LinearGradient } from "expo-linear-gradient";
 import { useEvent } from "expo";
 import { useVideoPlayer } from "expo-video";
@@ -25,7 +28,6 @@ import UnlockSuccessModal from "@components/video/UnlockSuccessModal";
 import BuyCoinsModal from "@components/video/BuyCoinsModal";
 import VideoProgressTracker from "../components/video/VideoProgressTracker";
 import { typography } from "theme/typography";
-import BackButton from "@/components/StyledBackButton";
 import {
   addEpisodeToMyList,
   getMyListEpisodeStatus,
@@ -95,6 +97,8 @@ const VideoScreen = ({
   getValidStreamData,
   onModalStateChange,
 }: VideoScreenProps) => {
+  const navigation = useNavigation(); // Get navigation object
+
   // Initialize video analytics
   const {
     logStart,
@@ -1441,28 +1445,31 @@ const VideoScreen = ({
   return (
     <ErrorBoundary>
       <View style={{ flex: 1, backgroundColor: "black", overflow: "hidden" }}>
-        {/* Temporary Hidden - Back Button */}
-        {/* <View
-        style={{
-          position: "absolute",
-          top: 48,
-          left: 16,
-          zIndex: 99,
-        }}
-        pointerEvents="box-none"
-      >
-        <BackButton
-          onPress={() => {
-            if (episodesVisible) {
-              setEpisodesVisible(false);
-            } else {
-              navigation.goBack?.();
-            }
+        {/* Back Button - Now placed here to be always visible */}
+        <View
+          style={{
+            position: "absolute",
+            top: scaleSize(20), // Position below status bar
+            left: scaleSize(16),
+            zIndex: 99, // Ensure it's on top of other UI
           }}
-          label={episodesVisible ? showTitle : " "}
-          color="#FFFFFF"
-        />
-      </View> */}
+          pointerEvents="box-none"
+        >
+          <BackButton
+            onPress={() => {
+              if (episodesVisible) {
+                handleEpisodesModalClose();
+              } else {
+                if (navigation.canGoBack()) {
+                  navigation.goBack();
+                }
+              }
+            }}
+            label={episodesVisible ? episodes[0]?.show?.title : " "}
+            color="#FFFFFF"
+          />
+        </View>
+
         {/* Video Progress Tracker Component */}
         <VideoProgressTracker
           player={player}
@@ -1494,6 +1501,7 @@ const VideoScreen = ({
               duration={duration}
               episodeTitle={episodeTitle}
               showThumbnailOverlay={isLocked} // Show thumbnail overlay for locked videos
+              // No longer passing back button props here
             />
           )
         )}
