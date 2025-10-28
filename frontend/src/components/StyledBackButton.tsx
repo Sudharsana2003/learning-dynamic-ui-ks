@@ -1,5 +1,6 @@
 import React from "react";
-import { Pressable, Text } from "react-native";
+import { Pressable } from "react-native";
+import GlobalText from './common/GlobalText';
 import { BackButtonProps } from "@/types/components";
 import BackIcon from "@/components/common/BackIcon";
 import { typography } from "theme/typography";
@@ -19,7 +20,7 @@ const BackButton = ({ onPress, label, labelStyle, color }: BackButtonProps) => {
     >
       <BackIcon color={color || "#ffffff"} size={24} />
       {label && (
-        <Text
+  <GlobalText
           style={{
             ...labelStyle,
             ...typography.bodyText,
@@ -28,7 +29,7 @@ const BackButton = ({ onPress, label, labelStyle, color }: BackButtonProps) => {
           }}
         >
           {label}
-        </Text>
+  </GlobalText>
       )}
     </Pressable>
   );

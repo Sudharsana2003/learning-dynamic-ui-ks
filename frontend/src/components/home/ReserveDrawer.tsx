@@ -1,5 +1,6 @@
 import React from "react";
-import { View, Text, Image, StyleSheet } from "react-native";
+import { View, Image, StyleSheet } from "react-native";
+import GlobalText from '../common/GlobalText';
 import Modal from "react-native-modal";
 import StyledSolidButton from "../StyledSolidButton";
 import { typography } from "../../theme/typography";
@@ -53,29 +54,29 @@ const ReserveDrawer: React.FC<ReserveDrawerProps> = ({
             resizeMode="cover"
           />
           <View style={{ flex: 1, marginLeft: 12 }}>
-            <Text style={typography.heading2}>{show.title}</Text>
-            <Text style={[typography.smallText, { marginTop: 2 }]}>
+            <GlobalText style={typography.heading2}>{show.title}</GlobalText>
+            <GlobalText style={[typography.smallText, { marginTop: 2 }]}> 
               {show.genre}
-            </Text>
+            </GlobalText>
             <View style={styles.episodesBadge}>
-              <Text style={[typography.smallText, { color: "#999" }]}>
+              <GlobalText style={[typography.smallText, { color: "#999" }]}> 
                 {t("reserve_drawer.episodes", { count: show.episodesCount })}
-              </Text>
+              </GlobalText>
             </View>
           </View>
         </View>
         <View style={styles.row}>
           <View style={{ flexDirection: "row", alignItems: "center", flex: 1 }}>
             <LockIcon height={16} width={16} />
-            <Text style={typography.bodyText}>
+            <GlobalText style={typography.bodyText}>
               {t("reserve_drawer.coming_soon")}
-            </Text>
+            </GlobalText>
           </View>
           <View style={{ flexDirection: "row", alignItems: "center" }}>
             <TeamIcon height={20} width={20} />
-            <Text style={typography.bodyText}>
+            <GlobalText style={typography.bodyText}>
               {t("reserve_drawer.reserved", { count: show.reservedCount })}
-            </Text>
+            </GlobalText>
           </View>
         </View>
         <View style={styles.buttonRow}>
@@ -95,9 +96,9 @@ const ReserveDrawer: React.FC<ReserveDrawerProps> = ({
             style={{ flex: 1, width: "50%" }}
           />
         </View>
-        <Text style={[typography.smallText, { marginTop: 16 }]}>
+  <GlobalText style={[typography.smallText, { marginTop: 16 }]}> 
           {show.description}
-        </Text>
+  </GlobalText>
       </View>
     </Modal>
   );

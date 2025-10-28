@@ -1,5 +1,6 @@
 import React, { useMemo } from "react";
-import { View, Text, StyleSheet, Pressable, Image } from "react-native";
+import { View, StyleSheet, Pressable, Image } from "react-native";
+import GlobalText from '../common/GlobalText';
 import Modal from "react-native-modal";
 import CoinIcon from "@assets/videoPlayer/episodeDrawerIcons/CoinIcon.svg";
 import { typography } from "theme/typography";
@@ -84,9 +85,9 @@ const UnlockEpisodeModal: React.FC<UnlockEpisodeModalProps> = ({
           }}
         >
           <View style={{ flex: 1 }}>
-            <Text style={[typography.heading2, { textAlign: "center" }]}>
+            <GlobalText style={[typography.heading2, { textAlign: "center" }]}> 
               {t("unlock_episode_modal.title")}
-            </Text>
+            </GlobalText>
           </View>
           <Pressable onPress={handleClose} style={{ marginLeft: 8 }}>
             <CloseIcon size={18} color="#929596" />
@@ -95,30 +96,30 @@ const UnlockEpisodeModal: React.FC<UnlockEpisodeModalProps> = ({
         {/* Episode */}
         <View style={styles.epRow}>
           <Image source={{ uri: poster }} style={styles.epImage} />
-          <Text style={typography.bodyText}>
+          <GlobalText style={typography.bodyText}> 
             Ep {epNum} - “{epTitle}”
-          </Text>
+          </GlobalText>
         </View>
 
         {/* Cost & Balance */}
         <View style={styles.metaRow}>
           <View style={styles.metaBlock}>
-            <Text style={[typography.bodyText, { color: "#929596" }]}>
+            <GlobalText style={[typography.bodyText, { color: "#929596" }]}> 
               This Episode:{" "}
-            </Text>
+            </GlobalText>
             <View style={styles.coinRow}>
               <CoinIcon width={14} height={15} />
-              <Text style={typography.bodyText}>{cost}</Text>
+              <GlobalText style={typography.bodyText}>{cost}</GlobalText>
             </View>
           </View>
 
           <View style={styles.metaBlock}>
-            <Text style={[typography.bodyText, { color: "#929596" }]}>
+            <GlobalText style={[typography.bodyText, { color: "#929596" }]}> 
               Your Balance:{" "}
-            </Text>
+            </GlobalText>
             <View style={styles.coinRow}>
               <CoinIcon width={14} height={15} />
-              <Text style={typography.bodyText}>{userBalance}</Text>
+              <GlobalText style={typography.bodyText}>{userBalance}</GlobalText>
             </View>
           </View>
         </View>
@@ -126,7 +127,7 @@ const UnlockEpisodeModal: React.FC<UnlockEpisodeModalProps> = ({
         {/* Actions */}
         <View style={styles.actions}>
           <Pressable onPress={handleClose} style={styles.cancelTap}>
-            <Text style={typography.bodyText}>Cancel</Text>
+            <GlobalText style={typography.bodyText}>Cancel</GlobalText>
           </Pressable>
 
           {/* Check if this is the earliest locked episode (sequential unlock enforcement) */}
@@ -136,9 +137,9 @@ const UnlockEpisodeModal: React.FC<UnlockEpisodeModalProps> = ({
               style={[styles.primaryBtn, styles.primaryBtnDisabled]} 
               disabled
             >
-              <Text style={[typography.bodyText, styles.disabledBtnText]}>
+              <GlobalText style={[typography.bodyText, styles.disabledBtnText]}> 
                 {t("unlock_episode_modal.unlock_previous_first")}
-              </Text>
+              </GlobalText>
             </Pressable>
           ) : (
             // Primary action: Unlock or Buy Coins
@@ -146,14 +147,14 @@ const UnlockEpisodeModal: React.FC<UnlockEpisodeModalProps> = ({
               <Pressable style={styles.primaryBtn} onPress={handleUnlock}>
                 <View style={styles.primaryInner}>
                   <CoinIcon width={15} height={15} />
-                  <Text style={typography.bodyText}>{t("unlock_episode_modal.unlock_now")}</Text>
+                  <GlobalText style={typography.bodyText}>{t("unlock_episode_modal.unlock_now")}</GlobalText>
                 </View>
               </Pressable>
             ) : (
               <Pressable style={styles.primaryBtn} onPress={onBuyCoins}>
                 <View style={styles.primaryInner}>
                   <CoinIcon width={14} height={14} />
-                  <Text style={typography.bodyText}>{t("unlock_episode_modal.buy_more_coins")}</Text>
+                  <GlobalText style={typography.bodyText}>{t("unlock_episode_modal.buy_more_coins")}</GlobalText>
                 </View>
               </Pressable>
             )
@@ -162,16 +163,16 @@ const UnlockEpisodeModal: React.FC<UnlockEpisodeModalProps> = ({
 
         {/* Helper messages */}
         {!isEarliestLocked && actualEarliestLocked && (
-          <Text style={styles.helper}>
+          <GlobalText style={styles.helper}> 
             {t("unlock_episode_modal.sequential_unlock_message", {
               episodeNumber: actualEarliestLocked.episode_number
             })}
-          </Text>
+          </GlobalText>
         )}
         {isEarliestLocked && !canUnlock && (
-          <Text style={styles.helper}>
+          <GlobalText style={styles.helper}> 
             {t("unlock_episode_modal.need_more_coins")}
-          </Text>
+          </GlobalText>
         )}
       </View>
     </Modal>

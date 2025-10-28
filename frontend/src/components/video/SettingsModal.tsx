@@ -1,5 +1,6 @@
 import React, { useRef } from "react";
-import { View, Text, TouchableOpacity, Animated } from "react-native";
+import { View, TouchableOpacity, Animated } from "react-native";
+import GlobalText from '../common/GlobalText';
 import Modal from "react-native-modal";
 import * as Haptics from "expo-haptics";
 import { useTranslation } from "react-i18next";
@@ -120,7 +121,7 @@ const SettingsModal: React.FC<Props> = ({
         />
 
         {/* Header */}
-        <Text style={typography.heading2}>{t("settings_modal.title")}</Text>
+  <GlobalText style={typography.heading2}>{t("settings_modal.title")}</GlobalText>
 
         {/* Audio Language */}
         <TouchableOpacity
@@ -142,17 +143,17 @@ const SettingsModal: React.FC<Props> = ({
         >
           <AudioIcon width={22} height={22} style={{ marginRight: 12 }} />
           <View style={{ flexDirection: "row", alignItems: "center" }}>
-            <Text style={[typography.bodyText, { color: "#929596" }]}>
+            <GlobalText style={[typography.bodyText, { color: "#929596" }]}> 
               {t("settings_modal.audio_language")}:
-            </Text>
-            <Text
+            </GlobalText>
+            <GlobalText
               style={[
                 typography.bodyText,
                 { marginLeft: 6, color: "#929596", fontWeight: "bold" },
               ]}
             >
               {selectedLanguage}
-            </Text>
+            </GlobalText>
           </View>
           <RightArrowIcon
             width={22}
@@ -181,17 +182,17 @@ const SettingsModal: React.FC<Props> = ({
         >
           <HdVideoIcon width={22} height={22} style={{ marginRight: 12 }} />
           <View style={{ flexDirection: "row", alignItems: "center" }}>
-            <Text style={[typography.bodyText, { color: "#929596" }]}>
+            <GlobalText style={[typography.bodyText, { color: "#929596" }]}> 
               {t("settings_modal.video_quality")}:
-            </Text>
-            <Text
+            </GlobalText>
+            <GlobalText
               style={[
                 typography.bodyText,
                 { marginLeft: 6, color: "#929596", fontWeight: "bold" },
               ]}
             >
               {getQualityDisplayLabel(selectedQuality)}
-            </Text>
+            </GlobalText>
           </View>
           <RightArrowIcon
             width={22}
@@ -224,17 +225,17 @@ const SettingsModal: React.FC<Props> = ({
             style={{ marginRight: 12 }}
           />
           <View style={{ flexDirection: "row", alignItems: "center" }}>
-            <Text style={[typography.bodyText, { color: "#929596" }]}>
+            <GlobalText style={[typography.bodyText, { color: "#929596" }]}> 
               {t("settings_modal.playback_speed")}:
-            </Text>
-            <Text
+            </GlobalText>
+            <GlobalText
               style={[
                 typography.bodyText,
                 { marginLeft: 6, color: "#929596", fontWeight: "bold" },
               ]}
             >
               {playbackSpeed.toFixed(1)}x
-            </Text>
+            </GlobalText>
           </View>
           <RightArrowIcon
             width={20}

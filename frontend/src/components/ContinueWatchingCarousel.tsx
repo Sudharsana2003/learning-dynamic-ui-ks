@@ -8,13 +8,13 @@
 import React from 'react';
 import {
   View,
-  Text,
   ScrollView,
   TouchableOpacity,
   Image,
   StyleSheet,
   Dimensions,
 } from 'react-native';
+import GlobalText from './common/GlobalText';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { ContinueWatchingSeries } from '../api/continueWatching';
@@ -38,7 +38,7 @@ export const ContinueWatchingCarousel: React.FC<ContinueWatchingCarouselProps> =
   if (isLoading) {
     return (
       <View style={styles.container}>
-        <Text style={styles.sectionTitle}>Continue Watching</Text>
+        <GlobalText style={styles.sectionTitle}>Continue Watching</GlobalText>
         <ScrollView 
           horizontal 
           showsHorizontalScrollIndicator={false}
@@ -56,7 +56,7 @@ export const ContinueWatchingCarousel: React.FC<ContinueWatchingCarouselProps> =
 
   return (
     <View style={styles.container}>
-      <Text style={styles.sectionTitle}>Continue Watching</Text>
+      <GlobalText style={styles.sectionTitle}>Continue Watching</GlobalText>
       <ScrollView 
         horizontal 
         showsHorizontalScrollIndicator={false}
@@ -89,19 +89,19 @@ export const ContinueWatchingCarousel: React.FC<ContinueWatchingCarouselProps> =
               
               {/* Episode Info */}
               <View style={styles.episodeOverlay}>
-                <Text style={styles.nextEpisodeText}>
+                <GlobalText style={styles.nextEpisodeText}>
                   Next: Episode {item.next_episode.episode_number}
-                </Text>
+                </GlobalText>
               </View>
             </View>
             
             <View style={styles.seriesInfo}>
-              <Text style={styles.seriesTitle} numberOfLines={2}>
+              <GlobalText style={styles.seriesTitle} numberOfLines={2}>
                 {item.show_title}
-              </Text>
-              <Text style={styles.episodeInfo} numberOfLines={1}>
+              </GlobalText>
+              <GlobalText style={styles.episodeInfo} numberOfLines={1}>
                 {item.next_episode.episode_title}
-              </Text>
+              </GlobalText>
             </View>
           </TouchableOpacity>
         ))}

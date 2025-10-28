@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from "react";
-import { View, Text, StyleSheet, Pressable, Switch, Platform } from "react-native";
+import { View, StyleSheet, Pressable, Switch } from "react-native";
+import GlobalText from '../components/common/GlobalText';
 import { useNavigation, useFocusEffect } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { RootStackParamList } from "../types/navigation";
@@ -260,9 +261,9 @@ const SettingsScreen = () => {
           <View style={styles.menuItem}>
             <View style={styles.menuItemText}>
               <NotificationIcon />
-              <Text style={[typography.bodyText, styles.menuText]}>
+              <GlobalText style={[typography.bodyText, styles.menuText]}>
                 {t("settings_screen.notification")}
-              </Text>
+              </GlobalText>
             </View>
             <View style={styles.switchContainer}>
               <Switch
@@ -280,14 +281,14 @@ const SettingsScreen = () => {
           <Pressable style={styles.menuItem} onPress={handleLanguagePress}>
             <View style={styles.menuItemText}>
               <LanguageIcon />
-              <Text style={[typography.bodyText, styles.menuText]}>
+              <GlobalText style={[typography.bodyText, styles.menuText]}>
                 {t("settings_screen.language")}
-              </Text>
+              </GlobalText>
             </View>
             <View style={styles.menuItemRight}>
-              <Text style={[typography.bodyText, styles.menuValue]}>
+              <GlobalText style={[typography.bodyText, styles.menuValue]}>
                 {currentLanguage}
-              </Text>
+              </GlobalText>
               <RightArrow width={scaleSize(6)} height={scaleSize(10)} />
             </View>
           </Pressable>
@@ -295,14 +296,14 @@ const SettingsScreen = () => {
           <Pressable style={styles.menuItem} onPress={handleClearCachePress}>
             <View style={styles.menuItemText}>
               <CacheIcon />
-              <Text style={[typography.bodyText, styles.menuText]}>
+              <GlobalText style={[typography.bodyText, styles.menuText]}>
                 {t("settings_screen.clear_cache")}
-              </Text>
+              </GlobalText>
             </View>
             <View style={styles.menuItemRight}>
-              <Text style={[typography.bodyText, styles.menuValue]}>
+              <GlobalText style={[typography.bodyText, styles.menuValue]}>
                 {cacheSize}
-              </Text>
+              </GlobalText>
               <RightArrow width={scaleSize(6)} height={scaleSize(10)} />
             </View>
           </Pressable>
@@ -310,9 +311,9 @@ const SettingsScreen = () => {
           <Pressable style={styles.menuItem} onPress={handleTermsPress}>
             <View style={styles.menuItemText}>
               <DocumentIcon />
-              <Text style={[typography.bodyText, styles.menuText]}>
+              <GlobalText style={[typography.bodyText, styles.menuText]}>
                 {t("settings_screen.terms_conditions")}
-              </Text>
+              </GlobalText>
             </View>
             <RightArrow width={scaleSize(6)} height={scaleSize(10)} />
           </Pressable>
@@ -320,9 +321,9 @@ const SettingsScreen = () => {
           <Pressable style={styles.menuItem} onPress={handlePrivacyPress}>
             <View style={styles.menuItemText}>
               <PrivacyIcon />
-              <Text style={[typography.bodyText, styles.menuText]}>
+              <GlobalText style={[typography.bodyText, styles.menuText]}>
                 {t("settings_screen.privacy_policy")}
-              </Text>
+              </GlobalText>
             </View>
             <RightArrow width={scaleSize(6)} height={scaleSize(10)} />
           </Pressable>
@@ -330,9 +331,9 @@ const SettingsScreen = () => {
           <Pressable style={styles.menuItem} onPress={handleDeleteAccountPress}>
             <View style={styles.menuItemText}>
               <DeleteIcon />
-              <Text style={[typography.bodyText, styles.menuText]}>
+              <GlobalText style={[typography.bodyText, styles.menuText]}>
                 {t("settings_screen.delete_account")}
-              </Text>
+              </GlobalText>
             </View>
             <RightArrow width={scaleSize(6)} height={scaleSize(10)} />
           </Pressable>

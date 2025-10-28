@@ -1,13 +1,13 @@
 import React, { useState, useEffect } from "react";
 import {
   View,
-  Text,
   ImageBackground,
   TouchableOpacity,
   ActivityIndicator,
   Alert,
   ScrollView,
 } from "react-native";
+import GlobalText from "../components/common/GlobalText";
 import StyledSolidButton from "../components/StyledSolidButton";
 import { useNavigation, useRoute } from "@react-navigation/native";
 import { CommonActions } from "@react-navigation/native";
@@ -119,9 +119,9 @@ export default function SelectLanguageScreen() {
         }}
       >
         <ActivityIndicator size="large" color="#007AFF" />
-        <Text style={[typography.bodyText, { marginTop: 16, color: "#aaa" }]}>
+        <GlobalText style={[typography.bodyText, { marginTop: 16, color: "#aaa" }]}>
           {t("select_language_screen.loading")}
-        </Text>
+        </GlobalText>
       </View>
     );
   }
@@ -138,11 +138,11 @@ export default function SelectLanguageScreen() {
         {/* Header */}
         <View style={{ alignItems: "center", marginBottom: 32 }}>
           <GlobeIcon width={59} height={59} />
-          <Text style={[typography.heading1, { marginTop: 16 }]}>
+          <GlobalText style={[typography.heading1, { marginTop: 16 }]}>
             {t("select_language_screen.title")}
-          </Text>
+          </GlobalText>
 
-          <Text
+          <GlobalText
             style={[
               typography.bodyText,
               {
@@ -153,7 +153,7 @@ export default function SelectLanguageScreen() {
             ]}
           >
             {t("select_language_screen.description")}
-          </Text>
+          </GlobalText>
         </View>
 
         {/* Language Grid */}
@@ -192,10 +192,10 @@ export default function SelectLanguageScreen() {
                     imageStyle={{ borderRadius: 12 }}
                   >
                     <View>
-                      <Text style={typography.bodyText}>{lang.name}</Text>
-                      <Text style={[typography.smallText, { color: "#ddd" }]}>
+                      <GlobalText style={typography.bodyText}>{lang.name}</GlobalText>
+                      <GlobalText style={[typography.smallText, { color: "#ddd" }]}>
                         {lang.native_name}
-                      </Text>
+                      </GlobalText>
                     </View>
                   </ImageBackground>
                 ) : (
@@ -209,10 +209,10 @@ export default function SelectLanguageScreen() {
                     }}
                   >
                     <View>
-                      <Text style={typography.bodyText}>{lang.name}</Text>
-                      <Text style={[typography.smallText, { color: "#ddd" }]}>
+                      <GlobalText style={typography.bodyText}>{lang.name}</GlobalText>
+                      <GlobalText style={[typography.smallText, { color: "#ddd" }]}>
                         {lang.native_name}
-                      </Text>
+                      </GlobalText>
                     </View>
                   </View>
                 )}
@@ -261,7 +261,7 @@ export default function SelectLanguageScreen() {
           }}
         >
           <InfoIcon width={19} height={19} style={{ marginRight: 6 }} />
-          <Text
+          <GlobalText
             style={[
               typography.smallText,
               {
@@ -271,7 +271,7 @@ export default function SelectLanguageScreen() {
             ]}
           >
             {t("select_language_screen.info_note")}
-          </Text>
+          </GlobalText>
         </View>
       </View>
     </View>

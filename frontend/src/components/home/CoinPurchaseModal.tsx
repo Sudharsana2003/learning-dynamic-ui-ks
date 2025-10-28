@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
-import { View, StyleSheet, Text, Pressable, ScrollView } from "react-native";
+import { View, StyleSheet, Pressable, ScrollView } from "react-native";
+import GlobalText from '../common/GlobalText';
 import Modal from "react-native-modal";
 import CoinsPurchaseIcon from "../../assets/topBar/CoinsPurchaseIcon.svg";
 import { typography } from "../../theme/typography";
@@ -59,22 +60,22 @@ const CoinPurchaseModal: React.FC<CoinPurchaseModalProps> = ({
         <View style={styles.header}>
           <CoinsPurchaseIcon width={24} height={24} />
           <View style={styles.balanceRow}>
-            <Text style={typography.bodyText}>
+            <GlobalText style={typography.bodyText}>
               {t("coin_purchase_modal.title")}
-            </Text>
+            </GlobalText>
             <View style={{ flexDirection: "row", alignItems: "center" }}>
-              <Text style={[typography.smallText, { color: "#929596" }]}>
+              <GlobalText style={[typography.smallText, { color: "#929596" }]}> 
                 {t("coin_purchase_modal.balance")}{" "}
-              </Text>
+              </GlobalText>
               <CoinIcon width={16} height={16} />
-              <Text
+              <GlobalText
                 style={[
                   typography.smallText,
                   { color: "#929596", marginLeft: 2 },
                 ]}
               >
                 {userBalance ?? 0}
-              </Text>
+              </GlobalText>
             </View>
           </View>
         </View>
@@ -82,9 +83,9 @@ const CoinPurchaseModal: React.FC<CoinPurchaseModalProps> = ({
         {/* Balance */}
 
         <View style={styles.messageContainer}>
-          <Text style={styles.messageText}>
+          <GlobalText style={styles.messageText}>
             {t("coin_purchase_modal.message")}
-          </Text>
+          </GlobalText>
         </View>
 
         <CoinPurchaseComponent

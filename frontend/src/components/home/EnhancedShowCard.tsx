@@ -6,7 +6,8 @@
  */
 
 import React from "react";
-import { View, Text, StyleSheet, Image, Pressable, Dimensions } from "react-native";
+import { View, StyleSheet, Image, Pressable, Dimensions } from "react-native";
+import GlobalText from '../common/GlobalText';
 import { LinearGradient } from "expo-linear-gradient";
 import * as Haptics from "expo-haptics";
 import { Show } from "../../types/types";
@@ -92,7 +93,7 @@ const EnhancedShowCard = React.memo(function EnhancedShowCard({
               style={styles.reservePill}
             >
               <ReserveIcon width={scaleSize(14)} height={scaleSize(14)} />
-              <Text
+              <GlobalText
                 style={{
                   fontSize: 12,
                   color: '#FFFFFF',
@@ -100,7 +101,7 @@ const EnhancedShowCard = React.memo(function EnhancedShowCard({
                 }}
               >
                 Reserve
-              </Text>
+              </GlobalText>
             </LinearGradient>
           </Pressable>
         )}
@@ -108,24 +109,24 @@ const EnhancedShowCard = React.memo(function EnhancedShowCard({
         {/* Episode count badge on image (subtle) */}
         {show.episode_count && show.episode_count > 0 && (
           <View style={styles.episodeBadge}>
-            <Text style={styles.episodeBadgeText}>
+            <GlobalText style={styles.episodeBadgeText}>
               {show.episode_count} {show.episode_count === 1 ? 'Episode' : 'Episodes'}
-            </Text>
+            </GlobalText>
           </View>
         )}
       </View>
 
       {/* Title and Genre Info */}
       <View style={styles.infoContainer}>
-        <Text style={styles.title} numberOfLines={2}>
+  <GlobalText style={styles.title} numberOfLines={2}>
           {show?.title}
-        </Text>
-        <Text 
+  </GlobalText>
+  <GlobalText 
           style={styles.genre} 
           numberOfLines={1}
         >
           {show?.genre?.name}
-        </Text>
+  </GlobalText>
       </View>
     </Pressable>
   );

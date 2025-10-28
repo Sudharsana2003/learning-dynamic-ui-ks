@@ -6,7 +6,8 @@
  */
 
 import React, { useState, useCallback } from "react";
-import { View, Text, Button, ScrollView } from "react-native";
+import { View, Button, ScrollView } from "react-native";
+import GlobalText from '../components/common/GlobalText';
 import { getCacheStats, type StreamCache } from "utils/streamUtils";
 
 export const StreamCacheExample: React.FC = () => {
@@ -37,13 +38,13 @@ export const StreamCacheExample: React.FC = () => {
 
   return (
     <ScrollView style={{ padding: 20 }}>
-      <Text style={{ fontSize: 18, fontWeight: 'bold', marginBottom: 20 }}>
+  <GlobalText style={{ fontSize: 18, fontWeight: 'bold', marginBottom: 20 }}>
         Stream Cache Management Example
-      </Text>
+  </GlobalText>
       
-      <Text style={{ marginBottom: 10 }}>
+  <GlobalText style={{ marginBottom: 10 }}>
         Current cache entries: {Object.keys(streamCache).length}
-      </Text>
+  </GlobalText>
       
       <Button 
         title="Check Cache Health" 
@@ -51,14 +52,14 @@ export const StreamCacheExample: React.FC = () => {
       />
       
       <View style={{ marginTop: 20 }}>
-        <Text style={{ fontWeight: 'bold' }}>Cache Features:</Text>
-        <Text>• ✅ Automatic expiration detection (5 min buffer)</Text>
-        <Text>• ✅ Automatic URL refresh when expired</Text>
-        <Text>• ✅ Cleanup of non-active episodes</Text>
-        <Text>• ✅ Periodic removal of expired entries</Text>
-        <Text>• ✅ Memory leak prevention</Text>
-        <Text>• ✅ Comprehensive error handling</Text>
-        <Text>• ✅ Debug logging and statistics</Text>
+  <GlobalText style={{ fontWeight: 'bold' }}>Cache Features:</GlobalText>
+  <GlobalText>• ✅ Automatic expiration detection (5 min buffer)</GlobalText>
+  <GlobalText>• ✅ Automatic URL refresh when expired</GlobalText>
+  <GlobalText>• ✅ Cleanup of non-active episodes</GlobalText>
+  <GlobalText>• ✅ Periodic removal of expired entries</GlobalText>
+  <GlobalText>• ✅ Memory leak prevention</GlobalText>
+  <GlobalText>• ✅ Comprehensive error handling</GlobalText>
+  <GlobalText>• ✅ Debug logging and statistics</GlobalText>
       </View>
     </ScrollView>
   );

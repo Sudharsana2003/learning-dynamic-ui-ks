@@ -1,3 +1,4 @@
+import GlobalText from './common/GlobalText';
 import React from "react";
 import {
   TouchableOpacity,
@@ -35,7 +36,7 @@ const StyledSolidButton: React.FC<StyledSolidButtonProps> = ({
       {loading ? (
         <ActivityIndicator color="#fff" />
       ) : (
-        <Text style={styles.buttonText}>{title}</Text>
+  <GlobalText style={styles.buttonText}>{title}</GlobalText>
       )}
     </TouchableOpacity>
   );

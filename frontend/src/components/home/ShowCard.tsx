@@ -1,5 +1,6 @@
 import React from "react";
-import { View, Text, StyleSheet, Image, Pressable } from "react-native";
+import { View, StyleSheet, Image, Pressable } from "react-native";
+import GlobalText from '../common/GlobalText';
 import { LinearGradient } from "expo-linear-gradient";
 import * as Haptics from "expo-haptics";
 import { Show } from "../../types/types";
@@ -73,23 +74,23 @@ const ShowCard = React.memo(function ShowCard({
               style={styles.reservePill}
             >
               <ReserveIcon width={scaleSize(14)} height={scaleSize(14)} />
-              <Text
+              <GlobalText
                 style={[
                   createResponsiveTextStyle(12),
                   { marginLeft: scaleSize(6) }
                 ]}
               >
                 Reserve
-              </Text>
+              </GlobalText>
             </LinearGradient>
           </Pressable>
         )}
       </View>
 
-      <Text style={[typography.heading2, styles.title]} numberOfLines={2}>
+  <GlobalText style={[typography.heading2, styles.title]} numberOfLines={2}>
         {show?.title}
-      </Text>
-      <Text 
+  </GlobalText>
+  <GlobalText 
         style={[
           createResponsiveTextStyle(14, {
             fontFamily: "Roboto_400Regular"
@@ -97,11 +98,11 @@ const ShowCard = React.memo(function ShowCard({
           styles.genre
         ]} 
         numberOfLines={1}
-        allowFontScaling={true}
-        maxFontSizeMultiplier={1.3}
+
+
       >
         {show?.genre?.name}
-      </Text>
+  </GlobalText>
     </Pressable>
   );
 });

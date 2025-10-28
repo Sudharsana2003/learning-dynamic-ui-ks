@@ -15,7 +15,8 @@
  */
 
 import React, { useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, Image, Animated } from 'react-native';
+import { View, StyleSheet, Image, Animated } from 'react-native';
+import GlobalText from '../common/GlobalText';
 import { typography } from '../../theme/typography';
 
 interface VideoLoadingScreenProps {
@@ -139,14 +140,14 @@ const VideoLoadingScreen: React.FC<VideoLoadingScreenProps> = ({
         {showEpisodeInfo && (
           <View style={styles.episodeInfo}>
             {episodeNumber && (
-              <Text style={styles.episodeNumber}>
+              <GlobalText style={styles.episodeNumber}>
                 Episode {episodeNumber}
-              </Text>
+              </GlobalText>
             )}
             {episodeTitle && (
-              <Text style={styles.episodeTitle} numberOfLines={2}>
+              <GlobalText style={styles.episodeTitle} numberOfLines={2}>
                 {episodeTitle}
-              </Text>
+              </GlobalText>
             )}
           </View>
         )}
@@ -166,7 +167,7 @@ const VideoLoadingScreen: React.FC<VideoLoadingScreenProps> = ({
 
         {/* Optional Loading Message (subtle) */}
         {message && (
-          <Text style={styles.message}>{message}</Text>
+          <GlobalText style={styles.message}>{message}</GlobalText>
         )}
       </View>
     </View>

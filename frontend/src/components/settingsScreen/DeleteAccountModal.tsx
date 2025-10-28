@@ -1,13 +1,13 @@
 import React, { useState, useContext } from "react";
 import {
   View,
-  Text,
   StyleSheet,
   Pressable,
   Dimensions,
   ActivityIndicator,
   Alert,
 } from "react-native";
+import GlobalText from '../common/GlobalText';
 import Modal from "react-native-modal";
 import { typography } from "../../theme/typography";
 import { LinearGradient } from "expo-linear-gradient";
@@ -67,19 +67,19 @@ const DeleteAccountModal: React.FC<DeleteAccountModalProps> = ({
     >
       <View style={styles.modalContainer}>
         <View style={styles.modalContent}>
-          <Text
+          <GlobalText
             style={[
               typography.heading2,
               { textAlign: "center", marginBottom: 16 },
             ]}
           >
             {t("delete_account_modal.confirmation")}
-          </Text>
+          </GlobalText>
           <View style={styles.descriptionContainer}>
             <InfoIcon size={20} color="#929596" />
-            <Text style={[typography.smallText, styles.description]}>
+            <GlobalText style={[typography.smallText, styles.description]}>
               {t("delete_account_modal.warning")}
-            </Text>
+            </GlobalText>
           </View>
           <View style={styles.buttonContainer}>
             <Pressable
@@ -87,7 +87,7 @@ const DeleteAccountModal: React.FC<DeleteAccountModalProps> = ({
               style={styles.cancelButton}
               disabled={isLoading}
             >
-              <Text style={typography.bodyText}>{t("delete_account_modal.cancel")}</Text>
+              <GlobalText style={typography.bodyText}>{t("delete_account_modal.cancel")}</GlobalText>
             </Pressable>
             <Pressable onPress={handleDeleteAccount} disabled={isLoading}>
               <LinearGradient
@@ -99,7 +99,7 @@ const DeleteAccountModal: React.FC<DeleteAccountModalProps> = ({
                 {isLoading ? (
                   <ActivityIndicator size="small" color="#FFFFFF" />
                 ) : (
-                  <Text style={[typography.bodyText]}>{t("delete_account_modal.delete")}</Text>
+                  <GlobalText style={[typography.bodyText]}>{t("delete_account_modal.delete")}</GlobalText>
                 )}
               </LinearGradient>
             </Pressable>

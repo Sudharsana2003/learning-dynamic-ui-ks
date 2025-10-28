@@ -1,12 +1,12 @@
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import {
   View,
-  Text,
   TouchableOpacity,
   FlatList,
   Image,
   Animated,
 } from "react-native";
+import GlobalText from '../common/GlobalText';
 import Modal from "react-native-modal";
 import * as Haptics from "expo-haptics";
 import { useTranslation } from "react-i18next";
@@ -259,9 +259,9 @@ const EpisodesModal: React.FC<Props> = ({
           />
 
           {/* Title + Category + Episode count */}
-          <Text style={[typography.heading2, { marginBottom: 4 }]}>
+          <GlobalText style={[typography.heading2, { marginBottom: 4 }]}>
             {showTitle}
-          </Text>
+          </GlobalText>
           <View
             style={{
               flexDirection: "row",
@@ -270,14 +270,14 @@ const EpisodesModal: React.FC<Props> = ({
               marginTop: 4,
             }}
           >
-            <Text
+            <GlobalText
               style={[
                 typography.bodyText,
                 { color: "#929596", marginRight: 8 },
               ]}
             >
               {genre}
-            </Text>
+            </GlobalText>
             <View
               style={{
                 backgroundColor: "#5C5C5C",
@@ -286,9 +286,9 @@ const EpisodesModal: React.FC<Props> = ({
                 paddingVertical: 2,
               }}
             >
-              <Text style={typography.bodyText}>
+              <GlobalText style={typography.bodyText}>
                 {t("episodes_modal.all_episodes", { count: episodes.length })}
-              </Text>
+              </GlobalText>
             </View>
           </View>
 
@@ -326,9 +326,9 @@ const EpisodesModal: React.FC<Props> = ({
 
                   {/* Title & Info */}
                   <View style={{ flex: 1 }}>
-                    <Text style={typography.bodyText}>
+                    <GlobalText style={typography.bodyText}>
                       {`Ep ${item?.episode_number} - "${item?.name}"`}
-                    </Text>
+                    </GlobalText>
 
                     {/* Duration or lock info */}
                     {locked ? (
@@ -344,13 +344,13 @@ const EpisodesModal: React.FC<Props> = ({
                           height={12}
                           style={{ marginRight: 4 }}
                         />
-                        <Text
+                        <GlobalText
                           style={[typography.smallText, { color: "#929596" }]}
                         >
                           {t("episodes_modal.unlock_now_message", {
                             cost: item.coin_cost,
                           })}
-                        </Text>
+                        </GlobalText>
                       </View>
                     ) : (
                       <View
@@ -365,11 +365,11 @@ const EpisodesModal: React.FC<Props> = ({
                           height={14}
                           style={{ marginRight: 4 }}
                         />
-                        <Text
+                        <GlobalText
                           style={[typography.smallText, { color: "#929596" }]}
                         >
                           {formatDuration(item?.video_duration)}
-                        </Text>
+                        </GlobalText>
                       </View>
                     )}
                   </View>

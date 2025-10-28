@@ -1,5 +1,6 @@
 import React from "react";
-import { View, Text } from "react-native";
+import { View } from "react-native";
+import GlobalText from '../components/common/GlobalText';
 import { useNavigation } from "@react-navigation/native";
 import StyledSolidButton from "../components/StyledSolidButton";
 import SecondaryLogo from "@assets/loginVerification/Secondary-logo.svg";
@@ -77,17 +78,17 @@ const VerificationSuccessScreen: React.FC = () => {
         </View>
 
         {/* Title */}
-        <Text style={[typography.heading1, { marginBottom: 16 }]}>
+  <GlobalText style={[typography.heading1, { marginBottom: 16 }]}> 
           {t("verification_success_screen.title")}
-        </Text>
-        <Text
+  </GlobalText>
+  <GlobalText
           style={[
             typography.heading2,
             { marginBottom: 10, textAlign: "center" },
           ]}
         >
           {t("verification_success_screen.message")}
-        </Text>
+  </GlobalText>
       </View>
 
       <View style={{ marginBottom: 20 }}>

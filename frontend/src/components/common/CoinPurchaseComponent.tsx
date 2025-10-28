@@ -1,5 +1,6 @@
 import React, { use, useEffect, useState } from "react";
-import { View, Text, Pressable, StyleSheet, ScrollView, Platform } from "react-native";
+import { View, Pressable, StyleSheet, ScrollView } from "react-native";
+import GlobalText from './GlobalText';
 import { LinearGradient } from "expo-linear-gradient";
 import CoinIcon from "../../assets/homeScreen/SingleCoin.svg";
 import SecurePaymentBg from "../../assets/profilePage/SecurePaymentBg.svg";
@@ -158,13 +159,13 @@ const CoinPurchaseComponent: React.FC<CoinPurchaseComponentProps> = ({
       {/* Loading/Error States */}
       {loading && (
         <View style={styles.loadingContainer}>
-          <Text style={[typography.bodyText]}>{t("coin_purchase_component.loading")}</Text>
+          <GlobalText style={[typography.bodyText]}>{t("coin_purchase_component.loading")}</GlobalText>
         </View>
       )}
 
       {error && (
         <View style={styles.errorContainer}>
-          <Text style={[typography.smallText, styles.errorText]}>{error}</Text>
+          <GlobalText style={[typography.smallText, styles.errorText]}>{error}</GlobalText>
         </View>
       )}
 
@@ -186,28 +187,28 @@ const CoinPurchaseComponent: React.FC<CoinPurchaseComponentProps> = ({
 
               <View style={styles.packageContent}>
                 <View style={styles.packageHeader}>
-                  <Text style={[typography.bodyText, styles.coinAmount]}>
+                  <GlobalText style={[typography.bodyText, styles.coinAmount]}>
                     {pkg.coins} {t("coin_purchase_component.coins")}
-                  </Text>
-                  <Text style={[typography.bodyText, styles.price]}>
+                  </GlobalText>
+                  <GlobalText style={[typography.bodyText, styles.price]}>
                     {pkg.currency === "INR" ? "₹" : "$"}
                     {pkg.price}
-                  </Text>
+                  </GlobalText>
                 </View>
 
                 <View style={styles.packageDetails}>
                   {pkg.bonus_coins && (
-                    <Text style={[typography.bodyText, styles.bonusText]}>
+                    <GlobalText style={[typography.bodyText, styles.bonusText]}>
                       + {pkg.bonus_coins} {t("coin_purchase_component.bonus_coins")}
-                    </Text>
+                    </GlobalText>
                   )}
-                  <Text style={[typography.bodyText, styles.pricePerCoin]}>
+                  <GlobalText style={[typography.bodyText, styles.pricePerCoin]}>
                     {pkg.currency === "INR" ? "₹" : "$"}
                     {(pkg.price / (pkg.coins + (pkg.bonus_coins || 0))).toFixed(
                       2
                     )}
                     /{t("coin_purchase_component.per_coin")}
-                  </Text>
+                  </GlobalText>
                 </View>
               </View>
             </LinearGradient>

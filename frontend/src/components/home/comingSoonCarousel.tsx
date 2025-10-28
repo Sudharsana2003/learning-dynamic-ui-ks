@@ -1,7 +1,6 @@
 import React, { useRef, useState } from "react";
 import {
   View,
-  Text,
   FlatList,
   Image,
   StyleSheet,
@@ -10,6 +9,7 @@ import {
   Dimensions,
   Pressable,
 } from "react-native";
+import GlobalText from "../common/GlobalText";
 import ComingSoonLock from "@assets/homeScreen/ComingSoonLock.svg";
 import { typography, cardTypography } from "../../theme/typography";
 import { useTranslation } from "react-i18next";
@@ -98,17 +98,17 @@ const ComingSoonCarousel: React.FC<Props> = ({ data, onReservePress }) => {
             <View style={styles.comingSoonBadge}>
               <View style={styles.lockRow}>
                 <ComingSoonLock width={16} height={16} />
-                <Text style={typography.smallText}>
+                <GlobalText style={typography.smallText}>
                   {t("coming_soon_carousel.coming_soon")}
-                </Text>
+                </GlobalText>
               </View>
             </View>
             {/* Bottom gradient bar */}
             <View style={styles.gradientBar}>
               {/* Bottom content over gradient */}
-              <Text style={typography.heading2}>{item.title}</Text>
+              <GlobalText style={typography.heading2}>{item.title}</GlobalText>
               <View style={styles.genrePill}>
-                <Text style={typography.smallText}>{item.genre.name}</Text>
+                <GlobalText style={typography.smallText}>{item.genre.name}</GlobalText>
               </View>
             </View>
           </Pressable>

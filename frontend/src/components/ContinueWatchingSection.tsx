@@ -6,7 +6,8 @@
  */
 
 import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, StyleSheet } from 'react-native';
+import GlobalText from '../components/common/GlobalText';
 import { ContinueWatchingCarousel } from './ContinueWatchingCarousel';
 import { useContinueWatching } from '../hooks/useContinueWatching';
 
@@ -56,7 +57,7 @@ export const ContinueWatchingSection: React.FC<ContinueWatchingSectionProps> = (
       
       {error && (
         <View style={styles.errorContainer}>
-          <Text style={styles.errorText}>Failed to load continue watching data</Text>
+          <GlobalText style={styles.errorText}>Failed to load continue watching data</GlobalText>
         </View>
       )}
     </View>

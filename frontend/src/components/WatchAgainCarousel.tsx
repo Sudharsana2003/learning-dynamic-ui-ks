@@ -1,3 +1,4 @@
+import GlobalText from './common/GlobalText';
 import React from 'react';
 import {
   View,
@@ -31,7 +32,7 @@ export const WatchAgainCarousel: React.FC<WatchAgainCarouselProps> = ({
   if (isLoading) {
     return (
       <View style={styles.container}>
-        <Text style={styles.sectionTitle}>Watch it Again</Text>
+  <GlobalText style={styles.sectionTitle}>Watch it Again</GlobalText>
         <ScrollView 
           horizontal 
           showsHorizontalScrollIndicator={false}
@@ -49,7 +50,7 @@ export const WatchAgainCarousel: React.FC<WatchAgainCarouselProps> = ({
 
   return (
     <View style={styles.container}>
-      <Text style={styles.sectionTitle}>Watch it Again</Text>
+  <GlobalText style={styles.sectionTitle}>Watch it Again</GlobalText>
       <ScrollView 
         horizontal 
         showsHorizontalScrollIndicator={false}
@@ -82,24 +83,24 @@ export const WatchAgainCarousel: React.FC<WatchAgainCarouselProps> = ({
             
             {/* Watch Again Badge */}
             <View style={styles.watchAgainBadge}>
-              <Text style={styles.watchAgainText}>COMPLETED</Text>
+              <GlobalText style={styles.watchAgainText}>COMPLETED</GlobalText>
             </View>
             
             {/* Episode Info */}
             <View style={styles.episodeOverlay}>
-              <Text style={styles.restartEpisodeText}>
+              <GlobalText style={styles.restartEpisodeText}>
                 Restart: Episode {item.first_episode.episode_number}
-              </Text>
+              </GlobalText>
             </View>
           </View>
           
           <View style={styles.seriesInfo}>
-            <Text style={styles.seriesTitle} numberOfLines={2}>
+            <GlobalText style={styles.seriesTitle} numberOfLines={2}>
               {item.show_title}
-            </Text>
-            <Text style={styles.episodeInfo} numberOfLines={1}>
+            </GlobalText>
+            <GlobalText style={styles.episodeInfo} numberOfLines={1}>
               {item.first_episode.episode_title}
-            </Text>
+            </GlobalText>
           </View>
         </TouchableOpacity>
       ))}

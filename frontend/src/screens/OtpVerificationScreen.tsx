@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect, useContext } from "react";
-import { View, Text, TextInput } from "react-native";
+import { View, TextInput } from "react-native";
+import GlobalText from '../components/common/GlobalText';
 import StyledSolidButton from "../components/StyledSolidButton";
 import { useNavigation, useRoute } from "@react-navigation/native";
 import SecondaryLogo from "@assets/loginVerification/Secondary-logo.svg";
@@ -213,16 +214,16 @@ const OtpVerificationScreen: React.FC = () => {
           <MobileIcon width={115} height={115} />
         </View>
 
-        <Text style={[typography.heading1, { marginBottom: 12 }]}>
+  <GlobalText style={[typography.heading1, { marginBottom: 12 }]}> 
           {t("otp_verification_screen.title")}
-        </Text>
-        <Text style={[typography.smallText, { marginBottom: 24 }]}>
+  </GlobalText>
+  <GlobalText style={[typography.smallText, { marginBottom: 24 }]}> 
           {t("otp_verification_screen.subtitle")}
-        </Text>
+  </GlobalText>
 
-        <Text style={[typography.heading2, { marginBottom: 15 }]}>
+  <GlobalText style={[typography.heading2, { marginBottom: 15 }]}> 
           {t("otp_verification_screen.verification_code_label")}
-        </Text>
+  </GlobalText>
 
         <View style={{ flexDirection: "row", marginBottom: 5 }}>
           {otp.map((digit, index) => (
@@ -259,14 +260,14 @@ const OtpVerificationScreen: React.FC = () => {
         </View>
 
         {errors.otp && (
-          <Text
+          <GlobalText
             style={[
               typography.smallText,
               { color: "#FF2D55", marginBottom: 10 },
             ]}
           >
             {errors.otp}
-          </Text>
+          </GlobalText>
         )}
 
         <View
@@ -276,19 +277,19 @@ const OtpVerificationScreen: React.FC = () => {
             marginBottom: 8,
           }}
         >
-          <Text style={typography.smallText}>
+          <GlobalText style={typography.smallText}> 
             {t("otp_verification_screen.info_text")}
-          </Text>
-          <Text style={typography.smallText}>
+          </GlobalText>
+          <GlobalText style={typography.smallText}> 
             {t("otp_verification_screen.timer", {
               timer: timer.toString().padStart(2, "0"),
             })}
-          </Text>
+          </GlobalText>
         </View>
 
-        <Text style={typography.smallText}>
+  <GlobalText style={typography.smallText}> 
           {t("otp_verification_screen.didnt_receive_otp")}
-          <Text
+          <GlobalText
             style={{
               color: timer === 0 ? "#CF2E4E" : "#999",
             }}
@@ -297,8 +298,8 @@ const OtpVerificationScreen: React.FC = () => {
             {resending
               ? t("otp_verification_screen.sending_otp")
               : t("otp_verification_screen.resend_otp")}
-          </Text>
-        </Text>
+          </GlobalText>
+  </GlobalText>
         <View style={{ height: 24 }} />
       </View>
     </KeyboardAwareContainer>

@@ -18,8 +18,8 @@
  */
 
 import React, { useState, useRef, useEffect } from 'react';
-import { View, Text, Share, Alert, BackHandler, Platform } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
+import { View, Share, BackHandler, Platform } from 'react-native';
+import GlobalText from '../components/common/GlobalText';
 import { useVideoPlayer } from 'expo-video';
 import * as Haptics from 'expo-haptics';
 import Slider from '@react-native-community/slider';
@@ -858,12 +858,12 @@ const VideoScreenRefactored: React.FC<VideoScreenRefactoredProps> = ({
           justifyContent: 'center',
           alignItems: 'center',
         }}>
-          <Text style={{ color: '#fff', fontSize: 20, marginBottom: 20 }}>
+          <GlobalText style={{ color: '#fff', fontSize: 20, marginBottom: 20 }}>
             🔒 Episode Locked
-          </Text>
-          <Text style={{ color: '#fff', fontSize: 16 }}>
+          </GlobalText>
+          <GlobalText style={{ color: '#fff', fontSize: 16 }}>
             {currentEpisode?.coin_cost || 0} coins to unlock
-          </Text>
+          </GlobalText>
         </View>
       )}
       
@@ -900,9 +900,9 @@ const VideoScreenRefactored: React.FC<VideoScreenRefactoredProps> = ({
             height={13} 
             style={{ marginRight: 3, marginTop: 2 }} 
           />
-          <Text style={typography.smallText}>
+          <GlobalText style={typography.smallText}>
             EP.{currentEpisodeNumber} / EP.{episodesLength}
-          </Text>
+          </GlobalText>
         </View>
 
         {/* Slider */}
@@ -1054,30 +1054,30 @@ const VideoScreenRefactored: React.FC<VideoScreenRefactoredProps> = ({
           borderRadius: 5,
           maxWidth: 300,
         }}>
-          <Text style={{ color: '#0f0', fontSize: 10, fontWeight: 'bold' }}>
+          <GlobalText style={{ color: '#0f0', fontSize: 10, fontWeight: 'bold' }}>
             🎬 VideoScreenRefactored
-          </Text>
-          <Text style={{ color: '#fff', fontSize: 9 }}>
+          </GlobalText>
+          <GlobalText style={{ color: '#fff', fontSize: 9 }}>
             Episode: {episodeId} | Active: {isActive ? '✅' : '❌'}
-          </Text>
-          <Text style={{ color: '#fff', fontSize: 9 }}>
+          </GlobalText>
+          <GlobalText style={{ color: '#fff', fontSize: 9 }}>
             Locked: {isLocked ? '🔒' : '🔓'} | Coins: {userBalance}
-          </Text>
-          <Text style={{ color: '#fff', fontSize: 9 }}>
+          </GlobalText>
+          <GlobalText style={{ color: '#fff', fontSize: 9 }}>
             Audio Ready: {audioReady ? '✅' : '⏳'} | Stream: {loadingStream ? '⏳' : '✅'}
-          </Text>
-          <Text style={{ color: '#fff', fontSize: 9 }}>
+          </GlobalText>
+          <GlobalText style={{ color: '#fff', fontSize: 9 }}>
             Should Play: {shouldPlay ? '▶️' : '⏸️'} | Is Playing: {isPlaying ? '▶️' : '⏸️'}
-          </Text>
-          <Text style={{ color: '#fff', fontSize: 9 }}>
+          </GlobalText>
+          <GlobalText style={{ color: '#fff', fontSize: 9 }}>
             Block Reason: {blockReason || 'None'}
-          </Text>
-          <Text style={{ color: '#fff', fontSize: 9 }}>
+          </GlobalText>
+          <GlobalText style={{ color: '#fff', fontSize: 9 }}>
             Time: {currentTime.toFixed(1)}s / {duration.toFixed(1)}s
-          </Text>
-          <Text style={{ color: '#fff', fontSize: 9 }}>
+          </GlobalText>
+          <GlobalText style={{ color: '#fff', fontSize: 9 }}>
             Language: {selectedLanguage} | Quality: {selectedQuality}
-          </Text>
+          </GlobalText>
         </View>
       )}
     </View>
