@@ -218,6 +218,37 @@ export const trackScreenView = async (screenName: string, properties?: Record<st
 };
 
 /**
+ * Fast event tracking without network info (for performance-critical events)
+ * Use this for video loading, screen transitions, and other time-sensitive events
+ * 
+ * @param eventName - Name of the event
+ * @param properties - Event properties
+ */
+export const trackEventFast = async (
+  eventName: string,
+  properties?: Record<string, any>
+): Promise<void> => {
+  return trackEvent(eventName, properties, false);  // Skip network info
+};
+
+/**
+ * Fast screen view tracking without network info
+ * Use this for video screens and other performance-critical screen transitions
+ * 
+ * @param screenName - Name of the screen
+ * @param properties - Additional properties
+ */
+export const trackScreenViewFast = async (
+  screenName: string, 
+  properties?: Record<string, any>
+): Promise<void> => {
+  return trackEventFast('$screen', {
+    ...properties,
+    $screen_name: screenName,
+  });
+};
+
+/**
  * Track network quality change during critical operations (e.g., video streaming)
  * Use this to understand how network changes affect user experience
  * 

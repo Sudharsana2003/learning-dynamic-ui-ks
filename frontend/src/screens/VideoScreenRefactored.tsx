@@ -47,7 +47,7 @@ import { usePerformanceAnalytics } from '@/hooks/usePerformanceAnalytics';
 import { useErrorHandling } from '@/hooks/useErrorHandling';
 import { useModalStateMachine } from '@/hooks/useModalStateMachine';
 import { useResumePosition } from '@/hooks/useResumePosition';
-import { trackEvent, trackScreenView } from '@/services/posthog';
+import { trackEvent, trackEventFast, trackScreenViewFast } from '@/services/posthog';
 
 // Component imports
 import VideoPlayerWrapper from '@/components/video/VideoPlayerWrappers';
@@ -143,7 +143,7 @@ const VideoScreenRefactored: React.FC<VideoScreenRefactoredProps> = ({
         const coinCost = episodes.find((ep) => ep.id === episodeId)?.coin_cost || 0;
         const currentBalance = userBalance || 0;
         
-        await trackScreenView('Video', {
+        await trackScreenViewFast('Video', {
           episode_id: episodeId,
           episode_number: currentEpisodeNumber,
           is_locked: episodeLocked,
@@ -152,7 +152,7 @@ const VideoScreenRefactored: React.FC<VideoScreenRefactoredProps> = ({
         
         // Track paywall encounter for locked episodes
         if (episodeLocked) {
-          await trackEvent('paywall_encountered', {
+          await trackEventFast('paywall_encountered', {
             episode_id: episodeId,
             episode_number: currentEpisodeNumber,
             coin_cost: coinCost,
@@ -558,11 +558,10 @@ const VideoScreenRefactored: React.FC<VideoScreenRefactoredProps> = ({
       safePause();
       logPause(currentTime);
       
-      await trackEvent('video_paused', {
+      await trackEventFast('video_paused', {
         episode_id: episodeId,
-        position: currentTime,
-        duration: duration,
-        watch_percentage: (currentTime / duration) * 100,
+        episode_number: currentEpisodeNumber,
+        position_seconds: Math.round(player?.currentTime || 0),
         platform: Platform.OS,
       });
     } else {
@@ -570,7 +569,7 @@ const VideoScreenRefactored: React.FC<VideoScreenRefactoredProps> = ({
       safePlay();
       logResume(currentTime);
       
-      await trackEvent('video_play_started', {
+      await trackEventFast('video_play_started', {
         episode_id: episodeId,
         position: currentTime,
         duration: duration,
@@ -594,7 +593,7 @@ const VideoScreenRefactored: React.FC<VideoScreenRefactoredProps> = ({
       logSeek(previousTime, value);
       
       // Track video seek
-      await trackEvent('video_seeked', {
+      await trackEventFast('video_seeked', {
         episode_id: episodeId,
         from_position: previousTime,
         to_position: value,
