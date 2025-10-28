@@ -21,6 +21,7 @@ from user_management.models import CustomUser
 from contents.cloudflare_utils import CloudflareStreamClient
 from analytics.services import AnalyticsService
 from analytics.models import AnalyticsEvent
+from core.posthog_client import capture_event
 from .permissions import (
     requires_content_admin,
     requires_content_manager,
@@ -458,6 +459,22 @@ def episode_create(request, show_id):
                     messages.success(
                         request, f'Episode "{episode.title}" created successfully!')
 
+                # Track episode creation in PostHog
+                capture_event(
+                    'admin_episode_created',
+                    request.user.id,
+                    {
+                        'episode_id': episode.id,
+                        'episode_title': episode.title,
+                        'show_id': show.id,
+                        'show_name': show.title,
+                        'episode_number': episode.episode_number,
+                        'coin_cost': episode.coin_cost,
+                        'translations_count': translation_count,
+                        'has_translations': translation_count > 0,
+                    }
+                )
+
                 return redirect('admin_dashboard:episode_detail', episode_id=episode.id)
         except IntegrityError as e:
             if 'unique constraint' in str(e).lower() or 'UNIQUE constraint' in str(e):
@@ -650,6 +667,20 @@ def upload_from_url(request, episode_id):
 
             logger.info(
                 f"URL upload initiated for episode {episode_id}, video_id: {response.data['video_id']}")
+
+            # Track video upload in PostHog
+            capture_event(
+                'admin_video_uploaded',
+                request.user.id,
+                {
+                    'episode_id': episode.id,
+                    'episode_title': episode.title,
+                    'show_name': episode.show.title if episode.show else 'Unknown',
+                    'video_id': response.data['video_id'],
+                    'upload_method': 'url',
+                    'source_url': video_url[:100],  # Truncate for privacy
+                }
+            )
 
             return JsonResponse({
                 'success': True,

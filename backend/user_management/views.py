@@ -13,6 +13,7 @@ from django.db import transaction
 from django.conf import settings
 from django.http import JsonResponse
 
+from core.posthog_client import capture_event, identify_user
 from language.models import Language
 from wrappers.auth_io import (
     get_otp_from_message_central,
@@ -109,6 +110,10 @@ def send_otp_view(request):
             full_name=full_name,
         )
 
+        # Track new user registration in PostHog
+        # Note: User will be fully identified after OTP verification
+        logger.info(f"New user created: {phone_number_str}")
+
     # OTP dispatch: internal vs external
     if getattr(settings, "AUTH_USE_INTERNAL_OTP", False):
         payload, status = generate_and_store_otp(phone_number_str)
@@ -153,6 +158,26 @@ def verify_otp_view(request):
                 "full_name": "Demo User",
             },
         )
+
+        # Identify user in PostHog
+        identify_user(user.id, {
+            'phone': user.phone_number,
+            'full_name': user.full_name,
+            'signup_date': user.date_joined.isoformat(),
+            'is_demo': True,
+        })
+
+        # Track login/registration event
+        capture_event(
+            'user_registered' if created else 'user_logged_in',
+            user.id,
+            {
+                'login_method': 'phone_otp',
+                'platform': 'demo',
+                'is_demo': True,
+            }
+        )
+
         tokens = get_tokens_for_user(user)
         return JsonResponse(
             {
@@ -174,6 +199,27 @@ def verify_otp_view(request):
     if getattr(settings, "AUTH_USE_INTERNAL_OTP", False):
         response_data = validate_internal_otp(verification_id, otp_code, phone_number)
         if response_data.get("responseCode") == 200:
+            # Check if this is a new user (just registered)
+            is_new_user = user.last_login is None
+
+            # Identify user in PostHog
+            identify_user(user.id, {
+                'phone': user.phone_number,
+                'full_name': user.full_name,
+                'date_of_birth': user.date_of_birth.isoformat() if user.date_of_birth else None,
+                'signup_date': user.date_joined.isoformat(),
+            })
+
+            # Track login or registration event
+            capture_event(
+                'user_registered' if is_new_user else 'user_logged_in',
+                user.id,
+                {
+                    'login_method': 'phone_otp',
+                    'platform': 'internal_otp',
+                }
+            )
+
             tokens = get_tokens_for_user(user)
             return JsonResponse(
                 {
@@ -204,6 +250,27 @@ def verify_otp_view(request):
         )
 
     if response_data.get("responseCode") == 200:
+        # Check if this is a new user (just registered)
+        is_new_user = user.last_login is None
+
+        # Identify user in PostHog
+        identify_user(user.id, {
+            'phone': user.phone_number,
+            'full_name': user.full_name,
+            'date_of_birth': user.date_of_birth.isoformat() if user.date_of_birth else None,
+            'signup_date': user.date_joined.isoformat(),
+        })
+
+        # Track login or registration event
+        capture_event(
+            'user_registered' if is_new_user else 'user_logged_in',
+            user.id,
+            {
+                'login_method': 'phone_otp',
+                'platform': 'message_central',
+            }
+        )
+
         tokens = get_tokens_for_user(user)
         return JsonResponse(
             {
@@ -248,9 +315,24 @@ def update_language(request):
         primary_code = serializer.validated_data["language_code"]
         lang = Language.objects.get(code=primary_code)
 
+        # Get previous language for tracking
+        previous_language = request.user.audio_language.code if request.user.audio_language else None
+
         # Assign and persist
         request.user.audio_language = lang
         request.user.save(update_fields=["audio_language"])
+
+        # Track language change in PostHog
+        capture_event(
+            'language_changed',
+            request.user.id,
+            {
+                'new_language': primary_code,
+                'previous_language': previous_language,
+                'language_name': lang.name,
+            }
+        )
+
         return JsonResponse({"status": "updated"})
     return JsonResponse(serializer.errors, status=400)
 
@@ -268,8 +350,8 @@ def get_user_profile(request):
 def update_user_profile(request):
     """Update current user's profile information"""
     serializer = UserProfileSerializer(
-        request.user, 
-        data=request.data, 
+        request.user,
+        data=request.data,
         partial=request.method == 'PATCH',
         context={'request': request}
     )
@@ -296,7 +378,7 @@ def validate_token_view(request):
     except Exception as e:
         logger.error(f"Token validation error: {str(e)}")
         return Response(
-            {"error": "Token validation failed", "is_valid": False}, 
+            {"error": "Token validation failed", "is_valid": False},
             status=status.HTTP_401_UNAUTHORIZED
         )
 

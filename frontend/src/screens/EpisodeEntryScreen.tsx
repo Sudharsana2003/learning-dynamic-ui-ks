@@ -1,7 +1,8 @@
 import React, { useEffect } from 'react';
-import { View, ActivityIndicator, Text } from 'react-native';
+import { View, ActivityIndicator, Text, Platform } from 'react-native';
 import { useRoute, useNavigation } from '@react-navigation/native';
 import { getEpisodeDetail } from 'api/video';
+import { trackEvent } from '@/services/posthog';
 
 /**
  * This lightweight gate screen is the deep link target for paths like /video/:episodeId.
@@ -44,6 +45,14 @@ const EpisodeEntryScreen: React.FC = () => {
         // Support both possible backend shapes: show:{id: X} or show_id: X
         const sid = res?.data?.show?.id ?? res?.data?.show_id;
         if (sid) {
+          // Track episode detail view via deep link
+          await trackEvent('episode_detail_viewed', {
+            episode_id: episodeId,
+            show_id: sid,
+            entry_point: 'deep_link',
+            platform: Platform.OS,
+          });
+          
           forward(sid);
         } else {
           console.warn('Episode detail returned no show id for episode', episodeId);

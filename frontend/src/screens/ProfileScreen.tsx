@@ -9,6 +9,7 @@ import {
   Alert,
   Clipboard,
   ActivityIndicator,
+  Platform,
 } from "react-native";
 import { useTranslation } from "react-i18next";
 import { typography } from "../theme/typography";
@@ -40,6 +41,7 @@ import {
   useScreenAnalytics,
   useEngagementAnalytics,
 } from "../hooks/useAnalytics";
+import { trackEvent, trackScreenView } from "@/services/posthog";
 
 type ProfileScreenNavigationProp =
   NativeStackNavigationProp<RootStackParamList>;
@@ -65,6 +67,20 @@ const ProfileScreen = () => {
   // Initialize analytics
   useScreenAnalytics("ProfileScreen");
   const { logUserInteraction } = useEngagementAnalytics();
+
+  // Track screen view
+  useEffect(() => {
+    const trackScreen = async () => {
+      if (userProfile) {
+        await trackScreenView('Profile', {
+          user_id: userProfile.id,
+          coin_balance: coinBalance,
+          platform: Platform.OS,
+        });
+      }
+    };
+    trackScreen();
+  }, [userProfile, coinBalance]);
 
   // Error handling
   const {
@@ -128,6 +144,11 @@ const ProfileScreen = () => {
   const handleLogoutConfirm = async () => {
     setIsLogoutPopupVisible(false);
     try {
+      // Track logout
+      await trackEvent('user_logged_out', {
+        platform: Platform.OS,
+      });
+      
       await signOut();
     } catch (error) {
       console.error("Logout error:", error);

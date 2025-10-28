@@ -12,6 +12,8 @@ import { getErrorMessage } from "utils/error.";
 import { AuthContext } from "../../App";
 import { useTranslation } from "react-i18next";
 import KeyboardAwareContainer from "../components/KeyboardAwareContainer";
+import { identifyUser, trackEvent } from "../services/posthog";
+import { Platform } from "react-native";
 
 const OTP_LENGTH = 6;
 
@@ -113,6 +115,16 @@ const OtpVerificationScreen: React.FC = () => {
         await SecureStore.setItemAsync("accessToken", res.data.access);
         await SecureStore.setItemAsync("refreshToken", res.data.refresh);
         await SecureStore.setItemAsync("userId", String(res.data.user));
+
+        // Track user login in PostHog
+        await identifyUser(String(res.data.user), {
+          phone: fullPhoneNumber,
+        });
+        
+        await trackEvent('user_logged_in_mobile', {
+          login_method: 'phone_otp',
+          platform: Platform.OS,
+        });
 
         // Flip authenticated flag
         await signIn(res.data.access);

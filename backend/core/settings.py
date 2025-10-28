@@ -136,7 +136,7 @@ REST_FRAMEWORK = {
 }
 
 SIMPLE_JWT = {
-    "ACCESS_TOKEN_LIFETIME": timedelta(minutes=15),  
+    "ACCESS_TOKEN_LIFETIME": timedelta(minutes=15),
     "REFRESH_TOKEN_LIFETIME": timedelta(days=30),
     "AUTH_HEADER_TYPES": ("Bearer",),
     "ROTATE_REFRESH_TOKENS": True,
@@ -327,6 +327,10 @@ CLOUDFLARE_API_TOKEN = os.environ.get("CLOUDFLARE_API_TOKEN", "")
 # Cloudflare Stream Option 2 Authentication Keys
 CLOUDFLARE_SIGNING_KEY_ID = os.environ.get("CLOUDFLARE_SIGNING_KEY_ID", None)
 CLOUDFLARE_SIGNING_PRIVATE_KEY = os.environ.get("CLOUDFLARE_SIGNING_PRIVATE_KEY", None)
+
+# PostHog Analytics Configuration
+POSTHOG_API_KEY = os.environ.get("POSTHOG_API_KEY", "")
+POSTHOG_HOST = os.environ.get("POSTHOG_HOST", "https://us.i.posthog.com")
 
 MSG_CENTRAL_PASSWORD = os.environ.get("MSG_CENTRAL_PASSWORD", "")
 MSG_CENTRAL_CUSTOMER_ID = os.environ.get("MSG_CENTRAL_CUSTOMER_ID", "")

@@ -19,6 +19,7 @@ import {
   ScrollView,
   Dimensions,
   BackHandler,
+  Platform,
 } from "react-native";
 import * as Haptics from "expo-haptics";
 import { typography } from "../theme/typography";
@@ -45,6 +46,7 @@ import {
   scaleFontSize,
   getResponsiveSpacing,
 } from "../utils/responsiveUtils";
+import { trackEvent, trackScreenView } from "@/services/posthog";
 
 type TabKey = "following" | "history" | "reserved";
 
@@ -132,6 +134,20 @@ export default function MyListScreen() {
   const navigation = useNavigation<any>();
   const { t } = useTranslation();
   const { handleError, executeWithRetry } = useErrorHandling("MyListScreen");
+
+  // Track screen view
+  useEffect(() => {
+    const trackScreen = async () => {
+      await trackScreenView('MyList', {
+        active_tab: tab,
+        following_count: following.length,
+        history_count: history.length,
+        reserved_count: reserved.length,
+        platform: Platform.OS,
+      });
+    };
+    trackScreen();
+  }, []);
 
   const fetchFollowing = useCallback(async () => {
     setLoadingFollowing(true);
@@ -339,6 +355,14 @@ export default function MyListScreen() {
         if (!selectedEpisodes.length) return;
         // Direct API call with episode IDs array
         await removeEpisodesFromMyList(selectedEpisodes);
+        
+        // Track removal from My List
+        await trackEvent('episodes_removed_from_mylist', {
+          count: selectedEpisodes.length,
+          episode_ids: selectedEpisodes,
+          platform: Platform.OS,
+        });
+        
         await fetchFollowing();
         setShowConfirm(false);
         exitChoose();
@@ -346,6 +370,14 @@ export default function MyListScreen() {
         if (!selectedShows.length) return;
         // Direct API call with show IDs array
         await deleteReservedShows(selectedShows);
+        
+        // Track removal from reserved shows
+        await trackEvent('shows_removed_from_reserved', {
+          count: selectedShows.length,
+          show_ids: selectedShows,
+          platform: Platform.OS,
+        });
+        
         await fetchReserved();
         setShowConfirm(false);
         exitChoose();
@@ -354,6 +386,13 @@ export default function MyListScreen() {
         console.log("Deleting watch history with IDs:", selectedHistory);
         // Direct API call with watch history IDs array
         await deleteWatchHistory(selectedHistory);
+        
+        // Track history deletion
+        await trackEvent('watch_history_deleted', {
+          count: selectedHistory.length,
+          platform: Platform.OS,
+        });
+        
         console.log("Watch history deleted successfully");
         console.log("About to call fetchHistory to refresh...");
         try {

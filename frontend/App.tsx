@@ -20,6 +20,7 @@ import { useAppInitialization } from "./src/hooks/useAppInitialization";
 import InitializationErrorScreen from "./src/components/InitializationErrorScreen";
 import ErrorBoundary from "./src/components/ErrorBoundary";
 import { authManager } from "./src/utils/AuthManager";
+import { initializePostHog } from "./src/services/posthog";
 import "./src/i18n";
 
 /**
@@ -190,6 +191,19 @@ export default function App() {
       }
     }
     checkForUpdates();
+  }, []);
+
+  // Initialize PostHog analytics
+  useEffect(() => {
+    const setupPostHog = async () => {
+      try {
+        await initializePostHog();
+        console.log("[App] PostHog initialized successfully");
+      } catch (error) {
+        console.error("[App] Failed to initialize PostHog:", error);
+      }
+    };
+    setupPostHog();
   }, []);
 
   // Create auth context with hook functions

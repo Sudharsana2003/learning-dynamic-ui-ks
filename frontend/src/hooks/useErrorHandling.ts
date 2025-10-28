@@ -6,7 +6,7 @@
  */
 
 import { useCallback, useState } from 'react';
-import { Alert } from 'react-native';
+import { Alert, Platform } from 'react-native';
 import { useErrorBoundary } from './useErrorBoundary';
 import {
   handleApiError,
@@ -16,6 +16,7 @@ import {
   retryWithBackoff,
   ErrorHandlerOptions,
 } from '../utils/errorHandlers';
+import { trackEvent } from '@/services/posthog';
 
 export interface UseErrorHandlingReturn {
   // Error state
@@ -64,11 +65,22 @@ export const useErrorHandling = (componentName?: string): UseErrorHandlingReturn
       const errorMessage = handleApiError(err, context, {
         ...options,
         logToAnalytics: true,
-        onError: (apiError) => {
+        onError: async (apiError) => {
           // Log to error boundary for analytics
           if (err instanceof Error) {
             logCriticalError(err, apiError, componentName || context);
           }
+          
+          // Track error in PostHog
+          await trackEvent('error_occurred', {
+            error_type: err?.name || 'UnknownError',
+            error_message: err?.message || errorMessage,
+            error_context: context,
+            component: componentName || 'Unknown',
+            status_code: err?.response?.status,
+            platform: Platform.OS,
+          });
+          
           options.onError?.(apiError);
         },
       });
@@ -81,11 +93,20 @@ export const useErrorHandling = (componentName?: string): UseErrorHandlingReturn
   );
 
   const handleNetworkErrorWrapper = useCallback(
-    (err: any, context: string, retryCallback?: () => void) => {
+    async (err: any, context: string, retryCallback?: () => void) => {
       logNetworkErr(err, context, 'GET');
+      
+      // Track network error in PostHog
+      await trackEvent('network_error_occurred', {
+        error_context: context,
+        component: componentName || 'Unknown',
+        has_retry: !!retryCallback,
+        platform: Platform.OS,
+      });
+      
       handleNetworkError(err, context, retryCallback);
     },
-    [logNetworkErr]
+    [logNetworkErr, componentName]
   );
 
   const handleAuthErrorWrapper = useCallback(

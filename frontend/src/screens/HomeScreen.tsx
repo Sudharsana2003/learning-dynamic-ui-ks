@@ -31,6 +31,7 @@ import ErrorBoundary from "../components/ErrorBoundary";
 import { ContinueWatchingSection } from "../components/ContinueWatchingSection";
 import { WatchAgainSection } from "../components/WatchAgainSection";
 import { getResponsiveSpacing } from "../utils/responsiveUtils";
+import { trackScreenView } from "../services/posthog";
 
 type Section = {
   key: string;
@@ -77,6 +78,16 @@ const HomeScreen = () => {
       }
     }
   }, [activeGenreIndex, genres.length]);
+
+  // Track screen view on mount
+  useEffect(() => {
+    const trackScreen = async () => {
+      await trackScreenView('Home', {
+        genre: currentGenreName,
+      });
+    };
+    trackScreen();
+  }, []);
   const [selectedShow, setSelectedShow] = useState<Show | null>(null);
   const [sectionLoading, setSectionLoading] = useState<SectionLoadingState>({});
 

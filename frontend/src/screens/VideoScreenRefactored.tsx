@@ -47,6 +47,7 @@ import { usePerformanceAnalytics } from '@/hooks/usePerformanceAnalytics';
 import { useErrorHandling } from '@/hooks/useErrorHandling';
 import { useModalStateMachine } from '@/hooks/useModalStateMachine';
 import { useResumePosition } from '@/hooks/useResumePosition';
+import { trackEvent, trackScreenView } from '@/services/posthog';
 
 // Component imports
 import VideoPlayerWrapper from '@/components/video/VideoPlayerWrappers';
@@ -133,6 +134,39 @@ const VideoScreenRefactored: React.FC<VideoScreenRefactoredProps> = ({
     refreshBalance,
     spendCoins: deductCoins,
   } = useUserBalance();
+  
+  // Track screen view on mount
+  useEffect(() => {
+    const trackScreenData = async () => {
+      if (isActive && episodeId) {
+        const episodeLocked = episodes.find((ep) => ep.id === episodeId)?.locked === true;
+        const coinCost = episodes.find((ep) => ep.id === episodeId)?.coin_cost || 0;
+        const currentBalance = userBalance || 0;
+        
+        await trackScreenView('Video', {
+          episode_id: episodeId,
+          episode_number: currentEpisodeNumber,
+          is_locked: episodeLocked,
+          platform: Platform.OS,
+        });
+        
+        // Track paywall encounter for locked episodes
+        if (episodeLocked) {
+          await trackEvent('paywall_encountered', {
+            episode_id: episodeId,
+            episode_number: currentEpisodeNumber,
+            coin_cost: coinCost,
+            user_balance: currentBalance,
+            can_afford: currentBalance >= coinCost,
+            shortage: Math.max(0, coinCost - currentBalance),
+            platform: Platform.OS,
+          });
+        }
+      }
+    };
+    
+    trackScreenData();
+  }, [isActive, episodeId, currentEpisodeNumber, episodes, userBalance]);
   
   // ========================================
   // 3. ERROR HANDLING
@@ -418,6 +452,16 @@ const VideoScreenRefactored: React.FC<VideoScreenRefactoredProps> = ({
     const coinCost = currentEpisode.coin_cost || 0;
     
     if ((userBalance || 0) < coinCost) {
+      // Track insufficient balance (conversion funnel)
+      await trackEvent('buy_coins_modal_opened', {
+        trigger: 'episode_unlock',
+        episode_id: currentEpisode.id,
+        required_coins: coinCost,
+        user_balance: userBalance || 0,
+        shortage: coinCost - (userBalance || 0),
+        platform: Platform.OS,
+      });
+      
       modalStateMachine.transitionToModal('buyCoins', currentEpisode);
       return;
     }
@@ -427,6 +471,27 @@ const VideoScreenRefactored: React.FC<VideoScreenRefactoredProps> = ({
       deductCoins(coinCost);
       
       await spendCoins(currentEpisode.id, coinCost);
+      
+      // Track episode unlock
+      await trackEvent('episode_unlocked_mobile', {
+        episode_id: currentEpisode.id,
+        episode_number: currentEpisode.episode_number,
+        episode_title: currentEpisode.name,
+        coin_cost: coinCost,
+        remaining_balance: (userBalance || 0) - coinCost,
+        unlock_method: 'coins',
+        platform: Platform.OS,
+      });
+      
+      // Track paywall conversion - user successfully unlocked after seeing paywall
+      await trackEvent('paywall_converted', {
+        episode_id: currentEpisode.id,
+        episode_number: currentEpisode.episode_number,
+        coin_cost: coinCost,
+        conversion_method: 'direct_unlock', // Had enough coins
+        time_to_conversion_ms: Date.now() - (new Date().getTime()), // Approximate
+        platform: Platform.OS,
+      });
       
       // Transition to success modal
       modalStateMachine.transitionToModal('success', currentEpisode);
@@ -447,16 +512,42 @@ const VideoScreenRefactored: React.FC<VideoScreenRefactoredProps> = ({
     }
   };
   
-  const handlePurchaseSuccess = () => {
+  const handlePurchaseSuccess = async () => {
     refreshBalance(true);
     modalStateMachine.transitionToModal('unlock', currentEpisode);
+    
+    // Track paywall conversion via coin purchase
+    if (currentEpisode) {
+      await trackEvent('paywall_converted', {
+        episode_id: currentEpisode.id,
+        episode_number: currentEpisode.episode_number,
+        coin_cost: currentEpisode.coin_cost || 0,
+        conversion_method: 'purchased_coins', // Bought coins then unlocked
+        platform: Platform.OS,
+      });
+    }
+  };
+  
+  // Track paywall dismissal (user closed modal without unlocking)
+  const handleModalClose = async () => {
+    if (modalStateMachine.isUnlockOpen && currentEpisode && isLocked) {
+      await trackEvent('paywall_dismissed', {
+        episode_id: currentEpisode.id,
+        episode_number: currentEpisode.episode_number,
+        coin_cost: currentEpisode.coin_cost || 0,
+        user_balance: userBalance || 0,
+        dismissal_reason: 'modal_closed',
+        platform: Platform.OS,
+      });
+    }
+    modalStateMachine.closeModal();
   };
   
   // ========================================
   // 14. PLAYBACK CONTROLS
   // ========================================
   
-  const handlePlayPause = () => {
+  const handlePlayPause = async () => {
     if (isLocked) {
       handleUnlockPress();
       return;
@@ -466,10 +557,26 @@ const VideoScreenRefactored: React.FC<VideoScreenRefactoredProps> = ({
       setUserPaused(true);
       safePause();
       logPause(currentTime);
+      
+      await trackEvent('video_paused', {
+        episode_id: episodeId,
+        position: currentTime,
+        duration: duration,
+        watch_percentage: (currentTime / duration) * 100,
+        platform: Platform.OS,
+      });
     } else {
       setUserPaused(false);
       safePlay();
       logResume(currentTime);
+      
+      await trackEvent('video_play_started', {
+        episode_id: episodeId,
+        position: currentTime,
+        duration: duration,
+        is_resume: currentTime > 5,
+        platform: Platform.OS,
+      });
     }
   };
   
@@ -478,13 +585,23 @@ const VideoScreenRefactored: React.FC<VideoScreenRefactoredProps> = ({
     setSliderCurrentTime(value);
   };
   
-  const handleSeekComplete = (value: number) => {
+  const handleSeekComplete = async (value: number) => {
     if (player) {
       const previousTime = currentTime;
       safeSeek(value);
       setCurrentTime(value);
       setPendingSeekValue(null);
       logSeek(previousTime, value);
+      
+      // Track video seek
+      await trackEvent('video_seeked', {
+        episode_id: episodeId,
+        from_position: previousTime,
+        to_position: value,
+        seek_distance: Math.abs(value - previousTime),
+        seek_direction: value > previousTime ? 'forward' : 'backward',
+        platform: Platform.OS,
+      });
     }
   };
   
@@ -525,6 +642,15 @@ const VideoScreenRefactored: React.FC<VideoScreenRefactoredProps> = ({
       // Update stream (triggers player reload)
       onCacheStream?.(episodeId, newStreamData);
       
+      // Track quality change
+      await trackEvent('video_quality_changed', {
+        episode_id: episodeId,
+        previous_quality: previousQuality,
+        new_quality: newQuality,
+        position: currentPosition,
+        platform: Platform.OS,
+      });
+      
       // Send analytics
       await sendQualityAnalytics({
         episode_id: episodeId,
@@ -561,6 +687,15 @@ const VideoScreenRefactored: React.FC<VideoScreenRefactoredProps> = ({
     setLanguageVisible(false);
     
     logAudioTrackChange(previousLanguage, newLanguage, currentTime);
+    
+    // Track language/audio track change
+    await trackEvent('video_language_changed', {
+      episode_id: episodeId,
+      previous_language: previousLanguage,
+      new_language: newLanguage,
+      position: currentTime,
+      platform: Platform.OS,
+    });
     
     try {
       await setSelectedLanguage(newLanguage);
@@ -650,6 +785,16 @@ const VideoScreenRefactored: React.FC<VideoScreenRefactoredProps> = ({
           if (progress >= 75 && progress < 76) logProgress(75, time);
           if (progress >= 95) {
             logComplete(time);
+            
+            // Track video completion
+            trackEvent('video_completed', {
+              episode_id: episodeId,
+              duration: dur,
+              watch_percentage: progress,
+              completion_time: time,
+              platform: Platform.OS,
+            }).catch(console.error);
+            
             clearInterval(interval);
           }
         }
@@ -664,6 +809,14 @@ const VideoScreenRefactored: React.FC<VideoScreenRefactoredProps> = ({
   // ========================================
   
   if (hasError) {
+    // Track video loading error
+    trackEvent('video_loading_error', {
+      episode_id: episodeId,
+      error_message: videoError || 'Unknown error',
+      is_locked: isLocked,
+      platform: Platform.OS,
+    }).catch(console.error);
+    
     return (
       <NetworkErrorFallback
         error={videoError || undefined}
@@ -865,7 +1018,7 @@ const VideoScreenRefactored: React.FC<VideoScreenRefactoredProps> = ({
       {/* Unlock Episode Modal */}
       <UnlockEpisodeModal
         visible={modalStateMachine.isUnlockOpen}
-        onClose={() => modalStateMachine.closeModal()}
+        onClose={handleModalClose}
         episode={modalStateMachine.modalData}
         userBalance={userBalance || 0}
         onUnlock={handleUnlock}
@@ -884,7 +1037,7 @@ const VideoScreenRefactored: React.FC<VideoScreenRefactoredProps> = ({
       {/* Buy Coins Modal */}
       <BuyCoinsModal
         visible={modalStateMachine.isBuyCoinsOpen}
-        onClose={() => modalStateMachine.closeModal()}
+        onClose={handleModalClose}
         onPurchaseSuccess={handlePurchaseSuccess}
         episodeCost={currentEpisode?.coin_cost || 0}
         userBalance={userBalance || 0}

@@ -22,6 +22,8 @@ import { scaleSize } from "../utils/responsiveUtils";
 import { useErrorHandling } from "../hooks/useErrorHandling";
 import NetworkErrorFallback from "../components/NetworkErrorFallback";
 import ErrorBoundary from "../components/ErrorBoundary";
+import { trackScreenView, trackEvent } from "../services/posthog";
+import { Platform } from "react-native";
 
 export type Show = {
   genre: any;
@@ -62,6 +64,12 @@ const SearchScreen = () => {
 
   // Cleanup timeout on component unmount
   useEffect(() => {
+    // Track screen view
+    const trackScreen = async () => {
+      await trackScreenView('Search');
+    };
+    trackScreen();
+    
     return () => {
       if (searchTimeoutRef.current) {
         clearTimeout(searchTimeoutRef.current);
@@ -94,6 +102,15 @@ const SearchScreen = () => {
         // Track search analytics for new searches (not pagination)
         if (!append && page === 1) {
           logSearch(searchQuery, resultsCount);
+
+          // Track search in PostHog
+          await trackEvent('search_performed', {
+            query: searchQuery,
+            results_count: resultsCount,
+            total_count: searchData.pagination?.total_count || 0,
+            has_results: resultsCount > 0,
+            platform: Platform.OS,
+          });
 
           // Track additional search metadata
           AnalyticsService.logEvent("search_performed", {
