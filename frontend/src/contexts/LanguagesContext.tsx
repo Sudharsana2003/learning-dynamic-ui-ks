@@ -8,6 +8,8 @@
 
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { getLanguages } from '../api/auth';
+import { authManager } from '../utils/AuthManager';
+import { TokenManagerEvent } from '../types/tokenManager';
 
 export type Language = {
   code: string;
@@ -21,6 +23,7 @@ type LanguagesContextType = {
   isLoading: boolean;
   error: string | null;
   refetch: () => Promise<void>;
+  fetchIfAuthenticated: () => Promise<void>;
 };
 
 const LanguagesContext = createContext<LanguagesContextType | undefined>(undefined);
@@ -29,6 +32,7 @@ export const LanguagesProvider: React.FC<{ children: ReactNode }> = ({ children 
   const [languages, setLanguages] = useState<Language[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
 
   const fetchLanguages = async () => {
     try {
@@ -50,12 +54,28 @@ export const LanguagesProvider: React.FC<{ children: ReactNode }> = ({ children 
     }
   };
 
+  // Initialize with not loading if no initial auth check needed
   useEffect(() => {
-    fetchLanguages();
+    // Don't fetch immediately on mount - wait for AuthSync to trigger fetchIfAuthenticated
+    setIsLoading(false);
+    console.log('[LanguagesContext] Context initialized, waiting for authentication trigger...');
   }, []);
 
+  // Public method to fetch languages if user is authenticated
+  const fetchIfAuthenticated = async () => {
+    try {
+      const token = await authManager.getValidToken();
+      if (token && languages.length === 0) {
+        console.log('[LanguagesContext] fetchIfAuthenticated called - fetching languages...');
+        await fetchLanguages();
+      }
+    } catch (error) {
+      console.error('[LanguagesContext] Error in fetchIfAuthenticated:', error);
+    }
+  };
+
   return (
-    <LanguagesContext.Provider value={{ languages, isLoading, error, refetch: fetchLanguages }}>
+    <LanguagesContext.Provider value={{ languages, isLoading, error, refetch: fetchLanguages, fetchIfAuthenticated }}>
       {children}
     </LanguagesContext.Provider>
   );
