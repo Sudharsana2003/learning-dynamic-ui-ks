@@ -165,10 +165,24 @@ const VideoFeedScreen: React.FC = () => {
           index: i,
         })}
         initialScrollIndex={initialScrollIndex}
-        initialNumToRender={1}
-        maxToRenderPerBatch={1}
-        windowSize={1}
-        removeClippedSubviews
+        
+        // FIXED VIRTUALIZATION SETTINGS:
+        initialNumToRender={3}        // Render 3 episodes initially (current + adjacent)
+        maxToRenderPerBatch={2}       // Render 2 episodes per batch
+        windowSize={5}                // Keep 5 screens worth in memory
+        removeClippedSubviews={false} // Don't aggressively remove items
+        updateCellsBatchingPeriod={100} // Small delay for batching
+        
+        // Add error handling:
+        onScrollToIndexFailed={(info) => {
+          console.log('❌ ScrollToIndexFailed:', info);
+          setTimeout(() => {
+            flatListRef.current?.scrollToOffset({ 
+              offset: safeHeight * info.index, 
+              animated: false 
+            });
+          }, 100);
+        }}
       />
     </ErrorBoundary>
   );
