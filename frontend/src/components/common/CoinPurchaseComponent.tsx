@@ -1,6 +1,12 @@
 import React, { use, useEffect, useState } from "react";
-import { View, Pressable, StyleSheet, ScrollView } from "react-native";
-import GlobalText from './GlobalText';
+import {
+  View,
+  Pressable,
+  StyleSheet,
+  ScrollView,
+  Platform,
+} from "react-native";
+import GlobalText from "./GlobalText";
 import { LinearGradient } from "expo-linear-gradient";
 import CoinIcon from "../../assets/homeScreen/SingleCoin.svg";
 import SecurePaymentBg from "../../assets/profilePage/SecurePaymentBg.svg";
@@ -29,18 +35,19 @@ const CoinPurchaseComponent: React.FC<CoinPurchaseComponentProps> = ({
   const [coinPackages, setCoinPackages] = useState<CoinPackage[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  
+
   // Initialize commerce analytics
-  const { logPurchaseStart, logPurchaseComplete, logPurchaseFailed } = useCommerceAnalytics();
+  const { logPurchaseStart, logPurchaseComplete, logPurchaseFailed } =
+    useCommerceAnalytics();
   const fetchCoinPackages = async () => {
     try {
       setLoading(true);
       setError(null);
       const response = await getCoinPackages();
       setCoinPackages(response.data);
-      
+
       // Track that user viewed the coin purchase options
-      await trackEvent('coin_packages_viewed', {
+      await trackEvent("coin_packages_viewed", {
         packages_count: response.data.length,
         packages_available: response.data.map((pkg: CoinPackage) => ({
           package_id: pkg.id,
@@ -63,64 +70,71 @@ const CoinPurchaseComponent: React.FC<CoinPurchaseComponentProps> = ({
 
   const handlePurchase = async (pkg: CoinPackage) => {
     // Track PostHog: User clicked on a coin package to initiate purchase
-    await trackEvent('coin_purchase_initiated', {
+    await trackEvent("coin_purchase_initiated", {
       package_id: pkg.id,
       coins: pkg.coins,
       bonus_coins: pkg.bonus_coins || 0,
       total_coins: pkg.coins + (pkg.bonus_coins || 0),
       price: pkg.price,
       currency: pkg.currency,
-      price_per_coin: (pkg.price / (pkg.coins + (pkg.bonus_coins || 0))).toFixed(4),
+      price_per_coin: (
+        pkg.price /
+        (pkg.coins + (pkg.bonus_coins || 0))
+      ).toFixed(4),
       platform: Platform.OS,
     });
-    
+
     // Track purchase start (existing analytics)
     logPurchaseStart(pkg.id.toString(), pkg.coins, pkg.price);
-    
+
     // Track additional purchase metadata
-    AnalyticsService.logEvent('coin_purchase_initiated', {
+    AnalyticsService.logEvent("coin_purchase_initiated", {
       package_id: pkg.id,
       coin_amount: pkg.coins,
       price: pkg.price,
       currency: pkg.currency,
       description: pkg.description,
       platform_store_id: pkg.platform_store_id,
-      initiated_timestamp: new Date().toISOString()
+      initiated_timestamp: new Date().toISOString(),
     });
-    
+
     const result = await PurchaseService.purchaseCoinPackage(pkg, {
       onLoading: setLoading,
       onError: async (error) => {
         setError(error);
-        
+
         // Track PostHog: Purchase failed
-        await trackEvent('coin_purchase_failed', {
+        await trackEvent("coin_purchase_failed", {
           package_id: pkg.id,
           coins: pkg.coins,
           price: pkg.price,
           currency: pkg.currency,
-          error_message: error || 'Unknown error',
-          error_category: error?.includes('cancelled') ? 'user_cancelled' : 
-                         error?.includes('billing') ? 'billing_error' : 
-                         error?.includes('network') ? 'network_error' : 'unknown',
+          error_message: error || "Unknown error",
+          error_category: error?.includes("cancelled")
+            ? "user_cancelled"
+            : error?.includes("billing")
+            ? "billing_error"
+            : error?.includes("network")
+            ? "network_error"
+            : "unknown",
           platform: Platform.OS,
         });
-        
+
         // Track purchase failure (existing analytics)
-        logPurchaseFailed(pkg.id.toString(), error || 'Unknown error');
-        
-        AnalyticsService.logEvent('coin_purchase_failed', {
+        logPurchaseFailed(pkg.id.toString(), error || "Unknown error");
+
+        AnalyticsService.logEvent("coin_purchase_failed", {
           package_id: pkg.id,
           coin_amount: pkg.coins,
           price: pkg.price,
           currency: pkg.currency,
-          error_reason: error || 'Unknown error',
-          failure_timestamp: new Date().toISOString()
+          error_reason: error || "Unknown error",
+          failure_timestamp: new Date().toISOString(),
         });
       },
       onSuccess: async (totalCoins, price, currency) => {
         // Track PostHog: Purchase successful - critical for revenue tracking
-        await trackEvent('coin_purchase_completed', {
+        await trackEvent("coin_purchase_completed", {
           package_id: pkg.id,
           coins_purchased: pkg.coins,
           bonus_coins: pkg.bonus_coins || 0,
@@ -131,19 +145,24 @@ const CoinPurchaseComponent: React.FC<CoinPurchaseComponentProps> = ({
           new_balance: totalCoins,
           platform: Platform.OS,
         });
-        
+
         // Track successful purchase (existing analytics)
-        logPurchaseComplete(pkg.id.toString(), pkg.coins, pkg.price, 'in_app_purchase');
-        
-        AnalyticsService.logEvent('coin_purchase_completed', {
+        logPurchaseComplete(
+          pkg.id.toString(),
+          pkg.coins,
+          pkg.price,
+          "in_app_purchase"
+        );
+
+        AnalyticsService.logEvent("coin_purchase_completed", {
           package_id: pkg.id,
           coin_amount: pkg.coins,
           price: pkg.price,
           currency: currency,
           total_coins_after: totalCoins,
-          completion_timestamp: new Date().toISOString()
+          completion_timestamp: new Date().toISOString(),
         });
-        
+
         // Trigger external success callback if provided
         if (onPurchaseSuccess) {
           onPurchaseSuccess(totalCoins, price, currency);
@@ -151,7 +170,7 @@ const CoinPurchaseComponent: React.FC<CoinPurchaseComponentProps> = ({
 
         // Refresh coin balance
         fetchCallback();
-      }
+      },
     });
   };
   return (
@@ -159,13 +178,17 @@ const CoinPurchaseComponent: React.FC<CoinPurchaseComponentProps> = ({
       {/* Loading/Error States */}
       {loading && (
         <View style={styles.loadingContainer}>
-          <GlobalText style={[typography.bodyText]}>{t("coin_purchase_component.loading")}</GlobalText>
+          <GlobalText style={[typography.bodyText]}>
+            {t("coin_purchase_component.loading")}
+          </GlobalText>
         </View>
       )}
 
       {error && (
         <View style={styles.errorContainer}>
-          <GlobalText style={[typography.smallText, styles.errorText]}>{error}</GlobalText>
+          <GlobalText style={[typography.smallText, styles.errorText]}>
+            {error}
+          </GlobalText>
         </View>
       )}
 
@@ -199,10 +222,13 @@ const CoinPurchaseComponent: React.FC<CoinPurchaseComponentProps> = ({
                 <View style={styles.packageDetails}>
                   {pkg.bonus_coins && (
                     <GlobalText style={[typography.bodyText, styles.bonusText]}>
-                      + {pkg.bonus_coins} {t("coin_purchase_component.bonus_coins")}
+                      + {pkg.bonus_coins}{" "}
+                      {t("coin_purchase_component.bonus_coins")}
                     </GlobalText>
                   )}
-                  <GlobalText style={[typography.bodyText, styles.pricePerCoin]}>
+                  <GlobalText
+                    style={[typography.bodyText, styles.pricePerCoin]}
+                  >
                     {pkg.currency === "INR" ? "₹" : "$"}
                     {(pkg.price / (pkg.coins + (pkg.bonus_coins || 0))).toFixed(
                       2
