@@ -1,7 +1,7 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
 
-from .models import CustomUser
+from .models import CustomUser, LoginHistory
 
 
 @admin.register(CustomUser)
@@ -105,3 +105,63 @@ class CustomUserAdmin(UserAdmin):
             request,
             f"Successfully soft deleted {deleted_count} user(s). Their data has been anonymized.",
         )
+
+
+@admin.register(LoginHistory)
+class LoginHistoryAdmin(admin.ModelAdmin):
+    """Admin interface for LoginHistory"""
+
+    list_display = (
+        "user",
+        "login_time_ist_display",
+        "ip_address",
+        "device_type",
+        "browser",
+        "os",
+        "success",
+    )
+    list_filter = (
+        "success",
+        "device_type",
+        "browser",
+        "os",
+        "login_time",
+    )
+    search_fields = (
+        "user__username",
+        "user__email",
+        "ip_address",
+        "user_agent",
+    )
+    readonly_fields = (
+        "user",
+        "login_time_ist_display",
+        "login_time",
+        "ip_address",
+        "user_agent",
+        "device_type",
+        "browser",
+        "os",
+        "location",
+        "success",
+    )
+    date_hierarchy = "login_time"
+    ordering = ("-login_time",)
+
+    def login_time_ist_display(self, obj):
+        """Display login time in IST"""
+        return obj.login_time_ist.strftime('%b %d, %Y %I:%M %p IST')
+    login_time_ist_display.short_description = 'Login Time (IST)'
+    login_time_ist_display.admin_order_field = 'login_time'
+
+    def has_add_permission(self, request):
+        """Disable manual addition - records are created automatically"""
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        """Make all fields read-only"""
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        """Allow deletion for cleanup"""
+        return True

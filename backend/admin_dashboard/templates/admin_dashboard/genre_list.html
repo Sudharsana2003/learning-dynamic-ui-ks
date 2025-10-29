@@ -1,0 +1,199 @@
+{% extends 'admin_dashboard/base.html' %}
+{% load static %}
+
+{% block title %}Genre Management - KathaiShorts Admin{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2><i class="fas fa-tags me-2"></i>Genre Management</h2>
+        <p class="text-muted mb-0">Manage content genres and categories</p>
+    </div>
+    {% if user_permissions.content.can_create %}
+    <a href="{% url 'admin_dashboard:genre_create' %}" class="btn btn-primary">
+        <i class="fas fa-plus me-2"></i>Add New Genre
+    </a>
+    {% endif %}
+</div>
+
+<!-- Stats Cards -->
+<div class="row mb-4">
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="text-muted mb-2">Total Genres</h6>
+                        <h3 class="mb-0">{{ total_genres }}</h3>
+                    </div>
+                    <div class="bg-primary bg-opacity-10 p-3 rounded">
+                        <i class="fas fa-tags fa-2x text-primary"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="text-muted mb-2">Active Genres</h6>
+                        <h3 class="mb-0">{{ active_genres }}</h3>
+                    </div>
+                    <div class="bg-success bg-opacity-10 p-3 rounded">
+                        <i class="fas fa-check-circle fa-2x text-success"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="text-muted mb-2">Inactive Genres</h6>
+                        <h3 class="mb-0">{{ inactive_genres }}</h3>
+                    </div>
+                    <div class="bg-warning bg-opacity-10 p-3 rounded">
+                        <i class="fas fa-pause-circle fa-2x text-warning"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Genres Table -->
+<div class="card">
+    <div class="card-header">
+        <h5 class="mb-0"><i class="fas fa-list me-2"></i>All Genres</h5>
+    </div>
+    <div class="card-body">
+        {% if genres %}
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>Name</th>
+                        <th>Image</th>
+                        <th>Display Order</th>
+                        <th>Shows Count</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for genre in genres %}
+                    <tr>
+                        <td>
+                            <strong>{{ genre.name }}</strong>
+                        </td>
+                        <td>
+                            {% if genre.tag_image %}
+                            <img src="{{ genre.tag_image.url }}" alt="{{ genre.name }}" 
+                                 style="width: 40px; height: 40px; object-fit: cover; border-radius: 4px;">
+                            {% else %}
+                            <div class="bg-light d-inline-flex align-items-center justify-content-center" 
+                                 style="width: 40px; height: 40px; border-radius: 4px;">
+                                <i class="fas fa-image text-muted"></i>
+                            </div>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <span class="badge bg-secondary">{{ genre.display_order }}</span>
+                        </td>
+                        <td>
+                            <span class="badge bg-info">{{ genre.shows_count }} show{{ genre.shows_count|pluralize }}</span>
+                        </td>
+                        <td>
+                            {% if genre.is_active %}
+                            <span class="badge bg-success">
+                                <i class="fas fa-check-circle me-1"></i>Active
+                            </span>
+                            {% else %}
+                            <span class="badge bg-warning">
+                                <i class="fas fa-pause-circle me-1"></i>Inactive
+                            </span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <div class="btn-group" role="group">
+                                {% if user_permissions.content.can_update %}
+                                <a href="{% url 'admin_dashboard:genre_edit' genre.id %}" 
+                                   class="btn btn-sm btn-outline-primary" title="Edit">
+                                    <i class="fas fa-edit"></i>
+                                </a>
+                                <form method="post" action="{% url 'admin_dashboard:genre_toggle_active' genre.id %}" 
+                                      style="display: inline;">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-sm btn-outline-secondary" 
+                                            title="{% if genre.is_active %}Deactivate{% else %}Activate{% endif %}">
+                                        <i class="fas fa-{% if genre.is_active %}pause{% else %}play{% endif %}"></i>
+                                    </button>
+                                </form>
+                                {% endif %}
+                                {% if user_permissions.content.can_delete %}
+                                <button type="button" class="btn btn-sm btn-outline-danger" 
+                                        data-bs-toggle="modal" data-bs-target="#deleteModal{{ genre.id }}" 
+                                        title="Delete">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                                {% endif %}
+                            </div>
+
+                            <!-- Delete Confirmation Modal -->
+                            {% if user_permissions.content.can_delete %}
+                            <div class="modal fade" id="deleteModal{{ genre.id }}" tabindex="-1">
+                                <div class="modal-dialog">
+                                    <div class="modal-content">
+                                        <div class="modal-header">
+                                            <h5 class="modal-title">Confirm Delete</h5>
+                                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                        </div>
+                                        <div class="modal-body">
+                                            <p>Are you sure you want to delete the genre <strong>"{{ genre.name }}"</strong>?</p>
+                                            {% if genre.shows_count > 0 %}
+                                            <div class="alert alert-warning">
+                                                <i class="fas fa-exclamation-triangle me-2"></i>
+                                                This genre has {{ genre.shows_count }} show(s) associated with it. 
+                                                You must reassign or delete those shows first.
+                                            </div>
+                                            {% endif %}
+                                        </div>
+                                        <div class="modal-footer">
+                                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                                            <form method="post" action="{% url 'admin_dashboard:genre_delete' genre.id %}" 
+                                                  style="display: inline;">
+                                                {% csrf_token %}
+                                                <button type="submit" class="btn btn-danger" 
+                                                        {% if genre.shows_count > 0 %}disabled{% endif %}>
+                                                    <i class="fas fa-trash me-2"></i>Delete
+                                                </button>
+                                            </form>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="text-center py-5">
+            <i class="fas fa-tags fa-3x text-muted mb-3"></i>
+            <p class="text-muted">No genres found.</p>
+            {% if user_permissions.content.can_create %}
+            <a href="{% url 'admin_dashboard:genre_create' %}" class="btn btn-primary">
+                <i class="fas fa-plus me-2"></i>Add Your First Genre
+            </a>
+            {% endif %}
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

@@ -67,6 +67,7 @@ urlpatterns = [
     # User Management
     path('users/', views.user_list, name='user_list'),
     path('users/<int:user_id>/', views.user_detail, name='user_detail'),
+    path('users/<int:user_id>/login-history/', views.user_login_history, name='user_login_history'),
     path('users/<int:user_id>/edit/', views.user_edit, name='user_edit'),
     path('users/search/', views.user_search, name='user_search'),
     path('users/bulk-actions/', views.user_bulk_actions, name='user_bulk_actions'),
@@ -88,4 +89,20 @@ urlpatterns = [
     path('ajax/revenue-analytics/', views.get_revenue_analytics, name='revenue_analytics'),
     path('ajax/realtime-analytics/', views.get_realtime_analytics, name='realtime_analytics'),
     path('ajax/user-actions/', views.handle_user_actions, name='user_actions'),
+
+    # Genre Management
+    path('genres/', views.genre_list, name='genre_list'),
+    path('genres/create/', views.genre_create, name='genre_create'),
+    path('genres/<int:genre_id>/edit/', views.genre_edit, name='genre_edit'),
+    path('genres/<int:genre_id>/delete/', views.genre_delete, name='genre_delete'),
+    path('genres/<int:genre_id>/toggle-active/', views.genre_toggle_active, name='genre_toggle_active'),
+
+    # Language Management
+    path('languages/', views.language_list, name='language_list'),
+    path('languages/create/', views.language_create, name='language_create'),
+    path('languages/<int:language_id>/edit/', views.language_edit, name='language_edit'),
+    path('languages/<int:language_id>/delete/', views.language_delete, name='language_delete'),
+    
+    # Coin Grant Report
+    path('reports/coin-grants/', views.coin_grant_report, name='coin_grant_report'),
 ]

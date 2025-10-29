@@ -1,0 +1,149 @@
+{% extends 'admin_dashboard/base.html' %}
+{% load static %}
+
+{% block title %}Language Management - KathaiShorts Admin{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2><i class="fas fa-language me-2"></i>Language Management</h2>
+        <p class="text-muted mb-0">Manage available audio languages</p>
+    </div>
+    {% if user_permissions.content.can_create %}
+    <a href="{% url 'admin_dashboard:language_create' %}" class="btn btn-primary">
+        <i class="fas fa-plus me-2"></i>Add New Language
+    </a>
+    {% endif %}
+</div>
+
+<!-- Stats Card -->
+<div class="row mb-4">
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="text-muted mb-2">Total Languages</h6>
+                        <h3 class="mb-0">{{ total_languages }}</h3>
+                    </div>
+                    <div class="bg-primary bg-opacity-10 p-3 rounded">
+                        <i class="fas fa-language fa-2x text-primary"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Languages Table -->
+<div class="card">
+    <div class="card-header">
+        <h5 class="mb-0"><i class="fas fa-list me-2"></i>All Languages</h5>
+    </div>
+    <div class="card-body">
+        {% if languages %}
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>Name</th>
+                        <th>Image</th>
+                        <th>Code</th>
+                        <th>Native Name</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for language in languages %}
+                    <tr>
+                        <td>
+                            <strong>{{ language.name }}</strong>
+                        </td>
+                        <td>
+                            {% if language.image %}
+                            <img src="{{ language.image.url }}" alt="{{ language.name }}" 
+                                 style="width: 40px; height: 40px; object-fit: cover; border-radius: 4px;">
+                            {% else %}
+                            <div class="bg-light d-inline-flex align-items-center justify-content-center" 
+                                 style="width: 40px; height: 40px; border-radius: 4px;">
+                                <i class="fas fa-image text-muted"></i>
+                            </div>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <code class="badge bg-secondary">{{ language.code }}</code>
+                        </td>
+                        <td>
+                            {{ language.native_name }}
+                        </td>
+                        <td>
+                            <div class="btn-group" role="group">
+                                {% if user_permissions.content.can_update %}
+                                <a href="{% url 'admin_dashboard:language_edit' language.id %}" 
+                                   class="btn btn-sm btn-outline-primary" title="Edit">
+                                    <i class="fas fa-edit"></i>
+                                </a>
+                                {% endif %}
+                                {% if user_permissions.content.can_delete %}
+                                <button type="button" class="btn btn-sm btn-outline-danger" 
+                                        data-bs-toggle="modal" data-bs-target="#deleteModal{{ language.id }}" 
+                                        title="Delete">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                                {% endif %}
+                            </div>
+
+                            <!-- Delete Confirmation Modal -->
+                            {% if user_permissions.content.can_delete %}
+                            <div class="modal fade" id="deleteModal{{ language.id }}" tabindex="-1">
+                                <div class="modal-dialog">
+                                    <div class="modal-content">
+                                        <div class="modal-header">
+                                            <h5 class="modal-title">Confirm Delete</h5>
+                                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                        </div>
+                                        <div class="modal-body">
+                                            <p>Are you sure you want to delete the language <strong>"{{ language.name }}" ({{ language.code }})</strong>?</p>
+                                            {% if language.tracks_count > 0 %}
+                                            <div class="alert alert-warning">
+                                                <i class="fas fa-exclamation-triangle me-2"></i>
+                                                This language has {{ language.tracks_count }} audio track(s) associated with it. 
+                                                You must delete those tracks first.
+                                            </div>
+                                            {% endif %}
+                                        </div>
+                                        <div class="modal-footer">
+                                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                                            <form method="post" action="{% url 'admin_dashboard:language_delete' language.id %}" 
+                                                  style="display: inline;">
+                                                {% csrf_token %}
+                                                <button type="submit" class="btn btn-danger" 
+                                                        {% if language.tracks_count > 0 %}disabled{% endif %}>
+                                                    <i class="fas fa-trash me-2"></i>Delete
+                                                </button>
+                                            </form>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="text-center py-5">
+            <i class="fas fa-language fa-3x text-muted mb-3"></i>
+            <p class="text-muted">No languages found.</p>
+            {% if user_permissions.content.can_create %}
+            <a href="{% url 'admin_dashboard:language_create' %}" class="btn btn-primary">
+                <i class="fas fa-plus me-2"></i>Add Your First Language
+            </a>
+            {% endif %}
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

@@ -101,8 +101,8 @@ class CoinAccountService:
         from datetime import timedelta
         recent_episodes = VideoWatchHistory.objects.filter(
             user=user,
-            timestamp__gte=timezone.now() - timedelta(hours=24)
-        ).select_related('episode', 'episode__show').order_by('-timestamp')[:5]
+            session_start__gte=timezone.now() - timedelta(hours=24)
+        ).select_related('episode', 'episode__show').order_by('-session_start')[:5]
 
         # Extract episode and show info that likely triggered purchase
         triggering_content = []

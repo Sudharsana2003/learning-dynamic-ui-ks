@@ -216,6 +216,27 @@
                     </span>
                 {% endif %}
                 
+                {# Login History - User Reader access #}
+                {% if is_super_admin or user_permissions.user.can_read %}
+                    <a href="{% url 'admin_dashboard:user_login_history' user_profile.id %}" 
+                       class="btn btn-info quick-action"
+                       title="View Login History">
+                        <i class="fas fa-history"></i> Login History
+                    </a>
+                {% else %}
+                    <span class="disabled-permission-btn">
+                        <span class="permission-tooltip">
+                            <button type="button" class="btn btn-info quick-action" disabled>
+                                <i class="fas fa-history"></i> Login History
+                            </button>
+                            <span class="tooltip-content">
+                                <strong>Permission Required</strong><br>
+                                Required: User Reader or higher
+                            </span>
+                        </span>
+                    </span>
+                {% endif %}
+                
                 {# Actions Dropdown - User Manager access #}
                 {% if is_super_admin or user_permissions.user.can_update %}
                     <div class="dropdown">
@@ -352,11 +373,68 @@
 
             <!-- Purchase History -->
             <div class="card">
-                <div class="card-header">
+                <div class="card-header d-flex justify-content-between align-items-center">
                     <h5 class="mb-0"><i class="fas fa-shopping-cart"></i> Recent Purchases</h5>
+                    <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="collapse" 
+                            data-bs-target="#purchaseFilters" aria-expanded="false">
+                        <i class="fas fa-filter"></i> Filter
+                    </button>
+                </div>
+                <div class="collapse" id="purchaseFilters">
+                    <div class="card-body border-bottom bg-light">
+                        <form method="get" class="row g-2">
+                            <div class="col-md-4">
+                                <label class="form-label small">Time Period</label>
+                                <select name="purchase_days" class="form-select form-select-sm">
+                                    <option value="7" {% if purchase_days == '7' %}selected{% endif %}>Last 7 days</option>
+                                    <option value="15" {% if purchase_days == '15' %}selected{% endif %}>Last 15 days</option>
+                                    <option value="30" {% if purchase_days == '30' %}selected{% endif %}>Last 30 days</option>
+                                    <option value="90" {% if purchase_days == '90' %}selected{% endif %}>Last 90 days</option>
+                                    <option value="180" {% if purchase_days == '180' %}selected{% endif %}>Last 6 months</option>
+                                    <option value="365" {% if purchase_days == '365' %}selected{% endif %}>Last year</option>
+                                    <option value="all" {% if purchase_days == 'all' %}selected{% endif %}>All time</option>
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small">Package</label>
+                                <select name="purchase_package" class="form-select form-select-sm">
+                                    <option value="all" {% if purchase_package == 'all' %}selected{% endif %}>All Packages</option>
+                                    {% for package in coin_packages %}
+                                    <option value="{{ package.id }}" {% if purchase_package == package.id|stringformat:"s" %}selected{% endif %}>
+                                        {{ package.name }} (₹{{ package.price }})
+                                    </option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small">Show Items</label>
+                                <select name="purchase_limit" class="form-select form-select-sm">
+                                    <option value="10" {% if purchase_limit == '10' %}selected{% endif %}>10 items</option>
+                                    <option value="15" {% if purchase_limit == '15' %}selected{% endif %}>15 items</option>
+                                    <option value="25" {% if purchase_limit == '25' %}selected{% endif %}>25 items</option>
+                                    <option value="50" {% if purchase_limit == '50' %}selected{% endif %}>50 items</option>
+                                    <option value="100" {% if purchase_limit == '100' %}selected{% endif %}>100 items</option>
+                                    <option value="all" {% if purchase_limit == 'all' %}selected{% endif %}>All</option>
+                                </select>
+                            </div>
+                            <!-- Preserve other filter parameters -->
+                            <input type="hidden" name="transaction_days" value="{{ transaction_days }}">
+                            <input type="hidden" name="transaction_limit" value="{{ transaction_limit }}">
+                            <input type="hidden" name="watch_days" value="{{ watch_days }}">
+                            <input type="hidden" name="watch_limit" value="{{ watch_limit }}">
+                            <div class="col-12">
+                                <button type="submit" class="btn btn-primary btn-sm w-100">
+                                    <i class="fas fa-sync"></i> Apply Filters
+                                </button>
+                            </div>
+                        </form>
+                    </div>
                 </div>
                 <div class="card-body">
                     {% if purchase_history %}
+                    <div class="mb-2 text-muted small">
+                        <i class="fas fa-info-circle"></i> Showing {{ purchase_history|length }} of {{ purchases_count }} purchase(s)
+                    </div>
                     {% for order in purchase_history %}
                     <div class="activity-item {% if forloop.first %}recent{% endif %}">
                         <div class="d-flex justify-content-between">
@@ -384,11 +462,58 @@
         <!-- Activity & Transactions -->
         <div class="col-md-4">
             <div class="card mb-4">
-                <div class="card-header">
+                <div class="card-header d-flex justify-content-between align-items-center">
                     <h5 class="mb-0"><i class="fas fa-coins"></i> Recent Transactions</h5>
+                    <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="collapse" 
+                            data-bs-target="#transactionFilters" aria-expanded="false">
+                        <i class="fas fa-filter"></i> Filter
+                    </button>
+                </div>
+                <div class="collapse" id="transactionFilters">
+                    <div class="card-body border-bottom bg-light">
+                        <form method="get" class="row g-2">
+                            <div class="col-12">
+                                <label class="form-label small">Time Period</label>
+                                <select name="transaction_days" class="form-select form-select-sm">
+                                    <option value="7" {% if transaction_days == '7' %}selected{% endif %}>Last 7 days</option>
+                                    <option value="15" {% if transaction_days == '15' %}selected{% endif %}>Last 15 days</option>
+                                    <option value="30" {% if transaction_days == '30' %}selected{% endif %}>Last 30 days</option>
+                                    <option value="90" {% if transaction_days == '90' %}selected{% endif %}>Last 90 days</option>
+                                    <option value="180" {% if transaction_days == '180' %}selected{% endif %}>Last 6 months</option>
+                                    <option value="365" {% if transaction_days == '365' %}selected{% endif %}>Last year</option>
+                                    <option value="all" {% if transaction_days == 'all' %}selected{% endif %}>All time</option>
+                                </select>
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label small">Show Items</label>
+                                <select name="transaction_limit" class="form-select form-select-sm">
+                                    <option value="10" {% if transaction_limit == '10' %}selected{% endif %}>10 items</option>
+                                    <option value="15" {% if transaction_limit == '15' %}selected{% endif %}>15 items</option>
+                                    <option value="25" {% if transaction_limit == '25' %}selected{% endif %}>25 items</option>
+                                    <option value="50" {% if transaction_limit == '50' %}selected{% endif %}>50 items</option>
+                                    <option value="100" {% if transaction_limit == '100' %}selected{% endif %}>100 items</option>
+                                    <option value="all" {% if transaction_limit == 'all' %}selected{% endif %}>All</option>
+                                </select>
+                            </div>
+                            <!-- Preserve other filter parameters -->
+                            <input type="hidden" name="purchase_days" value="{{ purchase_days }}">
+                            <input type="hidden" name="purchase_limit" value="{{ purchase_limit }}">
+                            <input type="hidden" name="purchase_package" value="{{ purchase_package }}">
+                            <input type="hidden" name="watch_days" value="{{ watch_days }}">
+                            <input type="hidden" name="watch_limit" value="{{ watch_limit }}">
+                            <div class="col-12">
+                                <button type="submit" class="btn btn-primary btn-sm w-100">
+                                    <i class="fas fa-sync"></i> Apply Filters
+                                </button>
+                            </div>
+                        </form>
+                    </div>
                 </div>
                 <div class="card-body">
                     {% if recent_transactions %}
+                    <div class="mb-2 text-muted small">
+                        <i class="fas fa-info-circle"></i> Showing {{ recent_transactions|length }} of {{ transactions_count }} transaction(s)
+                    </div>
                     {% for transaction in recent_transactions %}
                     <div class="activity-item {% if forloop.first %}recent{% endif %}">
                         <div class="d-flex justify-content-between align-items-center">
@@ -424,11 +549,58 @@
 
             <!-- Watch History -->
             <div class="card">
-                <div class="card-header">
+                <div class="card-header d-flex justify-content-between align-items-center">
                     <h5 class="mb-0"><i class="fas fa-play"></i> Watch History</h5>
+                    <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="collapse" 
+                            data-bs-target="#watchFilters" aria-expanded="false">
+                        <i class="fas fa-filter"></i> Filter
+                    </button>
+                </div>
+                <div class="collapse" id="watchFilters">
+                    <div class="card-body border-bottom bg-light">
+                        <form method="get" class="row g-2">
+                            <div class="col-12">
+                                <label class="form-label small">Time Period</label>
+                                <select name="watch_days" class="form-select form-select-sm">
+                                    <option value="7" {% if watch_days == '7' %}selected{% endif %}>Last 7 days</option>
+                                    <option value="15" {% if watch_days == '15' %}selected{% endif %}>Last 15 days</option>
+                                    <option value="30" {% if watch_days == '30' %}selected{% endif %}>Last 30 days</option>
+                                    <option value="90" {% if watch_days == '90' %}selected{% endif %}>Last 90 days</option>
+                                    <option value="180" {% if watch_days == '180' %}selected{% endif %}>Last 6 months</option>
+                                    <option value="365" {% if watch_days == '365' %}selected{% endif %}>Last year</option>
+                                    <option value="all" {% if watch_days == 'all' %}selected{% endif %}>All time</option>
+                                </select>
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label small">Show Items</label>
+                                <select name="watch_limit" class="form-select form-select-sm">
+                                    <option value="10" {% if watch_limit == '10' %}selected{% endif %}>10 items</option>
+                                    <option value="15" {% if watch_limit == '15' %}selected{% endif %}>15 items</option>
+                                    <option value="25" {% if watch_limit == '25' %}selected{% endif %}>25 items</option>
+                                    <option value="50" {% if watch_limit == '50' %}selected{% endif %}>50 items</option>
+                                    <option value="100" {% if watch_limit == '100' %}selected{% endif %}>100 items</option>
+                                    <option value="all" {% if watch_limit == 'all' %}selected{% endif %}>All</option>
+                                </select>
+                            </div>
+                            <!-- Preserve other filter parameters -->
+                            <input type="hidden" name="transaction_days" value="{{ transaction_days }}">
+                            <input type="hidden" name="transaction_limit" value="{{ transaction_limit }}">
+                            <input type="hidden" name="purchase_days" value="{{ purchase_days }}">
+                            <input type="hidden" name="purchase_limit" value="{{ purchase_limit }}">
+                            <input type="hidden" name="purchase_package" value="{{ purchase_package }}">
+                            <div class="col-12">
+                                <button type="submit" class="btn btn-primary btn-sm w-100">
+                                    <i class="fas fa-sync"></i> Apply Filters
+                                </button>
+                            </div>
+                        </form>
+                    </div>
                 </div>
                 <div class="card-body">
                     {% if watch_history %}
+                    <div class="mb-2 text-muted small">
+                        <i class="fas fa-info-circle"></i> Showing {{ watch_history|length }} of {{ watch_count }} watch session(s)
+                    </div>
                     {% for history in watch_history %}
                     <div class="activity-item">
                         <div class="d-flex justify-content-between">
@@ -680,7 +852,7 @@ window.sendNotification = function() {
 }
 
 window.viewLoginHistory = function() {
-    alert('Login history feature coming soon!');
+    window.location.href = '{% url "admin_dashboard:user_login_history" user_profile.id %}';
 }
 
 function showAlert(type, message) {

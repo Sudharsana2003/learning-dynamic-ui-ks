@@ -98,8 +98,51 @@ class CustomUser(AbstractUser):
         self.save()
 
     def restore(self):
-        """Restore a soft-deleted user (admin only)"""
+        """Restore a soft-deleted user"""
         self.is_deleted = False
         self.deleted_at = None
         self.is_active = True
         self.save()
+
+
+class LoginHistory(models.Model):
+    """Track user login activities for security and analytics"""
+    
+    user = models.ForeignKey(
+        CustomUser, 
+        on_delete=models.CASCADE, 
+        related_name='login_history'
+    )
+    login_time = models.DateTimeField(auto_now_add=True)
+    ip_address = models.GenericIPAddressField(null=True, blank=True)
+    user_agent = models.TextField(blank=True)
+    device_type = models.CharField(max_length=50, blank=True)  # mobile, desktop, tablet
+    browser = models.CharField(max_length=100, blank=True)
+    os = models.CharField(max_length=100, blank=True)
+    location = models.CharField(max_length=255, blank=True)  # City, Country
+    success = models.BooleanField(default=True)
+    failure_reason = models.CharField(max_length=255, blank=True)
+    
+    class Meta:
+        ordering = ['-login_time']
+        verbose_name = 'Login History'
+        verbose_name_plural = 'Login Histories'
+        indexes = [
+            models.Index(fields=['user', '-login_time']),
+            models.Index(fields=['login_time']),
+        ]
+    
+    def __str__(self):
+        return f"{self.user.username} - {self.login_time_ist.strftime('%Y-%m-%d %H:%M:%S IST')}"
+    
+    @property
+    def login_time_ist(self):
+        """Convert login time to IST (UTC+5:30)"""
+        from datetime import timedelta
+        from django.utils import timezone
+        
+        if timezone.is_aware(self.login_time):
+            # Convert to IST (UTC+5:30)
+            ist_offset = timedelta(hours=5, minutes=30)
+            return self.login_time + ist_offset
+        return self.login_time

@@ -15,6 +15,7 @@ from django.http import JsonResponse
 
 from core.posthog_client import capture_event, identify_user
 from language.models import Language
+from .models import LoginHistory
 from wrappers.auth_io import (
     get_otp_from_message_central,
     get_tokens_for_user,
@@ -134,6 +135,67 @@ def send_otp_view(request):
         )
 
 
+def track_api_login(request, user):
+    """Track API-based login in LoginHistory"""
+    try:
+        # Get IP address
+        x_forwarded_for = request.META.get('HTTP_X_FORWARDED_FOR')
+        if x_forwarded_for:
+            ip_address = x_forwarded_for.split(',')[0]
+        else:
+            ip_address = request.META.get('REMOTE_ADDR', '')
+        
+        # Get user agent
+        user_agent = request.META.get('HTTP_USER_AGENT', '')
+        user_agent_lower = user_agent.lower()
+        
+        # Parse device type
+        device_type = 'desktop'
+        if 'mobile' in user_agent_lower or 'android' in user_agent_lower:
+            device_type = 'mobile'
+        elif 'tablet' in user_agent_lower or 'ipad' in user_agent_lower:
+            device_type = 'tablet'
+        
+        # Parse browser
+        browser = 'Unknown'
+        if 'chrome' in user_agent_lower and 'edg' not in user_agent_lower:
+            browser = 'Chrome'
+        elif 'safari' in user_agent_lower and 'chrome' not in user_agent_lower:
+            browser = 'Safari'
+        elif 'firefox' in user_agent_lower:
+            browser = 'Firefox'
+        elif 'edg' in user_agent_lower:
+            browser = 'Edge'
+        
+        # Parse OS
+        os = 'Unknown'
+        if 'windows' in user_agent_lower:
+            os = 'Windows'
+        elif 'mac' in user_agent_lower and 'iphone' not in user_agent_lower:
+            os = 'macOS'
+        elif 'android' in user_agent_lower:
+            os = 'Android'
+        elif 'iphone' in user_agent_lower or 'ipad' in user_agent_lower:
+            os = 'iOS'
+        elif 'linux' in user_agent_lower:
+            os = 'Linux'
+        
+        # Create login history record
+        LoginHistory.objects.create(
+            user=user,
+            ip_address=ip_address,
+            user_agent=user_agent,
+            device_type=device_type,
+            browser=browser,
+            os=os,
+            success=True
+        )
+    except Exception as e:
+        # Don't let tracking failure break the login
+        logger = logging.getLogger(__name__)
+        logger.error(f"Failed to track API login: {str(e)}")
+
+
 @api_view(["POST"])
 @authentication_classes([])
 @permission_classes([AllowAny])
@@ -158,6 +220,9 @@ def verify_otp_view(request):
                 "full_name": "Demo User",
             },
         )
+
+        # Track login in LoginHistory
+        track_api_login(request, user)
 
         # Identify user in PostHog
         identify_user(user.id, {
@@ -201,6 +266,9 @@ def verify_otp_view(request):
         if response_data.get("responseCode") == 200:
             # Check if this is a new user (just registered)
             is_new_user = user.last_login is None
+
+            # Track login in LoginHistory
+            track_api_login(request, user)
 
             # Identify user in PostHog
             identify_user(user.id, {
@@ -252,6 +320,9 @@ def verify_otp_view(request):
     if response_data.get("responseCode") == 200:
         # Check if this is a new user (just registered)
         is_new_user = user.last_login is None
+
+        # Track login in LoginHistory
+        track_api_login(request, user)
 
         # Identify user in PostHog
         identify_user(user.id, {

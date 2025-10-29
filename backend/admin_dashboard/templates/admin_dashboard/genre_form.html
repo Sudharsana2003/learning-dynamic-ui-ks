@@ -1,0 +1,133 @@
+{% extends 'admin_dashboard/base.html' %}
+{% load static %}
+
+{% block title %}{% if is_edit %}Edit Genre{% else %}Create Genre{% endif %} - KathaiShorts Admin{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="{% url 'admin_dashboard:dashboard_home' %}">Dashboard</a></li>
+            <li class="breadcrumb-item"><a href="{% url 'admin_dashboard:genre_list' %}">Genres</a></li>
+            <li class="breadcrumb-item active">{% if is_edit %}Edit Genre{% else %}Create Genre{% endif %}</li>
+        </ol>
+    </nav>
+    <h2>
+        <i class="fas fa-{% if is_edit %}edit{% else %}plus{% endif %} me-2"></i>
+        {% if is_edit %}Edit Genre{% else %}Create New Genre{% endif %}
+    </h2>
+</div>
+
+<div class="row">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-body">
+                <form method="post" enctype="multipart/form-data">
+                    {% csrf_token %}
+                    
+                    <!-- Genre Name -->
+                    <div class="mb-3">
+                        <label for="name" class="form-label">
+                            Genre Name <span class="text-danger">*</span>
+                        </label>
+                        <input type="text" class="form-control" id="name" name="name" 
+                               value="{% if is_edit %}{{ genre.name }}{% elif form_data %}{{ form_data.name }}{% endif %}" 
+                               required maxlength="50">
+                        <small class="form-text text-muted">
+                            Enter a unique genre name (e.g., "Action", "Drama", "Comedy")
+                        </small>
+                    </div>
+
+                    <!-- Display Order -->
+                    <div class="mb-3">
+                        <label for="display_order" class="form-label">Display Order</label>
+                        <input type="number" class="form-control" id="display_order" name="display_order" 
+                               value="{% if is_edit %}{{ genre.display_order }}{% elif form_data %}{{ form_data.display_order }}{% else %}0{% endif %}" 
+                               min="0">
+                        <small class="form-text text-muted">
+                            Lower numbers appear first in the list (0 = highest priority)
+                        </small>
+                    </div>
+
+                    <!-- Tag Image -->
+                    <div class="mb-3">
+                        <label for="tag_image" class="form-label">Genre Image</label>
+                        {% if is_edit and genre.tag_image %}
+                        <div class="mb-2">
+                            <img src="{{ genre.tag_image.url }}" alt="{{ genre.name }}" 
+                                 style="max-width: 200px; max-height: 200px; object-fit: cover; border-radius: 8px;">
+                            <p class="text-muted small mt-1">Current image (upload a new one to replace)</p>
+                        </div>
+                        {% endif %}
+                        <input type="file" class="form-control" id="tag_image" name="tag_image" 
+                               accept="image/*">
+                        <small class="form-text text-muted">
+                            Upload an image for this genre (PNG, JPG, WebP - recommended size: 400x400px)
+                        </small>
+                    </div>
+
+                    <!-- Active Status -->
+                    <div class="mb-3">
+                        <div class="form-check">
+                            <input type="checkbox" class="form-check-input" id="is_active" name="is_active" 
+                                   {% if is_edit %}{% if genre.is_active %}checked{% endif %}{% else %}checked{% endif %}>
+                            <label class="form-check-label" for="is_active">
+                                Active
+                            </label>
+                        </div>
+                        <small class="form-text text-muted">
+                            Only active genres are visible to users
+                        </small>
+                    </div>
+
+                    <!-- Actions -->
+                    <div class="d-flex gap-2">
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fas fa-save me-2"></i>
+                            {% if is_edit %}Update Genre{% else %}Create Genre{% endif %}
+                        </button>
+                        <a href="{% url 'admin_dashboard:genre_list' %}" class="btn btn-secondary">
+                            <i class="fas fa-times me-2"></i>Cancel
+                        </a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Help Sidebar -->
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header">
+                <h6 class="mb-0"><i class="fas fa-info-circle me-2"></i>Tips</h6>
+            </div>
+            <div class="card-body">
+                <ul class="list-unstyled mb-0">
+                    <li class="mb-2">
+                        <i class="fas fa-check text-success me-2"></i>
+                        <small>Use clear, recognizable genre names</small>
+                    </li>
+                    <li class="mb-2">
+                        <i class="fas fa-check text-success me-2"></i>
+                        <small>Set display order to control sorting</small>
+                    </li>
+                    <li class="mb-2">
+                        <i class="fas fa-check text-success me-2"></i>
+                        <small>Upload an image to make genres visually appealing</small>
+                    </li>
+                    <li class="mb-2">
+                        <i class="fas fa-check text-success me-2"></i>
+                        <small>Inactive genres won't appear in user-facing lists</small>
+                    </li>
+                    {% if is_edit %}
+                    <li class="mb-0">
+                        <i class="fas fa-info-circle text-info me-2"></i>
+                        <small>This genre is used by {{ genre.shows.count }} show(s)</small>
+                    </li>
+                    {% endif %}
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

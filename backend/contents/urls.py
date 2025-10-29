@@ -4,10 +4,6 @@
 from django.urls import path
 
 from .views import GenreListAPIView, EpisodeDetailAPIView
-from .api_views import (
-    EpisodeMetadataAPIView,
-    EpisodeStreamAPIView,
-)
 
 urlpatterns = [
     # Basic content APIs
