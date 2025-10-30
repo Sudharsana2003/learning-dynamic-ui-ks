@@ -10,12 +10,9 @@ export const createPurchaseOrder = (package_id: number, platform: string) =>
     platform,
   });
 
-// Verify a purchase order
-export const verifyPurchaseOrder = (order_id: string, receipt_data: string) =>
-  apiClient.post("/payments/orders/verify/", {
-    order_id,
-    receipt_data,
-  });
+// Check purchase order status (for webhook completion polling)
+export const checkPurchaseStatus = (order_id: string) =>
+  apiClient.get(`/payments/orders/${order_id}/status/`);
 
 // Get user payment dashboard (coin balance, recent orders)
 export const getUserPaymentDashboard = () =>

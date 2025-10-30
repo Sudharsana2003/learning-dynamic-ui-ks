@@ -127,6 +127,15 @@ const OtpVerificationScreen: React.FC = () => {
           platform: Platform.OS,
         });
 
+        // Link user to RevenueCat for purchase tracking
+        try {
+          const { safePurchases } = await import('../utils/nativeModuleGuards');
+          await safePurchases.logIn(String(res.data.user));
+          console.log('[RevenueCat] User logged in:', res.data.user);
+        } catch (error) {
+          console.warn('[RevenueCat] Failed to log in user:', error);
+        }
+
         // Flip authenticated flag
         await signIn(res.data.access);
 
