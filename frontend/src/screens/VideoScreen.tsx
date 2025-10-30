@@ -213,6 +213,7 @@ const VideoScreen = ({
       : null,
     (p) => {
       p.loop = false; // Disable loop - video should stop at end
+      p.preservesPitch = true; // Prevent robot voice when changing playback speed
     }
   );
 
