@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useContext } from "react";
 import {
   View,
-  Text,
   StyleSheet,
   TouchableOpacity,
   SafeAreaView,
@@ -9,7 +8,9 @@ import {
   Alert,
   Clipboard,
   ActivityIndicator,
+  Platform,
 } from "react-native";
+import GlobalText from '../components/common/GlobalText';
 import { useTranslation } from "react-i18next";
 import { typography } from "../theme/typography";
 import { useNavigation } from "@react-navigation/native";
@@ -40,6 +41,7 @@ import {
   useScreenAnalytics,
   useEngagementAnalytics,
 } from "../hooks/useAnalytics";
+import { trackEvent, trackScreenView } from "@/services/posthog";
 
 type ProfileScreenNavigationProp =
   NativeStackNavigationProp<RootStackParamList>;
@@ -65,6 +67,20 @@ const ProfileScreen = () => {
   // Initialize analytics
   useScreenAnalytics("ProfileScreen");
   const { logUserInteraction } = useEngagementAnalytics();
+
+  // Track screen view
+  useEffect(() => {
+    const trackScreen = async () => {
+      if (userProfile) {
+        await trackScreenView('Profile', {
+          user_id: userProfile.id,
+          coin_balance: coinBalance,
+          platform: Platform.OS,
+        });
+      }
+    };
+    trackScreen();
+  }, [userProfile, coinBalance]);
 
   // Error handling
   const {
@@ -128,6 +144,11 @@ const ProfileScreen = () => {
   const handleLogoutConfirm = async () => {
     setIsLogoutPopupVisible(false);
     try {
+      // Track logout
+      await trackEvent('user_logged_out', {
+        platform: Platform.OS,
+      });
+      
       await signOut();
     } catch (error) {
       console.error("Logout error:", error);
@@ -194,25 +215,25 @@ const ProfileScreen = () => {
                   />
                 ) : (
                   <View style={styles.avatarPlaceholder}>
-                    <Text style={[typography.heading2, { color: "#000000" }]}>
+                    <GlobalText style={[typography.heading2, { color: "#000000" }]}>
                       {userProfile?.full_name?.charAt(0).toUpperCase()}
-                    </Text>
+                    </GlobalText>
                   </View>
                 )}
               </View>
               <View style={styles.userDetails}>
-                <Text style={[typography.heading2, styles.userName]}>
+                <GlobalText style={[typography.heading2, styles.userName]}>
                   {userProfile?.full_name ||
                     t("profile_screen.default_user_name")}
-                </Text>
+                </GlobalText>
                 <View>
-                  <Text style={[typography.smallText, styles.userId]}>
+                  <GlobalText style={[typography.smallText, styles.userId]}>
                     {t("profile_screen.id_label")}{" "}
-                    <Text onPress={handleCopyId}>
+                    <GlobalText onPress={handleCopyId}>
                       {userProfile?.id || "000000"}{" "}
                       <CopyIcon width={scaleSize(12)} height={scaleSize(12)} />
-                    </Text>
-                  </Text>
+                    </GlobalText>
+                  </GlobalText>
                 </View>
               </View>
             </View>
@@ -228,9 +249,9 @@ const ProfileScreen = () => {
               />
               <View style={styles.coinsContent}>
                 <View style={styles.coinsHeader}>
-                  <Text style={[typography.heading2, { color: "#5D3208" }]}>
+                  <GlobalText style={[typography.heading2, { color: "#5D3208" }]}>
                     {t("profile_screen.my_coins")}
-                  </Text>
+                  </GlobalText>
                 </View>
                 <View style={styles.coinsBalance}>
                   <View style={styles.coinsBalanceRow}>
@@ -238,39 +259,39 @@ const ProfileScreen = () => {
                       width={scaleSize(30)}
                       height={scaleSize(30)}
                     />
-                    <Text
+                    <GlobalText
                       style={[
                         typography.heading2,
                         { color: "#5D3208", marginHorizontal: scaleSize(5) },
                       ]}
                     >
                       {coinBalance ?? 0}
-                    </Text>
-                    <Text style={[typography.smallText, { color: "#5D3208" }]}>
+                    </GlobalText>
+                    <GlobalText style={[typography.smallText, { color: "#5D3208" }]}>
                       {t("profile_screen.coins")}
-                    </Text>
+                    </GlobalText>
                   </View>
                   <TouchableOpacity
                     style={styles.getMoreCoinsButton}
                     onPress={handleGetMoreCoins}
                   >
                     <CoinIcon width={scaleSize(20)} height={scaleSize(20)} />
-                    <Text
+                    <GlobalText
                       style={[typography.heading2, styles.getMoreCoinsText]}
                     >
                       {" "}
                       {t("profile_screen.get_more_coins")}
-                    </Text>
+                    </GlobalText>
                   </TouchableOpacity>
                 </View>
-                <Text
+                <GlobalText
                   style={[
                     typography.smallText,
                     { color: "#5D3208", marginBottom: scaleSize(10) },
                   ]}
                 >
                   {t("profile_screen.current_coin_balance")}
-                </Text>
+                </GlobalText>
               </View>
             </View>
           </View>
@@ -282,9 +303,9 @@ const ProfileScreen = () => {
                 <View style={styles.menuIcon}>
                   <SettingsIcon width={scaleSize(20)} height={scaleSize(20)} />
                 </View>
-                <Text style={[typography.bodyText, styles.menuText]}>
+                <GlobalText style={[typography.bodyText, styles.menuText]}>
                   {t("profile_screen.settings")}
-                </Text>
+                </GlobalText>
               </View>
               <RightArrow
                 width={scaleSize(6)}
@@ -301,9 +322,9 @@ const ProfileScreen = () => {
                 <View style={styles.menuIcon}>
                   <QuestionMark width={scaleSize(20)} height={scaleSize(20)} />
                 </View>
-                <Text style={[typography.bodyText, styles.menuText]}>
+                <GlobalText style={[typography.bodyText, styles.menuText]}>
                   {t("profile_screen.help_feedback")}
-                </Text>
+                </GlobalText>
               </View>
               <RightArrow
                 width={scaleSize(6)}
@@ -317,9 +338,9 @@ const ProfileScreen = () => {
                 <View style={styles.menuIcon}>
                   <LogoutIcon width={scaleSize(18)} height={scaleSize(18)} />
                 </View>
-                <Text style={[typography.bodyText, styles.logoutText]}>
+                <GlobalText style={[typography.bodyText, styles.logoutText]}>
                   {t("profile_screen.logout")}
-                </Text>
+                </GlobalText>
               </View>
             </TouchableOpacity>
           </View>

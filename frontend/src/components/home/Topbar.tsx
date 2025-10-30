@@ -1,5 +1,6 @@
 import React from "react";
-import { View, Text, StyleSheet, TouchableOpacity } from "react-native";
+import { View, StyleSheet, TouchableOpacity } from "react-native";
+import GlobalText from '../common/GlobalText';
 import CoinsPurchaseIcon from "../../assets/topBar/CoinsPurchaseIcon.svg";
 import SearchIcon from "../../assets/topBar/Search.svg";
 import Logo from "../../assets/topBar/Logo.svg";
@@ -24,7 +25,7 @@ const Topbar = React.memo(({ onPressSearch, onPressCoinPurchase }: Props) => {
           hitSlop={8}
         >
           <SearchIcon width={16} height={16} fill="#fff" />
-          <Text style={typography.smallText}>{t("topbar.search")} </Text>
+          <GlobalText style={typography.smallText}>{t("topbar.search")} </GlobalText>
         </TouchableOpacity>
         <TouchableOpacity style={styles.coinBtn} onPress={onPressCoinPurchase}>
           <CoinsPurchaseIcon width={32} height={32} />

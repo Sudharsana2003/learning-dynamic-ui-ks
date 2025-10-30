@@ -7,7 +7,6 @@ import React, {
 } from "react";
 import {
   View,
-  Text,
   TouchableOpacity,
   FlatList,
   StyleSheet,
@@ -19,7 +18,9 @@ import {
   ScrollView,
   Dimensions,
   BackHandler,
+  Platform,
 } from "react-native";
+import GlobalText from '../components/common/GlobalText';
 import * as Haptics from "expo-haptics";
 import { typography } from "../theme/typography";
 import RemoveIcon from "@assets/MyList/dustBin.svg";
@@ -45,6 +46,7 @@ import {
   scaleFontSize,
   getResponsiveSpacing,
 } from "../utils/responsiveUtils";
+import { trackEvent, trackScreenView } from "@/services/posthog";
 
 type TabKey = "following" | "history" | "reserved";
 
@@ -132,6 +134,20 @@ export default function MyListScreen() {
   const navigation = useNavigation<any>();
   const { t } = useTranslation();
   const { handleError, executeWithRetry } = useErrorHandling("MyListScreen");
+
+  // Track screen view
+  useEffect(() => {
+    const trackScreen = async () => {
+      await trackScreenView('MyList', {
+        active_tab: tab,
+        following_count: following.length,
+        history_count: history.length,
+        reserved_count: reserved.length,
+        platform: Platform.OS,
+      });
+    };
+    trackScreen();
+  }, []);
 
   const fetchFollowing = useCallback(async () => {
     setLoadingFollowing(true);
@@ -339,6 +355,14 @@ export default function MyListScreen() {
         if (!selectedEpisodes.length) return;
         // Direct API call with episode IDs array
         await removeEpisodesFromMyList(selectedEpisodes);
+        
+        // Track removal from My List
+        await trackEvent('episodes_removed_from_mylist', {
+          count: selectedEpisodes.length,
+          episode_ids: selectedEpisodes,
+          platform: Platform.OS,
+        });
+        
         await fetchFollowing();
         setShowConfirm(false);
         exitChoose();
@@ -346,6 +370,14 @@ export default function MyListScreen() {
         if (!selectedShows.length) return;
         // Direct API call with show IDs array
         await deleteReservedShows(selectedShows);
+        
+        // Track removal from reserved shows
+        await trackEvent('shows_removed_from_reserved', {
+          count: selectedShows.length,
+          show_ids: selectedShows,
+          platform: Platform.OS,
+        });
+        
         await fetchReserved();
         setShowConfirm(false);
         exitChoose();
@@ -354,6 +386,13 @@ export default function MyListScreen() {
         console.log("Deleting watch history with IDs:", selectedHistory);
         // Direct API call with watch history IDs array
         await deleteWatchHistory(selectedHistory);
+        
+        // Track history deletion
+        await trackEvent('watch_history_deleted', {
+          count: selectedHistory.length,
+          platform: Platform.OS,
+        });
+        
         console.log("Watch history deleted successfully");
         console.log("About to call fetchHistory to refresh...");
         try {
@@ -445,16 +484,16 @@ export default function MyListScreen() {
     if (isChoosing) {
       return (
         <View style={styles.header}>
-          <Text style={[typography.heading2, { textAlign: "center", flex: 1 }]}>
+          <GlobalText style={[typography.heading2, { textAlign: "center", flex: 1 }]}>
             {t("my_list_screen.choose_header")}
-          </Text>
+          </GlobalText>
           <TouchableOpacity
             style={{ position: "absolute", right: 16 }}
             onPress={exitChoose}
           >
-            <Text style={typography.heading2}>
+            <GlobalText style={typography.heading2}>
               {t("my_list_screen.cancel_button")}
-            </Text>
+            </GlobalText>
           </TouchableOpacity>
         </View>
       );
@@ -486,14 +525,14 @@ export default function MyListScreen() {
               return (
                 <TouchableOpacity key={key} onPress={() => scrollToTab(key)}>
                   <View style={styles.tabBtn}>
-                    <Text
+                    <GlobalText
                       style={[
                         typography.bodyText,
                         { opacity: focused ? 1 : 0.6 },
                       ]}
                     >
                       {label}
-                    </Text>
+                    </GlobalText>
                     {focused && <View style={styles.tabUnderline} />}
                   </View>
                 </TouchableOpacity>
@@ -569,19 +608,19 @@ export default function MyListScreen() {
         </View>
 
         <View style={{ flex: 1 }}>
-          <Text style={[typography.bodyText]}>
+          <GlobalText style={[typography.bodyText]}>
             {episode?.show?.title ?? t("my_list_screen.untitled_show")}
-          </Text>
-          <Text style={[typography.bodyText, styles.genre]}>
+          </GlobalText>
+          <GlobalText style={[typography.bodyText, styles.genre]}>
             {episode?.title
               ? `${t("my_list_screen.ep_prefix")}${episode.episode_number}: ${
                   episode.title
                 }`
               : `${t("my_list_screen.ep_prefix")}${episode.episode_number}`}
-          </Text>
-          <Text style={[typography.bodyText, styles.ep]}>
+          </GlobalText>
+          <GlobalText style={[typography.bodyText, styles.ep]}>
             {episode?.show?.genre?.name || "—"}
-          </Text>
+          </GlobalText>
         </View>
       </TouchableOpacity>
     );
@@ -641,18 +680,18 @@ export default function MyListScreen() {
         </View>
 
         <View style={{ flex: 1 }}>
-          <Text style={[typography.bodyText]}>
+          <GlobalText style={[typography.bodyText]}>
             {episode?.show?.title ??
               (t("my_list_screen.untitled_show") || "Untitled Show")}
-          </Text>
-          <Text style={[typography.bodyText, styles.genre]}>
+          </GlobalText>
+          <GlobalText style={[typography.bodyText, styles.genre]}>
             {episode?.title
               ? `${t("my_list_screen.ep_prefix") || "Ep "}${episode.episode_number}: ${episode.title}`
               : `${t("my_list_screen.ep_prefix") || "Ep "}${episode.episode_number}`}
-          </Text>
-          <Text style={[typography.bodyText, styles.ep]}>
+          </GlobalText>
+          <GlobalText style={[typography.bodyText, styles.ep]}>
             {episode?.show?.genre?.name || "—"}
-          </Text>
+          </GlobalText>
         </View>
       </TouchableOpacity>
     );
@@ -706,21 +745,21 @@ export default function MyListScreen() {
         </View>
 
         <View style={{ flex: 1 }}>
-          <Text style={[typography.bodyText]}>
+          <GlobalText style={[typography.bodyText]}>
             {show?.title ?? t("my_list_screen.untitled_show")}
-          </Text>
-          <Text style={[typography.bodyText, styles.genre]}>
+          </GlobalText>
+          <GlobalText style={[typography.bodyText, styles.genre]}>
             {show?.genre?.name || "—"}
-          </Text>
+          </GlobalText>
           {show?.is_coming_soon ? (
-            <Text
+            <GlobalText
               style={[
                 typography.bodyText,
                 { color: "#929596", marginTop: scaleSize(10) },
               ]}
             >
               {t("my_list_screen.coming_soon")}
-            </Text>
+            </GlobalText>
           ) : (
             <View
               style={[
@@ -728,9 +767,9 @@ export default function MyListScreen() {
                 { flexDirection: "row", alignItems: "center" },
               ]}
             >
-              <Text style={[typography.bodyText, { color: "#929596" }]}>
+              <GlobalText style={[typography.bodyText, { color: "#929596" }]}>
                 {t("my_list_screen.online_watch_now")}
-              </Text>
+              </GlobalText>
               <RightArrowIcon
                 width={scaleSize(14)}
                 height={scaleSize(14)}
@@ -816,11 +855,11 @@ export default function MyListScreen() {
               <View
                 style={{ alignItems: "center", paddingVertical: scaleSize(24) }}
               >
-                <Text style={[typography.bodyText, { color: "#5C5C5C" }]}>
+                <GlobalText style={[typography.bodyText, { color: "#5C5C5C" }]}>
                   {loadingFollowing
                     ? t("my_list_screen.loading")
                     : t("my_list_screen.no_more_content")}
-                </Text>
+                </GlobalText>
               </View>
             }
           />
@@ -848,11 +887,11 @@ export default function MyListScreen() {
               <View
                 style={{ alignItems: "center", paddingVertical: scaleSize(24) }}
               >
-                <Text style={[typography.bodyText, { color: "#5C5C5C" }]}>
+                <GlobalText style={[typography.bodyText, { color: "#5C5C5C" }]}>
                   {loadingHistory || loadingMoreHistory
                     ? t("my_list_screen.loading")
                     : t("my_list_screen.no_more_content")}
-                </Text>
+                </GlobalText>
               </View>
             }
           />
@@ -878,11 +917,11 @@ export default function MyListScreen() {
               <View
                 style={{ alignItems: "center", paddingVertical: scaleSize(24) }}
               >
-                <Text style={[typography.bodyText, { color: "#5C5C5C" }]}>
+                <GlobalText style={[typography.bodyText, { color: "#5C5C5C" }]}>
                   {loadingReserved
                     ? t("my_list_screen.loading")
                     : t("my_list_screen.no_more_content")}
-                </Text>
+                </GlobalText>
               </View>
             }
           />
@@ -904,9 +943,9 @@ export default function MyListScreen() {
               height={scaleSize(20)}
               fill="#fff"
             />
-            <Text style={typography.bodyText}>
+            <GlobalText style={typography.bodyText}>
               {t("my_list_screen.remove_button")}
-            </Text>
+            </GlobalText>
           </TouchableOpacity>
         </View>
       )}
@@ -915,20 +954,20 @@ export default function MyListScreen() {
       <Modal visible={showConfirm} transparent animationType="fade">
         <View style={styles.modalBackdrop}>
           <View style={styles.modalCard}>
-            <Text style={[typography.heading2, styles.modalTitle]}>
+            <GlobalText style={[typography.heading2, styles.modalTitle]}>
               {t("my_list_screen.remove_videos_modal_title")}
-            </Text>
-            <Text style={[typography.bodyText, styles.modalBody]}>
+            </GlobalText>
+            <GlobalText style={[typography.bodyText, styles.modalBody]}>
               {t("my_list_screen.remove_videos_modal_body")}
-            </Text>
+            </GlobalText>
             <View style={styles.modalActions}>
               <Pressable
                 style={styles.cancelBtn}
                 onPress={() => setShowConfirm(false)}
               >
-                <Text style={[typography.bodyText, styles.cancelText]}>
+                <GlobalText style={[typography.bodyText, styles.cancelText]}>
                   {t("my_list_screen.cancel_button")}
-                </Text>
+                </GlobalText>
               </Pressable>
               <Pressable onPress={onRemoveConfirmed}>
                 <LinearGradient
@@ -937,9 +976,9 @@ export default function MyListScreen() {
                   end={{ x: 0, y: 0 }}
                   style={styles.confirmBtn}
                 >
-                  <Text style={[typography.bodyText, styles.confirmText]}>
+                  <GlobalText style={[typography.bodyText, styles.confirmText]}>
                     {t("my_list_screen.remove_button")}
-                  </Text>
+                  </GlobalText>
                 </LinearGradient>
               </Pressable>
             </View>

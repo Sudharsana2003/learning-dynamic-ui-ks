@@ -18,7 +18,8 @@
  *   <TokenDebugPanel />
  */
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Modal } from 'react-native';
+import { View, TouchableOpacity, StyleSheet, Modal } from 'react-native';
+import GlobalText from '../components/common/GlobalText';
 import { useTokenManager } from '@/hooks/useTokenManager';
 
 export function TokenDebugPanel() {
@@ -46,7 +47,7 @@ export function TokenDebugPanel() {
           style={styles.floatingButton}
           onPress={() => setIsExpanded(true)}
         >
-          <Text style={styles.floatingButtonText}>🔑</Text>
+          <GlobalText style={styles.floatingButtonText}>🔑</GlobalText>
         </TouchableOpacity>
       )}
 
@@ -61,9 +62,9 @@ export function TokenDebugPanel() {
           <View style={styles.panel}>
             {/* Header */}
             <View style={styles.header}>
-              <Text style={styles.headerTitle}>🔑 Token Debug</Text>
+              <GlobalText style={styles.headerTitle}>🔑 Token Debug</GlobalText>
               <TouchableOpacity onPress={() => setIsExpanded(false)}>
-                <Text style={styles.closeButton}>✕</Text>
+                <GlobalText style={styles.closeButton}>✕</GlobalText>
               </TouchableOpacity>
             </View>
 
@@ -71,69 +72,69 @@ export function TokenDebugPanel() {
             <View style={styles.content}>
               {/* Status */}
               <View style={styles.row}>
-                <Text style={styles.label}>Status:</Text>
+                <GlobalText style={styles.label}>Status:</GlobalText>
                 <View
                   style={[
                     styles.badge,
                     tokenInfo.hasAccessToken ? styles.badgeActive : styles.badgeInactive,
                   ]}
                 >
-                  <Text style={styles.badgeText}>
+                  <GlobalText style={styles.badgeText}>
                     {tokenInfo.hasAccessToken ? 'Active' : 'Inactive'}
-                  </Text>
+                  </GlobalText>
                 </View>
               </View>
 
               {/* Time Until Expiry */}
               <View style={styles.row}>
-                <Text style={styles.label}>Expires In:</Text>
-                <Text style={[
+                <GlobalText style={styles.label}>Expires In:</GlobalText>
+                <GlobalText style={[
                   styles.value,
                   tokenInfo.isExpired && styles.valueExpired,
                   tokenInfo.needsRefresh && !tokenInfo.isExpired && styles.valueWarning,
                 ]}>
                   {tokenInfo.timeUntilExpiry}
-                </Text>
+                </GlobalText>
               </View>
 
               {/* Needs Refresh */}
               <View style={styles.row}>
-                <Text style={styles.label}>Needs Refresh:</Text>
-                <Text style={[
+                <GlobalText style={styles.label}>Needs Refresh:</GlobalText>
+                <GlobalText style={[
                   styles.value,
                   tokenInfo.needsRefresh && styles.valueWarning,
                 ]}>
                   {tokenInfo.needsRefresh ? 'Yes' : 'No'}
-                </Text>
+                </GlobalText>
               </View>
 
               {/* Is Expired */}
               <View style={styles.row}>
-                <Text style={styles.label}>Is Expired:</Text>
-                <Text style={[
+                <GlobalText style={styles.label}>Is Expired:</GlobalText>
+                <GlobalText style={[
                   styles.value,
                   tokenInfo.isExpired && styles.valueExpired,
                 ]}>
                   {tokenInfo.isExpired ? 'Yes' : 'No'}
-                </Text>
+                </GlobalText>
               </View>
 
               {/* Expires At */}
               {tokenInfo.expiresAt && (
                 <View style={styles.row}>
-                  <Text style={styles.label}>Expires At:</Text>
-                  <Text style={styles.valueSmall}>
+                  <GlobalText style={styles.label}>Expires At:</GlobalText>
+                  <GlobalText style={styles.valueSmall}>
                     {new Date(tokenInfo.expiresAt).toLocaleString()}
-                  </Text>
+                  </GlobalText>
                 </View>
               )}
 
               {/* Refresh Token Status */}
               <View style={styles.row}>
-                <Text style={styles.label}>Has Refresh Token:</Text>
-                <Text style={styles.value}>
+                <GlobalText style={styles.label}>Has Refresh Token:</GlobalText>
+                <GlobalText style={styles.value}>
                   {tokenInfo.hasRefreshToken ? 'Yes' : 'No'}
-                </Text>
+                </GlobalText>
               </View>
 
               {/* Action Buttons */}
@@ -147,21 +148,21 @@ export function TokenDebugPanel() {
                   onPress={forceRefresh}
                   disabled={isRefreshing}
                 >
-                  <Text style={styles.buttonText}>
+                  <GlobalText style={styles.buttonText}>
                     {isRefreshing ? '⏳ Refreshing...' : '🔄 Force Refresh'}
-                  </Text>
+                  </GlobalText>
                 </TouchableOpacity>
               </View>
             </View>
 
             {/* Footer */}
             <View style={styles.footer}>
-              <Text style={styles.footerText}>
+              <GlobalText style={styles.footerText}>
                 Development Mode Only • Auto-updates every 60s
-              </Text>
-              <Text style={styles.footerTextSmall}>
+              </GlobalText>
+              <GlobalText style={styles.footerTextSmall}>
                 Note: Token refresh is handled automatically by AuthManager
-              </Text>
+              </GlobalText>
             </View>
           </View>
         </View>

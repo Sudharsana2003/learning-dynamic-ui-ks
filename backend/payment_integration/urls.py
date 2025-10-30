@@ -30,6 +30,13 @@ urlpatterns = [
         views.RevenueCatPurchaseVerifyView.as_view(),
         name="revenuecat-verify-purchase",
     ),
-    # RevenueCat webhook
-    path("webhook/revenuecat/", views.revenuecat_webhook, name="revenuecat-webhook"),
+    # RevenueCat webhook (industry standard - automated verification)
+    path("webhook/revenuecat/", views.revenuecat_webhook, name="revenuecat-webhook-legacy"),
+    path("webhooks/revenuecat/", views.RevenueCatWebhookView.as_view(), name="revenuecat-webhook"),
+    # Order status check (for webhook completion polling)
+    path(
+        "orders/<uuid:order_id>/status/",
+        views.PurchaseOrderStatusView.as_view(),
+        name="purchase-order-status",
+    ),
 ]

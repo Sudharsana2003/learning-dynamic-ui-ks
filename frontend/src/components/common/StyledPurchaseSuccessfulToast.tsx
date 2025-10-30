@@ -1,5 +1,6 @@
 import React from "react";
-import { View, Text, StyleSheet, Animated } from "react-native";
+import { View, StyleSheet, Animated } from "react-native";
+import GlobalText from './GlobalText';
 import { typography } from "../../theme/typography";
 import CelebrationIcon from "../../assets/profilePage/Celebration.svg";
 
@@ -29,12 +30,12 @@ const StyledPurchaseSuccessfulToast: React.FC<
         },
       ]}
     >
-      <Text style={[typography.smallText, styles.successToastText]}>
+  <GlobalText style={[typography.smallText, styles.successToastText]}>
         {message} <CelebrationIcon />
-      </Text>
-      <Text style={[typography.smallText, styles.successToastSubtext]}>
+  </GlobalText>
+  <GlobalText style={[typography.smallText, styles.successToastSubtext]}>
         {subMessage}
-      </Text>
+  </GlobalText>
     </Animated.View>
   );
 };

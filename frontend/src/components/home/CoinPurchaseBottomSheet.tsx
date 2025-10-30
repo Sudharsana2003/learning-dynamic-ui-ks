@@ -1,5 +1,6 @@
 import React, { useEffect } from "react";
-import { View, StyleSheet, Text, Pressable, ScrollView } from "react-native";
+import { View, StyleSheet, Pressable, ScrollView } from "react-native";
+import GlobalText from '../common/GlobalText';
 import Modal from "react-native-modal";
 import CoinsPurchaseIcon from "../../assets/topBar/CoinsPurchaseIcon.svg";
 import { typography } from "../../theme/typography";
@@ -73,16 +74,16 @@ const CoinPurchaseBottomSheet: React.FC<CoinPurchaseBottomSheetProps> = ({
         {/* Header */}
         <View style={styles.header}>
           <View style={styles.balanceRow}>
-            <Text style={typography.heading1}>
+            <GlobalText style={typography.heading1}>
               {t("coin_purchase_modal.title")}
-            </Text>
+            </GlobalText>
           </View>
         </View>
 
         <View style={styles.profileMessageContainer}>
-          <Text style={styles.messageText}>
+          <GlobalText style={styles.messageText}>
             {t("coin_purchase_modal.profile_message")}
-          </Text>
+          </GlobalText>
         </View>
 
         {/* Purchase Options */}

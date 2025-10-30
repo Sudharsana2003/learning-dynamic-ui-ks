@@ -8,7 +8,8 @@ import MyListFilled from "../assets/Navbar/MyListFilled.svg";
 import MyListOutlined from "../assets/Navbar/MyListOutlined.svg";
 import ProfileFilled from "../assets/Navbar/ProfileFilled.svg";
 import ProfileOutlined from "../assets/Navbar/ProfileOutlined.svg";
-import { StyleSheet, View, Text } from "react-native";
+import { StyleSheet, View } from "react-native";
+import GlobalText from '../components/common/GlobalText';
 import MyListScreen from "@screens/MyListScreen";
 import { useTranslation } from "react-i18next";
 import { typography } from "theme/typography";
@@ -22,9 +23,9 @@ const makeLabel =
   (text: string) =>
   ({ color }: { focused: boolean; color: string }) =>
     (
-      <Text style={[typography.bodyText, styles.tabLabel, { color }]}>
+  <GlobalText style={[typography.bodyText, styles.tabLabel, { color }]}> 
         {text}
-      </Text>
+  </GlobalText>
     );
 
 export default function BottomTabNavigator() {

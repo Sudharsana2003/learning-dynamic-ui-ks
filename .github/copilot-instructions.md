@@ -1,262 +1,598 @@
 # Kadhai Shorts - AI Coding Instructions
 
-> **Note to AI Agents & Developers**: When making architectural changes, introducing new patterns, or updating critical workflows, please update this document to keep it current and useful for future development. Describe the **current state** (what exists and why), not what changed—that's what Git is for.
+> **Note to AI Agents**: When making architectural changes, introducing new patterns, or updating critical workflows, update this document to reflect the **current state** (what exists and why), not what changed. Git tracks history; this file explains the present.
 
 ## Architecture Overview
 
-**Kadhai Shorts** is a cross-platform video streaming platform with a Django REST API backend and React Native Expo frontend. Key characteristics:
+**Kadhai Shorts** is a cross-platform video streaming platform with Django REST API backend and React Native Expo frontend.
 
-- **Backend**: Django 5.2 + DRF with modular app architecture
-- **Frontend**: React Native Expo with TypeScript
-- **Video Delivery**: Cloudflare Stream with signed URLs and multi-language audio tracks
-- **Economy**: Coin-based episode unlocking system
-- **Deployment**: Azure App Service with automated CI/CD pipelines
+**Stack:**
+- **Backend**: Django 5.2 + DRF with service layer pattern
+- **Frontend**: React Native Expo with TypeScript  
+- **Video**: Cloudflare Stream with JWT-signed URLs (Option 2: self-signing)
+- **Storage**: Azure Blob Storage (static), SQLite (dev), PostgreSQL (prod)
+- **Deployment**: Azure App Service + CI/CD via Azure Pipelines
+- **Economy**: Coin-based episode purchases with RevenueCat integration
+- **Analytics**: PostHog (40 events, 27 auto-enriched properties, 5 OTT intelligence helpers)
 
 ## Core Domain Models
 
+The streaming architecture centers on this relationship chain:
 ```python
-# The streaming architecture revolves around these key relationships:
-Episode (content) → EpisodeAudioTrack (multi-language) → UserEpisodeUnlock (access) → VideoWatchHistory (analytics)
+Episode → EpisodeAudioTrack (multi-lang) → UserEpisodeUnlock (access) → VideoWatchHistory (analytics)
 ```
 
-**Critical Models to Understand:**
-- `contents/models.py`: `Episode`, `EpisodeAudioTrack`, `EpisodeMetadata` - Content management with Cloudflare integration
-- `user_progress/models.py`: `UserEpisodeUnlock`, `VideoWatchHistory` - Access control and analytics
-- `coin_management/models.py`: Virtual currency for episode purchases
-- `admin_dashboard/models.py`: `CMSRole`, `UserCMSRole` - Role-based access control for admin dashboard
+**Key Models:**
+- `contents/models.py`: `Episode`, `EpisodeAudioTrack`, `EpisodeMetadata` - Content with Cloudflare integration
+- `user_progress/models.py`: `UserEpisodeUnlock`, `VideoWatchHistory` - Access control + analytics  
+- `coin_management/models.py`: `CoinAccount`, `CoinTransaction` - Virtual currency system
+- `admin_dashboard/models.py`: `CMSRole`, `UserCMSRole` - RBAC for dashboard (13 roles, 4 modules)
 
-## Admin Dashboard (Django Templates CMS)
+## Critical Architectural Patterns
 
-The platform includes a comprehensive admin dashboard built with Django templates for content management:
+### 1. Service Layer (Business Logic Isolation)
+Business logic lives in service classes, **not views**. Views orchestrate, services implement.
 
-**Access**: `http://localhost:8000/dashboard/`
-
-### Key Features
-- **Content Management**: Shows, episodes, multi-language audio tracks
-- **Video Upload**: Direct Cloudflare Stream integration with drag-and-drop
-- **Role-Based Access Control**: 13 specialized roles across 4 modules (User, Content, Revenue, Coin)
-- **Real-time Monitoring**: Live video processing status updates
-- **Revenue Analytics**: Purchase tracking and revenue reporting
-- **User Management**: User roles and permissions
-
-### Important Files
-- `admin_dashboard/views.py` - Django view functions for dashboard pages
-- `admin_dashboard/templates/admin_dashboard/` - HTML templates using Django template language
-- `admin_dashboard/models.py` - CMS roles and permissions models
-- `admin_dashboard/permissions.py` - Permission decorators and RBAC logic
-- `admin_dashboard/README.md` - Complete dashboard documentation
-
-### Permission Decorators
-Views are protected with role-based decorators:
 ```python
-# Role-specific decorators (hierarchical)
-@requires_content_reader   # Read access
-@requires_content_manager  # Create + Read
-@requires_content_admin    # Full CRUD
-
-# Module-specific: user, content, coin, revenue
-@requires_user_reader, @requires_coin_manager, @requires_revenue_admin
-
-# Convenience decorators
-@requires_any_cms_role     # Any CMS user
-@requires_admin_role       # Any admin-level role
-@requires_manager_role     # Any manager or admin
-```
-
-### Creating CMS Users
-```bash
-# Create superuser with CMS access
-python manage.py createsuperuser
-
-# Initialize CMS roles
-python manage.py init_cms_roles
-```
-
-## Key Architectural Patterns
-
-### 1. Service Layer Pattern
-Business logic lives in dedicated service classes, not views:
-```python
-# Example: coin_management/services.py
-class CoinAccountService:
-    def deduct_coins(user, amount, reason): # Transaction logic here
-
-# Example: user_progress/services.py  
+# ✅ Correct: user_progress/services.py
 class EpisodeUnlockService:
-    def unlock_episode(user, episode, method): # Unlock business logic
+    @staticmethod
+    def unlock_episode(user, episode, unlock_method="coins"):
+        # Validation, coin deduction, unlock creation in transaction
+        
+# ✅ Correct: coin_management/services.py  
+class CoinAccountService:
+    def deduct_coins(user, amount, reason):
+        # Atomic transaction with audit trail
 ```
 
-### 2. Cloudflare Stream Integration
-Video streaming uses signed URLs with JWT tokens (Option 2 - self-signing):
+**When to use services:**
+- Multi-model transactions (episode unlock + coin deduction)
+- Complex validation logic
+- Operations called from multiple views
+- Business rules that might change independently of API contracts
+
+### 2. Cloudflare Stream Integration (Self-Signed JWT Tokens)
+
+Uses **Option 2** (self-signing) - tokens generated locally without API calls for performance.
+
 ```python
 # contents/cloudflare_utils.py
-def create_authenticated_stream_url(episode, expires_in=1800, quality='auto')
-# Returns time-limited, secure streaming URL with downloadable=False by default
+class CloudflareStreamClient:
+    def create_direct_upload(self, **kwargs) -> CloudflareResponse
+    def upload_from_url(self, video_url) -> CloudflareResponse
+    
+# contents/stream_key_manager.py
+def create_signed_token(video_id, expires_in=1800, downloadable=False)
 ```
 
-**Security**: All tokens have `downloadable=False` by default to prevent video downloads.
+**Video Upload Methods:**
+- **Direct Upload**: Browser → Cloudflare (files <200MB), requires `generate_upload_url()`  
+- **URL Import**: Cloudflare downloads from public URL (any size) - Dropbox, direct links, etc.
+- **TUS Protocol Removed**: Security risk (exposes API token in browser), use Azure Blob → URL import instead
 
-### 3. Multi-Language Audio Support
-Episodes have multiple audio tracks, switched seamlessly during playback:
+**Security Defaults:**
+- All tokens have `downloadable=False` to prevent downloads
+- Default TTL: 1800s (30 min) - refresh for long sessions
+- `require_signed_urls=True` on all video uploads
+- Never use `downloadable=True` without explicit security review
+
+### 3. Admin Dashboard (Django Templates CMS with RBAC)
+
+Built with Django templates (not DRF), accessed at `/dashboard/`. Uses hierarchical role-based access control.
+
+**Permission Decorators (13 roles across 4 modules):**
 ```python
-# EpisodeAudioTrack model links episodes to language tracks
-# Audio switching happens client-side during playback, not via new URLs
+# admin_dashboard/permissions.py
+@requires_content_admin     # Full CRUD on content
+@requires_content_manager   # Create + Read + Update
+@requires_content_reader    # Read-only
+
+# Module-specific: user, content, coin, revenue
+@requires_user_admin, @requires_coin_manager, @requires_revenue_reader
+
+# Convenience
+@requires_any_cms_role      # Any CMS user
+@requires_admin_role        # Any admin-level role
 ```
 
-### 4. Cross-Platform API Design
-Single API serves web, iOS, and Android with platform-specific optimizations:
-```python
-# All API responses include platform compatibility checks
-# User-agent logging for cross-platform access tracking
+**Creating CMS users:**
+```bash
+python manage.py createsuperuser  # Gets super_admin by default
+python manage.py init_cms_roles   # Idempotent, always safe to run
 ```
+
+### 4. Standardized Error Handling (CloudflareResponse Pattern)
+
+All Cloudflare operations return `CloudflareResponse` objects for consistency:
+
+```python
+# core/cloudflare_settings.py
+class CloudflareResponse:
+    def __init__(self, success: bool, data: Dict = None, error: str = None)
+
+# Usage pattern everywhere
+response = client.get_video_details(video_id)
+if response.success:
+    video_data = response.data  # Guaranteed to exist
+else:
+    logger.error(f"Failed: {response.error}")  # Guaranteed to exist
+```
+
+**Never check both `data` and `error`** - use `success` boolean and access the guaranteed field.
+
+### 5. PostHog Analytics (Comprehensive User Intelligence)
+
+PostHog is integrated across frontend (React Native) and backend (Django) for behavioral analytics, device profiling, and OTT intelligence. **All tracking functions are async** and must be awaited.
+
+**Architecture:**
+- **Frontend**: PostHog React Native SDK with auto-enrichment (27 properties per event)
+- **Backend**: PostHog Python SDK 3.7.4 for server-side events
+- **Data Layer**: `frontend/src/utils/deviceInfo.ts` - Device/network intelligence
+- **Service**: `frontend/src/services/posthog.ts` - Auto-enrichment and event tracking
+
+**Event Categories (40 total events):**
+```typescript
+// Lifecycle: app_opened, app_backgrounded, app_foregrounded, user_logged_in, user_logged_out
+// Content: episode_detail_viewed, episode_list_viewed, search_performed
+// Streaming: video_playback_started, video_paused, video_resumed, video_completed, video_quality_changed, video_language_changed, video_seek, video_error, network_quality_changed
+// Monetization: episode_purchase_initiated, episode_purchase_completed, episode_purchase_failed, coin_package_viewed, coin_purchase_initiated, coin_purchase_completed, coin_purchase_failed
+// Engagement: episode_bookmarked, episode_unbookmarked, share_initiated, deep_link_opened
+// Settings: notification_preference_changed, cache_cleared
+// Errors: error_occurred, network_error
+```
+
+**Automatic Context Enrichment (27 properties):**
+
+Every event automatically includes device (21) + network (6) properties with `$` prefix:
+
+```typescript
+// Device Properties (21):
+$device_make, $device_model, $device_year, $device_total_memory,
+$os_name, $os_version, $os_build_id,
+$screen_width, $screen_height, $screen_ppi, $screen_density_bucket, $screen_scale, $screen_font_scale,
+$app_version, $app_build_number, $app_bundle_id,
+$device_id, $device_type, $is_device,
+$notifications_enabled, $user_locale, $user_timezone
+
+// Network Properties (6):
+$network_type, $network_quality, $network_effective_type, 
+$network_downlink, $network_cellular_generation, $network_is_expensive
+```
+
+**OTT Intelligence Helpers (5 functions):**
+
+Located in `frontend/src/utils/deviceInfo.ts`:
+
+```typescript
+// 1. Video Quality Recommendation
+const quality = await getRecommendedVideoQuality();
+// Returns: '360p' | '480p' | '720p' | '1080p' | '4k'
+// Based on: Device PPI, memory, network quality, connection type
+
+// 2. Accessibility Detection
+const hasA11y = await hasAccessibilityFeaturesEnabled();
+// Returns: boolean (true if font_scale > 1.3)
+// Use for: Larger UI elements, default captions
+
+// 3. Data Usage Profiling
+const profile = await getDataUsageProfile();
+// Returns: 'unlimited' | 'moderate' | 'limited'
+// Use for: Auto-download settings, quality limits
+
+// 4. Device Performance Score
+const score = await getDevicePerformanceScore();
+// Returns: 0-100 (composite: age 30pts, memory 20pts, PPI 10pts, resolution 10pts)
+// Use for: UI complexity, animation enablement
+
+// 5. Expensive Data Region Detection
+const isExpensive = await isDataExpensiveRegion();
+// Returns: boolean (true for India, Philippines, Nigeria, Pakistan, Indonesia, etc.)
+// Use for: Data warnings, WiFi-only recommendations
+```
+
+**Integration Patterns for New Features:**
+
+**Pattern 1: Screen Tracking (Required for all screens)**
+```typescript
+import { trackScreenView } from '@/services/posthog';
+
+export default function NewFeatureScreen() {
+  useEffect(() => {
+    (async () => {
+      await trackScreenView('New Feature Screen');
+    })();
+  }, []);
+  
+  return <View>...</View>;
+}
+```
+
+**Pattern 2: User Action Tracking (Buttons, interactions)**
+```typescript
+import { trackEvent } from '@/services/posthog';
+
+const handleFeatureAction = async () => {
+  try {
+    await performAction();
+    await trackEvent('feature_action_completed', {
+      feature_name: 'new_feature',
+      action_type: 'button_click',
+      success: true
+    });
+  } catch (error) {
+    await trackEvent('feature_action_failed', {
+      feature_name: 'new_feature',
+      error_message: error.message
+    });
+  }
+};
+```
+
+**Pattern 3: Video Quality Optimization (Video features)**
+```typescript
+import { getRecommendedVideoQuality, getDataUsageProfile } from '@/utils/deviceInfo';
+
+useEffect(() => {
+  (async () => {
+    const recommendedQuality = await getRecommendedVideoQuality();
+    const dataProfile = await getDataUsageProfile();
+    
+    // Auto-select quality
+    setVideoQuality(recommendedQuality);
+    
+    // Show data warning for cellular users
+    if (dataProfile === 'limited') {
+      showDataWarning('Consider using WiFi for better experience');
+    }
+    
+    await trackEvent('video_quality_auto_selected', {
+      recommended_quality: recommendedQuality,
+      data_profile: dataProfile
+    });
+  })();
+}, []);
+```
+
+**Pattern 4: Accessibility-Aware UI (New UI components)**
+```typescript
+import { hasAccessibilityFeaturesEnabled } from '@/utils/deviceInfo';
+
+useEffect(() => {
+  (async () => {
+    const needsA11y = await hasAccessibilityFeaturesEnabled();
+    
+    if (needsA11y) {
+      // Enable larger touch targets
+      setTouchTargetSize(48);
+      // Enable captions by default
+      setDefaultCaptions(true);
+      
+      await trackEvent('accessibility_mode_enabled', {
+        feature: 'new_feature',
+        touch_target_size: 48
+      });
+    }
+  })();
+}, []);
+```
+
+**Pattern 5: Performance-Based Features (Heavy UI/animations)**
+```typescript
+import { getDevicePerformanceScore } from '@/utils/deviceInfo';
+
+useEffect(() => {
+  (async () => {
+    const performanceScore = await getDevicePerformanceScore();
+    
+    // Disable animations for low-end devices
+    if (performanceScore < 40) {
+      setAnimationsEnabled(false);
+      setReducedMotion(true);
+    }
+    
+    await trackEvent('performance_mode_adjusted', {
+      performance_score: performanceScore,
+      animations_enabled: performanceScore >= 40
+    });
+  })();
+}, []);
+```
+
+**Pattern 6: Backend Event Tracking (Server-side events)**
+```python
+# Backend event tracking (Django views/services)
+import posthog
+from django.conf import settings
+
+# In views or services
+posthog.capture(
+    distinct_id=str(user.id),
+    event='server_action_performed',
+    properties={
+        'action_type': 'episode_unlock',
+        'episode_id': episode.id,
+        'unlock_method': 'coins',
+        'coins_spent': episode.coin_price
+    }
+)
+```
+
+**Critical Rules for New Features:**
+
+1. **Always use async/await** - All PostHog functions are async:
+   ```typescript
+   // ✅ Correct
+   await trackEvent('event_name', { prop: 'value' });
+   
+   // ❌ Wrong - will not track
+   trackEvent('event_name', { prop: 'value' });
+   ```
+
+2. **Use async IIFE in useEffect** - useEffect can't be async directly:
+   ```typescript
+   // ✅ Correct
+   useEffect(() => {
+     (async () => {
+       await trackEvent('screen_viewed');
+     })();
+   }, []);
+   
+   // ❌ Wrong - useEffect can't be async
+   useEffect(async () => {
+     await trackEvent('screen_viewed');
+   }, []);
+   ```
+
+3. **Use .catch() for sync contexts** - When you can't await:
+   ```typescript
+   // ✅ Correct - in intervals, renders, etc.
+   trackEvent('periodic_check').catch(console.error);
+   
+   // ❌ Wrong - can't await in setInterval
+   setInterval(async () => {
+     await trackEvent('periodic_check');
+   }, 1000);
+   ```
+
+4. **Track both success and failure** - Always track outcomes:
+   ```typescript
+   try {
+     await performAction();
+     await trackEvent('action_success', { action: 'name' });
+   } catch (error) {
+     await trackEvent('action_failed', { action: 'name', error: error.message });
+   }
+   ```
+
+5. **Leverage automatic enrichment** - Don't manually add device/network properties:
+   ```typescript
+   // ✅ Correct - auto-enriched with 27 properties
+   await trackEvent('custom_event', {
+     custom_prop: 'value'
+   });
+   
+   // ❌ Wrong - redundant, already auto-added
+   await trackEvent('custom_event', {
+     custom_prop: 'value',
+     device_model: deviceInfo.device_model // Don't do this
+   });
+   ```
+
+6. **Use OTT helpers for optimization** - Don't reimplement logic:
+   ```typescript
+   // ✅ Correct - use helper
+   const quality = await getRecommendedVideoQuality();
+   
+   // ❌ Wrong - reimplementing logic
+   const quality = deviceInfo.screen_width > 1080 ? '1080p' : '720p';
+   ```
+
+**When to Track Events:**
+
+- **Screen Views**: Every screen component (useEffect on mount)
+- **User Actions**: Button clicks, form submissions, gestures
+- **State Changes**: Quality changes, language switches, playback state
+- **Transactions**: Purchases, unlocks, coin operations (success + failure)
+- **Errors**: All error boundaries, network failures, API errors
+- **Performance**: Video buffering, load times, API latency
+- **Engagement**: Bookmarks, shares, searches, deep links
+
+**Performance Considerations:**
+
+- **Device info cached**: 0.1ms overhead after first call
+- **Network info fresh**: 50-200ms per event (can disable with `includeNetworkInfo: false`)
+- **Batch events**: PostHog automatically batches, no manual batching needed
+- **Low-end devices**: Use `getDevicePerformanceScore()` to conditionally track less
+
+**Documentation Reference:**
+- Complete event list: `POSTHOG_IMPLEMENTATION_SUMMARY.md` (800 lines)
+- Dashboard creation: `POSTHOG_DASHBOARD_SETUP_GUIDE.md` (594 lines)
+- Device utilities: `frontend/src/utils/deviceInfo.ts` (490 lines)
+- PostHog service: `frontend/src/services/posthog.ts` (330 lines)
 
 ## Development Workflows
 
-### Python Virtual Environment
-**Always use `.venv` at the project root** for Python dependency management:
+### Python Environment Setup
+**Virtual environment (`.venv`) lives at project root, Django commands run from `backend/` directory.**
 
 ```bash
-# Create virtual environment if it doesn't exist (Python 3.12+)
+# From project root - create and activate .venv
 python3.12 -m venv .venv
+source .venv/bin/activate  # Always activate before any Python work
 
-# Activate virtual environment (from project root)
-source .venv/bin/activate               # macOS/Linux
-.venv\Scripts\activate                  # Windows
-
-# All Python commands should run with .venv activated
-```
-
-### Backend Development
-**Important**: Virtual environment (`.venv`) is at project root, but Django commands run from `backend/` directory:
-```bash
-# From project root - activate virtual environment first
-source .venv/bin/activate
-
-# Then navigate to backend directory
+# Navigate to backend for Django commands
 cd backend
-
-# Now run Django commands
-pip install -r requirements.txt          # Install dependencies
-python manage.py migrate                 # Run migrations
-python manage.py runserver              # Start development server
-python manage.py test                   # Run test suite
+pip install -r requirements.txt
+python manage.py migrate
+python manage.py runserver
 ```
+
+### Running Django Scripts Outside manage.py
+When running standalone Python scripts that use Django:
+
+```bash
+# From project root with .venv activated
+cd backend
+DJANGO_SETTINGS_MODULE=core.settings python script.py
+
+# Or set in script:
+import os
+os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'core.settings')
+import django
+django.setup()
+```
+
+### Testing
+Tests organized in `backend/tests/` with 3-tier structure:
+
+```bash
+backend/tests/
+├── unit/          # Isolated component tests (models, services, utils)
+├── integration/   # API endpoints, Cloudflare integration, security
+└── functional/    # End-to-end workflows (streaming, server health)
+
+# Run tests (from backend/ with .venv activated)
+python manage.py test tests.unit.contents
+python manage.py test tests.integration.api
+python manage.py test  # All tests
+```
+
+**Testing conventions:**
+- Use Django's `TestCase` for database tests (transaction rollback)
+- Mock Cloudflare API calls in unit tests
+- Integration tests hit real APIs (requires env vars)
+- See `backend/tests/README.md` for test status matrix
 
 ### Frontend Development
 ```bash
 cd frontend
-npm install                             # Install dependencies
-expo start --dev-client                # Start with dev client
-expo run:ios                           # iOS simulator
-expo run:android                       # Android emulator
+npm install
+expo start --dev-client  # Development build
+expo run:ios            # iOS simulator
+expo run:android        # Android emulator
 ```
 
-### Key Management Commands
+## Critical Configuration & Environment
+
+### Key Files
+- `backend/core/settings.py` - Main Django settings (imports `cloudflare_settings.py`)
+- `backend/core/cloudflare_settings.py` - Video security config + `CloudflareResponse` class
+- `backend/core/auto_settings.py` - Environment-based settings (dev/staging/prod)
+- `frontend/app.config.ts` - Expo config with Google Services paths
+- `backend/deploy.sh` - Production deployment script (optimized Gunicorn)
+
+### Environment Variables (Backend .env)
 ```bash
-# Backend utilities (run from backend/ directory with .venv activated)
-python manage.py shell                 # Django shell
-python manage.py collectstatic         # Static files (production)
-python manage.py createsuperuser      # Admin access
+# Django
+DJANGO_SECRET_KEY=...
+DEBUG=True
+DJANGO_ENVIRONMENT=development  # or production
 
-# Database operations (run from backend/ directory)
-python manage.py makemigrations app_name
-python manage.py migrate
-python manage.py dbshell              # Direct DB access
+# Cloudflare Stream
+CLOUDFLARE_ACCOUNT_ID=...
+CLOUDFLARE_API_TOKEN=...
+
+# Azure Storage
+AZURE_STORAGE_ACCOUNT_NAME=...
+AZURE_STORAGE_ACCOUNT_KEY=...
+
+# Database (production)
+DATABASE_URL=postgresql://...
+REDIS_URL=redis://...
+
+# Push Notifications
+FIREBASE_CREDENTIALS=...  # JSON credentials for FCM
 ```
 
-## Critical Configuration Files
+### Deployment (Azure App Service)
 
-- `backend/core/settings.py` - Main Django settings with environment-based configs
-- `backend/core/cloudflare_settings.py` - Video streaming security settings
-- `frontend/app.config.ts` - Expo configuration with platform-specific settings
-- `azure-backend-test-deploy.yml` - CI/CD pipeline for backend deployment
+**CI/CD Pipeline**: `azure-backend-test-deploy.yml`
+- Trigger: Push to `test` branch
+- Archive `backend/` directory only
+- Deploy with `startUpCommand: ./deploy.sh`
+
+**Production Script** (`backend/deploy.sh`):
+```bash
+# Key optimizations (see DEPLOY_EXPLAINED.md for rationale):
+--workers=$(expr 2 \* "$CPU_CORES" + 1)  # Auto-scales to hardware
+--worker-tmp-dir=/dev/shm                # RAM-based temp (100x faster)
+--threads=2                              # I/O concurrency for external APIs
+--timeout=600                            # 10min for video processing
+--max-requests=1000                      # Prevent memory leaks
+--preload                                # Load once, fork many (saves 350MB RAM)
+```
+
+**Why these matter:**
+- `--preload`: 5 workers × 150MB = 750MB → 1 load + 5 forks = 400MB (saves 350MB)
+- `--worker-tmp-dir=/dev/shm`: 100x faster than disk I/O for uploads
+- `--threads=2`: Handle another request while waiting for Cloudflare/Azure API calls
 
 ## API Patterns & Security
 
-### Authentication
-Uses JWT tokens with custom user model (`user_management.models.CustomUser`):
+### Video Streaming Flow (Complete Workflow)
 ```python
-# All protected endpoints require: Authorization: Bearer <token>
+# 1. Check access: GET /user_progress/api/unlocks/check-access/{episode_id}/
+# 2. Unlock if locked: POST /user_progress/api/unlocks/unlock/
+#    Body: {"episode_id": 123, "unlock_method": "coins"}
+# 3. Get metadata: GET /user_progress/video/metadata/{episode_id}/
+# 4. Request stream: POST /user_progress/video/stream/
+#    Body: {"episode_id": 123, "language_code": "hi", "platform": "android"}
+#    Returns: Signed URL with 30-minute expiration
+```
+
+### Authentication Pattern
+JWT tokens with custom user model (`user_management.models.CustomUser`):
+
+```python
+# All protected endpoints require:
+Authorization: Bearer <access_token>
+
 # Token validation in user_management/views.py
+# Refresh tokens handled via /user/token/refresh/
 ```
 
-### Video Streaming Flow
+### Frontend API Client Pattern
+Centralized API client with auth injection:
+
+```typescript
+// frontend/src/api/apiClient.ts
+const apiClient = {
+  get: (url) => fetch(`${BASE_URL}${url}`, {
+    headers: { Authorization: `Bearer ${token}` }
+  }),
+  // ...
+}
+
+// Usage in API modules:
+// frontend/src/api/video.ts
+export const getVideoMetadata = (episodeId) => 
+  apiClient.get(`/user_progress/video/metadata/${episodeId}/`);
+```
+
+### Error Handling (Cloudflare Operations)
+**Always use CloudflareResponse pattern** - never check both `data` and `error`:
+
 ```python
-# 1. Check episode access: GET /user_progress/api/unlocks/check-access/{episode_id}/
-# 2. Unlock if needed: POST /user_progress/api/unlocks/unlock/
-# 3. Get metadata: GET /user_progress/video/metadata/{episode_id}/  
-# 4. Request stream: POST /user_progress/video/stream/ (with language_code)
+response = client.create_direct_upload()
+if response.success:
+    upload_url = response.data['uploadURL']  # data is guaranteed
+    video_id = response.data['uid']
+else:
+    return JsonResponse({'error': response.error}, status=400)  # error is guaranteed
 ```
 
-### Rate Limiting & Throttling
+### Rate Limiting
 Custom throttle classes for sensitive operations:
+
 ```python
+# user_progress/views.py
 class EpisodeUnlockThrottle(UserRateThrottle):
     scope = "episode_unlock"
-    rate = "10/min"
+    rate = "10/min"  # Prevents abuse of coin system
 ```
 
-### Error Handling Pattern
-Cloudflare operations use standardized `CloudflareResponse` objects:
-```python
-# contents/cloudflare_utils.py
-class CloudflareResponse:
-    def __init__(self, success: bool, data: Dict = None, error: str = None)
-    
-# Usage pattern
-response = client.get_video_details(video_id)
-if response.success:
-    # Handle success - response.data contains the result
-    video_data = response.data
-else:
-    # Handle error - response.error contains error message
-    logger.error(f"Failed: {response.error}")
-```
-
-## Database & Deployment Notes
-
-- **Development**: SQLite (backend/db.sqlite3)
-- **Production**: PostgreSQL on Azure with Redis caching
-- **Media Storage**: Azure Blob Storage for static assets
-- **Video Storage**: Cloudflare Stream (not local storage)
-
-### Environment Variables
-Key variables (check settings.py for full list):
-```bash
-CLOUDFLARE_ACCOUNT_ID=          # Video streaming
-CLOUDFLARE_API_TOKEN= 
-AZURE_STORAGE_ACCOUNT_NAME=     # Static files
-DATABASE_URL=                   # Production DB
-REDIS_URL=                      # Caching
-# Push Notifications (supports both FCM and Expo Push API)
-FIREBASE_CREDENTIALS=           # FCM setup (legacy)
-```
-
-## Testing & Quality
-
-- Backend tests in `backend/tests/` with comprehensive coverage
-- Frontend uses Expo development tools and device testing
-- Performance monitoring via Sentry integration
-- Analytics tracking through Microsoft Clarity
-- Push notifications via both FCM and Expo Push API (dual implementation)
-
-### Push Notifications (Dual Implementation)
-```python
-# Django backend supports both FCM and Expo Push API
-# POST /api/notifications/register/      - Register FCM token
-# POST /api/notifications/register-expo/ - Register Expo push token
-# POST /api/notifications/send-to-all/   - Send to all users (supports both systems)
-
-# Frontend automatically registers both token types (non-blocking)
-# utils/notificationUtils.js - Gets both FCM and Expo tokens
-# services/notificationsAPI.js - Registers both tokens independently
-
-# Example: Send to all users from Django
-from notification.expo_service import ExpoPushService
-ExpoPushService.send_to_all_users("New Episode!", "Watch now!")
-```
-
-## Common Gotchas
+## Common Gotchas & Production Notes
 
 1. **Virtual Environment**: Always activate `.venv` from project root before running any Python commands
 2. **Django Settings Module**: When running Python scripts directly, set `DJANGO_SETTINGS_MODULE=core.settings`
@@ -268,6 +604,25 @@ ExpoPushService.send_to_all_users("New Episode!", "Watch now!")
 8. **Cross-Platform URLs**: Mobile apps require different URL patterns than web for deep linking
 9. **Signed URLs**: Have 30-minute TTL by default - implement refresh logic for long sessions
 10. **Push Notifications**: Both FCM and Expo Push API implemented - use Expo for bulk notifications
+11. **Upload Methods**: Dashboard UI exposes direct upload (<200MB) and URL import (any size). For future large file support, use Azure Blob → Cloudflare pattern like audio files.
+12. **Google Drive URLs**: Not recommended for URL import - use Dropbox with `?dl=1` or direct server URLs instead
+
+### Database & Storage
+- **Development**: SQLite (`backend/db.sqlite3`)
+- **Production**: PostgreSQL on Azure + Redis caching
+- **Static Files**: Azure Blob Storage
+- **Video Storage**: Cloudflare Stream (never stored locally)
+
+### Push Notifications (Dual Implementation)
+```python
+# Backend supports both FCM and Expo Push API
+# POST /api/notifications/register/      - Register FCM token
+# POST /api/notifications/register-expo/ - Register Expo push token
+
+# Send to all users from Django:
+from notification.expo_service import ExpoPushService
+ExpoPushService.send_to_all_users("New Episode!", "Watch now!")
+```
 
 ## File Structure Priorities
 

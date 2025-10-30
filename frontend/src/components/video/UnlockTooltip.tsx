@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
-import { View, Text, StyleSheet, Animated } from "react-native";
+import { View, StyleSheet, Animated } from "react-native";
+import GlobalText from '../common/GlobalText';
 import Modal from "react-native-modal";
 import { typography } from "theme/typography";
 import InfoIcon from "@assets/videoPlayer/episodeDrawerIcons/InfoIcon";
@@ -83,12 +84,12 @@ const UnlockTooltip: React.FC<UnlockTooltipProps> = ({ visible, onClose }) => {
           <View style={styles.contentRow}>
             <InfoIcon size={24} color="#FFFFFF" />
             <View style={{ marginLeft: 10 }}>
-              <Text style={typography.bodyText}>
+              <GlobalText style={typography.bodyText}>
                 Unlock previous episodes first
-              </Text>
-              <Text style={[typography.smallText, { marginTop: 4 }]}>
+              </GlobalText>
+              <GlobalText style={[typography.smallText, { marginTop: 4 }]}> 
                 The stories in between are also so interesting, Don’t miss out!
-              </Text>
+              </GlobalText>
             </View>
           </View>
         </Animated.View>

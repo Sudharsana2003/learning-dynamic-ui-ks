@@ -1,5 +1,6 @@
 import React from "react";
-import { View, TouchableOpacity, Text, Dimensions } from "react-native";
+import { View, TouchableOpacity, Dimensions } from "react-native";
+import GlobalText from '../common/GlobalText';
 import * as Haptics from "expo-haptics";
 
 import SettingsIcon from "@assets/videoPlayer/settings.svg";
@@ -41,9 +42,9 @@ const OverlayControls: React.FC<any> = ({
         style={{ marginVertical: 12, alignItems: "center" }}
       >
         <SettingsIcon width={30} height={30} />
-        <Text style={[typography.smallText, { fontSize: 12, marginTop: 4 }]}>
+  <GlobalText style={[typography.smallText, { fontSize: 12, marginTop: 4 }]}> 
           {t("overlay_controls.settings")}
-        </Text>
+  </GlobalText>
       </TouchableOpacity>
 
       {/* Add to List */}
@@ -59,11 +60,11 @@ const OverlayControls: React.FC<any> = ({
         ) : (
           <AddToListIcon width={30} height={30} />
         )}
-        <Text style={[typography.smallText, { fontSize: 12, marginTop: 4 }]}>
+  <GlobalText style={[typography.smallText, { fontSize: 12, marginTop: 4 }]}> 
           {isInList
             ? t("overlay_controls.added")
             : t("overlay_controls.my_list")}
-        </Text>
+  </GlobalText>
       </TouchableOpacity>
 
       {/* Episodes */}
@@ -75,9 +76,9 @@ const OverlayControls: React.FC<any> = ({
         style={{ marginVertical: 12, alignItems: "center" }}
       >
         <PlaylistIcon width={30} height={30} />
-        <Text style={[typography.smallText, { fontSize: 12, marginTop: 4 }]}>
+  <GlobalText style={[typography.smallText, { fontSize: 12, marginTop: 4 }]}> 
           {t("overlay_controls.episodes")}
-        </Text>
+  </GlobalText>
       </TouchableOpacity>
 
       {/* Share */}
@@ -89,9 +90,9 @@ const OverlayControls: React.FC<any> = ({
         style={{ marginVertical: 12, alignItems: "center" }}
       >
         <ShareIcon width={30} height={30} />
-        <Text style={[typography.smallText, { fontSize: 12, marginTop: 4 }]}>
+  <GlobalText style={[typography.smallText, { fontSize: 12, marginTop: 4 }]}> 
           {t("overlay_controls.share")}
-        </Text>
+  </GlobalText>
       </TouchableOpacity>
     </View>
   );

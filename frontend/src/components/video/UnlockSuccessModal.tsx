@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef } from "react";
-import { View, Text, StyleSheet } from "react-native";
+import { View, StyleSheet } from "react-native";
+import GlobalText from '../common/GlobalText';
 import Modal from "react-native-modal";
 import LottieView from "lottie-react-native";
 import CoinIcon from "@assets/videoPlayer/episodeDrawerIcons/CoinIcon.svg";
@@ -60,20 +61,20 @@ const UnlockSuccessModal: React.FC<UnlockSuccessModalProps> = ({
           style={styles.animation}
         />
 
-        <Text style={[typography.heading2, styles.title]}>
+  <GlobalText style={[typography.heading2, styles.title]}>
           Episode Unlocked!
-        </Text>
+  </GlobalText>
 
         {/* Balance Row */}
         <View style={styles.balanceRow}>
-          <Text style={[typography.smallText, styles.balanceLabel]}>
+          <GlobalText style={[typography.smallText, styles.balanceLabel]}>
             Your Balance:{" "}
-          </Text>
+          </GlobalText>
           <CoinIcon width={16} height={16} />
-          <Text style={typography.bodyText}> {previousBalance}</Text>
+          <GlobalText style={typography.bodyText}> {previousBalance}</GlobalText>
           <RightFullArrowIcon width={16} height={16} color="#929596" />
           <CoinIcon width={16} height={16} />
-          <Text style={typography.bodyText}> {newBalance}</Text>
+          <GlobalText style={typography.bodyText}> {newBalance}</GlobalText>
         </View>
       </View>
     </Modal>

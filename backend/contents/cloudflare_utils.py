@@ -124,6 +124,124 @@ class CloudflareStreamClient:
                 error_code="UPLOAD_URL_CREATION_FAILED"
             )
 
+    def _convert_google_drive_url(self, url: str) -> str:
+        """
+        Convert Google Drive share URLs to direct download URLs.
+
+        Args:
+            url: Original URL (can be share link or already direct)
+
+        Returns:
+            Direct download URL suitable for Cloudflare
+        """
+        import re
+
+        # Pattern 1: https://drive.google.com/file/d/FILE_ID/view?usp=sharing
+        match = re.search(r'drive\.google\.com/file/d/([a-zA-Z0-9_-]+)', url)
+        if match:
+            file_id = match.group(1)
+            direct_url = f"https://drive.google.com/uc?export=download&id={file_id}"
+            logger.info(f"Converted Google Drive URL: {url} -> {direct_url}")
+            return direct_url
+
+        # Pattern 2: https://drive.google.com/open?id=FILE_ID
+        match = re.search(r'drive\.google\.com/open\?id=([a-zA-Z0-9_-]+)', url)
+        if match:
+            file_id = match.group(1)
+            direct_url = f"https://drive.google.com/uc?export=download&id={file_id}"
+            logger.info(f"Converted Google Drive URL: {url} -> {direct_url}")
+            return direct_url
+
+        # Already a direct URL or not Google Drive
+        return url
+
+    def upload_from_url(self, video_url: str, **kwargs) -> CloudflareResponse:
+        """
+        Upload a video to Cloudflare Stream from a publicly accessible URL.
+
+        This method tells Cloudflare to download the video from the provided URL.
+        Useful for importing videos from Google Drive, Dropbox, or other hosting services.
+
+        Args:
+            video_url: Publicly accessible URL to the video file
+            **kwargs: Additional metadata (same as create_direct_upload)
+
+        Returns:
+            CloudflareResponse with video ID and processing status
+        """
+        import requests
+        import re
+
+        try:
+            # Convert Google Drive URLs to direct download format
+            video_url = self._convert_google_drive_url(video_url)
+
+            # Set default parameters for security
+            kwargs.setdefault("require_signed_urls", True)
+            kwargs.setdefault("creator", "url-import")            # Prepare metadata
+            metadata = {}
+            if "meta" in kwargs:
+                metadata = kwargs.pop("meta")
+
+            # Add source URL to metadata
+            metadata["source_url"] = video_url
+
+            # Build request payload
+            payload = {
+                "url": video_url,
+                "meta": metadata,
+                "requireSignedURLs": kwargs.get("require_signed_urls", True),
+            }
+
+            if "watermark_uid" in kwargs:
+                payload["watermark"] = {"uid": kwargs["watermark_uid"]}
+
+            if "max_duration_seconds" in kwargs:
+                payload["maxDurationSeconds"] = kwargs["max_duration_seconds"]
+
+            # Make API request
+            url = f"https://api.cloudflare.com/client/v4/accounts/{self.account_id}/stream/copy"
+            headers = {
+                "Authorization": f"Bearer {self.api_token}",
+                "Content-Type": "application/json"
+            }
+
+            logger.info(f"Initiating upload from URL: {video_url}")
+            response = requests.post(url, json=payload, headers=headers, timeout=30)
+
+            if response.status_code in [200, 201]:
+                data = response.json()
+                result = data.get("result", {})
+
+                video_id = result.get("uid")
+                if not video_id:
+                    return CloudflareResponse.error_response(
+                        error="Upload initiated but no video ID returned",
+                        error_code="MISSING_VIDEO_ID"
+                    )
+
+                logger.info(f"Successfully initiated URL upload, video ID: {video_id}")
+                return CloudflareResponse.success_response({
+                    "video_id": video_id,  # Use consistent key name
+                    "uid": video_id,  # Keep for backward compatibility
+                    "status": result.get("status", {}).get("state", "queued"),
+                    "message": "Video is being downloaded and processed from URL"
+                })
+            else:
+                error_msg = f"URL upload failed: {response.status_code} - {response.text}"
+                logger.error(error_msg)
+                return CloudflareResponse.error_response(
+                    error=error_msg,
+                    error_code="URL_UPLOAD_FAILED"
+                )
+
+        except Exception as e:
+            logger.error(f"Exception during URL upload: {e}")
+            return CloudflareResponse.error_response(
+                error=f"Failed to upload from URL: {str(e)}",
+                error_code="URL_UPLOAD_EXCEPTION"
+            )
+
     def upload_video(self, file_path: str, **kwargs) -> CloudflareResponse:
         """
         Uploads a video file to Cloudflare Stream using direct upload URL.
@@ -280,7 +398,7 @@ class CloudflareStreamClient:
             }
 
             logger.debug(f"Successfully retrieved video details for {video_id}")
-            
+
             return CloudflareResponse.success_response(video_details)
 
         except Exception as e:
@@ -335,7 +453,7 @@ class CloudflareStreamClient:
 
             # Safely extract status using helper method
             status_state = self._safe_get_status(result)
-            
+
             # Safe attribute access for input info
             input_info = getattr(result, 'input', None)
             height = 0
@@ -413,14 +531,14 @@ class CloudflareStreamClient:
         try:
             expires_in = kwargs.get("expires_in", 1800)  # 30 minutes default
             downloadable = kwargs.get("downloadable", False)
-            
+
             # Use the stream key manager to create signed JWT token
             token = create_signed_token(
                 video_id=video_id,
                 expires_in=expires_in,
                 downloadable=downloadable
             )
-            
+
             return token
 
         except Exception as e:
@@ -457,13 +575,13 @@ class CloudflareStreamClient:
 
             # Create signed token for protected videos
             token = self.create_signed_token(video_id, expires_in=expires_in)
-            
+
             if not token:
                 return CloudflareResponse.error_response(
                     error="Failed to create signed token",
                     error_code="TOKEN_CREATION_FAILED"
                 )
-            
+
             # Build signed URL using JWT token format for Option 2
             stream_url = f"https://videodelivery.net/{token}/manifest/video.m3u8"
 
@@ -515,7 +633,7 @@ class CloudflareStreamClient:
             # The response is a SyncSinglePage object with result dict
             # result contains 'audio' key with list of audio tracks
             audio_tracks_raw = response.result.get('audio', [])
-            
+
             audio_tracks = []
             for track in audio_tracks_raw:
                 audio_tracks.append({
@@ -935,7 +1053,7 @@ def get_episode_metadata(episode) -> Optional[Dict]:
         audio_tracks = []
         available_languages = []
         default_language = None
-        
+
         for track in episode.audio_tracks.filter(is_active=True):
             audio_tracks.append({
                 "language_code": track.language.code,
@@ -946,10 +1064,10 @@ def get_episode_metadata(episode) -> Optional[Dict]:
                 "processing_status": track.processing_status,
                 "cloudflare_track_id": track.cloudflare_track_id,
             })
-            
+
             # Build available languages list
             available_languages.append(track.language.code)
-            
+
             # Set default language
             if track.is_default:
                 default_language = track.language.code

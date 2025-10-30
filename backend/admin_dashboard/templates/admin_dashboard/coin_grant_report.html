@@ -1,0 +1,169 @@
+{% extends 'admin_dashboard/base.html' %}
+{% load static %}
+
+{% block title %}Coin Grant Report - KadhaiShorts Admin{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2><i class="fas fa-coins me-2"></i>Coin Grant Report</h2>
+        <p class="text-muted mb-0">Track all admin coin grants</p>
+    </div>
+</div>
+
+<!-- Stats Cards -->
+<div class="row mb-4">
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="text-muted mb-2">Total Grants</h6>
+                        <h3 class="mb-0">{{ total_grants }}</h3>
+                    </div>
+                    <div class="bg-primary bg-opacity-10 p-3 rounded">
+                        <i class="fas fa-gift fa-2x text-primary"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="text-muted mb-2">Total Coins Granted</h6>
+                        <h3 class="mb-0">{{ total_coins_granted|floatformat:0 }}</h3>
+                    </div>
+                    <div class="bg-success bg-opacity-10 p-3 rounded">
+                        <i class="fas fa-coins fa-2x text-success"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="text-muted mb-2">Unique Users</h6>
+                        <h3 class="mb-0">{{ unique_users }}</h3>
+                    </div>
+                    <div class="bg-info bg-opacity-10 p-3 rounded">
+                        <i class="fas fa-users fa-2x text-info"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Filters -->
+<div class="card mb-4">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h5 class="mb-0"><i class="fas fa-filter me-2"></i>Filters</h5>
+        <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="collapse" 
+                data-bs-target="#filtersCollapse" aria-expanded="true">
+            <i class="fas fa-chevron-down"></i>
+        </button>
+    </div>
+    <div class="collapse show" id="filtersCollapse">
+        <div class="card-body">
+            <form method="get" class="row g-3">
+                <div class="col-md-3">
+                    <label class="form-label">Time Period</label>
+                    <select name="days" class="form-select">
+                        <option value="7" {% if days == '7' %}selected{% endif %}>Last 7 days</option>
+                        <option value="15" {% if days == '15' %}selected{% endif %}>Last 15 days</option>
+                        <option value="30" {% if days == '30' %}selected{% endif %}>Last 30 days</option>
+                        <option value="90" {% if days == '90' %}selected{% endif %}>Last 90 days</option>
+                        <option value="180" {% if days == '180' %}selected{% endif %}>Last 6 months</option>
+                        <option value="365" {% if days == '365' %}selected{% endif %}>Last year</option>
+                        <option value="all" {% if days == 'all' %}selected{% endif %}>All time</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">Min Amount</label>
+                    <input type="number" name="min_amount" class="form-control" 
+                           value="{{ min_amount }}" placeholder="0">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">Max Amount</label>
+                    <input type="number" name="max_amount" class="form-control" 
+                           value="{{ max_amount }}" placeholder="Any">
+                </div>
+                <div class="col-md-3 d-flex align-items-end">
+                    <button type="submit" class="btn btn-primary w-100">
+                        <i class="fas fa-sync me-2"></i>Apply Filters
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Grants Table -->
+<div class="card">
+    <div class="card-header">
+        <h5 class="mb-0"><i class="fas fa-list me-2"></i>Grant Records (Showing {{ grants|length }} of {{ total_grants }})</h5>
+    </div>
+    <div class="card-body">
+        {% if grants %}
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>Date & Time</th>
+                        <th>User</th>
+                        <th>Amount</th>
+                        <th>Admin/Description</th>
+                        <th>Transaction Type</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for grant in grants %}
+                    <tr>
+                        <td>
+                            <div class="fw-medium">{{ grant.created_at|date:"M j, Y" }}</div>
+                            <small class="text-muted">{{ grant.created_at|date:"g:i A" }}</small>
+                        </td>
+                        <td>
+                            <a href="{% url 'admin_dashboard:user_detail' grant.user.id %}" class="text-decoration-none">
+                                <strong>{{ grant.user.username }}</strong>
+                            </a>
+                            <div class="small text-muted">{{ grant.user.email }}</div>
+                        </td>
+                        <td>
+                            <span class="badge bg-success fs-6">
+                                <i class="fas fa-coins me-1"></i>+{{ grant.amount }}
+                            </span>
+                        </td>
+                        <td>
+                            <small>{{ grant.description }}</small>
+                        </td>
+                        <td>
+                            <span class="badge bg-light text-dark">{{ grant.transaction_type }}</span>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        
+        {% if total_grants > 1000 %}
+        <div class="alert alert-info mt-3">
+            <i class="fas fa-info-circle me-2"></i>
+            Showing first 1000 results. Use filters to narrow down the results.
+        </div>
+        {% endif %}
+        {% else %}
+        <div class="text-center py-5">
+            <i class="fas fa-coins fa-3x text-muted mb-3"></i>
+            <p class="text-muted">No coin grants found matching your filters.</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

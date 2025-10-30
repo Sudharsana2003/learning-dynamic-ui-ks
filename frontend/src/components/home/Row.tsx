@@ -1,12 +1,12 @@
 import React, { useCallback, useState } from "react";
 import {
   View,
-  Text,
   StyleSheet,
   FlatList,
   ListRenderItemInfo,
   ActivityIndicator,
 } from "react-native";
+import GlobalText from '../common/GlobalText';
 import ShowCard, { cardMetrics } from "./ShowCard";
 import EnhancedShowCard, { enhancedCardMetrics } from "./EnhancedShowCard";
 import { Show, PaginationInfo } from "../../types/types";
@@ -105,10 +105,10 @@ const Row = React.memo(function Row({
         {variant === "comingSoon" ? (
           <View style={styles.lockRow}>
             <ComingSoonLock width={14} height={14} />
-            <Text style={typography.heading2}>{title}</Text>
+            <GlobalText style={typography.heading2}>{title}</GlobalText>
           </View>
         ) : (
-          <Text style={typography.heading2}>{title}</Text>
+          <GlobalText style={typography.heading2}>{title}</GlobalText>
         )}
       </View>
 

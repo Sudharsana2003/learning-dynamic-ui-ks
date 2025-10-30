@@ -48,7 +48,7 @@ class AnalyticsService {
   private constructor() {
     // Default configuration
     this.config = {
-      apiEndpoint: `${API_BASE_URL}/analytics/events/`,
+      apiEndpoint: `${API_BASE_URL}/api/analytics/events/`,
       batchSize: 10,
       flushInterval: 30000, // 30 seconds
       maxRetries: 3,
@@ -56,7 +56,7 @@ class AnalyticsService {
       enabled: __DEV__ ? false : true, // Disable in dev by default
     };
 
-    if (!__DEV__) {
+    if (this.config.enabled) {
       this.initializeNetworkListener();
       this.startPeriodicFlush();
     }

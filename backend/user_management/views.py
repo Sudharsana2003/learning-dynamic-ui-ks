@@ -13,7 +13,9 @@ from django.db import transaction
 from django.conf import settings
 from django.http import JsonResponse
 
+from core.posthog_client import capture_event, identify_user
 from language.models import Language
+from .models import LoginHistory
 from wrappers.auth_io import (
     get_otp_from_message_central,
     get_tokens_for_user,
@@ -109,6 +111,10 @@ def send_otp_view(request):
             full_name=full_name,
         )
 
+        # Track new user registration in PostHog
+        # Note: User will be fully identified after OTP verification
+        logger.info(f"New user created: {phone_number_str}")
+
     # OTP dispatch: internal vs external
     if getattr(settings, "AUTH_USE_INTERNAL_OTP", False):
         payload, status = generate_and_store_otp(phone_number_str)
@@ -127,6 +133,67 @@ def send_otp_view(request):
         return JsonResponse(
             {"status": "error", "message": response.text}, status=response.status_code
         )
+
+
+def track_api_login(request, user):
+    """Track API-based login in LoginHistory"""
+    try:
+        # Get IP address
+        x_forwarded_for = request.META.get('HTTP_X_FORWARDED_FOR')
+        if x_forwarded_for:
+            ip_address = x_forwarded_for.split(',')[0]
+        else:
+            ip_address = request.META.get('REMOTE_ADDR', '')
+        
+        # Get user agent
+        user_agent = request.META.get('HTTP_USER_AGENT', '')
+        user_agent_lower = user_agent.lower()
+        
+        # Parse device type
+        device_type = 'desktop'
+        if 'mobile' in user_agent_lower or 'android' in user_agent_lower:
+            device_type = 'mobile'
+        elif 'tablet' in user_agent_lower or 'ipad' in user_agent_lower:
+            device_type = 'tablet'
+        
+        # Parse browser
+        browser = 'Unknown'
+        if 'chrome' in user_agent_lower and 'edg' not in user_agent_lower:
+            browser = 'Chrome'
+        elif 'safari' in user_agent_lower and 'chrome' not in user_agent_lower:
+            browser = 'Safari'
+        elif 'firefox' in user_agent_lower:
+            browser = 'Firefox'
+        elif 'edg' in user_agent_lower:
+            browser = 'Edge'
+        
+        # Parse OS
+        os = 'Unknown'
+        if 'windows' in user_agent_lower:
+            os = 'Windows'
+        elif 'mac' in user_agent_lower and 'iphone' not in user_agent_lower:
+            os = 'macOS'
+        elif 'android' in user_agent_lower:
+            os = 'Android'
+        elif 'iphone' in user_agent_lower or 'ipad' in user_agent_lower:
+            os = 'iOS'
+        elif 'linux' in user_agent_lower:
+            os = 'Linux'
+        
+        # Create login history record
+        LoginHistory.objects.create(
+            user=user,
+            ip_address=ip_address,
+            user_agent=user_agent,
+            device_type=device_type,
+            browser=browser,
+            os=os,
+            success=True
+        )
+    except Exception as e:
+        # Don't let tracking failure break the login
+        logger = logging.getLogger(__name__)
+        logger.error(f"Failed to track API login: {str(e)}")
 
 
 @api_view(["POST"])
@@ -153,6 +220,29 @@ def verify_otp_view(request):
                 "full_name": "Demo User",
             },
         )
+
+        # Track login in LoginHistory
+        track_api_login(request, user)
+
+        # Identify user in PostHog
+        identify_user(user.id, {
+            'phone': user.phone_number,
+            'full_name': user.full_name,
+            'signup_date': user.date_joined.isoformat(),
+            'is_demo': True,
+        })
+
+        # Track login/registration event
+        capture_event(
+            'user_registered' if created else 'user_logged_in',
+            user.id,
+            {
+                'login_method': 'phone_otp',
+                'platform': 'demo',
+                'is_demo': True,
+            }
+        )
+
         tokens = get_tokens_for_user(user)
         return JsonResponse(
             {
@@ -174,6 +264,30 @@ def verify_otp_view(request):
     if getattr(settings, "AUTH_USE_INTERNAL_OTP", False):
         response_data = validate_internal_otp(verification_id, otp_code, phone_number)
         if response_data.get("responseCode") == 200:
+            # Check if this is a new user (just registered)
+            is_new_user = user.last_login is None
+
+            # Track login in LoginHistory
+            track_api_login(request, user)
+
+            # Identify user in PostHog
+            identify_user(user.id, {
+                'phone': user.phone_number,
+                'full_name': user.full_name,
+                'date_of_birth': user.date_of_birth.isoformat() if user.date_of_birth else None,
+                'signup_date': user.date_joined.isoformat(),
+            })
+
+            # Track login or registration event
+            capture_event(
+                'user_registered' if is_new_user else 'user_logged_in',
+                user.id,
+                {
+                    'login_method': 'phone_otp',
+                    'platform': 'internal_otp',
+                }
+            )
+
             tokens = get_tokens_for_user(user)
             return JsonResponse(
                 {
@@ -204,6 +318,30 @@ def verify_otp_view(request):
         )
 
     if response_data.get("responseCode") == 200:
+        # Check if this is a new user (just registered)
+        is_new_user = user.last_login is None
+
+        # Track login in LoginHistory
+        track_api_login(request, user)
+
+        # Identify user in PostHog
+        identify_user(user.id, {
+            'phone': user.phone_number,
+            'full_name': user.full_name,
+            'date_of_birth': user.date_of_birth.isoformat() if user.date_of_birth else None,
+            'signup_date': user.date_joined.isoformat(),
+        })
+
+        # Track login or registration event
+        capture_event(
+            'user_registered' if is_new_user else 'user_logged_in',
+            user.id,
+            {
+                'login_method': 'phone_otp',
+                'platform': 'message_central',
+            }
+        )
+
         tokens = get_tokens_for_user(user)
         return JsonResponse(
             {
@@ -248,9 +386,24 @@ def update_language(request):
         primary_code = serializer.validated_data["language_code"]
         lang = Language.objects.get(code=primary_code)
 
+        # Get previous language for tracking
+        previous_language = request.user.audio_language.code if request.user.audio_language else None
+
         # Assign and persist
         request.user.audio_language = lang
         request.user.save(update_fields=["audio_language"])
+
+        # Track language change in PostHog
+        capture_event(
+            'language_changed',
+            request.user.id,
+            {
+                'new_language': primary_code,
+                'previous_language': previous_language,
+                'language_name': lang.name,
+            }
+        )
+
         return JsonResponse({"status": "updated"})
     return JsonResponse(serializer.errors, status=400)
 
@@ -268,8 +421,8 @@ def get_user_profile(request):
 def update_user_profile(request):
     """Update current user's profile information"""
     serializer = UserProfileSerializer(
-        request.user, 
-        data=request.data, 
+        request.user,
+        data=request.data,
         partial=request.method == 'PATCH',
         context={'request': request}
     )
@@ -296,7 +449,7 @@ def validate_token_view(request):
     except Exception as e:
         logger.error(f"Token validation error: {str(e)}")
         return Response(
-            {"error": "Token validation failed", "is_valid": False}, 
+            {"error": "Token validation failed", "is_valid": False},
             status=status.HTTP_401_UNAUTHORIZED
         )
 

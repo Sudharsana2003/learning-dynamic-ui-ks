@@ -1,5 +1,6 @@
 import React, { useRef } from "react";
-import { View, Text, TouchableOpacity, FlatList, Animated } from "react-native";
+import { View, TouchableOpacity, FlatList, Animated } from "react-native";
+import GlobalText from '../common/GlobalText';
 import Modal from "react-native-modal";
 import * as Haptics from "expo-haptics";
 import AudioIcon from "@assets/videoPlayer/audioIcon-White.svg";
@@ -121,9 +122,9 @@ const LanguageSelectionModal: React.FC<Props> = ({
           }}
         >
           <AudioIcon width={22} height={22} style={{ marginRight: 8 }} />
-          <Text style={typography.heading2}>
+          <GlobalText style={typography.heading2}>
             {t("language_selection_modal.title")}
-          </Text>
+          </GlobalText>
         </View>
 
         {/* Language list */}
@@ -161,7 +162,7 @@ const LanguageSelectionModal: React.FC<Props> = ({
                   ) : null}
                 </View>
 
-                <Text
+                <GlobalText
                   style={[
                     typography.bodyText,
                     { color: "#929596" },
@@ -169,7 +170,7 @@ const LanguageSelectionModal: React.FC<Props> = ({
                   ]}
                 >
                   {item.native} - {item.english}
-                </Text>
+                </GlobalText>
               </TouchableOpacity>
             );
           }}

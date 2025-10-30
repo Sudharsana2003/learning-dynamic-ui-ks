@@ -10,6 +10,9 @@ requests==2.32.4
 Pillow==11.0.0
 sentry-sdk==2.35.1
 
+# Analytics
+posthog==3.7.4
+
 # Production dependencies
 whitenoise==6.8.2
 psycopg2-binary==2.9.10

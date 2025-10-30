@@ -1,6 +1,8 @@
 import React, { createContext, useContext, useState, useCallback, useEffect, useRef } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Platform } from 'react-native';
 import { getUserPaymentDashboard } from '../api/payment';
+import { trackEvent } from '../services/posthog';
 
 /**
  * UserBalanceContext - Global state management for user coin balance
@@ -10,6 +12,7 @@ import { getUserPaymentDashboard } from '../api/payment';
  * - Persistent storage (AsyncStorage fallback)
  * - Optimistic updates for spend operations
  * - Network error resilience
+ * - Low balance warnings for churn prediction
  */
 
 interface UserBalanceContextType {
@@ -26,6 +29,8 @@ const UserBalanceContext = createContext<UserBalanceContextType | undefined>(und
 const CACHE_DURATION = 5 * 60 * 1000; // 5 minutes
 const FALLBACK_CACHE_DURATION = 24 * 60 * 60 * 1000; // 24 hours for error fallback
 const STORAGE_KEY = 'userBalance';
+const LOW_BALANCE_THRESHOLD = 10; // Coins - warn when balance is low
+const ZERO_BALANCE_TRACKED_KEY = 'zeroBalanceTracked'; // Prevent duplicate tracking
 
 interface CachedBalance {
   balance: number;
@@ -41,6 +46,8 @@ export const UserBalanceProvider: React.FC<{ children: React.ReactNode }> = ({ c
   // Use refs to track current values without causing re-renders or dependency issues
   const balanceRef = useRef<number | null>(null);
   const lastFetchRef = useRef<number>(0);
+  const lowBalanceWarningShown = useRef<boolean>(false);
+  const zeroBalanceTracked = useRef<boolean>(false);
   
   // Keep refs in sync with state
   useEffect(() => {
@@ -50,6 +57,49 @@ export const UserBalanceProvider: React.FC<{ children: React.ReactNode }> = ({ c
   useEffect(() => {
     lastFetchRef.current = lastFetch;
   }, [lastFetch]);
+  
+  /**
+   * Track balance status for churn prediction
+   */
+  const trackBalanceStatus = useCallback(async (newBalance: number, previousBalance: number | null) => {
+    // Track zero balance (high churn risk)
+    if (newBalance === 0 && !zeroBalanceTracked.current) {
+      await trackEvent('zero_balance_reached', {
+        previous_balance: previousBalance || 0,
+        platform: Platform.OS,
+        timestamp: new Date().toISOString(),
+      });
+      zeroBalanceTracked.current = true;
+      AsyncStorage.setItem(ZERO_BALANCE_TRACKED_KEY, 'true');
+      console.log('[Balance] 🚨 Zero balance tracked - churn risk high');
+    }
+    
+    // Reset zero balance tracking when user gets coins again
+    if (newBalance > 0 && zeroBalanceTracked.current) {
+      zeroBalanceTracked.current = false;
+      AsyncStorage.removeItem(ZERO_BALANCE_TRACKED_KEY);
+      console.log('[Balance] ✅ Balance restored, churn risk reduced');
+    }
+    
+    // Track low balance warning (once per session until they top up)
+    if (newBalance > 0 && newBalance <= LOW_BALANCE_THRESHOLD && !lowBalanceWarningShown.current) {
+      await trackEvent('low_balance_warning', {
+        current_balance: newBalance,
+        threshold: LOW_BALANCE_THRESHOLD,
+        balance_percentage: (newBalance / LOW_BALANCE_THRESHOLD) * 100,
+        platform: Platform.OS,
+        timestamp: new Date().toISOString(),
+      });
+      lowBalanceWarningShown.current = true;
+      console.log(`[Balance] ⚠️ Low balance warning: ${newBalance} coins`);
+    }
+    
+    // Reset low balance warning when user tops up significantly
+    if (newBalance > LOW_BALANCE_THRESHOLD && lowBalanceWarningShown.current) {
+      lowBalanceWarningShown.current = false;
+      console.log('[Balance] ✅ Balance topped up, warning reset');
+    }
+  }, []);
   
   /**
    * Refresh balance from API with intelligent caching
@@ -73,8 +123,12 @@ export const UserBalanceProvider: React.FC<{ children: React.ReactNode }> = ({ c
       const response = await getUserPaymentDashboard();
       const newBalance = response.data.current_coins || 0;
       
+      const previousBalance = balanceRef.current;
       setBalance(newBalance);
       setLastFetch(now);
+      
+      // Track balance status changes
+      trackBalanceStatus(newBalance, previousBalance);
       
       // Persist to AsyncStorage for offline access
       try {
@@ -137,9 +191,13 @@ export const UserBalanceProvider: React.FC<{ children: React.ReactNode }> = ({ c
    */
   const spendCoins = useCallback((amount: number) => {
     if (balance !== null) {
+      const previousBalance = balance;
       const newBalance = Math.max(0, balance - amount);
       console.log('[Balance] Spending coins:', amount, '→', newBalance);
       setBalance(newBalance);
+      
+      // Track balance status after spending
+      trackBalanceStatus(newBalance, previousBalance);
       
       // Update cache
       AsyncStorage.setItem(STORAGE_KEY, JSON.stringify({
@@ -147,7 +205,7 @@ export const UserBalanceProvider: React.FC<{ children: React.ReactNode }> = ({ c
         timestamp: Date.now()
       })).catch(err => console.warn('[Balance] Failed to cache spent balance:', err));
     }
-  }, [balance]);
+  }, [balance, trackBalanceStatus]);
   
   /**
    * Load cached balance on mount, then refresh if stale
@@ -155,6 +213,12 @@ export const UserBalanceProvider: React.FC<{ children: React.ReactNode }> = ({ c
   useEffect(() => {
     const loadCachedBalance = async () => {
       try {
+        // Load zero balance tracking flag
+        const zeroTracked = await AsyncStorage.getItem(ZERO_BALANCE_TRACKED_KEY);
+        if (zeroTracked === 'true') {
+          zeroBalanceTracked.current = true;
+        }
+        
         const cached = await AsyncStorage.getItem(STORAGE_KEY);
         if (cached) {
           const { balance: cachedBalance, timestamp }: CachedBalance = JSON.parse(cached);

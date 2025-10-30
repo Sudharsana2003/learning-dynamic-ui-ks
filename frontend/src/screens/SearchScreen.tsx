@@ -1,7 +1,6 @@
 import React, { useEffect, useState, useRef, useCallback } from "react";
 import {
   View,
-  Text,
   TextInput,
   FlatList,
   StyleSheet,
@@ -9,6 +8,7 @@ import {
   TouchableOpacity,
   ActivityIndicator,
 } from "react-native";
+import GlobalText from "../components/common/GlobalText";
 import BackButton from "../assets/homeScreen/BackButton.svg";
 import SearchIcon from "../assets/topBar/Search.svg";
 import { useNavigation } from "@react-navigation/native";
@@ -22,6 +22,8 @@ import { scaleSize } from "../utils/responsiveUtils";
 import { useErrorHandling } from "../hooks/useErrorHandling";
 import NetworkErrorFallback from "../components/NetworkErrorFallback";
 import ErrorBoundary from "../components/ErrorBoundary";
+import { trackScreenView, trackEvent } from "../services/posthog";
+import { Platform } from "react-native";
 
 export type Show = {
   genre: any;
@@ -62,6 +64,12 @@ const SearchScreen = () => {
 
   // Cleanup timeout on component unmount
   useEffect(() => {
+    // Track screen view
+    const trackScreen = async () => {
+      await trackScreenView('Search');
+    };
+    trackScreen();
+    
     return () => {
       if (searchTimeoutRef.current) {
         clearTimeout(searchTimeoutRef.current);
@@ -94,6 +102,15 @@ const SearchScreen = () => {
         // Track search analytics for new searches (not pagination)
         if (!append && page === 1) {
           logSearch(searchQuery, resultsCount);
+
+          // Track search in PostHog
+          await trackEvent('search_performed', {
+            query: searchQuery,
+            results_count: resultsCount,
+            total_count: searchData.pagination?.total_count || 0,
+            has_results: resultsCount > 0,
+            platform: Platform.OS,
+          });
 
           // Track additional search metadata
           AnalyticsService.logEvent("search_performed", {
@@ -239,7 +256,7 @@ const SearchScreen = () => {
       >
         {/* Rank badge */}
         <View style={styles.rankWrap}>
-          <Text style={[typography.bodyText, styles.rankText]}>{rank}</Text>
+          <GlobalText style={[typography.bodyText, styles.rankText]}>{rank}</GlobalText>
         </View>
 
         {/* Poster */}
@@ -247,32 +264,32 @@ const SearchScreen = () => {
           <Image source={{ uri: item.thumbnail }} style={styles.poster} />
         ) : (
           <View style={[styles.poster, styles.posterPlaceholder]}>
-            <Text style={[typography.bodyText, styles.posterPlaceholderText]}>
+            <GlobalText style={[typography.bodyText, styles.posterPlaceholderText]}>
               {item.title?.charAt(0)?.toUpperCase() ?? "•"}
-            </Text>
+            </GlobalText>
           </View>
         )}
 
         {/* Title + subtitle */}
         <View style={styles.meta}>
-          <Text style={[typography.bodyText, styles.title]} numberOfLines={1}>
+          <GlobalText style={[typography.bodyText, styles.title]} numberOfLines={1}>
             {item.title}
-          </Text>
-          <Text
+          </GlobalText>
+          <GlobalText
             style={[typography.smallText, styles.subtitle]}
             numberOfLines={1}
           >
             {item?.genre?.name}
-          </Text>
+          </GlobalText>
         </View>
 
         {/* Views pill */}
         <View style={styles.viewsPill}>
-          <Text style={[typography.smallText, styles.viewsText]}>
+          <GlobalText style={[typography.smallText, styles.viewsText]}>
             {`${formatViews(item.total_views || 0)} ${t(
               "search_screen.views_suffix",
             )}`}
-          </Text>
+          </GlobalText>
         </View>
       </TouchableOpacity>
     );
@@ -284,9 +301,9 @@ const SearchScreen = () => {
     return (
       <View style={styles.footerLoader}>
         <ActivityIndicator size="small" color="#007AFF" />
-        <Text style={[typography.smallText, styles.loadingText]}>
+        <GlobalText style={[typography.smallText, styles.loadingText]}>
           Loading more results...
-        </Text>
+        </GlobalText>
       </View>
     );
   };
@@ -341,16 +358,16 @@ const SearchScreen = () => {
     <ErrorBoundary>
       <View style={styles.container}>
         {Header}
-        <Text style={[typography.smallText, styles.listTitle]}>
+        <GlobalText style={[typography.smallText, styles.listTitle]}>
           {showListTitle}
-        </Text>
+        </GlobalText>
 
         {isLoading ? (
           <View style={styles.initialLoader}>
             <ActivityIndicator size="large" color="#007AFF" />
-            <Text style={[typography.bodyText, styles.loadingText]}>
+            <GlobalText style={[typography.bodyText, styles.loadingText]}>
               {query ? "Searching..." : "Loading trending shows..."}
-            </Text>
+            </GlobalText>
           </View>
         ) : (
           <FlatList

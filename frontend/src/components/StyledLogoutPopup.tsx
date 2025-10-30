@@ -1,5 +1,6 @@
 import React from "react";
-import { View, Text, StyleSheet, TouchableOpacity } from "react-native";
+import { View, StyleSheet, TouchableOpacity } from "react-native";
+import GlobalText from './common/GlobalText';
 import { LinearGradient } from "expo-linear-gradient";
 import Modal from "react-native-modal";
 import { typography } from "../theme/typography";
@@ -32,9 +33,9 @@ const StyledLogoutPopup: React.FC<StyledLogoutPopupProps> = ({
     >
       <View style={styles.container}>
         {/* Title */}
-        <Text style={[typography.heading2, styles.title]}>
+  <GlobalText style={[typography.heading2, styles.title]}>
           {t("profile_screen.logout_message")}
-        </Text>
+  </GlobalText>
 
         {/* Buttons Container */}
         <View style={styles.buttonContainer}>
@@ -44,9 +45,9 @@ const StyledLogoutPopup: React.FC<StyledLogoutPopupProps> = ({
             onPress={onCancel}
             activeOpacity={0.8}
           >
-            <Text style={[typography.bodyText]}>
+            <GlobalText style={[typography.bodyText]}>
               {t("profile_screen.cancel")}
-            </Text>
+            </GlobalText>
           </TouchableOpacity>
 
           {/* Logout Button with Gradient */}
@@ -61,9 +62,9 @@ const StyledLogoutPopup: React.FC<StyledLogoutPopupProps> = ({
               end={{ x: 1, y: 0 }}
               style={styles.logoutButton}
             >
-              <Text style={[typography.bodyText]}>
+              <GlobalText style={[typography.bodyText]}>
                 {t("profile_screen.logout")}
-              </Text>
+              </GlobalText>
             </LinearGradient>
           </TouchableOpacity>
         </View>

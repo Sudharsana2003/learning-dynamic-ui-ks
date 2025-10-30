@@ -21,6 +21,7 @@ from coin_management.services import CoinAccountService
 from contents.cloudflare_utils import CloudflareStreamClient, create_authenticated_stream_url
 from contents.models import Episode, Show
 from contents.serializers import ShowListSerializer
+from core.posthog_client import capture_event
 
 from .models import Reservation, UserEpisodeUnlock, SavedEpisode, VideoWatchHistory, EpisodeResumeState
 from .services import ContinueWatchingService
@@ -208,13 +209,13 @@ class EpisodeVideoStreamView(APIView):
             quality = serializer.validated_data.get("quality", "auto")
 
             result = self._handle_stream_request(request, episode_id, quality)
-            
+
             return result
-            
+
         except Exception as e:
             logger.error(f"Error in video stream request: {str(e)}")
             return Response(
-                {"error": "Internal server error"}, 
+                {"error": "Internal server error"},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
 
@@ -358,6 +359,22 @@ class EpisodeVideoStreamView(APIView):
 
             # Successful access with security details
 
+            # Track video stream request in PostHog
+            capture_event(
+                'video_stream_requested',
+                request.user.id,
+                {
+                    'episode_id': episode.id,
+                    'episode_title': episode.title,
+                    'show_name': episode.show.title if episode.show else 'Unknown',
+                    'quality': quality,
+                    'platform': request.data.get('platform', 'unknown'),
+                    'user_agent': user_agent[:100],
+                    'video_duration_seconds': video_duration,
+                    'token_duration_seconds': safe_duration,
+                }
+            )
+
             # Increment view count atomically only after successful stream URL generation
             try:
                 with transaction.atomic():
@@ -384,7 +401,7 @@ class EpisodeVideoStreamView(APIView):
                         "quality_requested": quality,
                     }
                 }
-                
+
                 return Response(response_data, status=status.HTTP_200_OK)
             except Exception as e:
                 logger.error(
@@ -1322,7 +1339,8 @@ class HomeScreenView(APIView):
         if section_name == "latest_releases":
             # Enhanced Latest Releases with popularity scoring
             queryset = (
-                Show.objects.filter(is_active=True, is_coming_soon=False, **genre_filter)
+                Show.objects.filter(
+                    is_active=True, is_coming_soon=False, **genre_filter)
                 .select_related('genre')
                 .annotate(
                     total_views=Count('episodes__watch_history'),
@@ -1388,7 +1406,8 @@ class HomeScreenView(APIView):
             recent_show_ids = [history['episode__show_id']
                                for history in recent_watch_history]
             watched_genre_ids = (
-                Show.objects.filter(id__in=recent_show_ids, is_active=True, is_coming_soon=False)
+                Show.objects.filter(id__in=recent_show_ids,
+                                    is_active=True, is_coming_soon=False)
                 .values_list("genre_id", flat=True)
             )
 
@@ -1560,7 +1579,8 @@ class SearchView(APIView):
         else:
             # Return newest shows for discovery/trending section
             # Exclude coming soon titles to keep discovery focused on available content
-            trending = Show.objects.filter(is_active=True, is_coming_soon=False).order_by("-created_at")
+            trending = Show.objects.filter(
+                is_active=True, is_coming_soon=False).order_by("-created_at")
             shows_qs = trending
             # Add episode count for consistency with search results
             shows_qs = shows_qs.select_related('genre').annotate(
@@ -1700,6 +1720,19 @@ class MyListActionsViewSet(viewsets.ViewSet):
         obj, created = SavedEpisode.objects.get_or_create(
             user=request.user, episode=episode
         )
+
+        # Track episode saved/bookmarked
+        if created:
+            capture_event(
+                'episode_saved',
+                request.user.id,
+                {
+                    'episode_id': episode.id,
+                    'episode_title': episode.title,
+                    'show_name': episode.show.title if episode.show else 'Unknown',
+                }
+            )
+
         return Response(
             {"episode_id": episode.id, "in_list": True, "created": created},
             status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
@@ -1752,7 +1785,7 @@ def continue_watching_episodes(request):
     data = []
     for show_id in watched_shows:
         show = Show.objects.filter(id=show_id, is_active=True).first()
-        
+
         # Skip if show is not active
         if not show:
             continue
@@ -1857,7 +1890,7 @@ def continue_watching_series(request):
         seen_shows.add(show_id)
 
         show = Show.objects.filter(id=show_id, is_active=True).first()
-        
+
         # Skip if show is not active
         if not show:
             continue
@@ -2024,7 +2057,7 @@ def watch_again_series(request):
         seen_shows.add(show_id)
 
         show = Show.objects.filter(id=show_id, is_active=True).first()
-        
+
         # Skip if show is not active
         if not show:
             continue

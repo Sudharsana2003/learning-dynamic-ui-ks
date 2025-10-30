@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from "react";
-import { View, Text, Share, Alert, BackHandler, Platform } from "react-native";
+import { View, Share, Alert, BackHandler, Platform } from "react-native";
+import GlobalText from '../components/common/GlobalText';
 import { useNavigation } from "@react-navigation/native"; // 1. Add useNavigation
 import BackButton from "@/components/StyledBackButton"; // 3. Add BackButton
 import { scaleSize } from "../utils/responsiveUtils"; // 4. Add scaleSize
@@ -212,6 +213,7 @@ const VideoScreen = ({
       : null,
     (p) => {
       p.loop = false; // Disable loop - video should stop at end
+      p.preservesPitch = true; // Prevent robot voice when changing playback speed
     }
   );
 
@@ -1666,9 +1668,9 @@ const VideoScreen = ({
               height={13}
               style={{ marginRight: 3, marginTop: 2 }}
             />
-            <Text style={typography.smallText}>
+            <GlobalText style={typography.smallText}>
               EP.{currentEpisodeNumber} / EP.{episodesLength}
-            </Text>
+            </GlobalText>
           </View>
           <Slider
             style={{ width: "100%", height: 40 }}

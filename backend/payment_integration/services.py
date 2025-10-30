@@ -48,31 +48,61 @@ class PaymentService:
         logger.info(f"Created purchase order {order.id} for {user.email}")
         return order
 
-    def verify_and_complete_purchase(self, order_id, receipt_data):
+    def verify_and_complete_purchase(self, order_id, store_transaction_id, revenuecat_transaction_id):
         """
-        Complete purchase order by granting coins using RevenueCat transaction ID
+        Complete purchase order by granting coins with full transaction audit trail.
         
-        This method assumes purchase verification was already completed by RevenueCat
-        on the frontend. It validates the order exists, grants coins to the user,
-        and marks the order as completed with the provided transaction identifier.
+        Validates order exists, prevents duplicate purchases using store transaction ID,
+        grants coins to user, and records all transaction identifiers for audit trail.
 
         Args:
-            order_id: UUID of the purchase order to complete
-            receipt_data: RevenueCat transaction identifier from successful purchase
+            order_id: UUID of the purchase order (internal payment reference)
+            store_transaction_id: Platform store transaction ID (App Store/Google Play) - mandatory
+            revenuecat_transaction_id: RevenueCat's internal transaction identifier - mandatory
 
         Returns:
-            dict: Contains success status, granted coins, new balance, and transaction ID
+            dict: Contains success status, granted coins, new balance, and transaction details
         """
         try:
             order = PurchaseOrder.objects.get(id=order_id, status="pending")
         except PurchaseOrder.DoesNotExist:
+            logger.error(f"Order not found or not pending: {order_id}")
             return {
                 "success": False,
-                "error": "Order not found or not in pending status",
+                "error": "Order not found or already processed",
             }
 
-        # Use RevenueCat transaction identifier for audit trail
-        transaction_id = receipt_data if receipt_data else f"direct_grant_{order.id}"
+        # Validate store transaction ID presence
+        if not store_transaction_id:
+            logger.error(f"Missing store transaction ID for order {order.id}")
+            return {
+                "success": False,
+                "error": "Store transaction identifier is required",
+            }
+
+        # Validate RevenueCat transaction ID presence
+        if not revenuecat_transaction_id:
+            logger.error(f"Missing RevenueCat transaction ID for order {order.id}")
+            return {
+                "success": False,
+                "error": "RevenueCat transaction identifier is required",
+            }
+
+        # Prevent duplicate coin grants using store transaction ID
+        existing_order = PurchaseOrder.objects.filter(
+            store_transaction_id=store_transaction_id,
+            status="completed"
+        ).exclude(id=order_id).first()
+        
+        if existing_order:
+            logger.warning(
+                f"Duplicate transaction prevented: Store transaction {store_transaction_id} "
+                f"already processed in order {existing_order.id}"
+            )
+            return {
+                "success": False,
+                "error": "This transaction has already been processed",
+            }
 
         # Grant coins to user account
         try:
@@ -82,18 +112,20 @@ class PaymentService:
                 transaction_type="purchased",
                 description=f"Purchase: {order.package.name}",
                 package=order.package,
-                revenuecat_transaction_id=transaction_id,
+                revenuecat_transaction_id=revenuecat_transaction_id,
             )
 
-            # Record transaction ID and mark order complete
-            order.revenuecat_transaction_id = transaction_id
+            # Record all transaction identifiers for complete audit trail
+            order.store_transaction_id = store_transaction_id
+            order.revenuecat_transaction_id = revenuecat_transaction_id
             order.mark_completed()
 
             logger.info(
-                f"Completed purchase order {order.id}. "
-                f"Granted {order.coins_to_grant} coins. "
-                f"New balance: {new_balance}. "
-                f"Transaction ID: {transaction_id}"
+                f"Purchase completed - Order: {order.id}, "
+                f"User: {order.user.email}, "
+                f"Coins granted: {order.coins_to_grant}, "
+                f"Store TX: {store_transaction_id}, "
+                f"RevenueCat TX: {revenuecat_transaction_id}"
             )
 
             return {
@@ -101,11 +133,12 @@ class PaymentService:
                 "order_id": str(order.id),
                 "coins_granted": order.coins_to_grant,
                 "new_balance": new_balance,
-                "transaction_id": transaction_id,
+                "store_transaction_id": store_transaction_id,
+                "revenuecat_transaction_id": revenuecat_transaction_id,
             }
 
         except Exception as e:
-            logger.error(f"Failed to grant coins for order {order.id}: {e}")
+            logger.error(f"Failed to grant coins for order {order.id}: {e}", exc_info=True)
             order.mark_failed(str(e))
             return {"success": False, "error": "Failed to grant coins"}
 

@@ -1,5 +1,6 @@
 import React, { useRef } from "react";
-import { View, Text, TouchableOpacity, FlatList, Animated } from "react-native";
+import { View, TouchableOpacity, FlatList, Animated } from "react-native";
+import GlobalText from '../common/GlobalText';
 import Modal from "react-native-modal";
 import * as Haptics from "expo-haptics";
 import TickIcon from "@assets/videoPlayer/SettingsDrawerIcons/Selected tick-icon.svg";
@@ -115,7 +116,7 @@ const SpeedSelectionModal: React.FC<Props> = ({
           height={22}
           style={{ marginRight: 8 }}
         />
-        <Text style={typography.heading2}>Playback Speed</Text>
+  <GlobalText style={typography.heading2}>Playback Speed</GlobalText>
       </View>
 
       {/* Speed options */}
@@ -147,7 +148,7 @@ const SpeedSelectionModal: React.FC<Props> = ({
               ) : (
                 <View style={{ width: 20, marginRight: 10 }} />
               )}
-              <Text
+              <GlobalText
                 style={[
                   typography.bodyText,
                   { color: "#929596" },
@@ -155,7 +156,7 @@ const SpeedSelectionModal: React.FC<Props> = ({
                 ]}
               >
                 {item}x
-              </Text>
+              </GlobalText>
             </TouchableOpacity>
           );
         }}

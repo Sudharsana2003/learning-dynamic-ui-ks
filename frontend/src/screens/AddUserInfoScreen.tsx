@@ -1,5 +1,7 @@
+import GlobalText from '../components/common/GlobalText';
 import React, { useState } from "react";
-import { View, Text, TextInput, TouchableOpacity } from "react-native";
+import { View, TextInput, TouchableOpacity } from "react-native";
+
 import StyledSolidButton from "../components/StyledSolidButton";
 import KeyboardAwareContainer from "../components/KeyboardAwareContainer";
 import { useNavigation, useRoute } from "@react-navigation/native";
@@ -123,17 +125,17 @@ const AddUserInfoScreen: React.FC = () => {
             }}
           />
 
-          <Text style={[typography.heading1, { marginBottom: 12 }]}>
+          <GlobalText style={[typography.heading1, { marginBottom: 12 }]}> 
             {t("add_user_info_screen.title")}
-          </Text>
-          <Text style={[typography.bodyText, { marginBottom: 24 }]}>
+          </GlobalText>
+          <GlobalText style={[typography.bodyText, { marginBottom: 24 }]}> 
             {t("add_user_info_screen.subtitle")}
-          </Text>
+          </GlobalText>
 
           {/* Full Name */}
-          <Text style={[typography.heading2, { marginBottom: 8 }]}>
+          <GlobalText style={[typography.heading2, { marginBottom: 8 }]}> 
             {t("add_user_info_screen.full_name_label")}
-          </Text>
+          </GlobalText>
           <TextInput
             style={{
               backgroundColor: "#fff",
@@ -151,20 +153,20 @@ const AddUserInfoScreen: React.FC = () => {
             onChangeText={(text) => setFullName(text)}
           />
           {errors.fullName && (
-            <Text
+            <GlobalText
               style={[
                 typography.smallText,
                 { color: "#FF2D55", marginBottom: 15 },
               ]}
             >
               {errors.fullName}
-            </Text>
+            </GlobalText>
           )}
 
           {/* DOB */}
-          <Text style={[typography.heading2, { marginBottom: 8 }]}>
+          <GlobalText style={[typography.heading2, { marginBottom: 8 }]}> 
             {t("add_user_info_screen.dob_label")}
-          </Text>
+          </GlobalText>
           <TouchableOpacity
             activeOpacity={0.8}
             onPress={() => setCalendarVisible(true)}
@@ -180,7 +182,7 @@ const AddUserInfoScreen: React.FC = () => {
               paddingHorizontal: 12,
             }}
           >
-            <Text
+            <GlobalText
               style={{
                 flex: 1,
                 fontSize: 16,
@@ -188,7 +190,7 @@ const AddUserInfoScreen: React.FC = () => {
               }}
             >
               {dob || t("add_user_info_screen.dob_placeholder")}
-            </Text>
+            </GlobalText>
             <CalendarIcon width={18} height={18} color="#212121" />
           </TouchableOpacity>
 
@@ -204,7 +206,7 @@ const AddUserInfoScreen: React.FC = () => {
               color={errors.dob ? "#FF2D55" : "#fff"}
               style={{ marginRight: 6, alignSelf: "center" }}
             />
-            <Text
+            <GlobalText
               style={[
                 typography.smallText,
                 {
@@ -216,7 +218,7 @@ const AddUserInfoScreen: React.FC = () => {
               ]}
             >
               {errors.dob || t("add_user_info_screen.dob_info")}
-            </Text>
+            </GlobalText>
           </View>
 
           <StyledCalendar

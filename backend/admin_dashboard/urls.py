@@ -8,9 +8,10 @@ urlpatterns = [
     # Authentication
     path('login/', views.dashboard_login, name='dashboard_login'),
     path('logout/', views.dashboard_logout, name='dashboard_logout'),
-    
+
     # Profile
     path('profile/', views.profile, name='profile'),
+    path('profile/change-password/', views.change_password, name='change_password'),
 
     # Dashboard home
     path('', views.dashboard_home, name='dashboard_home'),
@@ -31,7 +32,8 @@ urlpatterns = [
     path('shows/create/', views.show_create, name='show_create'),
     path('shows/<int:show_id>/', views.show_detail, name='show_detail'),
     path('shows/<int:show_id>/edit/', views.show_edit, name='show_edit'),
-    path('shows/<int:show_id>/toggle-active/', views.toggle_show_active, name='toggle_show_active'),
+    path('shows/<int:show_id>/toggle-active/',
+         views.toggle_show_active, name='toggle_show_active'),
 
     # Episode management
     path('shows/<int:show_id>/episodes/create/',
@@ -42,6 +44,8 @@ urlpatterns = [
     # Video upload API endpoints
     path('episodes/<int:episode_id>/generate-upload-url/',
          views.generate_upload_url, name='generate_upload_url'),
+    path('episodes/<int:episode_id>/upload-from-url/',
+         views.upload_from_url, name='upload_from_url'),
     path('episodes/<int:episode_id>/refresh-status/',
          views.refresh_video_status, name='refresh_video_status'),
     path('episodes/<int:episode_id>/preview-url/',
@@ -64,6 +68,7 @@ urlpatterns = [
     # User Management
     path('users/', views.user_list, name='user_list'),
     path('users/<int:user_id>/', views.user_detail, name='user_detail'),
+    path('users/<int:user_id>/login-history/', views.user_login_history, name='user_login_history'),
     path('users/<int:user_id>/edit/', views.user_edit, name='user_edit'),
     path('users/search/', views.user_search, name='user_search'),
     path('users/bulk-actions/', views.user_bulk_actions, name='user_bulk_actions'),
@@ -85,4 +90,20 @@ urlpatterns = [
     path('ajax/revenue-analytics/', views.get_revenue_analytics, name='revenue_analytics'),
     path('ajax/realtime-analytics/', views.get_realtime_analytics, name='realtime_analytics'),
     path('ajax/user-actions/', views.handle_user_actions, name='user_actions'),
+
+    # Genre Management
+    path('genres/', views.genre_list, name='genre_list'),
+    path('genres/create/', views.genre_create, name='genre_create'),
+    path('genres/<int:genre_id>/edit/', views.genre_edit, name='genre_edit'),
+    path('genres/<int:genre_id>/delete/', views.genre_delete, name='genre_delete'),
+    path('genres/<int:genre_id>/toggle-active/', views.genre_toggle_active, name='genre_toggle_active'),
+
+    # Language Management
+    path('languages/', views.language_list, name='language_list'),
+    path('languages/create/', views.language_create, name='language_create'),
+    path('languages/<int:language_id>/edit/', views.language_edit, name='language_edit'),
+    path('languages/<int:language_id>/delete/', views.language_delete, name='language_delete'),
+    
+    # Coin Grant Report
+    path('reports/coin-grants/', views.coin_grant_report, name='coin_grant_report'),
 ]

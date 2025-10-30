@@ -228,10 +228,51 @@
                     </div>
                     {% endif %}
                     
-                    {% if episode.processing_status == 'pending' or episode.processing_status == 'uploading' %}
-                        <div class="alert alert-warning">
+                    {% if episode.processing_status == 'pending' or episode.processing_status == 'uploading' or episode.processing_status == 'error' %}
+                        {% if episode.processing_status == 'error' %}
+                        <div class="alert alert-warning mb-3">
+                            <i class="fas fa-exclamation-triangle"></i> 
+                            <strong>Upload Failed!</strong> The video could not be processed. Try uploading again with a different method.
+                        </div>
+                        {% else %}
+                        <div class="alert alert-info mb-3">
                             <i class="fas fa-info-circle"></i> 
-                            Video is ready for upload or currently being processed.
+                            Ready to upload video. Choose your upload method below.
+                        </div>
+                        {% endif %}
+                        
+                        <!-- Direct Upload Option -->
+                        <div class="card mb-3">
+                            <div class="card-body">
+                                <h6 class="card-title"><i class="fas fa-cloud-upload-alt"></i> Direct Upload</h6>
+                                <p class="text-muted small mb-3">Upload files directly from your computer (up to 200MB)</p>
+                                
+                                <div class="d-flex align-items-center gap-2 mb-2">
+                                    <input type="file" id="direct-upload-file-input" class="form-control" accept="video/*" style="max-width: 400px;">
+                                    <button type="button" class="btn btn-primary" onclick="startDirectUpload()">
+                                        <i class="fas fa-upload"></i> Upload
+                                    </button>
+                                </div>
+                                <small class="text-muted">MP4, MOV, AVI, MKV, WebM • Max 200MB</small>
+                            </div>
+                        </div>
+                        
+                        <!-- Upload from URL Option -->
+                        <div class="card mb-3">
+                            <div class="card-body">
+                                <h6 class="card-title"><i class="fas fa-link"></i> Import from URL</h6>
+                                <p class="text-muted small mb-3">Import from Dropbox, direct server URLs, or other public sources (any size)</p>
+                                
+                                <div class="d-flex align-items-center gap-2 mb-2">
+                                    <input type="url" id="video-url-input" class="form-control" placeholder="https://example.com/video.mp4 or Dropbox direct link" style="max-width: 500px;">
+                                    <button type="button" class="btn btn-success" onclick="uploadFromUrl()">
+                                        <i class="fas fa-cloud-download-alt"></i> Import
+                                    </button>
+                                </div>
+                                <small class="text-muted">
+                                    <i class="fas fa-exclamation-triangle text-warning"></i> <strong>Note:</strong> Google Drive links often don't work with URL import. Use direct upload for Google Drive files, or try Dropbox/direct URLs.
+                                </small>
+                            </div>
                         </div>
                     {% elif episode.processing_status == 'failed' %}
                         <div class="alert alert-danger">
@@ -243,54 +284,17 @@
                         </button>
                     {% endif %}
                 {% else %}
-                    <div class="video-upload-section" id="upload-section">
-                        <i class="fas fa-cloud-upload-alt fa-3x text-muted mb-3"></i>
-                        <h5>Upload Episode Video</h5>
-                        <p class="text-muted">Click below to generate a secure upload URL</p>
-                        <button type="button" class="btn btn-primary" onclick="generateUploadUrl()">
-                            <i class="fas fa-upload"></i> Generate Upload URL
-                        </button>
+                    <div class="card">
+                        <div class="card-body text-center py-5">
+                            <i class="fas fa-cloud-upload-alt fa-3x text-muted mb-3"></i>
+                            <h5>Upload Episode Video</h5>
+                            <p class="text-muted">Click below to start the upload process</p>
+                            <button type="button" class="btn btn-primary" onclick="generateUploadUrl()">
+                                <i class="fas fa-upload"></i> Start Upload
+                            </button>
+                        </div>
                     </div>
                 {% endif %}
-                
-
-
-                <!-- Direct Upload Interface (Hidden by default) -->
-                <div id="upload-interface" style="display: none;">
-                    <div class="alert alert-success">
-                        <h6><i class="fas fa-check-circle"></i> Ready to Upload Video</h6>
-                        <p class="mb-3">Select your video file to upload directly to Cloudflare Stream:</p>
-                        
-                        <!-- File Upload Widget -->
-                        <div class="upload-widget mb-3">
-                            <div class="d-flex align-items-center gap-3">
-                                <input type="file" id="video-file-input" class="form-control" accept="video/*" style="max-width: 300px;">
-                                <button type="button" id="upload-video-btn" class="btn btn-primary" onclick="startVideoUpload()">
-                                    <i class="fas fa-upload"></i> Upload Video
-                                </button>
-                            </div>
-                            <small class="text-muted">Supported formats: MP4, MOV, AVI, MKV (max 2GB)</small>
-                        </div>
-
-                        <hr>
-                        <details class="mt-3">
-                            <summary class="text-muted" style="cursor: pointer;">Advanced: Manual Upload Options</summary>
-                            <div class="mt-3">
-                                <p class="mb-2">Upload URL for external tools:</p>
-                                <div class="input-group mb-3">
-                                    <input type="text" class="form-control" id="upload-url" readonly>
-                                    <button class="btn btn-outline-secondary" onclick="copyUploadUrl()">
-                                        <i class="fas fa-copy"></i> Copy
-                                    </button>
-                                </div>
-                                <div class="mt-2">
-                                    <strong>Example curl command:</strong>
-                                    <pre class="bg-light p-2 small"><code>curl -X POST "[UPLOAD_URL]" -F "file=@/path/to/your/video.mp4"</code></pre>
-                                </div>
-                            </div>
-                        </details>
-                    </div>
-                </div>
             </div>
         </div>
         {% endif %}
@@ -505,6 +509,9 @@
 {% endblock %}
 
 {% block extra_js %}
+<!-- TUS Resumable Upload Library -->
+<script src="https://cdn.jsdelivr.net/npm/tus-js-client@3.1.1/dist/tus.min.js"></script>
+
 <script>
 // Ensure episode ID is properly defined
 const episodeId = {{ episode.id|default:"null" }};
@@ -516,7 +523,26 @@ if (!episodeId || episodeId === null) {
 
 // Global variables for upload management
 let currentUploadUrl = '';
+let currentTusEndpoint = '';
+let currentVideoId = '';
 let statusPollInterval = null;
+let tusUpload = null;  // TUS upload instance for resume capability
+
+// Detect file size and decide upload method
+function detectUploadMethod(file) {
+    const fileSizeMB = file.size / (1024 * 1024);
+    const LARGE_FILE_THRESHOLD = 200; // 200MB threshold (Cloudflare direct upload limit ~200-300MB)
+    
+    console.log(`File size: ${fileSizeMB.toFixed(1)}MB`);
+    
+    if (fileSizeMB > LARGE_FILE_THRESHOLD) {
+        console.log('Large file detected, using TUS resumable upload');
+        return 'tus';
+    } else {
+        console.log('Regular file size, using direct upload');
+        return 'direct';
+    }
+}
 
 function generateUploadUrl() {
     const uploadProgress = document.getElementById('upload-progress');
@@ -577,53 +603,207 @@ function generateUploadUrl() {
     });
 }
 
-function startVideoUpload() {
-    const fileInput = document.getElementById('video-file-input');
-    const uploadBtn = document.getElementById('upload-video-btn');
+function startTusUpload(file, tusEndpoint) {
+    console.log('Starting TUS upload to:', tusEndpoint);
+    
+    // Create TUS upload - use uploadUrl (not endpoint) to resume existing session
+    tusUpload = new tus.Upload(file, {
+        uploadUrl: tusEndpoint,  // Use existing upload URL from backend
+        retryDelays: [0, 1000, 3000, 5000, 10000],  // Retry with exponential backoff
+        chunkSize: 5 * 1024 * 1024,  // 5MB chunks
+        metadata: {
+            filename: file.name,
+            filetype: file.type,
+            episode_id: episodeId.toString()
+        },
+        onError: function(error) {
+            console.error('TUS upload error:', error);
+            
+            // Check if it's a network error that can be resumed
+            if (error.originalRequest) {
+                showAlert('warning', 'Upload paused due to network error. Retrying...');
+            } else {
+                showAlert('error', `Upload failed: ${error.message}`);
+                resetUploadInterface();
+            }
+        },
+        onProgress: function(bytesUploaded, bytesTotal) {
+            const percentage = (bytesUploaded / bytesTotal * 100);
+            const uploadedMB = (bytesUploaded / (1024 * 1024)).toFixed(1);
+            const totalMB = (bytesTotal / (1024 * 1024)).toFixed(1);
+            
+            updateUploadProgress(
+                percentage,
+                `Uploading: ${uploadedMB}MB / ${totalMB}MB (resumable)`
+            );
+        },
+        onSuccess: function() {
+            console.log('TUS upload completed!');
+            updateUploadProgress(100, 'Upload complete!');
+            
+            setTimeout(() => {
+                document.getElementById('upload-progress-bar').style.display = 'none';
+                const processingStatus = document.getElementById('processing-status');
+                if (processingStatus) {
+                    processingStatus.style.display = 'block';
+                }
+                
+                showAlert('success', 'Video uploaded! Now processing...');
+                startStatusPolling();
+            }, 1000);
+        },
+        onShouldRetry: function(err, retryAttempt, options) {
+            const status = err.originalResponse ? err.originalResponse.getStatus() : 0;
+            
+            // Retry on network errors and 5xx errors
+            if (status === 0 || status >= 500) {
+                console.log(`Retrying upload (attempt ${retryAttempt})...`);
+                showAlert('info', `Retrying (attempt ${retryAttempt})...`);
+                return true;
+            }
+            
+            return status >= 400 && status < 500 ? false : true;
+        }
+    });
+    
+    // Start the upload
+    tusUpload.start();
+    window.currentTusUpload = tusUpload;  // Store for manual resume if needed
+}
+
+function startDirectUpload() {
+    const fileInput = document.getElementById('direct-upload-file-input');
     const file = fileInput.files[0];
     
     if (!file) {
-        showAlert('warning', 'Please select a video file to upload');
+        showAlert('error', 'Please select a video file to upload');
         return;
     }
     
-    // Validate file type
-    if (!file.type.startsWith('video/')) {
-        showAlert('error', 'Please select a valid video file');
-        return;
-    }
-    
-    // Validate file size (2GB limit)
-    const maxSize = 2 * 1024 * 1024 * 1024; // 2GB in bytes
+    // Check file size (200MB limit for direct upload)
+    const maxSize = 200 * 1024 * 1024; // 200MB in bytes
     if (file.size > maxSize) {
-        showAlert('error', 'File size must be less than 2GB');
+        const fileSizeMB = (file.size / (1024 * 1024)).toFixed(1);
+        showAlert('error', `File too large (${fileSizeMB}MB). Files over 200MB require TUS upload via backend script. See instructions above.`);
         return;
     }
     
-    // Disable upload button
+    // Show upload progress UI
+    const uploadProgressBar = document.getElementById('upload-progress-bar');
+    if (uploadProgressBar) {
+        uploadProgressBar.style.display = 'block';
+        updateUploadProgress(0, 'Starting direct upload...');
+    }
+    
+    // Use the direct upload method
+    uploadVideoToCloudflare(file);
+}
+
+function uploadFromUrl() {
+    const urlInput = document.getElementById('video-url-input');
+    const videoUrl = urlInput.value.trim();
+    
+    if (!videoUrl) {
+        showAlert('error', 'Please enter a video URL');
+        return;
+    }
+    
+    // Validate URL format
+    try {
+        new URL(videoUrl);
+    } catch (e) {
+        showAlert('error', 'Please enter a valid URL');
+        return;
+    }
+    
+    // Show upload progress UI
+    const uploadProgressBar = document.getElementById('upload-progress-bar');
+    if (uploadProgressBar) {
+        uploadProgressBar.style.display = 'block';
+        updateUploadProgress(0, 'Initiating URL upload...');
+    }
+    
+    // Disable the upload button to prevent double submissions
+    const uploadBtn = event.target;
     uploadBtn.disabled = true;
-    uploadBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Starting upload...';
+    uploadBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Uploading...';
     
-    // Reset progress bar
-    updateUploadProgress(0, 'Preparing upload...');
-    
-    // Hide upload interface and show progress
-    const uploadInterface = document.getElementById('upload-interface');
-    const progressBar = document.getElementById('upload-progress-bar');
-    
-    console.log('Starting upload process...');
-    console.log('Upload interface element:', uploadInterface);
-    console.log('Progress bar element:', progressBar);
-    
-    uploadInterface.style.display = 'none';
-    progressBar.style.display = 'block';
-    
-    console.log('UI updated - interface hidden, progress bar shown');
-    
-    // Start the upload
-    setTimeout(() => {
-        uploadVideoToCloudflare(file);
-    }, 100);
+    // Send request to backend
+    fetch(`/dashboard/episodes/${episodeId}/upload-from-url/`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': getCsrfToken()
+        },
+        body: JSON.stringify({
+            video_url: videoUrl
+        })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            updateUploadProgress(50, 'URL received. Cloudflare is downloading...');
+            
+            // Store the video ID
+            currentVideoId = data.video_id;
+            
+            console.log('URL upload initiated successfully:', data.video_id);
+            
+            // Hide upload progress and show processing status
+            setTimeout(() => {
+                document.getElementById('upload-progress-bar').style.display = 'none';
+                const processingStatus = document.getElementById('processing-status');
+                if (processingStatus) {
+                    processingStatus.style.display = 'block';
+                }
+                
+                showAlert('success', 'Video URL submitted! Cloudflare is downloading and processing the video...');
+                
+                // Start polling for status updates
+                startStatusPolling();
+            }, 1000);
+        } else {
+            console.error('URL upload failed:', data.error);
+            
+            // Parse error message for user-friendly display
+            let errorMsg = data.error || 'Failed to upload from URL';
+            
+            // Check for Google Drive specific error
+            if (errorMsg.includes('HEAD') || errorMsg.includes('range request')) {
+                errorMsg = 'Google Drive link cannot be accessed by Cloudflare. Please ensure:\n' +
+                           '1. File is shared as "Anyone with the link"\n' +
+                           '2. Use a different hosting service (Dropbox, direct server URL)\n' +
+                           '3. Or upload the file directly instead';
+            }
+            
+            showAlert('error', errorMsg);
+            resetUploadInterface();
+        }
+        
+        // Re-enable the button
+        uploadBtn.disabled = false;
+        uploadBtn.innerHTML = '<i class="fas fa-cloud-download-alt"></i> Import from URL';
+    })
+    .catch(error => {
+        console.error('Error uploading from URL:', error);
+        showAlert('error', 'Failed to upload from URL. Please check your connection and try again.');
+        resetUploadInterface();
+        
+        // Re-enable the button
+        uploadBtn.disabled = false;
+        uploadBtn.innerHTML = '<i class="fas fa-cloud-download-alt"></i> Import from URL';
+    });
+}
+
+function getCsrfToken() {
+    const cookies = document.cookie.split(';');
+    for (let cookie of cookies) {
+        const [name, value] = cookie.trim().split('=');
+        if (name === 'csrftoken') {
+            return value;
+        }
+    }
+    return '';
 }
 
 function uploadVideoToCloudflare(file) {
@@ -751,30 +931,33 @@ function startStatusPolling() {
 }
 
 function resetUploadInterface() {
-    // Reset all upload interface elements
-    document.getElementById('upload-progress-bar').style.display = 'none';
-    document.getElementById('processing-status').style.display = 'none';
-    document.getElementById('upload-interface').style.display = 'block';
-    document.getElementById('video-file-input').value = '';
+    // Reset upload progress elements if they exist
+    const uploadProgressBar = document.getElementById('upload-progress-bar');
+    const processingStatus = document.getElementById('processing-status');
+    
+    if (uploadProgressBar) {
+        uploadProgressBar.style.display = 'none';
+    }
+    if (processingStatus) {
+        processingStatus.style.display = 'none';
+    }
+    
+    // Clear file inputs if they exist
+    const directUploadInput = document.getElementById('direct-upload-file-input');
+    const videoUrlInput = document.getElementById('video-url-input');
+    
+    if (directUploadInput) {
+        directUploadInput.value = '';
+    }
+    if (videoUrlInput) {
+        videoUrlInput.value = '';
+    }
     
     // Clear any polling intervals
     if (statusPollInterval) {
         clearInterval(statusPollInterval);
         statusPollInterval = null;
     }
-}
-
-function copyUploadUrl() {
-    const uploadUrl = document.getElementById('upload-url');
-    uploadUrl.select();
-    document.execCommand('copy');
-    
-    const button = event.target;
-    const originalText = button.innerHTML;
-    button.innerHTML = '<i class="fas fa-check"></i> Copied!';
-    setTimeout(() => {
-        button.innerHTML = originalText;
-    }, 2000);
 }
 
 function refreshVideoStatus() {

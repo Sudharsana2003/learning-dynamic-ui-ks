@@ -3,9 +3,9 @@ import {
   View,
   TouchableWithoutFeedback,
   Dimensions,
-  Text,
   Image,
 } from "react-native";
+import GlobalText from "../common/GlobalText";
 import PlayIcon from "@assets/videoPlayer/Play.svg";
 import { VideoView } from "expo-video";
 import { typography } from "theme/typography";
@@ -137,7 +137,7 @@ const VideoPlayerWrapper: React.FC<VideoPlayerWrapperProps> = ({
           marginLeft: 8,
         }}
       >
-        <Text style={typography.smallText}>New</Text>
+  <GlobalText style={typography.smallText}>New</GlobalText>
       </View>
       <View
         style={{
@@ -150,7 +150,7 @@ const VideoPlayerWrapper: React.FC<VideoPlayerWrapperProps> = ({
           marginLeft: 8,
         }}
       >
-        <Text style={typography.heading2}>{episodeTitle}</Text>
+  <GlobalText style={typography.heading2}>{episodeTitle}</GlobalText>
       </View>
     </>
   );

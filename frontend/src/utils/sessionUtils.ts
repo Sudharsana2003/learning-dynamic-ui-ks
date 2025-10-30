@@ -49,13 +49,13 @@ export const handleSessionExpired = async () => {
     if (hadAccessToken || hadRefreshToken) {
       sessionExpiredAlertShown = true;
       
-      // Show alert
+      // Show alert with professional OTT messaging
       Alert.alert(
-        "Session Expired",
-        "Your session has expired. Please log in again.",
+        "Session Timed Out",
+        "For your security, your session has timed out. Please sign in again to continue watching.",
         [
           {
-            text: "OK",
+            text: "Sign In",
             onPress: () => {
               // Navigation will be handled by the auth context change
               // The app will automatically navigate to login screen

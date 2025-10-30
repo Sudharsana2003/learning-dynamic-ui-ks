@@ -1,5 +1,6 @@
 import React from "react";
-import { View, Text, StyleSheet, Pressable, Dimensions } from "react-native";
+import { View, StyleSheet, Pressable, Dimensions } from "react-native";
+import GlobalText from '../common/GlobalText';
 import Modal from "react-native-modal";
 import { typography } from "../../theme/typography";
 import { LinearGradient } from "expo-linear-gradient";
@@ -35,17 +36,17 @@ const ClearCacheModal: React.FC<ClearCacheModalProps> = ({
     >
       <View style={styles.modalContainer}>
         <View style={styles.modalContent}>
-          <Text
+          <GlobalText
             style={[
               typography.heading2,
               { textAlign: "center", marginBottom: 30 },
             ]}
           >
             {t("clear_cache_modal.confirmation")}
-          </Text>
+          </GlobalText>
           <View style={styles.buttonContainer}>
             <Pressable onPress={onClose} style={styles.cancelButton}>
-              <Text style={typography.bodyText}>{t("clear_cache_modal.cancel")}</Text>
+              <GlobalText style={typography.bodyText}>{t("clear_cache_modal.cancel")}</GlobalText>
             </Pressable>
             <Pressable onPress={handleClearCache}>
               <LinearGradient
@@ -54,7 +55,7 @@ const ClearCacheModal: React.FC<ClearCacheModalProps> = ({
                 end={{ x: 1, y: 0 }}
                 style={styles.confirmButton}
               >
-                <Text style={[typography.bodyText]}>{t("clear_cache_modal.clear")}</Text>
+                <GlobalText style={[typography.bodyText]}>{t("clear_cache_modal.clear")}</GlobalText>
               </LinearGradient>
             </Pressable>
           </View>

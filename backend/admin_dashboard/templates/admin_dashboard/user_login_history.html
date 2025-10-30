@@ -1,0 +1,240 @@
+{% extends 'admin_dashboard/base.html' %}
+{% load static %}
+
+{% block title %}Login History - {{ user_profile.username }} - KadhaiShorts Admin{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="{% url 'admin_dashboard:dashboard_home' %}">Dashboard</a></li>
+            <li class="breadcrumb-item"><a href="{% url 'admin_dashboard:user_list' %}">Users</a></li>
+            <li class="breadcrumb-item"><a href="{% url 'admin_dashboard:user_detail' user_profile.id %}">{{ user_profile.username }}</a></li>
+            <li class="breadcrumb-item active">Login History</li>
+        </ol>
+    </nav>
+    
+    <div class="d-flex justify-content-between align-items-center">
+        <div>
+            <h2><i class="fas fa-history me-2"></i>Login History</h2>
+            <p class="text-muted mb-0">{{ user_profile.username }} - {{ user_profile.email }}</p>
+        </div>
+        <a href="{% url 'admin_dashboard:user_detail' user_profile.id %}" class="btn btn-secondary">
+            <i class="fas fa-arrow-left me-2"></i>Back to User
+        </a>
+    </div>
+</div>
+
+<!-- Stats Cards -->
+<div class="row mb-4">
+    <div class="col-md-3">
+        <div class="card">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="text-muted mb-2">Total Logins</h6>
+                        <h3 class="mb-0">{{ total_count }}</h3>
+                    </div>
+                    <div class="bg-primary bg-opacity-10 p-3 rounded">
+                        <i class="fas fa-sign-in-alt fa-2x text-primary"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="text-muted mb-2">Unique IPs</h6>
+                        <h3 class="mb-0">{{ unique_ips }}</h3>
+                    </div>
+                    <div class="bg-info bg-opacity-10 p-3 rounded">
+                        <i class="fas fa-network-wired fa-2x text-info"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="text-muted mb-2">Unique Devices</h6>
+                        <h3 class="mb-0">{{ unique_devices }}</h3>
+                    </div>
+                    <div class="bg-success bg-opacity-10 p-3 rounded">
+                        <i class="fas fa-mobile-alt fa-2x text-success"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="text-muted mb-2">Showing</h6>
+                        <h3 class="mb-0">{{ login_history|length }}</h3>
+                    </div>
+                    <div class="bg-warning bg-opacity-10 p-3 rounded">
+                        <i class="fas fa-list fa-2x text-warning"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Filters -->
+<div class="card mb-4">
+    <div class="card-header">
+        <h5 class="mb-0"><i class="fas fa-filter me-2"></i>Filters</h5>
+    </div>
+    <div class="card-body">
+        <form method="get" class="row g-3">
+            <div class="col-md-6">
+                <label class="form-label">Time Period</label>
+                <select name="days" class="form-select">
+                    <option value="7" {% if days == '7' %}selected{% endif %}>Last 7 days</option>
+                    <option value="15" {% if days == '15' %}selected{% endif %}>Last 15 days</option>
+                    <option value="30" {% if days == '30' %}selected{% endif %}>Last 30 days</option>
+                    <option value="90" {% if days == '90' %}selected{% endif %}>Last 90 days</option>
+                    <option value="180" {% if days == '180' %}selected{% endif %}>Last 6 months</option>
+                    <option value="365" {% if days == '365' %}selected{% endif %}>Last year</option>
+                    <option value="all" {% if days == 'all' %}selected{% endif %}>All time</option>
+                </select>
+            </div>
+            <div class="col-md-6">
+                <label class="form-label">Show Items</label>
+                <select name="limit" class="form-select">
+                    <option value="15" {% if limit == '15' %}selected{% endif %}>15 items</option>
+                    <option value="25" {% if limit == '25' %}selected{% endif %}>25 items</option>
+                    <option value="50" {% if limit == '50' %}selected{% endif %}>50 items</option>
+                    <option value="100" {% if limit == '100' %}selected{% endif %}>100 items</option>
+                    <option value="all" {% if limit == 'all' %}selected{% endif %}>All</option>
+                </select>
+            </div>
+            <div class="col-12">
+                <button type="submit" class="btn btn-primary">
+                    <i class="fas fa-sync me-2"></i>Apply Filters
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Login History Table -->
+<div class="card">
+    <div class="card-header">
+        <h5 class="mb-0"><i class="fas fa-list me-2"></i>Login Records</h5>
+    </div>
+    <div class="card-body">
+        {% if login_history %}
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>Date & Time</th>
+                        <th>Device</th>
+                        <th>Browser</th>
+                        <th>OS</th>
+                        <th>IP Address</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for login in login_history %}
+                    <tr>
+                        <td>
+                            <div class="fw-medium">{{ login.login_time_ist|date:"M j, Y" }}</div>
+                            <small class="text-muted">{{ login.login_time_ist|date:"g:i A" }} IST</small>
+                        </td>
+                        <td>
+                            {% if login.device_type == 'mobile' %}
+                            <i class="fas fa-mobile-alt text-primary me-1"></i>Mobile
+                            {% elif login.device_type == 'tablet' %}
+                            <i class="fas fa-tablet-alt text-info me-1"></i>Tablet
+                            {% else %}
+                            <i class="fas fa-desktop text-secondary me-1"></i>Desktop
+                            {% endif %}
+                        </td>
+                        <td>
+                            <span class="badge bg-light text-dark">{{ login.browser|default:"Unknown" }}</span>
+                        </td>
+                        <td>
+                            <span class="badge bg-light text-dark">{{ login.os|default:"Unknown" }}</span>
+                        </td>
+                        <td>
+                            <code class="small">{{ login.ip_address|default:"N/A" }}</code>
+                        </td>
+                        <td>
+                            {% if login.success %}
+                            <span class="badge bg-success">
+                                <i class="fas fa-check-circle me-1"></i>Success
+                            </span>
+                            {% else %}
+                            <span class="badge bg-danger">
+                                <i class="fas fa-times-circle me-1"></i>Failed
+                            </span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+            
+            {# Pagination #}
+            {% if paginated_history and paginated_history.paginator.num_pages > 1 %}
+            <div class="d-flex justify-content-between align-items-center mt-3 px-3 pb-3">
+                <div class="text-muted">
+                    Showing {{ paginated_history.start_index }} to {{ paginated_history.end_index }} of {{ paginated_history.paginator.count }} logins
+                </div>
+                <nav>
+                    <ul class="pagination mb-0">
+                        {% if paginated_history.has_previous %}
+                        <li class="page-item">
+                            <a class="page-link" href="?page=1&days={{ days }}&limit={{ limit }}">First</a>
+                        </li>
+                        <li class="page-item">
+                            <a class="page-link" href="?page={{ paginated_history.previous_page_number }}&days={{ days }}&limit={{ limit }}">Previous</a>
+                        </li>
+                        {% endif %}
+                        
+                        {% for num in paginated_history.paginator.page_range %}
+                            {% if paginated_history.number == num %}
+                            <li class="page-item active">
+                                <span class="page-link">{{ num }}</span>
+                            </li>
+                            {% elif num > paginated_history.number|add:'-3' and num < paginated_history.number|add:'3' %}
+                            <li class="page-item">
+                                <a class="page-link" href="?page={{ num }}&days={{ days }}&limit={{ limit }}">{{ num }}</a>
+                            </li>
+                            {% endif %}
+                        {% endfor %}
+                        
+                        {% if paginated_history.has_next %}
+                        <li class="page-item">
+                            <a class="page-link" href="?page={{ paginated_history.next_page_number }}&days={{ days }}&limit={{ limit }}">Next</a>
+                        </li>
+                        <li class="page-item">
+                            <a class="page-link" href="?page={{ paginated_history.paginator.num_pages }}&days={{ days }}&limit={{ limit }}">Last</a>
+                        </li>
+                        {% endif %}
+                    </ul>
+                </nav>
+            </div>
+            {% endif %}
+        </div>
+        {% else %}
+        <div class="text-center py-5">
+            <i class="fas fa-history fa-3x text-muted mb-3"></i>
+            <p class="text-muted">No login history found for this user.</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

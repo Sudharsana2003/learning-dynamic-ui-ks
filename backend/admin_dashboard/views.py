@@ -21,6 +21,7 @@ from user_management.models import CustomUser
 from contents.cloudflare_utils import CloudflareStreamClient
 from analytics.services import AnalyticsService
 from analytics.models import AnalyticsEvent
+from core.posthog_client import capture_event
 from .permissions import (
     requires_content_admin,
     requires_content_manager,
@@ -30,6 +31,7 @@ from .permissions import (
     requires_user_manager,
     requires_user_admin,
     requires_any_cms_role,
+    requires_coin_reader,
 )
 import os
 
@@ -112,20 +114,45 @@ def dashboard_logout(request):
 def profile(request):
     """User profile page showing account info and permissions"""
     from .permissions import user_permissions
-    
+
     user_roles = request.user.cms_roles.select_related('role').all()
-    
+
     # Get permissions using the context processor
     permissions_context = user_permissions(request)
-    
+
     context = {
         'user_roles': user_roles,
         'user_permissions': permissions_context.get('user_permissions', {}),
         'user_role': permissions_context.get('user_role', ''),
         'is_super_admin': permissions_context.get('is_super_admin', False),
     }
-    
+
     return render(request, 'admin_dashboard/profile.html', context)
+
+
+@login_required
+def change_password(request):
+    """Change password for current user"""
+    from django.contrib.auth import update_session_auth_hash
+    from django.contrib.auth.forms import PasswordChangeForm
+    
+    if request.method == 'POST':
+        form = PasswordChangeForm(request.user, request.POST)
+        if form.is_valid():
+            user = form.save()
+            # Keep the user logged in after password change
+            update_session_auth_hash(request, user)
+            messages.success(request, 'Your password was successfully updated!')
+            return redirect('admin_dashboard:profile')
+        else:
+            for error in form.errors.values():
+                messages.error(request, error)
+    else:
+        form = PasswordChangeForm(request.user)
+    
+    return render(request, 'admin_dashboard/change_password.html', {
+        'form': form
+    })
 
 # Dashboard Views
 
@@ -271,7 +298,8 @@ def show_create(request):
         except IntegrityError as e:
             if 'unique constraint' in str(e).lower() or 'UNIQUE constraint' in str(e):
                 show_title = request.POST.get('title')
-                messages.error(request, f'A show with the title "{show_title}" already exists. Please choose a different title.')
+                messages.error(
+                    request, f'A show with the title "{show_title}" already exists. Please choose a different title.')
             else:
                 messages.error(request, f'Error creating show: {str(e)}')
         except Exception as e:
@@ -334,7 +362,8 @@ def show_edit(request, show_id):
         except IntegrityError as e:
             if 'unique constraint' in str(e).lower() or 'UNIQUE constraint' in str(e):
                 show_title = request.POST.get('title')
-                messages.error(request, f'A show with the title "{show_title}" already exists. Please choose a different title.')
+                messages.error(
+                    request, f'A show with the title "{show_title}" already exists. Please choose a different title.')
             else:
                 messages.error(request, f'Error updating show: {str(e)}')
         except Exception as e:
@@ -360,16 +389,16 @@ def toggle_show_active(request, show_id):
     """Toggle show active status - Content Manager+ access"""
     if request.method != 'POST':
         return JsonResponse({'success': False, 'message': 'Invalid request method'}, status=405)
-    
+
     try:
         show = get_object_or_404(Show, id=show_id)
-        
+
         # Toggle the is_active status
         show.is_active = not show.is_active
         show.save()
-        
+
         status_text = 'enabled' if show.is_active else 'disabled'
-        
+
         return JsonResponse({
             'success': True,
             'is_active': show.is_active,
@@ -456,11 +485,28 @@ def episode_create(request, show_id):
                     messages.success(
                         request, f'Episode "{episode.title}" created successfully!')
 
+                # Track episode creation in PostHog
+                capture_event(
+                    'admin_episode_created',
+                    request.user.id,
+                    {
+                        'episode_id': episode.id,
+                        'episode_title': episode.title,
+                        'show_id': show.id,
+                        'show_name': show.title,
+                        'episode_number': episode.episode_number,
+                        'coin_cost': episode.coin_cost,
+                        'translations_count': translation_count,
+                        'has_translations': translation_count > 0,
+                    }
+                )
+
                 return redirect('admin_dashboard:episode_detail', episode_id=episode.id)
         except IntegrityError as e:
             if 'unique constraint' in str(e).lower() or 'UNIQUE constraint' in str(e):
                 episode_title = request.POST.get('title')
-                messages.error(request, f'An episode with the title "{episode_title}" already exists. Please choose a different title.')
+                messages.error(
+                    request, f'An episode with the title "{episode_title}" already exists. Please choose a different title.')
             else:
                 messages.error(request, f'Error creating episode: {str(e)}')
         except Exception as e:
@@ -523,7 +569,8 @@ def episode_edit(request, episode_id):
         except IntegrityError as e:
             if 'unique constraint' in str(e).lower() or 'UNIQUE constraint' in str(e):
                 episode_title = request.POST.get('title')
-                messages.error(request, f'An episode with the title "{episode_title}" already exists. Please choose a different title.')
+                messages.error(
+                    request, f'An episode with the title "{episode_title}" already exists. Please choose a different title.')
             else:
                 messages.error(request, f'Error updating episode: {str(e)}')
         except Exception as e:
@@ -592,6 +639,102 @@ def generate_upload_url(request, episode_id):
 
 
 @login_required
+@requires_content_manager
+@csrf_exempt
+@require_http_methods(["POST"])
+def upload_from_url(request, episode_id):
+    """
+    Upload video from public URL (Google Drive, Dropbox, etc.) - Content Manager+ access.
+
+    Cloudflare downloads the video from the provided URL. Ideal for large files
+    stored in cloud services. The URL must be publicly accessible.
+    """
+    episode = get_object_or_404(Episode, id=episode_id)
+
+    try:
+        request_data = json.loads(request.body) if request.body else {}
+        video_url = request_data.get('video_url', '').strip()
+
+        if not video_url:
+            return JsonResponse({
+                'success': False,
+                'error': 'Video URL is required'
+            }, status=400)
+
+        logger.info(f"Uploading from URL for episode {episode_id}: {video_url}")
+
+        # Use CloudflareStreamClient to upload from URL
+        from contents.cloudflare_utils import CloudflareStreamClient
+        client = CloudflareStreamClient()
+
+        # Prepare metadata for Cloudflare
+        metadata = {
+            'episode_id': str(episode.id),
+            'episode_number': str(episode.episode_number),
+            'source': 'url_upload',
+            'source_url': video_url
+        }
+
+        if episode.show:
+            metadata['show_id'] = str(episode.show.id)
+            metadata['show_title'] = episode.show.title
+
+        response = client.upload_from_url(
+            video_url=video_url,
+            meta=metadata,
+            require_signed_urls=True
+        )
+
+        if response.success:
+            # Update episode with new video ID
+            episode.cloudflare_video_id = response.data['video_id']
+            episode.processing_status = 'queued'
+            episode.save(update_fields=['cloudflare_video_id', 'processing_status'])
+
+            logger.info(
+                f"URL upload initiated for episode {episode_id}, video_id: {response.data['video_id']}")
+
+            # Track video upload in PostHog
+            capture_event(
+                'admin_video_uploaded',
+                request.user.id,
+                {
+                    'episode_id': episode.id,
+                    'episode_title': episode.title,
+                    'show_name': episode.show.title if episode.show else 'Unknown',
+                    'video_id': response.data['video_id'],
+                    'upload_method': 'url',
+                    'source_url': video_url[:100],  # Truncate for privacy
+                }
+            )
+
+            return JsonResponse({
+                'success': True,
+                'video_id': response.data['video_id'],
+                'status': response.data.get('status', 'queued'),
+                'message': 'Video upload from URL initiated. Cloudflare is downloading the video.',
+                'recommended_for': 'Large files from cloud storage (any size)'
+            })
+        else:
+            return JsonResponse({
+                'success': False,
+                'error': response.error or 'Failed to upload from URL'
+            }, status=400)
+
+    except json.JSONDecodeError:
+        return JsonResponse({
+            'success': False,
+            'error': 'Invalid JSON in request body'
+        }, status=400)
+    except Exception as e:
+        logger.error(f"Error uploading from URL for episode {episode_id}: {str(e)}")
+        return JsonResponse({
+            'success': False,
+            'error': f'Failed to upload from URL: {str(e)}'
+        }, status=500)
+
+
+@login_required
 @requires_content_reader
 @csrf_exempt
 @require_http_methods(["POST"])
@@ -614,7 +757,7 @@ def generate_preview_url(request, episode_id):
         # the CloudflareStreamClient instead of using create_authenticated_stream_url
         # which checks is_streamable (includes is_active requirement)
         from contents.cloudflare_utils import CloudflareStreamClient
-        
+
         client = CloudflareStreamClient()
         url_response = client.create_signed_url(
             video_id=episode.cloudflare_video_id,
@@ -682,7 +825,8 @@ def generate_preview_url(request, episode_id):
             }, status=500)
 
     except Exception as e:
-        logger.error(f"Error generating preview URL for episode {episode_id}: {str(e)}", exc_info=True)
+        logger.error(
+            f"Error generating preview URL for episode {episode_id}: {str(e)}", exc_info=True)
         return JsonResponse({
             'success': False,
             'error': f'Failed to generate preview URL: {str(e)}'
@@ -1775,23 +1919,101 @@ def user_detail(request, user_id):
     except UserCoin.DoesNotExist:
         coin_account = None
 
-    # Get user's recent transactions
-    recent_transactions = CoinTransaction.objects.filter(
-        user=user).order_by('-created_at')[:10]
+    # Get filter parameters
+    transaction_days = request.GET.get('transaction_days', 'all')
+    transaction_limit = request.GET.get('transaction_limit', '15')
+    purchase_days = request.GET.get('purchase_days', 'all')
+    purchase_limit = request.GET.get('purchase_limit', '15')
+    purchase_package = request.GET.get('purchase_package', 'all')
+    watch_days = request.GET.get('watch_days', 'all')
+    watch_limit = request.GET.get('watch_limit', '15')
+
+    # Get user's recent transactions with filters
+    transactions_query = CoinTransaction.objects.filter(user=user).order_by('-created_at')
+    
+    if transaction_days != 'all':
+        try:
+            days = int(transaction_days)
+            date_from = timezone.now() - timedelta(days=days)
+            transactions_query = transactions_query.filter(created_at__gte=date_from)
+        except ValueError:
+            pass
+    
+    if transaction_limit != 'all':
+        try:
+            limit = int(transaction_limit)
+            recent_transactions = transactions_query[:limit]
+        except ValueError:
+            recent_transactions = transactions_query[:15]
+    else:
+        recent_transactions = transactions_query
+    
+    transactions_count = transactions_query.count()
 
     # Get user's unlocked episodes
     from user_progress.models import UserEpisodeUnlock, VideoWatchHistory
     unlocked_episodes = UserEpisodeUnlock.objects.filter(
         user=user).select_related('episode__show').order_by('-unlocked_at')[:10]
 
-    # Get user's watch history
-    watch_history = VideoWatchHistory.objects.filter(user=user).select_related(
-        'episode__show').order_by('-session_start')[:10]
+    # Get user's watch history with filters
+    watch_query = VideoWatchHistory.objects.filter(user=user).select_related(
+        'episode__show').order_by('-session_start')
+    
+    if watch_days != 'all':
+        try:
+            days = int(watch_days)
+            date_from = timezone.now() - timedelta(days=days)
+            watch_query = watch_query.filter(session_start__gte=date_from)
+        except ValueError:
+            pass
+    
+    if watch_limit != 'all':
+        try:
+            limit = int(watch_limit)
+            watch_history = watch_query[:limit]
+        except ValueError:
+            watch_history = watch_query[:15]
+    else:
+        watch_history = watch_query
+    
+    watch_count = watch_query.count()
 
-    # Get user's purchase history
+    # Get user's purchase history with filters
     from payment_integration.models import PurchaseOrder
-    purchase_history = PurchaseOrder.objects.filter(
-        user=user).order_by('-created_at')[:10]
+    purchases_query = PurchaseOrder.objects.filter(user=user).select_related('package').order_by('-created_at')
+    
+    # Apply date filter
+    if purchase_days != 'all':
+        try:
+            days = int(purchase_days)
+            date_from = timezone.now() - timedelta(days=days)
+            purchases_query = purchases_query.filter(created_at__gte=date_from)
+        except ValueError:
+            pass
+    
+    # Apply package filter
+    if purchase_package != 'all':
+        try:
+            package_id = int(purchase_package)
+            purchases_query = purchases_query.filter(package_id=package_id)
+        except ValueError:
+            pass
+    
+    # Apply limit
+    if purchase_limit != 'all':
+        try:
+            limit = int(purchase_limit)
+            purchase_history = purchases_query[:limit]
+        except ValueError:
+            purchase_history = purchases_query[:15]
+    else:
+        purchase_history = purchases_query
+    
+    purchases_count = purchases_query.count()
+    
+    # Get all coin packages for filter dropdown
+    from payment_integration.models import CoinPackage
+    coin_packages = CoinPackage.objects.filter(is_active=True).order_by('price')
 
     # Calculate user statistics
     total_watch_time = VideoWatchHistory.objects.filter(user=user).aggregate(
@@ -1811,9 +2033,20 @@ def user_detail(request, user_id):
         'user_profile': user,
         'coin_account': coin_account,
         'recent_transactions': recent_transactions,
+        'transactions_count': transactions_count,
+        'transaction_days': transaction_days,
+        'transaction_limit': transaction_limit,
         'unlocked_episodes': unlocked_episodes,
         'watch_history': watch_history,
+        'watch_count': watch_count,
+        'watch_days': watch_days,
+        'watch_limit': watch_limit,
         'purchase_history': purchase_history,
+        'purchases_count': purchases_count,
+        'purchase_days': purchase_days,
+        'purchase_limit': purchase_limit,
+        'purchase_package': purchase_package,
+        'coin_packages': coin_packages,
         'total_watch_time': total_watch_time_minutes,
         'total_watch_time_hours': total_watch_time_hours,
         'total_episodes_watched': total_episodes_watched,
@@ -1958,6 +2191,7 @@ def user_bulk_actions(request):
                 coin_service.add_coins(
                     user=user,
                     amount=amount,
+                    transaction_type="earned",
                     description=f"Admin bulk grant - {request.user.username}"
                 )
 
@@ -1999,7 +2233,7 @@ def purchase_list(request):
 
     if platform_filter != 'all':
         orders = orders.filter(platform=platform_filter)
-    
+
     if package_filter != 'all':
         orders = orders.filter(package_id=package_filter)
 
@@ -2080,7 +2314,7 @@ def export_purchase_orders(request):
 
         if platform_filter != 'all':
             orders = orders.filter(platform=platform_filter)
-        
+
         if package_filter != 'all':
             orders = orders.filter(package_id=package_filter)
 
@@ -2100,7 +2334,7 @@ def export_purchase_orders(request):
         response['Content-Disposition'] = f'attachment; filename="purchase_orders_{timezone.now().strftime("%Y%m%d_%H%M%S")}.csv"'
 
         writer = csv.writer(response)
-        
+
         # Write header
         writer.writerow([
             'Order ID',
@@ -2122,10 +2356,11 @@ def export_purchase_orders(request):
             # Format phone number as text to prevent scientific notation
             phone_number = ''
             if order.user and order.user.phone_number:
-                phone_number = f"'{order.user.phone_number}"  # Prefix with ' to force text format in Excel
+                # Prefix with ' to force text format in Excel
+                phone_number = f"'{order.user.phone_number}"
             else:
                 phone_number = 'N/A'
-            
+
             writer.writerow([
                 str(order.id),
                 phone_number,
@@ -2137,12 +2372,14 @@ def export_purchase_orders(request):
                 order.platform.upper() if order.platform else 'N/A',
                 order.revenuecat_transaction_id if order.revenuecat_transaction_id else 'N/A',
                 order.store_transaction_id if order.store_transaction_id else 'N/A',
-                order.created_at.strftime('%Y-%m-%d %H:%M:%S') if order.created_at else 'N/A',
-                order.completed_at.strftime('%Y-%m-%d %H:%M:%S') if order.completed_at else 'N/A'
+                order.created_at.strftime(
+                    '%Y-%m-%d %H:%M:%S') if order.created_at else 'N/A',
+                order.completed_at.strftime(
+                    '%Y-%m-%d %H:%M:%S') if order.completed_at else 'N/A'
             ])
 
         return response
-    
+
     except Exception as e:
         logger.error(f"Error exporting purchase orders: {str(e)}")
         import traceback
@@ -2478,10 +2715,18 @@ def handle_user_actions(request):
         if action == 'grant_coins':
             amount = int(request.POST.get('amount', 0))
             description = request.POST.get('description', 'Admin grant')
+            
+            if amount <= 0:
+                return JsonResponse({'success': False, 'error': 'Amount must be greater than 0'})
 
             from coin_management.services import CoinAccountService
             coin_service = CoinAccountService()
-            coin_service.add_coins(user, amount, description)
+            coin_service.add_coins(
+                user=user,
+                amount=amount,
+                transaction_type="earned",
+                description=description
+            )
 
             return JsonResponse({
                 'success': True,
@@ -2628,3 +2873,566 @@ def episode_views_api(request):
     }
 
     return JsonResponse(data)
+
+
+# ============================================================
+# GENRE MANAGEMENT VIEWS
+# ============================================================
+
+@login_required
+@requires_content_reader
+def genre_list(request):
+    """Display list of all genres - Content Reader+ access"""
+    genres = Genre.objects.all().order_by('display_order', 'name')
+    
+    # Count shows per genre
+    for genre in genres:
+        genre.shows_count = genre.shows.count()
+    
+    context = {
+        'genres': genres,
+        'total_genres': genres.count(),
+        'active_genres': genres.filter(is_active=True).count(),
+        'inactive_genres': genres.filter(is_active=False).count(),
+    }
+    
+    return render(request, 'admin_dashboard/genre_list.html', context)
+
+
+@login_required
+@requires_content_manager
+def genre_create(request):
+    """Create new genre - Content Manager+ access"""
+    if request.method == 'POST':
+        name = request.POST.get('name', '').strip()
+        display_order = request.POST.get('display_order', 0)
+        is_active = request.POST.get('is_active') == 'on'
+        tag_image = request.FILES.get('tag_image')
+        
+        if not name:
+            messages.error(request, 'Genre name is required.')
+            return render(request, 'admin_dashboard/genre_form.html', {
+                'form_data': request.POST
+            })
+        
+        # Check if genre already exists
+        if Genre.objects.filter(name__iexact=name).exists():
+            messages.error(request, f'Genre "{name}" already exists.')
+            return render(request, 'admin_dashboard/genre_form.html', {
+                'form_data': request.POST
+            })
+        
+        try:
+            genre = Genre.objects.create(
+                name=name,
+                display_order=int(display_order) if display_order else 0,
+                is_active=is_active,
+                tag_image=tag_image
+            )
+            
+            messages.success(request, f'Genre "{genre.name}" created successfully.')
+            
+            # Track event
+            capture_event(
+                request.user.id,
+                'genre_created',
+                {
+                    'genre_id': genre.id,
+                    'genre_name': genre.name,
+                    'user_id': request.user.id
+                }
+            )
+            
+            return redirect('admin_dashboard:genre_list')
+            
+        except Exception as e:
+            logger.error(f"Error creating genre: {str(e)}")
+            messages.error(request, f'Error creating genre: {str(e)}')
+    
+    context = {
+        'is_edit': False,
+    }
+    
+    return render(request, 'admin_dashboard/genre_form.html', context)
+
+
+@login_required
+@requires_content_manager
+def genre_edit(request, genre_id):
+    """Edit existing genre - Content Manager+ access"""
+    genre = get_object_or_404(Genre, id=genre_id)
+    
+    if request.method == 'POST':
+        name = request.POST.get('name', '').strip()
+        display_order = request.POST.get('display_order', 0)
+        is_active = request.POST.get('is_active') == 'on'
+        tag_image = request.FILES.get('tag_image')
+        
+        if not name:
+            messages.error(request, 'Genre name is required.')
+            return render(request, 'admin_dashboard/genre_form.html', {
+                'genre': genre,
+                'is_edit': True,
+                'form_data': request.POST
+            })
+        
+        # Check if genre name already exists (excluding current genre)
+        if Genre.objects.filter(name__iexact=name).exclude(id=genre_id).exists():
+            messages.error(request, f'Genre "{name}" already exists.')
+            return render(request, 'admin_dashboard/genre_form.html', {
+                'genre': genre,
+                'is_edit': True,
+                'form_data': request.POST
+            })
+        
+        try:
+            genre.name = name
+            genre.display_order = int(display_order) if display_order else 0
+            genre.is_active = is_active
+            if tag_image:
+                genre.tag_image = tag_image
+            genre.save()
+            
+            messages.success(request, f'Genre "{genre.name}" updated successfully.')
+            
+            # Track event
+            capture_event(
+                request.user.id,
+                'genre_updated',
+                {
+                    'genre_id': genre.id,
+                    'genre_name': genre.name,
+                    'user_id': request.user.id
+                }
+            )
+            
+            return redirect('admin_dashboard:genre_list')
+            
+        except Exception as e:
+            logger.error(f"Error updating genre: {str(e)}")
+            messages.error(request, f'Error updating genre: {str(e)}')
+    
+    context = {
+        'genre': genre,
+        'is_edit': True,
+    }
+    
+    return render(request, 'admin_dashboard/genre_form.html', context)
+
+
+@login_required
+@requires_content_admin
+def genre_delete(request, genre_id):
+    """Delete genre - Content Admin only"""
+    if request.method == 'POST':
+        genre = get_object_or_404(Genre, id=genre_id)
+        
+        # Check if genre has associated shows
+        shows_count = genre.shows.count()
+        if shows_count > 0:
+            messages.error(
+                request, 
+                f'Cannot delete genre "{genre.name}". It has {shows_count} show(s) associated with it. '
+                'Please reassign or delete those shows first.'
+            )
+            return redirect('admin_dashboard:genre_list')
+        
+        genre_name = genre.name
+        
+        try:
+            genre.delete()
+            messages.success(request, f'Genre "{genre_name}" deleted successfully.')
+            
+            # Track event
+            capture_event(
+                request.user.id,
+                'genre_deleted',
+                {
+                    'genre_name': genre_name,
+                    'user_id': request.user.id
+                }
+            )
+            
+        except Exception as e:
+            logger.error(f"Error deleting genre: {str(e)}")
+            messages.error(request, f'Error deleting genre: {str(e)}')
+    
+    return redirect('admin_dashboard:genre_list')
+
+
+@login_required
+@requires_content_manager
+def genre_toggle_active(request, genre_id):
+    """Toggle genre active status - Content Manager+ access"""
+    if request.method == 'POST':
+        genre = get_object_or_404(Genre, id=genre_id)
+        genre.is_active = not genre.is_active
+        genre.save()
+        
+        status = 'activated' if genre.is_active else 'deactivated'
+        messages.success(request, f'Genre "{genre.name}" {status} successfully.')
+        
+        # Track event
+        capture_event(
+            request.user.id,
+            'genre_toggled',
+            {
+                'genre_id': genre.id,
+                'genre_name': genre.name,
+                'is_active': genre.is_active,
+                'user_id': request.user.id
+            }
+        )
+    
+    return redirect('admin_dashboard:genre_list')
+
+
+# ============================================================
+# LANGUAGE MANAGEMENT VIEWS
+# ============================================================
+
+@login_required
+@requires_content_reader
+def language_list(request):
+    """Display list of all languages - Content Reader+ access"""
+    languages = Language.objects.all().order_by('name')
+    
+    # Count audio tracks per language
+    for language in languages:
+        language.tracks_count = EpisodeAudioTrack.objects.filter(language=language).count()
+    
+    context = {
+        'languages': languages,
+        'total_languages': languages.count(),
+    }
+    
+    return render(request, 'admin_dashboard/language_list.html', context)
+
+
+@login_required
+@requires_content_manager
+def language_create(request):
+    """Create new language - Content Manager+ access"""
+    if request.method == 'POST':
+        code = request.POST.get('code', '').strip().lower()
+        name = request.POST.get('name', '').strip()
+        native_name = request.POST.get('native_name', '').strip()
+        image = request.FILES.get('image')
+        
+        if not code or not name:
+            messages.error(request, 'Language code and name are required.')
+            return render(request, 'admin_dashboard/language_form.html', {
+                'form_data': request.POST
+            })
+        
+        # Validate code format (ISO 639-1 or similar)
+        if not re.match(r'^[a-z]{2,5}$', code):
+            messages.error(request, 'Language code must be 2-5 lowercase letters (e.g., "en", "hi", "ta").')
+            return render(request, 'admin_dashboard/language_form.html', {
+                'form_data': request.POST
+            })
+        
+        # Check if language already exists
+        if Language.objects.filter(code=code).exists():
+            messages.error(request, f'Language code "{code}" already exists.')
+            return render(request, 'admin_dashboard/language_form.html', {
+                'form_data': request.POST
+            })
+        
+        try:
+            language = Language.objects.create(
+                code=code,
+                name=name,
+                native_name=native_name or name,
+                image=image
+            )
+            
+            messages.success(request, f'Language "{language.name}" ({language.code}) created successfully.')
+            
+            # Track event
+            capture_event(
+                request.user.id,
+                'language_created',
+                {
+                    'language_id': language.id,
+                    'language_code': language.code,
+                    'language_name': language.name,
+                    'user_id': request.user.id
+                }
+            )
+            
+            return redirect('admin_dashboard:language_list')
+            
+        except Exception as e:
+            logger.error(f"Error creating language: {str(e)}")
+            messages.error(request, f'Error creating language: {str(e)}')
+    
+    context = {
+        'is_edit': False,
+    }
+    
+    return render(request, 'admin_dashboard/language_form.html', context)
+
+
+@login_required
+@requires_content_manager
+def language_edit(request, language_id):
+    """Edit existing language - Content Manager+ access"""
+    language = get_object_or_404(Language, id=language_id)
+    
+    if request.method == 'POST':
+        code = request.POST.get('code', '').strip().lower()
+        name = request.POST.get('name', '').strip()
+        native_name = request.POST.get('native_name', '').strip()
+        image = request.FILES.get('image')
+        
+        if not code or not name:
+            messages.error(request, 'Language code and name are required.')
+            return render(request, 'admin_dashboard/language_form.html', {
+                'language': language,
+                'is_edit': True,
+                'form_data': request.POST
+            })
+        
+        # Validate code format
+        if not re.match(r'^[a-z]{2,5}$', code):
+            messages.error(request, 'Language code must be 2-5 lowercase letters (e.g., "en", "hi", "ta").')
+            return render(request, 'admin_dashboard/language_form.html', {
+                'language': language,
+                'is_edit': True,
+                'form_data': request.POST
+            })
+        
+        # Check if language code already exists (excluding current language)
+        if Language.objects.filter(code=code).exclude(id=language_id).exists():
+            messages.error(request, f'Language code "{code}" already exists.')
+            return render(request, 'admin_dashboard/language_form.html', {
+                'language': language,
+                'is_edit': True,
+                'form_data': request.POST
+            })
+        
+        try:
+            language.code = code
+            language.name = name
+            language.native_name = native_name or name
+            if image:
+                language.image = image
+            language.save()
+            
+            messages.success(request, f'Language "{language.name}" updated successfully.')
+            
+            # Track event
+            capture_event(
+                request.user.id,
+                'language_updated',
+                {
+                    'language_id': language.id,
+                    'language_code': language.code,
+                    'language_name': language.name,
+                    'user_id': request.user.id
+                }
+            )
+            
+            return redirect('admin_dashboard:language_list')
+            
+        except Exception as e:
+            logger.error(f"Error updating language: {str(e)}")
+            messages.error(request, f'Error updating language: {str(e)}')
+    
+    context = {
+        'language': language,
+        'is_edit': True,
+    }
+    
+    return render(request, 'admin_dashboard/language_form.html', context)
+
+
+@login_required
+@requires_content_admin
+def language_delete(request, language_id):
+    """Delete language - Content Admin only"""
+    if request.method == 'POST':
+        language = get_object_or_404(Language, id=language_id)
+        
+        # Check if language has associated audio tracks
+        tracks_count = EpisodeAudioTrack.objects.filter(language=language).count()
+        if tracks_count > 0:
+            messages.error(
+                request, 
+                f'Cannot delete language "{language.name}". It has {tracks_count} audio track(s) associated with it. '
+                'Please delete those tracks first.'
+            )
+            return redirect('admin_dashboard:language_list')
+        
+        language_name = language.name
+        
+        try:
+            language.delete()
+            messages.success(request, f'Language "{language_name}" deleted successfully.')
+            
+            # Track event
+            capture_event(
+                request.user.id,
+                'language_deleted',
+                {
+                    'language_name': language_name,
+                    'user_id': request.user.id
+                }
+            )
+            
+        except Exception as e:
+            logger.error(f"Error deleting language: {str(e)}")
+            messages.error(request, f'Error deleting language: {str(e)}')
+    
+    return redirect('admin_dashboard:language_list')
+
+
+# ============================================================
+# USER LOGIN HISTORY VIEW
+# ============================================================
+
+@login_required
+@requires_user_reader
+def user_login_history(request, user_id):
+    """View user's login history - User Reader+ access"""
+    user = get_object_or_404(CustomUser.all_objects, id=user_id)
+    
+    # Get filter parameters
+    days = request.GET.get('days', '30')
+    limit = request.GET.get('limit', '15')  # Changed default to 15
+    page = request.GET.get('page', 1)
+    
+    # Get login history
+    from user_management.models import LoginHistory
+    login_query = LoginHistory.objects.filter(user=user).order_by('-login_time')
+    
+    # Apply date filter
+    if days != 'all':
+        try:
+            days_int = int(days)
+            date_from = timezone.now() - timedelta(days=days_int)
+            login_query = login_query.filter(login_time__gte=date_from)
+        except ValueError:
+            pass
+    
+    total_count = login_query.count()
+    
+    # Apply pagination
+    if limit == 'all':
+        login_history = login_query
+        paginated_history = None
+    else:
+        try:
+            limit_int = int(limit)
+        except ValueError:
+            limit_int = 15
+        
+        paginator = Paginator(login_query, limit_int)
+        try:
+            paginated_history = paginator.page(page)
+        except:
+            paginated_history = paginator.page(1)
+        
+        login_history = paginated_history.object_list
+    
+    # Get statistics
+    unique_ips = login_query.values('ip_address').distinct().count()
+    unique_devices = login_query.values('device_type').distinct().count()
+    
+    context = {
+        'user_profile': user,
+        'login_history': login_history,
+        'paginated_history': paginated_history,
+        'total_count': total_count,
+        'unique_ips': unique_ips,
+        'unique_devices': unique_devices,
+        'days': days,
+        'limit': limit,
+        'user_role': get_user_role(request.user),
+    }
+    
+    return render(request, 'admin_dashboard/user_login_history.html', context)
+
+
+# ============================================================
+# COIN GRANT REPORT VIEW
+# ============================================================
+
+@login_required
+@requires_coin_reader
+def coin_grant_report(request):
+    """Generate report of all coin grants - Coin Reader+ access"""
+    from coin_management.models import CoinTransaction
+    
+    # Get filter parameters
+    days = request.GET.get('days', '30')
+    admin_id = request.GET.get('admin', 'all')
+    min_amount = request.GET.get('min_amount', '')
+    max_amount = request.GET.get('max_amount', '')
+    
+    # Base query for all earned/purchased transactions
+    # This includes admin grants, purchases, and any other coin additions
+    grants_query = CoinTransaction.objects.filter(
+        transaction_type__in=['earned', 'purchased']
+    ).select_related('user').order_by('-created_at')
+    
+    # Apply date filter
+    if days != 'all':
+        try:
+            days_int = int(days)
+            date_from = timezone.now() - timedelta(days=days_int)
+            grants_query = grants_query.filter(created_at__gte=date_from)
+        except ValueError:
+            pass
+    
+    # Apply amount filters
+    if min_amount:
+        try:
+            grants_query = grants_query.filter(amount__gte=int(min_amount))
+        except ValueError:
+            pass
+    
+    if max_amount:
+        try:
+            grants_query = grants_query.filter(amount__lte=int(max_amount))
+        except ValueError:
+            pass
+    
+    # Get all grants
+    grants = grants_query[:1000]  # Limit to 1000 for performance
+    
+    # Calculate statistics
+    total_grants = grants_query.count()
+    total_coins_granted = grants_query.aggregate(
+        total=models.Sum('amount')
+    )['total'] or 0
+    unique_users = grants_query.values('user').distinct().count()
+    
+    # Get admin list for filter (extract from descriptions)
+    admins = set()
+    for grant in CoinTransaction.objects.filter(
+        transaction_type__in=['earned', 'purchased']
+    ).values_list('description', flat=True)[:100]:
+        # Extract admin name from descriptions like "Admin bulk grant - username" or "Admin grant"
+        if grant and ('-' in grant or 'Admin' in grant or 'admin' in grant):
+            if '-' in grant:
+                admin_name = grant.split('-')[-1].strip()
+                if admin_name:
+                    admins.add(admin_name)
+            else:
+                admins.add('Admin')
+    
+    context = {
+        'grants': grants,
+        'total_grants': total_grants,
+        'total_coins_granted': total_coins_granted,
+        'unique_users': unique_users,
+        'days': days,
+        'admin_id': admin_id,
+        'min_amount': min_amount,
+        'max_amount': max_amount,
+        'admins': sorted(list(admins)),
+    }
+    
+    return render(request, 'admin_dashboard/coin_grant_report.html', context)

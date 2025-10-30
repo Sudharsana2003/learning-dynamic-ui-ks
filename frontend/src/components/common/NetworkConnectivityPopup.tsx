@@ -1,5 +1,6 @@
 import React from "react";
-import { View, Text, Modal, TouchableOpacity, Dimensions, ActivityIndicator } from "react-native";
+import { View, Modal, TouchableOpacity, Dimensions, ActivityIndicator } from "react-native";
+import GlobalText from './GlobalText';
 import { MaterialIcons } from "@expo/vector-icons";
 import { NetworkConnectivityPopupProps } from "@/types/components";
 
@@ -57,7 +58,7 @@ const NetworkConnectivityPopup: React.FC<NetworkConnectivityPopupProps> = ({
 
           {/* Title and Message */}
           <View style={{ alignItems: "center", marginBottom: 24 }}>
-            <Text
+            <GlobalText
               style={{
                 fontSize: 22,
                 fontFamily: "Roboto_700Bold",
@@ -67,9 +68,9 @@ const NetworkConnectivityPopup: React.FC<NetworkConnectivityPopupProps> = ({
               }}
             >
               No Internet Connection
-            </Text>
+            </GlobalText>
             
-            <Text
+            <GlobalText
               style={{
                 fontSize: 16,
                 fontFamily: "Roboto_400Regular",
@@ -79,7 +80,7 @@ const NetworkConnectivityPopup: React.FC<NetworkConnectivityPopupProps> = ({
               }}
             >
               Please check your internet connection and try again.
-            </Text>
+            </GlobalText>
           </View>
 
           {/* Try Again Button */}
@@ -108,7 +109,7 @@ const NetworkConnectivityPopup: React.FC<NetworkConnectivityPopupProps> = ({
                   color="#fff" 
                   style={{ marginRight: 8 }}
                 />
-                <Text
+                <GlobalText
                   style={{
                     color: "#fff",
                     fontSize: 16,
@@ -116,7 +117,7 @@ const NetworkConnectivityPopup: React.FC<NetworkConnectivityPopupProps> = ({
                   }}
                 >
                   Try Again
-                </Text>
+                </GlobalText>
               </>
             )}
           </TouchableOpacity>

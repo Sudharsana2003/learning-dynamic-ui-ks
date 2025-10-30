@@ -5,6 +5,7 @@ from django.utils import timezone
 
 from coin_management.services import CoinAccountService
 from contents.models import Episode, Show
+from core.posthog_client import capture_event
 
 from .models import UserEpisodeUnlock, VideoWatchHistory, EpisodeResumeState
 
@@ -75,6 +76,65 @@ class EpisodeUnlockService:
                 episode=episode,
                 coins_spent=coins_to_spend,
                 unlock_method=unlock_method,
+            )
+
+            # Track episode unlock event in PostHog with spend velocity
+            from coin_management.models import CoinTransaction, UserCoin
+            from django.utils import timezone
+            from datetime import timedelta
+
+            # Calculate user's coin spend velocity
+            recent_transactions = CoinTransaction.objects.filter(
+                user=user,
+                transaction_type='spent',
+                created_at__gte=timezone.now() - timedelta(days=7)
+            ).count()
+
+            # Get user's purchase history for context
+            total_purchases = CoinTransaction.objects.filter(
+                user=user,
+                transaction_type='purchased'
+            ).count()
+
+            # Get user's total episodes unlocked
+            total_episodes_unlocked = UserEpisodeUnlock.objects.filter(
+                user=user).count()
+
+            # Calculate episodes per purchase ratio (engagement metric)
+            episodes_per_purchase = (
+                total_episodes_unlocked / total_purchases if total_purchases > 0 else 0
+            )
+
+            # Get user's coin account for lifetime stats
+            try:
+                coin_account = UserCoin.objects.get(user=user)
+                lifetime_spent = coin_account.lifetime_spent
+            except UserCoin.DoesNotExist:
+                lifetime_spent = 0
+
+            capture_event(
+                'episode_unlocked',
+                user.id,
+                {
+                    'episode_id': episode.id,
+                    'episode_title': episode.title,
+                    'show_name': episode.show.title if episode.show else 'Unknown',
+                    'unlock_method': unlock_method,
+                    'coins_spent': coins_to_spend,
+                    'episode_number': episode.episode_number if hasattr(episode, 'episode_number') else None,
+                    'episode_duration': episode.duration if hasattr(episode, 'duration') else None,
+                    # Spend velocity metrics
+                    'coins_spent_last_7_days': recent_transactions,
+                    'total_episodes_unlocked': total_episodes_unlocked,
+                    'total_purchases': total_purchases,
+                    'episodes_per_purchase': round(episodes_per_purchase, 2),
+                    'lifetime_coins_spent': lifetime_spent,
+                    'user_segment': (
+                        'power_user' if episodes_per_purchase > 5 else
+                        'active' if episodes_per_purchase > 2 else
+                        'casual' if episodes_per_purchase > 0 else 'first_time'
+                    ),
+                }
             )
 
             return unlock

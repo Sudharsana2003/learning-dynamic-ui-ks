@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from "react";
-import { View, Text, StyleSheet, Pressable, Switch } from "react-native";
+import { View, StyleSheet, Pressable, Switch } from "react-native";
+import GlobalText from '../components/common/GlobalText';
 import { useNavigation, useFocusEffect } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { RootStackParamList } from "../types/navigation";
@@ -31,6 +32,7 @@ import {
 import { useErrorHandling } from "../hooks/useErrorHandling";
 import NetworkErrorFallback from "../components/NetworkErrorFallback";
 import ErrorBoundary from "../components/ErrorBoundary";
+import { trackEvent, trackScreenView } from "@/services/posthog";
 
 import ClearCacheModal from "@/components/settingsScreen/ClearCacheModal";
 import DeleteAccountModal from "@/components/settingsScreen/DeleteAccountModal";
@@ -69,6 +71,19 @@ const SettingsScreen = () => {
     loadCacheSize();
     loadNotificationPreference();
     performCacheCleanup().catch(console.error);
+  }, []);
+
+  // Track screen view
+  useEffect(() => {
+    const trackScreen = async () => {
+      await trackScreenView('Settings', {
+        notifications_enabled: notificationsEnabled,
+        current_language: selectedLanguage,
+        cache_size: cacheSize,
+        platform: Platform.OS,
+      });
+    };
+    trackScreen();
   }, []);
 
   const loadCacheSize = async () => {
@@ -133,25 +148,31 @@ const SettingsScreen = () => {
     navigation.goBack();
   };
 
-  const handleNotificationToggle = (value: boolean) => {
+  const handleNotificationToggle = async (value: boolean) => {
     const previousValue = notificationsEnabled;
     setNotificationsEnabled(value);
-    toggleNotificationPreference(value)
-      .then((result) => {
-        // API call succeeded
-        console.log("Notification preference updated:", result);
-      })
-      .catch((error) => {
-        // API call failed - revert UI state
-        console.error("Failed to update notification preference:", error);
-        setNotificationsEnabled(previousValue);
-        handleError(error, "SettingsScreen.handleNotificationToggle", {
-          showAlert: true,
-          fallbackMessage:
-            "Failed to update notification preference. Please try again.",
-          retryCallback: () => handleNotificationToggle(value),
-        });
+    try {
+      const result = await toggleNotificationPreference(value);
+      // API call succeeded
+      console.log("Notification preference updated:", result);
+      
+      // Track notification preference change
+      await trackEvent('notification_preference_changed', {
+        enabled: value,
+        previous_value: previousValue,
+        platform: Platform.OS,
       });
+    } catch (error) {
+      // API call failed - revert UI state
+      console.error("Failed to update notification preference:", error);
+      setNotificationsEnabled(previousValue);
+      handleError(error, "SettingsScreen.handleNotificationToggle", {
+        showAlert: true,
+        fallbackMessage:
+          "Failed to update notification preference. Please try again.",
+        retryCallback: () => handleNotificationToggle(value),
+      });
+    }
   };
 
   const handleLanguagePress = () => {
@@ -179,10 +200,17 @@ const SettingsScreen = () => {
   };
 
   const handleClearCacheConfirm = async () => {
+    const previousCacheSize = cacheSize;
     try {
       await clearAllCache();
       await loadCacheSize(); // Refresh cache size display
       console.log("Cache cleared successfully");
+      
+      // Track cache clearing
+      await trackEvent('cache_cleared', {
+        previous_size: previousCacheSize,
+        platform: Platform.OS,
+      });
     } catch (error) {
       console.error("Error clearing cache:", error);
       handleError(error, "SettingsScreen.handleClearCacheConfirm", {
@@ -233,9 +261,9 @@ const SettingsScreen = () => {
           <View style={styles.menuItem}>
             <View style={styles.menuItemText}>
               <NotificationIcon />
-              <Text style={[typography.bodyText, styles.menuText]}>
+              <GlobalText style={[typography.bodyText, styles.menuText]}>
                 {t("settings_screen.notification")}
-              </Text>
+              </GlobalText>
             </View>
             <View style={styles.switchContainer}>
               <Switch
@@ -253,14 +281,14 @@ const SettingsScreen = () => {
           <Pressable style={styles.menuItem} onPress={handleLanguagePress}>
             <View style={styles.menuItemText}>
               <LanguageIcon />
-              <Text style={[typography.bodyText, styles.menuText]}>
+              <GlobalText style={[typography.bodyText, styles.menuText]}>
                 {t("settings_screen.language")}
-              </Text>
+              </GlobalText>
             </View>
             <View style={styles.menuItemRight}>
-              <Text style={[typography.bodyText, styles.menuValue]}>
+              <GlobalText style={[typography.bodyText, styles.menuValue]}>
                 {currentLanguage}
-              </Text>
+              </GlobalText>
               <RightArrow width={scaleSize(6)} height={scaleSize(10)} />
             </View>
           </Pressable>
@@ -268,14 +296,14 @@ const SettingsScreen = () => {
           <Pressable style={styles.menuItem} onPress={handleClearCachePress}>
             <View style={styles.menuItemText}>
               <CacheIcon />
-              <Text style={[typography.bodyText, styles.menuText]}>
+              <GlobalText style={[typography.bodyText, styles.menuText]}>
                 {t("settings_screen.clear_cache")}
-              </Text>
+              </GlobalText>
             </View>
             <View style={styles.menuItemRight}>
-              <Text style={[typography.bodyText, styles.menuValue]}>
+              <GlobalText style={[typography.bodyText, styles.menuValue]}>
                 {cacheSize}
-              </Text>
+              </GlobalText>
               <RightArrow width={scaleSize(6)} height={scaleSize(10)} />
             </View>
           </Pressable>
@@ -283,9 +311,9 @@ const SettingsScreen = () => {
           <Pressable style={styles.menuItem} onPress={handleTermsPress}>
             <View style={styles.menuItemText}>
               <DocumentIcon />
-              <Text style={[typography.bodyText, styles.menuText]}>
+              <GlobalText style={[typography.bodyText, styles.menuText]}>
                 {t("settings_screen.terms_conditions")}
-              </Text>
+              </GlobalText>
             </View>
             <RightArrow width={scaleSize(6)} height={scaleSize(10)} />
           </Pressable>
@@ -293,9 +321,9 @@ const SettingsScreen = () => {
           <Pressable style={styles.menuItem} onPress={handlePrivacyPress}>
             <View style={styles.menuItemText}>
               <PrivacyIcon />
-              <Text style={[typography.bodyText, styles.menuText]}>
+              <GlobalText style={[typography.bodyText, styles.menuText]}>
                 {t("settings_screen.privacy_policy")}
-              </Text>
+              </GlobalText>
             </View>
             <RightArrow width={scaleSize(6)} height={scaleSize(10)} />
           </Pressable>
@@ -303,9 +331,9 @@ const SettingsScreen = () => {
           <Pressable style={styles.menuItem} onPress={handleDeleteAccountPress}>
             <View style={styles.menuItemText}>
               <DeleteIcon />
-              <Text style={[typography.bodyText, styles.menuText]}>
+              <GlobalText style={[typography.bodyText, styles.menuText]}>
                 {t("settings_screen.delete_account")}
-              </Text>
+              </GlobalText>
             </View>
             <RightArrow width={scaleSize(6)} height={scaleSize(10)} />
           </Pressable>

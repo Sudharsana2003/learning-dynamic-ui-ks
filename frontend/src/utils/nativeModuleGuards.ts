@@ -65,6 +65,19 @@ export const safePurchases = {
       throw error;
     }
   },
+  logIn: async (appUserId: string) => {
+    if (__DEV__) {
+      console.log('RevenueCat logIn skipped in development mode');
+      return { customerInfo: null, created: false };
+    }
+    try {
+      const Purchases = require('react-native-purchases').default;
+      return await Purchases.logIn(appUserId);
+    } catch (error) {
+      console.log('RevenueCat logIn failed:', error);
+      throw error;
+    }
+  },
   purchasePackage: async (packageToPurchase: any) => {
     if (__DEV__) {
       throw new Error('Purchases are not available in development mode');
