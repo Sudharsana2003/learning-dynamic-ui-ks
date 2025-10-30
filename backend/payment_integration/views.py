@@ -470,7 +470,7 @@ def _process_revenuecat_webhook(webhook_event):
         event_data = webhook_event.webhook_data.get("event", {})
         event_type = event_data.get("type")
 
-        if event_type in ["INITIAL_PURCHASE", "RENEWAL"]:
+        if event_type in ["INITIAL_PURCHASE", "RENEWAL", "NON_RENEWING_PURCHASE"]:
             return _handle_purchase_event(event_data)
         elif event_type == "CANCELLATION":
             return _handle_cancellation_event(event_data)
