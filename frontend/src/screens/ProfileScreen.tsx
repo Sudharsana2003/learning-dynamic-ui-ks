@@ -10,7 +10,7 @@ import {
   ActivityIndicator,
   Platform,
 } from "react-native";
-import GlobalText from '../components/common/GlobalText';
+import GlobalText from "../components/common/GlobalText";
 import { useTranslation } from "react-i18next";
 import { typography } from "../theme/typography";
 import { useNavigation } from "@react-navigation/native";
@@ -23,6 +23,7 @@ import { useUserBalance } from "../contexts/UserBalanceContext";
 import { useUserPreferences } from "../contexts/UserPreferencesContext";
 import StyledPurchaseSuccessfulToast from "../components/common/StyledPurchaseSuccessfulToast";
 import StyledLogoutPopup from "../components/StyledLogoutPopup";
+import StyledAuthCheckPopup from "../components/StyledAuthCheckPopup";
 import Logo from "../assets/topBar/Logo.svg";
 import CoinIcon from "../assets/videoPlayer/episodeDrawerIcons/CoinIcon.svg";
 import DualCoinIcon from "../assets/profilePage/DualCoinIcon.svg";
@@ -53,6 +54,7 @@ const ProfileScreen = () => {
   const [isCoinPurchaseModalVisible, setIsCoinPurchaseModalVisible] =
     useState(false);
   const [isLogoutPopupVisible, setIsLogoutPopupVisible] = useState(false);
+  const [isAuthCheckPopupVisible, setIsAuthCheckPopupVisible] = useState(false);
 
   // Get cached profile data from UserPreferencesContext (no API call needed)
   const { userProfile, isProfileLoading } = useUserPreferences();
@@ -72,7 +74,7 @@ const ProfileScreen = () => {
   useEffect(() => {
     const trackScreen = async () => {
       if (userProfile) {
-        await trackScreenView('Profile', {
+        await trackScreenView("Profile", {
           user_id: userProfile.id,
           coin_balance: coinBalance,
           platform: Platform.OS,
@@ -145,10 +147,10 @@ const ProfileScreen = () => {
     setIsLogoutPopupVisible(false);
     try {
       // Track logout
-      await trackEvent('user_logged_out', {
+      await trackEvent("user_logged_out", {
         platform: Platform.OS,
       });
-      
+
       await signOut();
     } catch (error) {
       console.error("Logout error:", error);
@@ -166,6 +168,14 @@ const ProfileScreen = () => {
     }
   };
 
+  const handleAuthCheckPopupConfirm = () => {
+    setIsAuthCheckPopupVisible(false);
+  };
+
+  const handleAuthCheckPopupCancel = () => {
+    setIsAuthCheckPopupVisible(false);
+  };
+
   // Show error fallback if profile failed to load
   if (hasError && profileError && !isProfileLoading) {
     return (
@@ -173,11 +183,8 @@ const ProfileScreen = () => {
         <NetworkErrorFallback
           error={profileError}
           onRetry={() => {
-            // Profile error would be from AuthSync, so just inform user
-            Alert.alert(
-              t("profile_screen.profile_error"),
-              t("profile_screen.profile_error_message")
-            );
+            // Profile error would be from AuthSync, so show styled popup
+            setIsAuthCheckPopupVisible(true);
           }}
           isRetrying={isProfileLoading}
         />
@@ -215,7 +222,9 @@ const ProfileScreen = () => {
                   />
                 ) : (
                   <View style={styles.avatarPlaceholder}>
-                    <GlobalText style={[typography.heading2, { color: "#000000" }]}>
+                    <GlobalText
+                      style={[typography.heading2, { color: "#000000" }]}
+                    >
                       {userProfile?.full_name?.charAt(0).toUpperCase()}
                     </GlobalText>
                   </View>
@@ -249,7 +258,9 @@ const ProfileScreen = () => {
               />
               <View style={styles.coinsContent}>
                 <View style={styles.coinsHeader}>
-                  <GlobalText style={[typography.heading2, { color: "#5D3208" }]}>
+                  <GlobalText
+                    style={[typography.heading2, { color: "#5D3208" }]}
+                  >
                     {t("profile_screen.my_coins")}
                   </GlobalText>
                 </View>
@@ -267,7 +278,9 @@ const ProfileScreen = () => {
                     >
                       {coinBalance ?? 0}
                     </GlobalText>
-                    <GlobalText style={[typography.smallText, { color: "#5D3208" }]}>
+                    <GlobalText
+                      style={[typography.smallText, { color: "#5D3208" }]}
+                    >
                       {t("profile_screen.coins")}
                     </GlobalText>
                   </View>
@@ -358,6 +371,17 @@ const ProfileScreen = () => {
           isVisible={isLogoutPopupVisible}
           onCancel={handleLogoutCancel}
           onLogout={handleLogoutConfirm}
+        />
+
+        {/* Styled Auth Check Popup */}
+        <StyledAuthCheckPopup
+          isVisible={isAuthCheckPopupVisible}
+          title={t("profile_screen.profile_error")}
+          message={t("profile_screen.profile_error_message")}
+          confirmButtonText={t("common.ok")}
+          cancelButtonText=""
+          onConfirm={handleAuthCheckPopupConfirm}
+          onCancel={handleAuthCheckPopupCancel}
         />
 
         {/* Purchase Success Toast */}
