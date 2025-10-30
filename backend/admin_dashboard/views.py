@@ -129,6 +129,31 @@ def profile(request):
 
     return render(request, 'admin_dashboard/profile.html', context)
 
+
+@login_required
+def change_password(request):
+    """Change password for current user"""
+    from django.contrib.auth import update_session_auth_hash
+    from django.contrib.auth.forms import PasswordChangeForm
+    
+    if request.method == 'POST':
+        form = PasswordChangeForm(request.user, request.POST)
+        if form.is_valid():
+            user = form.save()
+            # Keep the user logged in after password change
+            update_session_auth_hash(request, user)
+            messages.success(request, 'Your password was successfully updated!')
+            return redirect('admin_dashboard:profile')
+        else:
+            for error in form.errors.values():
+                messages.error(request, error)
+    else:
+        form = PasswordChangeForm(request.user)
+    
+    return render(request, 'admin_dashboard/change_password.html', {
+        'form': form
+    })
+
 # Dashboard Views
 
 

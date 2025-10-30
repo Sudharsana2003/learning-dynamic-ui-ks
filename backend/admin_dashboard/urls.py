@@ -11,6 +11,7 @@ urlpatterns = [
 
     # Profile
     path('profile/', views.profile, name='profile'),
+    path('profile/change-password/', views.change_password, name='change_password'),
 
     # Dashboard home
     path('', views.dashboard_home, name='dashboard_home'),
