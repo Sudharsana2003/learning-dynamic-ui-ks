@@ -9,7 +9,8 @@
 **Stack:**
 - **Backend**: Django 5.2 + DRF with service layer pattern
 - **Frontend**: React Native Expo with TypeScript  
-- **Video**: Cloudflare Stream with JWT-signed URLs (Option 2: self-signing)
+- **Video**: Multi-provider architecture (Cloudflare Stream + Bunny CDN) with provider-specific status tracking
+- **Streaming**: JWT-signed URLs (Option 2: self-signing) with 30-minute TTL
 - **Storage**: Azure Blob Storage (static), SQLite (dev), PostgreSQL (prod)
 - **Deployment**: Azure App Service + CI/CD via Azure Pipelines
 - **Economy**: Coin-based episode purchases with RevenueCat integration
@@ -23,7 +24,7 @@ Episode → EpisodeAudioTrack (multi-lang) → UserEpisodeUnlock (access) → Vi
 ```
 
 **Key Models:**
-- `contents/models.py`: `Episode`, `EpisodeAudioTrack`, `EpisodeMetadata` - Content with Cloudflare integration
+- `contents/models.py`: `Episode`, `EpisodeAudioTrack`, `EpisodeMetadata` - Multi-provider content management with provider-specific status tracking
 - `user_progress/models.py`: `UserEpisodeUnlock`, `VideoWatchHistory` - Access control + analytics  
 - `coin_management/models.py`: `CoinAccount`, `CoinTransaction` - Virtual currency system
 - `admin_dashboard/models.py`: `CMSRole`, `UserCMSRole` - RBAC for dashboard (13 roles, 4 modules)
@@ -52,8 +53,11 @@ class CoinAccountService:
 - Operations called from multiple views
 - Business rules that might change independently of API contracts
 
-### 2. Cloudflare Stream Integration (Self-Signed JWT Tokens)
+### 2. Multi-Provider Video Architecture (Cloudflare + Bunny CDN)
 
+**Primary Architecture**: Multi-provider support with provider-specific status tracking and unified metadata API.
+
+**Cloudflare Stream Integration** (Legacy + Active):
 Uses **Option 2** (self-signing) - tokens generated locally without API calls for performance.
 
 ```python
@@ -66,10 +70,45 @@ class CloudflareStreamClient:
 def create_signed_token(video_id, expires_in=1800, downloadable=False)
 ```
 
+**Bunny CDN Integration** (Active):
+```python
+# contents/bunny_stream_utils.py  
+class BunnyStreamClient:
+    def get_video_details(self, video_id) -> CloudflareResponse
+    def create_tus_upload(self, **kwargs) -> CloudflareResponse
+```
+
+**Provider-Specific Status Architecture**:
+```python
+# Episode model fields (contents/models.py)
+cloudflare_processing_status = CharField()  # Cloudflare-specific status
+bunny_processing_status = CharField()       # Bunny CDN-specific status
+processing_status = CharField()             # Unified status field for compatibility
+video_provider = CharField()                # Primary provider selection
+
+# Properties for unified access
+@property
+def primary_provider(self):
+    """Get the primary video provider based on available videos"""
+    
+@property 
+def current_processing_status(self):
+    """Get processing status for the primary provider"""
+```
+
+**Enhanced Metadata API**: `user_progress/views.py` - `EpisodeMetadataView` provides provider-agnostic metadata:
+```python
+def _get_episode_metadata(self, episode):
+    """Get comprehensive episode metadata from appropriate provider"""
+    # Auto-detects provider and returns unified structure
+    # Includes audio tracks from database as fallback
+```
+
 **Video Upload Methods:**
-- **Direct Upload**: Browser → Cloudflare (files <200MB), requires `generate_upload_url()`  
-- **URL Import**: Cloudflare downloads from public URL (any size) - Dropbox, direct links, etc.
-- **TUS Protocol Removed**: Security risk (exposes API token in browser), use Azure Blob → URL import instead
+- **Cloudflare Direct Upload**: Browser → Cloudflare (files <200MB), requires `generate_upload_url()`  
+- **Cloudflare URL Import**: Cloudflare downloads from public URL (any size) - Dropbox, direct links, etc.
+- **Bunny TUS Upload**: Resumable uploads via TUS protocol for large files
+- **Secure Upload Pattern**: Azure Blob → URL import prevents API token exposure in browser
 
 **Security Defaults:**
 - All tokens have `downloadable=False` to prevent downloads
@@ -597,15 +636,18 @@ class EpisodeUnlockThrottle(UserRateThrottle):
 1. **Virtual Environment**: Always activate `.venv` from project root before running any Python commands
 2. **Django Settings Module**: When running Python scripts directly, set `DJANGO_SETTINGS_MODULE=core.settings`
 3. **Working Directory**: Django's `manage.py` must be run from `backend/` directory
-4. **Cloudflare Stream IDs**: Always validate `cloudflare_video_id` exists before generating stream URLs
-5. **Language Switching**: Audio tracks are switched client-side during playback, not via new URL requests
-6. **Download Security**: Never set `downloadable=True` in token generation - defaults to `False` for security
-7. **Coin Transactions**: Must use `CoinAccountService` to ensure transaction consistency
-8. **Cross-Platform URLs**: Mobile apps require different URL patterns than web for deep linking
-9. **Signed URLs**: Have 30-minute TTL by default - implement refresh logic for long sessions
-10. **Push Notifications**: Both FCM and Expo Push API implemented - use Expo for bulk notifications
-11. **Upload Methods**: Dashboard UI exposes direct upload (<200MB) and URL import (any size). For future large file support, use Azure Blob → Cloudflare pattern like audio files.
-12. **Google Drive URLs**: Not recommended for URL import - use Dropbox with `?dl=1` or direct server URLs instead
+4. **Provider-Specific Status**: Use `episode.current_processing_status` or `episode.primary_provider` properties for provider-agnostic status access
+5. **Cloudflare Stream IDs**: Always validate `cloudflare_video_id` exists before generating stream URLs
+6. **Bunny CDN Integration**: Multi-audio tracks are configured in dashboard, not exposed via API metadata
+7. **Language Switching**: Audio tracks are switched client-side during playback, not via new URL requests
+8. **Download Security**: Never set `downloadable=True` in token generation - defaults to `False` for security
+9. **Coin Transactions**: Must use `CoinAccountService` to ensure transaction consistency
+10. **Cross-Platform URLs**: Mobile apps require different URL patterns than web for deep linking
+11. **Signed URLs**: Have 30-minute TTL by default - implement refresh logic for long sessions
+12. **Push Notifications**: Both FCM and Expo Push API implemented - use Expo for bulk notifications
+13. **Upload Methods**: Dashboard UI exposes direct upload (<200MB) and URL import (any size). For future large file support, use Azure Blob → Cloudflare pattern like audio files.
+14. **URL Import Sources**: Use Dropbox with `?dl=1` parameter or direct server URLs for reliable video imports. Google Drive URLs have compatibility issues.
+15. **Metadata API**: Frontend uses provider-agnostic `EpisodeMetadataView` - includes database fallback for audio tracks when provider API lacks multi-audio support
 
 ### Database & Storage
 - **Development**: SQLite (`backend/db.sqlite3`)
@@ -628,7 +670,7 @@ ExpoPushService.send_to_all_users("New Episode!", "Watch now!")
 
 When working on features, focus on these key directories:
 - `backend/user_progress/` - Core streaming and access logic
-- `backend/contents/` - Content management and Cloudflare integration  
+- `backend/contents/` - Content management and multi-provider video integration  
 - `backend/coin_management/` - Virtual economy
 - `backend/admin_dashboard/` - Django templates-based CMS with role-based access
 - `frontend/src/api/` - API integration layer

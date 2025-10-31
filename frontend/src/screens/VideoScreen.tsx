@@ -642,7 +642,6 @@ const VideoScreen = ({
         // Test if player is released by attempting to access a property
         try {
           const _ = player.playing;
-          console.log("Player state access successful");
         } catch (playerStateError) {
           console.error("Player state access failed:", playerStateError);
           return;

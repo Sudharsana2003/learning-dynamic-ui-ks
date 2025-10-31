@@ -8,7 +8,7 @@ from .views import GenreListAPIView, EpisodeDetailAPIView
 urlpatterns = [
     # Basic content APIs
     path('genres/', GenreListAPIView.as_view(), name='genre-list'),
-     # Episode detail (episodeId -> showId resolution)
-     path('episodes/<int:episode_id>/detail/', EpisodeDetailAPIView.as_view(), name='episode-detail'),
-
+    # Episode detail (episodeId -> showId resolution)
+    path('episodes/<int:episode_id>/detail/',
+         EpisodeDetailAPIView.as_view(), name='episode-detail'),
 ]

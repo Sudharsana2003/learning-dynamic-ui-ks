@@ -19,6 +19,7 @@ from datetime import timedelta
 
 from coin_management.services import CoinAccountService
 from contents.cloudflare_utils import CloudflareStreamClient, create_authenticated_stream_url
+from contents.bunny_stream_utils import BunnyStreamClient
 from contents.models import Episode, Show
 from contents.serializers import ShowListSerializer
 from core.posthog_client import capture_event
@@ -45,6 +46,12 @@ from .services import EpisodeUnlockService
 
 # Set up logging for video access tracking
 logger = logging.getLogger("video_access")
+
+
+# ============================================================================
+# Shared Helper Functions for Multi-Provider Video Metadata
+# ============================================================================
+
 
 
 class EpisodeUnlockThrottle(UserRateThrottle):
@@ -241,7 +248,7 @@ class EpisodeVideoStreamView(APIView):
 
             # On first stream, sync metadata and cache it
             if not episode.metadata_synced:
-                episode.sync_metadata_from_cloudflare()
+                episode.sync_metadata()
                 episode.refresh_from_db()
 
             video_duration = episode.video_duration or 0
@@ -299,7 +306,7 @@ class EpisodeVideoStreamView(APIView):
 
             # Generate authenticated streaming URL with validated duration and quality
             try:
-                stream_url = create_authenticated_stream_url(
+                stream_url = self._create_provider_stream_url(
                     episode=episode,
                     expires_in=safe_duration,
                     quality=quality
@@ -326,8 +333,7 @@ class EpisodeVideoStreamView(APIView):
 
             # Get thumbnail URLs (public, safe to return)
             try:
-                from contents.cloudflare_utils import get_stream_urls
-                video_metadata = get_stream_urls(episode) or {}
+                video_metadata = get_provider_metadata(episode)
             except Exception as e:
                 logger.warning(
                     f"Failed to get video metadata for episode {episode_id}: {str(e)}"
@@ -396,7 +402,7 @@ class EpisodeVideoStreamView(APIView):
                     "message": "Streaming URL generated successfully",
                     "security_notes": {
                         "duration_validated": True,
-                        "duration_source": "database" if episode.video_duration else "cloudflare_api",
+                        "duration_source": "database" if episode.video_duration else "provider_api",
                         "token_expires_in": safe_duration,
                         "quality_requested": quality,
                     }
@@ -450,6 +456,131 @@ class EpisodeVideoStreamView(APIView):
             ip = request.META.get('REMOTE_ADDR')
         return ip
 
+    def _create_provider_stream_url(self, episode, expires_in=1800, quality="auto"):
+        """Create streaming URL based on episode's video provider"""
+        if episode.video_provider == 'bunny':
+            return self._create_bunny_stream_url(episode, expires_in, quality)
+        else:  # Default to Cloudflare
+            return create_authenticated_stream_url(episode, expires_in, quality)
+
+    def _create_bunny_stream_url(self, episode, expires_in=1800, quality="auto"):
+        """Create authenticated Bunny CDN streaming URL using official token algorithm"""
+        if not episode.bunny_video_id:
+            raise ValueError("Episode has no Bunny video ID")
+
+        # Use BunnyStreamClient's official signed URL implementation
+        client = BunnyStreamClient()
+        stream_url = client.create_signed_url(
+            video_id=episode.bunny_video_id,
+            expires_in=expires_in,
+            downloadable=False 
+        )
+
+        return stream_url
+
+    def _get_episode_metadata(self, episode):
+        """Get comprehensive episode metadata from appropriate provider"""
+        if episode.video_provider == 'bunny':
+            return self._get_bunny_episode_metadata(episode)
+        else:  # Default to Cloudflare
+            from contents.cloudflare_utils import get_episode_metadata
+            return get_episode_metadata(episode)
+
+    def _get_bunny_episode_metadata(self, episode):
+        """Get comprehensive Bunny CDN episode metadata with audio track information"""
+        if not episode.bunny_video_id:
+            return None
+
+        try:
+            client = BunnyStreamClient()
+            response = client.get_video_details(episode.bunny_video_id)
+
+            if response.success:
+                video_data = response.data
+
+                # Get audio tracks from database (Bunny CDN API doesn't expose this yet)
+                audio_tracks = []
+                available_languages = []
+                default_language = None
+
+                for track in episode.audio_tracks.filter(is_active=True):
+                    audio_tracks.append({
+                        "language_code": track.language.code,
+                        "language_name": track.language.name,
+                        "track_label": track.display_label,
+                        "is_default": track.is_default,
+                        "is_ready": track.is_ready,
+                        "processing_status": track.processing_status,
+                        "cloudflare_track_id": track.cloudflare_track_id,  # Legacy field
+                    })
+
+                    # Build available languages list
+                    available_languages.append(track.language.code)
+
+                    # Set default language
+                    if track.is_default:
+                        default_language = track.language.code
+
+                # If no default language set, use the first available
+                if not default_language and available_languages:
+                    default_language = available_languages[0]
+
+                # Map Bunny response to standardized metadata format (matching Cloudflare structure)
+                metadata = {
+                    "episode_id": episode.id,
+                    "bunny_video_id": episode.bunny_video_id,  # Provider-specific field
+                    "video_id": episode.bunny_video_id,  # Compatibility field
+                    "title": episode.title,
+                    "show_title": episode.show.title,
+                    "episode_number": episode.episode_number,
+                    "duration": video_data.get("length", 0),
+                    "thumbnail_url": episode.get_thumbnail_url(),
+                    "processing_status": self._map_bunny_status(video_data.get("status", 0)),
+                    "created": video_data.get("dateUploaded"),
+                    "size": video_data.get("storageSize", 0),
+                    "provider": "bunny",
+                    "coin_cost": episode.coin_cost or 0,
+
+                    # Audio track information from database
+                    "audio_tracks": audio_tracks,
+                    "available_languages": available_languages,
+                    "default_language": default_language,
+
+                    # Additional Bunny-specific metadata
+                    "bunny_metadata": {
+                        "views": video_data.get("views", 0),
+                        "framerate": video_data.get("framerate", 0),
+                        "width": video_data.get("width", 0),
+                        "height": video_data.get("height", 0),
+                        "available_resolutions": video_data.get("availableResolutions", ""),
+                        "encode_progress": video_data.get("encodeProgress", 0),
+                        "has_mp4_fallback": video_data.get("hasMP4Fallback", False),
+                        "bunny_status_code": video_data.get("status", 0)
+                    }
+                }
+
+                return metadata
+            else:
+                logger.warning(
+                    f"Failed to get Bunny metadata for episode {episode.id}: {response.error}")
+                return None
+
+        except Exception as e:
+            logger.error(f"Error getting Bunny metadata for episode {episode.id}: {e}")
+            return None
+
+    def _map_bunny_status(self, bunny_status):
+        """Map Bunny CDN status codes to our processing status"""
+        status_map = {
+            0: "failed",      # Failed
+            1: "pending",     # Created
+            2: "processing",  # Uploaded
+            3: "processing",  # Processing
+            4: "ready",       # Finished
+            5: "ready",       # Resolution finished
+        }
+        return status_map.get(bunny_status, "failed")
+
 
 class EpisodePlaybackView(APIView):
     """
@@ -487,15 +618,20 @@ class EpisodePlaybackView(APIView):
             # If user has access and episode is streamable, prepare stream data
             if has_access and episode.is_streamable:
                 # Get public metadata (thumbnails only)
-                from contents.cloudflare_utils import get_stream_urls
+                video_metadata = get_provider_metadata(episode)
 
-                video_metadata = get_stream_urls(episode) or {}
+                # Handle case where metadata retrieval fails
+                if video_metadata is None:
+                    logger.error(
+                        f"Failed to retrieve provider metadata for episode {episode_id}"
+                    )
+                    video_metadata = {}
 
-                # Use cached metadata if available, otherwise sync from Cloudflare
+                # Use cached metadata if available, otherwise sync from provider
                 if not episode.metadata_synced:
                     logger.info(
                         f"Syncing metadata for playback view - episode {episode_id}")
-                    episode.sync_metadata_from_cloudflare()
+                    episode.sync_metadata()
                     episode.refresh_from_db()
 
                 # Use cached video duration (optimized path)
@@ -550,6 +686,18 @@ class EpisodePlaybackView(APIView):
         except Episode.DoesNotExist:
             return Response(
                 {"error": "Episode not found"}, status=status.HTTP_404_NOT_FOUND
+            )
+        except Exception as e:
+            logger.error(
+                f"Error retrieving playback data for episode {episode_id}: {str(e)}",
+                exc_info=True
+            )
+            return Response(
+                {
+                    "error": "Failed to retrieve playback data",
+                    "detail": str(e) if settings.DEBUG else "Internal server error"
+                },
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
 
 
@@ -1031,10 +1179,8 @@ class EpisodeMetadataView(APIView):
         try:
             episode = get_object_or_404(Episode, id=episode_id, is_active=True)
 
-            # Get comprehensive metadata using cloudflare utils
-            from contents.cloudflare_utils import get_episode_metadata
-
-            metadata = get_episode_metadata(episode)
+            # Get comprehensive metadata using provider utils
+            metadata = self._get_episode_metadata(episode)
 
             if not metadata:
                 return Response(
@@ -1078,6 +1224,117 @@ class EpisodeMetadataView(APIView):
                 {"error": "Failed to retrieve episode metadata"},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
+
+    def _get_episode_metadata(self, episode):
+        """Get comprehensive episode metadata from appropriate provider"""
+        if episode.video_provider == 'bunny':
+            return self._get_bunny_episode_metadata(episode)
+        else:  # Default to Cloudflare
+            from contents.cloudflare_utils import get_episode_metadata
+            return get_episode_metadata(episode)
+
+    def _get_bunny_episode_metadata(self, episode):
+        """Get comprehensive Bunny CDN episode metadata with audio track information"""
+        if not episode.bunny_video_id:
+            return None
+
+        try:
+            from contents.bunny_stream_utils import BunnyStreamClient
+            client = BunnyStreamClient()
+            response = client.get_video_details(episode.bunny_video_id)
+
+            if response.success:
+                video_data = response.data
+
+                # Get audio tracks from database (Bunny CDN API doesn't expose this yet)
+                audio_tracks = []
+                available_languages = []
+                default_language = None
+
+                for track in episode.audio_tracks.filter(is_active=True):
+                    audio_tracks.append({
+                        "language_code": track.language.code,
+                        "language_name": track.language.name,
+                        "track_label": track.display_label,
+                        "is_default": track.is_default,
+                        "is_ready": track.is_ready,
+                        "processing_status": track.processing_status,
+                        "cloudflare_track_id": track.cloudflare_track_id,  # Legacy field
+                    })
+
+                    # Build available languages list
+                    available_languages.append(track.language.code)
+
+                    # Set default language
+                    if track.is_default:
+                        default_language = track.language.code
+
+                # If no default language set, use the first available
+                if not default_language and available_languages:
+                    default_language = available_languages[0]
+
+                # Extract status from nested structure
+                status_data = video_data.get("status", {})
+                if isinstance(status_data, dict):
+                    processing_status = status_data.get("state", "unknown")
+                else:
+                    # Fallback to meta.bunny_status if status is not a dict
+                    meta = video_data.get("meta", {})
+                    bunny_status_code = meta.get("bunny_status", 0)
+                    processing_status = self._map_bunny_status(bunny_status_code)
+
+                # Map Bunny response to standardized metadata format (matching Cloudflare structure)
+                metadata = {
+                    "episode_id": episode.id,
+                    "cloudflare_video_id": episode.bunny_video_id,  # Use bunny_video_id for compatibility
+                    "bunny_video_id": episode.bunny_video_id,  # Provider-specific field
+                    "video_id": episode.bunny_video_id,  # Compatibility field
+                    "title": episode.title,
+                    "show_title": episode.show.title,
+                    "episode_number": episode.episode_number,
+                    "duration": video_data.get("duration", 0),  # Fixed: use 'duration' not 'length'
+                    "thumbnail_url": episode.get_thumbnail_url(),
+                    "processing_status": processing_status,
+                    "created": video_data.get("created"),  # Fixed: use 'created' not 'dateUploaded'
+                    "size": video_data.get("size", 0),  # Fixed: use 'size' not 'storageSize'
+                    "provider": "bunny",
+                    "coin_cost": episode.coin_cost or 0,
+
+                    # Audio track information from database
+                    "audio_tracks": audio_tracks,
+                    "available_languages": available_languages,
+                    "default_language": default_language,
+
+                    # Additional Bunny-specific metadata
+                    "bunny_metadata": {
+                        "views": video_data.get("views", 0),
+                        "thumbnail_file": video_data.get("thumbnailFileName", ""),
+                        "guid": video_data.get("guid", ""),
+                        "uid": video_data.get("uid", ""),
+                    }
+                }
+
+                return metadata
+            else:
+                logger.warning(
+                    f"Failed to get Bunny metadata for episode {episode.id}: {response.error}")
+                return None
+
+        except Exception as e:
+            logger.error(f"Error getting Bunny metadata for episode {episode.id}: {e}", exc_info=True)
+            return None
+
+    def _map_bunny_status(self, bunny_status):
+        """Map Bunny CDN status codes to our processing status"""
+        status_map = {
+            0: "failed",      # Failed
+            1: "pending",     # Created
+            2: "processing",  # Uploaded
+            3: "processing",  # Processing
+            4: "ready",       # Finished
+            5: "ready",       # Resolution finished
+        }
+        return status_map.get(bunny_status, "failed")
 
 
 class UserProgressStatsView(APIView):
@@ -2172,3 +2429,35 @@ def watch_again_episodes(request):
         data.append(episode_data)
 
     return Response({'watch_again_episodes': data})
+
+
+def get_provider_metadata(episode):
+    """
+    Get video metadata based on episode's video provider.
+    
+    Returns thumbnail and poster URLs for the appropriate provider.
+    Used across multiple views for consistent metadata retrieval.
+    """
+    if episode.video_provider == 'bunny':
+        return get_bunny_metadata(episode)
+    else:  # Default to Cloudflare
+        from contents.cloudflare_utils import get_stream_urls
+        return get_stream_urls(episode) or {}
+
+
+def get_bunny_metadata(episode):
+    """
+    Get Bunny CDN metadata including thumbnail URLs.
+    
+    Returns standardized metadata structure with thumbnail and poster URLs.
+    """
+    if not episode.bunny_video_id:
+        return {}
+    
+    # Use episode's built-in thumbnail method which handles provider detection
+    thumbnail_url = episode.get_thumbnail_url()
+    
+    return {
+        "thumbnail": thumbnail_url,
+        "poster": thumbnail_url,  # Use same URL for poster
+    }

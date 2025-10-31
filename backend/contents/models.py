@@ -40,16 +40,62 @@ class Show(models.Model):
 
 class Episode(models.Model):
     show = models.ForeignKey(Show, on_delete=models.CASCADE, related_name="episodes")
-    title = models.CharField(max_length=255, unique=True)
+    title = models.CharField(max_length=255)
     episode_number = models.IntegerField()
 
     # Cloudflare Stream integration
     cloudflare_video_id = models.CharField(
         max_length=100, blank=True, null=True, help_text="Cloudflare Stream video ID"
     )
+
+    # Bunny CDN integration
+    bunny_video_id = models.CharField(
+        max_length=255, blank=True, null=True, help_text="Bunny CDN video ID for streaming"
+    )
+
+    # Video provider selection
+    video_provider = models.CharField(
+        max_length=20,
+        choices=[
+            ("cloudflare", "Cloudflare Stream"),
+            ("bunny", "Bunny CDN"),
+        ],
+        default="cloudflare",
+        help_text="Video streaming provider for this episode"
+    )
+
     video_upload_url = models.URLField(
         blank=True, null=True, help_text="One-time upload URL from Cloudflare"
     )
+
+    # Separate processing status for each provider
+    cloudflare_processing_status = models.CharField(
+        max_length=20,
+        choices=[
+            ("pending", "Pending Upload"),
+            ("uploading", "Uploading"),
+            ("processing", "Processing"),
+            ("ready", "Ready to Stream"),
+            ("failed", "Failed"),
+        ],
+        default="pending",
+        help_text="Processing status for Cloudflare Stream"
+    )
+
+    bunny_processing_status = models.CharField(
+        max_length=20,
+        choices=[
+            ("pending", "Pending Upload"),
+            ("uploading", "Uploading"),
+            ("processing", "Processing"),
+            ("ready", "Ready to Stream"),
+            ("failed", "Failed"),
+        ],
+        default="pending",
+        help_text="Processing status for Bunny CDN"
+    )
+
+    # Legacy field for backward compatibility - will be deprecated
     processing_status = models.CharField(
         max_length=20,
         choices=[
@@ -60,6 +106,7 @@ class Episode(models.Model):
             ("failed", "Failed"),
         ],
         default="pending",
+        help_text="Legacy processing status - use provider-specific fields instead"
     )
     coin_cost = models.IntegerField(default=0)
     unlock_time = models.DateTimeField(null=True, blank=True)
@@ -73,11 +120,57 @@ class Episode(models.Model):
     total_views = models.PositiveIntegerField(default=0)
 
     class Meta:
-        unique_together = ("show", "episode_number")
+        unique_together = [
+            ("show", "episode_number"),
+            ("show", "title"),
+        ]
         ordering = ["show", "episode_number"]
 
     def __str__(self):
         return f"{self.show.title} - Episode {self.episode_number}: " f"{self.title}"
+
+    @property
+    def primary_provider(self):
+        """Get the primary video provider based on available videos"""
+        if self.video_provider and self.video_provider == "bunny" and self.bunny_video_id:
+            return "bunny"
+        elif self.cloudflare_video_id:
+            return "cloudflare"
+        elif self.bunny_video_id:
+            return "bunny"
+        else:
+            return self.video_provider or "cloudflare"
+
+    @property
+    def current_processing_status(self):
+        """Get processing status for the primary provider"""
+        if self.primary_provider == "bunny":
+            return self.bunny_processing_status
+        else:
+            return self.cloudflare_processing_status
+
+    @property
+    def current_video_id(self):
+        """Get video ID for the primary provider"""
+        if self.primary_provider == "bunny":
+            return self.bunny_video_id
+        else:
+            return self.cloudflare_video_id
+
+    @property
+    def has_cloudflare_video(self):
+        """Check if episode has a Cloudflare video"""
+        return bool(self.cloudflare_video_id)
+
+    @property
+    def has_bunny_video(self):
+        """Check if episode has a Bunny CDN video"""
+        return bool(self.bunny_video_id)
+
+    @property
+    def has_any_video(self):
+        """Check if episode has any video"""
+        return self.has_cloudflare_video or self.has_bunny_video
 
     @property
     def is_free(self):
@@ -95,8 +188,8 @@ class Episode(models.Model):
     def is_streamable(self):
         """Check if episode is ready for streaming"""
         return (
-            self.cloudflare_video_id
-            and self.processing_status == "ready"
+            self.has_any_video
+            and self.current_processing_status == "ready"
             and self.is_active
         )
 
@@ -173,6 +266,71 @@ class Episode(models.Model):
             logger.error(f"Error syncing metadata for episode {self.id}: {e}")
             return False
 
+    def sync_metadata_from_bunny(self):
+        """Load and cache metadata from Bunny CDN with intelligent caching"""
+        if self.metadata_synced or not self.bunny_video_id:
+            return True
+
+        # Check if another process already synced this recently
+        cache_key = f"metadata_sync_bunny_{self.bunny_video_id}"
+        try:
+            from django.core.cache import cache
+            if cache.get(cache_key):
+                # Another process synced this recently, refresh from DB
+                self.refresh_from_db(fields=['video_duration', 'metadata_synced'])
+                if self.metadata_synced:
+                    return True
+        except Exception:
+            pass  # Continue with sync if cache fails
+
+        try:
+            from .bunny_stream_utils import BunnyStreamClient
+            import logging
+
+            logger = logging.getLogger(__name__)
+            client = BunnyStreamClient()
+            details_response = client.get_video_details(self.bunny_video_id)
+
+            if details_response.success:
+                video_details = details_response.data
+
+                # Update duration if missing
+                if not self.video_duration:
+                    duration = video_details.get('length', 0)
+                    if duration and duration > 0:
+                        self.video_duration = duration
+
+                # Mark as synced
+                self.metadata_synced = True
+                self.save(update_fields=["video_duration", "metadata_synced"])
+
+                # Cache sync completion to prevent redundant API calls
+                try:
+                    from django.core.cache import cache
+                    cache.set(cache_key, True, 3600)  # 1 hour
+                except Exception:
+                    pass
+
+                logger.info(f"Synced Bunny metadata for episode {self.id}")
+                return True
+            else:
+                logger.warning(
+                    f"Failed to sync Bunny metadata for episode {self.id}: {details_response.error}")
+                return False
+
+        except Exception as e:
+            import logging
+            logger = logging.getLogger(__name__)
+            logger.error(f"Error syncing Bunny metadata for episode {self.id}: {e}")
+            return False
+
+    def sync_metadata(self):
+        """Sync metadata from the appropriate provider based on video_provider"""
+        if self.video_provider == 'bunny':
+            return self.sync_metadata_from_bunny()
+        else:  # Default to Cloudflare
+            return self.sync_metadata_from_cloudflare()
+
     def invalidate_metadata(self):
         """Invalidate all cached metadata and force refresh on next stream"""
         import logging
@@ -182,16 +340,22 @@ class Episode(models.Model):
             from django.core.cache import cache
 
             # Clear episode metadata cache
-            if self.cloudflare_video_id:
-                metadata_cache_key = f"episode_metadata_{self.id}_{self.cloudflare_video_id}"
+            video_id = self.cloudflare_video_id or self.bunny_video_id
+            if video_id:
+                metadata_cache_key = f"episode_metadata_{self.id}_{video_id}"
                 cache.delete(metadata_cache_key)
                 logger.info(f"Cleared metadata cache for episode {self.id}")
 
-            # Clear sync status cache
+            # Clear sync status cache for both providers
             if self.cloudflare_video_id:
                 sync_cache_key = f"metadata_sync_{self.cloudflare_video_id}"
                 cache.delete(sync_cache_key)
-                logger.info(f"Cleared sync cache for episode {self.id}")
+
+            if self.bunny_video_id:
+                sync_cache_key = f"metadata_sync_bunny_{self.bunny_video_id}"
+                cache.delete(sync_cache_key)
+
+            logger.info(f"Cleared sync cache for episode {self.id}")
 
             # Clear any stream-related caches that might reference this episode
             stream_cache_pattern = f"*episode_{self.id}*"
@@ -216,12 +380,26 @@ class Episode(models.Model):
         return None
 
     def get_thumbnail_url(self, timestamp="0s"):
-        """Get video thumbnail from Cloudflare (public access allowed)"""
-        if not self.cloudflare_video_id:
-            return None
+        """Get video thumbnail from the appropriate provider"""
+        if self.video_provider == 'bunny' and self.bunny_video_id:
+            # Bunny CDN thumbnail URL format
+            from core.bunny_settings import get_bunny_config
+            config = get_bunny_config()
 
-        base_url = f"https://videodelivery.net/{self.cloudflare_video_id}"
-        return f"{base_url}/thumbnails/thumbnail.jpg?time={timestamp}"
+            # Convert timestamp from "30s" format to seconds integer for Bunny
+            if isinstance(timestamp, str) and timestamp.endswith('s'):
+                timestamp_seconds = int(timestamp[:-1])
+            else:
+                timestamp_seconds = 0
+
+            return (f"https://{config.pull_zone_hostname}/{self.bunny_video_id}/"
+                    f"thumbnail_{timestamp_seconds}.jpg")
+        elif self.cloudflare_video_id:
+            # Cloudflare thumbnail URL (public access allowed)
+            base_url = f"https://videodelivery.net/{self.cloudflare_video_id}"
+            return f"{base_url}/thumbnails/thumbnail.jpg?time={timestamp}"
+
+        return None
 
     def get_embed_url(self):
         """
@@ -292,9 +470,12 @@ class Episode(models.Model):
         # Update episode with new upload details
         self.video_upload_url = result_data.get("uploadURL")
         self.cloudflare_video_id = result_data.get("uid")
+        self.cloudflare_processing_status = "pending"
+        self.video_provider = "cloudflare"  # Set provider
+        # Update legacy field for compatibility
         self.processing_status = "pending"
         self.save(update_fields=["video_upload_url",
-                  "cloudflare_video_id", "processing_status"])
+                  "cloudflare_video_id", "cloudflare_processing_status", "video_provider", "processing_status"])
 
         logger.info(
             f"Generated upload URL for episode {self.id}, video ID: {self.cloudflare_video_id}")
@@ -306,6 +487,66 @@ class Episode(models.Model):
             "message": f"Upload URL generated for episode: {self.title}"
         }
 
+    def generate_bunny_tus_upload(self, **kwargs):
+        """
+        Generate a TUS resumable upload configuration for Bunny CDN.
+
+        This provides better upload reliability with resumable uploads,
+        progress tracking, and no API key exposure risk.
+
+        Returns:
+            Dict containing TUS upload configuration and authentication
+        """
+        from .bunny_stream_utils import BunnyStreamClient
+        import logging
+
+        logger = logging.getLogger(__name__)
+        client = BunnyStreamClient()
+
+        # Prepare video metadata
+        upload_params = {
+            "title": kwargs.get("title", f"{self.show.title} - Episode {self.episode_number}"),
+        }
+
+        # Create resumable upload with TUS configuration
+        response = client.create_resumable_upload(**upload_params)
+
+        if not response.success:
+            logger.error(
+                f"Failed to generate Bunny TUS upload for episode {self.id}: {response.error}")
+            return {
+                "success": False,
+                "error": response.error,
+                "error_code": getattr(response, 'error_code', 'UNKNOWN_ERROR')
+            }
+
+        result_data = response.data
+
+        # Update episode with new upload details
+        self.bunny_video_id = result_data.get("guid") or result_data.get("video_id")
+        self.video_provider = "bunny"
+        self.bunny_processing_status = "pending"
+        # Update legacy field for compatibility
+        self.processing_status = "pending"
+        self.save(update_fields=["bunny_video_id",
+                  "video_provider", "bunny_processing_status", "processing_status"])
+
+        logger.info(
+            f"Generated Bunny TUS upload for episode {self.id}, video ID: {self.bunny_video_id}")
+
+        return {
+            "success": True,
+            "video_id": self.bunny_video_id,
+            "upload_type": "tus_resumable",
+            "tus_endpoint": result_data.get("tus_endpoint"),
+            "upload_url": result_data.get("upload_url"),  # For compatibility
+            "headers": result_data.get("headers", {}),
+            "metadata": result_data.get("metadata", {}),
+            "expiration_time": result_data.get("expiration_time"),
+            "expires_in": result_data.get("expires_in", 3600),
+            "message": f"Bunny TUS resumable upload ready for episode: {self.title}"
+        }
+
     def refresh_cloudflare_status(self):
         """
         Refresh processing status from Cloudflare.
@@ -314,12 +555,106 @@ class Episode(models.Model):
         from .cloudflare_utils import update_episode_from_cloudflare
         return update_episode_from_cloudflare(self)
 
+    def refresh_bunny_status(self):
+        """
+        Refresh processing status from Bunny CDN.
+        Returns True if status was updated.
+        """
+        if not self.bunny_video_id:
+            return False
+
+        try:
+            from .bunny_stream_utils import BunnyStreamClient
+            import logging
+
+            logger = logging.getLogger(__name__)
+            client = BunnyStreamClient()
+            response = client.get_video_details(self.bunny_video_id)
+
+            if response.success:
+                video_data = response.data
+                old_status = self.bunny_processing_status
+
+                # Map Bunny CDN status to our status
+                # Check both the new status.state format and the legacy meta.bunny_status format
+                status_obj = video_data.get('status', {})
+                if isinstance(status_obj, dict):
+                    # New API format: status: { state: "ready" | "processing" | "failed" }
+                    status_state = status_obj.get('state', '').lower()
+                    if status_state == 'ready':
+                        self.bunny_processing_status = "ready"
+                    elif status_state == 'processing':
+                        self.bunny_processing_status = "processing"
+                    elif status_state == 'failed':
+                        # Check if there's a bunny_status that indicates success
+                        bunny_status = video_data.get('meta', {}).get('bunny_status', 0)
+                        if bunny_status == 4:  # Successfully processed
+                            self.bunny_processing_status = "ready"
+                        else:
+                            self.bunny_processing_status = "failed"
+                    else:
+                        self.bunny_processing_status = "processing"
+                else:
+                    # Legacy format: status is a number
+                    bunny_status = status_obj or video_data.get('status', 0)
+                    if bunny_status == 4:  # Finished processing
+                        self.bunny_processing_status = "ready"
+                    elif bunny_status == 3:  # Processing
+                        self.bunny_processing_status = "processing"
+                    elif bunny_status == 2:  # Uploaded, awaiting processing
+                        self.bunny_processing_status = "processing"
+                    elif bunny_status == 1:  # Created, awaiting upload
+                        self.bunny_processing_status = "pending"
+                    else:
+                        self.bunny_processing_status = "failed"
+
+                # Update legacy field if this is the primary provider
+                if self.primary_provider == "bunny":
+                    self.processing_status = self.bunny_processing_status
+
+                # Update duration if available
+                duration = video_data.get('duration', 0) or video_data.get('length', 0)
+                duration_updated = False
+                if duration and not self.video_duration:
+                    self.video_duration = duration
+                    duration_updated = True
+
+                status_changed = old_status != self.bunny_processing_status
+                if status_changed or duration_updated:
+                    update_fields = ["bunny_processing_status"]
+                    if self.primary_provider == "bunny":
+                        update_fields.append("processing_status")
+                    if duration_updated:
+                        update_fields.append("video_duration")
+                    self.save(update_fields=update_fields)
+
+                logger.info(
+                    f"Updated Bunny status for episode {self.id}: {old_status} -> {self.bunny_processing_status}")
+                return status_changed or duration_updated
+            else:
+                logger.warning(
+                    f"Failed to refresh Bunny status for episode {self.id}: {response.error}")
+                return False
+
+        except Exception as e:
+            import logging
+            logger = logging.getLogger(__name__)
+            logger.error(f"Error refreshing Bunny status for episode {self.id}: {e}")
+            return False
+
+    def refresh_video_status(self):
+        """Refresh status from the appropriate provider based on video_provider"""
+        if self.video_provider == 'bunny':
+            return self.refresh_bunny_status()
+        else:  # Default to Cloudflare
+            return self.refresh_cloudflare_status()
+
     def save(self, *args, **kwargs):
         """Override save to automatically invalidate cache when key fields change"""
         # Fields that affect cached metadata
         cache_affecting_fields = [
-            'cloudflare_video_id', 'processing_status', 'is_active',
-            'title', 'video_duration'
+            'cloudflare_video_id', 'bunny_video_id', 'video_provider',
+            'processing_status', 'is_active', 'title', 'video_duration'
         ]
 
         # Check if this is an update and if cache-affecting fields changed
@@ -348,14 +683,19 @@ class Episode(models.Model):
         try:
             from django.core.cache import cache
 
-            # Clear episode metadata cache
-            if self.cloudflare_video_id:
-                metadata_cache_key = f"episode_metadata_{self.id}_{self.cloudflare_video_id}"
+            # Clear episode metadata cache for both providers
+            video_id = self.cloudflare_video_id or self.bunny_video_id
+            if video_id:
+                metadata_cache_key = f"episode_metadata_{self.id}_{video_id}"
                 cache.delete(metadata_cache_key)
 
-            # Clear sync status cache
+            # Clear sync status cache for both providers
             if self.cloudflare_video_id:
                 sync_cache_key = f"metadata_sync_{self.cloudflare_video_id}"
+                cache.delete(sync_cache_key)
+
+            if self.bunny_video_id:
+                sync_cache_key = f"metadata_sync_bunny_{self.bunny_video_id}"
                 cache.delete(sync_cache_key)
 
         except Exception as e:
