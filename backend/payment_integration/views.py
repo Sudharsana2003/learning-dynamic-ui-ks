@@ -382,171 +382,31 @@ class RevenueCatPurchaseVerifyView(APIView):
             )
 
 
-@csrf_exempt
-@api_view(["POST"])
-def revenuecat_webhook(request):
-    """Production-ready RevenueCat webhook handler"""
-    try:
-        # Parse webhook data
-        try:
-            webhook_data = json.loads(request.body)
-        except json.JSONDecodeError as e:
-            logger.error(f"Invalid JSON in webhook: {str(e)}")
-            return JsonResponse({"error": "Invalid JSON"}, status=400)
-
-        # Store webhook for audit
-        from .models import RevenueCatWebhook
-        
-        # Robust timestamp handling for production
-        purchased_at_raw = webhook_data.get("event", {}).get("purchased_at_ms")
-        purchased_at = timezone.now()  # Default fallback
-        
-        if purchased_at_raw:
-            try:
-                if isinstance(purchased_at_raw, str):
-                    # Handle ISO format strings
-                    if purchased_at_raw.endswith('Z'):
-                        purchased_at_raw = purchased_at_raw.replace('Z', '+00:00')
-                    purchased_at = datetime.fromisoformat(purchased_at_raw)
-                elif isinstance(purchased_at_raw, (int, float)):
-                    # Handle millisecond timestamps
-                    import datetime as dt
-                    purchased_at = dt.datetime.fromtimestamp(
-                        purchased_at_raw / 1000, 
-                        tz=dt.timezone.utc
-                    )
-                else:
-                    logger.warning(f"Unexpected timestamp format: {type(purchased_at_raw)} - {purchased_at_raw}")
-            except (ValueError, OSError) as e:
-                logger.error(f"Failed to parse timestamp {purchased_at_raw}: {str(e)}")
-                # Keep default timezone.now()
-
-        # Create webhook record with comprehensive error handling
-        try:
-            webhook_record = RevenueCatWebhook.objects.create(
-                event_type=webhook_data.get("event", {}).get("type", ""),
-                app_user_id=webhook_data.get("event", {}).get("app_user_id", ""),
-                original_app_user_id=webhook_data.get("event", {}).get("original_app_user_id", ""),
-                product_id=webhook_data.get("event", {}).get("product_id", ""),
-                purchased_at=purchased_at,
-                webhook_data=webhook_data,
-            )
-            logger.info(f"Created webhook record: {webhook_record.id}")
-        except Exception as e:
-            logger.error(f"Failed to create webhook record: {str(e)}")
-            return JsonResponse({"error": "Database error"}, status=500)
-
-        # Process webhook
-        try:
-            result = _process_revenuecat_webhook(webhook_record)
-            
-            if result["success"]:
-                webhook_record.processed = True
-                webhook_record.processed_at = timezone.now()
-                logger.info(f"Webhook processed successfully: {webhook_record.id}")
-            else:
-                webhook_record.error_message = result.get("error", "Unknown error")
-                logger.error(f"Webhook processing failed: {webhook_record.id}, error: {result.get('error')}")
-                
-            webhook_record.save()
-            
-        except Exception as e:
-            webhook_record.error_message = f"Processing exception: {str(e)}"
-            webhook_record.save()
-            logger.error(f"Webhook processing exception: {str(e)}")
-            
-        return JsonResponse({"status": "success"})
-
-    except Exception as e:
-        logger.error(f"Webhook handler critical error: {str(e)}")
-        import traceback
-        logger.error(f"Full traceback: {traceback.format_exc()}")
-        return JsonResponse({"error": "Internal server error"}, status=500)
-
-
-def _process_revenuecat_webhook(webhook_event):
-    """Process RevenueCat webhook event"""
-    try:
-        event_data = webhook_event.webhook_data.get("event", {})
-        event_type = event_data.get("type")
-
-        if event_type in ["INITIAL_PURCHASE", "RENEWAL", "NON_RENEWING_PURCHASE"]:
-            return _handle_purchase_event(event_data)
-        elif event_type == "CANCELLATION":
-            return _handle_cancellation_event(event_data)
-        elif event_type == "EXPIRATION":
-            return _handle_expiration_event(event_data)
-        else:
-            logger.info(f"Unhandled webhook event type: {event_type}")
-            return {"success": True, "message": "Event type not handled"}
-
-    except Exception as e:
-        logger.error(f"Webhook processing error: {str(e)}")
-        return {"success": False, "error": str(e)}
-
-
-def _handle_purchase_event(event_data):
-    """Handle purchase-related webhook events"""
-    try:
-        app_user_id = event_data.get("app_user_id")
-        product_id = event_data.get("product_id")
-
-        # Find user and package
-        from user_management.models import CustomUser
-
-        try:
-            user = CustomUser.objects.get(id=app_user_id)
-            package = CoinPackage.objects.get(
-                revenuecat_product_id=product_id, is_active=True
-            )
-        except (CustomUser.DoesNotExist, CoinPackage.DoesNotExist) as e:
-            return {"success": False, "error": f"User or package not found: {e}"}
-
-        # Add coins
-        coin_service = CoinAccountService()
-        new_balance, coin_transaction = coin_service.add_coins(
-            user=user,
-            amount=package.total_coins,
-            transaction_type="purchased",
-            description=f"RevenueCat purchase: {package.name}",
-            package=package,
-            revenuecat_transaction_id=event_data.get("transaction_id", ""),
-        )
-
-        logger.info(
-            f"Webhook processed: Added {package.total_coins} coins to "
-            f"{user.email}. New balance: {new_balance}"
-        )
-        return {"success": True, "coins_added": package.total_coins}
-
-    except Exception as e:
-        return {"success": False, "error": str(e)}
-
-
-def _handle_cancellation_event(event_data):
-    """Handle subscription cancellation"""
-    # Implementation for handling cancellations
-    return {"success": True, "message": "Cancellation handled"}
-
-
-def _handle_expiration_event(event_data):
-    """Handle subscription expiration"""
-    # Implementation for handling expirations
-    return {"success": True, "message": "Expiration handled"}
-
-
 @method_decorator(csrf_exempt, name='dispatch')
 class RevenueCatWebhookView(APIView):
     """
-    Handles RevenueCat webhook events for automated purchase verification.
+    Industry-standard RevenueCat webhook handler for automated purchase verification.
     
-    RevenueCat sends real-time notifications when purchases complete, providing
-    verified transaction data directly from App Store/Google Play. This eliminates
-    manual verification and prevents duplicate coin grants.
+    This is the ONLY webhook endpoint - replaces all legacy implementations.
     
-    Webhook Events Handled:
-    - INITIAL_PURCHASE: First-time purchase of a product
-    - NON_RENEWING_PURCHASE: One-time purchase (coins)
+    Configuration Required:
+    1. RevenueCat Dashboard:
+       - Webhook URL: https://your-domain.com/api/payments/webhooks/revenuecat/
+       - Generate and copy webhook secret
+    
+    2. Environment Variables (.env or Azure App Service):
+       - REVENUECAT_WEBHOOK_SECRET=<secret_from_revenuecat_dashboard>
+    
+    3. CoinPackage Setup:
+       - Set platform_store_id to match your App Store/Google Play product IDs
+       - Example: platform_store_id='kadhai_100_coins' (must match store listing)
+    
+    Features:
+    - HMAC-SHA256 signature verification for security
+    - Duplicate transaction prevention
+    - Automatic order creation if webhook arrives first
+    - Comprehensive logging for debugging
+    - Handles INITIAL_PURCHASE and NON_RENEWING_PURCHASE events
     
     Security: Validates webhook signature using REVENUECAT_WEBHOOK_SECRET
     """
@@ -622,6 +482,8 @@ class RevenueCatWebhookView(APIView):
         Extracts transaction identifiers, finds matching pending order,
         prevents duplicate grants, and completes the purchase order.
         """
+        logger.info("🔍 [CLASS METHOD] Starting _handle_purchase_event")
+        
         from django.contrib.auth import get_user_model
         User = get_user_model()
         
@@ -631,7 +493,7 @@ class RevenueCatWebhookView(APIView):
         revenuecat_transaction_id = event_data.get('original_transaction_id', '')
         
         logger.info(
-            f"Processing purchase webhook - User: {app_user_id}, "
+            f"📥 Processing purchase webhook - User: {app_user_id}, "
             f"Product: {product_id}, "
             f"Store TX: {store_transaction_id}, "
             f"RC TX: {revenuecat_transaction_id}"
@@ -639,7 +501,11 @@ class RevenueCatWebhookView(APIView):
         
         # Validate required fields
         if not all([app_user_id, product_id, store_transaction_id, revenuecat_transaction_id]):
-            logger.error("Missing required fields in webhook event")
+            logger.error("❌ Missing required fields in webhook event")
+            logger.error(f"   app_user_id: {app_user_id or 'MISSING'}")
+            logger.error(f"   product_id: {product_id or 'MISSING'}")
+            logger.error(f"   store_transaction_id: {store_transaction_id or 'MISSING'}")
+            logger.error(f"   revenuecat_transaction_id: {revenuecat_transaction_id or 'MISSING'}")
             return {
                 'success': False,
                 'error': 'Missing required transaction identifiers'
@@ -647,10 +513,16 @@ class RevenueCatWebhookView(APIView):
         
         # Find pending order for this user and product
         try:
+            logger.info(f"🔍 Looking up user with ID: {app_user_id}")
             user = User.objects.get(id=app_user_id)
+            logger.info(f"✅ User found: {user.username} ({user.email})")
+            
+            logger.info(f"🔍 Looking up package with platform_store_id: {product_id}")
             package = CoinPackage.objects.get(platform_store_id=product_id)
+            logger.info(f"✅ Package found: {package.name} ({package.total_coins} coins)")
             
             # Find most recent pending order for this user and package
+            logger.info(f"🔍 Searching for pending order: user={user.id}, package={package.id}")
             order = PurchaseOrder.objects.filter(
                 user=user,
                 package=package,
@@ -659,7 +531,7 @@ class RevenueCatWebhookView(APIView):
             
             if not order:
                 logger.warning(
-                    f"No pending order found for user {app_user_id} "
+                    f"⚠️  No pending order found for user {app_user_id} "
                     f"and product {product_id}. Creating new order."
                 )
                 # Create order if webhook arrives before frontend creates it
@@ -669,8 +541,12 @@ class RevenueCatWebhookView(APIView):
                     package=package,
                     platform='ios' if 'apple' in store_transaction_id.lower() else 'android'
                 )
+                logger.info(f"✅ Created new order: {order.id}")
+            else:
+                logger.info(f"✅ Found pending order: {order.id}")
             
             # Check for duplicate transaction
+            logger.info(f"🔍 Checking for duplicate transaction: {store_transaction_id}")
             existing_order = PurchaseOrder.objects.filter(
                 store_transaction_id=store_transaction_id,
                 status='completed'
@@ -678,16 +554,18 @@ class RevenueCatWebhookView(APIView):
             
             if existing_order:
                 logger.warning(
-                    f"Duplicate transaction detected: {store_transaction_id} "
+                    f"⚠️  Duplicate transaction detected: {store_transaction_id} "
                     f"already used in order {existing_order.id}"
                 )
                 return {
                     'success': False,
                     'error': 'Duplicate transaction already processed'
                 }
+            logger.info(f"✅ No duplicate transaction found")
             
             # Grant coins using payment service
-            logger.info(f"Granting coins for order {order.id}")
+            logger.info(f"💰 Granting coins for order {order.id}")
+            logger.info(f"   Package: {package.name} ({package.total_coins} coins)")
             payment_service = PaymentService()
             result = payment_service.verify_and_complete_purchase(
                 order_id=str(order.id),
@@ -696,30 +574,37 @@ class RevenueCatWebhookView(APIView):
             )
             
             if result['success']:
-                logger.info(
-                    f"Purchase completed via webhook: Order {order.id}, "
-                    f"Coins granted: {result['coins_granted']}"
-                )
+                logger.info(f"✅ Purchase completed via webhook!")
+                logger.info(f"   Order: {order.id}")
+                logger.info(f"   Coins granted: {result['coins_granted']}")
+                logger.info(f"   User: {user.email}")
                 return {
                     'success': True,
                     'order_id': str(order.id),
                     'coins_granted': result['coins_granted']
                 }
             else:
-                logger.error(f"Coin grant failed for order {order.id}: {result.get('error')}")
+                logger.error(f"❌ Coin grant failed for order {order.id}: {result.get('error')}")
                 return {
                     'success': False,
                     'error': result.get('error', 'Coin grant failed')
                 }
                 
         except User.DoesNotExist:
-            logger.error(f"User not found: {app_user_id}")
+            logger.error(f"❌ User not found: {app_user_id}")
             return {'success': False, 'error': 'User not found'}
         except CoinPackage.DoesNotExist:
-            logger.error(f"Package not found: {product_id}")
+            logger.error(f"❌ Package not found with platform_store_id: {product_id}")
+            # Log available packages for debugging
+            available_by_platform = list(CoinPackage.objects.filter(is_active=True).values_list('platform_store_id', 'name'))
+            available_by_revenuecat = list(CoinPackage.objects.filter(is_active=True).values_list('revenuecat_product_id', 'name'))
+            logger.error(f"📦 Available packages (by platform_store_id): {available_by_platform}")
+            logger.error(f"📦 Available packages (by revenuecat_product_id): {available_by_revenuecat}")
             return {'success': False, 'error': 'Package not found'}
         except Exception as e:
-            logger.error(f"Error processing purchase webhook: {e}", exc_info=True)
+            logger.error(f"❌ Error processing purchase webhook: {e}")
+            import traceback
+            logger.error(f"📋 Traceback: {traceback.format_exc()}")
             return {'success': False, 'error': str(e)}
     
     def _verify_signature(self, signature, payload):
@@ -728,18 +613,26 @@ class RevenueCatWebhookView(APIView):
         
         Uses HMAC-SHA256 to verify that webhook originated from RevenueCat
         and payload hasn't been tampered with.
+        
+        In development (no REVENUECAT_WEBHOOK_SECRET set), allows all webhooks.
+        In production (secret configured), requires valid signature.
         """
         import hmac
         import hashlib
         
-        if not signature:
-            logger.warning("No signature provided in webhook")
-            return False
-        
         webhook_secret = getattr(settings, 'REVENUECAT_WEBHOOK_SECRET', '')
+        
+        # Development mode: No secret configured, allow all webhooks
         if not webhook_secret:
-            logger.warning("REVENUECAT_WEBHOOK_SECRET not configured - skipping signature verification")
-            return True  # Allow webhooks in development
+            logger.warning("⚠️  REVENUECAT_WEBHOOK_SECRET not configured - SKIPPING signature verification (INSECURE!)")
+            logger.warning("⚠️  Set REVENUECAT_WEBHOOK_SECRET environment variable for production")
+            return True
+        
+        # Production mode: Secret configured, require signature
+        if not signature:
+            logger.error("❌ No signature provided in webhook, but REVENUECAT_WEBHOOK_SECRET is set")
+            logger.error("❌ RevenueCat should include X-RevenueCat-Signature header")
+            return False
         
         try:
             expected_signature = hmac.new(
@@ -750,10 +643,14 @@ class RevenueCatWebhookView(APIView):
             
             is_valid = hmac.compare_digest(signature, expected_signature)
             if not is_valid:
-                logger.warning(f"Signature mismatch - Expected: {expected_signature[:10]}..., Got: {signature[:10]}...")
+                logger.error(f"❌ Signature mismatch!")
+                logger.error(f"   Expected: {expected_signature[:20]}...")
+                logger.error(f"   Got: {signature[:20]}...")
+            else:
+                logger.info(f"✅ Signature verified successfully")
             return is_valid
         except Exception as e:
-            logger.error(f"Signature verification failed: {e}")
+            logger.error(f"❌ Signature verification failed: {e}")
             return False
 
 
