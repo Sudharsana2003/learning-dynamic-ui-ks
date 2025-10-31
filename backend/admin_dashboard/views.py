@@ -19,6 +19,7 @@ from contents.models import Show, Episode, Genre, EpisodeAudioTrack
 from language.models import Language
 from user_management.models import CustomUser
 from contents.cloudflare_utils import CloudflareStreamClient
+from contents.bunny_stream_utils import BunnyStreamClient
 from analytics.services import AnalyticsService
 from analytics.models import AnalyticsEvent
 from core.posthog_client import capture_event
@@ -505,8 +506,27 @@ def episode_create(request, show_id):
         except IntegrityError as e:
             if 'unique constraint' in str(e).lower() or 'UNIQUE constraint' in str(e):
                 episode_title = request.POST.get('title')
-                messages.error(
-                    request, f'An episode with the title "{episode_title}" already exists. Please choose a different title.')
+                episode_number = request.POST.get('episode_number')
+
+                # Check which constraint was violated
+                if 'title' in str(e):
+                    messages.error(
+                        request,
+                        f'An episode with the title "{episode_title}" already exists in "{show.title}". '
+                        f'Episode titles must be unique within each show. Please choose a different title.'
+                    )
+                elif 'episode_number' in str(e):
+                    messages.error(
+                        request,
+                        f'Episode number {episode_number} already exists in "{show.title}". '
+                        f'Please choose a different episode number.'
+                    )
+                else:
+                    messages.error(
+                        request,
+                        f'An episode with these details already exists in "{show.title}". '
+                        f'Please check the title and episode number.'
+                    )
             else:
                 messages.error(request, f'Error creating episode: {str(e)}')
         except Exception as e:
@@ -569,8 +589,27 @@ def episode_edit(request, episode_id):
         except IntegrityError as e:
             if 'unique constraint' in str(e).lower() or 'UNIQUE constraint' in str(e):
                 episode_title = request.POST.get('title')
-                messages.error(
-                    request, f'An episode with the title "{episode_title}" already exists. Please choose a different title.')
+                episode_number = request.POST.get('episode_number')
+
+                # Check which constraint was violated
+                if 'title' in str(e):
+                    messages.error(
+                        request,
+                        f'An episode with the title "{episode_title}" already exists in "{show.title}". '
+                        f'Episode titles must be unique within each show. Please choose a different title.'
+                    )
+                elif 'episode_number' in str(e):
+                    messages.error(
+                        request,
+                        f'Episode number {episode_number} already exists in "{show.title}". '
+                        f'Please choose a different episode number.'
+                    )
+                else:
+                    messages.error(
+                        request,
+                        f'An episode with these details already exists in "{show.title}". '
+                        f'Please check the title and episode number.'
+                    )
             else:
                 messages.error(request, f'Error updating episode: {str(e)}')
         except Exception as e:
@@ -734,16 +773,156 @@ def upload_from_url(request, episode_id):
         }, status=500)
 
 
+# Bunny CDN Video Upload Views
+
+
+@login_required
+@requires_content_manager
+@csrf_exempt
+@require_http_methods(["POST"])
+def generate_bunny_tus_upload(request, episode_id):
+    """Generate Bunny CDN TUS resumable upload configuration - Content Manager+ access"""
+    episode = get_object_or_404(Episode, id=episode_id)
+
+    try:
+        result = episode.generate_bunny_tus_upload()
+        if result['success']:
+            return JsonResponse({
+                'success': True,
+                'video_id': result['video_id'],
+                'upload_type': result['upload_type'],
+                'tus_endpoint': result['tus_endpoint'],
+                'upload_url': result['upload_url'],  # For compatibility
+                'headers': result['headers'],
+                'metadata': result['metadata'],
+                'expiration_time': result['expiration_time'],
+                'expires_in': result['expires_in'],
+                'message': result['message']
+            })
+        else:
+            return JsonResponse({
+                'success': False,
+                'error': result['error']
+            }, status=400)
+    except Exception as e:
+        logger.error(
+            f"Error generating Bunny TUS upload for episode {episode_id}: {str(e)}")
+        return JsonResponse({
+            'success': False,
+            'error': 'Failed to generate TUS upload configuration'
+        }, status=500)
+
+
+@login_required
+@requires_content_manager
+@csrf_exempt
+@require_http_methods(["POST"])
+def bunny_upload_from_url(request, episode_id):
+    """
+    Upload video to Bunny CDN from public URL - Content Manager+ access.
+
+    Bunny downloads the video from the provided URL. Ideal for large files
+    stored in cloud services. The URL must be publicly accessible.
+    """
+    episode = get_object_or_404(Episode, id=episode_id)
+
+    try:
+        request_data = json.loads(request.body) if request.body else {}
+        video_url = request_data.get('video_url', '').strip()
+
+        if not video_url:
+            return JsonResponse({
+                'success': False,
+                'error': 'Video URL is required'
+            }, status=400)
+
+        logger.info(
+            f"Uploading to Bunny CDN from URL for episode {episode_id}: {video_url}")
+
+        # Use BunnyStreamClient to upload from URL
+        client = BunnyStreamClient()
+
+        # Prepare metadata for Bunny CDN
+        metadata = {
+            'episode_id': str(episode.id),
+            'episode_number': str(episode.episode_number),
+            'source': 'url_upload',
+            'source_url': video_url
+        }
+
+        if episode.show:
+            metadata['show_id'] = str(episode.show.id)
+            metadata['show_title'] = episode.show.title
+
+        response = client.upload_from_url(
+            video_url=video_url,
+            meta=metadata
+        )
+
+        if response.success:
+            # Update episode with new video ID and set provider
+            episode.bunny_video_id = response.data['video_id']
+            episode.video_provider = 'bunny'
+            episode.processing_status = 'queued'
+            episode.save(update_fields=['bunny_video_id',
+                         'video_provider', 'processing_status'])
+
+            logger.info(
+                f"Bunny CDN URL upload initiated for episode {episode_id}, video_id: {response.data['video_id']}")
+
+            # Track video upload in PostHog
+            capture_event(
+                'admin_video_uploaded',
+                request.user.id,
+                {
+                    'episode_id': episode.id,
+                    'episode_title': episode.title,
+                    'show_name': episode.show.title if episode.show else 'Unknown',
+                    'video_id': response.data['video_id'],
+                    'upload_method': 'url',
+                    'provider': 'bunny',
+                    'source_url': video_url[:100],  # Truncate for privacy
+                }
+            )
+
+            return JsonResponse({
+                'success': True,
+                'video_id': response.data['video_id'],
+                'status': response.data.get('status', 'queued'),
+                'provider': 'bunny',
+                'message': 'Video upload from URL initiated. Bunny CDN is downloading the video.',
+                'recommended_for': 'Large files from cloud storage (any size)'
+            })
+        else:
+            return JsonResponse({
+                'success': False,
+                'error': response.error or 'Failed to upload from URL'
+            }, status=400)
+
+    except json.JSONDecodeError:
+        return JsonResponse({
+            'success': False,
+            'error': 'Invalid JSON in request body'
+        }, status=400)
+    except Exception as e:
+        logger.error(
+            f"Error uploading to Bunny CDN from URL for episode {episode_id}: {str(e)}")
+        return JsonResponse({
+            'success': False,
+            'error': f'Failed to upload from URL: {str(e)}'
+        }, status=500)
+
+
 @login_required
 @requires_content_reader
 @csrf_exempt
 @require_http_methods(["POST"])
-def generate_preview_url(request, episode_id):
-    """Generate preview URL for admin video playback with audio track support - Content Reader+ access"""
+def generate_bunny_preview_url(request, episode_id):
+    """Generate Bunny CDN preview URL for admin video playback - Content Reader+ access"""
     episode = get_object_or_404(Episode, id=episode_id)
 
     # Admin preview check: video must be ready but doesn't need to be active
-    if not episode.cloudflare_video_id or episode.processing_status != 'ready':
+    if not episode.bunny_video_id or episode.processing_status != 'ready':
         return JsonResponse({
             'success': False,
             'error': 'Video not ready for preview',
@@ -751,34 +930,339 @@ def generate_preview_url(request, episode_id):
         }, status=400)
 
     try:
-        from contents.cloudflare_utils import create_authenticated_stream_url
+        client = BunnyStreamClient()
 
-        # For admin preview, we bypass the is_active check by directly calling
-        # the CloudflareStreamClient instead of using create_authenticated_stream_url
-        # which checks is_streamable (includes is_active requirement)
-        from contents.cloudflare_utils import CloudflareStreamClient
-
-        client = CloudflareStreamClient()
-        url_response = client.create_signed_url(
-            video_id=episode.cloudflare_video_id,
-            expires_in=1800,     # 30 minutes
-            quality='auto'
+        # Generate signed streaming URL for admin preview
+        stream_url = client.create_signed_url(
+            video_id=episode.bunny_video_id,
+            expires_in=3600  # 1 hour for admin preview
         )
 
-        if url_response.success:
-            preview_url = url_response.data["url"]
+        if stream_url:
+            # Track admin preview access
+            capture_event(
+                'admin_video_previewed',
+                request.user.id,
+                {
+                    'episode_id': episode.id,
+                    'episode_title': episode.title,
+                    'show_name': episode.show.title if episode.show else 'Unknown',
+                    'video_id': episode.bunny_video_id,
+                    'provider': 'bunny'
+                }
+            )
+
+            return JsonResponse({
+                'success': True,
+                'stream_url': stream_url,
+                'provider': 'bunny',
+                'message': 'Preview URL generated successfully'
+            })
         else:
             return JsonResponse({
                 'success': False,
-                'error': f'Failed to generate preview URL: {url_response.error}'
+                'error': 'Failed to generate preview URL'
             }, status=500)
 
-        if preview_url:
-            # Also get thumbnail URL if available
+    except Exception as e:
+        logger.error(
+            f"Error generating Bunny preview URL for episode {episode_id}: {str(e)}")
+        return JsonResponse({
+            'success': False,
+            'error': f'Failed to generate preview URL: {str(e)}'
+        }, status=500)
+
+
+@login_required
+@requires_content_reader
+@csrf_exempt
+@require_http_methods(["POST"])
+def refresh_bunny_status(request, episode_id):
+    """Refresh video processing status from Bunny CDN - Content Reader+ access"""
+    episode = get_object_or_404(Episode, id=episode_id)
+
+    if not episode.bunny_video_id:
+        return JsonResponse({
+            'success': False,
+            'error': 'No Bunny video ID found'
+        }, status=400)
+
+    try:
+        # Use the episode's refresh method
+        status_updated = episode.refresh_bunny_status()
+
+        if status_updated:
+            return JsonResponse({
+                'success': True,
+                'status': episode.bunny_processing_status,
+                'provider': 'bunny',
+                'message': 'Status updated successfully'
+            })
+        else:
+            return JsonResponse({
+                'success': True,
+                'status': episode.bunny_processing_status,
+                'provider': 'bunny',
+                'message': 'Status already up to date'
+            })
+
+    except Exception as e:
+        logger.error(
+            f"Error refreshing Bunny status for episode {episode_id}: {str(e)}")
+        return JsonResponse({
+            'success': False,
+            'error': f'Failed to refresh status: {str(e)}'
+        }, status=500)
+
+
+@login_required
+@requires_content_manager
+@csrf_exempt
+@require_http_methods(["POST"])
+def update_bunny_status(request, episode_id):
+    """Update Bunny CDN processing status manually - Content Manager+ access"""
+    episode = get_object_or_404(Episode, id=episode_id)
+
+    try:
+        request_data = json.loads(request.body) if request.body else {}
+        new_status = request_data.get('status', '').strip()
+        video_id = request_data.get('video_id', '').strip()
+
+        if not new_status:
+            return JsonResponse({
+                'success': False,
+                'error': 'Status is required'
+            }, status=400)
+
+        # Validate status
+        valid_statuses = ['pending', 'uploading', 'processing', 'ready', 'failed']
+        if new_status not in valid_statuses:
+            return JsonResponse({
+                'success': False,
+                'error': f'Invalid status. Must be one of: {", ".join(valid_statuses)}'
+            }, status=400)
+
+        # Update bunny video ID if provided
+        if video_id and not episode.bunny_video_id:
+            episode.bunny_video_id = video_id
+
+        # Get current status before updating
+        old_status = episode.bunny_processing_status
+
+        # Always clear bunny_video_id when resetting to pending (retry scenario)
+        clear_video_id = False
+        if new_status == 'pending' and episode.bunny_video_id:
+            episode.bunny_video_id = None
+            clear_video_id = True
+
+        # Update status
+        episode.bunny_processing_status = new_status
+
+        # Update legacy field if Bunny is the primary provider
+        if episode.primary_provider == "bunny":
+            episode.processing_status = new_status
+
+        # Save changes
+        update_fields = ["bunny_processing_status"]
+        if video_id and not episode.bunny_video_id:
+            update_fields.append("bunny_video_id")
+        if clear_video_id:
+            update_fields.append("bunny_video_id")
+        if episode.primary_provider == "bunny":
+            update_fields.append("processing_status")
+
+        episode.save(update_fields=update_fields)
+
+        logger.info(
+            f"Episode {episode_id} Bunny status updated: {old_status} -> {new_status}")
+
+        return JsonResponse({
+            'success': True,
+            'status': new_status,
+            'old_status': old_status,
+            'provider': 'bunny',
+            'message': f'Status updated from {old_status} to {new_status}'
+        })
+
+    except json.JSONDecodeError:
+        return JsonResponse({
+            'success': False,
+            'error': 'Invalid JSON data'
+        }, status=400)
+    except Exception as e:
+        logger.error(f"Error updating Bunny status for episode {episode_id}: {str(e)}")
+        return JsonResponse({
+            'success': False,
+            'error': f'Failed to update status: {str(e)}'
+        }, status=500)
+
+
+@login_required
+@requires_content_manager
+@csrf_exempt
+@require_http_methods(["POST"])
+def update_cloudflare_status(request, episode_id):
+    """Update Cloudflare processing status manually - Content Manager+ access"""
+    episode = get_object_or_404(Episode, id=episode_id)
+
+    try:
+        request_data = json.loads(request.body) if request.body else {}
+        new_status = request_data.get('status', '').strip()
+        video_id = request_data.get('video_id', '').strip()
+
+        if not new_status:
+            return JsonResponse({
+                'success': False,
+                'error': 'Status is required'
+            }, status=400)
+
+        # Validate status
+        valid_statuses = ['pending', 'uploading', 'processing', 'ready', 'failed']
+        if new_status not in valid_statuses:
+            return JsonResponse({
+                'success': False,
+                'error': f'Invalid status. Must be one of: {", ".join(valid_statuses)}'
+            }, status=400)
+
+        # Update cloudflare video ID if provided
+        if video_id and not episode.cloudflare_video_id:
+            episode.cloudflare_video_id = video_id
+
+        # Get current status before updating
+        old_status = episode.cloudflare_processing_status
+
+        # Clear video ID when resetting failed video to pending (retry scenario)
+        clear_video_id = False
+        if old_status == 'failed' and new_status == 'pending' and episode.cloudflare_video_id:
+            episode.cloudflare_video_id = None
+            clear_video_id = True
+
+        # Update status
+        episode.cloudflare_processing_status = new_status
+
+        # Update legacy field if Cloudflare is the primary provider
+        if episode.primary_provider == "cloudflare":
+            episode.processing_status = new_status
+
+        # Save changes
+        update_fields = ["cloudflare_processing_status"]
+        if video_id and not episode.cloudflare_video_id:
+            update_fields.append("cloudflare_video_id")
+        if clear_video_id:
+            update_fields.append("cloudflare_video_id")
+        if episode.primary_provider == "cloudflare":
+            update_fields.append("processing_status")
+
+        episode.save(update_fields=update_fields)
+
+        logger.info(
+            f"Episode {episode_id} Cloudflare status updated: {old_status} -> {new_status}")
+
+        return JsonResponse({
+            'success': True,
+            'status': new_status,
+            'old_status': old_status,
+            'provider': 'cloudflare',
+            'message': f'Status updated from {old_status} to {new_status}'
+        })
+
+    except json.JSONDecodeError:
+        return JsonResponse({
+            'success': False,
+            'error': 'Invalid JSON data'
+        }, status=400)
+    except Exception as e:
+        logger.error(
+            f"Error updating Cloudflare status for episode {episode_id}: {str(e)}")
+        return JsonResponse({
+            'success': False,
+            'error': f'Failed to update status: {str(e)}'
+        }, status=500)
+
+
+@login_required
+@requires_content_reader
+@csrf_exempt
+@require_http_methods(["POST"])
+def generate_preview_url(request, episode_id):
+    """Generate preview URL for admin video playback with multi-provider support - Content Reader+ access"""
+    episode = get_object_or_404(Episode, id=episode_id)
+
+    # Check video readiness for any provider
+    has_video = False
+    video_provider = None
+
+    if episode.video_provider == 'bunny' and episode.bunny_video_id:
+        has_video = True
+        video_provider = 'bunny'
+    elif episode.cloudflare_video_id:
+        has_video = True
+        video_provider = 'cloudflare'
+
+    if not has_video or episode.processing_status != 'ready':
+        return JsonResponse({
+            'success': False,
+            'error': 'Video not ready for preview',
+            'status': episode.processing_status,
+            'provider': video_provider
+        }, status=400)
+
+    try:
+        if video_provider == 'bunny':
+            # Use Bunny CDN for preview
+            client = BunnyStreamClient()
+
+            preview_url = client.create_signed_url(
+                video_id=episode.bunny_video_id,
+                expires_in=1800  # 30 minutes
+            )
+
+            if not preview_url:
+                return JsonResponse({
+                    'success': False,
+                    'error': 'Failed to generate Bunny CDN preview URL'
+                }, status=500)
+
+            # Bunny CDN thumbnail URL pattern
+            thumbnail_url = episode.get_thumbnail_url() if hasattr(
+                episode, 'get_thumbnail_url') else None
+
+            # Audio tracks not yet implemented for Bunny CDN
+            audio_tracks = []
+
+            response_data = {
+                'success': True,
+                'preview_url': preview_url,
+                'thumbnail_url': thumbnail_url,
+                'video_id': episode.bunny_video_id,
+                'provider': 'bunny',
+                'duration': episode.video_duration or 0,
+                'expires_in': 1800,
+                'audio_tracks': audio_tracks
+            }
+
+        else:  # Cloudflare
+            from contents.cloudflare_utils import CloudflareStreamClient
+
+            client = CloudflareStreamClient()
+            url_response = client.create_signed_url(
+                video_id=episode.cloudflare_video_id,
+                expires_in=1800,     # 30 minutes
+                quality='auto'
+            )
+
+            if url_response.success:
+                preview_url = url_response.data["url"]
+            else:
+                return JsonResponse({
+                    'success': False,
+                    'error': f'Failed to generate Cloudflare preview URL: {url_response.error}'
+                }, status=500)
+
+            # Cloudflare thumbnail URL
             thumbnail_url = f"https://videodelivery.net/{episode.cloudflare_video_id}/thumbnails/thumbnail.jpg"
 
-            # Get available audio tracks for proper switching
-            # Include all audio tracks for admin preview
+            # Get available audio tracks for Cloudflare
             audio_tracks = []
             episode_audio_tracks = episode.audio_tracks.all().order_by('-is_default', 'language__name')
 
@@ -796,33 +1280,32 @@ def generate_preview_url(request, episode_id):
                     'processing_status': getattr(track, 'processing_status', None)
                 }
                 audio_tracks.append(track_data)
-                logger.info(f"Audio track: {track.language.name} ({track.language.code}) - "
-                            f"CF_ID: {track.cloudflare_track_id}, Default: {track.is_default}, "
-                            f"Active: {track.is_active}, Status: {track_data['processing_status']}")
 
-            if not audio_tracks:
-                logger.warning(f"No audio tracks found for episode {episode_id}")
-            elif len(audio_tracks) == 1:
-                logger.info(
-                    f"Single audio track found for episode {episode_id}: {audio_tracks[0]['language_name']}")
-            else:
-                logger.info(
-                    f"Multiple audio tracks found for episode {episode_id}: {[t['language_name'] for t in audio_tracks]}")
-
-            return JsonResponse({
+            response_data = {
                 'success': True,
                 'preview_url': preview_url,
                 'thumbnail_url': thumbnail_url,
                 'video_id': episode.cloudflare_video_id,
+                'provider': 'cloudflare',
                 'duration': episode.video_duration or 0,
                 'expires_in': 1800,
                 'audio_tracks': audio_tracks
-            })
-        else:
-            return JsonResponse({
-                'success': False,
-                'error': 'Failed to generate preview URL'
-            }, status=500)
+            }
+
+        # Track admin preview access
+        capture_event(
+            'admin_video_previewed',
+            request.user.id,
+            {
+                'episode_id': episode.id,
+                'episode_title': episode.title,
+                'show_name': episode.show.title if episode.show else 'Unknown',
+                'video_id': response_data['video_id'],
+                'provider': video_provider
+            }
+        )
+
+        return JsonResponse(response_data)
 
     except Exception as e:
         logger.error(
@@ -837,16 +1320,34 @@ def generate_preview_url(request, episode_id):
 @requires_content_reader
 @require_http_methods(["POST"])
 def refresh_video_status(request, episode_id):
-    """Refresh video processing status from Cloudflare - Content Reader+ access"""
+    """Refresh video processing status from CDN provider - Content Reader+ access"""
     episode = get_object_or_404(Episode, id=episode_id)
 
     try:
-        updated = episode.refresh_cloudflare_status()
+        # Determine which provider to refresh based on episode configuration
+        if episode.video_provider == 'bunny' and episode.bunny_video_id:
+            status_updated = episode.refresh_bunny_status()
+            provider = 'bunny'
+            current_status = episode.bunny_processing_status
+        elif episode.cloudflare_video_id:
+            # Default to Cloudflare for backward compatibility
+            status_updated = episode.refresh_cloudflare_status()
+            provider = 'cloudflare'
+            current_status = episode.cloudflare_processing_status
+        else:
+            return JsonResponse({
+                'success': False,
+                'error': 'No video ID found for any provider'
+            }, status=400)
+
         return JsonResponse({
             'success': True,
-            'status': episode.processing_status,
-            'updated': updated
+            'status': current_status,
+            'provider': provider,
+            'updated': status_updated,
+            'message': 'Status updated successfully' if status_updated else 'Status already up to date'
         })
+
     except Exception as e:
         logger.error(f"Error refreshing status for episode {episode_id}: {str(e)}")
         return JsonResponse({

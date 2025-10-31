@@ -107,17 +107,17 @@ class Command(BaseCommand):
 
         updated_count = 0
         for episode in episodes_with_video:
-            old_status = episode.processing_status
+            old_status = episode.cloudflare_processing_status
             if episode.refresh_cloudflare_status():
                 updated_count += 1
                 self.stdout.write(
                     self.style.SUCCESS(
-                        f"✓ Updated '{episode.title}': {old_status} → {episode.processing_status}"
+                        f"✓ Updated '{episode.title}': {old_status} → {episode.cloudflare_processing_status}"
                     )
                 )
             else:
                 self.stdout.write(
-                    f"- No change for '{episode.title}': {episode.processing_status}")
+                    f"- No change for '{episode.title}': {episode.cloudflare_processing_status}")
 
         self.stdout.write(
             self.style.SUCCESS(f"\nUpdated {updated_count} episodes")

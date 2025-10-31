@@ -990,12 +990,15 @@ def update_episode_from_cloudflare(episode) -> bool:
 
         # Update episode if processing status differs from Cloudflare
         updated = False
-        if episode.processing_status != new_status:
-            old_status = episode.processing_status
-            episode.processing_status = new_status
+        if episode.cloudflare_processing_status != new_status:
+            old_status = episode.cloudflare_processing_status
+            episode.cloudflare_processing_status = new_status
+            # Update legacy field if Cloudflare is the primary provider
+            if episode.primary_provider == "cloudflare":
+                episode.processing_status = new_status
             updated = True
             logger.info(
-                f"Episode {episode.id} status updated: {old_status} -> {new_status}")
+                f"Episode {episode.id} Cloudflare status updated: {old_status} -> {new_status}")
 
         # Update duration if available
         duration = video_details.get("duration")
@@ -1007,7 +1010,10 @@ def update_episode_from_cloudflare(episode) -> bool:
                 f"Episode {episode.id} duration updated: {old_duration} -> {duration}")
 
         if updated:
-            episode.save(update_fields=["processing_status", "video_duration"])
+            update_fields = ["cloudflare_processing_status", "video_duration"]
+            if episode.primary_provider == "cloudflare":
+                update_fields.append("processing_status")
+            episode.save(update_fields=update_fields)
             logger.info(f"Successfully updated episode {episode.id} from Cloudflare")
 
         return updated
@@ -1087,7 +1093,7 @@ def get_episode_metadata(episode) -> Optional[Dict]:
             "audio_tracks": audio_tracks,
             "available_languages": available_languages,
             "default_language": default_language,
-            "processing_status": episode.processing_status,
+            "processing_status": episode.cloudflare_processing_status,
             "is_streamable": episode.is_streamable,
             "created": video_details.get("created"),
             "modified": video_details.get("modified"),

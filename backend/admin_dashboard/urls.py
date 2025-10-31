@@ -41,11 +41,27 @@ urlpatterns = [
     path('episodes/<int:episode_id>/', views.episode_detail, name='episode_detail'),
     path('episodes/<int:episode_id>/edit/', views.episode_edit, name='episode_edit'),
 
-    # Video upload API endpoints
+    # Video upload API endpoints (Cloudflare)
     path('episodes/<int:episode_id>/generate-upload-url/',
          views.generate_upload_url, name='generate_upload_url'),
     path('episodes/<int:episode_id>/upload-from-url/',
          views.upload_from_url, name='upload_from_url'),
+    path('episodes/<int:episode_id>/cloudflare/update-status/',
+         views.update_cloudflare_status, name='update_cloudflare_status'),
+
+    # Video upload API endpoints (Bunny CDN)
+    path('episodes/<int:episode_id>/bunny/generate-tus-upload/',
+         views.generate_bunny_tus_upload, name='generate_bunny_tus_upload'),
+    path('episodes/<int:episode_id>/bunny/upload-from-url/',
+         views.bunny_upload_from_url, name='bunny_upload_from_url'),
+    path('episodes/<int:episode_id>/bunny/preview-url/',
+         views.generate_bunny_preview_url, name='generate_bunny_preview_url'),
+    path('episodes/<int:episode_id>/bunny/refresh-status/',
+         views.refresh_bunny_status, name='refresh_bunny_status'),
+    path('episodes/<int:episode_id>/bunny/update-status/',
+         views.update_bunny_status, name='update_bunny_status'),
+
+    # Multi-provider endpoints
     path('episodes/<int:episode_id>/refresh-status/',
          views.refresh_video_status, name='refresh_video_status'),
     path('episodes/<int:episode_id>/preview-url/',

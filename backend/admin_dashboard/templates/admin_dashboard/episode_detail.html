@@ -1,1658 +1,1242 @@
 {% extends 'admin_dashboard/base.html' %}
+{% load static %}
 
-{% block title %}{{ episode.title }} - KathaiShorts Admin{% endblock %}
+{% block title %}Episode Detail - {{ episode.title }}{% endblock %}
 
 {% block extra_css %}
+<!-- TUS JavaScript library for resumable uploads -->
+<script src="https://cdn.jsdelivr.net/npm/tus-js-client@3.1.1/dist/tus.min.js"></script>
+<!-- HLS.js for playing m3u8 streams -->
+<script src="https://cdn.jsdelivr.net/npm/hls.js@1.4.12/dist/hls.min.js"></script>
 <style>
-.video-preview-section {
-    border: 1px solid #dee2e6;
-    border-radius: 8px;
-    padding: 1rem;
-    background-color: #f8f9fa;
-}
-
-#video-preview-player {
-    border-radius: 8px;
-    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
-}
-
-.video-preview-section h6 {
-    color: #495057;
-    font-weight: 600;
-}
-
-.ratio-16x9 {
-    position: relative;
-    background: linear-gradient(135deg, #1e1e1e 0%, #2d2d2d 100%);
-}
-
-.ratio-16x9::before {
-    content: '';
-    display: block;
-    padding-top: 56.25%; /* 16:9 aspect ratio */
-}
-
-.ratio-16x9 > * {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-}
+    .form-check-card .card {
+        border: 2px solid #e9ecef;
+        transition: all 0.2s;
+        cursor: pointer;
+    }
+    .form-check-card .form-check-input:checked + .form-check-label .card {
+        border-color: #0d6efd;
+        background-color: #f8f9ff;
+    }
+    .form-check-input {
+        position: absolute;
+        opacity: 0;
+    }
+    .video-preview-section video {
+        border-radius: 8px;
+        box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+    }
 </style>
 {% endblock %}
 
 {% block content %}
-<div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
-    <h1 class="h2">{{ episode.show.title }} - Episode {{ episode.episode_number }}</h1>
-    <div class="btn-toolbar mb-2 mb-md-0">
-        <div class="btn-group me-2">
-            {% if user_role != 'Read Only' %}
-                <a href="{% url 'admin_dashboard:episode_edit' episode.id %}" class="btn btn-sm btn-success">
-                    <i class="fas fa-edit"></i> Edit Episode
-                </a>
-            {% endif %}
-            <a href="{% url 'admin_dashboard:show_detail' episode.show.id %}" class="btn btn-sm btn-outline-secondary">
-                <i class="fas fa-arrow-left"></i> Back to Show
-            </a>
-        </div>
-    </div>
-</div>
-
-<div class="row">
-    <!-- Episode Information -->
-    <div class="col-lg-8">
-        <!-- Episode Details -->
-        <div class="card mb-4">
-            <div class="card-header">
-                <h5 class="card-title mb-0">Episode Information</h5>
-            </div>
-            <div class="card-body">
-                <div class="row">
-                    <div class="col-md-6">
-                        <p><strong>Title:</strong> {{ episode.title }}</p>
-                        <p><strong>Episode Number:</strong> {{ episode.episode_number }}</p>
-                        <p><strong>Coin Cost:</strong> {{ episode.coin_cost }}</p>
-                    </div>
-                    <div class="col-md-6">
-                        <p><strong>Status:</strong> 
-                            {% if episode.processing_status == 'ready' %}
-                                <span class="badge bg-success">Ready</span>
-                            {% elif episode.processing_status == 'processing' %}
-                                <span class="badge bg-warning">Processing</span>
-                            {% elif episode.processing_status == 'failed' %}
-                                <span class="badge bg-danger">Failed</span>
-                            {% else %}
-                                <span class="badge bg-secondary">{{ episode.processing_status|title }}</span>
-                            {% endif %}
-                        </p>
-                        <p><strong>Active:</strong> 
-                            {% if episode.is_active %}
-                                <span class="badge bg-success">Yes</span>
-                            {% else %}
-                                <span class="badge bg-secondary">No</span>
-                            {% endif %}
-                        </p>
-                        <p><strong>Created:</strong> {{ episode.created_at|date:"M d, Y H:i" }}</p>
-                    </div>
+{% csrf_token %}
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-lg-8">
+            <!-- Episode Header -->
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <div>
+                    <h1 class="h3 mb-1">{{ episode.title }}</h1>
+                    <p class="text-muted mb-0">
+                        <i class="fas fa-tv"></i> {{ episode.show.title }} - Episode {{ episode.episode_number }}
+                    </p>
                 </div>
-            </div>
-        </div>
-
-        <!-- Video Upload Section -->
-        {% if user_role != 'Read Only' %}
-        <div class="card mb-4">
-            <div class="card-header d-flex justify-content-between align-items-center">
-                <h5 class="card-title mb-0">
-                    <i class="fas fa-video"></i> Video Content
-                </h5>
-                {% if episode.cloudflare_video_id %}
-                    <button type="button" class="btn btn-sm btn-outline-info" onclick="refreshVideoStatus()">
-                        <i class="fas fa-sync-alt"></i> Refresh Status
-                    </button>
-                {% endif %}
-            </div>
-            <div class="card-body">
-                <!-- Generating Upload URL Progress (shown during external API call) -->
-                <div id="upload-progress" class="mb-4" style="display: none;">
-                    <div class="alert alert-info shadow-sm border-0">
-                        <div class="d-flex align-items-center">
-                            <div class="spinner-border spinner-border-sm me-3" role="status"></div>
-                            <div>
-                                <h6 class="mb-1"><strong>🔗 Generating Secure Upload URL...</strong></h6>
-                                <small class="text-muted">Please wait, this will only take a moment.</small>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Upload Progress Bar (shown during upload) -->
-                <div id="upload-progress-bar" class="mb-4" style="display: none;">
-                    <div class="alert alert-info shadow-sm border-0">
-                        <div class="d-flex justify-content-between align-items-center mb-2">
-                            <h6 class="mb-0"><strong>📤 Uploading Video</strong></h6>
-                            <span id="upload-percentage" class="badge bg-primary">0%</span>
-                        </div>
-                        <div class="progress mb-2" style="height: 25px;">
-                            <div class="progress-bar progress-bar-striped progress-bar-animated" 
-                                 id="progress-bar" role="progressbar" style="width: 0%; font-weight: bold; font-size: 14px;"></div>
-                        </div>
-                        <div class="d-flex align-items-center text-muted">
-                            <div class="spinner-border spinner-border-sm me-2" role="status"></div>
-                            <small id="upload-status">Starting upload...</small>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Processing Status (shown during video processing) -->
-                <div id="processing-status" class="text-center py-4" style="display: none;">
-                    <div class="alert alert-primary shadow-sm border-0">
-                        <div class="mb-3">
-                            <div class="spinner-border text-primary" style="width: 3rem; height: 3rem;" role="status"></div>
-                        </div>
-                        <h5 class="mb-2"><strong>🎬 Upload Complete!</strong></h5>
-                        <p class="mb-0">
-                            <small id="processing-status-text">Video is being processed by Cloudflare Stream. This may take a few minutes...</small>
-                        </p>
-                        <div class="mt-2">
-                            <small class="text-muted">⏱️ Checking status automatically...</small>
-                        </div>
-                    </div>
-                </div>
-
-                {% if episode.cloudflare_video_id %}
-                    <div class="alert alert-info">
-                        <strong>Video ID:</strong> {{ episode.cloudflare_video_id }}<br>
-                        <strong>Processing Status:</strong> <span id="video-status">{{ episode.processing_status }}</span><br>
-                        {% if episode.video_duration %}
-                            <strong>Duration:</strong> {{ episode.video_duration|floatformat:0 }} seconds
-                        {% endif %}
-                    </div>
-
-                    <!-- Video Preview Section -->
-                    {% if episode.processing_status == 'ready' %}
-                    <div class="video-preview-section mb-4">
-                        <div class="d-flex justify-content-between align-items-center mb-3">
-                            <h6 class="mb-0">
-                                <i class="fas fa-play-circle"></i> Video Preview
-                            </h6>
-                            <button type="button" class="btn btn-sm btn-outline-primary" id="load-preview-btn">
-                                <i class="fas fa-eye"></i> Load Preview
-                            </button>
-                        </div>
-                        
-                        <!-- Video Player Container -->
-                        <div id="video-preview-container" style="display: none;">
-                            <div class="ratio ratio-16x9 mb-3" style="background-color: #000; border-radius: 8px; overflow: hidden;">
-                                <video id="video-preview-player" controls preload="none" class="w-100 h-100">
-                                    Your browser does not support HLS video playback.
-                                </video>
-                            </div>
-                            
-                            <!-- Audio Track Selection -->
-                            <div id="audio-track-selection" class="mb-3 d-flex align-items-center gap-2" style="display: none;">
-                                <label for="audio-track-select" class="form-label mb-0">
-                                    <i class="fas fa-volume-up"></i> Audio Language:
-                                </label>
-                                <select id="audio-track-select" class="form-select form-select-sm w-auto" onchange="switchAudioTrack()">
-                                    <option value="">Loading tracks...</option>
-                                </select>
-                                <small class="text-muted">
-                                    <i class="fas fa-sync-alt"></i> Client-side switching via HLS.js
-                                </small>
-                            </div>
-                            
-                            <!-- Preview Controls -->
-                            <div class="d-flex justify-content-between align-items-center">
-                                <small class="text-muted">
-                                    <i class="fas fa-info-circle"></i> 
-                                    Preview expires in 30 minutes. For production playback, use the main app.
-                                </small>
-                                <button type="button" class="btn btn-sm btn-outline-secondary" onclick="debugAudioTracks()" title="Debug Audio Tracks">
-                                    <i class="fas fa-bug"></i> Debug
-                                </button>
-                            </div>
-                        </div>
-                        
-                        <!-- Loading State -->
-                        <div id="video-preview-loading" style="display: none;">
-                            <div class="d-flex align-items-center justify-content-center" style="height: 200px;">
-                                <div class="text-center">
-                                    <div class="spinner-border text-primary mb-2" role="status">
-                                        <span class="visually-hidden">Loading...</span>
-                                    </div>
-                                    <div class="small text-muted">Generating preview URL...</div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                    {% endif %}
-                    
-                    {% if episode.processing_status == 'pending' or episode.processing_status == 'uploading' or episode.processing_status == 'error' %}
-                        {% if episode.processing_status == 'error' %}
-                        <div class="alert alert-warning mb-3">
-                            <i class="fas fa-exclamation-triangle"></i> 
-                            <strong>Upload Failed!</strong> The video could not be processed. Try uploading again with a different method.
-                        </div>
-                        {% else %}
-                        <div class="alert alert-info mb-3">
-                            <i class="fas fa-info-circle"></i> 
-                            Ready to upload video. Choose your upload method below.
-                        </div>
-                        {% endif %}
-                        
-                        <!-- Direct Upload Option -->
-                        <div class="card mb-3">
-                            <div class="card-body">
-                                <h6 class="card-title"><i class="fas fa-cloud-upload-alt"></i> Direct Upload</h6>
-                                <p class="text-muted small mb-3">Upload files directly from your computer (up to 200MB)</p>
-                                
-                                <div class="d-flex align-items-center gap-2 mb-2">
-                                    <input type="file" id="direct-upload-file-input" class="form-control" accept="video/*" style="max-width: 400px;">
-                                    <button type="button" class="btn btn-primary" onclick="startDirectUpload()">
-                                        <i class="fas fa-upload"></i> Upload
-                                    </button>
-                                </div>
-                                <small class="text-muted">MP4, MOV, AVI, MKV, WebM • Max 200MB</small>
-                            </div>
-                        </div>
-                        
-                        <!-- Upload from URL Option -->
-                        <div class="card mb-3">
-                            <div class="card-body">
-                                <h6 class="card-title"><i class="fas fa-link"></i> Import from URL</h6>
-                                <p class="text-muted small mb-3">Import from Dropbox, direct server URLs, or other public sources (any size)</p>
-                                
-                                <div class="d-flex align-items-center gap-2 mb-2">
-                                    <input type="url" id="video-url-input" class="form-control" placeholder="https://example.com/video.mp4 or Dropbox direct link" style="max-width: 500px;">
-                                    <button type="button" class="btn btn-success" onclick="uploadFromUrl()">
-                                        <i class="fas fa-cloud-download-alt"></i> Import
-                                    </button>
-                                </div>
-                                <small class="text-muted">
-                                    <i class="fas fa-exclamation-triangle text-warning"></i> <strong>Note:</strong> Google Drive links often don't work with URL import. Use direct upload for Google Drive files, or try Dropbox/direct URLs.
-                                </small>
-                            </div>
-                        </div>
-                    {% elif episode.processing_status == 'failed' %}
-                        <div class="alert alert-danger">
-                            <i class="fas fa-exclamation-triangle"></i>
-                            Video processing failed. You may need to upload again.
-                        </div>
-                        <button type="button" class="btn btn-primary" onclick="generateUploadUrl()">
-                            <i class="fas fa-upload"></i> Generate New Upload URL
-                        </button>
-                    {% endif %}
-                {% else %}
-                    <div class="card">
-                        <div class="card-body text-center py-5">
-                            <i class="fas fa-cloud-upload-alt fa-3x text-muted mb-3"></i>
-                            <h5>Upload Episode Video</h5>
-                            <p class="text-muted">Click below to start the upload process</p>
-                            <button type="button" class="btn btn-primary" onclick="generateUploadUrl()">
-                                <i class="fas fa-upload"></i> Start Upload
-                            </button>
-                        </div>
-                    </div>
-                {% endif %}
-            </div>
-        </div>
-        {% endif %}
-
-        <!-- Audio Tracks Section -->
-        <div class="card">
-            <div class="card-header d-flex justify-content-between align-items-center">
-                <h5 class="card-title mb-0">
-                    <i class="fas fa-volume-up"></i> Audio Tracks
-                </h5>
-                <div class="btn-group" role="group">
-                    <button type="button" class="btn btn-sm btn-outline-info" onclick="refreshAudioTracks()">
-                        <i class="fas fa-sync-alt"></i> Refresh
-                    </button>
-                    {% if user_role != 'Read Only' %}
-                        <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#addAudioModal">
-                            <i class="fas fa-plus"></i> Add Audio Track
-                        </button>
-                    {% endif %}
-                </div>
-            </div>
-            <div class="card-body">
-                {% if audio_tracks %}
-                    <div class="table-responsive">
-                        <table class="table table-striped">
-                            <thead>
-                                <tr>
-                                    <th>Language</th>
-                                    <th>Label</th>
-                                    <th>File</th>
-                                    <th>Default</th>
-                                    <th>Status</th>
-                                    <th>Actions</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {% for track in audio_tracks %}
-                                <tr>
-                                    <td>
-                                        {% if track.language.image %}
-                                            <img src="{{ track.language.image.url }}" alt="{{ track.language.name }}" 
-                                                 class="rounded me-1" style="width: 20px; height: 20px;">
-                                        {% endif %}
-                                        {{ track.language.name }}
-                                    </td>
-                                    <td>{{ track.display_label }}</td>
-                                    <td>
-                                        {% if track.audio_file %}
-                                            <span class="text-success">
-                                                <i class="fas fa-file-audio"></i> Uploaded
-                                            </span>
-                                        {% else %}
-                                            <span class="text-muted">No file</span>
-                                        {% endif %}
-                                    </td>
-                                    <td>
-                                        {% if track.is_default %}
-                                            <span class="badge bg-primary">Default</span>
-                                        {% else %}
-                                            <span class="text-muted">-</span>
-                                        {% endif %}
-                                    </td>
-                                    <td>
-                                        {% if track.processing_status == 'ready' %}
-                                            <span class="badge bg-success">Ready</span>
-                                        {% elif track.processing_status == 'processing' %}
-                                            <span class="badge bg-warning">Processing</span>
-                                        {% elif track.processing_status == 'failed' %}
-                                            <span class="badge bg-danger">Failed</span>
-                                        {% else %}
-                                            <span class="badge bg-secondary">{{ track.processing_status|title }}</span>
-                                        {% endif %}
-                                    </td>
-                                    <td>
-                                        {% if user_role != 'Read Only' %}
-                                            <div class="btn-group" role="group">
-                                                {% if not track.is_default %}
-                                                    <button class="btn btn-sm btn-outline-primary" 
-                                                            onclick="setDefaultAudioTrack({{ track.id }})"
-                                                            title="Set as Default">
-                                                        <i class="fas fa-star"></i>
-                                                    </button>
-                                                {% endif %}
-                                                <button class="btn btn-sm btn-outline-danger" 
-                                                        onclick="removeAudioTrack({{ track.id }})"
-                                                        title="Remove Track">
-                                                    <i class="fas fa-trash"></i>
-                                                </button>
-                                            </div>
-                                        {% endif %}
-                                    </td>
-                                </tr>
-                                {% endfor %}
-                            </tbody>
-                        </table>
-                    </div>
-                {% else %}
-                    <div class="text-center py-4">
-                        <i class="fas fa-volume-mute fa-3x text-muted mb-3"></i>
-                        <p class="text-muted">No audio tracks added yet</p>
-                        {% if user_role != 'Read Only' %}
-                            <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addAudioModal">
-                                <i class="fas fa-plus"></i> Add First Audio Track
-                            </button>
-                        {% endif %}
-                    </div>
-                {% endif %}
-            </div>
-        </div>
-    </div>
-
-    <!-- Sidebar -->
-    <div class="col-lg-4">
-        <!-- Quick Actions -->
-        <div class="card">
-            <div class="card-header">
-                <h5 class="card-title mb-0">Quick Actions</h5>
-            </div>
-            <div class="card-body">
-                <div class="d-grid gap-2">
-                    {% if user_role != 'Read Only' %}
-                        {% if episode.processing_status == 'ready' %}
-                            <button class="btn btn-success" disabled>
-                                <i class="fas fa-check-circle"></i> Episode Ready
-                            </button>
-                        {% else %}
-                            <button class="btn btn-outline-warning" onclick="refreshVideoStatus()">
-                                <i class="fas fa-sync-alt"></i> Check Status
-                            </button>
-                        {% endif %}
-                    {% endif %}
-                    
-                    <a href="{% url 'admin_dashboard:show_detail' episode.show.id %}" class="btn btn-outline-primary">
-                        <i class="fas fa-tv"></i> View Show
+                <div>
+                    <a href="{% url 'admin_dashboard:show_detail' episode.show.id %}" class="btn btn-outline-secondary">
+                        <i class="fas fa-arrow-left"></i> Back to Show
                     </a>
                 </div>
             </div>
-        </div>
 
-        <!-- Episode Statistics -->
-        <div class="card mt-3">
-            <div class="card-header">
-                <h5 class="card-title mb-0">Statistics</h5>
-            </div>
-            <div class="card-body">
-                <div class="row text-center">
-                    <div class="col-6">
-                        <h4 class="text-primary">{{ episode.total_views }}</h4>
-                        <small class="text-muted">Total Views</small>
-                    </div>
-                    <div class="col-6">
-                        <h4 class="text-info">{{ audio_tracks|length }}</h4>
-                        <small class="text-muted">Audio Tracks</small>
-                    </div>
+            <!-- Video Provider Selection -->
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h5 class="card-title mb-0">
+                        <i class="fas fa-video"></i> Video Provider
+                    </h5>
                 </div>
-            </div>
-        </div>
-    </div>
-</div>
-
-<!-- Add Audio Track Modal -->
-{% if user_role != 'Read Only' %}
-<div class="modal fade" id="addAudioModal" tabindex="-1">
-    <div class="modal-dialog">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title">Add Audio Track</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-            </div>
-            <form id="audioTrackForm" enctype="multipart/form-data">
-                <div class="modal-body">
-                    {% csrf_token %}
-                    <div class="mb-3">
-                        <label for="language_id" class="form-label">Language *</label>
-                        <select class="form-select" id="language_id" name="language_id" required>
-                            <option value="">Select Language</option>
-                            {% for language in languages %}
-                                <option value="{{ language.id }}">{{ language.name }} ({{ language.code }})</option>
-                            {% endfor %}
-                        </select>
+                <div class="card-body">
+                    <div class="alert alert-info">
+                        <i class="fas fa-info-circle"></i> 
+                        Choose your video hosting provider. Each provider has different features and capabilities.
                     </div>
                     
-                    <div class="mb-3">
-                        <div class="form-text text-muted">
-                            <i class="fas fa-info-circle"></i> Track label is automatically generated from the selected language
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <div class="form-check form-check-card">
+                                <input class="form-check-input" type="radio" name="provider" id="provider-cloudflare" 
+                                       value="cloudflare" {% if not episode.video_provider or episode.video_provider == 'cloudflare' %}checked{% endif %}
+                                       onchange="switchProvider('cloudflare')">
+                                <label class="form-check-label" for="provider-cloudflare">
+                                    <div class="card h-100">
+                                        <div class="card-body text-center">
+                                            <i class="fas fa-cloud fa-2x text-primary mb-2"></i>
+                                            <h6>Cloudflare Stream</h6>
+                                            <small class="text-muted">
+                                                Integrated video + audio tracks<br>
+                                                Multi-language support<br>
+                                                Established workflow
+                                            </small>
+                                        </div>
+                                    </div>
+                                </label>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-check form-check-card">
+                                <input class="form-check-input" type="radio" name="provider" id="provider-bunny" 
+                                       value="bunny" {% if episode.video_provider == 'bunny' %}checked{% endif %}
+                                       onchange="switchProvider('bunny')">
+                                <label class="form-check-label" for="provider-bunny">
+                                    <div class="card h-100">
+                                        <div class="card-body text-center">
+                                            <i class="fas fa-video fa-2x text-warning mb-2"></i>
+                                            <h6>Bunny CDN</h6>
+                                            <small class="text-muted">
+                                                High-performance video hosting<br>
+                                                TUS resumable uploads<br>
+                                                Global CDN distribution
+                                            </small>
+                                        </div>
+                                    </div>
+                                </label>
+                            </div>
                         </div>
                     </div>
-                    
-                    <div class="mb-3">
-                        <label for="audio_file" class="form-label">Audio File *</label>
-                        <input type="file" class="form-control" id="audio_file" name="audio_file" 
-                               accept="audio/*" required>
-                        <div class="form-text">Supported formats: MP3, WAV, AAC, OGG</div>
+                </div>
+            </div>
+
+            <!-- ===== CLOUDFLARE STREAM SECTION (Video + Audio Integration) ===== -->
+            <div id="cloudflare-section" style="display: {% if not episode.video_provider or episode.video_provider == 'cloudflare' %}block{% else %}none{% endif %};">
+                
+                <!-- Cloudflare Video Status -->
+                {% if episode.cloudflare_video_id %}
+                    <div class="card mb-4">
+                        <div class="card-header">
+                            <h5 class="card-title mb-0">
+                                <i class="fas fa-cloud text-primary"></i> Cloudflare Stream Video
+                            </h5>
+                        </div>
+                        <div class="card-body">
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <strong>Video ID:</strong> {{ episode.cloudflare_video_id }}<br>
+                                    <strong>Status:</strong> <span id="cloudflare-video-status" class="badge bg-{% if episode.cloudflare_processing_status == 'ready' %}success{% elif episode.cloudflare_processing_status == 'processing' %}warning{% elif episode.cloudflare_processing_status == 'failed' %}danger{% else %}secondary{% endif %}">{{ episode.cloudflare_processing_status|default:'unknown' }}</span><br>
+                                    {% if episode.video_duration %}
+                                        <strong>Duration:</strong> {{ episode.video_duration|floatformat:0 }} seconds
+                                    {% endif %}
+                                </div>
+                                <div class="col-md-6 text-end">
+                                    <button type="button" class="btn btn-sm btn-outline-info me-2" onclick="refreshVideoStatus()">
+                                        <i class="fas fa-sync-alt"></i> Refresh Status
+                                    </button>
+                                    {% if episode.cloudflare_processing_status == 'ready' %}
+                                        <button type="button" class="btn btn-sm btn-primary" onclick="generatePreviewUrl()">
+                                            <i class="fas fa-play"></i> Preview
+                                        </button>
+                                    {% elif episode.cloudflare_processing_status == 'failed' %}
+                                        <button type="button" class="btn btn-sm btn-danger" onclick="retryCloudflareUpload()">
+                                            <i class="fas fa-redo"></i> Try Again
+                                        </button>
+                                    {% endif %}
+                                </div>
+                            </div>
+                            
+                            <!-- Video Preview -->
+                            {% if episode.cloudflare_processing_status == 'ready' %}
+                                <div class="video-preview-section mt-3" id="cloudflare-video-preview" style="display: none;">
+                                    <video id="cloudflare-video-player" controls preload="metadata" style="width: 100%; max-height: 400px;">
+                                        <p>Your browser doesn't support video playback.</p>
+                                    </video>
+                                </div>
+                            {% endif %}
+                        </div>
                     </div>
-                    
-                    <div class="form-check">
-                        <input class="form-check-input" type="checkbox" id="is_default" name="is_default">
-                        <label class="form-check-label" for="is_default">
-                            Set as default audio track
-                        </label>
+                {% endif %}
+
+                <!-- Cloudflare Upload Interface -->
+                {% if not episode.cloudflare_video_id or episode.cloudflare_processing_status == 'pending' or episode.cloudflare_processing_status == 'failed' %}
+                    <div class="card mb-4">
+                        <div class="card-header">
+                            <h5 class="card-title mb-0">
+                                <i class="fas fa-upload"></i> Upload Video to Cloudflare
+                            </h5>
+                        </div>
+                        <div class="card-body">
+                            {% if not episode.cloudflare_video_id %}
+                                <div class="alert alert-info mb-3">
+                                    <i class="fas fa-info-circle"></i> 
+                                    Upload your video to Cloudflare Stream. Audio tracks can be added after video processing is complete.
+                                </div>
+                            {% endif %}
+                            
+                            <div id="cloudflare-upload-methods">
+                                <!-- Direct Upload -->
+                                <div class="card mb-3">
+                                    <div class="card-body">
+                                        <h6><i class="fas fa-cloud-upload-alt"></i> Direct Upload (up to 200MB)</h6>
+                                        <div class="row align-items-end">
+                                            <div class="col-md-8">
+                                                <input type="file" id="cloudflare-file-input" class="form-control" accept="video/*">
+                                            </div>
+                                            <div class="col-md-4">
+                                                <button type="button" class="btn btn-primary w-100" onclick="startCloudflareDirectUpload()">
+                                                    <i class="fas fa-upload"></i> Upload
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <!-- URL Upload -->
+                                <div class="card mb-3">
+                                    <div class="card-body">
+                                        <h6><i class="fas fa-link"></i> Upload from URL</h6>
+                                        <div class="row align-items-end">
+                                            <div class="col-md-8">
+                                                <input type="url" id="cloudflare-url-input" class="form-control" placeholder="https://example.com/video.mp4">
+                                            </div>
+                                            <div class="col-md-4">
+                                                <button type="button" class="btn btn-success w-100" onclick="startCloudflareUrlUpload()">
+                                                    <i class="fas fa-download"></i> Import
+                                                </button>
+                                            </div>
+                                        </div>
+                                        <small class="text-muted">Note: Google Drive links often don't work. Use Dropbox or direct URLs.</small>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                {% endif %}
+
+                <!-- Cloudflare Audio Tracks (only show if video exists) -->
+                {% if episode.cloudflare_video_id %}
+                    <div class="card mb-4">
+                        <div class="card-header d-flex justify-content-between align-items-center">
+                            <h5 class="card-title mb-0">
+                                <i class="fas fa-volume-up"></i> Audio Tracks
+                            </h5>
+                            <div class="btn-group" role="group">
+                                <button type="button" class="btn btn-sm btn-outline-info" onclick="refreshAudioTracks()">
+                                    <i class="fas fa-sync-alt"></i> Refresh
+                                </button>
+                                {% if user_role != 'Read Only' and episode.cloudflare_processing_status == 'ready' %}
+                                    <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#addAudioModal">
+                                        <i class="fas fa-plus"></i> Add Audio Track
+                                    </button>
+                                {% endif %}
+                            </div>
+                        </div>
+                        <div class="card-body">
+                            {% if audio_tracks %}
+                                <div class="table-responsive">
+                                    <table class="table table-striped">
+                                        <thead>
+                                            <tr>
+                                                <th>Language</th>
+                                                <th>Label</th>
+                                                <th>File</th>
+                                                <th>Default</th>
+                                                <th>Status</th>
+                                                <th>Actions</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="audio-tracks-table">
+                                            {% for track in audio_tracks %}
+                                            <tr id="track-{{ track.id }}">
+                                                <td>
+                                                    {% if track.language.image %}
+                                                        <img src="{{ track.language.image.url }}" alt="{{ track.language.name }}" 
+                                                             class="rounded me-1" style="width: 20px; height: 20px;">
+                                                    {% endif %}
+                                                    {{ track.language.name }}
+                                                </td>
+                                                <td>{{ track.display_label }}</td>
+                                                <td>
+                                                    {% if track.audio_file %}
+                                                        <span class="text-success">
+                                                            <i class="fas fa-file-audio"></i> Uploaded
+                                                        </span>
+                                                    {% else %}
+                                                        <span class="text-muted">No file</span>
+                                                    {% endif %}
+                                                </td>
+                                                <td>
+                                                    {% if track.is_default %}
+                                                        <span class="badge bg-primary">Default</span>
+                                                    {% else %}
+                                                        <span class="text-muted">-</span>
+                                                    {% endif %}
+                                                </td>
+                                                <td>
+                                                    <span class="badge bg-{% if track.processing_status == 'ready' %}success{% elif track.processing_status == 'processing' %}warning{% else %}danger{% endif %}">
+                                                        {{ track.processing_status|default:'unknown' }}
+                                                    </span>
+                                                </td>
+                                                <td>
+                                                    {% if user_role != 'Read Only' %}
+                                                        {% if not track.is_default %}
+                                                            <button type="button" class="btn btn-sm btn-outline-primary me-1" onclick="setDefaultAudioTrack({{ track.id }})">
+                                                                <i class="fas fa-star"></i>
+                                                            </button>
+                                                        {% endif %}
+                                                        <button type="button" class="btn btn-sm btn-outline-danger" onclick="removeAudioTrack({{ track.id }})">
+                                                            <i class="fas fa-trash"></i>
+                                                        </button>
+                                                    {% endif %}
+                                                </td>
+                                            </tr>
+                                            {% endfor %}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            {% else %}
+                                <div class="text-center py-4">
+                                    <i class="fas fa-volume-mute fa-2x text-muted mb-3"></i>
+                                    <h6>No Audio Tracks</h6>
+                                    <p class="text-muted">Audio tracks will be available after video processing is complete.</p>
+                                </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                {% endif %}
+            </div>
+
+            <!-- ===== BUNNY CDN SECTION (Video Hosting and Streaming) ===== -->
+            <div id="bunny-section" style="display: {% if episode.video_provider == 'bunny' %}block{% else %}none{% endif %};">
+                
+                <!-- Bunny Video Status -->
+                {% if episode.bunny_video_id %}
+                    <div class="card mb-4">
+                        <div class="card-header">
+                            <h5 class="card-title mb-0">
+                                <i class="fas fa-video text-warning"></i> Bunny CDN Video
+                            </h5>
+                        </div>
+                        <div class="card-body">
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <strong>Video ID:</strong> {{ episode.bunny_video_id }}<br>
+                                    <strong>Status:</strong> <span id="bunny-video-status" class="badge bg-{% if episode.bunny_processing_status == 'ready' %}success{% elif episode.bunny_processing_status == 'processing' %}warning{% elif episode.bunny_processing_status == 'failed' %}danger{% else %}secondary{% endif %}">{{ episode.bunny_processing_status|default:'unknown' }}</span><br>
+                                    {% if episode.video_duration %}
+                                        <strong>Duration:</strong> {{ episode.video_duration|floatformat:0 }} seconds
+                                    {% endif %}
+                                </div>
+                                <div class="col-md-6 text-end">
+                                    <button type="button" class="btn btn-sm btn-outline-info me-2" onclick="refreshBunnyStatus()">
+                                        <i class="fas fa-sync-alt"></i> Refresh Status
+                                    </button>
+                                    {% if episode.bunny_processing_status == 'ready' %}
+                                        <button type="button" class="btn btn-sm btn-primary" onclick="generateBunnyPreviewUrl()">
+                                            <i class="fas fa-play"></i> Preview
+                                        </button>
+                                    {% elif episode.bunny_processing_status == 'failed' %}
+                                        <button type="button" class="btn btn-sm btn-danger" onclick="retryBunnyUpload()">
+                                            <i class="fas fa-redo"></i> Try Again
+                                        </button>
+                                    {% endif %}
+                                </div>
+                            </div>
+                            
+                            <!-- Video Preview -->
+                            {% if episode.bunny_processing_status == 'ready' %}
+                                <div class="video-preview-section mt-3" id="bunny-video-preview" style="display: none;">
+                                    <video id="bunny-video-player" controls preload="metadata" crossorigin="anonymous" style="width: 100%; max-height: 400px;">
+                                        <p>Your browser doesn't support video playback.</p>
+                                    </video>
+                                </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                {% endif %}
+
+                <!-- Bunny Upload Interface -->
+                {% if not episode.bunny_video_id or episode.bunny_processing_status == 'pending' or episode.bunny_processing_status == 'failed' %}
+                    <div class="card mb-4">
+                        <div class="card-header">
+                            <h5 class="card-title mb-0">
+                                <i class="fas fa-upload"></i> Upload Video to Bunny CDN
+                            </h5>
+                        </div>
+                        <div class="card-body">
+                            {% if not episode.bunny_video_id %}
+                                <div class="alert alert-info mb-3">
+                                    <i class="fas fa-info-circle"></i> 
+                                    Upload your video to Bunny CDN. Choose file upload for videos on your computer or import from web links.
+                                </div>
+                            {% endif %}
+                                                            
+                                <!-- TUS Resumable Upload -->
+                                <div class="card mb-3">
+                                    <div class="card-body">
+                                        <h6><i class="fas fa-upload"></i> Upload Video File</h6>
+                                        <p class="text-muted small mb-3">Upload videos from your computer. Files are uploaded in chunks for reliability - you can close your browser and resume later if needed.</p>
+                                        
+                                        <!-- File input -->
+                                        <div class="row align-items-end mb-3">
+                                            <div class="col-md-8">
+                                                <label for="bunny-tus-file-input" class="form-label">Select Video File</label>
+                                                <input type="file" id="bunny-tus-file-input" class="form-control" accept="video/*">
+                                            </div>
+                                            <div class="col-md-4">
+                                                <label class="form-label">&nbsp;</label>
+                                                <button type="button" class="btn btn-primary w-100" onclick="startBunnyTusUpload()">
+                                                    <i class="fas fa-upload"></i> Upload Video
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <!-- URL Upload -->
+                                <div class="card mb-3">
+                                    <div class="card-body">
+                                        <h6><i class="fas fa-link"></i> Import from Web Link</h6>
+                                        <div class="row align-items-end">
+                                            <div class="col-md-8">
+                                                <input type="url" id="bunny-url-input" class="form-control" placeholder="https://example.com/video.mp4">
+                                            </div>
+                                            <div class="col-md-4">
+                                                <button type="button" class="btn btn-success w-100" onclick="startBunnyUrlUpload()">
+                                                    <i class="fas fa-download"></i> Import Video
+                                                </button>
+                                            </div>
+                                        </div>
+                                        <small class="text-muted">Enter a direct link to your video file. Works with Dropbox links (add ?dl=1) and direct file URLs.</small>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                {% endif %}
+                
+                <!-- Bunny CDN Features Info -->
+                {% if not episode.bunny_video_id %}
+                    <div class="card mb-4">
+                        <div class="card-body">
+                            <h6><i class="fas fa-info-circle text-info"></i> Why Choose Bunny CDN?</h6>
+                            <div class="row">
+                                <div class="col-md-4">
+                                    <div class="d-flex align-items-center mb-2">
+                                        <i class="fas fa-globe text-success me-2"></i>
+                                        <span>Worldwide Fast Delivery</span>
+                                    </div>
+                                </div>
+                                <div class="col-md-4">
+                                    <div class="d-flex align-items-center mb-2">
+                                        <i class="fas fa-shield-alt text-warning me-2"></i>
+                                        <span>Reliable Uploads</span>
+                                    </div>
+                                </div>
+                                <div class="col-md-4">
+                                    <div class="d-flex align-items-center mb-2">
+                                        <i class="fas fa-tachometer-alt text-primary me-2"></i>
+                                        <span>High Quality Streaming</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                {% endif %}
+            </div>
+
+            <!-- Upload Progress Indicator (shared) -->
+            <div id="upload-progress" style="display: none;">
+                <div class="card border-primary">
+                    <div class="card-body text-center">
+                        <div class="d-flex align-items-center justify-content-center mb-3">
+                            <div class="spinner-border text-primary me-3" role="status">
+                                <span class="visually-hidden">Loading...</span>
+                            </div>
+                            <h6 class="mb-0"><strong id="upload-progress-text">🔗 Generating Upload URL...</strong></h6>
+                        </div>
+                        <div class="progress mb-2" style="display: none;" id="upload-progress-bar">
+                            <div class="progress-bar" role="progressbar" style="width: 0%"></div>
+                        </div>
+                        <p class="mb-0"><small id="upload-progress-details">Please wait...</small></p>
                     </div>
                 </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-primary">Add Audio Track</button>
+            </div>
+
+        </div>
+
+        <!-- Sidebar -->
+        <div class="col-lg-4">
+            <!-- Episode Info -->
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h6 class="card-title mb-0">Episode Information</h6>
                 </div>
-            </form>
+                <div class="card-body">
+                    <table class="table table-borderless table-sm">
+                        <tr>
+                            <td><strong>Show:</strong></td>
+                            <td>{{ episode.show.title }}</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Episode:</strong></td>
+                            <td>{{ episode.episode_number }}</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Title:</strong></td>
+                            <td>{{ episode.title }}</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Status:</strong></td>
+                            <td>
+                                <span class="badge bg-{% if episode.is_active %}success{% else %}secondary{% endif %}">
+                                    {% if episode.is_active %}Active{% else %}Inactive{% endif %}
+                                </span>
+                            </td>
+                        </tr>
+                        {% if episode.coin_price %}
+                        <tr>
+                            <td><strong>Price:</strong></td>
+                            <td>{{ episode.coin_price }} coins</td>
+                        </tr>
+                        {% endif %}
+                    </table>
+                </div>
+            </div>
+
+            <!-- Quick Actions -->
+            <div class="card">
+                <div class="card-header">
+                    <h6 class="card-title mb-0">Quick Actions</h6>
+                </div>
+                <div class="card-body">
+                    <div class="d-grid gap-2">
+                        <a href="{% url 'admin_dashboard:episode_edit' episode.id %}" class="btn btn-outline-primary">
+                            <i class="fas fa-edit"></i> Edit Episode
+                        </a>
+                        <button type="button" class="btn btn-outline-info" onclick="refreshPage()">
+                            <i class="fas fa-sync-alt"></i> Refresh Page
+                        </button>
+                    </div>
+                </div>
+            </div>
         </div>
     </div>
 </div>
-{% endif %}
-{% endblock %}
 
-{% block extra_js %}
-<!-- TUS Resumable Upload Library -->
-<script src="https://cdn.jsdelivr.net/npm/tus-js-client@3.1.1/dist/tus.min.js"></script>
+<!-- Modals would go here (audio track modal, etc.) -->
 
 <script>
-// Ensure episode ID is properly defined
-const episodeId = {{ episode.id|default:"null" }};
+// Get CSRF token for requests
+const episodeCsrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value || '{{ csrf_token }}';
+const episodeId = {{ episode.id }};
 
-// Validate episode ID exists
-if (!episodeId || episodeId === null) {
-    console.error('Episode ID is not defined! Cannot initialize page functions.');
-}
-
-// Global variables for upload management
-let currentUploadUrl = '';
-let currentTusEndpoint = '';
-let currentVideoId = '';
-let statusPollInterval = null;
-let tusUpload = null;  // TUS upload instance for resume capability
-
-// Detect file size and decide upload method
-function detectUploadMethod(file) {
-    const fileSizeMB = file.size / (1024 * 1024);
-    const LARGE_FILE_THRESHOLD = 200; // 200MB threshold (Cloudflare direct upload limit ~200-300MB)
+// Provider switching functionality
+function switchProvider(provider) {
+    const cloudflareSection = document.getElementById('cloudflare-section');
+    const bunnySection = document.getElementById('bunny-section');
     
-    console.log(`File size: ${fileSizeMB.toFixed(1)}MB`);
-    
-    if (fileSizeMB > LARGE_FILE_THRESHOLD) {
-        console.log('Large file detected, using TUS resumable upload');
-        return 'tus';
-    } else {
-        console.log('Regular file size, using direct upload');
-        return 'direct';
-    }
-}
-
-function generateUploadUrl() {
-    const uploadProgress = document.getElementById('upload-progress');
-    const uploadSection = document.getElementById('upload-section');
-    const uploadInterface = document.getElementById('upload-interface');
-    
-    // Find and disable the button
-    const buttons = document.querySelectorAll('button[onclick="generateUploadUrl()"]');
-    buttons.forEach(btn => {
-        btn.disabled = true;
-        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Generating...';
-    });
-    
-    // Show loading state
-    uploadProgress.style.display = 'block';
-    if (uploadSection) uploadSection.style.display = 'none';
-    
-    fetch(`/dashboard/episodes/${episodeId}/generate-upload-url/`, {
-        method: 'POST',
-        headers: {
-            'X-CSRFToken': csrfToken,
-            'Content-Type': 'application/json',
-        },
-    })
-    .then(response => response.json())
-    .then(data => {
-        uploadProgress.style.display = 'none';
-        
-        if (data.success) {
-            currentUploadUrl = data.upload_url;
-            document.getElementById('upload-url').value = data.upload_url;
-            uploadInterface.style.display = 'block';
-            
-            // Show success message
-            showAlert('success', data.message);
-        } else {
-            showAlert('error', data.error);
-            if (uploadSection) uploadSection.style.display = 'block';
-            
-            // Re-enable buttons
-            buttons.forEach(btn => {
-                btn.disabled = false;
-                btn.innerHTML = '<i class="fas fa-upload"></i> Generate Upload URL';
-            });
-        }
-    })
-    .catch(error => {
-        console.error('Error:', error);
-        uploadProgress.style.display = 'none';
-        if (uploadSection) uploadSection.style.display = 'block';
-        showAlert('error', 'Failed to generate upload URL');
-        
-        // Re-enable buttons
-        buttons.forEach(btn => {
-            btn.disabled = false;
-            btn.innerHTML = '<i class="fas fa-upload"></i> Generate Upload URL';
-        });
-    });
-}
-
-function startTusUpload(file, tusEndpoint) {
-    console.log('Starting TUS upload to:', tusEndpoint);
-    
-    // Create TUS upload - use uploadUrl (not endpoint) to resume existing session
-    tusUpload = new tus.Upload(file, {
-        uploadUrl: tusEndpoint,  // Use existing upload URL from backend
-        retryDelays: [0, 1000, 3000, 5000, 10000],  // Retry with exponential backoff
-        chunkSize: 5 * 1024 * 1024,  // 5MB chunks
-        metadata: {
-            filename: file.name,
-            filetype: file.type,
-            episode_id: episodeId.toString()
-        },
-        onError: function(error) {
-            console.error('TUS upload error:', error);
-            
-            // Check if it's a network error that can be resumed
-            if (error.originalRequest) {
-                showAlert('warning', 'Upload paused due to network error. Retrying...');
-            } else {
-                showAlert('error', `Upload failed: ${error.message}`);
-                resetUploadInterface();
-            }
-        },
-        onProgress: function(bytesUploaded, bytesTotal) {
-            const percentage = (bytesUploaded / bytesTotal * 100);
-            const uploadedMB = (bytesUploaded / (1024 * 1024)).toFixed(1);
-            const totalMB = (bytesTotal / (1024 * 1024)).toFixed(1);
-            
-            updateUploadProgress(
-                percentage,
-                `Uploading: ${uploadedMB}MB / ${totalMB}MB (resumable)`
-            );
-        },
-        onSuccess: function() {
-            console.log('TUS upload completed!');
-            updateUploadProgress(100, 'Upload complete!');
-            
-            setTimeout(() => {
-                document.getElementById('upload-progress-bar').style.display = 'none';
-                const processingStatus = document.getElementById('processing-status');
-                if (processingStatus) {
-                    processingStatus.style.display = 'block';
-                }
-                
-                showAlert('success', 'Video uploaded! Now processing...');
-                startStatusPolling();
-            }, 1000);
-        },
-        onShouldRetry: function(err, retryAttempt, options) {
-            const status = err.originalResponse ? err.originalResponse.getStatus() : 0;
-            
-            // Retry on network errors and 5xx errors
-            if (status === 0 || status >= 500) {
-                console.log(`Retrying upload (attempt ${retryAttempt})...`);
-                showAlert('info', `Retrying (attempt ${retryAttempt})...`);
-                return true;
-            }
-            
-            return status >= 400 && status < 500 ? false : true;
-        }
-    });
-    
-    // Start the upload
-    tusUpload.start();
-    window.currentTusUpload = tusUpload;  // Store for manual resume if needed
-}
-
-function startDirectUpload() {
-    const fileInput = document.getElementById('direct-upload-file-input');
-    const file = fileInput.files[0];
-    
-    if (!file) {
-        showAlert('error', 'Please select a video file to upload');
-        return;
+    if (provider === 'cloudflare') {
+        cloudflareSection.style.display = 'block';
+        bunnySection.style.display = 'none';
+    } else if (provider === 'bunny') {
+        cloudflareSection.style.display = 'none';
+        bunnySection.style.display = 'block';
     }
     
-    // Check file size (200MB limit for direct upload)
-    const maxSize = 200 * 1024 * 1024; // 200MB in bytes
-    if (file.size > maxSize) {
-        const fileSizeMB = (file.size / (1024 * 1024)).toFixed(1);
-        showAlert('error', `File too large (${fileSizeMB}MB). Files over 200MB require TUS upload via backend script. See instructions above.`);
-        return;
-    }
-    
-    // Show upload progress UI
-    const uploadProgressBar = document.getElementById('upload-progress-bar');
-    if (uploadProgressBar) {
-        uploadProgressBar.style.display = 'block';
-        updateUploadProgress(0, 'Starting direct upload...');
-    }
-    
-    // Use the direct upload method
-    uploadVideoToCloudflare(file);
+    console.log(`Switched to ${provider} provider`);
 }
 
-function uploadFromUrl() {
-    const urlInput = document.getElementById('video-url-input');
-    const videoUrl = urlInput.value.trim();
-    
-    if (!videoUrl) {
-        showAlert('error', 'Please enter a video URL');
-        return;
-    }
-    
-    // Validate URL format
-    try {
-        new URL(videoUrl);
-    } catch (e) {
-        showAlert('error', 'Please enter a valid URL');
-        return;
-    }
-    
-    // Show upload progress UI
-    const uploadProgressBar = document.getElementById('upload-progress-bar');
-    if (uploadProgressBar) {
-        uploadProgressBar.style.display = 'block';
-        updateUploadProgress(0, 'Initiating URL upload...');
-    }
-    
-    // Disable the upload button to prevent double submissions
-    const uploadBtn = event.target;
-    uploadBtn.disabled = true;
-    uploadBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Uploading...';
-    
-    // Send request to backend
-    fetch(`/dashboard/episodes/${episodeId}/upload-from-url/`, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            'X-CSRFToken': getCsrfToken()
-        },
-        body: JSON.stringify({
-            video_url: videoUrl
-        })
-    })
-    .then(response => response.json())
-    .then(data => {
-        if (data.success) {
-            updateUploadProgress(50, 'URL received. Cloudflare is downloading...');
-            
-            // Store the video ID
-            currentVideoId = data.video_id;
-            
-            console.log('URL upload initiated successfully:', data.video_id);
-            
-            // Hide upload progress and show processing status
-            setTimeout(() => {
-                document.getElementById('upload-progress-bar').style.display = 'none';
-                const processingStatus = document.getElementById('processing-status');
-                if (processingStatus) {
-                    processingStatus.style.display = 'block';
-                }
-                
-                showAlert('success', 'Video URL submitted! Cloudflare is downloading and processing the video...');
-                
-                // Start polling for status updates
-                startStatusPolling();
-            }, 1000);
-        } else {
-            console.error('URL upload failed:', data.error);
-            
-            // Parse error message for user-friendly display
-            let errorMsg = data.error || 'Failed to upload from URL';
-            
-            // Check for Google Drive specific error
-            if (errorMsg.includes('HEAD') || errorMsg.includes('range request')) {
-                errorMsg = 'Google Drive link cannot be accessed by Cloudflare. Please ensure:\n' +
-                           '1. File is shared as "Anyone with the link"\n' +
-                           '2. Use a different hosting service (Dropbox, direct server URL)\n' +
-                           '3. Or upload the file directly instead';
-            }
-            
-            showAlert('error', errorMsg);
-            resetUploadInterface();
-        }
-        
-        // Re-enable the button
-        uploadBtn.disabled = false;
-        uploadBtn.innerHTML = '<i class="fas fa-cloud-download-alt"></i> Import from URL';
-    })
-    .catch(error => {
-        console.error('Error uploading from URL:', error);
-        showAlert('error', 'Failed to upload from URL. Please check your connection and try again.');
-        resetUploadInterface();
-        
-        // Re-enable the button
-        uploadBtn.disabled = false;
-        uploadBtn.innerHTML = '<i class="fas fa-cloud-download-alt"></i> Import from URL';
-    });
-}
-
-function getCsrfToken() {
-    const cookies = document.cookie.split(';');
-    for (let cookie of cookies) {
-        const [name, value] = cookie.trim().split('=');
-        if (name === 'csrftoken') {
-            return value;
-        }
-    }
-    return '';
-}
-
-function uploadVideoToCloudflare(file) {
-    const formData = new FormData();
-    formData.append('file', file);
-    
-    const xhr = new XMLHttpRequest();
-    
-    // Track upload progress
-    xhr.upload.addEventListener('progress', (e) => {
-        if (e.lengthComputable) {
-            const percentComplete = (e.loaded / e.total) * 100;
-            updateUploadProgress(percentComplete, 'Uploading...');
-        }
-    });
-    
-    // Handle upload completion
-    xhr.addEventListener('load', () => {
-        if (xhr.status === 200 || xhr.status === 201) {
-            updateUploadProgress(100, 'Upload complete!');
-            
-            console.log('Upload completed successfully');
-            
-            // Hide upload progress and show processing status
-            setTimeout(() => {
-                document.getElementById('upload-progress-bar').style.display = 'none';
-                const processingStatus = document.getElementById('processing-status');
-                if (processingStatus) {
-                    processingStatus.style.display = 'block';
-                }
-                
-                showAlert('success', 'Video uploaded successfully! Now processing on Cloudflare...');
-                
-                // Start polling for status updates
-                startStatusPolling();
-            }, 1000);
-        } else {
-            console.error('Upload failed with status:', xhr.status);
-            showAlert('error', 'Upload failed. Please try again.');
-            resetUploadInterface();
-        }
-    });
-    
-    // Handle upload errors
-    xhr.addEventListener('error', () => {
-        showAlert('error', 'Upload failed. Please check your connection and try again.');
-        resetUploadInterface();
-    });
-    
-    // Start the upload
-    xhr.open('POST', currentUploadUrl);
-    xhr.send(formData);
-}
-
-function updateUploadProgress(percent, status) {
-    const progressBar = document.getElementById('progress-bar');
-    const percentage = document.getElementById('upload-percentage');
-    const statusText = document.getElementById('upload-status');
-    
-    if (progressBar && percentage && statusText) {
-        const roundedPercent = Math.round(percent);
-        progressBar.style.width = percent + '%';
-        progressBar.textContent = roundedPercent + '%';  // Show percentage inside the bar
-        percentage.textContent = roundedPercent + '%';   // Also show in badge
-        statusText.textContent = status;
-        console.log(`Upload progress: ${roundedPercent}% - ${status}`);
-    } else {
-        console.error('Progress bar elements not found!', {progressBar, percentage, statusText});
-    }
-}
-
-function startStatusPolling() {
-    console.log('Starting status polling...');
-    
-    // Poll every 3 seconds for status updates
-    statusPollInterval = setInterval(() => {
-        fetch(`/dashboard/episodes/${episodeId}/refresh-status/`, {
-            method: 'POST',
-            headers: {
-                'X-CSRFToken': csrfToken,
-                'Content-Type': 'application/json',
-            },
-        })
-        .then(response => response.json())
-        .then(data => {
-            console.log('Status poll response:', data);
-            
-            if (data.success) {
-                const status = data.status;
-                
-                // Update processing status message based on current state
-                const processingStatusText = document.getElementById('processing-status-text');
-                if (processingStatusText) {
-                    const statusMessages = {
-                        'pending': 'Video is queued for processing...',
-                        'uploading': 'Video is being uploaded to Cloudflare...',
-                        'processing': 'Video is being processed by Cloudflare Stream...',
-                        'ready': 'Video processing complete!',
-                        'failed': 'Processing failed'
-                    };
-                    processingStatusText.textContent = statusMessages[status] || 'Processing video...';
-                    console.log('Updated processing status text to:', statusMessages[status]);
-                }
-                
-                if (status === 'ready') {
-                    // Processing complete!
-                    clearInterval(statusPollInterval);
-                    document.getElementById('processing-status').style.display = 'none';
-                    showAlert('success', 'Video processed successfully! Reloading page...');
-                    setTimeout(() => location.reload(), 1500);
-                } else if (status === 'failed') {
-                    // Processing failed
-                    clearInterval(statusPollInterval);
-                    document.getElementById('processing-status').style.display = 'none';
-                    showAlert('error', 'Video processing failed. Please try uploading again.');
-                    resetUploadInterface();
-                }
-                // Continue polling for 'pending', 'uploading', 'processing' states
-            }
-        })
-        .catch(error => {
-            console.error('Status polling error:', error);
-        });
-    }, 3000);
-}
-
-function resetUploadInterface() {
-    // Reset upload progress elements if they exist
-    const uploadProgressBar = document.getElementById('upload-progress-bar');
-    const processingStatus = document.getElementById('processing-status');
-    
-    if (uploadProgressBar) {
-        uploadProgressBar.style.display = 'none';
-    }
-    if (processingStatus) {
-        processingStatus.style.display = 'none';
-    }
-    
-    // Clear file inputs if they exist
-    const directUploadInput = document.getElementById('direct-upload-file-input');
-    const videoUrlInput = document.getElementById('video-url-input');
-    
-    if (directUploadInput) {
-        directUploadInput.value = '';
-    }
-    if (videoUrlInput) {
-        videoUrlInput.value = '';
-    }
-    
-    // Clear any polling intervals
-    if (statusPollInterval) {
-        clearInterval(statusPollInterval);
-        statusPollInterval = null;
-    }
-}
-
-function refreshVideoStatus() {
-    const button = event.target;
-    const originalText = button.innerHTML;
-    
-    button.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Refreshing...';
-    button.disabled = true;
-    
-    fetch(`/dashboard/episodes/${episodeId}/refresh-status/`, {
-        method: 'POST',
-        headers: {
-            'X-CSRFToken': csrfToken,
-            'Content-Type': 'application/json',
-        },
-    })
-    .then(response => response.json())
-    .then(data => {
-        if (data.success) {
-            const statusElement = document.getElementById('video-status');
-            if (statusElement) {
-                statusElement.textContent = data.status;
-            }
-            
-            if (data.updated) {
-                showAlert('info', 'Video status updated');
-                setTimeout(() => location.reload(), 1500);
-            } else {
-                showAlert('info', `Current status: ${data.status}`);
-            }
-        } else {
-            showAlert('error', 'Failed to refresh status');
-        }
-    })
-    .catch(error => {
-        console.error('Error refreshing status:', error);
-        showAlert('error', 'Failed to refresh status');
-    })
-    .finally(() => {
-        button.innerHTML = originalText;
-        button.disabled = false;
-    });
-}
-
-// Audio track management functions
-function removeAudioTrack(trackId) {
-    if (!confirm('Are you sure you want to remove this audio track?')) {
-        return;
-    }
-    
-    fetch(`/dashboard/episodes/${episodeId}/audio-tracks/${trackId}/remove/`, {
-        method: 'POST',
-        headers: {
-            'X-CSRFToken': csrfToken,
-            'Content-Type': 'application/json',
-        },
-    })
-    .then(response => response.json())
-    .then(data => {
-        if (data.success) {
-            showAlert('success', data.message);
-            location.reload();
-        } else {
-            showAlert('error', data.error);
-        }
-    })
-    .catch(error => {
-        console.error('Error:', error);
-        showAlert('error', 'Failed to remove audio track');
-    });
-}
-
-function setDefaultAudioTrack(trackId) {
-    fetch(`/dashboard/episodes/${episodeId}/audio-tracks/${trackId}/set-default/`, {
-        method: 'POST',
-        headers: {
-            'X-CSRFToken': csrfToken,
-            'Content-Type': 'application/json',
-        },
-    })
-    .then(response => response.json())
-    .then(data => {
-        if (data.success) {
-            showAlert('success', data.message);
-            location.reload();
-        } else {
-            showAlert('error', data.error);
-        }
-    })
-    .catch(error => {
-        console.error('Error:', error);
-        showAlert('error', 'Failed to set default audio track');
-    });
-}
-
-function refreshAudioTracks() {
-    const refreshBtn = event.target;
-    const originalText = refreshBtn.innerHTML;
-    refreshBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Refreshing...';
-    refreshBtn.disabled = true;
-    
-    fetch(`/dashboard/episodes/${episodeId}/refresh-audio-tracks/`, {
-        method: 'POST',
-        headers: {
-            'X-CSRFToken': csrfToken,
-            'Content-Type': 'application/json',
-        },
-    })
-    .then(response => response.json())
-    .then(data => {
-        if (data.success) {
-            // Build detailed message
-            let message = data.message;
-            
-            // Show details of synced tracks
-            if (data.created_tracks && data.created_tracks.length > 0) {
-                const languages = data.created_tracks.map(t => t.language).join(', ');
-                message += `\n\n✅ Synced from Cloudflare: ${languages}`;
-                console.log('📥 Created tracks from Cloudflare:', data.created_tracks);
-            }
-            
-            if (data.updated_tracks && data.updated_tracks.length > 0) {
-                const languages = data.updated_tracks.map(t => t.language).join(', ');
-                message += `\n\n🔄 Updated tracks: ${languages}`;
-                console.log('🔄 Updated tracks:', data.updated_tracks);
-            }
-            
-            showAlert('success', message);
-            
-            // Reload if any changes were made
-            if ((data.updated_tracks && data.updated_tracks.length > 0) || 
-                (data.created_tracks && data.created_tracks.length > 0)) {
-                setTimeout(() => location.reload(), 1500);
-            }
-        } else {
-            showAlert('error', data.error);
-        }
-    })
-    .catch(error => {
-        console.error('Error:', error);
-        showAlert('error', 'Failed to refresh audio tracks');
-    })
-    .finally(() => {
-        refreshBtn.innerHTML = originalText;
-        refreshBtn.disabled = false;
-    });
-}
-
+// Utility functions
 function showAlert(type, message) {
-    const alertClass = type === 'success' ? 'alert-success' : 
-                     type === 'error' ? 'alert-danger' : 
-                     type === 'info' ? 'alert-info' : 'alert-warning';
-    
-    const alert = document.createElement('div');
-    alert.className = `alert ${alertClass} alert-dismissible fade show`;
-    alert.innerHTML = `
+    // Create and show alert
+    const alertDiv = document.createElement('div');
+    alertDiv.className = `alert alert-${type} alert-dismissible fade show`;
+    alertDiv.innerHTML = `
         ${message}
         <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
     `;
-    document.querySelector('.main').prepend(alert);
     
-    // Auto-dismiss after 5 seconds
+    // Insert at top of main content
+    const container = document.querySelector('.col-lg-8');
+    container.insertBefore(alertDiv, container.firstChild);
+    
+    // Auto dismiss after 5 seconds
     setTimeout(() => {
-        if (alert.parentNode) {
-            alert.remove();
+        if (alertDiv.parentNode) {
+            alertDiv.remove();
         }
     }, 5000);
 }
 
-// Audio track form submission
-document.getElementById('audioTrackForm').addEventListener('submit', function(e) {
-    e.preventDefault();
+function showUploadProgress(show = true) {
+    const progressDiv = document.getElementById('upload-progress');
+    if (progressDiv) {
+        progressDiv.style.display = show ? 'block' : 'none';
+    }
+}
+
+function updateUploadProgress(text, details = '') {
+    const textEl = document.getElementById('upload-progress-text');
+    const detailsEl = document.getElementById('upload-progress-details');
     
-    const formData = new FormData(this);
-    const submitBtn = this.querySelector('button[type="submit"]');
-    const originalText = submitBtn.innerHTML;
+    if (textEl) textEl.textContent = text;
+    if (detailsEl) detailsEl.textContent = details;
+}
+
+// Restart upload for current provider (Cloudflare or Bunny CDN)
+function retryUpload() {
+    // Determine current provider and restart upload
+    const selectedProvider = document.querySelector('input[name="provider"]:checked').value;
     
-    submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Adding...';
-    submitBtn.disabled = true;
+    if (selectedProvider === 'cloudflare') {
+        generateCloudflareUploadUrl();
+    } else if (selectedProvider === 'bunny') {
+        generateBunnyUploadUrl();
+    }
+}
+
+// Video upload URL generation for provider-specific endpoints
+function generateCloudflareUploadUrl() {
+    showUploadProgress(true);
+    updateUploadProgress('🔗 Generating Cloudflare Upload URL...', 'Please wait...');
     
-    fetch(`/dashboard/episodes/${episodeId}/add-audio-track/`, {
+    fetch(`/dashboard/episodes/${episodeId}/generate-upload-url/`, {
         method: 'POST',
-        body: formData,
         headers: {
-            'X-CSRFToken': csrfToken,
+            'X-CSRFToken': episodeCsrfToken,
+            'Content-Type': 'application/json',
         },
     })
     .then(response => response.json())
     .then(data => {
+        showUploadProgress(false);
+        
         if (data.success) {
-            showAlert('success', data.message);
-            location.reload();
+            showAlert('success', data.message || 'Upload URL generated successfully!');
+            // Refresh page to show upload interface
+            setTimeout(() => location.reload(), 1000);
         } else {
-            showAlert('error', data.error);
-            submitBtn.innerHTML = originalText;
-            submitBtn.disabled = false;
+            showAlert('danger', data.error || 'Failed to generate upload URL');
         }
     })
     .catch(error => {
         console.error('Error:', error);
-        showAlert('error', 'Failed to add audio track');
-        submitBtn.innerHTML = originalText;
-        submitBtn.disabled = false;
+        showUploadProgress(false);
+        showAlert('danger', 'Failed to generate upload URL');
     });
-});
-
-// Video Preview Functions
-let currentPreviewUrl = null;
-let hlsPlayer = null;
-let backendAudioTracks = null; // Store audio tracks from backend
-
-// Enhanced debug function for troubleshooting audio tracks
-function debugAudioTracks() {
-    console.log('=== AUDIO TRACK DEBUG INFO ===');
-    console.log('Timestamp:', new Date().toISOString());
-    
-    // Backend audio tracks info
-    console.log('📋 Backend audio tracks:', backendAudioTracks);
-    if (backendAudioTracks && backendAudioTracks.length > 0) {
-        console.log('Backend track details:');
-        backendAudioTracks.forEach((track, index) => {
-            console.log(`  ${index + 1}. ${track.language_name} (${track.language_code})`);
-            console.log(`     - Cloudflare ID: ${track.cloudflare_track_id || 'NOT SET'}`);
-            console.log(`     - Cloudflare Label: ${track.cloudflare_label || 'NOT SET'}`);
-            console.log(`     - Is Default: ${track.is_default}`);
-            console.log(`     - Is Active: ${track.is_active}`);
-            console.log(`     - Processing Status: ${track.processing_status || 'UNKNOWN'}`);
-        });
-    } else {
-        console.warn('❌ No backend audio tracks available');
-    }
-    
-    // HLS Player info
-    if (hlsPlayer) {
-        console.log('🎬 HLS Player status:');
-        console.log('  - Player initialized:', !!hlsPlayer);
-        console.log('  - Has audioTracks array:', !!hlsPlayer.audioTracks);
-        console.log('  - Audio tracks count:', hlsPlayer.audioTracks ? hlsPlayer.audioTracks.length : 0);
-        
-        if (hlsPlayer.audioTracks && hlsPlayer.audioTracks.length > 0) {
-            console.log('  - HLS audio tracks:', hlsPlayer.audioTracks.map(t => ({
-                id: t.id,
-                name: t.name,
-                lang: t.lang,
-                default: t.default,
-                url: t.url || 'N/A'
-            })));
-            console.log('  - Current track index:', hlsPlayer.audioTrack);
-            console.log('  - Current track:', hlsPlayer.audioTracks[hlsPlayer.audioTrack] || 'NONE');
-        } else {
-            console.warn('  ❌ No HLS audio tracks detected');
-        }
-        
-        // Video element status
-        const video = document.getElementById('video-preview-player');
-        if (video) {
-            console.log('🎥 Video element status:');
-            console.log('  - Ready state:', video.readyState);
-            console.log('  - Network state:', video.networkState);
-            console.log('  - Has source:', !!video.src);
-            console.log('  - Duration:', video.duration);
-            console.log('  - Current time:', video.currentTime);
-            console.log('  - Paused:', video.paused);
-        }
-    } else {
-        console.warn('❌ HLS Player: Not initialized');
-    }
-    
-    // UI Elements status
-    const audioSelect = document.getElementById('audio-track-select');
-    const audioSelection = document.getElementById('audio-track-selection');
-    
-    console.log('🔧 UI Elements status:');
-    if (audioSelect) {
-        console.log('  - Select element found:', !!audioSelect);
-        console.log('  - Options count:', audioSelect.options.length);
-        console.log('  - Selected index:', audioSelect.selectedIndex);
-        console.log('  - Selected value:', audioSelect.value);
-        console.log('  - Options:', Array.from(audioSelect.options).map(opt => ({
-            value: opt.value,
-            text: opt.textContent,
-            selected: opt.selected,
-            cfId: opt.getAttribute('data-cloudflare-id'),
-            cfLabel: opt.getAttribute('data-cloudflare-label'),
-            isDefault: opt.getAttribute('data-is-default')
-        })));
-        console.log('  - Selection visibility:', audioSelection ? audioSelection.style.display : 'Element not found');
-    } else {
-        console.warn('  ❌ Audio select element not found');
-    }
-    
-    // Environment info
-    console.log('🌐 Environment:');
-    console.log('  - User agent:', navigator.userAgent);
-    console.log('  - HLS.js supported:', typeof Hls !== 'undefined' && Hls.isSupported());
-    console.log('  - Native HLS supported:', document.createElement('video').canPlayType('application/vnd.apple.mpegurl'));
-    console.log('  - Current preview URL:', currentPreviewUrl ? 'SET' : 'NOT SET');
-    
-    console.log('==============================');
 }
 
-function loadVideoPreview() {
-    const container = document.getElementById('video-preview-container');
-    const loading = document.getElementById('video-preview-loading');
-    const loadBtn = event.target;
+function generateBunnyUploadUrl() {
+    showUploadProgress(true);
+    updateUploadProgress('🔗 Generating Bunny CDN Upload URL...', 'Please wait...');
     
-    // Show loading state
-    loading.style.display = 'block';
-    container.style.display = 'none';
-    loadBtn.disabled = true;
-    
-    fetch(`/dashboard/episodes/${episodeId}/preview-url/`, {
+    fetch(`/dashboard/episodes/${episodeId}/bunny/generate-upload-url/`, {
         method: 'POST',
         headers: {
-            'X-CSRFToken': csrfToken,
+            'X-CSRFToken': episodeCsrfToken,
+            'Content-Type': 'application/json',
+        },
+    })
+    .then(response => response.json())
+    .then(data => {
+        showUploadProgress(false);
+        
+        if (data.success) {
+            showAlert('success', data.message || 'Upload URL generated successfully!');
+            // Refresh page to show upload interface
+            setTimeout(() => location.reload(), 1000);
+        } else {
+            showAlert('danger', data.error || 'Failed to generate upload URL');
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        showUploadProgress(false);
+        showAlert('danger', 'Failed to generate upload URL');
+    });
+}
+
+// Upload initiation functions for different providers and methods
+function startCloudflareDirectUpload() {
+    const fileInput = document.getElementById('cloudflare-file-input');
+    const file = fileInput.files[0];
+    
+    if (!file) {
+        showAlert('warning', 'Please select a file to upload');
+        return;
+    }
+    
+    generateCloudflareUploadUrl();
+}
+
+function startCloudflareUrlUpload() {
+    const urlInput = document.getElementById('cloudflare-url-input');
+    const videoUrl = urlInput.value.trim();
+    
+    if (!videoUrl) {
+        showAlert('warning', 'Please enter a video URL');
+        return;
+    }
+    
+    showUploadProgress(true);
+    updateUploadProgress('📥 Importing video from URL...', 'Cloudflare is downloading the video...');
+    
+    fetch(`/dashboard/episodes/${episodeId}/upload-from-url/`, {
+        method: 'POST',
+        headers: {
+            'X-CSRFToken': episodeCsrfToken,
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ video_url: videoUrl })
+    })
+    .then(response => response.json())
+    .then(data => {
+        showUploadProgress(false);
+        
+        if (data.success) {
+            showAlert('success', data.message || 'Video import started successfully!');
+            setTimeout(() => location.reload(), 2000);
+        } else {
+            showAlert('danger', data.error || 'Failed to import video');
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        showUploadProgress(false);
+        showAlert('danger', 'Failed to import video');
+    });
+}
+
+function startBunnyTusUpload() {
+    const fileInput = document.getElementById('bunny-tus-file-input');
+    const file = fileInput.files[0];
+    
+    if (!file) {
+        showAlert('warning', 'Please select a file to upload');
+        return;
+    }
+    
+    showUploadProgress(true);
+    updateUploadProgress('🔄 Generating TUS resumable upload...', 'Setting up resumable upload...');
+    
+    fetch(`/dashboard/episodes/${episodeId}/bunny/generate-tus-upload/`, {
+        method: 'POST',
+        headers: {
+            'X-CSRFToken': episodeCsrfToken,
             'Content-Type': 'application/json',
         },
     })
     .then(response => response.json())
     .then(data => {
         if (data.success) {
-            currentPreviewUrl = data.preview_url;
-            backendAudioTracks = data.audio_tracks || [];
-            
-            console.log('✅ Video preview data received:', {
-                video_id: data.video_id,
-                duration: data.duration,
-                audio_tracks_count: backendAudioTracks.length,
-                audio_tracks: backendAudioTracks
-            });
-            
-            // Populate audio track selector
-            const audioSelect = document.getElementById('audio-track-select');
-            const audioSelection = document.getElementById('audio-track-selection');
-            
-            if (audioSelect && backendAudioTracks.length > 0) {
-                // Clear existing options
-                audioSelect.innerHTML = '';
-                
-                // Populate with tracks from backend
-                backendAudioTracks.forEach(track => {
-                    const option = document.createElement('option');
-                    option.value = track.language_code; // Use language code (te, ml, ta) to match HLS track name
-                    option.textContent = `${track.language_name} [${track.language_code}]`;
-                    
-                    // Mark default track
-                    if (track.is_default) {
-                        option.textContent += ' (Default)';
-                        option.selected = true;
-                    }
-                    
-                    // Store metadata for reference
-                    option.setAttribute('data-cloudflare-id', track.cloudflare_track_id);
-                    option.setAttribute('data-language-name', track.language_name);
-                    
-                    audioSelect.appendChild(option);
-                });
-                
-                // Show audio track selection if multiple tracks available
-                if (backendAudioTracks.length > 1 && audioSelection) {
-                    audioSelection.style.display = 'flex';
-                    console.log('✅ Audio track selector populated with', backendAudioTracks.length, 'tracks');
-                }
-            }
-            
-            // Initialize HLS video player
-            initializeHLSPlayer(data.preview_url);
-            
-            // Show player
-            loading.style.display = 'none';
-            container.style.display = 'block';
-            
-            // Show success message with audio track info
-            let message = 'Video preview loaded successfully!';
-            if (backendAudioTracks.length > 1) {
-                message += ` Found ${backendAudioTracks.length} audio tracks. Use the dropdown to switch languages.`;
-            }
-            showAlert('success', message);
+            showAlert('success', 'TUS upload configuration ready! Starting upload...');
+            // Start actual TUS upload with the response data
+            performTusUpload(file, data);
         } else {
-            loading.style.display = 'none';
-            showAlert('error', data.error || 'Failed to load video preview');
+            showUploadProgress(false);
+            showAlert('danger', data.error || 'Failed to setup TUS upload');
         }
     })
     .catch(error => {
         console.error('Error:', error);
-        loading.style.display = 'none';
-        showAlert('error', 'Failed to load video preview');
+        showUploadProgress(false);
+        showAlert('danger', 'Failed to setup TUS upload');
+    });
+}
+
+function startBunnyUrlUpload() {
+    const urlInput = document.getElementById('bunny-url-input');
+    const videoUrl = urlInput.value.trim();
+    
+    if (!videoUrl) {
+        showAlert('warning', 'Please enter a video URL');
+        return;
+    }
+    
+    showUploadProgress(true);
+    updateUploadProgress('📥 Importing video to Bunny CDN...', 'Bunny CDN is downloading the video...');
+    
+    fetch(`/dashboard/episodes/${episodeId}/bunny/upload-from-url/`, {
+        method: 'POST',
+        headers: {
+            'X-CSRFToken': episodeCsrfToken,
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ video_url: videoUrl })
     })
-    .finally(() => {
-        loadBtn.disabled = false;
-    });
-}
-
-function initializeHLSPlayer(videoUrl) {
-    const video = document.getElementById('video-preview-player');
-    
-    // Destroy existing HLS instance if it exists
-    if (hlsPlayer) {
-        hlsPlayer.destroy();
-        hlsPlayer = null;
-    }
-    
-    // Check if HLS is supported
-    if (Hls.isSupported()) {
-        // Use HLS.js for browsers that support MSE
-        hlsPlayer = new Hls({
-            debug: false,
-            enableWorker: true,
-        });
+    .then(response => response.json())
+    .then(data => {
+        showUploadProgress(false);
         
-        hlsPlayer.loadSource(videoUrl);
-        hlsPlayer.attachMedia(video);
-        
-        // Handle HLS events
-        hlsPlayer.on(Hls.Events.MANIFEST_PARSED, function() {
-            console.log('HLS manifest parsed, video is ready to play');
-            
-            // Implement retry mechanism for audio track detection
-            let retryCount = 0;
-            const maxRetries = 5;
-            const retryInterval = 200;
-            
-            function checkAudioTracks() {
-                retryCount++;
-                console.log(`Checking audio tracks (attempt ${retryCount}/${maxRetries})`);
-                
-                if (hlsPlayer.audioTracks && hlsPlayer.audioTracks.length > 0) {
-                    console.log('✅ Available HLS audio tracks:', hlsPlayer.audioTracks.map(track => ({
-                        id: track.id,
-                        name: track.name,
-                        lang: track.lang,
-                        default: track.default
-                    })));
-                    
-                    // Validate that our UI tracks match HLS tracks
-                    const audioSelect = document.getElementById('audio-track-select');
-                    if (audioSelect && audioSelect.options.length > 0) {
-                        console.log('UI audio track options:', Array.from(audioSelect.options).map(opt => ({
-                            value: opt.value,
-                            text: opt.textContent,
-                            cfId: opt.getAttribute('data-cloudflare-id'),
-                            cfLabel: opt.getAttribute('data-cloudflare-label'),
-                            isDefault: opt.getAttribute('data-is-default')
-                        })));
-                        
-                        // Check for mismatches between backend and HLS tracks
-                        const backendLanguages = Array.from(audioSelect.options).map(opt => opt.value);
-                        const hlsLanguages = hlsPlayer.audioTracks.map(track => track.lang);
-                        
-                        console.log('Backend languages:', backendLanguages);
-                        console.log('HLS stream languages:', hlsLanguages);
-                        
-                        // Find any missing languages
-                        const missingInHLS = backendLanguages.filter(lang => !hlsLanguages.includes(lang));
-                        const extraInHLS = hlsLanguages.filter(lang => !backendLanguages.includes(lang));
-                        
-                        if (missingInHLS.length > 0) {
-                            console.warn('⚠️ Languages in backend but not in HLS stream:', missingInHLS);
-                        }
-                        if (extraInHLS.length > 0) {
-                            console.info('ℹ️ Extra languages in HLS stream:', extraInHLS);
-                        }
-                        
-                        // Set initial audio track based on dropdown selection
-                        if (audioSelect.selectedIndex >= 0) {
-                            const selectedOption = audioSelect.options[audioSelect.selectedIndex];
-                            const selectedLanguageCode = selectedOption.value; // e.g., "te", "ml", "ta"
-                            
-                            console.log('🎵 Setting initial audio track:', {
-                                selected_language_code: selectedLanguageCode,
-                                selected_language_name: selectedOption.getAttribute('data-language-name')
-                            });
-                            
-                            // Match HLS track by name field
-                            const hlsTrackIndex = hlsPlayer.audioTracks.findIndex(track => {
-                                return track.name === selectedLanguageCode;
-                            });
-                            
-                            if (hlsTrackIndex !== -1) {
-                                console.log(`✅ Setting initial audio track to index ${hlsTrackIndex} (${hlsPlayer.audioTracks[hlsTrackIndex].name})`);
-                                hlsPlayer.audioTrack = hlsTrackIndex;
-                            } else {
-                                console.warn(`⚠️ Could not find HLS track with name "${selectedLanguageCode}", using player default`);
-                            }
-                        }
-                    }
-                    
-                    // Auto-run debug after successful detection
-                    debugAudioTracks();
-                    return; // Success, stop retrying
-                }
-                
-                // No audio tracks detected yet
-                if (retryCount < maxRetries) {
-                    console.log(`⏳ No audio tracks detected yet, retrying in ${retryInterval}ms...`);
-                    setTimeout(checkAudioTracks, retryInterval);
-                } else {
-                    console.warn('❌ No multiple audio tracks detected in HLS stream after max retries');
-                    // Still run debug to show current state
-                    debugAudioTracks();
-                }
-            }
-            
-            // Start checking for audio tracks
-            checkAudioTracks();
-        });
-        
-        hlsPlayer.on(Hls.Events.ERROR, function(event, data) {
-            console.error('❌ HLS Error:', {
-                type: data.type,
-                details: data.details,
-                fatal: data.fatal,
-                reason: data.reason,
-                response: data.response,
-                url: data.url
-            });
-            
-            if (data.fatal) {
-                switch(data.type) {
-                    case Hls.ErrorTypes.NETWORK_ERROR:
-                        console.log('🔄 Attempting to recover from network error...');
-                        showAlert('warning', '🌐 Network error - attempting to reload...');
-                        try {
-                            hlsPlayer.startLoad();
-                        } catch (recoverError) {
-                            console.error('❌ Failed to recover from network error:', recoverError);
-                            showAlert('error', 'Network error - please reload the preview');
-                        }
-                        break;
-                        
-                    case Hls.ErrorTypes.MEDIA_ERROR:
-                        console.log('🔄 Attempting to recover from media error...');
-                        showAlert('warning', '🎬 Media error - attempting to recover...');
-                        try {
-                            hlsPlayer.recoverMediaError();
-                        } catch (recoverError) {
-                            console.error('❌ Failed to recover from media error:', recoverError);
-                            showAlert('error', 'Media playback error - please reload the preview');
-                        }
-                        break;
-                        
-                    case Hls.ErrorTypes.MUX_ERROR:
-                        console.error('❌ Mux error (stream format issue)');
-                        showAlert('error', 'Video format error - the stream may be corrupted');
-                        break;
-                        
-                    case Hls.ErrorTypes.KEY_SYSTEM_ERROR:
-                        console.error('❌ Key system error (DRM/encryption issue)');
-                        showAlert('error', 'Video encryption error - please check stream permissions');
-                        break;
-                        
-                    default:
-                        console.error('❌ Unknown fatal error');
-                        showAlert('error', `Fatal video error: ${data.details || 'Unknown error'}`);
-                        try {
-                            hlsPlayer.destroy();
-                            hlsPlayer = null;
-                        } catch (destroyError) {
-                            console.error('❌ Error destroying HLS player:', destroyError);
-                        }
-                        break;
-                }
-            } else {
-                // Non-fatal errors - just log them
-                console.warn('⚠️ Non-fatal HLS error:', data.details);
-                
-                // Check if it's audio-related
-                if (data.details && data.details.includes('audio')) {
-                    console.warn('⚠️ Audio-related error detected');
-                    showAlert('info', 'Audio loading issue detected - this may affect track switching');
-                }
-            }
-        });
-        
-    } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
-        // For Safari and other browsers with native HLS support
-        video.src = videoUrl;
-        video.addEventListener('loadedmetadata', function() {
-            console.log('Video metadata loaded (native HLS)');
-        });
-        
-    } else {
-        showAlert('error', 'HLS video playback is not supported in this browser');
-        return;
-    }
-}
-
-/**
- * Switch audio track using client-side HLS.js by matching Cloudflare track UIDs
- * The backend provides: {cloudflare_track_id: "3d5d930f260a13369ff45a7530108269", language_code: "ml"}
- * HLS.js exposes: {id: 0, lang: "en-3d5d930f...", name: "original"}
- * We match by finding the Cloudflare UID substring in the HLS lang field
- */
-function switchAudioTrack() {
-    console.log('🔄 switchAudioTrack() called - using client-side HLS.js switching');
-    
-    const select = document.getElementById('audio-track-select');
-    if (!select || !select.value) {
-        console.error('❌ No audio track selected');
-        return;
-    }
-    
-    if (!hlsPlayer || !hlsPlayer.audioTracks) {
-        console.error('❌ HLS player not initialized or no audio tracks available');
-        showAlert('error', 'Video player not ready. Please load the preview first.');
-        return;
-    }
-    
-    const selectedValue = select.value; // Language code: "te", "ml", "ta", etc.
-    const selectedOption = select.options[select.selectedIndex];
-    const languageName = selectedOption.textContent;
-    
-    console.log('🎯 Switching to:', {
-        languageCode: selectedValue,
-        languageName: languageName
-    });
-    
-    console.log('📋 Available HLS audio tracks:', hlsPlayer.audioTracks.map((t, idx) => ({
-        index: idx,
-        id: t.id,
-        name: t.name,
-        lang: t.lang
-    })));
-    
-    // Match HLS track by name field (e.g., "te", "ml", "ta")
-    const matchedIndex = hlsPlayer.audioTracks.findIndex(track => {
-        return track.name === selectedValue;
-    });
-    
-    if (matchedIndex !== -1) {
-        const previousIndex = hlsPlayer.audioTrack;
-        hlsPlayer.audioTrack = matchedIndex;
-        
-        console.log('✅ Successfully switched audio track:', {
-            from: previousIndex,
-            to: matchedIndex,
-            trackInfo: hlsPlayer.audioTracks[matchedIndex]
-        });
-        
-        showAlert('success', `✅ Switched to ${languageName}`);
-        
-        // Verify switch after a delay
-        setTimeout(() => {
-            console.log('🔍 Verification - Current audio track:', {
-                index: hlsPlayer.audioTrack,
-                track: hlsPlayer.audioTracks[hlsPlayer.audioTrack]
-            });
-        }, 500);
-    } else {
-        console.error('❌ No matching HLS audio track found for Cloudflare UID:', selectedCloudflareUID);
-        console.error('Available HLS langs:', hlsPlayer.audioTracks.map(t => t.lang));
-        showAlert('warning', `Could not find matching audio track for ${languageName}`);
-    }
-}
-
-// Auto-hide video preview after 30 minutes (when URL expires)
-setTimeout(() => {
-    const container = document.getElementById('video-preview-container');
-    if (container && container.style.display !== 'none') {
-        container.style.display = 'none';
-        
-        // Cleanup HLS player
-        if (hlsPlayer) {
-            hlsPlayer.destroy();
-            hlsPlayer = null;
+        if (data.success) {
+            showAlert('success', data.message || 'Video import started successfully!');
+            setTimeout(() => location.reload(), 2000);
+        } else {
+            showAlert('danger', data.error || 'Failed to import video');
         }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        showUploadProgress(false);
+        showAlert('danger', 'Failed to import video');
+    });
+}
+
+// TUS Resumable Upload Implementation - Handles large file uploads with pause/resume capability
+function performTusUpload(file, uploadConfig) {
+    const { tus_endpoint, headers, video_id } = uploadConfig;
+    
+    updateUploadProgress('📤 Starting TUS resumable upload...', `Uploading ${file.name}...`);
+    
+    // Check if tus library is available
+    if (typeof tus === 'undefined') {
+        showUploadProgress(false);
+        showAlert('danger', 'TUS library not loaded. Please refresh the page and try again.');
+        return;
+    }
+    
+    // Use fixed 25MB chunk size for optimal performance and reliability
+    const chunkSize = 25 * 1024 * 1024; // 25MB chunks
+    const chunkSizeFormatted = formatBytes(chunkSize);
+    const totalChunks = Math.ceil(file.size / chunkSize);
+    
+    console.log(`TUS Upload Configuration:`);
+    console.log(`- File: ${file.name} (${formatBytes(file.size)})`);
+    console.log(`- Chunk size: ${chunkSizeFormatted}`);
+    console.log(`- Total chunks: ${totalChunks}`);
+    console.log(`- Endpoint: ${tus_endpoint}`);
+    
+    updateUploadProgress('📤 Configuring upload...', `${totalChunks} chunks of ${chunkSizeFormatted} each`);
+    
+    // TUS configuration with optimized settings for reliable uploads
+    const upload = new tus.Upload(file, {
+        endpoint: tus_endpoint,
+        retryDelays: [0, 3000, 5000, 10000, 20000],
+        chunkSize: chunkSize,
+        parallelUploads: 1, // Sequential uploads for better reliability
+        removeFingerprintOnSuccess: true, // Clean up after success
+        storeFingerprintForResuming: true, // Enable resumability
+        metadata: {
+            filename: file.name,
+            filetype: file.type,
+            videoId: video_id
+        },
+        headers: {
+            'AuthorizationSignature': headers.AuthorizationSignature,
+            'AuthorizationExpire': headers.AuthorizationExpire,
+            'VideoId': headers.VideoId,
+            'LibraryId': headers.LibraryId
+        },
+        onError: function(error) {
+            console.error('TUS Upload failed:', error);
+            showUploadProgress(false);
+            
+            // Update backend status to failed
+            fetch(`/dashboard/episodes/${episodeId}/bunny/update-status/`, {
+                method: 'POST',
+                headers: {
+                    'X-CSRFToken': episodeCsrfToken,
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ 
+                    status: 'failed',
+                    video_id: video_id 
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    console.log('Failed status updated successfully:', data);
+                } else {
+                    console.error('Failed to update failed status:', data.error);
+                }
+            })
+            .catch(statusError => {
+                console.error('Error updating failed status:', statusError);
+            });
+            
+            // Show user-friendly error message
+            let errorMessage = 'Upload failed';
+            if (error.message) {
+                if (error.message.includes('network')) {
+                    errorMessage = 'Network error during upload. Please check your connection and try again.';
+                } else if (error.message.includes('413')) {
+                    errorMessage = 'File too large. Please choose a smaller file.';
+                } else if (error.message.includes('401') || error.message.includes('403')) {
+                    errorMessage = 'Authentication error. Please refresh the page and try again.';
+                } else {
+                    errorMessage = `Upload failed: ${error.message}`;
+                }
+            }
+            
+            showAlert('danger', errorMessage);
+            
+            // Refresh page after a delay to show the retry button
+            setTimeout(() => location.reload(), 3000);
+        },
+        onChunkComplete: function(actualChunkSize, bytesAccepted, bytesTotal) {
+            const chunkNumber = Math.floor((bytesAccepted - 1) / chunkSize) + 1;
+            const totalChunks = Math.ceil(bytesTotal / chunkSize);
+            console.log(`Chunk ${chunkNumber}/${totalChunks} completed (${formatBytes(actualChunkSize)})`);
+        },
+        onProgress: function(bytesUploaded, bytesTotal) {
+            const percentage = (bytesUploaded / bytesTotal * 100).toFixed(2);
+            const currentChunk = bytesUploaded === 0 ? 1 : Math.floor((bytesUploaded - 1) / chunkSize) + 1;
+            const totalChunks = Math.ceil(bytesTotal / chunkSize);
+            updateUploadProgress(
+                `📤 Uploading... ${percentage}%`,
+                `${formatBytes(bytesUploaded)} / ${formatBytes(bytesTotal)} • Chunk ${currentChunk}/${totalChunks} (${chunkSizeFormatted})`
+            );
+        },
+        onSuccess: function() {
+            updateUploadProgress('✅ Upload completed!', 'Video is now being processed...');
+            showAlert('success', 'Upload completed successfully! Video is now being processed.');
+            
+            // Update episode status to processing
+            fetch(`/dashboard/episodes/${episodeId}/bunny/update-status/`, {
+                method: 'POST',
+                headers: {
+                    'X-CSRFToken': episodeCsrfToken,
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ 
+                    status: 'processing',
+                    video_id: video_id 
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    console.log('Status updated successfully:', data);
+                    // Refresh page to show processing status
+                    setTimeout(() => location.reload(), 2000);
+                } else {
+                    console.error('Failed to update status:', data.error);
+                    showUploadProgress(false);
+                }
+            })
+            .catch(error => {
+                console.error('Error updating status:', error);
+                showUploadProgress(false);
+            });
+        }
+    });
+    
+    // Start the upload
+    upload.start();
+    
+    // Update status to uploading when upload actually begins
+    fetch(`/dashboard/episodes/${episodeId}/bunny/update-status/`, {
+        method: 'POST',
+        headers: {
+            'X-CSRFToken': episodeCsrfToken,
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ 
+            status: 'uploading',
+            video_id: video_id 
+        })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            console.log('Upload status updated to uploading:', data);
+        } else {
+            console.error('Failed to update upload status:', data.error);
+        }
+    })
+    .catch(error => {
+        console.error('Error updating upload status:', error);
+    });
+}
+
+// Helper function to format bytes
+function formatBytes(bytes, decimals = 2) {
+    if (bytes === 0) return '0 Bytes';
+    const k = 1024;
+    const dm = decimals < 0 ? 0 : decimals;
+    const sizes = ['Bytes', 'KB', 'MB', 'GB', 'TB', 'PB', 'EB', 'ZB', 'YB'];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(dm)) + ' ' + sizes[i];
+}
+
+// Video processing status refresh for provider monitoring
+function refreshBunnyStatus() {
+    showUploadProgress(true);
+    updateUploadProgress('🔄 Refreshing video status...', 'Checking Bunny CDN status...');
+    
+    fetch(`/dashboard/episodes/${episodeId}/bunny/refresh-status/`, {
+        method: 'POST',
+        headers: {
+            'X-CSRFToken': episodeCsrfToken,
+            'Content-Type': 'application/json',
+        },
+    })
+    .then(response => response.json())
+    .then(data => {
+        showUploadProgress(false);
         
-        showAlert('warning', 'Video preview expired. Click "Load Preview" to generate a new URL.');
-        currentPreviewUrl = null;
-    }
-}, 30 * 60 * 1000); // 30 minutes
+        if (data.success) {
+            showAlert('info', 'Status refreshed');
+            setTimeout(() => location.reload(), 1000);
+        } else {
+            showAlert('warning', data.error || 'Could not refresh status');
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        showUploadProgress(false);
+        showAlert('danger', 'Failed to refresh status');
+    });
+}
 
-// Cleanup HLS player when page is unloaded
+function refreshVideoStatus() {
+    showUploadProgress(true);
+    updateUploadProgress('🔄 Refreshing video status...', 'Checking Cloudflare status...');
+    
+    fetch(`/dashboard/episodes/${episodeId}/refresh-status/`, {
+        method: 'POST',
+        headers: {
+            'X-CSRFToken': episodeCsrfToken,
+            'Content-Type': 'application/json',
+        },
+    })
+    .then(response => response.json())
+    .then(data => {
+        showUploadProgress(false);
+        
+        if (data.success) {
+            showAlert('info', 'Status refreshed');
+            setTimeout(() => location.reload(), 1000);
+        } else {
+            showAlert('warning', data.error || 'Could not refresh status');
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        showUploadProgress(false);
+        showAlert('danger', 'Failed to refresh status');
+    });
+}
+
+// Video upload reset and retry handlers for failed processing states
+function retryBunnyUpload() {
+    if (!confirm('This will reset the current Bunny CDN video and allow you to upload a new one. Continue?')) {
+        return;
+    }
+    
+    showUploadProgress(true);
+    updateUploadProgress('🔄 Resetting Bunny CDN video...', 'Preparing for new upload...');
+    
+    // Reset the bunny video status to pending
+    fetch(`/dashboard/episodes/${episodeId}/bunny/update-status/`, {
+        method: 'POST',
+        headers: {
+            'X-CSRFToken': episodeCsrfToken,
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ 
+            status: 'pending'
+        })
+    })
+    .then(response => response.json())
+    .then(data => {
+        showUploadProgress(false);
+        
+        if (data.success) {
+            showAlert('success', 'Video reset successfully! You can now upload a new video.');
+            setTimeout(() => location.reload(), 1500);
+        } else {
+            showAlert('danger', data.error || 'Failed to reset video');
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        showUploadProgress(false);
+        showAlert('danger', 'Failed to reset video');
+    });
+}
+
+function retryCloudflareUpload() {
+    if (!confirm('This will reset the current Cloudflare video and allow you to upload a new one. Continue?')) {
+        return;
+    }
+    
+    showUploadProgress(true);
+    updateUploadProgress('🔄 Resetting Cloudflare video...', 'Preparing for new upload...');
+    
+    // Reset the cloudflare video status to pending  
+    fetch(`/dashboard/episodes/${episodeId}/cloudflare/update-status/`, {
+        method: 'POST',
+        headers: {
+            'X-CSRFToken': episodeCsrfToken,
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ 
+            status: 'pending'
+        })
+    })
+    .then(response => response.json())
+    .then(data => {
+        showUploadProgress(false);
+        
+        if (data.success) {
+            showAlert('success', 'Video reset successfully! You can now upload a new video.');
+            setTimeout(() => location.reload(), 1500);
+        } else {
+            showAlert('danger', data.error || 'Failed to reset video');
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        showUploadProgress(false);
+        showAlert('danger', 'Failed to reset video');
+    });
+}
+
+// Video preview URL generation and player setup for both providers
+function generatePreviewUrl() {
+    showUploadProgress(true);
+    updateUploadProgress('🎬 Generating preview URL...', 'Please wait...');
+    
+    fetch(`/dashboard/episodes/${episodeId}/preview-url/`, {
+        method: 'POST',
+        headers: {
+            'X-CSRFToken': episodeCsrfToken,
+            'Content-Type': 'application/json',
+        },
+    })
+    .then(response => response.json())
+    .then(data => {
+        showUploadProgress(false);
+        
+        if (data.success) {
+            const videoPlayer = document.getElementById('cloudflare-video-player');
+            const previewDiv = document.getElementById('cloudflare-video-preview');
+            
+            if (videoPlayer && previewDiv) {
+                videoPlayer.src = data.preview_url;
+                previewDiv.style.display = 'block';
+                showAlert('success', 'Preview loaded successfully!');
+            }
+        } else {
+            showAlert('danger', data.error || 'Failed to generate preview');
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        showUploadProgress(false);
+        showAlert('danger', 'Failed to generate preview');
+    });
+}
+
+function generateBunnyPreviewUrl() {
+    showUploadProgress(true);
+    updateUploadProgress('🎬 Generating Bunny preview URL...', 'Please wait...');
+    
+    fetch(`/dashboard/episodes/${episodeId}/bunny/preview-url/`, {
+        method: 'POST',
+        headers: {
+            'X-CSRFToken': episodeCsrfToken,
+            'Content-Type': 'application/json',
+        },
+    })
+    .then(response => response.json())
+    .then(data => {
+        showUploadProgress(false);
+        
+        if (data.success) {
+            const videoPlayer = document.getElementById('bunny-video-player');
+            const previewDiv = document.getElementById('bunny-video-preview');
+            
+            if (videoPlayer && previewDiv) {
+                // Use stream_url from the response
+                const streamUrl = data.stream_url || data.preview_url;
+                
+                // Check if the stream is HLS (m3u8)
+                if (streamUrl.includes('.m3u8')) {
+                    // Use HLS.js for m3u8 streams
+                    if (Hls.isSupported()) {
+                        // Destroy existing HLS instance if any
+                        if (window.bunnyHls) {
+                            window.bunnyHls.destroy();
+                        }
+                        
+                        window.bunnyHls = new Hls({
+                            debug: false,
+                            enableWorker: true,
+                            lowLatencyMode: false
+                        });
+                        
+                        window.bunnyHls.loadSource(streamUrl);
+                        window.bunnyHls.attachMedia(videoPlayer);
+                        
+                        window.bunnyHls.on(Hls.Events.MANIFEST_PARSED, function() {
+                            console.log('HLS manifest parsed, ready to play');
+                        });
+                        
+                        window.bunnyHls.on(Hls.Events.ERROR, function(event, data) {
+                            console.error('HLS error:', data);
+                            if (data.fatal) {
+                                let errorMsg = 'Video streaming error: ' + (data.details || 'Unknown error');
+                                if (data.response && data.response.code === 403) {
+                                    errorMsg += '. This may be due to Bunny CDN security settings. Check allowed domains configuration.';
+                                }
+                                showAlert('danger', errorMsg);
+                            }
+                        });
+                        
+                    } else if (videoPlayer.canPlayType('application/vnd.apple.mpegurl')) {
+                        // Safari can play HLS natively
+                        videoPlayer.src = streamUrl;
+                    } else {
+                        showAlert('warning', 'Your browser does not support HLS video streaming');
+                        return;
+                    }
+                } else {
+                    // Regular video file
+                    videoPlayer.src = streamUrl;
+                }
+                
+                previewDiv.style.display = 'block';
+                showAlert('success', 'Preview loaded successfully!');
+                
+                // Show debug information if available
+                if (data.domain_info || data.security_note) {
+                    console.log('Bunny CDN Info:', {
+                        domain: data.domain_info,
+                        note: data.security_note
+                    });
+                }
+                
+                // Scroll to video player
+                previewDiv.scrollIntoView({ behavior: 'smooth' });
+            }
+        } else {
+            showAlert('danger', data.error || 'Failed to generate preview');
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        showUploadProgress(false);
+        showAlert('danger', 'Failed to generate preview');
+    });
+}
+
+// Page utility functions and cleanup handlers
+function refreshPage() {
+    location.reload();
+}
+
+// Cleanup HLS instances when page unloads
 window.addEventListener('beforeunload', function() {
-    if (hlsPlayer) {
-        hlsPlayer.destroy();
+    if (window.bunnyHls) {
+        window.bunnyHls.destroy();
+        window.bunnyHls = null;
+    }
+    if (window.cloudflareHls) {
+        window.cloudflareHls.destroy();
+        window.cloudflareHls = null;
     }
 });
-
-// Initialize video preview button when DOM is ready
-document.addEventListener('DOMContentLoaded', function() {
-    const loadPreviewBtn = document.getElementById('load-preview-btn');
-    if (loadPreviewBtn) {
-        loadPreviewBtn.addEventListener('click', function(event) {
-            loadVideoPreview();
-        });
-        console.log('✅ Video preview button initialized successfully');
-    } else {
-        console.warn('⚠️ Load preview button not found - preview may not be available for this episode');
-    }
-});
-
-// Make function available globally for debugging
-window.loadVideoPreview = loadVideoPreview;
-window.debugAudioTracks = debugAudioTracks;
 
 </script>
 {% endblock %}
