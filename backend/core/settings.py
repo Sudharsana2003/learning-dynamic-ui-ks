@@ -312,7 +312,9 @@ AUTH_OTP_MAX_ATTEMPTS = os.environ.get("AUTH_OTP_MAX_ATTEMPTS", default=5)
 # RevenueCat Settings
 REVENUECAT_API_KEY = os.environ.get("REVENUECAT_API_KEY", "")
 REVENUECAT_PUBLIC_KEY = os.environ.get("REVENUECAT_PUBLIC_KEY", "")
-REVENUECAT_WEBHOOK_SECRET = os.environ.get("REVENUECAT_WEBHOOK_SECRET", "")
+
+# Webhook Security (Authorization Header)
+REVENUECAT_AUTHORIZATION_SECRET = os.environ.get("REVENUECAT_AUTHORIZATION_SECRET", "")
 
 # Coin Management Settings
 DEFAULT_COIN_GRANT_NEW_USER = int(os.environ.get("DEFAULT_COIN_GRANT_NEW_USER", 10))

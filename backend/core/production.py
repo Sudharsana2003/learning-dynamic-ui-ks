@@ -296,11 +296,14 @@ if "FRONTEND_URL" in os.environ:
 # Environment-specific RevenueCat settings
 REVENUECAT_API_KEY = os.environ.get("REVENUECAT_API_KEY")
 REVENUECAT_PUBLIC_KEY = os.environ.get("REVENUECAT_PUBLIC_KEY")
-REVENUECAT_WEBHOOK_SECRET = os.environ.get("REVENUECAT_WEBHOOK_SECRET")
 
-if not all([REVENUECAT_API_KEY, REVENUECAT_PUBLIC_KEY, REVENUECAT_WEBHOOK_SECRET]):
+# Webhook Security (Authorization Header)
+REVENUECAT_AUTHORIZATION_SECRET = os.environ.get("REVENUECAT_AUTHORIZATION_SECRET")
+
+if not all([REVENUECAT_API_KEY, REVENUECAT_PUBLIC_KEY, REVENUECAT_AUTHORIZATION_SECRET]):
     raise ValueError(
-        "RevenueCat configuration is incomplete. Check environment variables."
+        "RevenueCat configuration is incomplete. Check environment variables: "
+        "REVENUECAT_API_KEY, REVENUECAT_PUBLIC_KEY, REVENUECAT_AUTHORIZATION_SECRET"
     )
 
 # Cloudflare Stream Configuration

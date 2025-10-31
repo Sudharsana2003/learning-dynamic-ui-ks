@@ -392,26 +392,27 @@ class RevenueCatWebhookView(APIView):
     Configuration Required:
     1. RevenueCat Dashboard:
        - Webhook URL: https://your-domain.com/api/payments/webhooks/revenuecat/
-       - Generate and copy webhook secret
+       - Set "Authorization header value" to a strong secret (e.g., 'Bearer your-secret-token-here')
     
     2. Environment Variables (.env or Azure App Service):
-       - REVENUECAT_WEBHOOK_SECRET=<secret_from_revenuecat_dashboard>
+       - REVENUECAT_AUTHORIZATION_SECRET=<same_value_from_dashboard>
+       - Example: REVENUECAT_AUTHORIZATION_SECRET='Bearer your-secret-token-here'
     
     3. CoinPackage Setup:
        - Set platform_store_id to match your App Store/Google Play product IDs
        - Example: platform_store_id='kadhai_100_coins' (must match store listing)
     
     Features:
-    - HMAC-SHA256 signature verification for security
+    - Authorization header validation for security
     - Duplicate transaction prevention
     - Automatic order creation if webhook arrives first
     - Comprehensive logging for debugging
     - Handles INITIAL_PURCHASE and NON_RENEWING_PURCHASE events
     
-    Security: Validates webhook signature using REVENUECAT_WEBHOOK_SECRET
+    Security: Validates webhook using Authorization header (simpler than HMAC signature)
     """
     
-    permission_classes = []  # Webhooks use signature authentication
+    permission_classes = []  # Webhooks use Authorization header authentication
     
     def post(self, request):
         """
@@ -435,12 +436,12 @@ class RevenueCatWebhookView(APIView):
             logger.info("Received RevenueCat webhook")
             logger.debug(f"Webhook headers: {dict(request.headers)}")
             
-            # Validate webhook signature for security
-            signature = request.headers.get('X-RevenueCat-Signature', '')
-            if not self._verify_signature(signature, request.body):
-                logger.warning("Invalid RevenueCat webhook signature")
+            # Validate Authorization header for security
+            auth_header = request.headers.get('Authorization', '')
+            if not self._verify_authorization(auth_header):
+                logger.warning(f"Invalid RevenueCat webhook authorization: '{auth_header[:20]}...'")
                 return Response(
-                    {"error": "Invalid signature"},
+                    {"error": "Unauthorized"},
                     status=status.HTTP_401_UNAUTHORIZED
                 )
             
@@ -607,51 +608,47 @@ class RevenueCatWebhookView(APIView):
             logger.error(f"📋 Traceback: {traceback.format_exc()}")
             return {'success': False, 'error': str(e)}
     
-    def _verify_signature(self, signature, payload):
+    def _verify_authorization(self, auth_header):
         """
-        Validates RevenueCat webhook signature for security.
+        Validates RevenueCat webhook Authorization header for security.
         
-        Uses HMAC-SHA256 to verify that webhook originated from RevenueCat
-        and payload hasn't been tampered with.
+        Compares the Authorization header value against REVENUECAT_AUTHORIZATION_SECRET
+        environment variable. This is simpler than HMAC signature verification and
+        equally secure when using a strong secret value.
         
-        In development (no REVENUECAT_WEBHOOK_SECRET set), allows all webhooks.
-        In production (secret configured), requires valid signature.
+        Configuration in RevenueCat Dashboard:
+        1. Go to Webhooks settings
+        2. Set "Authorization header value" to a strong secret
+           Example: 'Bearer sk_1234567890abcdef'
+        3. Set the same value in REVENUECAT_AUTHORIZATION_SECRET environment variable
+        
+        In development (no secret configured), allows all webhooks.
+        In production (secret configured), requires matching Authorization header.
         """
-        import hmac
-        import hashlib
-        
-        webhook_secret = getattr(settings, 'REVENUECAT_WEBHOOK_SECRET', '')
+        authorization_secret = getattr(settings, 'REVENUECAT_AUTHORIZATION_SECRET', '')
         
         # Development mode: No secret configured, allow all webhooks
-        if not webhook_secret:
-            logger.warning("⚠️  REVENUECAT_WEBHOOK_SECRET not configured - SKIPPING signature verification (INSECURE!)")
-            logger.warning("⚠️  Set REVENUECAT_WEBHOOK_SECRET environment variable for production")
+        if not authorization_secret:
+            logger.warning("⚠️  REVENUECAT_AUTHORIZATION_SECRET not configured - SKIPPING authorization verification (INSECURE!)")
+            logger.warning("⚠️  Set REVENUECAT_AUTHORIZATION_SECRET environment variable for production")
             return True
         
-        # Production mode: Secret configured, require signature
-        if not signature:
-            logger.error("❌ No signature provided in webhook, but REVENUECAT_WEBHOOK_SECRET is set")
-            logger.error("❌ RevenueCat should include X-RevenueCat-Signature header")
+        # Production mode: Secret configured, require matching Authorization header
+        if not auth_header:
+            logger.error("❌ No Authorization header provided, but REVENUECAT_AUTHORIZATION_SECRET is set")
+            logger.error("❌ Configure Authorization header value in RevenueCat dashboard")
             return False
         
-        try:
-            expected_signature = hmac.new(
-                webhook_secret.encode('utf-8'),
-                payload,
-                hashlib.sha256
-            ).hexdigest()
-            
-            is_valid = hmac.compare_digest(signature, expected_signature)
-            if not is_valid:
-                logger.error(f"❌ Signature mismatch!")
-                logger.error(f"   Expected: {expected_signature[:20]}...")
-                logger.error(f"   Got: {signature[:20]}...")
-            else:
-                logger.info(f"✅ Signature verified successfully")
-            return is_valid
-        except Exception as e:
-            logger.error(f"❌ Signature verification failed: {e}")
-            return False
+        # Compare authorization values (case-sensitive)
+        is_valid = auth_header == authorization_secret
+        if not is_valid:
+            logger.error(f"❌ Authorization header mismatch!")
+            logger.error(f"   Expected: {authorization_secret[:20]}...")
+            logger.error(f"   Got: {auth_header[:20]}...")
+        else:
+            logger.info(f"✅ Authorization verified successfully")
+        
+        return is_valid
 
 
 class PurchaseOrderStatusView(APIView):
