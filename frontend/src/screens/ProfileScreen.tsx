@@ -291,8 +291,9 @@ const ProfileScreen = () => {
                     <CoinIcon width={scaleSize(20)} height={scaleSize(20)} />
                     <GlobalText
                       style={[typography.heading2, styles.getMoreCoinsText]}
+                      adjustsFontSizeToFit
+                      numberOfLines={1}
                     >
-                      {" "}
                       {t("profile_screen.get_more_coins")}
                     </GlobalText>
                   </TouchableOpacity>
@@ -497,14 +498,20 @@ const styles = StyleSheet.create({
     borderRadius: scaleSize(10),
     paddingHorizontal: scaleSize(16),
     paddingVertical: scaleSize(8),
-    width: scaleSize(160),
-    height: scaleSize(40),
+    minWidth: scaleSize(140),
+    maxWidth: scaleSize(180),
+    minHeight: scaleSize(40),
     flexDirection: "row",
     alignItems: "center",
+    justifyContent: "center",
+    flexShrink: 0,
+    gap: scaleSize(8),
   },
   getMoreCoinsText: {
     color: "#fff",
     fontSize: scaleFontSize(15),
+    textAlign: "center",
+    flexShrink: 1,
   },
   menuSection: {
     gap: scaleSize(32),
