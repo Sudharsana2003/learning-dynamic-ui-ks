@@ -20,15 +20,19 @@ export const setSignOutFunction = (signOut: () => Promise<void>) => {
 
 // Track if we've already shown a session expired alert to prevent duplicates
 let sessionExpiredAlertShown = false;
+let isHandlingSessionExpiry = false; // Track if we're currently processing
 
 // Show session expired alert and navigate to login
-export const handleSessionExpired = async () => {
+export const handleSessionExpired = async (customMessage?: string) => {
   try {
-    // Prevent duplicate alerts during the same session
-    if (sessionExpiredAlertShown) {
-      console.log('[SessionUtils] Session expired alert already shown, skipping duplicate');
+    // Prevent duplicate alerts - check both flags
+    if (sessionExpiredAlertShown || isHandlingSessionExpiry) {
+      console.log('[SessionUtils] Session expired alert already shown or being processed, skipping duplicate');
       return;
     }
+    
+    // Set processing flag immediately to block concurrent calls
+    isHandlingSessionExpiry = true;
     
     // Check if there were actually tokens before showing the alert
     const hadAccessToken = await SecureStore.getItemAsync("accessToken");
@@ -49,20 +53,27 @@ export const handleSessionExpired = async () => {
     if (hadAccessToken || hadRefreshToken) {
       sessionExpiredAlertShown = true;
       
+      // Determine alert title and message based on context
+      const isDeactivated = customMessage?.includes('deactivated');
+      const title = isDeactivated ? "Account Deactivated" : "Session Timed Out";
+      const message = customMessage || 
+        "For your security, your session has timed out. Please sign in again to continue watching.";
+      
       // Show alert with professional OTT messaging
       Alert.alert(
-        "Session Timed Out",
-        "For your security, your session has timed out. Please sign in again to continue watching.",
+        title,
+        message,
         [
           {
-            text: "Sign In",
+            text: isDeactivated ? "OK" : "Sign In",
             onPress: () => {
               // Navigation will be handled by the auth context change
               // The app will automatically navigate to login screen
-              // Reset the flag after alert is dismissed
+              // Reset flags after a longer delay to prevent rapid re-triggering
               setTimeout(() => {
                 sessionExpiredAlertShown = false;
-              }, 1000);
+                isHandlingSessionExpiry = false;
+              }, 3000); // 3 seconds delay
             },
           },
         ],
@@ -70,10 +81,13 @@ export const handleSessionExpired = async () => {
       );
     } else {
       console.log('[SessionUtils] No previous session found - silently proceeding to login');
+      // Reset flags if no alert was shown
+      isHandlingSessionExpiry = false;
     }
   } catch (error) {
     console.error("Error handling session expiry:", error);
     sessionExpiredAlertShown = false; // Reset on error
+    isHandlingSessionExpiry = false;
   }
 };
 

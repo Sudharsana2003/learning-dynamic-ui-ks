@@ -11,6 +11,7 @@ import * as SecureStore from "expo-secure-store";
 import { otpSchema } from "../schemas/validationSchemas";
 import { getErrorMessage } from "utils/error.";
 import { AuthContext } from "../../App";
+import { resetAuthErrorHandling } from "../api/apiClient";
 import { useTranslation } from "react-i18next";
 import KeyboardAwareContainer from "../components/KeyboardAwareContainer";
 import { identifyUser, trackEvent } from "../services/posthog";
@@ -135,6 +136,9 @@ const OtpVerificationScreen: React.FC = () => {
         } catch (error) {
           console.warn('[RevenueCat] Failed to log in user:', error);
         }
+
+        // Reset auth error handling flag on successful login
+        resetAuthErrorHandling();
 
         // Flip authenticated flag
         await signIn(res.data.access);

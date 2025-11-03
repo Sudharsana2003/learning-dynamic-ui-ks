@@ -38,8 +38,21 @@ def check_user_exists_view(request):
     if not phone_number:
         return JsonResponse({"error": "Phone number is required"}, status=400)
 
-    exists = User.objects.filter(phone_number=phone_number).exists()
-    return JsonResponse({"exists": exists})
+    try:
+        user = User.objects.get(phone_number=phone_number)
+        
+        # Check if user account is deactivated
+        if not user.is_active:
+            return JsonResponse({
+                "exists": True,
+                "is_active": False,
+                "error": "Your account has been deactivated. Please contact support for assistance.",
+                "code": "account_deactivated"
+            }, status=403)
+        
+        return JsonResponse({"exists": True, "is_active": True})
+    except User.DoesNotExist:
+        return JsonResponse({"exists": False})
 
 
 @api_view(["POST"])

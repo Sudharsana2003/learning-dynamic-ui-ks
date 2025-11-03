@@ -8,6 +8,7 @@ import {
   Keyboard,
   TouchableWithoutFeedback,
   Modal,
+  Alert,
 } from "react-native";
 import StyledSolidButton from "../components/StyledSolidButton";
 import { useNavigation } from "@react-navigation/native";
@@ -94,6 +95,27 @@ const PhoneNumberVerifyScreen: React.FC = () => {
       const fullPhoneNumber = `${callingCode.replace("+", "")}${phone}`;
       const res = await checkUserExists(fullPhoneNumber);
 
+      // Check if user account is deactivated
+      if (res.data.exists && res.data.is_active === false) {
+        setLoading(false);
+        
+        Alert.alert(
+          "Account Deactivated",
+          res.data.error || "Your account has been deactivated. Please contact support for assistance.",
+          [
+            {
+              text: "OK",
+              onPress: () => {
+                // Clear the phone number field
+                setPhone("");
+              },
+            },
+          ],
+          { cancelable: false }
+        );
+        return;
+      }
+
       if (res.data.exists) {
         // Track existing user login attempt
         logLoginAttempt("phone", true);
@@ -118,7 +140,27 @@ const PhoneNumberVerifyScreen: React.FC = () => {
           countryCode: callingCode,
         });
       }
-    } catch (err) {
+    } catch (err: any) {
+      // Check if this is a deactivated account error (403)
+      if (err?.response?.status === 403 && err?.response?.data?.code === 'account_deactivated') {
+        setLoading(false);
+        
+        Alert.alert(
+          "Account Deactivated",
+          err.response.data.error || "Your account has been deactivated. Please contact support for assistance.",
+          [
+            {
+              text: "OK",
+              onPress: () => {
+                setPhone("");
+              },
+            },
+          ],
+          { cancelable: false }
+        );
+        return;
+      }
+      
       setErrors({
         phone:
           getErrorMessage(err) ||
