@@ -110,7 +110,8 @@
     "subtitle": "முக்கியமான புதுப்பிப்புகள் அனுப்ப மற்றும் உங்கள் அடையாளத்தை சரிபார்க்க",
     "mobile_number_placeholder": "மொபைல் எண்",
     "continue_button": "தொடரவும்",
-    "unable_to_verify_phone": "தொலைபேசி எண்ணை சரிபார்க்க முடியவில்லை"
+    "unable_to_verify_phone": "தொலைபேசி எண்ணை சரிபார்க்க முடியவில்லை",
+    "account_deactivated": "உங்கள் கணக்கு செயலிழக்கப்பட்டுள்ளது. ஆதரவை தொடர்பு கொள்ளவும்."
   },
   "otp_verification_screen": {
     "title": "OTP சரிபார்ப்பு",

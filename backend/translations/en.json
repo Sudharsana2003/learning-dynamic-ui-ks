@@ -110,7 +110,8 @@
     "subtitle": "To send important updates & verify your identity",
     "mobile_number_placeholder": "Mobile number",
     "continue_button": "Continue",
-    "unable_to_verify_phone": "Unable to verify phone number"
+    "unable_to_verify_phone": "Unable to verify phone number",
+    "account_deactivated": "Your account has been deactivated. Please contact support for assistance."
   },
   "otp_verification_screen": {
     "title": "OTP Verification",

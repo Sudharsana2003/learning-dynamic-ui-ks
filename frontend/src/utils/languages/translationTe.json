@@ -110,7 +110,8 @@
     "subtitle": "ముఖ్యమైన అప్డేట్లు పంపడానికి మరియు మీ గుర్తింపు ధృవీకరించడానికి",
     "mobile_number_placeholder": "మొబైల్ నంబర్",
     "continue_button": "కొనసాగించండి",
-    "unable_to_verify_phone": "ఫోన్ నంబర్ ధృవీకరించడంలో అసమర్థత"
+    "unable_to_verify_phone": "ఫోన్ నంబర్ ధృవీకరించడంలో అసమర్థత",
+    "account_deactivated": "మీ ఖాతా నిష్క్రియం చేయబడింది. దయచేసి మద్దతును సంప్రదించండి."
   },
   "otp_verification_screen": {
     "title": "OTP ధృవీకరణ",
