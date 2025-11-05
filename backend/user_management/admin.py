@@ -114,17 +114,22 @@ class LoginHistoryAdmin(admin.ModelAdmin):
     list_display = (
         "user",
         "login_time_ist_display",
-        "ip_address",
-        "device_type",
-        "browser",
+        "device_make",
+        "device_model",
+        "platform",
         "os",
+        "app_version",
+        "network_type",
         "success",
     )
     list_filter = (
         "success",
+        "platform",
         "device_type",
-        "browser",
+        "device_make",
         "os",
+        "network_type",
+        "is_device",
         "login_time",
     )
     search_fields = (
@@ -132,6 +137,8 @@ class LoginHistoryAdmin(admin.ModelAdmin):
         "user__email",
         "ip_address",
         "user_agent",
+        "device_make",
+        "device_model",
     )
     readonly_fields = (
         "user",
@@ -144,7 +151,66 @@ class LoginHistoryAdmin(admin.ModelAdmin):
         "os",
         "location",
         "success",
+        "failure_reason",
+        # Device Hardware
+        "device_make",
+        "device_model",
+        "device_model_id",
+        "device_year",
+        # OS Details
+        "os_version",
+        "os_build_id",
+        # Screen Properties
+        "screen_width",
+        "screen_height",
+        "screen_scale",
+        "screen_ppi",
+        "screen_density_bucket",
+        # App Context
+        "app_version",
+        "app_build_number",
+        "platform",
+        # Device Capabilities
+        "is_device",
+        "total_memory",
+        # User Preferences
+        "notifications_enabled",
+        "user_locale",
+        "user_timezone",
+        # Network Info
+        "network_type",
+        "cellular_generation",
+        "is_connection_expensive",
     )
+    
+    fieldsets = (
+        ("User & Time", {
+            "fields": ("user", "login_time_ist_display", "login_time", "success", "failure_reason")
+        }),
+        ("Network Information", {
+            "fields": ("ip_address", "location", "network_type", "cellular_generation", "is_connection_expensive")
+        }),
+        ("Device Hardware", {
+            "fields": ("device_make", "device_model", "device_model_id", "device_year", "is_device", "total_memory")
+        }),
+        ("Operating System", {
+            "fields": ("os", "os_version", "os_build_id")
+        }),
+        ("Screen Properties", {
+            "fields": ("screen_width", "screen_height", "screen_scale", "screen_ppi", "screen_density_bucket")
+        }),
+        ("App Context", {
+            "fields": ("platform", "app_version", "app_build_number", "device_type", "browser")
+        }),
+        ("User Preferences", {
+            "fields": ("notifications_enabled", "user_locale", "user_timezone")
+        }),
+        ("Raw Data", {
+            "fields": ("user_agent",),
+            "classes": ("collapse",)
+        }),
+    )
+    
     date_hierarchy = "login_time"
     ordering = ("-login_time",)
 

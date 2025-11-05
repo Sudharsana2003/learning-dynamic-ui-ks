@@ -129,7 +129,10 @@ export const getDeviceInfo = async (): Promise<DeviceInfo> => {
     // Device Hardware
     device_make: Device.manufacturer || 'unknown',
     device_model: Device.modelName || 'unknown',
-    device_model_id: Device.modelId || 'unknown',
+    // Fallback: Use modelName if modelId is unknown
+    device_model_id: Device.modelId !== 'unknown' && Device.modelId !== null 
+      ? Device.modelId 
+      : Device.modelName || 'unknown',
     device_year: Device.deviceYearClass || null,
     
     // Operating System

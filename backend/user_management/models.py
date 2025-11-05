@@ -123,6 +123,42 @@ class LoginHistory(models.Model):
     success = models.BooleanField(default=True)
     failure_reason = models.CharField(max_length=255, blank=True)
     
+    # Extended Device Information
+    device_make = models.CharField(max_length=100, blank=True)  # Apple, Samsung, Google
+    device_model = models.CharField(max_length=100, blank=True)  # iPhone 14 Pro, Galaxy S23
+    device_model_id = models.CharField(max_length=100, blank=True)  # Internal model ID
+    device_year = models.IntegerField(null=True, blank=True)  # Device release year
+    
+    # Operating System Details
+    os_version = models.CharField(max_length=50, blank=True)  # 17.1, 14, etc.
+    os_build_id = models.CharField(max_length=100, blank=True)  # Build identifier
+    
+    # Screen Properties
+    screen_width = models.IntegerField(null=True, blank=True)
+    screen_height = models.IntegerField(null=True, blank=True)
+    screen_scale = models.FloatField(null=True, blank=True)  # 1x, 2x, 3x
+    screen_ppi = models.IntegerField(null=True, blank=True)  # Pixels per inch
+    screen_density_bucket = models.CharField(max_length=20, blank=True)  # hdpi, xhdpi, etc.
+    
+    # App Context
+    app_version = models.CharField(max_length=20, blank=True)
+    app_build_number = models.CharField(max_length=20, blank=True)
+    platform = models.CharField(max_length=20, blank=True)  # ios, android
+    
+    # Device Capabilities
+    is_device = models.BooleanField(default=True)  # vs simulator/emulator
+    total_memory = models.BigIntegerField(null=True, blank=True)  # in bytes
+    
+    # User Preferences
+    notifications_enabled = models.BooleanField(null=True, blank=True)
+    user_locale = models.CharField(max_length=20, blank=True)  # en-US, hi-IN
+    user_timezone = models.CharField(max_length=50, blank=True)  # Asia/Kolkata
+    
+    # Network Information at Login
+    network_type = models.CharField(max_length=20, blank=True)  # wifi, cellular, ethernet
+    cellular_generation = models.CharField(max_length=10, blank=True)  # 4g, 5g
+    is_connection_expensive = models.BooleanField(default=False)  # cellular = expensive
+    
     class Meta:
         ordering = ['-login_time']
         verbose_name = 'Login History'
@@ -130,6 +166,9 @@ class LoginHistory(models.Model):
         indexes = [
             models.Index(fields=['user', '-login_time']),
             models.Index(fields=['login_time']),
+            models.Index(fields=['device_make']),
+            models.Index(fields=['platform']),
+            models.Index(fields=['os']),
         ]
     
     def __str__(self):
@@ -146,3 +185,25 @@ class LoginHistory(models.Model):
             ist_offset = timedelta(hours=5, minutes=30)
             return self.login_time + ist_offset
         return self.login_time
+    
+    @property
+    def device_full_name(self):
+        """Get full device name (Make + Model)"""
+        if self.device_make and self.device_model:
+            return f"{self.device_make} {self.device_model}"
+        return self.device_model or self.device_make or "Unknown Device"
+    
+    @property
+    def os_full_version(self):
+        """Get full OS with version"""
+        if self.os and self.os_version:
+            return f"{self.os} {self.os_version}"
+        return self.os or "Unknown OS"
+    
+    @property
+    def screen_resolution(self):
+        """Get screen resolution string"""
+        if self.screen_width and self.screen_height:
+            return f"{self.screen_width}x{self.screen_height}"
+        return "Unknown"
+

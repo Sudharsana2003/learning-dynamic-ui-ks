@@ -537,6 +537,16 @@
                                 </li>
                                 {% endif %}
 
+                                <!-- Order Summary Report -->
+                                {% if user_permissions.revenue.can_read %}
+                                <li class="nav-item">
+                                    <a class="nav-link {% if 'order_summary' in request.resolver_match.url_name %}active{% endif %}" 
+                                       href="{% url 'admin_dashboard:order_summary_report' %}">
+                                        <i class="fas fa-file-invoice-dollar me-2"></i>Order Summary
+                                    </a>
+                                </li>
+                                {% endif %}
+
                                 <!-- Revenue -->
                                 {% if user_permissions.revenue.can_read %}
                                 <li class="nav-item">
