@@ -1,14 +1,16 @@
 import React from "react";
 import { View } from "react-native";
-import GlobalText from '../components/common/GlobalText';
+import GlobalText from "../components/common/GlobalText";
 import { useNavigation } from "@react-navigation/native";
 import StyledSolidButton from "../components/StyledSolidButton";
+import KeyboardAwareContainer from "../components/KeyboardAwareContainer";
 import SecondaryLogo from "@assets/loginVerification/Secondary-logo.svg";
 import VerifiedLogo from "@assets/loginVerification/Verified-shield-icon.svg";
 import { typography } from "theme/typography";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { CommonActions } from "@react-navigation/native";
 import { useTranslation } from "react-i18next";
+import { scaleSize } from "../utils/responsiveUtils";
 
 const VerificationSuccessScreen: React.FC = () => {
   const { t } = useTranslation();
@@ -46,14 +48,20 @@ const VerificationSuccessScreen: React.FC = () => {
   };
 
   return (
-    <View
-      style={{
-        flex: 1,
-        backgroundColor: "#121212",
-        paddingHorizontal: 20,
-        paddingTop: 60,
-        justifyContent: "space-between",
-      }}
+    <KeyboardAwareContainer
+      style={{ flex: 1, backgroundColor: "#121212" }}
+      contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 60 }}
+      initialScrollToBottom
+      stickToBottomOnKeyboard
+      lockToBottomOnKeyboard
+      footer={
+        <View style={{ marginBottom: scaleSize(54) }}>
+          <StyledSolidButton
+            title={t("verification_success_screen.button")}
+            onPress={handleExplorePress}
+          />
+        </View>
+      }
     >
       {/* Main content */}
       <View style={{ alignItems: "center" }}>
@@ -78,26 +86,19 @@ const VerificationSuccessScreen: React.FC = () => {
         </View>
 
         {/* Title */}
-  <GlobalText style={[typography.heading1, { marginBottom: 16 }]}> 
+        <GlobalText style={[typography.heading1, { marginBottom: 16 }]}>
           {t("verification_success_screen.title")}
-  </GlobalText>
-  <GlobalText
+        </GlobalText>
+        <GlobalText
           style={[
             typography.heading2,
             { marginBottom: 10, textAlign: "center" },
           ]}
         >
           {t("verification_success_screen.message")}
-  </GlobalText>
+        </GlobalText>
       </View>
-
-      <View style={{ marginBottom: 20 }}>
-        <StyledSolidButton
-          title={t("verification_success_screen.button")}
-          onPress={handleExplorePress}
-        />
-      </View>
-    </View>
+    </KeyboardAwareContainer>
   );
 };
 

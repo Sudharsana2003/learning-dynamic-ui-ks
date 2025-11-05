@@ -21,6 +21,7 @@ import { useTranslation } from "react-i18next";
 import { useAuthAnalytics } from "../hooks/useAnalytics";
 import AnalyticsService from "../services/AnalyticsService";
 import KeyboardAwareContainer from "../components/KeyboardAwareContainer";
+import { scaleSize } from "../utils/responsiveUtils";
 
 const COUNTRY_CODES = [
   { code: "IN", name: "India", dial_code: "+91", phoneLength: 10 },
@@ -172,15 +173,19 @@ const PhoneNumberVerifyScreen: React.FC = () => {
       style={{ flex: 1, backgroundColor: "#121212" }}
       contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 60 }}
       footer={
-        <StyledSolidButton
-          title={"Continue"}
-          onPress={handleContinue}
-          loading={loading}
-          disabled={!phone || phone.length !== getCurrentCountry().phoneLength}
-        />
+        <View style={{ marginBottom: scaleSize(54) }}>
+          <StyledSolidButton
+            title={"Continue"}
+            onPress={handleContinue}
+            loading={loading}
+            disabled={
+              !phone || phone.length !== getCurrentCountry().phoneLength
+            }
+          />
+        </View>
       }
     >
-      <View style={{ flex: 1, justifyContent: "space-between" }}>
+      <View style={{ justifyContent: "space-between" }}>
         <View>
           <View style={{ marginBottom: 16, alignItems: "center" }}>
             <SecondaryLogo width={480} height={80} />

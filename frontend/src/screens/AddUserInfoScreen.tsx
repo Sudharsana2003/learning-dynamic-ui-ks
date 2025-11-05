@@ -1,4 +1,4 @@
-import GlobalText from '../components/common/GlobalText';
+import GlobalText from "../components/common/GlobalText";
 import React, { useState } from "react";
 import { View, TextInput, TouchableOpacity } from "react-native";
 
@@ -16,6 +16,7 @@ import StyledCalendar from "../components/StyledCalendar";
 import { useTranslation } from "react-i18next";
 import { useScreenAnalytics, useAuthAnalytics } from "../hooks/useAnalytics";
 import AnalyticsService from "../services/AnalyticsService";
+import { scaleSize } from "../utils/responsiveUtils";
 
 const AddUserInfoScreen: React.FC = () => {
   const navigation = useNavigation<any>();
@@ -40,7 +41,7 @@ const AddUserInfoScreen: React.FC = () => {
       // Frontend validation
       await addUserInfoSchema.validate(
         { fullName, dob },
-        { abortEarly: false },
+        { abortEarly: false }
       );
     } catch (err: any) {
       const fieldErrors: Record<string, string> = {};
@@ -68,7 +69,7 @@ const AddUserInfoScreen: React.FC = () => {
         countryCode.replace("+", ""),
         phoneNumber,
         fullName,
-        dob,
+        dob
       );
       navigation.navigate("OtpVerificationScreen", {
         verificationId: String(SendOTPRes?.data?.data?.verificationId),
@@ -103,12 +104,14 @@ const AddUserInfoScreen: React.FC = () => {
       stickToBottomOnKeyboard
       lockToBottomOnKeyboard
       footer={
-        <StyledSolidButton
-          title={t("add_user_info_screen.continue_button")}
-          onPress={handleContinue}
-          loading={loading}
-          disabled={!fullName || !dob}
-        />
+        <View style={{ marginBottom: scaleSize(54) }}>
+          <StyledSolidButton
+            title={t("add_user_info_screen.continue_button")}
+            onPress={handleContinue}
+            loading={loading}
+            disabled={!fullName || !dob}
+          />
+        </View>
       }
     >
       <View>
@@ -125,15 +128,15 @@ const AddUserInfoScreen: React.FC = () => {
             }}
           />
 
-          <GlobalText style={[typography.heading1, { marginBottom: 12 }]}> 
+          <GlobalText style={[typography.heading1, { marginBottom: 12 }]}>
             {t("add_user_info_screen.title")}
           </GlobalText>
-          <GlobalText style={[typography.bodyText, { marginBottom: 24 }]}> 
+          <GlobalText style={[typography.bodyText, { marginBottom: 24 }]}>
             {t("add_user_info_screen.subtitle")}
           </GlobalText>
 
           {/* Full Name */}
-          <GlobalText style={[typography.heading2, { marginBottom: 8 }]}> 
+          <GlobalText style={[typography.heading2, { marginBottom: 8 }]}>
             {t("add_user_info_screen.full_name_label")}
           </GlobalText>
           <TextInput
@@ -164,7 +167,7 @@ const AddUserInfoScreen: React.FC = () => {
           )}
 
           {/* DOB */}
-          <GlobalText style={[typography.heading2, { marginBottom: 8 }]}> 
+          <GlobalText style={[typography.heading2, { marginBottom: 8 }]}>
             {t("add_user_info_screen.dob_label")}
           </GlobalText>
           <TouchableOpacity
