@@ -460,47 +460,82 @@
                 </div>
             </div>
 
+            <!-- Episode Information & Language Availability -->
+            <div class="card mb-20" style="max-width: 900px;">
+                <div class="card-header">
+                    <h6 class="card-title mb-0">
+                        <i class="fas fa-info-circle"></i> Episode Details
+                    </h6>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-sm table-borderless mb-0">
+                            <tbody>
+                                <tr>
+                                    <td width="15%" class="text-muted"><strong>Show:</strong></td>
+                                    <td width="35%">{{ episode.show.title }}</td>
+                                    <td width="15%" class="text-muted"><strong>Episode:</strong></td>
+                                    <td width="35%">{{ episode.episode_number }}</td>
+                                </tr>
+                                <tr>
+                                    <td class="text-muted"><strong>Title:</strong></td>
+                                    <td>{{ episode.title }}</td>
+                                    <td class="text-muted"><strong>Status:</strong></td>
+                                    <td>
+                                        <span class="badge bg-{% if episode.is_active %}success{% else %}secondary{% endif %}">
+                                            {% if episode.is_active %}Active{% else %}Inactive{% endif %}
+                                        </span>
+                                    </td>
+                                </tr>
+                                {% if episode.coin_price %}
+                                <tr>
+                                    <td class="text-muted"><strong>Price:</strong></td>
+                                    <td colspan="3">
+                                        <span class="badge bg-warning text-dark">{{ episode.coin_price }} coins</span>
+                                    </td>
+                                </tr>
+                                {% endif %}
+                                <tr>
+                                    <td class="text-muted align-top pt-3"><strong><i class="fas fa-language"></i> Languages:</strong></td>
+                                    <td colspan="3" class="pt-3">
+                                        {% if all_languages %}
+                                            <div class="d-flex flex-wrap gap-2">
+                                                {% for language in all_languages %}
+                                                    {% if language not in episode.show.disabled_languages.all %}
+                                                        <div class="d-inline-flex align-items-center border rounded px-2 py-1" style="white-space: nowrap; cursor: pointer;" 
+                                                             onclick="toggleEpisodeLanguage('{{ language.code }}', this)"
+                                                             data-language-code="{{ language.code }}"
+                                                             data-current-state="{% if language in episode.disabled_languages.all %}disabled{% else %}enabled{% endif %}"
+                                                             title="Click to toggle">
+                                                            <span class="me-2" style="font-size: 0.95rem;">{{ language.native_name|default:language.name }}</span>
+                                                            <small class="text-muted me-2">({{ language.code }})</small>
+                                                            {% if language in episode.disabled_languages.all %}
+                                                                <i class="fas fa-times text-danger"></i>
+                                                            {% else %}
+                                                                <i class="fas fa-check text-success"></i>
+                                                            {% endif %}
+                                                        </div>
+                                                    {% endif %}
+                                                {% endfor %}
+                                            </div>
+                                        {% else %}
+                                            <div class="alert alert-warning mb-0">
+                                                <i class="fas fa-exclamation-triangle"></i>
+                                                No languages found. <a href="{% url 'admin_dashboard:language_list' %}" class="alert-link">Add languages</a> first.
+                                            </div>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
         </div>
 
         <!-- Sidebar -->
         <div class="col-lg-4">
-            <!-- Episode Info -->
-            <div class="card mb-4">
-                <div class="card-header">
-                    <h6 class="card-title mb-0">Episode Information</h6>
-                </div>
-                <div class="card-body">
-                    <table class="table table-borderless table-sm">
-                        <tr>
-                            <td><strong>Show:</strong></td>
-                            <td>{{ episode.show.title }}</td>
-                        </tr>
-                        <tr>
-                            <td><strong>Episode:</strong></td>
-                            <td>{{ episode.episode_number }}</td>
-                        </tr>
-                        <tr>
-                            <td><strong>Title:</strong></td>
-                            <td>{{ episode.title }}</td>
-                        </tr>
-                        <tr>
-                            <td><strong>Status:</strong></td>
-                            <td>
-                                <span class="badge bg-{% if episode.is_active %}success{% else %}secondary{% endif %}">
-                                    {% if episode.is_active %}Active{% else %}Inactive{% endif %}
-                                </span>
-                            </td>
-                        </tr>
-                        {% if episode.coin_price %}
-                        <tr>
-                            <td><strong>Price:</strong></td>
-                            <td>{{ episode.coin_price }} coins</td>
-                        </tr>
-                        {% endif %}
-                    </table>
-                </div>
-            </div>
-
             <!-- Quick Actions -->
             <div class="card">
                 <div class="card-header">
@@ -1236,6 +1271,155 @@ window.addEventListener('beforeunload', function() {
         window.cloudflareHls.destroy();
         window.cloudflareHls = null;
     }
+});
+
+// Audio Track Management Functions
+function removeAudioTrack(trackId) {
+    if (!confirm('Are you sure you want to remove this audio track? This action cannot be undone.')) {
+        return;
+    }
+    
+    showUploadProgress(true);
+    updateUploadProgress('🗑️ Removing audio track...', 'Please wait...');
+    
+    fetch(`/dashboard/episodes/${episodeId}/audio-tracks/${trackId}/remove/`, {
+        method: 'POST',
+        headers: {
+            'X-CSRFToken': episodeCsrfToken,
+            'Content-Type': 'application/json',
+        },
+    })
+    .then(response => response.json())
+    .then(data => {
+        showUploadProgress(false);
+        
+        if (data.success) {
+            showAlert('success', data.message || 'Audio track removed successfully!');
+            setTimeout(() => location.reload(), 1500);
+        } else {
+            showAlert('danger', data.error || 'Failed to remove audio track');
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        showUploadProgress(false);
+        showAlert('danger', 'Failed to remove audio track');
+    });
+}
+
+function refreshAudioTracks() {
+    showAlert('info', 'Refreshing audio tracks...');
+    setTimeout(() => location.reload(), 500);
+}
+
+// Episode Language Availability - Icon Toggle Version
+function toggleEpisodeLanguage(languageCode, pillElement) {
+    const currentState = pillElement.getAttribute('data-current-state');
+    
+    // Get the icon element inside the pill
+    const iconElement = pillElement.querySelector('i.fa-check, i.fa-times');
+    if (!iconElement) return;
+    
+    // Store original icon
+    const originalIcon = iconElement.className;
+    
+    // Show loading state
+    iconElement.className = 'fas fa-spinner fa-spin text-secondary';
+    pillElement.style.pointerEvents = 'none';
+    
+    fetch(`/dashboard/episodes/${episodeId}/toggle-language/`, {
+        method: 'POST',
+        headers: {
+            'X-CSRFToken': episodeCsrfToken,
+            'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+            language_code: languageCode
+        })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            // Update icon based on new state
+            if (data.is_available) {
+                iconElement.className = 'fas fa-check text-success';
+                pillElement.setAttribute('data-current-state', 'enabled');
+            } else {
+                iconElement.className = 'fas fa-times text-danger';
+                pillElement.setAttribute('data-current-state', 'disabled');
+            }
+            showAlert('success', data.message);
+        } else {
+            // Revert icon on error
+            iconElement.className = originalIcon;
+            showAlert('danger', data.error || 'Failed to update language availability');
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        iconElement.className = originalIcon;
+        showAlert('danger', 'Failed to update language availability');
+    })
+    .finally(() => {
+        pillElement.style.pointerEvents = 'auto';
+    });
+}
+
+// Episode Language availability toggle (old version - kept for compatibility)
+document.addEventListener('DOMContentLoaded', function() {
+    const episodeLanguageToggles = document.querySelectorAll('.episode-language-toggle');
+    
+    episodeLanguageToggles.forEach(toggle => {
+        toggle.addEventListener('change', function() {
+            const languageCode = this.dataset.languageCode;
+            const checkbox = this;
+            const originalState = checkbox.checked;
+            
+            // Disable checkbox during request
+            checkbox.disabled = true;
+            
+            fetch(`/dashboard/episodes/${episodeId}/toggle-language/`, {
+                method: 'POST',
+                headers: {
+                    'X-CSRFToken': episodeCsrfToken,
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    language_code: languageCode
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    // Update checkbox state
+                    checkbox.checked = data.is_available;
+                    showAlert('success', data.message);
+                    
+                    // If inherited disabled status changed, might need to reload
+                    if (data.inherited_disabled) {
+                        showAlert('info', 'Note: This language is also disabled at the show level');
+                    }
+                } else {
+                    // Revert checkbox on error
+                    checkbox.checked = originalState;
+                    showAlert('danger', data.error || 'Failed to update language availability');
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                checkbox.checked = originalState;
+                showAlert('danger', 'Failed to update language availability');
+            })
+            .finally(() => {
+                // Re-enable checkbox unless it's disabled by show
+                if (!checkbox.hasAttribute('data-show-disabled')) {
+                    checkbox.disabled = false;
+                } else {
+                    checkbox.disabled = true;
+                }
+            });
+        });
+    });
 });
 
 </script>

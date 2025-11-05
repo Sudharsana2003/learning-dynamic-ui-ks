@@ -119,8 +119,12 @@ ALLOWED_HOSTS = ["*"]  # allowed all hosts for development tests.
 
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": (
-        "rest_framework_simplejwt.authentication.JWTAuthentication",
+        "user_management.authentication.CustomJWTAuthentication",
     ),
+    "DEFAULT_PERMISSION_CLASSES": (
+        "user_management.authentication.IsActiveUser",
+    ),
+    "EXCEPTION_HANDLER": "user_management.exceptions.custom_exception_handler",
     "DEFAULT_THROTTLE_CLASSES": [
         "rest_framework.throttling.AnonRateThrottle",
         "rest_framework.throttling.UserRateThrottle",

@@ -1,0 +1,232 @@
+{% extends 'admin_dashboard/base.html' %}
+{% load static %}
+
+{% block title %}{{ user_profile.username }} - Purchase History - KadhaiShorts Admin{% endblock %}
+
+{% block extra_css %}
+<style>
+.filter-card {
+    background: #f8f9fa;
+    border-radius: 0.5rem;
+    padding: 1rem;
+    margin-bottom: 1rem;
+}
+
+.purchase-card {
+    border: none;
+    border-radius: 0.5rem;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+    margin-bottom: 1rem;
+}
+
+.status-badge {
+    padding: 0.375rem 0.75rem;
+    border-radius: 0.375rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+}
+
+.pagination-wrapper {
+    margin-top: 2rem;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <!-- Breadcrumb -->
+    <nav aria-label="breadcrumb" class="mb-4">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="{% url 'admin_dashboard:dashboard_home' %}">Dashboard</a></li>
+            <li class="breadcrumb-item"><a href="{% url 'admin_dashboard:user_list' %}">Users</a></li>
+            <li class="breadcrumb-item"><a href="{% url 'admin_dashboard:user_detail' user_profile.id %}">{{ user_profile.username }}</a></li>
+            <li class="breadcrumb-item active">Purchase History</li>
+        </ol>
+    </nav>
+
+    <!-- Page Header -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2><i class="fas fa-shopping-cart"></i> Purchase History</h2>
+            <p class="text-muted mb-0">User: <strong>{{ user_profile.username }}</strong> | Total: {{ total_count }} purchase(s)</p>
+        </div>
+        <a href="{% url 'admin_dashboard:user_detail' user_profile.id %}" class="btn btn-outline-secondary">
+            <i class="fas fa-arrow-left"></i> Back to User Details
+        </a>
+    </div>
+
+    <!-- Filters -->
+    <div class="filter-card">
+        <form method="get" class="row g-2 align-items-end">
+            <!-- Date Filter -->
+            <div class="col-12">
+                {% include 'admin_dashboard/components/date_filter.html' with filter_id='user_purchases' %}
+            </div>
+            
+            <!-- Package Filter -->
+            <div class="col-md-4">
+                <label for="package" class="form-label"><i class="fas fa-box"></i> Coin Package</label>
+                <select name="package" id="package" class="form-select">
+                    <option value="all" {% if package_id == 'all' %}selected{% endif %}>All packages</option>
+                    {% for pkg in coin_packages %}
+                    <option value="{{ pkg.id }}" {% if package_id == pkg.id|stringformat:"s" %}selected{% endif %}>
+                        {{ pkg.name }} ({{ pkg.coins }} coins)
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            
+            <!-- Status Filter -->
+            <div class="col-md-4">
+                <label for="status" class="form-label"><i class="fas fa-check-circle"></i> Status</label>
+                <select name="status" id="status" class="form-select">
+                    <option value="all" {% if status == 'all' %}selected{% endif %}>All statuses</option>
+                    <option value="pending" {% if status == 'pending' %}selected{% endif %}>Pending</option>
+                    <option value="completed" {% if status == 'completed' %}selected{% endif %}>Completed</option>
+                    <option value="failed" {% if status == 'failed' %}selected{% endif %}>Failed</option>
+                    <option value="refunded" {% if status == 'refunded' %}selected{% endif %}>Refunded</option>
+                </select>
+            </div>
+            
+            <!-- Apply Button -->
+            <div class="col-md-4">
+                <button type="submit" class="btn btn-primary w-100">
+                    <i class="fas fa-filter"></i> Apply Filters
+                </button>
+            </div>
+        </form>
+    </div>
+
+    <!-- Purchases List -->
+    {% if purchases %}
+    <div class="row">
+        {% for purchase in purchases %}
+        <div class="col-12">
+            <div class="purchase-card card">
+                <div class="card-body">
+                    <div class="row align-items-center">
+                        <div class="col-md-3">
+                            <div class="fw-bold">{{ purchase.package.name }}</div>
+                            <div class="text-muted small">Order: #{{ purchase.id }}</div>
+                            <div class="text-muted small">{{ purchase.created_at|date:"M j, Y - g:i A" }}</div>
+                        </div>
+                        <div class="col-md-2">
+                            <div class="text-muted small">Coins</div>
+                            <div class="fw-bold"><i class="fas fa-coins text-warning"></i> {{ purchase.package.coins }}</div>
+                        </div>
+                        <div class="col-md-2">
+                            <div class="text-muted small">Price</div>
+                            <div class="fw-bold">₹{{ purchase.package.price }}</div>
+                        </div>
+                        <div class="col-md-2">
+                            <div class="text-muted small">Platform</div>
+                            <div class="small">{{ purchase.get_platform_display }}</div>
+                        </div>
+                        <div class="col-md-3 text-end">
+                            {% if purchase.status == 'completed' %}
+                            <span class="status-badge bg-success text-white">
+                                <i class="fas fa-check-circle"></i> Completed
+                            </span>
+                            {% elif purchase.status == 'pending' %}
+                            <span class="status-badge bg-warning text-dark">
+                                <i class="fas fa-clock"></i> Pending
+                            </span>
+                            {% elif purchase.status == 'failed' %}
+                            <span class="status-badge bg-danger text-white">
+                                <i class="fas fa-times-circle"></i> Failed
+                            </span>
+                            {% elif purchase.status == 'refunded' %}
+                            <span class="status-badge bg-info text-white">
+                                <i class="fas fa-undo"></i> Refunded
+                            </span>
+                            {% else %}
+                            <span class="status-badge bg-secondary text-white">{{ purchase.status|capfirst }}</span>
+                            {% endif %}
+                            {% if purchase.id %}
+                            <div class="mt-2">
+                                <a href="{% url 'admin_dashboard:purchase_detail' purchase.id %}" class="btn btn-sm btn-outline-primary">
+                                    <i class="fas fa-eye"></i> Details
+                                </a>
+                            </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+    <!-- Pagination -->
+    {% if purchases.has_other_pages %}
+    <div class="pagination-wrapper">
+        <nav aria-label="Page navigation">
+            <ul class="pagination justify-content-center">
+                {% if purchases.has_previous %}
+                <li class="page-item">
+                    <a class="page-link" href="?page=1&date_range_type={{ date_range_type }}&days={{ days }}&date_from={{ date_from }}&date_to={{ date_to }}&package={{ package_id }}&status={{ status }}">
+                        <i class="fas fa-angle-double-left"></i>
+                    </a>
+                </li>
+                <li class="page-item">
+                    <a class="page-link" href="?page={{ purchases.previous_page_number }}&date_range_type={{ date_range_type }}&days={{ days }}&date_from={{ date_from }}&date_to={{ date_to }}&package={{ package_id }}&status={{ status }}">
+                        <i class="fas fa-chevron-left"></i>
+                    </a>
+                </li>
+                {% else %}
+                <li class="page-item disabled">
+                    <span class="page-link"><i class="fas fa-angle-double-left"></i></span>
+                </li>
+                <li class="page-item disabled">
+                    <span class="page-link"><i class="fas fa-chevron-left"></i></span>
+                </li>
+                {% endif %}
+
+                {% for num in purchases.paginator.page_range %}
+                    {% if purchases.number == num %}
+                    <li class="page-item active">
+                        <span class="page-link">{{ num }}</span>
+                    </li>
+                    {% elif num > purchases.number|add:'-3' and num < purchases.number|add:'3' %}
+                    <li class="page-item">
+                        <a class="page-link" href="?page={{ num }}&date_range_type={{ date_range_type }}&days={{ days }}&date_from={{ date_from }}&date_to={{ date_to }}&package={{ package_id }}&status={{ status }}">{{ num }}</a>
+                    </li>
+                    {% endif %}
+                {% endfor %}
+
+                {% if purchases.has_next %}
+                <li class="page-item">
+                    <a class="page-link" href="?page={{ purchases.next_page_number }}&date_range_type={{ date_range_type }}&days={{ days }}&date_from={{ date_from }}&date_to={{ date_to }}&package={{ package_id }}&status={{ status }}">
+                        <i class="fas fa-chevron-right"></i>
+                    </a>
+                </li>
+                <li class="page-item">
+                    <a class="page-link" href="?page={{ purchases.paginator.num_pages }}&date_range_type={{ date_range_type }}&days={{ days }}&date_from={{ date_from }}&date_to={{ date_to }}&package={{ package_id }}&status={{ status }}">
+                        <i class="fas fa-angle-double-right"></i>
+                    </a>
+                </li>
+                {% else %}
+                <li class="page-item disabled">
+                    <span class="page-link"><i class="fas fa-chevron-right"></i></span>
+                </li>
+                <li class="page-item disabled">
+                    <span class="page-link"><i class="fas fa-angle-double-right"></i></span>
+                </li>
+                {% endif %}
+            </ul>
+            <div class="text-center text-muted small mt-2">
+                Showing {{ purchases.start_index }} - {{ purchases.end_index }} of {{ purchases.paginator.count }} purchase(s)
+            </div>
+        </nav>
+    </div>
+    {% endif %}
+
+    {% else %}
+    <div class="text-center py-5">
+        <i class="fas fa-shopping-cart fa-3x text-muted mb-3"></i>
+        <h4 class="text-muted">No purchases found</h4>
+        <p class="text-muted">Try adjusting your filters or check back later.</p>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

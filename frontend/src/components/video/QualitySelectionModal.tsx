@@ -1,13 +1,13 @@
 import React, { useRef, useEffect } from "react";
-import { 
-  View, 
-  Text, 
-  TouchableOpacity, 
-  FlatList, 
-  Animated, 
+import {
+  View,
+  Text,
+  TouchableOpacity,
+  FlatList,
+  Animated,
   Modal,
   TouchableWithoutFeedback,
-  PanResponder
+  PanResponder,
 } from "react-native";
 import * as Haptics from "expo-haptics";
 import HDVideoIconWhite from "@assets/videoPlayer/SettingsDrawerIcons/hd-video-icon-white.svg";
@@ -40,11 +40,11 @@ const QualitySelectionModal: React.FC<Props> = ({
   useEffect(() => {
     if (visible) {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-      
+
       // Start with modal off-screen
       slideAnim.setValue(500);
       backdropAnim.setValue(0);
-      
+
       // Animate in
       Animated.parallel([
         Animated.spring(slideAnim, {
@@ -88,7 +88,7 @@ const QualitySelectionModal: React.FC<Props> = ({
         if (gestureState.dy > 0) {
           slideAnim.setValue(gestureState.dy);
         }
-        
+
         // Bounce on swipe up
         if (gestureState.dy < -20) {
           Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -136,28 +136,32 @@ const QualitySelectionModal: React.FC<Props> = ({
       onRequestClose={onClose}
       statusBarTranslucent
     >
-      <TouchableWithoutFeedback onPress={() => {
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-        onClose();
-      }}>
-        <Animated.View style={{
-          position: 'absolute',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          backgroundColor: 'rgba(0, 0, 0, 0.5)',
-          justifyContent: 'flex-end',
-          opacity: backdropAnim,
-          zIndex: 9999,
-        }}>
+      <TouchableWithoutFeedback
+        onPress={() => {
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+          onClose();
+        }}
+      >
+        <Animated.View
+          style={{
+            position: "absolute",
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            backgroundColor: "rgba(0, 0, 0, 0)",
+            justifyContent: "flex-end",
+            opacity: backdropAnim,
+            zIndex: 9999,
+          }}
+        >
           <TouchableWithoutFeedback>
             <Animated.View
               {...panResponder.panHandlers}
               style={{
                 transform: [
                   { translateY: slideAnim },
-                  { translateY: bounceAnim }
+                  { translateY: bounceAnim },
                 ],
                 backgroundColor: "#111",
                 borderTopLeftRadius: 20,
@@ -229,9 +233,7 @@ const QualitySelectionModal: React.FC<Props> = ({
                       >
                         {getQualityDisplayLabel(item)}
                       </Text>
-                      {isSelected && (
-                        <TickIcon width={20} height={20} />
-                      )}
+                      {isSelected && <TickIcon width={20} height={20} />}
                     </TouchableOpacity>
                   );
                 }}

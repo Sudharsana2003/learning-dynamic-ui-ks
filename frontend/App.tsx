@@ -48,8 +48,8 @@ import EpisodeEntryScreen from "./src/screens/EpisodeEntryScreen";
 import SelectLanguageScreen from "./src/screens/SelectLanguageScreen";
 import BottomTabNavigator from "./src/navigation/BottomTabNavigator";
 import SearchScreen from "./src/screens/SearchScreen";
-import SplashScreen from "./src/components/SplashScreen";
 import HomeScreen from "./src/screens/HomeScreen";
+import SplashScreen from "./src/components/SplashScreen";
 import SettingsScreen from "./src/screens/SettingsScreen";
 import ForcedUpdateScreen from "@components/ForcedUpdateScreen";
 import { UserPreferencesProvider } from "./src/contexts/UserPreferencesContext";
@@ -96,10 +96,11 @@ export default function App() {
   const navigationRef = useNavigationContainerRef();
   const routeNameRef = useRef<string | undefined>(undefined);
 
+
   // Initialize AuthManager with lifecycle monitoring
   useEffect(() => {
     authManager.initialize();
-    
+
     return () => {
       authManager.cleanup();
     };
@@ -493,7 +494,7 @@ export default function App() {
 
                 {/* Analytics Debug Menu - Development Only */}
                 <AnalyticsDebugMenu />
-                
+
                 {/* Token Debug Panel - Development Only */}
                 <TokenDebugPanel />
               </LanguagesProvider>

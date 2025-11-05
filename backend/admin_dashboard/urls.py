@@ -85,6 +85,9 @@ urlpatterns = [
     path('users/', views.user_list, name='user_list'),
     path('users/<int:user_id>/', views.user_detail, name='user_detail'),
     path('users/<int:user_id>/login-history/', views.user_login_history, name='user_login_history'),
+    path('users/<int:user_id>/transactions/', views.user_transactions, name='user_transactions'),
+    path('users/<int:user_id>/purchases/', views.user_purchases, name='user_purchases'),
+    path('users/<int:user_id>/watch-history/', views.user_watch_history, name='user_watch_history'),
     path('users/<int:user_id>/edit/', views.user_edit, name='user_edit'),
     path('users/search/', views.user_search, name='user_search'),
     path('users/bulk-actions/', views.user_bulk_actions, name='user_bulk_actions'),
@@ -120,6 +123,9 @@ urlpatterns = [
     path('languages/<int:language_id>/edit/', views.language_edit, name='language_edit'),
     path('languages/<int:language_id>/delete/', views.language_delete, name='language_delete'),
     
-    # Coin Grant Report
+    # Reports and Analytics
     path('reports/coin-grants/', views.coin_grant_report, name='coin_grant_report'),
+    path('reports/coins-unlocks/', views.coins_unlock_dashboard, name='coins_unlock_dashboard'),
+    path('reports/top-episodes-unlocks/', views.top_episodes_by_unlocks, name='top_episodes_by_unlocks'),
+    path('reports/top-users-coins/', views.top_users_by_coins, name='top_users_by_coins'),
 ]

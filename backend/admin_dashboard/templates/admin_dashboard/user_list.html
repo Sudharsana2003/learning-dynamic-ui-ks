@@ -148,14 +148,20 @@
 
     <!-- Filters -->
     <div class="filter-section">
-        <form method="get" class="row g-3">
+        <form method="get" class="row g-2 align-items-end">
+            <!-- Date Filter -->
+            <div class="col-12">
+                <label class="form-label"><i class="fas fa-calendar-alt"></i> Date Joined</label>
+                {% include 'admin_dashboard/components/date_filter.html' with filter_id='user_list' %}
+            </div>
+            
             <div class="col-md-3">
-                <label for="search" class="form-label">Search Users</label>
+                <label for="search" class="form-label"><i class="fas fa-search"></i> Search Users</label>
                 <input type="text" class="form-control" id="search" name="search" value="{{ search_query }}" 
                        placeholder="Username, email, phone...">
             </div>
             <div class="col-md-2">
-                <label for="status" class="form-label">Status</label>
+                <label for="status" class="form-label"><i class="fas fa-toggle-on"></i> Status</label>
                 <select class="form-select" id="status" name="status">
                     <option value="all" {% if status_filter == 'all' %}selected{% endif %}>All Status</option>
                     <option value="active" {% if status_filter == 'active' %}selected{% endif %}>Active</option>
@@ -164,7 +170,7 @@
                 </select>
             </div>
             <div class="col-md-2">
-                <label for="language" class="form-label">Language</label>
+                <label for="language" class="form-label"><i class="fas fa-language"></i> Language</label>
                 <select class="form-select" id="language" name="language">
                     <option value="all">All Languages</option>
                     {% for lang in languages %}
@@ -175,7 +181,7 @@
                 </select>
             </div>
             <div class="col-md-2">
-                <label for="coins" class="form-label">Coin Balance</label>
+                <label for="coins" class="form-label"><i class="fas fa-coins"></i> Coin Balance</label>
                 <select class="form-select" id="coins" name="coins">
                     <option value="all" {% if coin_filter == 'all' %}selected{% endif %}>All Balances</option>
                     <option value="high" {% if coin_filter == 'high' %}selected{% endif %}>High (100+)</option>
@@ -184,19 +190,9 @@
                     <option value="zero" {% if coin_filter == 'zero' %}selected{% endif %}>Zero</option>
                 </select>
             </div>
-            <div class="col-md-2">
-                <label for="date_range" class="form-label">Joined</label>
-                <select class="form-select" id="date_range" name="date_range">
-                    <option value="all" {% if date_filter == 'all' %}selected{% endif %}>All Time</option>
-                    <option value="today" {% if date_filter == 'today' %}selected{% endif %}>Today</option>
-                    <option value="week" {% if date_filter == 'week' %}selected{% endif %}>This Week</option>
-                    <option value="month" {% if date_filter == 'month' %}selected{% endif %}>This Month</option>
-                </select>
-            </div>
-            <div class="col-md-1">
-                <label class="form-label">&nbsp;</label>
-                <button type="submit" class="btn btn-primary d-block w-100">
-                    <i class="fas fa-filter"></i> Filter
+            <div class="col-md-3">
+                <button type="submit" class="btn btn-primary w-100">
+                    <i class="fas fa-filter"></i> Apply Filters
                 </button>
             </div>
         </form>

@@ -4,7 +4,6 @@ import {
   Text,
   TextInput,
   TouchableOpacity,
-  FlatList,
   Keyboard,
   TouchableWithoutFeedback,
   Modal,
@@ -22,12 +21,18 @@ import { useTranslation } from "react-i18next";
 import { useAuthAnalytics } from "../hooks/useAnalytics";
 import AnalyticsService from "../services/AnalyticsService";
 import KeyboardAwareContainer from "../components/KeyboardAwareContainer";
+import { scaleSize } from "../utils/responsiveUtils";
 
 const COUNTRY_CODES = [
   { code: "IN", name: "India", dial_code: "+91", phoneLength: 10 },
   { code: "US", name: "United States", dial_code: "+1", phoneLength: 10 },
   { code: "GB", name: "United Kingdom", dial_code: "+44", phoneLength: 10 },
-  { code: "AE", name: "United Arab Emirates", dial_code: "+971", phoneLength: 9 },
+  {
+    code: "AE",
+    name: "United Arab Emirates",
+    dial_code: "+971",
+    phoneLength: 9,
+  },
   { code: "AU", name: "Australia", dial_code: "+61", phoneLength: 9 },
 ];
 
@@ -42,7 +47,10 @@ const PhoneNumberVerifyScreen: React.FC = () => {
 
   // Get current country info for validation
   const getCurrentCountry = () => {
-    return COUNTRY_CODES.find(country => country.dial_code === callingCode) || COUNTRY_CODES[0];
+    return (
+      COUNTRY_CODES.find((country) => country.dial_code === callingCode) ||
+      COUNTRY_CODES[0]
+    );
   };
 
   // Initialize analytics
@@ -54,21 +62,27 @@ const PhoneNumberVerifyScreen: React.FC = () => {
     console.log(
       "verify_btn typeof In continue",
       typeof t("otp_verification_screen.verify_otp_button"),
-      t("otp_verification_screen.verify_otp_button"),
+      t("otp_verification_screen.verify_otp_button")
     );
     // Validate phone number length for selected country
     const currentCountry = getCurrentCountry();
     if (!phone) {
-      setErrors({ phone: t("phone_number_verify_screen.phone_required") || "Phone number is required" });
+      setErrors({
+        phone:
+          t("phone_number_verify_screen.phone_required") ||
+          "Phone number is required",
+      });
       return;
     }
-    
+
     if (phone.length !== currentCountry.phoneLength) {
-      setErrors({ 
-        phone: t("phone_number_verify_screen.invalid_phone_length", { 
-          country: currentCountry.name, 
-          length: currentCountry.phoneLength 
-        }) || `Phone number must be ${currentCountry.phoneLength} digits for ${currentCountry.name}`
+      setErrors({
+        phone:
+          t("phone_number_verify_screen.invalid_phone_length", {
+            country: currentCountry.name,
+            length: currentCountry.phoneLength,
+          }) ||
+          `Phone number must be ${currentCountry.phoneLength} digits for ${currentCountry.name}`,
       });
       return;
     }
@@ -76,7 +90,7 @@ const PhoneNumberVerifyScreen: React.FC = () => {
     try {
       await phoneNumberSchema.validate(
         { phone, callingCode },
-        { abortEarly: false },
+        { abortEarly: false }
       );
     } catch (err: any) {
       const fieldErrors: Record<string, string> = {};
@@ -93,6 +107,17 @@ const PhoneNumberVerifyScreen: React.FC = () => {
     try {
       const fullPhoneNumber = `${callingCode.replace("+", "")}${phone}`;
       const res = await checkUserExists(fullPhoneNumber);
+
+      // Check if user account is deactivated
+      if (res.data.exists && res.data.is_active === false) {
+        setLoading(false);
+        setErrors({
+          phone:
+            res.data.error ||
+            t("phone_number_verify_screen.account_deactivated"),
+        });
+        return;
+      }
 
       if (res.data.exists) {
         // Track existing user login attempt
@@ -118,7 +143,21 @@ const PhoneNumberVerifyScreen: React.FC = () => {
           countryCode: callingCode,
         });
       }
-    } catch (err) {
+    } catch (err: any) {
+      // Check if this is a deactivated account error (403)
+      if (
+        err?.response?.status === 403 &&
+        err?.response?.data?.code === "account_deactivated"
+      ) {
+        setLoading(false);
+        setErrors({
+          phone:
+            err.response.data.error ||
+            t("phone_number_verify_screen.account_deactivated"),
+        });
+        return;
+      }
+
       setErrors({
         phone:
           getErrorMessage(err) ||
@@ -134,15 +173,19 @@ const PhoneNumberVerifyScreen: React.FC = () => {
       style={{ flex: 1, backgroundColor: "#121212" }}
       contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 60 }}
       footer={
-        <StyledSolidButton
-          title={"Continue"}
-          onPress={handleContinue}
-          loading={loading}
-          disabled={!phone || phone.length !== getCurrentCountry().phoneLength}
-        />
+        <View style={{ marginBottom: scaleSize(54) }}>
+          <StyledSolidButton
+            title={"Continue"}
+            onPress={handleContinue}
+            loading={loading}
+            disabled={
+              !phone || phone.length !== getCurrentCountry().phoneLength
+            }
+          />
+        </View>
       }
     >
-      <View style={{ flex: 1, justifyContent: "space-between" }}>
+      <View style={{ justifyContent: "space-between" }}>
         <View>
           <View style={{ marginBottom: 16, alignItems: "center" }}>
             <SecondaryLogo width={480} height={80} />
@@ -203,10 +246,10 @@ const PhoneNumberVerifyScreen: React.FC = () => {
                 flex: 1,
                 paddingHorizontal: 10,
                 fontSize: 16,
-                fontWeight: 'normal',
+                fontWeight: "normal",
               }}
               placeholder={t(
-                "phone_number_verify_screen.mobile_number_placeholder",
+                "phone_number_verify_screen.mobile_number_placeholder"
               )}
               placeholderTextColor="#999"
               keyboardType="phone-pad"
@@ -214,7 +257,7 @@ const PhoneNumberVerifyScreen: React.FC = () => {
               onChangeText={(text) => {
                 const currentCountry = getCurrentCountry();
                 // Only allow numeric input and restrict to country-specific length
-                const numericText = text.replace(/[^0-9]/g, '');
+                const numericText = text.replace(/[^0-9]/g, "");
                 if (numericText.length <= currentCountry.phoneLength) {
                   setPhone(numericText);
                   // Clear errors when user starts typing valid input
@@ -229,10 +272,7 @@ const PhoneNumberVerifyScreen: React.FC = () => {
 
           {errors.phone && (
             <Text
-              style={[
-                typography.smallText,
-                { color: "#FF2D55", marginTop: 4 },
-              ]}
+              style={[typography.smallText, { color: "#FF2D55", marginTop: 4 }]}
             >
               {errors.phone}
             </Text>
@@ -249,13 +289,13 @@ const PhoneNumberVerifyScreen: React.FC = () => {
               <View
                 style={{
                   flex: 1,
-                  backgroundColor: 'transparent',
+                  backgroundColor: "transparent",
                 }}
               >
                 {/* Position dropdown content exactly where it should appear */}
                 <View
                   style={{
-                    position: 'absolute',
+                    position: "absolute",
                     top: 320, // Adjust this value based on your input field position
                     left: 20,
                     right: 20,
@@ -269,7 +309,7 @@ const PhoneNumberVerifyScreen: React.FC = () => {
                         borderWidth: 1,
                         borderColor: "#ccc",
                         elevation: 5,
-                        shadowColor: '#000',
+                        shadowColor: "#000",
                         shadowOffset: { width: 0, height: 2 },
                         shadowOpacity: 0.25,
                         shadowRadius: 3.84,
@@ -281,7 +321,8 @@ const PhoneNumberVerifyScreen: React.FC = () => {
                           style={{
                             paddingVertical: 10,
                             paddingHorizontal: 12,
-                            borderBottomWidth: index < COUNTRY_CODES.length - 1 ? 1 : 0,
+                            borderBottomWidth:
+                              index < COUNTRY_CODES.length - 1 ? 1 : 0,
                             borderBottomColor: "#eee",
                           }}
                           onPress={() => {
@@ -297,7 +338,9 @@ const PhoneNumberVerifyScreen: React.FC = () => {
                             }
                           }}
                         >
-                          <Text style={[typography.bodyText, { color: "#000" }]}>
+                          <Text
+                            style={[typography.bodyText, { color: "#000" }]}
+                          >
                             {item.name} ({item.dial_code})
                           </Text>
                         </TouchableOpacity>

@@ -68,6 +68,9 @@ interface RetryConfig {
 
 const requestRetryMap = new Map<string, RetryConfig>();
 
+// Global flag to track if auth error is being handled
+let isHandlingAuthError = false;
+
 // ============================================================================
 // AXIOS INSTANCE
 // ============================================================================
@@ -228,6 +231,34 @@ apiClient.interceptors.response.use(
 
     // Handle Authentication Errors (401/403) - These require logout
     if (errorType === ErrorType.AUTH_ERROR) {
+      // If already handling an auth error globally, reject silently to prevent duplicate alerts
+      if (isHandlingAuthError) {
+        if (__DEV__) {
+          console.log("Auth error already being handled globally, skipping duplicate handling");
+        }
+        return Promise.reject(error);
+      }
+      
+      // Check if this is a deactivated account error
+      const errorData = error.response?.data as any;
+      const isDeactivated = errorData?.code === 'account_deactivated' || 
+                           errorData?.detail?.includes('deactivated');
+      
+      if (isDeactivated) {
+        if (__DEV__) {
+          console.warn("Account deactivated error detected:", errorData?.detail);
+        }
+        
+        // Set flag to prevent concurrent auth error handling
+        isHandlingAuthError = true;
+        
+        // Clear user session and show deactivation alert (only once)
+        await handleSessionExpired(errorData?.detail || 'Your account has been deactivated. Please contact support for assistance.');
+        
+        // Keep flag set - user must login again to reset
+        return Promise.reject(error);
+      }
+      
       // Avoid handling session expiry for public/auth endpoints
       const url = originalConfig?.url || "";
       const isAuthEndpoint = PUBLIC_ENDPOINTS.some((endpoint) => url.includes(endpoint));
@@ -282,11 +313,15 @@ apiClient.interceptors.response.use(
         }
         
         // If we reach here, token refresh failed or no refresh token available
-        // This is a genuine auth error - trigger logout
-        if (__DEV__) {
-          console.log("Auth error unrecoverable - handling session expiry...");
+        // This is a genuine auth error - trigger logout (only once)
+        if (!isHandlingAuthError) {
+          isHandlingAuthError = true;
+          
+          if (__DEV__) {
+            console.log("Auth error unrecoverable - handling session expiry...");
+          }
+          await handleSessionExpired();
         }
-        await handleSessionExpired();
       }
       
       return Promise.reject(error);
@@ -448,6 +483,16 @@ export const shouldRetryRequest = (error: any): boolean => {
   }
   const apiError = ApiErrorManager.categorizeError(error);
   return apiError.shouldRetry;
+};
+
+/**
+ * Reset auth error handling flag (called after successful login)
+ */
+export const resetAuthErrorHandling = () => {
+  isHandlingAuthError = false;
+  if (__DEV__) {
+    console.log("Auth error handling flag reset");
+  }
 };
 
 export default apiClient;

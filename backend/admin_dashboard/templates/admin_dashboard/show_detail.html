@@ -92,11 +92,43 @@
                 <p><strong>Episodes:</strong> {{ episodes.paginator.count }} total</p>
             </div>
         </div>
+        
+        <!-- Language Availability Card -->
+        <div class="card mt-3">
+            <div class="card-header">
+                <h5 class="card-title mb-0">
+                    <i class="fas fa-language"></i> Language Availability
+                </h5>
+            </div>
+            <div class="card-body">
+                <p class="text-muted mb-3">Control which languages this show is available in. Disabled languages will also affect all episodes in this show.</p>
+                <div class="row" id="language-availability-container">
+                    {% for language in all_languages %}
+                        <div class="col-md-4 col-sm-6 mb-2">
+                            <div class="form-check form-switch">
+                                <input 
+                                    class="form-check-input language-toggle" 
+                                    type="checkbox" 
+                                    id="lang-{{ language.code }}"
+                                    data-language-code="{{ language.code }}"
+                                    {% if user_role == 'Read Only' %}disabled{% endif %}
+                                    {% if language not in show.disabled_languages.all %}checked{% endif %}
+                                >
+                                <label class="form-check-label" for="lang-{{ language.code }}">
+                                    {{ language.native_name|default:language.name }}
+                                    <small class="text-muted">({{ language.code }})</small>
+                                </label>
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
     </div>
 </div>
 
 <!-- Episodes List -->
-<div class="card">
+<div class="card mt-4"
     <div class="card-header d-flex justify-content-between align-items-center">
         <h5 class="card-title mb-0">Episodes</h5>
         {% if user_role != 'Read Only' %}
@@ -288,5 +320,53 @@ function toggleShowActive() {
         btn.disabled = false;
     });
 }
+
+// Language availability toggle
+document.addEventListener('DOMContentLoaded', function() {
+    const languageToggles = document.querySelectorAll('.language-toggle');
+    
+    languageToggles.forEach(toggle => {
+        toggle.addEventListener('change', function() {
+            const languageCode = this.dataset.languageCode;
+            const showId = {{ show.id }};
+            const checkbox = this;
+            const originalState = checkbox.checked;
+            
+            // Disable checkbox during request
+            checkbox.disabled = true;
+            
+            fetch(`/dashboard/shows/${showId}/toggle-language/`, {
+                method: 'POST',
+                headers: {
+                    'X-CSRFToken': '{{ csrf_token }}',
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    language_code: languageCode
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    // Update checkbox state
+                    checkbox.checked = data.is_available;
+                    showAlert('success', data.message);
+                } else {
+                    // Revert checkbox on error
+                    checkbox.checked = originalState;
+                    showAlert('error', data.error || 'Failed to update language availability');
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                checkbox.checked = originalState;
+                showAlert('error', 'Failed to update language availability');
+            })
+            .finally(() => {
+                checkbox.disabled = false;
+            });
+        });
+    });
+});
 </script>
 {% endblock %}

@@ -2317,7 +2317,12 @@ def user_list(request):
     status_filter = request.GET.get('status', 'all')
     language_filter = request.GET.get('language', 'all')
     coin_filter = request.GET.get('coins', 'all')
-    date_filter = request.GET.get('date_range', 'all')
+    
+    # New date filter parameters
+    date_range_type = request.GET.get('date_range_type', 'all')
+    days = request.GET.get('days', 'all')
+    date_from_str = request.GET.get('date_from', '')
+    date_to_str = request.GET.get('date_to', '')
 
     # Base queryset
     users = CustomUser.objects.all().select_related('audio_language').prefetch_related(
@@ -2354,17 +2359,43 @@ def user_list(request):
     elif coin_filter == 'zero':
         users = users.filter(coin_account__balance=0)
 
-    # Date range filters
-    if date_filter != 'all':
-        if date_filter == 'today':
-            start_date = timezone.now().date()
-            users = users.filter(date_joined__date=start_date)
-        elif date_filter == 'week':
-            start_date = timezone.now() - timedelta(days=7)
-            users = users.filter(date_joined__gte=start_date)
-        elif date_filter == 'month':
-            start_date = timezone.now() - timedelta(days=30)
-            users = users.filter(date_joined__gte=start_date)
+    # Date range filters - New pattern with validation
+    if date_range_type == 'quick' and days != 'all':
+        try:
+            days_int = int(days)
+            date_from = timezone.now() - timedelta(days=days_int)
+            users = users.filter(date_joined__gte=date_from)
+        except (ValueError, TypeError):
+            messages.warning(request, 'Invalid date range specified.')
+    elif date_range_type == 'custom' and date_from_str and date_to_str:
+        try:
+            date_from = timezone.datetime.strptime(date_from_str, '%Y-%m-%d').date()
+            date_to = timezone.datetime.strptime(date_to_str, '%Y-%m-%d').date()
+            
+            # Validate date range doesn't exceed 90 days
+            date_diff = (date_to - date_from).days
+            if date_diff > 90:
+                # Auto-adjust from date to maintain 90-day limit
+                date_from = date_to - timedelta(days=90)
+                messages.info(request, 'Date range adjusted to 90-day maximum limit.')
+            
+            # Validate dates are not older than 6 months
+            six_months_ago = (timezone.now() - timedelta(days=180)).date()
+            if date_from < six_months_ago:
+                date_from = six_months_ago
+                messages.info(request, 'Start date adjusted to 6-month history limit.')
+            
+            # Apply timezone awareness
+            date_from_aware = timezone.make_aware(
+                timezone.datetime.combine(date_from, timezone.datetime.min.time())
+            )
+            date_to_aware = timezone.make_aware(
+                timezone.datetime.combine(date_to, timezone.datetime.max.time())
+            )
+            
+            users = users.filter(date_joined__range=[date_from_aware, date_to_aware])
+        except ValueError:
+            messages.error(request, 'Invalid date format. Please use the date picker.')
 
     # Pagination
     paginator = Paginator(users, 25)
@@ -2395,7 +2426,10 @@ def user_list(request):
         'status_filter': status_filter,
         'language_filter': language_filter,
         'coin_filter': coin_filter,
-        'date_filter': date_filter,
+        'date_range_type': date_range_type,
+        'days': days,
+        'date_from': date_from_str,
+        'date_to': date_to_str,
         'languages': languages,
         'total_users': total_users,
         'active_users': active_users,
@@ -2721,7 +2755,10 @@ def purchase_list(request):
     # Get filter parameters
     status_filter = request.GET.get('status', 'all')
     platform_filter = request.GET.get('platform', 'all')
-    date_filter = request.GET.get('date_range', 'all')
+    date_range_type = request.GET.get('date_range_type', 'all')
+    days = request.GET.get('days', 'all')
+    date_from_str = request.GET.get('date_from', '')
+    date_to_str = request.GET.get('date_to', '')
     package_filter = request.GET.get('package', 'all')
 
     from payment_integration.models import PurchaseOrder, CoinPackage
@@ -2738,19 +2775,44 @@ def purchase_list(request):
     if package_filter != 'all':
         orders = orders.filter(package_id=package_filter)
 
-    if date_filter != 'all':
-        from datetime import timedelta
-        from django.utils import timezone
-
-        if date_filter == 'today':
-            start_date = timezone.now().date()
-            orders = orders.filter(created_at__date=start_date)
-        elif date_filter == 'week':
-            start_date = timezone.now() - timedelta(days=7)
-            orders = orders.filter(created_at__gte=start_date)
-        elif date_filter == 'month':
-            start_date = timezone.now() - timedelta(days=30)
-            orders = orders.filter(created_at__gte=start_date)
+    # Apply date filter
+    date_from = None
+    date_to = None
+    
+    if date_range_type == 'quick' and days != 'all':
+        try:
+            days_int = int(days)
+            date_from = timezone.now() - timedelta(days=days_int)
+            orders = orders.filter(created_at__gte=date_from)
+        except ValueError:
+            pass
+    elif date_range_type == 'custom' and date_from_str and date_to_str:
+        try:
+            date_from = timezone.datetime.strptime(date_from_str, '%Y-%m-%d')
+            date_to = timezone.datetime.strptime(date_to_str, '%Y-%m-%d')
+            
+            # Make timezone aware
+            date_from = timezone.make_aware(date_from.replace(hour=0, minute=0, second=0))
+            date_to = timezone.make_aware(date_to.replace(hour=23, minute=59, second=59))
+            
+            # Validate 90-day range
+            if (date_to - date_from).days > 90:
+                messages.warning(request, 'Date range cannot exceed 90 days. Showing last 90 days.')
+                date_from = date_to - timedelta(days=90)
+            
+            # Validate 6-month history limit
+            six_months_ago = timezone.now() - timedelta(days=180)
+            if date_from < six_months_ago:
+                messages.warning(request, 'Cannot view data older than 6 months.')
+                date_from = six_months_ago
+            
+            orders = orders.filter(
+                created_at__gte=date_from,
+                created_at__lte=date_to
+            )
+        except ValueError:
+            messages.error(request, 'Invalid date format. Please try again.')
+            pass
 
     # Pagination
     paginator = Paginator(orders, 25)
@@ -2776,7 +2838,10 @@ def purchase_list(request):
         'orders': page_obj,
         'status_filter': status_filter,
         'platform_filter': platform_filter,
-        'date_filter': date_filter,
+        'date_range_type': date_range_type,
+        'days': days,
+        'date_from': date_from_str,
+        'date_to': date_to_str,
         'package_filter': package_filter,
         'coin_packages': coin_packages,
         'total_orders': total_orders,
@@ -3056,50 +3121,6 @@ def revenue_dashboard(request):
     return render(request, 'admin_dashboard/revenue_dashboard.html', context)
 
 
-@login_required
-@requires_any_cms_role
-def coin_package_management(request):
-    """Manage coin packages and pricing - Any CMS role (note: should be restricted by business logic)"""
-    from payment_integration.models import CoinPackage
-
-    if request.method == 'POST':
-        action = request.POST.get('action')
-
-        if action == 'create_package':
-            package = CoinPackage.objects.create(
-                name=request.POST.get('name'),
-                coins=int(request.POST.get('coins')),
-                price=float(request.POST.get('price')),
-                description=request.POST.get('description', ''),
-                is_active=request.POST.get('is_active') == 'on'
-            )
-            messages.success(
-                request, f'Coin package "{package.name}" created successfully.')
-
-        elif action == 'update_package':
-            package_id = request.POST.get('package_id')
-            package = get_object_or_404(CoinPackage, id=package_id)
-
-            package.name = request.POST.get('name')
-            package.coins = int(request.POST.get('coins'))
-            package.price = float(request.POST.get('price'))
-            package.description = request.POST.get('description', '')
-            package.is_active = request.POST.get('is_active') == 'on'
-            package.save()
-
-            messages.success(
-                request, f'Coin package "{package.name}" updated successfully.')
-
-    packages = CoinPackage.objects.all().order_by('-created_at')
-
-    context = {
-        'packages': packages,
-        'user_role': get_user_role(request.user),
-    }
-
-    return render(request, 'admin_dashboard/coin_package_management.html', context)
-
-
 # Enhanced Analytics AJAX Endpoints
 
 @login_required
@@ -3279,7 +3300,9 @@ def coin_package_management(request):
                     name=request.POST.get('name'),
                     coins=int(request.POST.get('coins')),
                     price=float(request.POST.get('price')),
-                    description=request.POST.get('description', ''),
+                    bonus_coins=int(request.POST.get('bonus_coins', 0)),
+                    currency=request.POST.get('currency', 'INR'),
+                    display_order=int(request.POST.get('display_order', 0)),
                     is_active=bool(request.POST.get('is_active'))
                 )
                 messages.success(
@@ -3295,7 +3318,9 @@ def coin_package_management(request):
                 package.name = request.POST.get('name')
                 package.coins = int(request.POST.get('coins'))
                 package.price = float(request.POST.get('price'))
-                package.description = request.POST.get('description', '')
+                package.bonus_coins = int(request.POST.get('bonus_coins', 0))
+                package.currency = request.POST.get('currency', 'INR')
+                package.display_order = int(request.POST.get('display_order', 0))
                 package.is_active = bool(request.POST.get('is_active'))
                 package.save()
 
@@ -3856,6 +3881,277 @@ def user_login_history(request, user_id):
     return render(request, 'admin_dashboard/user_login_history.html', context)
 
 
+@login_required
+@requires_user_reader
+def user_transactions(request, user_id):
+    """View user's coin transactions - User Reader+ access"""
+    user = get_object_or_404(CustomUser.all_objects, id=user_id)
+    
+    # Get filter parameters
+    date_range_type = request.GET.get('date_range_type', 'all')
+    days = request.GET.get('days', 'all')
+    date_from_str = request.GET.get('date_from', '')
+    date_to_str = request.GET.get('date_to', '')
+    transaction_type = request.GET.get('type', 'all')
+    page_number = request.GET.get('page', 1)
+    
+    # Get transactions
+    from coin_management.models import CoinTransaction
+    transactions_query = CoinTransaction.objects.filter(user=user).order_by('-created_at')
+    
+    # Apply date filter
+    date_from = None
+    date_to = None
+    
+    if date_range_type == 'quick' and days != 'all':
+        try:
+            days_int = int(days)
+            date_from = timezone.now() - timedelta(days=days_int)
+            transactions_query = transactions_query.filter(created_at__gte=date_from)
+        except ValueError:
+            pass
+    elif date_range_type == 'custom' and date_from_str and date_to_str:
+        try:
+            date_from = timezone.datetime.strptime(date_from_str, '%Y-%m-%d')
+            date_to = timezone.datetime.strptime(date_to_str, '%Y-%m-%d')
+            
+            # Make timezone aware
+            date_from = timezone.make_aware(date_from.replace(hour=0, minute=0, second=0))
+            date_to = timezone.make_aware(date_to.replace(hour=23, minute=59, second=59))
+            
+            # Validate 90-day range
+            if (date_to - date_from).days > 90:
+                messages.warning(request, 'Date range cannot exceed 90 days. Showing last 90 days.')
+                date_from = date_to - timedelta(days=90)
+            
+            # Validate 6-month history limit
+            six_months_ago = timezone.now() - timedelta(days=180)
+            if date_from < six_months_ago:
+                messages.warning(request, 'Cannot view data older than 6 months.')
+                date_from = six_months_ago
+            
+            transactions_query = transactions_query.filter(
+                created_at__gte=date_from,
+                created_at__lte=date_to
+            )
+        except ValueError:
+            messages.error(request, 'Invalid date format. Please try again.')
+            pass
+    
+    # Apply type filter
+    if transaction_type != 'all':
+        transactions_query = transactions_query.filter(transaction_type=transaction_type)
+    
+    total_count = transactions_query.count()
+    
+    # Pagination - 15 items per page
+    paginator = Paginator(transactions_query, 15)
+    transactions = paginator.get_page(page_number)
+    
+    context = {
+        'user_profile': user,
+        'transactions': transactions,
+        'total_count': total_count,
+        'date_range_type': date_range_type,
+        'days': days,
+        'date_from': date_from_str,
+        'date_to': date_to_str,
+        'transaction_type': transaction_type,
+        'user_role': get_user_role(request.user),
+    }
+    
+    return render(request, 'admin_dashboard/user_transactions.html', context)
+
+
+@login_required
+@requires_user_reader
+def user_purchases(request, user_id):
+    """View user's purchase history - User Reader+ access"""
+    user = get_object_or_404(CustomUser.all_objects, id=user_id)
+    
+    # Get filter parameters
+    date_range_type = request.GET.get('date_range_type', 'all')
+    days = request.GET.get('days', 'all')
+    date_from_str = request.GET.get('date_from', '')
+    date_to_str = request.GET.get('date_to', '')
+    package_id = request.GET.get('package', 'all')
+    status = request.GET.get('status', 'all')
+    page_number = request.GET.get('page', 1)
+    
+    # Get purchases
+    from payment_integration.models import PurchaseOrder, CoinPackage
+    purchases_query = PurchaseOrder.objects.filter(user=user).select_related('package').order_by('-created_at')
+    
+    # Apply date filter
+    date_from = None
+    date_to = None
+    
+    if date_range_type == 'quick' and days != 'all':
+        try:
+            days_int = int(days)
+            date_from = timezone.now() - timedelta(days=days_int)
+            purchases_query = purchases_query.filter(created_at__gte=date_from)
+        except ValueError:
+            pass
+    elif date_range_type == 'custom' and date_from_str and date_to_str:
+        try:
+            date_from = timezone.datetime.strptime(date_from_str, '%Y-%m-%d')
+            date_to = timezone.datetime.strptime(date_to_str, '%Y-%m-%d')
+            
+            # Make timezone aware
+            date_from = timezone.make_aware(date_from.replace(hour=0, minute=0, second=0))
+            date_to = timezone.make_aware(date_to.replace(hour=23, minute=59, second=59))
+            
+            # Validate 90-day range
+            if (date_to - date_from).days > 90:
+                messages.warning(request, 'Date range cannot exceed 90 days. Showing last 90 days.')
+                date_from = date_to - timedelta(days=90)
+            
+            # Validate 6-month history limit
+            six_months_ago = timezone.now() - timedelta(days=180)
+            if date_from < six_months_ago:
+                messages.warning(request, 'Cannot view data older than 6 months.')
+                date_from = six_months_ago
+            
+            purchases_query = purchases_query.filter(
+                created_at__gte=date_from,
+                created_at__lte=date_to
+            )
+        except ValueError:
+            messages.error(request, 'Invalid date format. Please try again.')
+            pass
+    
+    # Apply package filter
+    if package_id != 'all':
+        try:
+            purchases_query = purchases_query.filter(package_id=int(package_id))
+        except ValueError:
+            pass
+    
+    # Apply status filter
+    if status != 'all':
+        purchases_query = purchases_query.filter(status=status)
+    
+    total_count = purchases_query.count()
+    
+    # Pagination - 15 items per page
+    paginator = Paginator(purchases_query, 15)
+    purchases = paginator.get_page(page_number)
+    
+    # Get all coin packages for filter dropdown
+    coin_packages = CoinPackage.objects.filter(is_active=True).order_by('price')
+    
+    context = {
+        'user_profile': user,
+        'purchases': purchases,
+        'total_count': total_count,
+        'date_range_type': date_range_type,
+        'days': days,
+        'date_from': date_from_str,
+        'date_to': date_to_str,
+        'package_id': package_id,
+        'status': status,
+        'coin_packages': coin_packages,
+        'user_role': get_user_role(request.user),
+    }
+    
+    return render(request, 'admin_dashboard/user_purchases.html', context)
+
+
+@login_required
+@requires_user_reader
+def user_watch_history(request, user_id):
+    """View user's watch history - User Reader+ access"""
+    user = get_object_or_404(CustomUser.all_objects, id=user_id)
+    
+    # Get filter parameters
+    date_range_type = request.GET.get('date_range_type', 'all')
+    days = request.GET.get('days', 'all')
+    date_from_str = request.GET.get('date_from', '')
+    date_to_str = request.GET.get('date_to', '')
+    completion = request.GET.get('completion', 'all')
+    page_number = request.GET.get('page', 1)
+    
+    # Get watch history
+    from user_progress.models import VideoWatchHistory
+    watch_query = VideoWatchHistory.objects.filter(user=user).select_related(
+        'episode__show').order_by('-session_start')
+    
+    # Apply date filter
+    date_from = None
+    date_to = None
+    
+    if date_range_type == 'quick' and days != 'all':
+        try:
+            days_int = int(days)
+            date_from = timezone.now() - timedelta(days=days_int)
+            watch_query = watch_query.filter(session_start__gte=date_from)
+        except ValueError:
+            pass
+    elif date_range_type == 'custom' and date_from_str and date_to_str:
+        try:
+            date_from = timezone.datetime.strptime(date_from_str, '%Y-%m-%d')
+            date_to = timezone.datetime.strptime(date_to_str, '%Y-%m-%d')
+            
+            # Make timezone aware
+            date_from = timezone.make_aware(date_from.replace(hour=0, minute=0, second=0))
+            date_to = timezone.make_aware(date_to.replace(hour=23, minute=59, second=59))
+            
+            # Validate 90-day range
+            if (date_to - date_from).days > 90:
+                messages.warning(request, 'Date range cannot exceed 90 days. Showing last 90 days.')
+                date_from = date_to - timedelta(days=90)
+            
+            # Validate 6-month history limit
+            six_months_ago = timezone.now() - timedelta(days=180)
+            if date_from < six_months_ago:
+                messages.warning(request, 'Cannot view data older than 6 months.')
+                date_from = six_months_ago
+            
+            watch_query = watch_query.filter(
+                session_start__gte=date_from,
+                session_start__lte=date_to
+            )
+        except ValueError:
+            messages.error(request, 'Invalid date format. Please try again.')
+            pass
+    
+    # Apply completion filter
+    if completion == 'completed':
+        watch_query = watch_query.filter(completion_percentage__gte=90)
+    elif completion == 'incomplete':
+        watch_query = watch_query.filter(completion_percentage__lt=90)
+    
+    total_count = watch_query.count()
+    
+    # Pagination - 15 items per page
+    paginator = Paginator(watch_query, 15)
+    watch_history = paginator.get_page(page_number)
+    
+    # Calculate statistics
+    total_watch_time = watch_query.aggregate(
+        total_time=models.Sum('watch_duration_seconds')
+    )['total_time'] or 0
+    
+    completed_count = watch_query.filter(completion_percentage__gte=90).count()
+    
+    context = {
+        'user_profile': user,
+        'watch_history': watch_history,
+        'total_count': total_count,
+        'date_range_type': date_range_type,
+        'days': days,
+        'date_from': date_from_str,
+        'date_to': date_to_str,
+        'completion': completion,
+        'total_watch_time': total_watch_time / 60,  # Convert to minutes
+        'completed_count': completed_count,
+        'user_role': get_user_role(request.user),
+    }
+    
+    return render(request, 'admin_dashboard/user_watch_history.html', context)
+
+
 # ============================================================
 # COIN GRANT REPORT VIEW
 # ============================================================
@@ -3937,3 +4233,361 @@ def coin_grant_report(request):
     }
     
     return render(request, 'admin_dashboard/coin_grant_report.html', context)
+
+
+# COINS UNLOCK DASHBOARD VIEW
+# ============================================================
+
+@login_required
+@requires_coin_reader
+def coins_unlock_dashboard(request):
+    """Dashboard for episodes unlocked using coins - Coin Reader+ access"""
+    from user_progress.models import UserEpisodeUnlock
+    from coin_management.models import CoinTransaction
+    from datetime import datetime
+    
+    # Get filter parameters
+    date_range_type = request.GET.get('date_range_type', 'quick')
+    days = request.GET.get('days', '30')
+    date_from_str = request.GET.get('date_from', '')
+    date_to_str = request.GET.get('date_to', '')
+    show_id = request.GET.get('show', 'all')
+    episode_id = request.GET.get('episode', 'all')
+    user_search = request.GET.get('user', '')
+    
+    # Base query for coin unlocks only
+    unlocks_query = UserEpisodeUnlock.objects.filter(
+        unlock_method='coins'
+    ).select_related('user', 'episode', 'episode__show').order_by('-unlocked_at')
+    
+    # Apply date filter - custom range or quick range
+    if date_range_type == 'custom' and date_from_str and date_to_str:
+        try:
+            date_from = datetime.strptime(date_from_str, '%Y-%m-%d')
+            date_to = datetime.strptime(date_to_str, '%Y-%m-%d')
+            
+            # Validate: max 90 days range
+            if (date_to - date_from).days > 90:
+                messages.warning(request, 'Date range limited to 90 days. Using last 90 days.')
+                date_from = date_to - timedelta(days=90)
+            
+            # Validate: max 6 months old
+            six_months_ago = timezone.now() - timedelta(days=180)
+            if timezone.make_aware(date_from) < six_months_ago:
+                messages.warning(request, 'Cannot query data older than 6 months.')
+                date_from = six_months_ago.replace(hour=0, minute=0, second=0, microsecond=0)
+            
+            # Apply filter
+            unlocks_query = unlocks_query.filter(
+                unlocked_at__gte=timezone.make_aware(date_from),
+                unlocked_at__lte=timezone.make_aware(date_to.replace(hour=23, minute=59, second=59))
+            )
+        except ValueError:
+            messages.error(request, 'Invalid date format')
+    else:
+        # Quick range
+        if days != 'all':
+            try:
+                days_int = int(days)
+                # Limit to 6 months max
+                if days_int > 180:
+                    days_int = 180
+                date_from = timezone.now() - timedelta(days=days_int)
+                unlocks_query = unlocks_query.filter(unlocked_at__gte=date_from)
+            except ValueError:
+                pass
+    
+    # Apply show filter
+    if show_id != 'all':
+        try:
+            unlocks_query = unlocks_query.filter(episode__show_id=int(show_id))
+        except ValueError:
+            pass
+    
+    # Apply episode filter
+    if episode_id != 'all':
+        try:
+            unlocks_query = unlocks_query.filter(episode_id=int(episode_id))
+        except ValueError:
+            pass
+    
+    # Apply user search
+    if user_search:
+        unlocks_query = unlocks_query.filter(
+            models.Q(user__username__icontains=user_search) |
+            models.Q(user__email__icontains=user_search) |
+            models.Q(user__phone_number__icontains=user_search)
+        )
+    
+    # Pagination
+    paginator = Paginator(unlocks_query, 25)  # 25 items per page
+    page_number = request.GET.get('page', 1)
+    unlocks = paginator.get_page(page_number)
+    
+    # Calculate statistics
+    total_unlocks = unlocks_query.count()
+    total_coins_spent = unlocks_query.aggregate(
+        total=models.Sum('coins_spent')
+    )['total'] or 0
+    unique_users = unlocks_query.values('user').distinct().count()
+    unique_episodes = unlocks_query.values('episode').distinct().count()
+    
+    # Top episodes by unlock count
+    top_episodes = unlocks_query.values(
+        'episode__id', 'episode__title', 'episode__show__title'
+    ).annotate(
+        unlock_count=models.Count('id'),
+        total_coins=models.Sum('coins_spent')
+    ).order_by('-unlock_count')[:10]
+    
+    # Top users by coins spent
+    top_users = unlocks_query.values(
+        'user__id', 'user__username'
+    ).annotate(
+        unlock_count=models.Count('id'),
+        total_coins=models.Sum('coins_spent')
+    ).order_by('-total_coins')[:10]
+    
+    # Revenue trend (last 30 days)
+    date_30_days_ago = timezone.now() - timedelta(days=30)
+    daily_stats = unlocks_query.filter(
+        unlocked_at__gte=date_30_days_ago
+    ).extra(
+        select={'day': 'DATE(unlocked_at)'}
+    ).values('day').annotate(
+        unlocks=models.Count('id'),
+        coins=models.Sum('coins_spent')
+    ).order_by('day')
+    
+    # Get all shows for filter dropdown
+    shows = Show.objects.filter(is_active=True).order_by('title')
+    
+    # Get ALL episodes for client-side filtering (with show_id for filtering)
+    episodes = Episode.objects.filter(
+        is_active=True
+    ).select_related('show').order_by('show__title', 'episode_number')
+    
+    context = {
+        'unlocks': unlocks,
+        'total_unlocks': total_unlocks,
+        'total_coins_spent': total_coins_spent,
+        'unique_users': unique_users,
+        'unique_episodes': unique_episodes,
+        'top_episodes': top_episodes,
+        'top_users': top_users,
+        'daily_stats': list(daily_stats),
+        'shows': shows,
+        'episodes': episodes,
+        'days': days,
+        'show_id': show_id,
+        'episode_id': episode_id,
+        'user_search': user_search,
+        'date_range_type': date_range_type,
+        'date_from': date_from_str,
+        'date_to': date_to_str,
+        'user_role': get_user_role(request.user),
+    }
+    
+    return render(request, 'admin_dashboard/coins_unlock_dashboard.html', context)
+
+
+@login_required
+@requires_coin_reader
+def top_episodes_by_unlocks(request):
+    """Full list of episodes by unlock count - Coin Reader+ access"""
+    from user_progress.models import UserEpisodeUnlock
+    
+    # Get filter parameters
+    date_range_type = request.GET.get('date_range_type', 'quick')
+    days = request.GET.get('days', '30')
+    date_from_str = request.GET.get('date_from', '')
+    date_to_str = request.GET.get('date_to', '')
+    show_id = request.GET.get('show', 'all')
+    
+    # Base query for coin unlocks only
+    unlocks_query = UserEpisodeUnlock.objects.filter(
+        unlock_method='coins'
+    ).select_related('user', 'episode', 'episode__show')
+    
+    # Apply date filter
+    date_from = None
+    date_to = None
+    
+    if date_range_type == 'quick' and days != 'all':
+        try:
+            days_int = int(days)
+            date_from = timezone.now() - timedelta(days=days_int)
+            unlocks_query = unlocks_query.filter(unlocked_at__gte=date_from)
+        except ValueError:
+            pass
+    elif date_range_type == 'custom' and date_from_str and date_to_str:
+        try:
+            date_from = timezone.datetime.strptime(date_from_str, '%Y-%m-%d')
+            date_to = timezone.datetime.strptime(date_to_str, '%Y-%m-%d')
+            
+            # Make timezone aware
+            date_from = timezone.make_aware(date_from.replace(hour=0, minute=0, second=0))
+            date_to = timezone.make_aware(date_to.replace(hour=23, minute=59, second=59))
+            
+            # Validate 90-day range
+            if (date_to - date_from).days > 90:
+                messages.warning(request, 'Date range cannot exceed 90 days. Showing last 90 days.')
+                date_from = date_to - timedelta(days=90)
+            
+            # Validate 6-month history limit
+            six_months_ago = timezone.now() - timedelta(days=180)
+            if date_from < six_months_ago:
+                messages.warning(request, 'Cannot view data older than 6 months.')
+                date_from = six_months_ago
+            
+            unlocks_query = unlocks_query.filter(
+                unlocked_at__gte=date_from,
+                unlocked_at__lte=date_to
+            )
+        except ValueError:
+            messages.error(request, 'Invalid date format. Please try again.')
+            pass
+    
+    # Apply show filter
+    if show_id != 'all':
+        try:
+            unlocks_query = unlocks_query.filter(episode__show_id=int(show_id))
+        except ValueError:
+            pass
+    
+    # Get all episodes with unlock statistics
+    episodes_data = unlocks_query.values(
+        'episode__id', 'episode__title', 'episode__episode_number', 'episode__show__title', 'episode__show__id'
+    ).annotate(
+        unlock_count=models.Count('id'),
+        total_coins=models.Sum('coins_spent'),
+        unique_users=models.Count('user', distinct=True)
+    ).order_by('-unlock_count')
+    
+    # Pagination
+    paginator = Paginator(episodes_data, 25)  # 25 items per page
+    page_number = request.GET.get('page', 1)
+    episodes = paginator.get_page(page_number)
+    
+    # Get all shows for filter dropdown
+    shows = Show.objects.filter(is_active=True).order_by('title')
+    
+    context = {
+        'episodes': episodes,
+        'total_count': episodes_data.count(),
+        'shows': shows,
+        'date_range_type': date_range_type,
+        'days': days,
+        'date_from': date_from_str,
+        'date_to': date_to_str,
+        'show_id': show_id,
+        'user_role': get_user_role(request.user),
+    }
+    
+    return render(request, 'admin_dashboard/top_episodes_by_unlocks.html', context)
+
+
+@login_required
+@requires_coin_reader
+def top_users_by_coins(request):
+    """Full list of users by coins spent - Coin Reader+ access"""
+    from user_progress.models import UserEpisodeUnlock
+    
+    # Get filter parameters
+    date_range_type = request.GET.get('date_range_type', 'quick')
+    days = request.GET.get('days', '30')
+    date_from_str = request.GET.get('date_from', '')
+    date_to_str = request.GET.get('date_to', '')
+    show_id = request.GET.get('show', 'all')
+    user_search = request.GET.get('user', '')
+    
+    # Base query for coin unlocks only
+    unlocks_query = UserEpisodeUnlock.objects.filter(
+        unlock_method='coins'
+    ).select_related('user', 'episode', 'episode__show')
+    
+    # Apply date filter
+    date_from = None
+    date_to = None
+    
+    if date_range_type == 'quick' and days != 'all':
+        try:
+            days_int = int(days)
+            date_from = timezone.now() - timedelta(days=days_int)
+            unlocks_query = unlocks_query.filter(unlocked_at__gte=date_from)
+        except ValueError:
+            pass
+    elif date_range_type == 'custom' and date_from_str and date_to_str:
+        try:
+            date_from = timezone.datetime.strptime(date_from_str, '%Y-%m-%d')
+            date_to = timezone.datetime.strptime(date_to_str, '%Y-%m-%d')
+            
+            # Make timezone aware
+            date_from = timezone.make_aware(date_from.replace(hour=0, minute=0, second=0))
+            date_to = timezone.make_aware(date_to.replace(hour=23, minute=59, second=59))
+            
+            # Validate 90-day range
+            if (date_to - date_from).days > 90:
+                messages.warning(request, 'Date range cannot exceed 90 days. Showing last 90 days.')
+                date_from = date_to - timedelta(days=90)
+            
+            # Validate 6-month history limit
+            six_months_ago = timezone.now() - timedelta(days=180)
+            if date_from < six_months_ago:
+                messages.warning(request, 'Cannot view data older than 6 months.')
+                date_from = six_months_ago
+            
+            unlocks_query = unlocks_query.filter(
+                unlocked_at__gte=date_from,
+                unlocked_at__lte=date_to
+            )
+        except ValueError:
+            messages.error(request, 'Invalid date format. Please try again.')
+            pass
+    
+    # Apply show filter
+    if show_id != 'all':
+        try:
+            unlocks_query = unlocks_query.filter(episode__show_id=int(show_id))
+        except ValueError:
+            pass
+    
+    # Apply user search
+    if user_search:
+        unlocks_query = unlocks_query.filter(
+            models.Q(user__username__icontains=user_search) |
+            models.Q(user__email__icontains=user_search) |
+            models.Q(user__phone_number__icontains=user_search)
+        )
+    
+    # Get all users with unlock statistics
+    users_data = unlocks_query.values(
+        'user__id', 'user__username', 'user__email'
+    ).annotate(
+        unlock_count=models.Count('id'),
+        total_coins=models.Sum('coins_spent'),
+        unique_episodes=models.Count('episode', distinct=True)
+    ).order_by('-total_coins')
+    
+    # Pagination
+    paginator = Paginator(users_data, 25)  # 25 items per page
+    page_number = request.GET.get('page', 1)
+    users = paginator.get_page(page_number)
+    
+    # Get all shows for filter dropdown
+    shows = Show.objects.filter(is_active=True).order_by('title')
+    
+    context = {
+        'users': users,
+        'total_count': users_data.count(),
+        'shows': shows,
+        'date_range_type': date_range_type,
+        'days': days,
+        'date_from': date_from_str,
+        'date_to': date_to_str,
+        'show_id': show_id,
+        'user_search': user_search,
+        'user_role': get_user_role(request.user),
+    }
+    
+    return render(request, 'admin_dashboard/top_users_by_coins.html', context)

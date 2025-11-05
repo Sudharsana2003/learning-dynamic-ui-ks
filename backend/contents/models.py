@@ -33,9 +33,21 @@ class Show(models.Model):
     created_at = models.DateTimeField(default=timezone.now)
     tags = models.CharField(max_length=255, blank=True)
     trailer_url = models.URLField(blank=True, null=True)
+    
+    # Language availability - ManyToMany for proper relational design
+    disabled_languages = models.ManyToManyField(
+        Language,
+        blank=True,
+        related_name='disabled_shows',
+        help_text="Languages where this show is disabled. Empty means available in all languages."
+    )
 
     def __str__(self):
         return self.title
+    
+    def is_available_in_language(self, language_code):
+        """Check if show is available in the given language"""
+        return not self.disabled_languages.filter(code=language_code).exists()
 
 
 class Episode(models.Model):
@@ -118,6 +130,14 @@ class Episode(models.Model):
     metadata_synced = models.BooleanField(
         default=False, help_text="True if video metadata has been loaded from Cloudflare")
     total_views = models.PositiveIntegerField(default=0)
+    
+    # Language availability - ManyToMany for proper relational design
+    disabled_languages = models.ManyToManyField(
+        Language,
+        blank=True,
+        related_name='disabled_episodes',
+        help_text="Languages where this episode is disabled. Inherits from show's disabled languages too."
+    )
 
     class Meta:
         unique_together = [
@@ -199,6 +219,19 @@ class Episode(models.Model):
         return self.audio_tracks.filter(is_active=True).values_list(
             "language__code", flat=True
         )
+    
+    def is_available_in_language(self, language_code):
+        """
+        Check if episode is available in the given language.
+        Episode inherits show's disabled languages, plus its own disabled languages.
+        """
+        # Check if episode explicitly disables this language
+        if self.disabled_languages.filter(code=language_code).exists():
+            return False
+        # Check if show disables this language
+        if self.show.disabled_languages.filter(code=language_code).exists():
+            return False
+        return True
 
     @property
     def default_language(self):

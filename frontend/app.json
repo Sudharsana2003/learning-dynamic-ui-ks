@@ -1,15 +1,13 @@
 {
   "expo": {
-    "name": "Kadhai Shorts",
+    "name": "Kadhai shorts",
     "slug": "kadhai-shorts",
     "owner": "victopia",
     "version": "1.0.4",
     "orientation": "portrait",
     "icon": "./src/assets/KadhaishortsAppLogo.png",
     "userInterfaceStyle": "dark",
-    "assetBundlePatterns": [
-      "**/*"
-    ],
+    "assetBundlePatterns": ["**/*"],
     "scheme": "kadhaishorts",
     "ios": {
       "supportsTablet": true,
@@ -30,14 +28,14 @@
         {
           "action": "VIEW",
           "autoVerify": true,
-            "data": [
-              {
-                "scheme": "https",
-                "host": "calm-forest-0dc84d200.1.azurestaticapps.net",
-                "pathPrefix": "/video"
-              }
-            ],
-            "category": ["BROWSABLE", "DEFAULT"]
+          "data": [
+            {
+              "scheme": "https",
+              "host": "calm-forest-0dc84d200.1.azurestaticapps.net",
+              "pathPrefix": "/video"
+            }
+          ],
+          "category": ["BROWSABLE", "DEFAULT"]
         }
       ]
     },
@@ -48,8 +46,8 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#ffffff",
-          "image": "./src/assets/white-splash.png",
+          "backgroundColor": "#0F0F0F",
+          "image": "./src/assets/Black.png",
           "resizeMode": "cover"
         }
       ],

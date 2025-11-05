@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect, useContext } from "react";
 import { View, TextInput } from "react-native";
-import GlobalText from '../components/common/GlobalText';
+import GlobalText from "../components/common/GlobalText";
 import StyledSolidButton from "../components/StyledSolidButton";
 import { useNavigation, useRoute } from "@react-navigation/native";
 import SecondaryLogo from "@assets/loginVerification/Secondary-logo.svg";
@@ -11,10 +11,12 @@ import * as SecureStore from "expo-secure-store";
 import { otpSchema } from "../schemas/validationSchemas";
 import { getErrorMessage } from "utils/error.";
 import { AuthContext } from "../../App";
+import { resetAuthErrorHandling } from "../api/apiClient";
 import { useTranslation } from "react-i18next";
 import KeyboardAwareContainer from "../components/KeyboardAwareContainer";
 import { identifyUser, trackEvent } from "../services/posthog";
 import { Platform } from "react-native";
+import { scaleSize } from "../utils/responsiveUtils";
 
 const OTP_LENGTH = 6;
 
@@ -121,20 +123,23 @@ const OtpVerificationScreen: React.FC = () => {
         await identifyUser(String(res.data.user), {
           phone: fullPhoneNumber,
         });
-        
-        await trackEvent('user_logged_in_mobile', {
-          login_method: 'phone_otp',
+
+        await trackEvent("user_logged_in_mobile", {
+          login_method: "phone_otp",
           platform: Platform.OS,
         });
 
         // Link user to RevenueCat for purchase tracking
         try {
-          const { safePurchases } = await import('../utils/nativeModuleGuards');
+          const { safePurchases } = await import("../utils/nativeModuleGuards");
           await safePurchases.logIn(String(res.data.user));
-          console.log('[RevenueCat] User logged in:', res.data.user);
+          console.log("[RevenueCat] User logged in:", res.data.user);
         } catch (error) {
-          console.warn('[RevenueCat] Failed to log in user:', error);
+          console.warn("[RevenueCat] Failed to log in user:", error);
         }
+
+        // Reset auth error handling flag on successful login
+        resetAuthErrorHandling();
 
         // Flip authenticated flag
         await signIn(res.data.access);
@@ -198,12 +203,14 @@ const OtpVerificationScreen: React.FC = () => {
       stickToBottomOnKeyboard
       lockToBottomOnKeyboard
       footer={
-        <StyledSolidButton
-          title={String(t("otp_verification_screen.verify_otp_button"))}
-          onPress={handleVerify}
-          loading={loading}
-          disabled={otp.some((d) => !d)}
-        />
+        <View style={{ marginBottom: scaleSize(54) }}>
+          <StyledSolidButton
+            title={String(t("otp_verification_screen.verify_otp_button"))}
+            onPress={handleVerify}
+            loading={loading}
+            disabled={otp.some((d) => !d)}
+          />
+        </View>
       }
     >
       <View>
@@ -223,16 +230,16 @@ const OtpVerificationScreen: React.FC = () => {
           <MobileIcon width={115} height={115} />
         </View>
 
-  <GlobalText style={[typography.heading1, { marginBottom: 12 }]}> 
+        <GlobalText style={[typography.heading1, { marginBottom: 12 }]}>
           {t("otp_verification_screen.title")}
-  </GlobalText>
-  <GlobalText style={[typography.smallText, { marginBottom: 24 }]}> 
+        </GlobalText>
+        <GlobalText style={[typography.smallText, { marginBottom: 24 }]}>
           {t("otp_verification_screen.subtitle")}
-  </GlobalText>
+        </GlobalText>
 
-  <GlobalText style={[typography.heading2, { marginBottom: 15 }]}> 
+        <GlobalText style={[typography.heading2, { marginBottom: 15 }]}>
           {t("otp_verification_screen.verification_code_label")}
-  </GlobalText>
+        </GlobalText>
 
         <View style={{ flexDirection: "row", marginBottom: 5 }}>
           {otp.map((digit, index) => (
@@ -286,17 +293,17 @@ const OtpVerificationScreen: React.FC = () => {
             marginBottom: 8,
           }}
         >
-          <GlobalText style={typography.smallText}> 
+          <GlobalText style={typography.smallText}>
             {t("otp_verification_screen.info_text")}
           </GlobalText>
-          <GlobalText style={typography.smallText}> 
+          <GlobalText style={typography.smallText}>
             {t("otp_verification_screen.timer", {
               timer: timer.toString().padStart(2, "0"),
             })}
           </GlobalText>
         </View>
 
-  <GlobalText style={typography.smallText}> 
+        <GlobalText style={typography.smallText}>
           {t("otp_verification_screen.didnt_receive_otp")}
           <GlobalText
             style={{
@@ -308,7 +315,7 @@ const OtpVerificationScreen: React.FC = () => {
               ? t("otp_verification_screen.sending_otp")
               : t("otp_verification_screen.resend_otp")}
           </GlobalText>
-  </GlobalText>
+        </GlobalText>
         <View style={{ height: 24 }} />
       </View>
     </KeyboardAwareContainer>
