@@ -51,7 +51,7 @@ const SpeedSelectionModal: React.FC<Props> = ({
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
         onClose();
       }}
-      backdropOpacity={0.5}
+      backdropOpacity={0}
       animationInTiming={300}
       animationOutTiming={250}
       animationIn="slideInUp"
