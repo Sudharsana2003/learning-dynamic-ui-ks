@@ -66,10 +66,10 @@ const SearchScreen = () => {
   useEffect(() => {
     // Track screen view
     const trackScreen = async () => {
-      await trackScreenView('Search');
+      await trackScreenView("Search");
     };
     trackScreen();
-    
+
     return () => {
       if (searchTimeoutRef.current) {
         clearTimeout(searchTimeoutRef.current);
@@ -84,7 +84,7 @@ const SearchScreen = () => {
   const performSearch = async (
     searchQuery: string,
     page: number = 1,
-    append: boolean = false,
+    append: boolean = false
   ) => {
     try {
       if (page === 1) {
@@ -104,7 +104,7 @@ const SearchScreen = () => {
           logSearch(searchQuery, resultsCount);
 
           // Track search in PostHog
-          await trackEvent('search_performed', {
+          await trackEvent("search_performed", {
             query: searchQuery,
             results_count: resultsCount,
             total_count: searchData.pagination?.total_count || 0,
@@ -256,7 +256,7 @@ const SearchScreen = () => {
       >
         {/* Rank badge */}
         <View style={styles.rankWrap}>
-          <GlobalText style={[typography.bodyText, styles.rankText]}>{rank}</GlobalText>
+          <GlobalText style={[typography.heading1]}>{rank}</GlobalText>
         </View>
 
         {/* Poster */}
@@ -264,7 +264,9 @@ const SearchScreen = () => {
           <Image source={{ uri: item.thumbnail }} style={styles.poster} />
         ) : (
           <View style={[styles.poster, styles.posterPlaceholder]}>
-            <GlobalText style={[typography.bodyText, styles.posterPlaceholderText]}>
+            <GlobalText
+              style={[typography.bodyText, styles.posterPlaceholderText]}
+            >
               {item.title?.charAt(0)?.toUpperCase() ?? "•"}
             </GlobalText>
           </View>
@@ -272,7 +274,10 @@ const SearchScreen = () => {
 
         {/* Title + subtitle */}
         <View style={styles.meta}>
-          <GlobalText style={[typography.bodyText, styles.title]} numberOfLines={1}>
+          <GlobalText
+            style={[typography.bodyText, styles.title]}
+            numberOfLines={1}
+          >
             {item.title}
           </GlobalText>
           <GlobalText
@@ -287,7 +292,7 @@ const SearchScreen = () => {
         <View style={styles.viewsPill}>
           <GlobalText style={[typography.smallText, styles.viewsText]}>
             {`${formatViews(item.total_views || 0)} ${t(
-              "search_screen.views_suffix",
+              "search_screen.views_suffix"
             )}`}
           </GlobalText>
         </View>
@@ -314,19 +319,20 @@ const SearchScreen = () => {
         onPress={() => navigation.navigate("Root")}
         style={{ paddingHorizontal: 5 }}
       >
-        <BackButton width={13} height={24} />
+        <BackButton width={scaleSize(13)} height={scaleSize(24)} />
       </TouchableOpacity>
 
       <View style={styles.searchWrap}>
-        <SearchIcon width={16} height={16} />
+        <SearchIcon width={scaleSize(20)} height={scaleSize(20)} />
         <TextInput
           style={[typography.smallText, styles.searchInput]}
           placeholder={t("search_screen.search_placeholder")}
-          placeholderTextColor="#888"
+          placeholderTextColor="#929596"
           value={query}
           onChangeText={handleSearch}
           autoCorrect={false}
           autoCapitalize="none"
+          selectionColor="#CF2E4E"
         />
       </View>
     </View>
@@ -375,9 +381,9 @@ const SearchScreen = () => {
             renderItem={renderShow}
             keyExtractor={(item) => String(item.id)}
             ItemSeparatorComponent={() => (
-              <View style={{ height: scaleSize(35) }} />
+              <View style={{ height: scaleSize(24) }} />
             )}
-            contentContainerStyle={{ paddingBottom: 24 }}
+            contentContainerStyle={{ paddingBottom: scaleSize(32) }}
             onEndReached={handleEndReached}
             onEndReachedThreshold={0.3}
             ListFooterComponent={renderFooter}
@@ -409,10 +415,13 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#222",
-    borderRadius: 10,
-    paddingHorizontal: 10,
-    height: 40,
+    backgroundColor: "#212121",
+    borderRadius: scaleSize(8),
+    paddingHorizontal: scaleSize(8),
+    paddingVertical: scaleSize(8),
+    borderWidth: scaleSize(1),
+    borderColor: "#5C5C5C",
+    gap: scaleSize(8),
   },
   searchInput: {
     flex: 1,
@@ -428,8 +437,11 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     backgroundColor: CARD_BG,
-    borderRadius: 12,
-    padding: 10,
+    borderRadius: 8,
+    paddingTop: scaleSize(8),
+    paddingRight: scaleSize(16),
+    paddingBottom: scaleSize(8),
+    paddingLeft: scaleSize(16),
   },
   rankWrap: {
     width: 30,
@@ -438,9 +450,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     marginRight: 10,
-  },
-  rankText: {
-    fontSize: 16,
   },
 
   poster: {
@@ -463,18 +472,22 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   title: {
-    fontSize: 15,
+    // fontSize: 15,
   },
   subtitle: {
     marginTop: 2,
+    color: "#929596",
   },
 
   viewsPill: {
     backgroundColor: "#2A2A2A",
-    borderRadius: 12,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    marginLeft: 8,
+    borderRadius: 5,
+    paddingTop: scaleSize(2),
+    paddingRight: scaleSize(6),
+    paddingBottom: scaleSize(2),
+    paddingLeft: scaleSize(6),
+    marginLeft: scaleSize(8),
+    gap: scaleSize(4),
   },
   viewsText: {
     color: "#929596",

@@ -929,13 +929,10 @@ export default function MyListScreen() {
       </ScrollView>
 
       {/* Bottom Remove bar */}
-      {isChoosing && (
-        <View
-          pointerEvents={removeDisabled() ? "none" : "auto"}
-          style={styles.removeBarWrap}
-        >
+      {isChoosing && !removeDisabled() && (
+        <View style={styles.removeBarWrap}>
           <TouchableOpacity
-            style={[styles.removeBarBtn, removeDisabled() && { opacity: 0.3 }]}
+            style={styles.removeBarBtn}
             onPress={() => setShowConfirm(true)}
           >
             <RemoveIcon
