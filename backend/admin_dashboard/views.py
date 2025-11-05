@@ -4591,3 +4591,497 @@ def top_users_by_coins(request):
     }
     
     return render(request, 'admin_dashboard/top_users_by_coins.html', context)
+
+
+# ============================================================
+# ORDER SUMMARY REPORT
+# ============================================================
+
+@login_required
+@requires_revenue_reader
+def order_summary_report(request):
+    """
+    Comprehensive order summary report with aggregated statistics.
+    Provides insights into purchase orders, revenue, and conversion metrics.
+    Revenue Reader+ access required.
+    """
+    from payment_integration.models import PurchaseOrder, CoinPackage
+    from django.db.models import Sum, Count, Avg, Q, F, DecimalField
+    from django.db.models.functions import TruncDate
+    
+    # Get filter parameters
+    date_range_type = request.GET.get('date_range_type', 'quick')
+    days = request.GET.get('days', '7')  # Default to 7 days to match component
+    date_from_str = request.GET.get('date_from', '')
+    date_to_str = request.GET.get('date_to', '')
+    status_filter = request.GET.get('status', 'all')
+    platform_filter = request.GET.get('platform', 'all')
+    package_filter = request.GET.get('package', 'all')
+    group_by = request.GET.get('group_by', 'date')  # date, package, platform, status
+    
+    # Base query
+    orders_query = PurchaseOrder.objects.select_related('user', 'package')
+    
+    # Apply date filters (simplified to match date_filter component)
+    date_from = None
+    date_to = None
+    
+    if date_range_type == 'custom' and date_from_str and date_to_str:
+        # Custom date range
+        try:
+            date_from = timezone.datetime.strptime(date_from_str, '%Y-%m-%d')
+            date_to = timezone.datetime.strptime(date_to_str, '%Y-%m-%d')
+            
+            # Make timezone aware
+            date_from = timezone.make_aware(date_from.replace(hour=0, minute=0, second=0))
+            date_to = timezone.make_aware(date_to.replace(hour=23, minute=59, second=59))
+            
+            # Validate 90-day range
+            if (date_to - date_from).days > 90:
+                messages.warning(request, 'Date range limited to 90 days.')
+                date_from = date_to - timedelta(days=90)
+            
+            orders_query = orders_query.filter(
+                created_at__gte=date_from,
+                created_at__lte=date_to
+            )
+        except ValueError:
+            messages.error(request, 'Invalid date format.')
+            date_from = timezone.now() - timedelta(days=7)
+            orders_query = orders_query.filter(created_at__gte=date_from)
+    elif days and days != 'all':
+        # Quick select (1, 7, or custom days from component)
+        try:
+            days_int = int(days)
+            date_from = timezone.now() - timedelta(days=days_int)
+            orders_query = orders_query.filter(created_at__gte=date_from)
+        except ValueError:
+            messages.warning(request, 'Invalid date range. Showing last 7 days.')
+            date_from = timezone.now() - timedelta(days=7)
+            orders_query = orders_query.filter(created_at__gte=date_from)
+    else:
+        # Default to last 7 days
+        date_from = timezone.now() - timedelta(days=7)
+        orders_query = orders_query.filter(created_at__gte=date_from)
+    
+    # Apply other filters
+    if status_filter != 'all':
+        orders_query = orders_query.filter(status=status_filter)
+    
+    if platform_filter != 'all':
+        orders_query = orders_query.filter(platform=platform_filter)
+    
+    if package_filter != 'all':
+        try:
+            orders_query = orders_query.filter(package_id=int(package_filter))
+        except ValueError:
+            pass
+    
+    # Calculate summary statistics
+    total_stats = orders_query.aggregate(
+        total_orders=Count('id'),
+        total_revenue=Sum('amount', filter=Q(status='completed')),
+        total_coins_granted=Sum('coins_to_grant', filter=Q(status='completed')),
+        avg_order_value=Avg('amount', filter=Q(status='completed')),
+        completed_orders=Count('id', filter=Q(status='completed')),
+        pending_orders=Count('id', filter=Q(status='pending')),
+        failed_orders=Count('id', filter=Q(status='failed')),
+        refunded_orders=Count('id', filter=Q(status='refunded')),
+    )
+    
+    # Handle None values for revenue/coins aggregations
+    total_stats['total_revenue'] = total_stats['total_revenue'] or 0
+    total_stats['total_coins_granted'] = total_stats['total_coins_granted'] or 0
+    total_stats['avg_order_value'] = total_stats['avg_order_value'] or 0
+    
+    # Ensure counts are never None (they should be 0 by default, but being defensive)
+    total_stats['total_orders'] = total_stats['total_orders'] or 0
+    total_stats['completed_orders'] = total_stats['completed_orders'] or 0
+    total_stats['pending_orders'] = total_stats['pending_orders'] or 0
+    total_stats['failed_orders'] = total_stats['failed_orders'] or 0
+    total_stats['refunded_orders'] = total_stats['refunded_orders'] or 0
+    
+    # Calculate conversion and success rates
+    total_orders = total_stats['total_orders']
+    completed_orders = total_stats['completed_orders']
+    
+    conversion_rate = (completed_orders / total_orders * 100) if total_orders > 0 else 0
+    failure_rate = (total_stats['failed_orders'] / total_orders * 100) if total_orders > 0 else 0
+    refund_rate = (total_stats['refunded_orders'] / completed_orders * 100) if completed_orders > 0 else 0
+    
+    # Revenue per coin metric
+    revenue_per_coin = (
+        total_stats['total_revenue'] / total_stats['total_coins_granted']
+    ) if total_stats['total_coins_granted'] > 0 else 0
+    
+    # Group by analysis
+    grouped_data = []
+    
+    if group_by == 'date':
+        # Group by date
+        grouped_data = (
+            orders_query
+            .annotate(group_date=TruncDate('created_at'))
+            .values('group_date')
+            .annotate(
+                order_count=Count('id'),
+                revenue=Sum('amount', filter=Q(status='completed')),
+                coins_granted=Sum('coins_to_grant', filter=Q(status='completed')),
+                completed=Count('id', filter=Q(status='completed')),
+                failed=Count('id', filter=Q(status='failed')),
+            )
+            .order_by('-group_date')
+        )
+        
+    elif group_by == 'package':
+        # Group by coin package
+        grouped_data = (
+            orders_query
+            .values('package__name', 'package__id', 'package__coins', 'package__price')
+            .annotate(
+                order_count=Count('id'),
+                revenue=Sum('amount', filter=Q(status='completed')),
+                coins_granted=Sum('coins_to_grant', filter=Q(status='completed')),
+                completed=Count('id', filter=Q(status='completed')),
+                failed=Count('id', filter=Q(status='failed')),
+            )
+            .order_by('-revenue')
+        )
+        
+    elif group_by == 'platform':
+        # Group by platform
+        grouped_data = (
+            orders_query
+            .values('platform')
+            .annotate(
+                order_count=Count('id'),
+                revenue=Sum('amount', filter=Q(status='completed')),
+                coins_granted=Sum('coins_to_grant', filter=Q(status='completed')),
+                completed=Count('id', filter=Q(status='completed')),
+                failed=Count('id', filter=Q(status='failed')),
+            )
+            .order_by('-revenue')
+        )
+        
+    elif group_by == 'status':
+        # Group by status
+        grouped_data = (
+            orders_query
+            .values('status')
+            .annotate(
+                order_count=Count('id'),
+                revenue=Sum('amount'),
+                coins_granted=Sum('coins_to_grant'),
+                avg_amount=Avg('amount'),
+            )
+            .order_by('-order_count')
+        )
+    
+    # Convert grouped data to list and add calculated fields
+    grouped_data = list(grouped_data)
+    for item in grouped_data:
+        item['revenue'] = item.get('revenue') or 0
+        item['coins_granted'] = item.get('coins_granted') or 0
+        if group_by != 'status':
+            item['conversion_rate'] = (
+                item['completed'] / item['order_count'] * 100
+            ) if item['order_count'] > 0 else 0
+    
+    # Get top performing packages
+    top_packages = (
+        orders_query
+        .filter(status='completed')
+        .values('package__name', 'package__id')
+        .annotate(
+            revenue=Sum('amount'),
+            order_count=Count('id'),
+        )
+        .order_by('-revenue')[:5]
+    )
+    
+    # Get top customers
+    top_customers = (
+        orders_query
+        .filter(status='completed')
+        .values('user__id', 'user__username', 'user__email', 'user__full_name')
+        .annotate(
+            total_spent=Sum('amount'),
+            order_count=Count('id'),
+            coins_purchased=Sum('coins_to_grant'),
+        )
+        .order_by('-total_spent')[:10]
+    )
+    
+    # Get unique customer count for the filtered period
+    unique_customers = orders_query.filter(
+        status='completed'
+    ).values('user').distinct().count()
+    
+    # Calculate ARPU (Average Revenue Per User) for the filtered period
+    # Note: This is period-specific ARPU, not lifetime ARPU
+    arpu = (total_stats['total_revenue'] / unique_customers) if unique_customers > 0 else 0
+    
+    # Get all coin packages for filter
+    coin_packages = CoinPackage.objects.filter(is_active=True).order_by('price')
+    
+    # Pagination for grouped data
+    paginator = Paginator(grouped_data, 15)
+    page_number = request.GET.get('page', 1)
+    page_obj = paginator.get_page(page_number)
+    
+    context = {
+        'total_stats': total_stats,
+        'conversion_rate': conversion_rate,
+        'failure_rate': failure_rate,
+        'refund_rate': refund_rate,
+        'revenue_per_coin': revenue_per_coin,
+        'arpu': arpu,
+        'unique_customers': unique_customers,
+        'grouped_data': page_obj,
+        'top_packages': top_packages,
+        'top_customers': top_customers,
+        'coin_packages': coin_packages,
+        'date_range_type': date_range_type,
+        'days': days,
+        'date_from': date_from_str,
+        'date_to': date_to_str,
+        'status_filter': status_filter,
+        'platform_filter': platform_filter,
+        'package_filter': package_filter,
+        'group_by': group_by,
+        'user_role': get_user_role(request.user),
+    }
+    
+    return render(request, 'admin_dashboard/order_summary_report.html', context)
+
+
+@login_required
+@requires_revenue_reader
+def export_order_summary(request):
+    """
+    Export order summary report to CSV format.
+    Revenue Reader+ access required.
+    """
+    import csv
+    from django.http import HttpResponse
+    from payment_integration.models import PurchaseOrder, CoinPackage
+    from django.db.models import Sum, Count, Avg, Q
+    
+    # Get filter parameters (same as report view)
+    date_range_type = request.GET.get('date_range_type', 'quick')
+    days = request.GET.get('days', '7')
+    date_from_str = request.GET.get('date_from', '')
+    date_to_str = request.GET.get('date_to', '')
+    status_filter = request.GET.get('status', 'all')
+    platform_filter = request.GET.get('platform', 'all')
+    package_filter = request.GET.get('package', 'all')
+    group_by = request.GET.get('group_by', 'date')
+    
+    # Apply same filters as report view
+    orders_query = PurchaseOrder.objects.select_related('user', 'package')
+    
+    # Date filtering logic (matching date_filter component)
+    if date_range_type == 'custom' and date_from_str and date_to_str:
+        try:
+            date_from = timezone.datetime.strptime(date_from_str, '%Y-%m-%d')
+            date_to = timezone.datetime.strptime(date_to_str, '%Y-%m-%d')
+            
+            date_from = timezone.make_aware(date_from.replace(hour=0, minute=0, second=0))
+            date_to = timezone.make_aware(date_to.replace(hour=23, minute=59, second=59))
+            
+            if (date_to - date_from).days > 90:
+                date_from = date_to - timedelta(days=90)
+            
+            orders_query = orders_query.filter(
+                created_at__gte=date_from,
+                created_at__lte=date_to
+            )
+        except ValueError:
+            date_from = timezone.now() - timedelta(days=7)
+            orders_query = orders_query.filter(created_at__gte=date_from)
+    elif days and days != 'all':
+        try:
+            days_int = int(days)
+            date_from = timezone.now() - timedelta(days=days_int)
+            orders_query = orders_query.filter(created_at__gte=date_from)
+        except ValueError:
+            date_from = timezone.now() - timedelta(days=7)
+            orders_query = orders_query.filter(created_at__gte=date_from)
+    else:
+        date_from = timezone.now() - timedelta(days=7)
+        orders_query = orders_query.filter(created_at__gte=date_from)
+    
+    # Apply other filters
+    if status_filter != 'all':
+        orders_query = orders_query.filter(status=status_filter)
+    
+    if platform_filter != 'all':
+        orders_query = orders_query.filter(platform=platform_filter)
+    
+    if package_filter != 'all':
+        try:
+            orders_query = orders_query.filter(package_id=int(package_filter))
+        except ValueError:
+            pass
+    
+    # Create CSV response with UTF-8 BOM for Excel compatibility
+    response = HttpResponse(content_type='text/csv; charset=utf-8-sig')
+    filename = f'order_summary_{timezone.now().strftime("%Y%m%d_%H%M%S")}.csv'
+    response['Content-Disposition'] = f'attachment; filename="{filename}"'
+    
+    writer = csv.writer(response)
+    
+    # Write summary header
+    writer.writerow(['Order Summary Report'])
+    writer.writerow(['Generated:', timezone.now().strftime('%d-%m-%Y %H:%M')])
+    
+    # Display date range based on filter type
+    if date_range_type == 'custom' and date_from_str and date_to_str:
+        writer.writerow(['Date Range:', f'{date_from_str} to {date_to_str}'])
+    elif days and days != 'all':
+        if days == '1':
+            writer.writerow(['Date Range:', 'Last 24 Hours'])
+        elif days == '7':
+            writer.writerow(['Date Range:', 'Last 7 Days'])
+        else:
+            writer.writerow(['Date Range:', f'Last {days} Days'])
+    else:
+        writer.writerow(['Date Range:', 'All Time'])
+    
+    writer.writerow(['Group By:', group_by.title()])
+    
+    # Add filter information
+    if status_filter != 'all':
+        writer.writerow(['Status Filter:', status_filter.upper()])
+    if platform_filter != 'all':
+        writer.writerow(['Platform Filter:', platform_filter.upper()])
+    if package_filter != 'all':
+        try:
+            package = CoinPackage.objects.get(id=int(package_filter))
+            writer.writerow(['Package Filter:', package.name])
+        except (ValueError, CoinPackage.DoesNotExist):
+            pass
+    
+    writer.writerow([])
+    
+    # Calculate summary statistics
+    total_stats = orders_query.aggregate(
+        total_orders=Count('id'),
+        total_revenue=Sum('amount', filter=Q(status='completed')),
+        total_coins_granted=Sum('coins_to_grant', filter=Q(status='completed')),
+        avg_order_value=Avg('amount', filter=Q(status='completed')),
+        completed_orders=Count('id', filter=Q(status='completed')),
+        pending_orders=Count('id', filter=Q(status='pending')),
+        failed_orders=Count('id', filter=Q(status='failed')),
+        refunded_orders=Count('id', filter=Q(status='refunded')),
+    )
+    
+    # Write summary stats
+    writer.writerow(['Summary Statistics'])
+    writer.writerow(['Total Orders', total_stats['total_orders']])
+    writer.writerow(['Total Revenue (₹)', f"{total_stats['total_revenue'] or 0:.2f}"])
+    writer.writerow(['Total Coins Granted', total_stats['total_coins_granted'] or 0])
+    writer.writerow(['Average Order Value (₹)', f"{total_stats['avg_order_value'] or 0:.2f}"])
+    writer.writerow(['Completed Orders', total_stats['completed_orders']])
+    writer.writerow(['Pending Orders', total_stats['pending_orders']])
+    writer.writerow(['Failed Orders', total_stats['failed_orders']])
+    writer.writerow(['Refunded Orders', total_stats['refunded_orders']])
+    
+    # Calculate rates
+    total_orders = total_stats['total_orders']
+    completed_orders = total_stats['completed_orders']
+    conversion_rate = (completed_orders / total_orders * 100) if total_orders > 0 else 0
+    
+    writer.writerow(['Conversion Rate (%)', f"{conversion_rate:.2f}"])
+    writer.writerow([])
+    
+    # Write grouped data based on group_by parameter
+    if group_by == 'date':
+        from django.db.models.functions import TruncDate
+        
+        writer.writerow(['Date', 'Orders', 'Revenue (₹)', 'Coins Granted', 'Completed', 'Failed', 'Conversion (%)'])
+        
+        grouped_data = (
+            orders_query
+            .annotate(group_date=TruncDate('created_at'))
+            .values('group_date')
+            .annotate(
+                order_count=Count('id'),
+                revenue=Sum('amount', filter=Q(status='completed')),
+                coins_granted=Sum('coins_to_grant', filter=Q(status='completed')),
+                completed=Count('id', filter=Q(status='completed')),
+                failed=Count('id', filter=Q(status='failed')),
+            )
+            .order_by('-group_date')
+        )
+        
+        for item in grouped_data:
+            conversion = (item['completed'] / item['order_count'] * 100) if item['order_count'] > 0 else 0
+            writer.writerow([
+                item['group_date'].strftime('%Y-%m-%d'),
+                item['order_count'],
+                f"{item['revenue'] or 0:.2f}",
+                item['coins_granted'] or 0,
+                item['completed'],
+                item['failed'],
+                f"{conversion:.2f}",
+            ])
+            
+    elif group_by == 'package':
+        writer.writerow(['Package', 'Orders', 'Revenue (₹)', 'Coins Granted', 'Completed', 'Failed', 'Conversion (%)'])
+        
+        grouped_data = (
+            orders_query
+            .values('package__name', 'package__coins', 'package__price')
+            .annotate(
+                order_count=Count('id'),
+                revenue=Sum('amount', filter=Q(status='completed')),
+                coins_granted=Sum('coins_to_grant', filter=Q(status='completed')),
+                completed=Count('id', filter=Q(status='completed')),
+                failed=Count('id', filter=Q(status='failed')),
+            )
+            .order_by('-revenue')
+        )
+        
+        for item in grouped_data:
+            conversion = (item['completed'] / item['order_count'] * 100) if item['order_count'] > 0 else 0
+            writer.writerow([
+                item['package__name'],
+                item['order_count'],
+                f"{item['revenue'] or 0:.2f}",
+                item['coins_granted'] or 0,
+                item['completed'],
+                item['failed'],
+                f"{conversion:.2f}",
+            ])
+            
+    elif group_by == 'platform':
+        writer.writerow(['Platform', 'Orders', 'Revenue (₹)', 'Coins Granted', 'Completed', 'Failed', 'Conversion (%)'])
+        
+        grouped_data = (
+            orders_query
+            .values('platform')
+            .annotate(
+                order_count=Count('id'),
+                revenue=Sum('amount', filter=Q(status='completed')),
+                coins_granted=Sum('coins_to_grant', filter=Q(status='completed')),
+                completed=Count('id', filter=Q(status='completed')),
+                failed=Count('id', filter=Q(status='failed')),
+            )
+            .order_by('-revenue')
+        )
+        
+        for item in grouped_data:
+            conversion = (item['completed'] / item['order_count'] * 100) if item['order_count'] > 0 else 0
+            writer.writerow([
+                item['platform'].upper(),
+                item['order_count'],
+                f"{item['revenue'] or 0:.2f}",
+                item['coins_granted'] or 0,
+                item['completed'],
+                item['failed'],
+                f"{conversion:.2f}",
+            ])
+    
+    return response
+

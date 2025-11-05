@@ -128,4 +128,6 @@ urlpatterns = [
     path('reports/coins-unlocks/', views.coins_unlock_dashboard, name='coins_unlock_dashboard'),
     path('reports/top-episodes-unlocks/', views.top_episodes_by_unlocks, name='top_episodes_by_unlocks'),
     path('reports/top-users-coins/', views.top_users_by_coins, name='top_users_by_coins'),
+    path('reports/order-summary/', views.order_summary_report, name='order_summary_report'),
+    path('reports/order-summary/export/', views.export_order_summary, name='export_order_summary'),
 ]
