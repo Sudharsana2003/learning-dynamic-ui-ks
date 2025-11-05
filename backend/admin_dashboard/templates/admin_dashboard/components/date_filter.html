@@ -1,0 +1,315 @@
+{% load static %}
+
+<!-- jQuery (required for Bootstrap Datepicker) -->
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+
+<!-- Flatpickr - Modern Date Picker -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/themes/light.css">
+
+<!-- Modern Date Range Filter Component -->
+<style>
+.date-filter-component {
+    position: relative;
+    margin-bottom: 1.5rem;
+}
+
+.date-filter-container {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.75rem;
+    background: white;
+    padding: 0.5rem 1rem;
+    border-radius: 0.75rem;
+    border: 1px solid #e2e8f0;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+    transition: all 0.2s ease;
+}
+
+.date-filter-container:hover {
+    border-color: #cbd5e1;
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.07);
+}
+
+.preset-buttons {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+}
+
+.preset-btn {
+    padding: 0.5rem 1rem;
+    border: 1px solid #e2e8f0;
+    background: white;
+    border-radius: 0.5rem;
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: #475569;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    white-space: nowrap;
+}
+
+.preset-btn:hover {
+    background: #f8fafc;
+    border-color: #cbd5e1;
+}
+
+.preset-btn.active {
+    background: #0d6efd;
+    color: white;
+    border-color: #0d6efd;
+}
+
+.date-input-wrapper {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.date-input {
+    padding: 0.5rem 1rem;
+    padding-left: 2.5rem;
+    border: 1px solid #e2e8f0;
+    border-radius: 0.5rem;
+    font-size: 0.875rem;
+    min-width: 200px;
+    background: white;
+    transition: all 0.2s ease;
+    cursor: pointer;
+    line-height: 1.5;
+}
+
+.date-input:hover {
+    border-color: #cbd5e1;
+}
+
+.date-input:focus {
+    outline: none;
+    border-color: #0d6efd;
+    box-shadow: 0 0 0 3px rgba(13, 110, 253, 0.1);
+}
+
+.date-icon {
+    position: absolute;
+    left: 0.75rem;
+    top: 50%;
+    transform: translateY(-50%);
+    color: #64748b;
+    pointer-events: none;
+    font-size: 0.875rem;
+}
+
+.date-separator {
+    color: #94a3b8;
+    font-weight: 500;
+}
+
+/* Flatpickr Custom Styling */
+.flatpickr-calendar {
+    border-radius: 0.75rem;
+    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.15);
+    border: 1px solid #e2e8f0;
+}
+
+.flatpickr-day.selected,
+.flatpickr-day.startRange,
+.flatpickr-day.endRange {
+    background: #0d6efd;
+    border-color: #0d6efd;
+}
+
+.flatpickr-day.inRange {
+    background: #e7f1ff;
+    border-color: #e7f1ff;
+    box-shadow: none;
+}
+
+.flatpickr-day:hover {
+    background: #f1f5f9;
+    border-color: #f1f5f9;
+}
+
+.flatpickr-day.today {
+    border-color: #0d6efd;
+}
+
+.flatpickr-months .flatpickr-month {
+    background: #f8fafc;
+    border-radius: 0.75rem 0.75rem 0 0;
+}
+
+.flatpickr-current-month .flatpickr-monthDropdown-months {
+    background: white;
+    border-radius: 0.375rem;
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+    .date-filter-container {
+        flex-direction: column;
+        align-items: stretch;
+        width: 100%;
+    }
+    
+    .preset-buttons {
+        width: 100%;
+    }
+    
+    .preset-btn {
+        flex: 1;
+    }
+    
+    .date-input-wrapper {
+        flex-direction: column;
+        width: 100%;
+    }
+    
+    .date-input {
+        width: 100%;
+    }
+}
+</style>
+
+<div class="date-filter-component">
+    <div class="date-filter-container">
+        <!-- Preset Buttons -->
+        <div class="preset-buttons">
+            <button type="button" class="preset-btn" data-days="1" onclick="selectPreset_{{ filter_id }}(1, this)">
+                Last 24 Hours
+            </button>
+            <button type="button" class="preset-btn" data-days="7" onclick="selectPreset_{{ filter_id }}(7, this)">
+                Last 7 Days
+            </button>
+        </div>
+        
+        <!-- Custom Date Range -->
+        <div class="date-input-wrapper">
+            <div style="position: relative;">
+                <i class="fas fa-calendar-alt date-icon"></i>
+                <input type="text" 
+                       id="daterange_{{ filter_id }}" 
+                       class="date-input" 
+                       placeholder="Select date range"
+                       readonly>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Hidden form fields -->
+    <input type="hidden" name="date_range_type" id="date_range_type_{{ filter_id }}" value="quick">
+    <input type="hidden" name="days" id="days_{{ filter_id }}" value="7">
+    <input type="hidden" name="date_from" id="date_from_{{ filter_id }}" value="{{ date_from }}">
+    <input type="hidden" name="date_to" id="date_to_{{ filter_id }}" value="{{ date_to }}">
+</div>
+
+<!-- Flatpickr JS -->
+<script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+
+<script>
+let picker_{{ filter_id }};
+
+function selectPreset_{{ filter_id }}(days, button) {
+    // Update active state
+    document.querySelectorAll('.preset-btn').forEach(btn => btn.classList.remove('active'));
+    button.classList.add('active');
+    
+    // Calculate dates
+    const today = new Date();
+    const fromDate = new Date();
+    fromDate.setDate(today.getDate() - days);
+    
+    // Update hidden fields
+    document.getElementById('date_range_type_{{ filter_id }}').value = 'quick';
+    document.getElementById('days_{{ filter_id }}').value = days;
+    document.getElementById('date_from_{{ filter_id }}').value = '';
+    document.getElementById('date_to_{{ filter_id }}').value = '';
+    
+    // Update date picker display
+    picker_{{ filter_id }}.setDate([fromDate, today], true);
+    
+    // Submit form
+    document.querySelector('form').submit();
+}
+
+function initializeDatePicker_{{ filter_id }}() {
+    const today = new Date();
+    const sixMonthsAgo = new Date();
+    sixMonthsAgo.setMonth(today.getMonth() - 6);
+    
+    // Get initial dates
+    let defaultFrom = new Date();
+    defaultFrom.setDate(today.getDate() - 7);
+    let defaultTo = today;
+    
+    {% if date_from and date_to %}
+        defaultFrom = new Date('{{ date_from }}');
+        defaultTo = new Date('{{ date_to }}');
+    {% endif %}
+    
+    picker_{{ filter_id }} = flatpickr("#daterange_{{ filter_id }}", {
+        mode: "range",
+        dateFormat: "Y-m-d",
+        defaultDate: [defaultFrom, defaultTo],
+        maxDate: today,
+        minDate: sixMonthsAgo,
+        showMonths: 2,
+        onChange: function(selectedDates, dateStr, instance) {
+            if (selectedDates.length === 2) {
+                let from = selectedDates[0];
+                let to = selectedDates[1];
+                
+                // Calculate days difference
+                const diffDays = Math.ceil((to - from) / (1000 * 60 * 60 * 24));
+                
+                // Auto-adjust if exceeds 90 days - move "from" date forward
+                if (diffDays > 90) {
+                    from = new Date(to);
+                    from.setDate(to.getDate() - 90);
+                    instance.setDate([from, to], false);
+                }
+                
+                // Update hidden fields for custom range
+                document.getElementById('date_range_type_{{ filter_id }}').value = 'custom';
+                document.getElementById('days_{{ filter_id }}').value = '';
+                document.getElementById('date_from_{{ filter_id }}').value = from.toISOString().split('T')[0];
+                document.getElementById('date_to_{{ filter_id }}').value = to.toISOString().split('T')[0];
+                
+                // Clear active preset
+                document.querySelectorAll('.preset-btn').forEach(btn => btn.classList.remove('active'));
+                
+                // Submit form
+                document.querySelector('form').submit();
+            }
+        },
+        onReady: function(selectedDates, dateStr, instance) {
+            // Style the calendar
+            instance.calendarContainer.style.borderRadius = '0.75rem';
+        }
+    });
+}
+
+// Initialize on page load
+document.addEventListener('DOMContentLoaded', function() {
+    initializeDatePicker_{{ filter_id }}();
+    
+    // Set active preset based on current selection
+    {% if date_range_type == 'quick' and days %}
+        const activeBtn = document.querySelector(`.preset-btn[data-days="{{ days }}"]`);
+        if (activeBtn) {
+            document.querySelectorAll('.preset-btn').forEach(btn => btn.classList.remove('active'));
+            activeBtn.classList.add('active');
+        }
+    {% elif date_range_type == 'custom' %}
+        // Custom date selected - no preset should be active
+        document.querySelectorAll('.preset-btn').forEach(btn => btn.classList.remove('active'));
+    {% else %}
+        // Default to 7 days
+        const defaultBtn = document.querySelector(`.preset-btn[data-days="7"]`);
+        if (defaultBtn) {
+            defaultBtn.classList.add('active');
+        }
+    {% endif %}
+});
+</script>

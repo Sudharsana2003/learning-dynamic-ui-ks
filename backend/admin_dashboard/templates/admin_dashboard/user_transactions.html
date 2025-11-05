@@ -1,0 +1,211 @@
+{% extends 'admin_dashboard/base.html' %}
+{% load static %}
+
+{% block title %}{{ user_profile.username }} - Transaction History - KadhaiShorts Admin{% endblock %}
+
+{% block extra_css %}
+<style>
+.filter-card {
+    background: #f8f9fa;
+    border-radius: 0.5rem;
+    padding: 1rem;
+    margin-bottom: 1rem;
+}
+
+.transaction-card {
+    border: none;
+    border-radius: 0.5rem;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+    margin-bottom: 1rem;
+}
+
+.transaction-positive {
+    color: #28a745;
+    font-weight: 600;
+    font-size: 1.25rem;
+}
+
+.transaction-negative {
+    color: #dc3545;
+    font-weight: 600;
+    font-size: 1.25rem;
+}
+
+.pagination-wrapper {
+    margin-top: 2rem;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <!-- Breadcrumb -->
+    <nav aria-label="breadcrumb" class="mb-4">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="{% url 'admin_dashboard:dashboard_home' %}">Dashboard</a></li>
+            <li class="breadcrumb-item"><a href="{% url 'admin_dashboard:user_list' %}">Users</a></li>
+            <li class="breadcrumb-item"><a href="{% url 'admin_dashboard:user_detail' user_profile.id %}">{{ user_profile.username }}</a></li>
+            <li class="breadcrumb-item active">Transaction History</li>
+        </ol>
+    </nav>
+
+    <!-- Page Header -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2><i class="fas fa-coins"></i> Transaction History</h2>
+            <p class="text-muted mb-0">User: <strong>{{ user_profile.username }}</strong> | Total: {{ total_count }} transaction(s)</p>
+        </div>
+        <a href="{% url 'admin_dashboard:user_detail' user_profile.id %}" class="btn btn-outline-secondary">
+            <i class="fas fa-arrow-left"></i> Back to User Details
+        </a>
+    </div>
+
+    <!-- Filters -->
+    <div class="filter-card">
+        <form method="get" class="row g-2 align-items-end">
+            <!-- Date Filter -->
+            <div class="col-12">
+                {% include 'admin_dashboard/components/date_filter.html' with filter_id='user_transactions' %}
+            </div>
+            
+            <!-- Transaction Type Filter -->
+            <div class="col-md-6">
+                <label for="type" class="form-label"><i class="fas fa-exchange-alt"></i> Transaction Type</label>
+                <select name="type" id="type" class="form-select">
+                    <option value="all" {% if transaction_type == 'all' %}selected{% endif %}>All types</option>
+                    <option value="earned" {% if transaction_type == 'earned' %}selected{% endif %}>Earned (Credits)</option>
+                    <option value="spent" {% if transaction_type == 'spent' %}selected{% endif %}>Spent (Debits)</option>
+                </select>
+            </div>
+            
+            <!-- Apply Button -->
+            <div class="col-md-6">
+                <button type="submit" class="btn btn-primary w-100">
+                    <i class="fas fa-filter"></i> Apply Filters
+                </button>
+            </div>
+        </form>
+    </div>
+
+    <!-- Transactions List -->
+    {% if transactions %}
+    <div class="row">
+        {% for transaction in transactions %}
+        <div class="col-12">
+            <div class="transaction-card card">
+                <div class="card-body">
+                    <div class="row align-items-center">
+                        <div class="col-md-1 text-center">
+                            {% if transaction.transaction_type == 'earned' %}
+                            <i class="fas fa-plus-circle fa-2x text-success"></i>
+                            {% else %}
+                            <i class="fas fa-minus-circle fa-2x text-danger"></i>
+                            {% endif %}
+                        </div>
+                        <div class="col-md-7">
+                            <div class="fw-bold">
+                                {% if transaction.transaction_type == 'earned' %}
+                                <span class="badge bg-success me-2">CREDIT</span>
+                                {% else %}
+                                <span class="badge bg-danger me-2">DEBIT</span>
+                                {% endif %}
+                                {{ transaction.description|default:"Coin transaction" }}
+                            </div>
+                            <div class="text-muted small">{{ transaction.created_at|date:"M j, Y - g:i A" }}</div>
+                            {% if transaction.notes %}
+                            <div class="text-muted small mt-1"><i class="fas fa-sticky-note"></i> {{ transaction.notes }}</div>
+                            {% endif %}
+                        </div>
+                        <div class="col-md-4 text-end">
+                            {% if transaction.transaction_type == 'earned' %}
+                            <div class="transaction-positive">
+                                <i class="fas fa-arrow-up"></i> +{{ transaction.amount }}
+                            </div>
+                            <div class="text-muted small">Coins earned</div>
+                            {% else %}
+                            <div class="transaction-negative">
+                                <i class="fas fa-arrow-down"></i> {{ transaction.amount }}
+                            </div>
+                            <div class="text-muted small">Coins spent</div>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+    <!-- Pagination -->
+    {% if transactions.has_other_pages %}
+    <div class="pagination-wrapper">
+        <nav aria-label="Page navigation">
+            <ul class="pagination justify-content-center">
+                {% if transactions.has_previous %}
+                <li class="page-item">
+                    <a class="page-link" href="?page=1&date_range_type={{ date_range_type }}&days={{ days }}&date_from={{ date_from }}&date_to={{ date_to }}&type={{ transaction_type }}">
+                        <i class="fas fa-angle-double-left"></i>
+                    </a>
+                </li>
+                <li class="page-item">
+                    <a class="page-link" href="?page={{ transactions.previous_page_number }}&date_range_type={{ date_range_type }}&days={{ days }}&date_from={{ date_from }}&date_to={{ date_to }}&type={{ transaction_type }}">
+                        <i class="fas fa-chevron-left"></i>
+                    </a>
+                </li>
+                {% else %}
+                <li class="page-item disabled">
+                    <span class="page-link"><i class="fas fa-angle-double-left"></i></span>
+                </li>
+                <li class="page-item disabled">
+                    <span class="page-link"><i class="fas fa-chevron-left"></i></span>
+                </li>
+                {% endif %}
+
+                {% for num in transactions.paginator.page_range %}
+                    {% if transactions.number == num %}
+                    <li class="page-item active">
+                        <span class="page-link">{{ num }}</span>
+                    </li>
+                    {% elif num > transactions.number|add:'-3' and num < transactions.number|add:'3' %}
+                    <li class="page-item">
+                        <a class="page-link" href="?page={{ num }}&date_range_type={{ date_range_type }}&days={{ days }}&date_from={{ date_from }}&date_to={{ date_to }}&type={{ transaction_type }}">{{ num }}</a>
+                    </li>
+                    {% endif %}
+                {% endfor %}
+
+                {% if transactions.has_next %}
+                <li class="page-item">
+                    <a class="page-link" href="?page={{ transactions.next_page_number }}&date_range_type={{ date_range_type }}&days={{ days }}&date_from={{ date_from }}&date_to={{ date_to }}&type={{ transaction_type }}">
+                        <i class="fas fa-chevron-right"></i>
+                    </a>
+                </li>
+                <li class="page-item">
+                    <a class="page-link" href="?page={{ transactions.paginator.num_pages }}&date_range_type={{ date_range_type }}&days={{ days }}&date_from={{ date_from }}&date_to={{ date_to }}&type={{ transaction_type }}">
+                        <i class="fas fa-angle-double-right"></i>
+                    </a>
+                </li>
+                {% else %}
+                <li class="page-item disabled">
+                    <span class="page-link"><i class="fas fa-chevron-right"></i></span>
+                </li>
+                <li class="page-item disabled">
+                    <span class="page-link"><i class="fas fa-angle-double-right"></i></span>
+                </li>
+                {% endif %}
+            </ul>
+            <div class="text-center text-muted small mt-2">
+                Showing {{ transactions.start_index }} - {{ transactions.end_index }} of {{ transactions.paginator.count }} transaction(s)
+            </div>
+        </nav>
+    </div>
+    {% endif %}
+
+    {% else %}
+    <div class="text-center py-5">
+        <i class="fas fa-coins fa-3x text-muted mb-3"></i>
+        <h4 class="text-muted">No transactions found</h4>
+        <p class="text-muted">Try adjusting your filters or check back later.</p>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

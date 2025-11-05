@@ -1,0 +1,211 @@
+{% extends 'admin_dashboard/base.html' %}
+{% load static %}
+
+{% block title %}Top Episodes by Unlocks - KadhaiShorts Admin{% endblock %}
+
+{% block extra_css %}
+<style>
+.episode-card {
+    border: none;
+    border-radius: 0.5rem;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+    margin-bottom: 1rem;
+    transition: transform 0.2s ease;
+}
+
+.episode-card:hover {
+    transform: translateY(-2px);
+}
+
+.rank-badge {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: bold;
+    font-size: 1.2rem;
+}
+
+.rank-1 { background: linear-gradient(135deg, #FFD700, #FFA500); color: white; }
+.rank-2 { background: linear-gradient(135deg, #C0C0C0, #808080); color: white; }
+.rank-3 { background: linear-gradient(135deg, #CD7F32, #8B4513); color: white; }
+.rank-default { background: #e9ecef; color: #495057; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <!-- Breadcrumb -->
+    <nav aria-label="breadcrumb" class="mb-4">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="{% url 'admin_dashboard:dashboard_home' %}">Dashboard</a></li>
+            <li class="breadcrumb-item"><a href="{% url 'admin_dashboard:coins_unlock_dashboard' %}">Coins Unlock Dashboard</a></li>
+            <li class="breadcrumb-item active">Top Episodes by Unlocks</li>
+        </ol>
+    </nav>
+
+    <!-- Page Header -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2><i class="fas fa-trophy me-2"></i>Top Episodes by Unlocks</h2>
+            <p class="text-muted mb-0">Total: {{ total_count }} episode(s)</p>
+        </div>
+        <a href="{% url 'admin_dashboard:coins_unlock_dashboard' %}" class="btn btn-outline-secondary">
+            <i class="fas fa-arrow-left"></i> Back to Dashboard
+        </a>
+    </div>
+
+    <!-- Filters -->
+    <div class="card mb-4">
+        <div class="card-header bg-light py-2">
+            <h5 class="mb-0"><i class="fas fa-filter me-2"></i>Filters</h5>
+        </div>
+        <div class="card-body py-2">
+            <form method="get" class="row g-2 align-items-end">
+                <!-- Date Filter -->
+                <div class="col-12">
+                    {% include 'admin_dashboard/components/date_filter.html' with filter_id='top_episodes' %}
+                </div>
+                
+                <!-- Show Filter -->
+                <div class="col-md-6">
+                    <label class="form-label"><i class="fas fa-tv"></i> Show</label>
+                    <select name="show" class="form-select">
+                        <option value="all" {% if show_id == 'all' %}selected{% endif %}>All Shows</option>
+                        {% for show in shows %}
+                        <option value="{{ show.id }}" {% if show_id == show.id|stringformat:"s" %}selected{% endif %}>
+                            {{ show.title }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                
+                <!-- Apply Button -->
+                <div class="col-md-6">
+                    <button type="submit" class="btn btn-primary w-100">
+                        <i class="fas fa-sync me-2"></i>Apply Filters
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Episodes List -->
+    {% if episodes %}
+    <div class="row">
+        {% for episode in episodes %}
+        <div class="col-12">
+            <div class="episode-card card">
+                <div class="card-body">
+                    <div class="row align-items-center">
+                        <div class="col-auto">
+                            <div class="rank-badge {% if forloop.counter == 1 %}rank-1{% elif forloop.counter == 2 %}rank-2{% elif forloop.counter == 3 %}rank-3{% else %}rank-default{% endif %}">
+                                {{ forloop.counter }}
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="fw-bold">{{ episode.episode__title }}</div>
+                            <div class="text-muted small">{{ episode.episode__show__title }} - Episode {{ episode.episode__episode_number }}</div>
+                        </div>
+                        <div class="col-md-2 text-center">
+                            <div class="text-muted small">Unlocks</div>
+                            <div class="fw-bold text-primary" style="font-size: 1.5rem;">{{ episode.unlock_count }}</div>
+                        </div>
+                        <div class="col-md-2 text-center">
+                            <div class="text-muted small">Coins Earned</div>
+                            <div class="fw-bold text-warning" style="font-size: 1.25rem;">
+                                <i class="fas fa-coins"></i> {{ episode.total_coins }}
+                            </div>
+                        </div>
+                        <div class="col-md-2 text-center">
+                            <div class="text-muted small">Unique Users</div>
+                            <div class="fw-bold text-success" style="font-size: 1.25rem;">{{ episode.unique_users }}</div>
+                        </div>
+                        <div class="col-md-2 text-end">
+                            <a href="{% url 'admin_dashboard:episode_detail' episode.episode__id %}" 
+                               class="btn btn-sm btn-primary" title="View Episode Details">
+                                <i class="fas fa-arrow-right me-1"></i> View
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+    <!-- Pagination -->
+    {% if episodes.has_other_pages %}
+    <div class="mt-4">
+        <nav aria-label="Page navigation">
+            <ul class="pagination justify-content-center">
+                {% if episodes.has_previous %}
+                <li class="page-item">
+                    <a class="page-link" href="?page=1&date_range_type={{ date_range_type }}&days={{ days }}&date_from={{ date_from }}&date_to={{ date_to }}&show={{ show_id }}">
+                        <i class="fas fa-angle-double-left"></i>
+                    </a>
+                </li>
+                <li class="page-item">
+                    <a class="page-link" href="?page={{ episodes.previous_page_number }}&date_range_type={{ date_range_type }}&days={{ days }}&date_from={{ date_from }}&date_to={{ date_to }}&show={{ show_id }}">
+                        <i class="fas fa-chevron-left"></i>
+                    </a>
+                </li>
+                {% else %}
+                <li class="page-item disabled">
+                    <span class="page-link"><i class="fas fa-angle-double-left"></i></span>
+                </li>
+                <li class="page-item disabled">
+                    <span class="page-link"><i class="fas fa-chevron-left"></i></span>
+                </li>
+                {% endif %}
+
+                {% for num in episodes.paginator.page_range %}
+                    {% if episodes.number == num %}
+                    <li class="page-item active">
+                        <span class="page-link">{{ num }}</span>
+                    </li>
+                    {% elif num > episodes.number|add:'-3' and num < episodes.number|add:'3' %}
+                    <li class="page-item">
+                        <a class="page-link" href="?page={{ num }}&date_range_type={{ date_range_type }}&days={{ days }}&date_from={{ date_from }}&date_to={{ date_to }}&show={{ show_id }}">{{ num }}</a>
+                    </li>
+                    {% endif %}
+                {% endfor %}
+
+                {% if episodes.has_next %}
+                <li class="page-item">
+                    <a class="page-link" href="?page={{ episodes.next_page_number }}&date_range_type={{ date_range_type }}&days={{ days }}&date_from={{ date_from }}&date_to={{ date_to }}&show={{ show_id }}">
+                        <i class="fas fa-chevron-right"></i>
+                    </a>
+                </li>
+                <li class="page-item">
+                    <a class="page-link" href="?page={{ episodes.paginator.num_pages }}&date_range_type={{ date_range_type }}&days={{ days }}&date_from={{ date_from }}&date_to={{ date_to }}&show={{ show_id }}">
+                        <i class="fas fa-angle-double-right"></i>
+                    </a>
+                </li>
+                {% else %}
+                <li class="page-item disabled">
+                    <span class="page-link"><i class="fas fa-chevron-right"></i></span>
+                </li>
+                <li class="page-item disabled">
+                    <span class="page-link"><i class="fas fa-angle-double-right"></i></span>
+                </li>
+                {% endif %}
+            </ul>
+            <div class="text-center text-muted small mt-2">
+                Showing {{ episodes.start_index }} - {{ episodes.end_index }} of {{ episodes.paginator.count }} episode(s)
+            </div>
+        </nav>
+    </div>
+    {% endif %}
+
+    {% else %}
+    <div class="text-center py-5">
+        <i class="fas fa-trophy fa-3x text-muted mb-3"></i>
+        <h4 class="text-muted">No episodes found</h4>
+        <p class="text-muted">Try adjusting your filters or check back later.</p>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

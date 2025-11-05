@@ -1,0 +1,240 @@
+{% extends 'admin_dashboard/base.html' %}
+{% load static %}
+
+{% block title %}Top Users by Coins Spent - KadhaiShorts Admin{% endblock %}
+
+{% block extra_css %}
+<style>
+.user-card {
+    border: none;
+    border-radius: 0.5rem;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+    margin-bottom: 1rem;
+    transition: transform 0.2s ease;
+}
+
+.user-card:hover {
+    transform: translateY(-2px);
+}
+
+.rank-badge {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: bold;
+    font-size: 1.2rem;
+}
+
+.rank-1 { background: linear-gradient(135deg, #FFD700, #FFA500); color: white; }
+.rank-2 { background: linear-gradient(135deg, #C0C0C0, #808080); color: white; }
+.rank-3 { background: linear-gradient(135deg, #CD7F32, #8B4513); color: white; }
+.rank-default { background: #e9ecef; color: #495057; }
+
+.user-avatar {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    font-weight: bold;
+    font-size: 1.25rem;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <!-- Breadcrumb -->
+    <nav aria-label="breadcrumb" class="mb-4">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="{% url 'admin_dashboard:dashboard_home' %}">Dashboard</a></li>
+            <li class="breadcrumb-item"><a href="{% url 'admin_dashboard:coins_unlock_dashboard' %}">Coins Unlock Dashboard</a></li>
+            <li class="breadcrumb-item active">Top Users by Coins Spent</li>
+        </ol>
+    </nav>
+
+    <!-- Page Header -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2><i class="fas fa-crown me-2"></i>Top Users by Coins Spent</h2>
+            <p class="text-muted mb-0">Total: {{ total_count }} user(s)</p>
+        </div>
+        <a href="{% url 'admin_dashboard:coins_unlock_dashboard' %}" class="btn btn-outline-secondary">
+            <i class="fas fa-arrow-left"></i> Back to Dashboard
+        </a>
+    </div>
+
+    <!-- Filters -->
+    <div class="card mb-4">
+        <div class="card-header">
+            <h5 class="mb-0"><i class="fas fa-filter me-2"></i>Filters</h5>
+        </div>
+        <div class="card-body">
+            <form method="get" class="row g-3">
+                <div class="col-md-3">
+                    <label class="form-label"><i class="fas fa-calendar"></i> Time Period</label>
+                    <select name="days" class="form-select">
+                        <option value="7" {% if days == '7' %}selected{% endif %}>Last 7 days</option>
+                        <option value="15" {% if days == '15' %}selected{% endif %}>Last 15 days</option>
+                        <option value="30" {% if days == '30' %}selected{% endif %}>Last 30 days</option>
+                        <option value="90" {% if days == '90' %}selected{% endif %}>Last 90 days</option>
+                        <option value="180" {% if days == '180' %}selected{% endif %}>Last 6 months</option>
+                        <option value="365" {% if days == '365' %}selected{% endif %}>Last year</option>
+                        <option value="all" {% if days == 'all' %}selected{% endif %}>All time</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label"><i class="fas fa-tv"></i> Show</label>
+                    <select name="show" class="form-select">
+                        <option value="all" {% if show_id == 'all' %}selected{% endif %}>All Shows</option>
+                        {% for show in shows %}
+                        <option value="{{ show.id }}" {% if show_id == show.id|stringformat:"s" %}selected{% endif %}>
+                            {{ show.title }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label"><i class="fas fa-search"></i> Search User</label>
+                    <input type="text" name="user_search" class="form-control" 
+                           placeholder="Username or email" value="{{ user_search }}">
+                </div>
+                <div class="col-md-3 d-flex align-items-end">
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-sync me-2"></i>Apply Filters
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Users List -->
+    {% if users %}
+    <div class="row">
+        {% for user in users %}
+        <div class="col-12">
+            <div class="user-card card">
+                <div class="card-body">
+                    <div class="row align-items-center">
+                        <div class="col-auto">
+                            <div class="rank-badge {% if forloop.counter == 1 %}rank-1{% elif forloop.counter == 2 %}rank-2{% elif forloop.counter == 3 %}rank-3{% else %}rank-default{% endif %}">
+                                {{ forloop.counter }}
+                            </div>
+                        </div>
+                        <div class="col-auto">
+                            <div class="user-avatar">
+                                {{ user.user__username|first|upper }}
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="fw-bold">{{ user.user__username }}</div>
+                            <div class="text-muted small">
+                                <i class="fas fa-envelope"></i> {{ user.user__email }}
+                            </div>
+                        </div>
+                        <div class="col-md-2 text-center">
+                            <div class="text-muted small">Total Coins Spent</div>
+                            <div class="fw-bold text-warning" style="font-size: 1.5rem;">
+                                <i class="fas fa-coins"></i> {{ user.total_coins }}
+                            </div>
+                        </div>
+                        <div class="col-md-2 text-center">
+                            <div class="text-muted small">Episodes Unlocked</div>
+                            <div class="fw-bold text-primary" style="font-size: 1.25rem;">{{ user.unlock_count }}</div>
+                        </div>
+                        <div class="col-md-2 text-center">
+                            <div class="text-muted small">Unique Episodes</div>
+                            <div class="fw-bold text-success" style="font-size: 1.25rem;">{{ user.unique_episodes }}</div>
+                        </div>
+                        <div class="col-md-2 text-end">
+                            <a href="{% url 'admin_dashboard:user_detail' user.user__id %}" 
+                               class="btn btn-sm btn-primary" title="View User Profile">
+                                <i class="fas fa-arrow-right me-1"></i> View
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+    <!-- Pagination -->
+    {% if users.has_other_pages %}
+    <div class="mt-4">
+        <nav aria-label="Page navigation">
+            <ul class="pagination justify-content-center">
+                {% if users.has_previous %}
+                <li class="page-item">
+                    <a class="page-link" href="?page=1&days={{ days }}&show={{ show_id }}&user_search={{ user_search }}">
+                        <i class="fas fa-angle-double-left"></i>
+                    </a>
+                </li>
+                <li class="page-item">
+                    <a class="page-link" href="?page={{ users.previous_page_number }}&days={{ days }}&show={{ show_id }}&user_search={{ user_search }}">
+                        <i class="fas fa-chevron-left"></i>
+                    </a>
+                </li>
+                {% else %}
+                <li class="page-item disabled">
+                    <span class="page-link"><i class="fas fa-angle-double-left"></i></span>
+                </li>
+                <li class="page-item disabled">
+                    <span class="page-link"><i class="fas fa-chevron-left"></i></span>
+                </li>
+                {% endif %}
+
+                {% for num in users.paginator.page_range %}
+                    {% if users.number == num %}
+                    <li class="page-item active">
+                        <span class="page-link">{{ num }}</span>
+                    </li>
+                    {% elif num > users.number|add:'-3' and num < users.number|add:'3' %}
+                    <li class="page-item">
+                        <a class="page-link" href="?page={{ num }}&days={{ days }}&show={{ show_id }}&user_search={{ user_search }}">{{ num }}</a>
+                    </li>
+                    {% endif %}
+                {% endfor %}
+
+                {% if users.has_next %}
+                <li class="page-item">
+                    <a class="page-link" href="?page={{ users.next_page_number }}&days={{ days }}&show={{ show_id }}&user_search={{ user_search }}">
+                        <i class="fas fa-chevron-right"></i>
+                    </a>
+                </li>
+                <li class="page-item">
+                    <a class="page-link" href="?page={{ users.paginator.num_pages }}&days={{ days }}&show={{ show_id }}&user_search={{ user_search }}">
+                        <i class="fas fa-angle-double-right"></i>
+                    </a>
+                </li>
+                {% else %}
+                <li class="page-item disabled">
+                    <span class="page-link"><i class="fas fa-chevron-right"></i></span>
+                </li>
+                <li class="page-item disabled">
+                    <span class="page-link"><i class="fas fa-angle-double-right"></i></span>
+                </li>
+                {% endif %}
+            </ul>
+            <div class="text-center text-muted small mt-2">
+                Showing {{ users.start_index }} - {{ users.end_index }} of {{ users.paginator.count }} user(s)
+            </div>
+        </nav>
+    </div>
+    {% endif %}
+
+    {% else %}
+    <div class="text-center py-5">
+        <i class="fas fa-crown fa-3x text-muted mb-3"></i>
+        <h4 class="text-muted">No users found</h4>
+        <p class="text-muted">Try adjusting your filters or check back later.</p>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

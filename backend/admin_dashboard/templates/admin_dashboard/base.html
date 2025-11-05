@@ -571,6 +571,12 @@
                                         <i class="fas fa-gift me-2"></i>Coin Grant Report
                                     </a>
                                 </li>
+                                <li class="nav-item">
+                                    <a class="nav-link {% if 'coins_unlock_dashboard' in request.resolver_match.url_name %}active{% endif %}" 
+                                       href="{% url 'admin_dashboard:coins_unlock_dashboard' %}">
+                                        <i class="fas fa-unlock-alt me-2"></i>Coins Unlock Dashboard
+                                    </a>
+                                </li>
                                 {% else %}
                                     {% if user_permissions.revenue.can_read %}
                                     <li class="nav-item">

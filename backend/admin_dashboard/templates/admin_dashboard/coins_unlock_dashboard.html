@@ -1,0 +1,406 @@
+{% extends 'admin_dashboard/base.html' %}
+{% load static %}
+
+{% block title %}Coins Unlock Dashboard - KadhaiShorts Admin{% endblock %}
+
+{% block extra_css %}
+<style>
+.stats-card {
+    border: none;
+    border-radius: 0.5rem;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+    transition: transform 0.2s ease;
+}
+
+.stats-card:hover {
+    transform: translateY(-2px);
+}
+
+.unlock-card {
+    border: none;
+    border-radius: 0.5rem;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+    margin-bottom: 1rem;
+}
+
+.top-item {
+    padding: 0.75rem;
+    border-bottom: 1px solid #e9ecef;
+}
+
+.top-item:last-child {
+    border-bottom: none;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <!-- Page Header -->
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+            <h2><i class="fas fa-unlock-alt me-2"></i>Coins Unlock Dashboard</h2>
+            <p class="text-muted mb-0">Track episodes unlocked using coins</p>
+        </div>
+    </div>
+
+    <!-- Date Filter - Sticky at Top -->
+    <div class="card mb-3">
+        <div class="card-header bg-light d-flex justify-content-between align-items-center py-2">
+            <h5 class="mb-0"><i class="fas fa-filter me-2"></i>Filters</h5>
+            <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="collapse" 
+                    data-bs-target="#filtersCollapse" aria-expanded="true">
+                <i class="fas fa-chevron-down"></i>
+            </button>
+        </div>
+        <div class="collapse show" id="filtersCollapse">
+            <div class="card-body py-2">
+                <form method="get">
+                    <div class="row g-2 align-items-end">
+                        <!-- Date Filter -->
+                        <div class="col-md-12">
+                            <label class="form-label fw-semibold mb-2"><i class="fas fa-calendar me-1"></i> Time Period</label>
+                            {% include 'admin_dashboard/components/date_filter.html' with filter_id='coins_unlock' days=days date_from=date_from date_to=date_to date_range_type=date_range_type %}
+                        </div>
+                        
+                        <!-- Other Filters in One Row -->
+                        <div class="col-md-3">
+                            <label class="form-label"><i class="fas fa-tv"></i> Show</label>
+                            <select name="show" id="showFilter" class="form-select">
+                                <option value="all" {% if show_id == 'all' %}selected{% endif %}>All Shows</option>
+                                {% for show in shows %}
+                                <option value="{{ show.id }}" {% if show_id == show.id|stringformat:"s" %}selected{% endif %}>
+                                    {{ show.title }}
+                                </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label"><i class="fas fa-video"></i> Episode</label>
+                            <select name="episode" id="episodeFilter" class="form-select">
+                                <option value="all">All Episodes</option>
+                                {% for episode in episodes %}
+                                <option value="{{ episode.id }}" 
+                                        data-show="{{ episode.show.id }}"
+                                        {% if episode_id == episode.id|stringformat:"s" %}selected{% endif %}>
+                                    Ep {{ episode.episode_number }}: {{ episode.title }}
+                                </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label"><i class="fas fa-user"></i> User</label>
+                            <input type="text" name="user" class="form-control" 
+                                   value="{{ user_search }}" placeholder="Search user...">
+                        </div>
+                        
+                        <!-- Buttons -->
+                        <div class="col-md-3">
+                            <div class="d-flex gap-2">
+                                <button type="submit" class="btn btn-primary flex-fill">
+                                    <i class="fas fa-check me-1"></i>Apply
+                                </button>
+                                <a href="{% url 'admin_dashboard:coins_unlock_dashboard' %}" class="btn btn-outline-secondary">
+                                    <i class="fas fa-redo"></i>
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Stats Cards -->
+    <div class="row mb-4">
+        <div class="col-md-3">
+            <div class="card stats-card">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <h6 class="text-muted mb-2">Total Unlocks</h6>
+                            <h3 class="mb-0">{{ total_unlocks }}</h3>
+                        </div>
+                        <div class="bg-primary bg-opacity-10 p-3 rounded">
+                            <i class="fas fa-unlock fa-2x text-primary"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card stats-card">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <h6 class="text-muted mb-2">Total Coins Spent</h6>
+                            <h3 class="mb-0">{{ total_coins_spent|floatformat:0 }}</h3>
+                        </div>
+                        <div class="bg-warning bg-opacity-10 p-3 rounded">
+                            <i class="fas fa-coins fa-2x text-warning"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card stats-card">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <h6 class="text-muted mb-2">Unique Users</h6>
+                            <h3 class="mb-0">{{ unique_users }}</h3>
+                        </div>
+                        <div class="bg-success bg-opacity-10 p-3 rounded">
+                            <i class="fas fa-users fa-2x text-success"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card stats-card">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <h6 class="text-muted mb-2">Unique Episodes</h6>
+                            <h3 class="mb-0">{{ unique_episodes }}</h3>
+                        </div>
+                        <div class="bg-info bg-opacity-10 p-3 rounded">
+                            <i class="fas fa-video fa-2x text-info"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <!-- Top Lists -->
+    <div class="row mb-4">
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0"><i class="fas fa-trophy me-2"></i>Top Episodes by Unlocks <small class="text-muted">(Top 10)</small></h5>
+                    <a href="{% url 'admin_dashboard:top_episodes_by_unlocks' %}?days={{ days }}&show={{ show_id }}" class="btn btn-sm btn-outline-primary">
+                        <i class="fas fa-list"></i> Show All
+                    </a>
+                </div>
+                <div class="card-body p-0">
+                    {% if top_episodes %}
+                    {% for episode in top_episodes %}
+                    <div class="top-item">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <div class="fw-bold">{{ forloop.counter }}. {{ episode.episode__title }}</div>
+                                <div class="text-muted small">{{ episode.episode__show__title }}</div>
+                            </div>
+                            <div class="text-end">
+                                <div class="fw-bold text-primary">{{ episode.unlock_count }} unlocks</div>
+                                <div class="text-muted small">{{ episode.total_coins }} coins</div>
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                    {% else %}
+                    <div class="text-center text-muted py-3">No data available</div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0"><i class="fas fa-crown me-2"></i>Top Users by Coins Spent <small class="text-muted">(Top 10)</small></h5>
+                    <a href="{% url 'admin_dashboard:top_users_by_coins' %}?days={{ days }}&show={{ show_id }}&user={{ user_search }}" class="btn btn-sm btn-outline-primary">
+                        <i class="fas fa-list"></i> Show All
+                    </a>
+                </div>
+                <div class="card-body p-0">
+                    {% if top_users %}
+                    {% for user in top_users %}
+                    <div class="top-item">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <div class="fw-bold">{{ forloop.counter }}. {{ user.user__username }}</div>
+                                <div class="text-muted small">{{ user.unlock_count }} unlocks</div>
+                            </div>
+                            <div class="text-end">
+                                <div class="fw-bold text-warning">{{ user.total_coins }} coins</div>
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                    {% else %}
+                    <div class="text-center text-muted py-3">No data available</div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Unlocks List -->
+    <div class="card">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <h5 class="mb-0"><i class="fas fa-list me-2"></i>Recent Unlocks ({{ total_unlocks }} total)</h5>
+        </div>
+        <div class="card-body">
+            {% if unlocks %}
+            <div class="table-responsive">
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>User</th>
+                            <th>Show</th>
+                            <th>Episode</th>
+                            <th class="text-end">Coins Spent</th>
+                            <th class="text-center">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for unlock in unlocks %}
+                        <tr>
+                            <td>
+                                <div>{{ unlock.unlocked_at|date:"M j, Y" }}</div>
+                                <div class="text-muted small">{{ unlock.unlocked_at|date:"g:i A" }}</div>
+                            </td>
+                            <td>
+                                <a href="{% url 'admin_dashboard:user_detail' unlock.user.id %}" class="text-decoration-none">
+                                    {{ unlock.user.username }}
+                                </a>
+                            </td>
+                            <td>{{ unlock.episode.show.title }}</td>
+                            <td>
+                                <div class="fw-bold">Ep {{ unlock.episode.episode_number }}</div>
+                                <div class="text-muted small">{{ unlock.episode.title }}</div>
+                            </td>
+                            <td class="text-end">
+                                <span class="badge bg-warning text-dark">
+                                    <i class="fas fa-coins"></i> {{ unlock.coins_spent }}
+                                </span>
+                            </td>
+                            <td class="text-center">
+                                <a href="{% url 'admin_dashboard:episode_detail' unlock.episode.id %}" 
+                                   class="btn btn-sm btn-outline-primary" title="View Episode">
+                                    <i class="fas fa-eye"></i>
+                                </a>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Pagination -->
+            {% if unlocks.has_other_pages %}
+            <div class="mt-4">
+                <nav aria-label="Page navigation">
+                    <ul class="pagination justify-content-center">
+                        {% if unlocks.has_previous %}
+                        <li class="page-item">
+                            <a class="page-link" href="?page=1&days={{ days }}&show={{ show_id }}&episode={{ episode_id }}&user={{ user_search }}">
+                                <i class="fas fa-angle-double-left"></i>
+                            </a>
+                        </li>
+                        <li class="page-item">
+                            <a class="page-link" href="?page={{ unlocks.previous_page_number }}&days={{ days }}&show={{ show_id }}&episode={{ episode_id }}&user={{ user_search }}">
+                                <i class="fas fa-chevron-left"></i>
+                            </a>
+                        </li>
+                        {% else %}
+                        <li class="page-item disabled">
+                            <span class="page-link"><i class="fas fa-angle-double-left"></i></span>
+                        </li>
+                        <li class="page-item disabled">
+                            <span class="page-link"><i class="fas fa-chevron-left"></i></span>
+                        </li>
+                        {% endif %}
+
+                        {% for num in unlocks.paginator.page_range %}
+                            {% if unlocks.number == num %}
+                            <li class="page-item active">
+                                <span class="page-link">{{ num }}</span>
+                            </li>
+                            {% elif num > unlocks.number|add:'-3' and num < unlocks.number|add:'3' %}
+                            <li class="page-item">
+                                <a class="page-link" href="?page={{ num }}&days={{ days }}&show={{ show_id }}&episode={{ episode_id }}&user={{ user_search }}">{{ num }}</a>
+                            </li>
+                            {% endif %}
+                        {% endfor %}
+
+                        {% if unlocks.has_next %}
+                        <li class="page-item">
+                            <a class="page-link" href="?page={{ unlocks.next_page_number }}&days={{ days }}&show={{ show_id }}&episode={{ episode_id }}&user={{ user_search }}">
+                                <i class="fas fa-chevron-right"></i>
+                            </a>
+                        </li>
+                        <li class="page-item">
+                            <a class="page-link" href="?page={{ unlocks.paginator.num_pages }}&days={{ days }}&show={{ show_id }}&episode={{ episode_id }}&user={{ user_search }}">
+                                <i class="fas fa-angle-double-right"></i>
+                            </a>
+                        </li>
+                        {% else %}
+                        <li class="page-item disabled">
+                            <span class="page-link"><i class="fas fa-chevron-right"></i></span>
+                        </li>
+                        <li class="page-item disabled">
+                            <span class="page-link"><i class="fas fa-angle-double-right"></i></span>
+                        </li>
+                        {% endif %}
+                    </ul>
+                    <div class="text-center text-muted small mt-2">
+                        Showing {{ unlocks.start_index }} - {{ unlocks.end_index }} of {{ unlocks.paginator.count }} unlock(s)
+                    </div>
+                </nav>
+            </div>
+            {% endif %}
+
+            {% else %}
+            <div class="text-center text-muted py-5">
+                <i class="fas fa-unlock-alt fa-3x mb-3"></i>
+                <h4>No unlocks found</h4>
+                <p>Try adjusting your filters or check back later.</p>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<script>
+// Filter episodes based on selected show
+document.addEventListener('DOMContentLoaded', function() {
+    const showFilter = document.getElementById('showFilter');
+    const episodeFilter = document.getElementById('episodeFilter');
+    
+    if (showFilter && episodeFilter) {
+        // Store all episode options
+        const allEpisodeOptions = Array.from(episodeFilter.options).slice(1); // Skip "All Episodes"
+        
+        showFilter.addEventListener('change', function() {
+            const selectedShow = this.value;
+            
+            // Clear current episodes (except "All Episodes")
+            episodeFilter.innerHTML = '<option value="all">All Episodes</option>';
+            
+            if (selectedShow === 'all') {
+                // Show all episodes
+                allEpisodeOptions.forEach(option => {
+                    episodeFilter.appendChild(option.cloneNode(true));
+                });
+            } else {
+                // Show only episodes for selected show
+                allEpisodeOptions.forEach(option => {
+                    if (option.dataset.show === selectedShow) {
+                        episodeFilter.appendChild(option.cloneNode(true));
+                    }
+                });
+            }
+        });
+        
+        // Trigger on page load if a show is already selected
+        if (showFilter.value !== 'all') {
+            showFilter.dispatchEvent(new Event('change'));
+        }
+    }
+});
+</script>
+{% endblock %}
