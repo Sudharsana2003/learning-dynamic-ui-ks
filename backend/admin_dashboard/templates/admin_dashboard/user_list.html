@@ -6,6 +6,20 @@
 {% block extra_css %}
 {% include 'admin_dashboard/includes/permission_styles.html' %}
 <style>
+/* Keep table scrollable horizontally but allow tooltips to overflow vertically */
+.card {
+    overflow: visible !important;
+}
+
+.card-body {
+    overflow: visible !important;
+}
+
+.table-responsive {
+    overflow-x: auto;
+    overflow-y: visible !important;
+}
+
 .user-card {
     transition: transform 0.2s ease, box-shadow 0.2s ease;
 }

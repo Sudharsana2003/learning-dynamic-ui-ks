@@ -477,10 +477,10 @@
                             <ul class="pagination pagination-sm mb-0 justify-content-center">
                                 {% if grouped_data.has_previous %}
                                     <li class="page-item">
-                                        <a class="page-link" href="?page=1&{{ request.GET.urlencode }}">First</a>
+                                        <a class="page-link" href="?{% for key, value in request.GET.items %}{% if key != 'page' %}{{ key }}={{ value }}&{% endif %}{% endfor %}page=1">First</a>
                                     </li>
                                     <li class="page-item">
-                                        <a class="page-link" href="?page={{ grouped_data.previous_page_number }}&{{ request.GET.urlencode }}">Previous</a>
+                                        <a class="page-link" href="?{% for key, value in request.GET.items %}{% if key != 'page' %}{{ key }}={{ value }}&{% endif %}{% endfor %}page={{ grouped_data.previous_page_number }}">Previous</a>
                                     </li>
                                 {% endif %}
 
@@ -492,10 +492,10 @@
 
                                 {% if grouped_data.has_next %}
                                     <li class="page-item">
-                                        <a class="page-link" href="?page={{ grouped_data.next_page_number }}&{{ request.GET.urlencode }}">Next</a>
+                                        <a class="page-link" href="?{% for key, value in request.GET.items %}{% if key != 'page' %}{{ key }}={{ value }}&{% endif %}{% endfor %}page={{ grouped_data.next_page_number }}">Next</a>
                                     </li>
                                     <li class="page-item">
-                                        <a class="page-link" href="?page={{ grouped_data.paginator.num_pages }}&{{ request.GET.urlencode }}">Last</a>
+                                        <a class="page-link" href="?{% for key, value in request.GET.items %}{% if key != 'page' %}{{ key }}={{ value }}&{% endif %}{% endfor %}page={{ grouped_data.paginator.num_pages }}">Last</a>
                                     </li>
                                 {% endif %}
                             </ul>

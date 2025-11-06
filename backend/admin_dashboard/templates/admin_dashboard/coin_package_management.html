@@ -4,6 +4,7 @@
 {% block title %}Coin Package Management - KadhaiShorts Admin{% endblock %}
 
 {% block extra_css %}
+{% include 'admin_dashboard/includes/permission_styles.html' %}
 <style>
 .package-card {
     border: none;
@@ -109,9 +110,23 @@
             <p class="text-muted">Manage coin packages, pricing, and promotional offers</p>
         </div>
         <div class="btn-group">
-            <button type="button" class="btn btn-success" data-bs-toggle="modal" data-bs-target="#createPackageModal">
-                <i class="fas fa-plus"></i> Create Package
-            </button>
+            {% if is_super_admin or user_permissions.coin.can_create %}
+                <button type="button" class="btn btn-success" data-bs-toggle="modal" data-bs-target="#createPackageModal">
+                    <i class="fas fa-plus"></i> Create Package
+                </button>
+            {% else %}
+                <div class="permission-tooltip">
+                    <button type="button" class="btn btn-success disabled-permission-btn" disabled>
+                        <i class="fas fa-plus"></i> Create Package <i class="fas fa-lock ms-1" style="font-size:0.65rem"></i>
+                    </button>
+                    <span class="tooltip-content">
+                        <div class="tooltip-header"><i class="fas fa-lock"></i><span>Permission Required</span></div>
+                        <div class="tooltip-body">You need Coin Create permission to add new packages.
+                            <div class="required-role"><i class="fas fa-user-shield"></i>Coin Manager or higher</div>
+                        </div>
+                    </span>
+                </div>
+            {% endif %}
             <a href="{% url 'admin_dashboard:revenue_dashboard' %}" class="btn btn-outline-primary">
                 <i class="fas fa-chart-line"></i> Revenue Dashboard
             </a>
@@ -222,18 +237,35 @@
                     </div>
                     
                     <div class="d-flex gap-2">
-                        <button type="button" class="btn btn-outline-primary btn-sm flex-fill" 
-                                onclick="editPackage({{ package.id }}, '{{ package.name }}', {{ package.coins }}, {{ package.price }}, '{{ package.description|default:"" }}', {{ package.is_active|yesno:"true,false" }})">
-                            <i class="fas fa-edit"></i> Edit
-                        </button>
-                        <button type="button" class="btn btn-outline-secondary btn-sm" 
-                                onclick="togglePackageStatus({{ package.id }}, {{ package.is_active|yesno:"false,true" }})">
-                            {% if package.is_active %}
-                            <i class="fas fa-pause"></i>
-                            {% else %}
-                            <i class="fas fa-play"></i>
-                            {% endif %}
-                        </button>
+                        {% if is_super_admin or user_permissions.coin.can_update %}
+                            <button type="button" class="btn btn-outline-primary btn-sm flex-fill" 
+                                    onclick="editPackage({{ package.id }}, '{{ package.name }}', {{ package.coins }}, {{ package.price }}, '{{ package.description|default:"" }}', {{ package.is_active|yesno:"true,false" }})">
+                                <i class="fas fa-edit"></i> Edit
+                            </button>
+                            <button type="button" class="btn btn-outline-secondary btn-sm" 
+                                    onclick="togglePackageStatus({{ package.id }}, {{ package.is_active|yesno:"false,true" }})">
+                                {% if package.is_active %}
+                                <i class="fas fa-pause"></i>
+                                {% else %}
+                                <i class="fas fa-play"></i>
+                                {% endif %}
+                            </button>
+                        {% else %}
+                            <div class="permission-tooltip flex-fill">
+                                <button type="button" class="btn btn-outline-primary btn-sm w-100 disabled-permission-btn" disabled>
+                                    <i class="fas fa-edit"></i> Edit <i class="fas fa-lock" style="font-size:0.6rem"></i>
+                                </button>
+                                <span class="tooltip-content">
+                                    <div class="tooltip-header"><i class="fas fa-lock"></i><span>Permission Required</span></div>
+                                    <div class="tooltip-body">Coin Update permission needed.
+                                        <div class="required-role"><i class="fas fa-user-shield"></i>Coin Manager or higher</div>
+                                    </div>
+                                </span>
+                            </div>
+                            <button type="button" class="btn btn-outline-secondary btn-sm" disabled>
+                                <i class="fas fa-pause"></i>
+                            </button>
+                        {% endif %}
                         <button type="button" class="btn btn-outline-info btn-sm" 
                                 onclick="viewPackageAnalytics({{ package.id }})">
                             <i class="fas fa-chart-bar"></i>
@@ -248,9 +280,23 @@
                 <i class="fas fa-box-open fa-3x text-muted mb-3"></i>
                 <h5>No Coin Packages</h5>
                 <p class="text-muted">Create your first coin package to start monetizing your content.</p>
-                <button type="button" class="btn btn-success" data-bs-toggle="modal" data-bs-target="#createPackageModal">
-                    <i class="fas fa-plus"></i> Create First Package
-                </button>
+                {% if is_super_admin or user_permissions.coin.can_create %}
+                    <button type="button" class="btn btn-success" data-bs-toggle="modal" data-bs-target="#createPackageModal">
+                        <i class="fas fa-plus"></i> Create First Package
+                    </button>
+                {% else %}
+                    <div class="permission-tooltip d-inline-block">
+                        <button type="button" class="btn btn-success disabled-permission-btn" disabled>
+                            <i class="fas fa-plus"></i> Create First Package <i class="fas fa-lock ms-1" style="font-size:0.65rem"></i>
+                        </button>
+                        <span class="tooltip-content">
+                            <div class="tooltip-header"><i class="fas fa-lock"></i><span>Permission Required</span></div>
+                            <div class="tooltip-body">You need Coin Create permission to add packages.
+                                <div class="required-role"><i class="fas fa-user-shield"></i>Coin Manager or higher</div>
+                            </div>
+                        </span>
+                    </div>
+                {% endif %}
             </div>
         </div>
         {% endfor %}

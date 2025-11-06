@@ -4,16 +4,47 @@
 {% block title %}Language Management - KathaiShorts Admin{% endblock %}
 
 {% block content %}
-<div class="d-flex justify-content-between align-items-center mb-4">
-    <div>
+<style>
+  .page-header-with-action { position:relative; padding-top:0.25rem; }
+  .page-header-with-action .page-action-btn { position:absolute; top:0; right:0; }
+  .page-header-with-action h2 { margin-right:14rem; } /* reserve space so text doesn't run under button */
+  @media (max-width: 576px) {
+    .page-header-with-action .page-action-btn { position:static; margin-top:.75rem; }
+    .page-header-with-action h2 { margin-right:0; }
+  }
+</style>
+<div class="page-header-with-action mb-4">
+    <div class="pe-5">
         <h2><i class="fas fa-language me-2"></i>Language Management</h2>
         <p class="text-muted mb-0">Manage available audio languages</p>
     </div>
-    {% if user_permissions.content.can_create %}
-    <a href="{% url 'admin_dashboard:language_create' %}" class="btn btn-primary">
-        <i class="fas fa-plus me-2"></i>Add New Language
-    </a>
-    {% endif %}
+    <div class="page-action-btn">
+        {% if user_permissions.content.can_create %}
+            <a href="{% url 'admin_dashboard:language_create' %}" class="btn btn-primary">
+                <i class="fas fa-plus me-2"></i>Add New Language
+            </a>
+        {% else %}
+            {% include 'admin_dashboard/includes/permission_styles.html' %}
+            <div class="permission-tooltip">
+                <button type="button" class="btn btn-primary disabled-permission-btn" disabled>
+                    <i class="fas fa-plus me-2"></i>Add New Language <i class="fas fa-lock ms-1" style="font-size:0.7rem"></i>
+                </button>
+                <span class="tooltip-content">
+                    <div class="tooltip-header">
+                        <i class="fas fa-lock"></i>
+                        <span>Permission Required</span>
+                    </div>
+                    <div class="tooltip-body">
+                        You need content creation permission to add languages.
+                        <div class="required-role">
+                            <i class="fas fa-user-shield"></i>
+                            Content Manager or higher
+                        </div>
+                    </div>
+                </span>
+            </div>
+        {% endif %}
+    </div>
 </div>
 
 <!-- Stats Card -->
@@ -138,9 +169,28 @@
             <i class="fas fa-language fa-3x text-muted mb-3"></i>
             <p class="text-muted">No languages found.</p>
             {% if user_permissions.content.can_create %}
-            <a href="{% url 'admin_dashboard:language_create' %}" class="btn btn-primary">
-                <i class="fas fa-plus me-2"></i>Add Your First Language
-            </a>
+                <a href="{% url 'admin_dashboard:language_create' %}" class="btn btn-primary">
+                    <i class="fas fa-plus me-2"></i>Add Your First Language
+                </a>
+            {% else %}
+                <div class="permission-tooltip">
+                    <button type="button" class="btn btn-primary disabled-permission-btn" disabled>
+                        <i class="fas fa-plus me-2"></i>Add Your First Language <i class="fas fa-lock ms-1" style="font-size:0.7rem"></i>
+                    </button>
+                    <span class="tooltip-content">
+                        <div class="tooltip-header">
+                            <i class="fas fa-lock"></i>
+                            <span>Permission Required</span>
+                        </div>
+                        <div class="tooltip-body">
+                            You need content creation permission to create the first language.
+                            <div class="required-role">
+                                <i class="fas fa-user-shield"></i>
+                                Content Manager or higher
+                            </div>
+                        </div>
+                    </span>
+                </div>
             {% endif %}
         </div>
         {% endif %}

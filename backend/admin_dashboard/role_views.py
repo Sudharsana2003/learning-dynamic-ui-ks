@@ -15,20 +15,18 @@ import json
 
 from user_management.models import CustomUser
 from .models import CMSRole, UserCMSRole
-from .permissions import requires_cms_access
+from .permissions import requires_cms_access, requires_super_admin
 
 
 @login_required
-@requires_cms_access
+@requires_super_admin
 def role_management_list(request):
     """
     Display list of all users with their CMS roles.
     Only accessible to Super Admin.
     """
-    # Check if user is super admin
-    if not request.user.cms_roles.filter(role__name='super_admin').exists():
-        messages.error(request, 'Only Super Admin can access role management.')
-        return redirect('admin_dashboard:dashboard_home')
+    # Permission check handled by @requires_super_admin decorator
+    # No need for manual role checking - decorator already validates
 
     # Search and filter
     search_query = request.GET.get('search', '')
@@ -76,16 +74,14 @@ def role_management_list(request):
 
 
 @login_required
-@requires_cms_access
+@requires_super_admin
 def user_role_edit(request, user_id):
     """
     Edit CMS roles for a specific user.
     Only accessible to Super Admin.
     """
-    # Check if user is super admin
-    if not request.user.cms_roles.filter(role__name='super_admin').exists():
-        messages.error(request, 'Only Super Admin can edit user roles.')
-        return redirect('admin_dashboard:dashboard_home')
+    # Permission check handled by @requires_super_admin decorator
+    # No need for manual role checking - decorator already validates
 
     target_user = get_object_or_404(CustomUser, id=user_id)
 
@@ -139,16 +135,14 @@ def user_role_edit(request, user_id):
 
 
 @login_required
-@requires_cms_access
+@requires_super_admin
 def role_list(request):
     """
     Display all available CMS roles and their permissions.
     Only accessible to Super Admin.
     """
-    # Check if user is super admin
-    if not request.user.cms_roles.filter(role__name='super_admin').exists():
-        messages.error(request, 'Only Super Admin can view role details.')
-        return redirect('admin_dashboard:dashboard_home')
+    # Permission check handled by @requires_super_admin decorator
+    # No need for manual role checking - decorator already validates
 
     roles = CMSRole.objects.all().order_by('name')
 
@@ -164,16 +158,15 @@ def role_list(request):
 
 
 @login_required
-@requires_cms_access
+@requires_super_admin
 @require_http_methods(["POST"])
 def quick_role_assign(request):
     """
     Quick API endpoint to assign/revoke a single role.
     Returns JSON response.
     """
-    # Check if user is super admin
-    if not request.user.cms_roles.filter(role__name='super_admin').exists():
-        return JsonResponse({'success': False, 'error': 'Permission denied'}, status=403)
+    # Permission check handled by @requires_super_admin decorator
+    # No need for manual role checking - decorator already validates
 
     try:
         data = json.loads(request.body)

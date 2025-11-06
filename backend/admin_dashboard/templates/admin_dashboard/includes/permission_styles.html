@@ -29,55 +29,39 @@ Usage: {% include 'admin_dashboard/includes/permission_styles.html' %}
         display: inline-block;
     }
     
-    /* Tooltip content */
-    .permission-tooltip .tooltip-content {
-        visibility: hidden;
-        width: 280px;
-        background-color: #2c3e50;
-        color: #fff;
-        text-align: left;
-        border-radius: 8px;
-        padding: 12px 15px;
+    /* Inline tooltip content is now just a source; hidden (portal renders actual tooltip) */
+    .permission-tooltip .tooltip-content { display: none !important; }
+    
+    /* Portal tooltip styles */
+    #permission-tooltip-portal.portal-permission-tooltip {
         position: absolute;
-        z-index: 1050;
-        left: 50%;
-        transform: translateX(-50%);
-        bottom: 125%;
+        top: 0; left: 0;
+        background: #2c3e50;
+        color: #fff;
+        padding: 10px 14px;
+        border-radius: 8px;
+        font-size: 0.85rem;
+        line-height: 1.4;
+        max-width: 340px;
+        box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+        z-index: 10000;
         opacity: 0;
-        transition: opacity 0.3s, visibility 0.3s;
-        box-shadow: 0 4px 12px rgba(0,0,0,0.3);
-        font-size: 0.875rem;
-        line-height: 1.5;
+        transform: translateY(4px);
+        transition: opacity .15s ease, transform .15s ease;
         pointer-events: none;
     }
+    #permission-tooltip-portal.visible { opacity:1; transform:translateY(0); }
+    #permission-tooltip-portal .tooltip-header { font-weight:600; margin-bottom:6px; display:flex; gap:6px; align-items:center; }
+    #permission-tooltip-portal .tooltip-body { font-size:0.75rem; color:#e8eaed; }
+    #permission-tooltip-portal .required-role { display:inline-flex; gap:4px; background:rgba(255,255,255,0.15); padding:3px 8px; border-radius:4px; font-size:0.65rem; margin-top:6px; }
+    #permission-tooltip-portal::after { content:""; position:absolute; left:50%; margin-left:-7px; border-width:7px; border-style:solid; }
+    #permission-tooltip-portal[data-arrow="down"]::after { top:100%; border-color:#2c3e50 transparent transparent transparent; }
+    #permission-tooltip-portal[data-arrow="up"]::after { bottom:100%; top:auto; border-color:transparent transparent #2c3e50 transparent; }
     
-    /* Tooltip arrow */
-    .permission-tooltip .tooltip-content::after {
-        content: "";
-        position: absolute;
-        top: 100%;
-        left: 50%;
-        margin-left: -8px;
-        border-width: 8px;
-        border-style: solid;
-        border-color: #2c3e50 transparent transparent transparent;
-    }
-    
-    /* Show tooltip on hover */
-    .permission-tooltip:hover .tooltip-content,
-    .permission-tooltip .disabled-permission-btn:hover + .tooltip-content,
-    .permission-tooltip .disabled-permission-link:hover + .tooltip-content,
-    .disabled-permission-btn:hover .tooltip-content {
-        visibility: visible;
-        opacity: 1;
-    }
+    /* Hover display now handled by portal script */
     
     /* Show tooltip on click (triggered by JavaScript) */
-    .permission-tooltip.show-tooltip .tooltip-content,
-    .disabled-permission-btn.show-tooltip .tooltip-content {
-        visibility: visible !important;
-        opacity: 1 !important;
-    }
+    /* Legacy compatibility removed: .disabled-permission-btn.show-tooltip now handled by wrapper */
     
     /* Tooltip header */
     .tooltip-content .tooltip-header {
@@ -130,52 +114,78 @@ Usage: {% include 'admin_dashboard/includes/permission_styles.html' %}
     @media (max-width: 767.98px) {
         .permission-tooltip .tooltip-content {
             width: 240px;
-            left: 50%;
-            bottom: auto;
-            top: 125%;
-            transform: translateX(-50%);
-        }
-        
-        .permission-tooltip .tooltip-content::after {
-            top: auto;
-            bottom: 100%;
-            border-color: transparent transparent #2c3e50 transparent;
+            max-width: calc(100vw - 20px);
         }
     }
     
     /* Tooltip positioning variants */
-    .permission-tooltip.tooltip-right .tooltip-content {
-        left: 110%;
-        top: 50%;
-        bottom: auto;
-        transform: translateY(-50%);
-    }
-    
-    .permission-tooltip.tooltip-right .tooltip-content::after {
-        top: 50%;
-        left: auto;
-        right: 100%;
-        bottom: auto;
-        margin-top: -8px;
-        margin-left: 0;
-        border-color: transparent #2c3e50 transparent transparent;
-    }
-    
-    .permission-tooltip.tooltip-left .tooltip-content {
-        left: auto;
-        right: 110%;
-        top: 50%;
-        bottom: auto;
-        transform: translateY(-50%);
-    }
-    
-    .permission-tooltip.tooltip-left .tooltip-content::after {
-        top: 50%;
-        right: auto;
-        left: 100%;
-        bottom: auto;
-        margin-top: -8px;
-        margin-left: 0;
-        border-color: transparent transparent transparent #2c3e50;
-    }
+    /* Horizontal variants no longer used (portal handles positioning) */
 </style>
+
+<script>
+// Portal-based permission tooltip
+document.addEventListener('DOMContentLoaded', () => {
+    let portal = null;
+    let activeWrapper = null;
+
+    function getPortal() {
+        if (!portal) {
+            portal = document.createElement('div');
+            portal.id = 'permission-tooltip-portal';
+            portal.className = 'portal-permission-tooltip';
+            document.body.appendChild(portal);
+        }
+        return portal;
+    }
+
+    function renderPortal(wrapper) {
+        const source = wrapper.querySelector('.tooltip-content');
+        if (!source) return;
+        const trigger = wrapper.querySelector('.disabled-permission-btn, .disabled-permission-link, button, a') || wrapper;
+        const rect = trigger.getBoundingClientRect();
+        const p = getPortal();
+        p.innerHTML = source.innerHTML; // copy contents
+        p.classList.remove('visible');
+        p.dataset.arrow = 'down';
+        p.style.visibility = 'hidden';
+        // Measure
+        const portalWidth = p.offsetWidth;
+        const portalHeight = p.offsetHeight;
+        let top = rect.top - portalHeight - 10;
+        let arrow = 'down';
+        if (top < 8) { top = rect.bottom + 10; arrow = 'up'; }
+        let left = rect.left + rect.width/2 - portalWidth/2;
+        if (left < 8) left = 8;
+        if (left + portalWidth > window.innerWidth - 8) left = window.innerWidth - portalWidth - 8;
+        p.style.top = (top + window.scrollY) + 'px';
+        p.style.left = (left + window.scrollX) + 'px';
+        p.dataset.arrow = arrow;
+        p.style.visibility = 'visible';
+        requestAnimationFrame(() => p.classList.add('visible'));
+    }
+
+    function show(wrapper) {
+        activeWrapper = wrapper;
+        renderPortal(wrapper);
+    }
+    function hide() { if (portal) portal.classList.remove('visible'); }
+
+    document.querySelectorAll('.permission-tooltip').forEach(wrapper => {
+        wrapper.addEventListener('mouseenter', () => show(wrapper));
+        wrapper.addEventListener('focusin', () => show(wrapper));
+        wrapper.addEventListener('mouseleave', hide);
+        wrapper.addEventListener('focusout', hide);
+        wrapper.addEventListener('click', () => show(wrapper));
+    });
+
+    window.addEventListener('scroll', () => { if (activeWrapper) renderPortal(activeWrapper); }, { passive:true });
+    window.addEventListener('resize', () => { if (activeWrapper) renderPortal(activeWrapper); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') { hide(); activeWrapper = null; } });
+    document.body.addEventListener('click', e => {
+        if (portal && portal.classList.contains('visible') && activeWrapper && !activeWrapper.contains(e.target)) {
+            hide(); activeWrapper = null;
+        }
+    });
+});
+</script>
+
