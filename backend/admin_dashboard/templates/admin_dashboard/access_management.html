@@ -210,6 +210,15 @@ input:checked + .toggle-slider:before {
     font-size: 0.875rem;
 }
 
+/* Ensure Super Admin stats text remains high-contrast on gradient background.
+   Placed after generic .stats-card p so it isn't overridden by later rule. */
+.super-admin-stats p {
+    color: #f8fafc !important; /* override gray from .stats-card p */
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    text-shadow: 0 1px 2px rgba(0,0,0,0.35); /* subtle shadow for readability */
+}
+
 .save-indicator {
     position: fixed;
     bottom: 2rem;

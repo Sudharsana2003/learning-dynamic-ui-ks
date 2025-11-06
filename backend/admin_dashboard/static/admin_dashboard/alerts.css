@@ -1,0 +1,35 @@
+/* Shared alert/toast styling for Admin Dashboard
+   Provides consistent positioning and theming for ephemeral notifications.
+   Uses Bootstrap's toast component; color headers via contextual classes. */
+
+.admin-toast-container {
+  position: fixed;
+  bottom: 1rem;
+  right: 1rem;
+  z-index: 1055;
+  width: 320px;
+  max-width: calc(100vw - 2rem);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+.admin-toast-container .toast {
+  box-shadow: 0 4px 18px rgba(0,0,0,0.25);
+  border-radius: 0.5rem;
+  overflow: hidden;
+  backdrop-filter: blur(2px);
+}
+
+.admin-toast-container .toast + .toast { margin-top: .75rem; }
+
+.toast-success .toast-header { background: #10b981; color: #fff; }
+.toast-danger .toast-header { background: #ef4444; color: #fff; }
+.toast-info .toast-header { background: #3b82f6; color: #fff; }
+.toast-warning .toast-header { background: #f59e0b; color: #fff; }
+
+.toast-header { font-weight: 600; }
+
+@media (max-width: 576px) {
+  .admin-toast-container { width: 100%; left: 0; right: 0; bottom: .5rem; }
+}
