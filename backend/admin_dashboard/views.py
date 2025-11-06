@@ -33,6 +33,8 @@ from .permissions import (
     requires_user_admin,
     requires_any_cms_role,
     requires_coin_reader,
+    requires_coin_permission,
+    check_role_permission,
 )
 import os
 
@@ -3284,9 +3286,9 @@ def handle_user_actions(request):
 
 
 @login_required
-@requires_any_cms_role
+@requires_coin_permission('read')  # At least read permission required to view packages
 def coin_package_management(request):
-    """Coin package management view - Any CMS role (note: should be restricted by business logic)"""
+    """Coin package management view - Requires coin read permission minimum"""
     from payment_integration.models import CoinPackage
     from django.db.models import Sum
 
@@ -3295,6 +3297,11 @@ def coin_package_management(request):
         action = request.POST.get('action')
 
         if action == 'create_package':
+            # Check create permission
+            if not (request.user.is_superuser or check_role_permission(request.user, 'coin', 'create')):
+                messages.error(request, 'You do not have permission to create coin packages.')
+                return redirect('admin_dashboard:coin_package_management')
+            
             try:
                 package = CoinPackage.objects.create(
                     name=request.POST.get('name'),
@@ -3311,6 +3318,11 @@ def coin_package_management(request):
                 messages.error(request, f'Error creating package: {str(e)}')
 
         elif action == 'update_package':
+            # Check update permission
+            if not (request.user.is_superuser or check_role_permission(request.user, 'coin', 'update')):
+                messages.error(request, 'You do not have permission to update coin packages.')
+                return redirect('admin_dashboard:coin_package_management')
+            
             try:
                 package_id = request.POST.get('package_id')
                 package = CoinPackage.objects.get(id=package_id)

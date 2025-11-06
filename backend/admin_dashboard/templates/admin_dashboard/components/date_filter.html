@@ -15,15 +15,17 @@
 }
 
 .date-filter-container {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.75rem;
+    display: flex;
+    align-items: stretch;
+    gap: 0.5rem;
     background: white;
-    padding: 0.5rem 1rem;
+    padding: 0.5rem 0.5rem; /* tighter vertical padding prevents cropping */
     border-radius: 0.75rem;
     border: 1px solid #e2e8f0;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
-    transition: all 0.2s ease;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    flex-wrap: nowrap;
+    overflow: visible; /* ensure shadows/date text not clipped */
 }
 
 .date-filter-container:hover {
@@ -34,7 +36,7 @@
 .preset-buttons {
     display: flex;
     gap: 0.5rem;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
 }
 
 .preset-btn {
@@ -46,8 +48,12 @@
     font-weight: 500;
     color: #475569;
     cursor: pointer;
-    transition: all 0.2s ease;
+    transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
     white-space: nowrap;
+    display: flex;
+    align-items: center;
+    line-height: 1.2;
+    height: 40px;
 }
 
 .preset-btn:hover {
@@ -64,21 +70,26 @@
 .date-input-wrapper {
     position: relative;
     display: flex;
-    align-items: center;
+    align-items: stretch;
     gap: 0.5rem;
+    flex: 1 1 auto; /* allow input to grow */
 }
 
 .date-input {
     padding: 0.5rem 1rem;
-    padding-left: 2.5rem;
+    padding-left: 2.25rem;
     border: 1px solid #e2e8f0;
     border-radius: 0.5rem;
     font-size: 0.875rem;
-    min-width: 200px;
+    min-width: 240px;
     background: white;
-    transition: all 0.2s ease;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
     cursor: pointer;
-    line-height: 1.5;
+    line-height: 1.2; /* prevent vertical cropping */
+    height: 40px;
+    flex: 1 1 auto;
+    display: flex;
+    align-items: center;
 }
 
 .date-input:hover {
@@ -98,7 +109,7 @@
     transform: translateY(-50%);
     color: #64748b;
     pointer-events: none;
-    font-size: 0.875rem;
+    font-size: 0.9rem;
 }
 
 .date-separator {
@@ -151,24 +162,12 @@
         flex-direction: column;
         align-items: stretch;
         width: 100%;
+        gap: 0.75rem;
     }
-    
-    .preset-buttons {
-        width: 100%;
-    }
-    
-    .preset-btn {
-        flex: 1;
-    }
-    
-    .date-input-wrapper {
-        flex-direction: column;
-        width: 100%;
-    }
-    
-    .date-input {
-        width: 100%;
-    }
+    .preset-buttons { width: 100%; flex-wrap: wrap; }
+    .preset-btn { flex: 1 1 48%; height: 42px; }
+    .date-input-wrapper { width: 100%; }
+    .date-input { width: 100%; min-width: 0; }
 }
 </style>
 

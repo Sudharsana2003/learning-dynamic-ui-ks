@@ -31,19 +31,8 @@ def access_management(request):
     Comprehensive CMS access management page with matrix view.
     Requires User Reader role or higher.
     """
-    # Check permissions - Django superuser or User Reader or higher can access
-    is_superuser = request.user.is_superuser
-    user_roles = request.user.cms_roles.values_list('role__name', flat=True)
-    has_permission = is_superuser or any(
-        role in user_roles
-        for role in ['super_admin', 'user_admin', 'user_manager', 'user_reader']
-    )
-
-    if not has_permission:
-        context = {
-            'required_permission': 'User Reader role or higher (Super Admin, User Admin, User Manager, or User Reader)'
-        }
-        return render(request, 'admin_dashboard/403.html', context, status=403)
+    # Permission check handled by @requires_user_reader decorator
+    # No need for manual role checking - decorator already validates
 
     # Get filter parameters
     search_query = request.GET.get('search', '')
@@ -147,14 +136,8 @@ def toggle_cms_access(request):
 
         user = get_object_or_404(CustomUser, id=user_id)
 
-        # Check permissions - Django superuser or User Manager+
-        if not (request.user.is_superuser or request.user.cms_roles.filter(
-            role__name__in=['super_admin', 'user_admin', 'user_manager']
-        ).exists()):
-            return JsonResponse({
-                'success': False,
-                'message': 'You do not have permission to modify CMS access'
-            })
+        # Permission check handled by @requires_user_manager decorator
+        # No need for manual role checking - decorator already validates
 
         user.allow_cms_login = enabled
         user.save()
@@ -191,14 +174,8 @@ def assign_role(request):
 
         user = get_object_or_404(CustomUser, id=user_id)
 
-        # Check permissions - Django superuser or User Manager+
-        if not (request.user.is_superuser or request.user.cms_roles.filter(
-            role__name__in=['super_admin', 'user_admin', 'user_manager']
-        ).exists()):
-            return JsonResponse({
-                'success': False,
-                'message': 'You do not have permission to assign roles'
-            })
+        # Permission check handled by @requires_user_manager decorator
+        # No need for manual role checking - decorator already validates
 
         # Remove existing roles in this category
         UserCMSRole.objects.filter(
@@ -237,14 +214,8 @@ def remove_cms_access(request):
 
         user = get_object_or_404(CustomUser, id=user_id)
 
-        # Check permissions - Django superuser or User Admin+
-        if not (request.user.is_superuser or request.user.cms_roles.filter(
-            role__name__in=['super_admin', 'user_admin']
-        ).exists()):
-            return JsonResponse({
-                'success': False,
-                'message': 'Only Super Admin or User Admin can remove CMS access'
-            })
+        # Permission check handled by @requires_user_admin decorator
+        # No need for manual role checking - decorator already validates
 
         # Cannot remove Django superuser or super admin's access
         if user.is_superuser or user.cms_roles.filter(role__name='super_admin').exists():
@@ -314,14 +285,8 @@ def add_user_to_cms(request):
 
         user = get_object_or_404(CustomUser, id=user_id)
 
-        # Check permissions - Django superuser or User Manager+
-        if not (request.user.is_superuser or request.user.cms_roles.filter(
-            role__name__in=['super_admin', 'user_admin', 'user_manager']
-        ).exists()):
-            return JsonResponse({
-                'success': False,
-                'message': 'You do not have permission to add users to CMS'
-            })
+        # Permission check handled by @requires_user_manager decorator
+        # No need for manual role checking - decorator already validates
 
         user.allow_cms_login = True
         user.save()

@@ -6,6 +6,15 @@
 {% block extra_css %}
 {% include 'admin_dashboard/includes/permission_styles.html' %}
 <style>
+/* Allow tooltips to overflow containers */
+.card {
+    overflow: visible !important;
+}
+
+.card-body {
+    overflow: visible !important;
+}
+
 .profile-header {
     background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
     color: white;
@@ -119,6 +128,26 @@
 .quick-action {
     min-width: 120px;
 }
+/* Toast positioning overrides */
+.admin-toast-container {
+    position: fixed;
+    top: 1rem;
+    right: 1rem;
+    z-index: 1055;
+    width: 320px;
+}
+.admin-toast-container .toast {
+    box-shadow: 0 4px 18px rgba(0,0,0,0.25);
+    border-radius: 0.5rem;
+    overflow: hidden;
+}
+.admin-toast-container .toast-header {
+    font-weight: 600;
+}
+.toast-success .toast-header { background: #10b981; color: #fff; }
+.toast-danger .toast-header { background: #ef4444; color: #fff; }
+.toast-info .toast-header { background: #3b82f6; color: #fff; }
+.toast-warning .toast-header { background: #f59e0b; color: #fff; }
 </style>
 {% endblock %}
 
@@ -618,21 +647,38 @@ window.executeGrantCoins = function() {
 }
 
 function showAlert(type, message) {
-    const alertClass = type === 'error' ? 'danger' : type;
-    const alertHtml = `
-        <div class="alert alert-${alertClass} alert-dismissible fade show" role="alert">
-            ${message}
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    // Normalize type
+    const level = type === 'error' ? 'danger' : type;
+    let container = document.querySelector('.admin-toast-container');
+    if (!container) {
+        container = document.createElement('div');
+        container.className = 'admin-toast-container';
+        document.body.appendChild(container);
+    }
+    const toastEl = document.createElement('div');
+    toastEl.className = `toast toast-${level}`;
+    toastEl.role = 'status';
+    toastEl.setAttribute('aria-live', 'polite');
+    toastEl.setAttribute('aria-atomic', 'true');
+    toastEl.dataset.bsAutohide = 'true';
+    toastEl.dataset.bsDelay = '5000';
+    // Icon mapping
+    const iconMap = {
+        success: 'fa-check-circle',
+        danger: 'fa-times-circle',
+        info: 'fa-info-circle',
+        warning: 'fa-exclamation-triangle'
+    };
+    const iconClass = iconMap[level] || 'fa-info-circle';
+    toastEl.innerHTML = `
+        <div class="toast-header">
+            <i class="fas ${iconClass} me-2"></i>
+            <button type="button" class="btn-close ms-auto" data-bs-dismiss="toast" aria-label="Close"></button>
         </div>
+        <div class="toast-body">${message}</div>
     `;
-    document.querySelector('.container-fluid').insertAdjacentHTML('afterbegin', alertHtml);
-    
-    setTimeout(() => {
-        const alert = document.querySelector('.alert');
-        if (alert) {
-            bootstrap.Alert.getInstance(alert)?.close();
-        }
-    }, 5000);
+    container.appendChild(toastEl);
+    new bootstrap.Toast(toastEl).show();
 }
 
 console.log('Grant Coins functions loaded');
@@ -722,15 +768,7 @@ window.viewLoginHistory = function() {
     window.location.href = '{% url "admin_dashboard:user_login_history" user_profile.id %}';
 }
 
-function showAlert(type, message) {
-    const alertHtml = `
-        <div class="alert alert-${type === 'error' ? 'danger' : type} alert-dismissible fade show" role="alert">
-            ${message}
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-        </div>
-    `;
-    document.querySelector('.container-fluid').insertAdjacentHTML('afterbegin', alertHtml);
-}
+// (Duplicate showAlert removed; unified toast implementation above)
 
 // Permission tooltip click handler
 document.addEventListener('DOMContentLoaded', function() {

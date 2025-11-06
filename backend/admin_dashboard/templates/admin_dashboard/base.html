@@ -19,6 +19,7 @@
             z-index: 100;
             padding: 48px 0 0;
             box-shadow: inset -1px 0 0 rgba(0, 0, 0, .1);
+            overflow: visible;
         }
         
         .sidebar-sticky {
@@ -26,7 +27,7 @@
             top: 0;
             height: calc(100vh - 48px);
             padding-top: .5rem;
-            overflow-x: hidden;
+            overflow-x: visible;
             overflow-y: auto;
         }
         
@@ -38,6 +39,11 @@
         .main {
             margin-left: 240px;
             padding: 20px;
+            overflow: visible;
+        }
+        
+        .container-fluid {
+            overflow: visible !important;
         }
         
         .status-badge {
@@ -103,7 +109,7 @@
             opacity: 0.5;
         }
         
-        /* Tooltip styling */
+        /* Tooltip styling - Fixed to prevent clipping */
         .permission-tooltip {
             position: relative;
             display: inline-block;
@@ -118,27 +124,37 @@
             text-align: left;
             border-radius: 8px;
             padding: 12px 15px;
-            position: absolute;
-            z-index: 1000;
-            left: 105%;
-            top: 50%;
-            transform: translateY(-50%);
+            position: fixed;
+            z-index: 9999;
             opacity: 0;
             transition: opacity 0.3s, visibility 0.3s;
-            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+            box-shadow: 0 8px 24px rgba(0,0,0,0.4);
             font-size: 0.875rem;
             line-height: 1.5;
+            pointer-events: none;
+            white-space: normal;
+            word-wrap: break-word;
         }
         
         .permission-tooltip .tooltip-content::after {
             content: "";
             position: absolute;
-            top: 50%;
-            right: 100%;
-            margin-top: -8px;
+            left: 50%;
+            margin-left: -8px;
             border-width: 8px;
             border-style: solid;
-            border-color: transparent #2c3e50 transparent transparent;
+            transition: all 0.2s ease;
+        }
+        
+        .permission-tooltip .tooltip-content.position-top::after {
+            top: 100%;
+            border-color: #2c3e50 transparent transparent transparent;
+        }
+        
+        .permission-tooltip .tooltip-content.position-bottom::after {
+            bottom: 100%;
+            top: auto;
+            border-color: transparent transparent #2c3e50 transparent;
         }
         
         .permission-tooltip:hover .tooltip-content {
@@ -180,21 +196,8 @@
         
         @media (max-width: 767.98px) {
             .permission-tooltip .tooltip-content {
-                left: 50%;
-                top: 100%;
-                transform: translateX(-50%);
-                margin-top: 10px;
                 width: 240px;
-            }
-            
-            .permission-tooltip .tooltip-content::after {
-                top: auto;
-                bottom: 100%;
-                right: auto;
-                left: 50%;
-                margin-left: -8px;
-                margin-top: 0;
-                border-color: transparent transparent #2c3e50 transparent;
+                max-width: calc(100vw - 20px);
             }
         }
 
@@ -863,6 +866,100 @@
                         t.classList.remove('show-tooltip');
                     });
                 }
+            });
+            
+            // Position tooltip dynamically to avoid clipping
+            const tooltips = document.querySelectorAll('.permission-tooltip');
+            
+            tooltips.forEach(tooltip => {
+                const trigger = tooltip.querySelector('.disabled-permission-btn, .disabled-permission-link') || tooltip;
+                const content = tooltip.querySelector('.tooltip-content');
+                
+                if (!content) return;
+                
+                const positionTooltip = () => {
+                    // Make sure content is rendered to get dimensions
+                    content.style.visibility = 'hidden';
+                    content.style.display = 'block';
+                    content.style.opacity = '0';
+                    
+                    const rect = trigger.getBoundingClientRect();
+                    const tooltipHeight = content.offsetHeight;
+                    const tooltipWidth = content.offsetWidth;
+                    const scrollY = window.scrollY || window.pageYOffset;
+                    const scrollX = window.scrollX || window.pageXOffset;
+                    
+                    const spaceAbove = rect.top;
+                    const spaceBelow = window.innerHeight - rect.bottom;
+                    const padding = 12;
+                    
+                    let top, left;
+                    let positionClass = 'position-top';
+                    
+                    // Decide whether to show above or below
+                    if (spaceAbove >= tooltipHeight + padding || spaceAbove > spaceBelow) {
+                        // Position above
+                        top = rect.top + scrollY - tooltipHeight - padding;
+                        positionClass = 'position-top';
+                        
+                        // If still going off-screen at top, force it down
+                        if (rect.top - tooltipHeight - padding < 0) {
+                            top = scrollY + padding;
+                        }
+                    } else {
+                        // Position below
+                        top = rect.bottom + scrollY + padding;
+                        positionClass = 'position-bottom';
+                        
+                        // If going off-screen at bottom, move it up
+                        if (rect.bottom + tooltipHeight + padding > window.innerHeight) {
+                            top = scrollY + window.innerHeight - tooltipHeight - padding;
+                        }
+                    }
+                    
+                    // Center horizontally
+                    left = rect.left + scrollX + (rect.width / 2) - (tooltipWidth / 2);
+                    
+                    // Check if tooltip goes off left side
+                    if (left < scrollX + 10) {
+                        left = scrollX + 10;
+                    }
+                    
+                    // Check if tooltip goes off right side
+                    const rightEdge = left + tooltipWidth;
+                    const viewportRight = scrollX + window.innerWidth;
+                    if (rightEdge > viewportRight - 10) {
+                        left = viewportRight - tooltipWidth - 10;
+                    }
+                    
+                    content.style.top = top + 'px';
+                    content.style.left = left + 'px';
+                    
+                    // Update arrow direction
+                    content.classList.remove('position-top', 'position-bottom');
+                    content.classList.add(positionClass);
+                    
+                    // Reset display
+                    content.style.display = '';
+                };
+                
+                trigger.addEventListener('mouseenter', function() {
+                    positionTooltip();
+                });
+                
+                trigger.addEventListener('click', function(e) {
+                    e.stopPropagation();
+                    positionTooltip();
+                });
+                
+                // Reposition on scroll
+                let scrollTimeout;
+                window.addEventListener('scroll', function() {
+                    if (content.style.visibility === 'visible' || content.style.opacity === '1') {
+                        clearTimeout(scrollTimeout);
+                        scrollTimeout = setTimeout(positionTooltip, 10);
+                    }
+                }, true);
             });
         });
     });
