@@ -1,14 +1,15 @@
 /**
  * Global Error Handling Utilities
- * 
+ *
  * Provides centralized error handling functions for consistent error
  * management across the application with graceful degradation.
  */
 
-import { Alert, Platform } from 'react-native';
-import ApiErrorManager from './ApiErrorManager';
-import AnalyticsService from '../services/AnalyticsService';
-import { authManager } from './AuthManager';
+import { Platform } from "react-native";
+import ApiErrorManager from "./ApiErrorManager";
+import AnalyticsService from "../services/AnalyticsService";
+import { authManager } from "./AuthManager";
+import { showErrorPopup, showConfirmationPopup } from "./popupUtils";
 
 export interface ErrorHandlerOptions {
   showAlert?: boolean;
@@ -16,6 +17,7 @@ export interface ErrorHandlerOptions {
   fallbackMessage?: string;
   retryCallback?: () => void;
   onError?: (error: any) => void;
+  showPopupCallback?: (options: any) => void; // New option for styled popups
 }
 
 /**
@@ -29,7 +31,7 @@ export const handleApiError = (
   const {
     showAlert = true,
     logToAnalytics = true,
-    fallbackMessage = 'Something went wrong. Please try again.',
+    fallbackMessage = "Something went wrong. Please try again.",
     retryCallback,
     onError,
   } = options;
@@ -40,7 +42,7 @@ export const handleApiError = (
 
   // Log to analytics
   if (logToAnalytics) {
-    AnalyticsService.logEvent('api_error_handled', {
+    AnalyticsService.logEvent("api_error_handled", {
       context,
       error_category: apiError.category,
       error_message: userMessage,
@@ -55,20 +57,31 @@ export const handleApiError = (
   // Show user-friendly alert
   if (showAlert) {
     if (retryCallback && apiError.shouldRetry) {
-      Alert.alert(
-        'Error',
+      const popupOptions = showConfirmationPopup(
+        "Error",
         userMessage,
-        [
-          { text: 'Cancel', style: 'cancel' },
-          {
-            text: 'Retry',
-            onPress: retryCallback,
-          },
-        ],
-        { cancelable: true }
+        retryCallback,
+        undefined, // No cancel callback needed
+        "Retry",
+        "Cancel"
       );
+
+      // Use provided popup callback or fallback to console
+      if (options.showPopupCallback) {
+        options.showPopupCallback(popupOptions);
+      } else {
+        console.warn("Error (with retry):", userMessage);
+      }
     } else {
-      Alert.alert('Error', userMessage, [{ text: 'OK' }]);
+      // Create error popup with auto-close functionality
+      const popupOptions = showErrorPopup("Error", userMessage);
+
+      // Use provided popup callback or fallback to console
+      if (options.showPopupCallback) {
+        options.showPopupCallback(popupOptions);
+      } else {
+        console.warn("Error:", userMessage);
+      }
     }
   }
 
@@ -81,18 +94,20 @@ export const handleApiError = (
 export const handleNetworkError = (
   error: any,
   context: string,
-  retryCallback?: () => void
+  retryCallback?: () => void,
+  showPopupCallback?: (options: any) => void
 ): void => {
-  const isOnline = typeof navigator !== 'undefined' ? navigator.onLine : true;
-  
+  const isOnline = typeof navigator !== "undefined" ? navigator.onLine : true;
+
   const message = isOnline
-    ? 'Unable to connect to the server. Please check your internet connection and try again.'
-    : 'You appear to be offline. Please check your internet connection.';
+    ? "Unable to connect to the server. Please check your internet connection and try again."
+    : "You appear to be offline. Please check your internet connection.";
 
   handleApiError(error, context, {
     showAlert: true,
     fallbackMessage: message,
     retryCallback,
+    showPopupCallback,
   });
 };
 
@@ -105,30 +120,37 @@ export const handleAuthError = async (
   options: {
     retryCallback?: () => void;
     signOutCallback?: () => void;
+    showPopupCallback?: (options: any) => void; // New option for styled popups
   } = {}
 ): Promise<void> => {
-  const { retryCallback, signOutCallback } = options;
+  const { retryCallback, signOutCallback, showPopupCallback } = options;
   const apiError = ApiErrorManager.categorizeError(error);
 
-  if (apiError.category === 'AUTHENTICATION') {
+  if (apiError.category === "AUTHENTICATION") {
     // Try to recover authentication automatically
     const isAuthenticated = await authManager.isAuthenticated();
-    
+
     if (!isAuthenticated) {
       // Clear auth data and show sign-in prompt
       await authManager.clearAuth();
-      
-      Alert.alert(
-        'Session Expired',
-        'Your session has expired. Please sign in again.',
-        [
-          {
-            text: 'Sign In',
-            onPress: () => signOutCallback?.(),
-          },
-        ],
-        { cancelable: false }
+
+      const popupOptions = showConfirmationPopup(
+        "Session Expired",
+        "Your session has expired. Please sign in again.",
+        () => signOutCallback?.(),
+        undefined, // No cancel callback
+        "Sign In"
       );
+
+      // Use provided popup callback or fallback to console
+      if (showPopupCallback) {
+        showPopupCallback(popupOptions);
+      } else {
+        console.warn(
+          "Session Expired: Your session has expired. Please sign in again."
+        );
+        signOutCallback?.(); // Still call signOut if no popup available
+      }
     } else if (retryCallback) {
       // Authentication recovered, retry the original operation
       setTimeout(() => {
@@ -151,7 +173,7 @@ export const handleServiceUnavailable = (
     console.warn(`[${serviceName}] Service unavailable, using fallback`);
   }
 
-  AnalyticsService.logEvent('service_degraded', {
+  AnalyticsService.logEvent("service_degraded", {
     service_name: serviceName,
     fallback_used: !!fallbackData,
     timestamp: new Date().toISOString(),
@@ -194,13 +216,13 @@ export const retryWithBackoff = async <T>(
   initialDelay: number = 1000
 ): Promise<T> => {
   let lastError: any;
-  
+
   for (let attempt = 0; attempt < maxRetries; attempt++) {
     try {
       return await operation();
     } catch (error) {
       lastError = error;
-      
+
       // Don't retry if it's not a retryable error
       const apiError = ApiErrorManager.categorizeError(error);
       if (!apiError.shouldRetry) {
@@ -210,7 +232,7 @@ export const retryWithBackoff = async <T>(
       // Wait before retrying (exponential backoff)
       if (attempt < maxRetries - 1) {
         const delay = initialDelay * Math.pow(2, attempt);
-        await new Promise(resolve => setTimeout(resolve, delay));
+        await new Promise((resolve) => setTimeout(resolve, delay));
       }
     }
   }
@@ -230,7 +252,7 @@ export const handleComponentError = (
     console.error(`[${componentName}] Component error:`, error, errorInfo);
   }
 
-  AnalyticsService.logEvent('component_error', {
+  AnalyticsService.logEvent("component_error", {
     component_name: componentName,
     error_name: error.name,
     error_message: error.message,
@@ -253,8 +275,8 @@ export const safeCallback = <T extends (...args: any[]) => any>(
       if (__DEV__) {
         console.error(`[safeCallback] ${context}:`, error);
       }
-      
-      AnalyticsService.logEvent('callback_error', {
+
+      AnalyticsService.logEvent("callback_error", {
         context,
         error_message: error instanceof Error ? error.message : String(error),
         timestamp: new Date().toISOString(),

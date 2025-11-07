@@ -5,9 +5,8 @@ import {
   Pressable,
   Dimensions,
   ActivityIndicator,
-  Alert,
 } from "react-native";
-import GlobalText from '../common/GlobalText';
+import GlobalText from "../common/GlobalText";
 import Modal from "react-native-modal";
 import { typography } from "../../theme/typography";
 import { LinearGradient } from "expo-linear-gradient";
@@ -19,6 +18,8 @@ import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { RootStackParamList } from "../../types/navigation";
 import { CommonActions } from "@react-navigation/native";
 import { useTranslation } from "react-i18next";
+import { usePopup } from "../../contexts/PopupContext";
+import { showErrorPopup } from "../../utils/popupUtils";
 
 interface DeleteAccountModalProps {
   visible: boolean;
@@ -35,6 +36,7 @@ const DeleteAccountModal: React.FC<DeleteAccountModalProps> = ({
   const [isLoading, setIsLoading] = useState(false);
   const { signOut } = useContext(AuthContext);
   const navigation = useNavigation<NavigationProp>();
+  const { showPopupWithAutoClose } = usePopup();
 
   const handleDeleteAccount = async () => {
     try {
@@ -50,7 +52,11 @@ const DeleteAccountModal: React.FC<DeleteAccountModalProps> = ({
       );
     } catch (error) {
       console.error("Delete account error:", error);
-      Alert.alert(t("delete_account_modal.error_title"), t("delete_account_modal.error_message"));
+      const options = showErrorPopup(
+        t("delete_account_modal.error_title"),
+        t("delete_account_modal.error_message")
+      );
+      showPopupWithAutoClose(options);
     } finally {
       setIsLoading(false);
       onClose();
@@ -87,7 +93,9 @@ const DeleteAccountModal: React.FC<DeleteAccountModalProps> = ({
               style={styles.cancelButton}
               disabled={isLoading}
             >
-              <GlobalText style={typography.bodyText}>{t("delete_account_modal.cancel")}</GlobalText>
+              <GlobalText style={typography.bodyText}>
+                {t("delete_account_modal.cancel")}
+              </GlobalText>
             </Pressable>
             <Pressable onPress={handleDeleteAccount} disabled={isLoading}>
               <LinearGradient
@@ -99,7 +107,9 @@ const DeleteAccountModal: React.FC<DeleteAccountModalProps> = ({
                 {isLoading ? (
                   <ActivityIndicator size="small" color="#FFFFFF" />
                 ) : (
-                  <GlobalText style={[typography.bodyText]}>{t("delete_account_modal.delete")}</GlobalText>
+                  <GlobalText style={[typography.bodyText]}>
+                    {t("delete_account_modal.delete")}
+                  </GlobalText>
                 )}
               </LinearGradient>
             </Pressable>

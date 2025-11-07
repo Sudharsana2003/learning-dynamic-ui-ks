@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from "react";
-import { View, StyleSheet, Pressable, Switch } from "react-native";
-import GlobalText from '../components/common/GlobalText';
+import { View, StyleSheet, Pressable, Switch, Platform } from "react-native";
+import GlobalText from "../components/common/GlobalText";
 import { useNavigation, useFocusEffect } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { RootStackParamList } from "../types/navigation";
@@ -76,7 +76,7 @@ const SettingsScreen = () => {
   // Track screen view
   useEffect(() => {
     const trackScreen = async () => {
-      await trackScreenView('Settings', {
+      await trackScreenView("Settings", {
         notifications_enabled: notificationsEnabled,
         current_language: selectedLanguage,
         cache_size: cacheSize,
@@ -155,9 +155,9 @@ const SettingsScreen = () => {
       const result = await toggleNotificationPreference(value);
       // API call succeeded
       console.log("Notification preference updated:", result);
-      
+
       // Track notification preference change
-      await trackEvent('notification_preference_changed', {
+      await trackEvent("notification_preference_changed", {
         enabled: value,
         previous_value: previousValue,
         platform: Platform.OS,
@@ -205,9 +205,9 @@ const SettingsScreen = () => {
       await clearAllCache();
       await loadCacheSize(); // Refresh cache size display
       console.log("Cache cleared successfully");
-      
+
       // Track cache clearing
-      await trackEvent('cache_cleared', {
+      await trackEvent("cache_cleared", {
         previous_size: previousCacheSize,
         platform: Platform.OS,
       });

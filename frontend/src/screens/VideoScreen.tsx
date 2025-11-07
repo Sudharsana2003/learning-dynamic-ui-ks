@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from "react";
-import { View, Share, Alert, BackHandler, Platform } from "react-native";
-import GlobalText from '../components/common/GlobalText';
+import { View, Share, BackHandler, Platform } from "react-native";
+import GlobalText from "../components/common/GlobalText";
 import { useNavigation } from "@react-navigation/native"; // 1. Add useNavigation
 import BackButton from "@/components/StyledBackButton"; // 3. Add BackButton
 import { scaleSize } from "../utils/responsiveUtils"; // 4. Add scaleSize
@@ -14,6 +14,8 @@ import { MyListStatusManager } from "../utils/myListStatusManager";
 import { useUserPreferences } from "../contexts/UserPreferencesContext";
 import { useUserBalance } from "../contexts/UserBalanceContext";
 import { useLanguages } from "../contexts/LanguagesContext";
+import { usePopup } from "../contexts/PopupContext";
+import { showErrorPopup } from "../utils/popupUtils";
 
 import VideoPlayerWrapper from "../components/video/VideoPlayerWrappers";
 import OverlayControls from "../components/video/OverlayControls";
@@ -99,6 +101,7 @@ const VideoScreen = ({
   onModalStateChange,
 }: VideoScreenProps) => {
   const navigation = useNavigation(); // Get navigation object
+  const { showPopupWithAutoClose } = usePopup();
 
   // Initialize video analytics
   const {
@@ -1418,7 +1421,8 @@ const VideoScreen = ({
       });
     } catch {
       // Handle share error
-      Alert.alert("Share", "Failed to share episode.");
+      const options = showErrorPopup("Share", "Failed to share episode.");
+      showPopupWithAutoClose(options);
     }
   };
 

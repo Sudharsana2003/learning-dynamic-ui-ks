@@ -12,7 +12,6 @@ import {
   StyleSheet,
   Modal,
   Pressable,
-  Alert,
   Image,
   ActivityIndicator,
   ScrollView,
@@ -20,7 +19,7 @@ import {
   BackHandler,
   Platform,
 } from "react-native";
-import GlobalText from '../components/common/GlobalText';
+import GlobalText from "../components/common/GlobalText";
 import * as Haptics from "expo-haptics";
 import { typography } from "../theme/typography";
 import RemoveIcon from "@assets/MyList/dustBin.svg";
@@ -138,7 +137,7 @@ export default function MyListScreen() {
   // Track screen view
   useEffect(() => {
     const trackScreen = async () => {
-      await trackScreenView('MyList', {
+      await trackScreenView("MyList", {
         active_tab: tab,
         following_count: following.length,
         history_count: history.length,
@@ -197,11 +196,11 @@ export default function MyListScreen() {
 
         console.log(
           "fetchHistory response - newHistory count:",
-          newHistory.length,
+          newHistory.length
         );
         console.log(
           "fetchHistory response - first few items:",
-          newHistory.slice(0, 3),
+          newHistory.slice(0, 3)
         );
 
         if (page === 1) {
@@ -229,7 +228,7 @@ export default function MyListScreen() {
         setLoadingMoreHistory(false);
       }
     },
-    [t, handleError],
+    [t, handleError]
   );
 
   const loadMoreHistory = useCallback(() => {
@@ -276,7 +275,7 @@ export default function MyListScreen() {
       if (tab === "following") fetchFollowing();
       else if (tab === "reserved") fetchReserved();
       else if (tab === "history") fetchHistory();
-    }, [tab, fetchFollowing, fetchReserved, fetchHistory]),
+    }, [tab, fetchFollowing, fetchReserved, fetchHistory])
   );
 
   // Handle Android back button when in selection mode
@@ -300,11 +299,11 @@ export default function MyListScreen() {
     console.log("Current selectedHistory before toggle:", selectedHistory);
     if (tab === "following") {
       setSelectedEpisodes((prev) =>
-        prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
+        prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
       );
     } else if (tab === "reserved") {
       setSelectedShows((prev) =>
-        prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
+        prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
       );
     } else if (tab === "history") {
       setSelectedHistory((prev) => {
@@ -355,14 +354,14 @@ export default function MyListScreen() {
         if (!selectedEpisodes.length) return;
         // Direct API call with episode IDs array
         await removeEpisodesFromMyList(selectedEpisodes);
-        
+
         // Track removal from My List
-        await trackEvent('episodes_removed_from_mylist', {
+        await trackEvent("episodes_removed_from_mylist", {
           count: selectedEpisodes.length,
           episode_ids: selectedEpisodes,
           platform: Platform.OS,
         });
-        
+
         await fetchFollowing();
         setShowConfirm(false);
         exitChoose();
@@ -370,14 +369,14 @@ export default function MyListScreen() {
         if (!selectedShows.length) return;
         // Direct API call with show IDs array
         await deleteReservedShows(selectedShows);
-        
+
         // Track removal from reserved shows
-        await trackEvent('shows_removed_from_reserved', {
+        await trackEvent("shows_removed_from_reserved", {
           count: selectedShows.length,
           show_ids: selectedShows,
           platform: Platform.OS,
         });
-        
+
         await fetchReserved();
         setShowConfirm(false);
         exitChoose();
@@ -386,13 +385,13 @@ export default function MyListScreen() {
         console.log("Deleting watch history with IDs:", selectedHistory);
         // Direct API call with watch history IDs array
         await deleteWatchHistory(selectedHistory);
-        
+
         // Track history deletion
-        await trackEvent('watch_history_deleted', {
+        await trackEvent("watch_history_deleted", {
           count: selectedHistory.length,
           platform: Platform.OS,
         });
-        
+
         console.log("Watch history deleted successfully");
         console.log("About to call fetchHistory to refresh...");
         try {
@@ -443,7 +442,7 @@ export default function MyListScreen() {
         setTab(newTab);
       }
     },
-    [tab, TABS],
+    [tab, TABS]
   );
 
   // Handle momentum scroll end for final tab sync
@@ -457,7 +456,7 @@ export default function MyListScreen() {
         setTab(newTab);
       }
     },
-    [tab, TABS],
+    [tab, TABS]
   );
 
   // Programmatic scroll when tab header is tapped
@@ -471,7 +470,7 @@ export default function MyListScreen() {
         });
       }
     },
-    [TABS],
+    [TABS]
   );
 
   const filtered = useMemo(() => {
@@ -484,7 +483,9 @@ export default function MyListScreen() {
     if (isChoosing) {
       return (
         <View style={styles.header}>
-          <GlobalText style={[typography.heading2, { textAlign: "center", flex: 1 }]}>
+          <GlobalText
+            style={[typography.heading2, { textAlign: "center", flex: 1 }]}
+          >
             {t("my_list_screen.choose_header")}
           </GlobalText>
           <TouchableOpacity
@@ -686,8 +687,12 @@ export default function MyListScreen() {
           </GlobalText>
           <GlobalText style={[typography.bodyText, styles.genre]}>
             {episode?.title
-              ? `${t("my_list_screen.ep_prefix") || "Ep "}${episode.episode_number}: ${episode.title}`
-              : `${t("my_list_screen.ep_prefix") || "Ep "}${episode.episode_number}`}
+              ? `${t("my_list_screen.ep_prefix") || "Ep "}${
+                  episode.episode_number
+                }: ${episode.title}`
+              : `${t("my_list_screen.ep_prefix") || "Ep "}${
+                  episode.episode_number
+                }`}
           </GlobalText>
           <GlobalText style={[typography.bodyText, styles.ep]}>
             {episode?.show?.genre?.name || "—"}
@@ -791,7 +796,7 @@ export default function MyListScreen() {
         "Remove disabled check - following:",
         disabled,
         "selected:",
-        selectedEpisodes?.length,
+        selectedEpisodes?.length
       );
       return disabled;
     }
@@ -801,7 +806,7 @@ export default function MyListScreen() {
         "Remove disabled check - reserved:",
         disabled,
         "selected:",
-        selectedShows?.length,
+        selectedShows?.length
       );
       return disabled;
     }
@@ -811,7 +816,7 @@ export default function MyListScreen() {
         "Remove disabled check - history:",
         disabled,
         "selected:",
-        selectedHistory?.length,
+        selectedHistory?.length
       );
       return disabled;
     }

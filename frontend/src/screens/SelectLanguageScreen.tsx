@@ -4,7 +4,6 @@ import {
   ImageBackground,
   TouchableOpacity,
   ActivityIndicator,
-  Alert,
   ScrollView,
 } from "react-native";
 import GlobalText from "../components/common/GlobalText";
@@ -13,6 +12,8 @@ import { useNavigation, useRoute } from "@react-navigation/native";
 import { CommonActions } from "@react-navigation/native";
 import { updateUserLanguage, getLanguages } from "../api/auth";
 import { useUserPreferences } from "../contexts/UserPreferencesContext";
+import { usePopup } from "../contexts/PopupContext";
+import { showErrorPopup } from "../utils/popupUtils";
 import { Language } from "../types/language";
 import { typography } from "theme/typography";
 import { getUserProfile } from "../api/user";
@@ -23,6 +24,7 @@ import { useTranslation } from "react-i18next";
 
 export default function SelectLanguageScreen() {
   const { t } = useTranslation();
+  const { showPopupWithAutoClose } = usePopup();
   const [selectedLanguage, setSelectedLanguage] = useState<string>("ta");
   const [loading, setLoading] = useState(false);
   const [languages, setLanguages] = useState<Language[]>([]);
@@ -63,7 +65,11 @@ export default function SelectLanguageScreen() {
         }
       } catch (error) {
         console.error("Failed to fetch languages:", error);
-        Alert.alert(t("select_language_screen.error_title"), t("select_language_screen.load_error"));
+        const options = showErrorPopup(
+          t("select_language_screen.error_title"),
+          t("select_language_screen.load_error")
+        );
+        showPopupWithAutoClose(options);
       } finally {
         setFetchingLanguages(false);
       }
@@ -78,7 +84,11 @@ export default function SelectLanguageScreen() {
 
   const handleContinue = async () => {
     if (!selectedLanguage) {
-      Alert.alert(t("select_language_screen.selection_required"), t("select_language_screen.selection_message"));
+      const options = showErrorPopup(
+        t("select_language_screen.selection_required"),
+        t("select_language_screen.selection_message")
+      );
+      showPopupWithAutoClose(options);
       return;
     }
 
@@ -102,7 +112,11 @@ export default function SelectLanguageScreen() {
       }
     } catch (error) {
       console.error(error);
-      Alert.alert(t("select_language_screen.error_title"), t("select_language_screen.update_error"));
+      const options = showErrorPopup(
+        t("select_language_screen.error_title"),
+        t("select_language_screen.update_error")
+      );
+      showPopupWithAutoClose(options);
     } finally {
       setLoading(false);
     }
@@ -119,7 +133,9 @@ export default function SelectLanguageScreen() {
         }}
       >
         <ActivityIndicator size="large" color="#007AFF" />
-        <GlobalText style={[typography.bodyText, { marginTop: 16, color: "#aaa" }]}>
+        <GlobalText
+          style={[typography.bodyText, { marginTop: 16, color: "#aaa" }]}
+        >
           {t("select_language_screen.loading")}
         </GlobalText>
       </View>
@@ -192,8 +208,12 @@ export default function SelectLanguageScreen() {
                     imageStyle={{ borderRadius: 12 }}
                   >
                     <View>
-                      <GlobalText style={typography.bodyText}>{lang.name}</GlobalText>
-                      <GlobalText style={[typography.smallText, { color: "#ddd" }]}>
+                      <GlobalText style={typography.bodyText}>
+                        {lang.name}
+                      </GlobalText>
+                      <GlobalText
+                        style={[typography.smallText, { color: "#ddd" }]}
+                      >
                         {lang.native_name}
                       </GlobalText>
                     </View>
@@ -209,8 +229,12 @@ export default function SelectLanguageScreen() {
                     }}
                   >
                     <View>
-                      <GlobalText style={typography.bodyText}>{lang.name}</GlobalText>
-                      <GlobalText style={[typography.smallText, { color: "#ddd" }]}>
+                      <GlobalText style={typography.bodyText}>
+                        {lang.name}
+                      </GlobalText>
+                      <GlobalText
+                        style={[typography.smallText, { color: "#ddd" }]}
+                      >
                         {lang.native_name}
                       </GlobalText>
                     </View>
@@ -246,7 +270,11 @@ export default function SelectLanguageScreen() {
         }}
       >
         <StyledSolidButton
-          title={fromSettings ? t("select_language_screen.save") : t("select_language_screen.continue")}
+          title={
+            fromSettings
+              ? t("select_language_screen.save")
+              : t("select_language_screen.continue")
+          }
           onPress={handleContinue}
           loading={loading}
           disabled={!selectedLanguage}
