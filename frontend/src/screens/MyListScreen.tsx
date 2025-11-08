@@ -18,6 +18,7 @@ import {
   Dimensions,
   BackHandler,
   Platform,
+  Animated,
 } from "react-native";
 import GlobalText from "../components/common/GlobalText";
 import * as Haptics from "expo-haptics";
@@ -48,6 +49,9 @@ import {
 import { trackEvent, trackScreenView } from "@/services/posthog";
 
 type TabKey = "following" | "history" | "reserved";
+
+// Loading state types
+type LoadingState = "skeleton" | "loaded";
 
 type FollowingItem = {
   id: number; // SavedEpisode row id
@@ -107,11 +111,9 @@ export default function MyListScreen() {
 
   // Following (episodes)
   const [following, setFollowing] = useState<FollowingItem[]>([]);
-  const [loadingFollowing, setLoadingFollowing] = useState(false);
 
   // Reserved (shows)
   const [reserved, setReserved] = useState<ReservationItem[]>([]);
-  const [loadingReserved, setLoadingReserved] = useState(false);
 
   // History (episodes)
   const [history, setHistory] = useState<HistoryItem[]>([]);
@@ -130,9 +132,45 @@ export default function MyListScreen() {
   // Pull-to-refresh state
   const [refreshing, setRefreshing] = useState(false);
 
+  // Loading states for each tab
+  const [followingLoadingState, setFollowingLoadingState] =
+    useState<LoadingState>("loaded");
+  const [historyLoadingState, setHistoryLoadingState] =
+    useState<LoadingState>("loaded");
+  const [reservedLoadingState, setReservedLoadingState] =
+    useState<LoadingState>("loaded");
+
+  // Initial load flags to track first load for each tab
+  const [initialLoadDone, setInitialLoadDone] = useState({
+    following: false,
+    history: false,
+    reserved: false,
+  });
+
   const navigation = useNavigation<any>();
   const { t } = useTranslation();
   const { handleError, executeWithRetry } = useErrorHandling("MyListScreen");
+
+  // Skeleton animation
+  const shimmerAnim = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    const shimmer = () => {
+      Animated.sequence([
+        Animated.timing(shimmerAnim, {
+          toValue: 1,
+          duration: 1000,
+          useNativeDriver: false,
+        }),
+        Animated.timing(shimmerAnim, {
+          toValue: 0,
+          duration: 1000,
+          useNativeDriver: false,
+        }),
+      ]).start(() => shimmer());
+    };
+    shimmer();
+  }, [shimmerAnim]);
 
   // Track screen view
   useEffect(() => {
@@ -149,41 +187,73 @@ export default function MyListScreen() {
   }, []);
 
   const fetchFollowing = useCallback(async () => {
-    setLoadingFollowing(true);
+    const isInitialLoad = !initialLoadDone.following;
+
+    // Only show skeleton if we don't have content to display
+    if (following.length === 0) {
+      setFollowingLoadingState("skeleton");
+    }
+
     try {
       const res = await getMyListEpisodes();
       setFollowing(res.data || []);
+
+      setFollowingLoadingState("loaded");
+      if (isInitialLoad) {
+        setInitialLoadDone((prev) => ({ ...prev, following: true }));
+      }
     } catch (error) {
       handleError(error, "fetchFollowing", {
         showAlert: true,
         fallbackMessage: t("my_list_screen.failed_to_load_saved_episodes"),
       });
-    } finally {
-      setLoadingFollowing(false);
+      setFollowingLoadingState("loaded");
+      if (isInitialLoad) {
+        setInitialLoadDone((prev) => ({ ...prev, following: true }));
+      }
     }
-  }, [t, handleError]);
+  }, [t, handleError, initialLoadDone.following, following.length]);
 
   const fetchReserved = useCallback(async () => {
-    setLoadingReserved(true);
+    const isInitialLoad = !initialLoadDone.reserved;
+
+    // Only show skeleton if we don't have content to display
+    if (reserved.length === 0) {
+      setReservedLoadingState("skeleton");
+    }
+
     try {
       const res = await getReservedShows();
       setReserved(res.data || []);
+
+      setReservedLoadingState("loaded");
+      if (isInitialLoad) {
+        setInitialLoadDone((prev) => ({ ...prev, reserved: true }));
+      }
     } catch (error) {
       handleError(error, "fetchReserved", {
         showAlert: true,
         fallbackMessage: t("my_list_screen.failed_to_load_reservations"),
       });
-    } finally {
-      setLoadingReserved(false);
+      setReservedLoadingState("loaded");
+      if (isInitialLoad) {
+        setInitialLoadDone((prev) => ({ ...prev, reserved: true }));
+      }
     }
-  }, [t, handleError]);
+  }, [t, handleError, initialLoadDone.reserved, reserved.length]);
 
   const fetchHistory = useCallback(
     async (page: number = 1) => {
       console.log("fetchHistory called with page:", page);
+      const isInitialLoad = page === 1 && !initialLoadDone.history;
+
       if (page === 1) {
+        // Only show skeleton if we don't have content to display
+        if (history.length === 0) {
+          setHistoryLoadingState("skeleton");
+          setHistory([]);
+        }
         setLoadingHistory(true);
-        setHistory([]);
         setHistoryPage(1);
       } else {
         setLoadingMoreHistory(true);
@@ -206,6 +276,12 @@ export default function MyListScreen() {
         if (page === 1) {
           setHistory(newHistory);
           console.log("Set history state with", newHistory.length, "items");
+
+          // Always set loaded state after API completes
+          setHistoryLoadingState("loaded");
+          if (isInitialLoad) {
+            setInitialLoadDone((prev) => ({ ...prev, history: true }));
+          }
         } else {
           setHistory((prev) => [...prev, ...newHistory]);
         }
@@ -221,14 +297,21 @@ export default function MyListScreen() {
 
         // Reset states on error
         if (page === 1) {
-          setHistory([]);
+          // Only clear data if we showed skeleton (meaning no existing data)
+          if (history.length === 0) {
+            setHistory([]);
+          }
+          setHistoryLoadingState("loaded");
+          if (isInitialLoad) {
+            setInitialLoadDone((prev) => ({ ...prev, history: true }));
+          }
         }
       } finally {
         setLoadingHistory(false);
         setLoadingMoreHistory(false);
       }
     },
-    [t, handleError]
+    [t, handleError, initialLoadDone.history, history.length]
   );
 
   const loadMoreHistory = useCallback(() => {
@@ -824,6 +907,63 @@ export default function MyListScreen() {
     return true;
   };
 
+  // Component to render skeleton cards
+  const renderSkeletonCards = () => {
+    const shimmerStyle = {
+      backgroundColor: shimmerAnim.interpolate({
+        inputRange: [0, 1],
+        outputRange: ["#2A2A2A", "#3A3A3A"],
+      }),
+    };
+
+    return (
+      <View style={styles.skeletonContainer}>
+        {Array.from({ length: 6 }).map((_, index) => (
+          <View key={index} style={styles.skeletonRow}>
+            <Animated.View style={[styles.skeletonPoster, shimmerStyle]} />
+            <View style={styles.skeletonTextContainer}>
+              <Animated.View style={[styles.skeletonText, shimmerStyle]} />
+              <Animated.View
+                style={[
+                  styles.skeletonText,
+                  styles.skeletonTextSmall,
+                  shimmerStyle,
+                ]}
+              />
+              <Animated.View
+                style={[
+                  styles.skeletonText,
+                  styles.skeletonTextTiny,
+                  shimmerStyle,
+                ]}
+              />
+            </View>
+          </View>
+        ))}
+      </View>
+    );
+  };
+
+  // Helper function to get current loading state
+  const getCurrentLoadingState = (): LoadingState => {
+    if (tab === "following") return followingLoadingState;
+    if (tab === "history") return historyLoadingState;
+    if (tab === "reserved") return reservedLoadingState;
+    return "loaded";
+  };
+
+  const currentLoadingState = getCurrentLoadingState();
+
+  // Show skeleton if skeleton state
+  if (currentLoadingState === "skeleton") {
+    return (
+      <View style={styles.container}>
+        {renderHeader()}
+        {renderSkeletonCards()}
+      </View>
+    );
+  }
+
   return (
     <View style={styles.container}>
       {renderHeader()}
@@ -861,9 +1001,7 @@ export default function MyListScreen() {
                 style={{ alignItems: "center", paddingVertical: scaleSize(24) }}
               >
                 <GlobalText style={[typography.bodyText, { color: "#5C5C5C" }]}>
-                  {loadingFollowing
-                    ? t("my_list_screen.loading")
-                    : t("my_list_screen.no_more_content")}
+                  {t("my_list_screen.no_more_content")}
                 </GlobalText>
               </View>
             }
@@ -893,7 +1031,7 @@ export default function MyListScreen() {
                 style={{ alignItems: "center", paddingVertical: scaleSize(24) }}
               >
                 <GlobalText style={[typography.bodyText, { color: "#5C5C5C" }]}>
-                  {loadingHistory || loadingMoreHistory
+                  {loadingMoreHistory
                     ? t("my_list_screen.loading")
                     : t("my_list_screen.no_more_content")}
                 </GlobalText>
@@ -923,9 +1061,7 @@ export default function MyListScreen() {
                 style={{ alignItems: "center", paddingVertical: scaleSize(24) }}
               >
                 <GlobalText style={[typography.bodyText, { color: "#5C5C5C" }]}>
-                  {loadingReserved
-                    ? t("my_list_screen.loading")
-                    : t("my_list_screen.no_more_content")}
+                  {t("my_list_screen.no_more_content")}
                 </GlobalText>
               </View>
             }
@@ -1095,4 +1231,39 @@ const styles = StyleSheet.create({
   cancelText: { color: "#CF2E4E" },
   confirmText: { color: "white" },
   image: { width: "100%", height: "100%", borderRadius: scaleSize(8) },
+
+  // Loading states styles
+  skeletonContainer: {
+    flex: 1,
+    paddingHorizontal: scaleSize(16),
+    paddingTop: scaleSize(8),
+  },
+  skeletonRow: {
+    flexDirection: "row",
+    gap: scaleSize(12),
+    alignItems: "center",
+    marginBottom: scaleSize(35),
+  },
+  skeletonPoster: {
+    width: scaleSize(58),
+    height: scaleSize(78),
+    borderRadius: scaleSize(8),
+  },
+  skeletonTextContainer: {
+    flex: 1,
+  },
+  skeletonText: {
+    height: scaleSize(16),
+    borderRadius: scaleSize(4),
+    marginBottom: scaleSize(6),
+  },
+  skeletonTextSmall: {
+    width: "70%",
+    height: scaleSize(14),
+  },
+  skeletonTextTiny: {
+    width: "40%",
+    height: scaleSize(12),
+    marginBottom: 0,
+  },
 });
