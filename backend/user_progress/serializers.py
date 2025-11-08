@@ -168,7 +168,6 @@ class VideoAccessRequestSerializer(serializers.Serializer):
     """Serializer for video access requests"""
 
     episode_id = serializers.IntegerField(min_value=1)
-    quality = serializers.CharField(max_length=20, required=False, default="auto")
 
     def validate_episode_id(self, value):
         """Validate that episode exists and is active"""
@@ -177,15 +176,6 @@ class VideoAccessRequestSerializer(serializers.Serializer):
             return value
         except Episode.DoesNotExist:
             raise serializers.ValidationError("Episode not found or not available")
-
-    def validate_quality(self, value):
-        """Validate quality parameter"""
-        valid_qualities = ["auto", "240p", "360p",
-                           "480p", "720p", "1080p", "1440p", "2160p"]
-        if value not in valid_qualities:
-            raise serializers.ValidationError(
-                f"Invalid quality. Must be one of: {', '.join(valid_qualities)}")
-        return value
 
 
 class EpisodeListSerializer(serializers.ModelSerializer):

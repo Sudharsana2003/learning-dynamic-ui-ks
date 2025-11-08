@@ -438,6 +438,48 @@ posthog.capture(
 - **Engagement**: Bookmarks, shares, searches, deep links
 
 **Performance Considerations:**
+### Frontend Quality Selection (Client-Side Adaptation)
+
+Quality changes are now fully handled on the frontend without a backend round-trip. The backend issues a provider-agnostic signed stream URL with a 30‑minute TTL. The React Native player modifies the URL in-place to apply quality preferences.
+
+**Cloudflare Implementation:**
+- Base URL format: `https://videodelivery.net/<signed_token>/manifest/video.m3u8`
+- Quality selection via query parameter: `?clientBandwidthHint=<Mbps>`
+- "auto" quality removes any existing `clientBandwidthHint` param (lets adaptive bitrate algorithm choose)
+- Non-auto qualities append `clientBandwidthHint=<bandwidth>` in Mbps (e.g. `1.8` for 720p)
+- Utility: `applyCloudflareQuality(baseUrl, quality)` in `qualityBandwidthUtils.ts`
+
+**Bunny CDN Implementation:**
+- Base URL format: `https://<pull_zone>/<token_params>/<video_guid>/playlist.m3u8` or `/play_<quality>.mp4`
+- Quality selection via filename pattern replacement
+- "auto" quality → `playlist.m3u8` (HLS adaptive streaming)
+- Specific qualities → `play_720p.mp4`, `play_1080p.mp4`, etc.
+- Token parameters remain unchanged (preserves signature)
+- Utility: `applyQualityToBunnyUrl(baseUrl, quality)` in `qualityBandwidthUtils.ts`
+
+**Shared Implementation:**
+- Token refresh logic: if remaining TTL < 5 minutes, fetch fresh signed URL first
+- Helper: `shouldRefreshBeforeQualityChange(expires_at)` decides refresh need
+- Provider detection: `stream_data.provider === 'cloudflare' | 'bunny'`
+- Both approaches preserve signed token security (no signature recalculation needed)
+
+Benefits:
+- Eliminates latency from quality changes (instant UI feedback, no spinner)
+- Reduces backend load and request volume for high-frequency quality adjustments
+- Preserves security (Cloudflare: query params; Bunny: filename only)
+- Simplifies retry logic—failures revert to previous quality locally
+
+Analytics:
+- Event `video_quality_changed` is tracked with previous and new quality plus bandwidth hint
+- Failure cases track `error_message` for diagnostics
+
+Edge Cases:
+- Expired/expiring tokens (<5 min remaining) are refreshed before modifying URL
+- Duplicate parameters are automatically cleaned (Cloudflare)
+- If the base stream URL is missing, quality change gracefully aborts and reverts state
+- Bunny filename patterns: `/playlist.m3u8` ↔ `/play_720p.mp4` (idempotent)
+
+Use this pattern for any future quality-related features (e.g. adaptive recommendations, data‑saving modes) instead of adding new backend endpoints.
 
 - **Device info cached**: 0.1ms overhead after first call
 - **Network info fresh**: 50-200ms per event (can disable with `includeNetworkInfo: false`)

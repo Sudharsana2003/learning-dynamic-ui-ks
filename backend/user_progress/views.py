@@ -203,7 +203,7 @@ class EpisodeVideoStreamView(APIView):
         2. Check user entitlement (unlock status)
         3. Verify user has access rights
         4. Determine optimal token duration based on video length
-        5. Generate signed streaming URL
+        5. Generate signed streaming URL (provider-agnostic, no quality params)
         6. Log access attempt
         7. Return streaming data
         """
@@ -213,9 +213,8 @@ class EpisodeVideoStreamView(APIView):
                 return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
             episode_id = serializer.validated_data["episode_id"]
-            quality = serializer.validated_data.get("quality", "auto")
 
-            result = self._handle_stream_request(request, episode_id, quality)
+            result = self._handle_stream_request(request, episode_id)
 
             return result
 
@@ -226,8 +225,8 @@ class EpisodeVideoStreamView(APIView):
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
 
-    def _handle_stream_request(self, request, episode_id, quality="auto"):
-        """Handle the actual stream request with quality support"""
+    def _handle_stream_request(self, request, episode_id):
+        """Handle the actual stream request"""
         try:
             episode = get_object_or_404(Episode, id=episode_id, is_active=True)
 
@@ -304,12 +303,11 @@ class EpisodeVideoStreamView(APIView):
                     status=status.HTTP_403_FORBIDDEN,
                 )
 
-            # Generate authenticated streaming URL with validated duration and quality
+            # Generate authenticated streaming URL with validated duration
             try:
                 stream_url = self._create_provider_stream_url(
                     episode=episode,
-                    expires_in=safe_duration,
-                    quality=quality
+                    expires_in=safe_duration
                 )
             except Exception as e:
                 logger.error(
@@ -357,10 +355,12 @@ class EpisodeVideoStreamView(APIView):
                 "expires_at": expires_at,
                 "duration_seconds": safe_duration,  # Return validated duration
                 "video_duration_seconds": video_duration,  # Actual video length
-                "quality": quality,  # Include quality in response
                 "is_authenticated": True,
                 "requires_entitlement": True,
                 "ip_restricted": True,
+                "provider": episode.video_provider or "cloudflare",
+                # url_type helps frontend differentiate manifest formats
+                "url_type": "bunny_playlist" if episode.video_provider == "bunny" else "cloudflare_manifest",
             }
 
             # Successful access with security details
@@ -373,7 +373,6 @@ class EpisodeVideoStreamView(APIView):
                     'episode_id': episode.id,
                     'episode_title': episode.title,
                     'show_name': episode.show.title if episode.show else 'Unknown',
-                    'quality': quality,
                     'platform': request.data.get('platform', 'unknown'),
                     'user_agent': user_agent[:100],
                     'video_duration_seconds': video_duration,
@@ -404,7 +403,6 @@ class EpisodeVideoStreamView(APIView):
                         "duration_validated": True,
                         "duration_source": "database" if episode.video_duration else "provider_api",
                         "token_expires_in": safe_duration,
-                        "quality_requested": quality,
                     }
                 }
 
@@ -456,14 +454,14 @@ class EpisodeVideoStreamView(APIView):
             ip = request.META.get('REMOTE_ADDR')
         return ip
 
-    def _create_provider_stream_url(self, episode, expires_in=1800, quality="auto"):
+    def _create_provider_stream_url(self, episode, expires_in=1800):
         """Create streaming URL based on episode's video provider"""
         if episode.video_provider == 'bunny':
-            return self._create_bunny_stream_url(episode, expires_in, quality)
+            return self._create_bunny_stream_url(episode, expires_in)
         else:  # Default to Cloudflare
-            return create_authenticated_stream_url(episode, expires_in, quality)
+            return create_authenticated_stream_url(episode, expires_in)
 
-    def _create_bunny_stream_url(self, episode, expires_in=1800, quality="auto"):
+    def _create_bunny_stream_url(self, episode, expires_in=1800):
         """Create authenticated Bunny CDN streaming URL using official token algorithm"""
         if not episode.bunny_video_id:
             raise ValueError("Episode has no Bunny video ID")
@@ -653,6 +651,8 @@ class EpisodePlaybackView(APIView):
                     "is_authenticated": False,  # Not yet authenticated
                     "requires_entitlement": True,
                     "ip_restricted": True,
+                    "provider": episode.video_provider or "cloudflare",
+                    "url_type": "bunny_playlist" if episode.video_provider == "bunny" else "cloudflare_manifest",
                 }
 
             # Get unlock information if exists

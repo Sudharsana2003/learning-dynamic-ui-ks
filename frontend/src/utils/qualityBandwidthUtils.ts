@@ -66,3 +66,106 @@ export const getQualityDisplayLabel = (quality: string): string => {
   if (bandwidth) return `${quality} (${bandwidth} Mbps)`;
   return quality;
 };
+
+/**
+ * Applies a quality selection to a Cloudflare Stream manifest URL by
+ * adding or replacing the clientBandwidthHint query parameter. The
+ * signed token path portion remains unchanged; only query params are
+ * manipulated client-side, avoiding an extra backend round-trip.
+ *
+ * Rules:
+ * - "auto" quality removes any existing clientBandwidthHint
+ * - Non-auto adds clientBandwidthHint=<bandwidth Mbps>
+ * - Preserves other existing query parameters
+ * - Idempotent: multiple applications won't duplicate the hint
+ *
+ * @param baseUrl Existing manifest URL (e.g. https://videodelivery.net/<token>/manifest/video.m3u8?...)
+ * @param quality Desired quality key
+ * @returns Updated URL reflecting new quality preference
+ */
+export const applyCloudflareQuality = (baseUrl: string, quality: string): string => {
+  if (!baseUrl) return baseUrl;
+
+  // Strip any existing clientBandwidthHint param
+  const cleaned = baseUrl.replace(/([?&])clientBandwidthHint=\d+(\.\d+)?(&|$)/, (match, sep, _dec, tail) => {
+    // If there was a trailing & and it's end, remove dangling separators
+    if (tail === '&' || tail === '') {
+      // Remove the matched segment entirely, but ensure we don't leave ?& or &&
+      return sep === '?' ? '?' : ''; // We'll tidy redundant '?' later
+    }
+    return sep; // fallback
+  }).replace(/\?&/, '?').replace(/\?$/, '');
+
+  const normalizedQuality = validateQuality(quality);
+  const bandwidth = getBandwidthHint(normalizedQuality);
+
+  // Auto quality -> return cleaned URL without hint
+  if (normalizedQuality === 'auto' || bandwidth == null) {
+    return cleaned;
+  }
+
+  const separator = cleaned.includes('?') ? '&' : '?';
+  return `${cleaned}${separator}clientBandwidthHint=${bandwidth}`;
+};
+
+/**
+ * Determines if a quality update should trigger backend refresh instead of
+ * pure client-side URL mutation. If the token will expire soon (within the
+ * provided buffer minutes) we prefer to fetch a fresh signed URL first.
+ *
+ * @param expiresAt ISO timestamp when current stream URL expires (optional)
+ * @param bufferMinutes Minutes before expiry to treat as "expiring soon"
+ */
+export const shouldRefreshBeforeQualityChange = (expiresAt?: string, bufferMinutes: number = 5): boolean => {
+  if (!expiresAt) return false;
+  const now = Date.now();
+  const exp = new Date(expiresAt).getTime();
+  return (exp - now) < bufferMinutes * 60 * 1000;
+};
+
+/**
+ * Applies quality selection to a Bunny CDN video URL by replacing the
+ * filename pattern (e.g., playlist.m3u8 -> play_720p.mp4) while preserving
+ * the signed token parameters.
+ * 
+ * Bunny URL pattern:
+ * https://pull-zone.b-cdn.net/bcdn_token=...&expires=...&token_path=.../VIDEO_ID/playlist.m3u8
+ * 
+ * Quality variants:
+ * - "auto" or adaptive -> playlist.m3u8 (HLS adaptive)
+ * - "1080p" -> play_1080p.mp4
+ * - "720p" -> play_720p.mp4
+ * - "480p" -> play_480p.mp4
+ * - "360p" -> play_360p.mp4
+ * - "240p" -> play_240p.mp4
+ * 
+ * @param baseUrl Existing Bunny CDN URL with signed token
+ * @param quality Desired quality level
+ * @returns Updated URL with quality-specific filename
+ */
+export const applyQualityToBunnyUrl = (baseUrl: string, quality: string): string => {
+  if (!baseUrl) return baseUrl;
+
+  const normalizedQuality = validateQuality(quality);
+  
+  // For "auto", use adaptive HLS playlist
+  if (normalizedQuality === "auto") {
+    return baseUrl.replace(/\/play_\d+p\.mp4$/, '/playlist.m3u8')
+                  .replace(/\/playlist\.m3u8$/, '/playlist.m3u8'); // idempotent
+  }
+  
+  // For specific quality, use direct MP4 file
+  const qualityFile = `play_${normalizedQuality}.mp4`;
+  
+  // Replace existing filename with quality-specific one
+  return baseUrl.replace(/\/(playlist\.m3u8|play_\d+p\.mp4)$/, `/${qualityFile}`);
+};
+
+/**
+ * Detects if a URL is from Bunny CDN.
+ * @param url Stream URL to check
+ * @returns True if URL is from Bunny CDN
+ */
+export const isBunnyUrl = (url: string): boolean => {
+  return url.includes('.b-cdn.net') || url.includes('bcdn_token=');
+};

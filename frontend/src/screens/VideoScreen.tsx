@@ -42,6 +42,9 @@ import { PLAYBACK_SPEEDS, DEFAULT_QUALITY } from "manualData/VideoPlayer";
 import {
   QUALITY_BANDWIDTH_MAP,
   getBandwidthHint,
+  applyCloudflareQuality,
+  applyQualityToBunnyUrl,
+  shouldRefreshBeforeQualityChange,
 } from "../utils/qualityBandwidthUtils";
 import { useVideoAnalytics } from "../hooks/useAnalytics";
 import AnalyticsService from "../services/AnalyticsService";
@@ -1301,58 +1304,59 @@ const VideoScreen = ({
     logQualityChange(previousQuality, newQuality, currentPosition);
 
     try {
-      // Step 1: Request new stream URL with quality parameter (background)
-      const streamResponse = await getVideoStream({
-        episode_id: episodeId,
-        quality: newQuality,
-      });
+      // Decide if we need a backend refresh first (token near expiry)
+      let baseStreamUrl = streamData?.stream_url || "";
+      if (!baseStreamUrl) throw new Error("No existing stream URL to modify");
 
-      if (!streamResponse?.data?.stream_data?.stream_url) {
-        throw new Error("Invalid stream response for quality change");
+      const expiresSoon = shouldRefreshBeforeQualityChange(streamData?.expires_at, 5);
+      let refreshedData = streamData;
+      if (expiresSoon) {
+        // Fetch a fresh base URL without quality (fallback path)
+        const refreshResponse = await getVideoStream({ episode_id: episodeId });
+        if (refreshResponse?.data?.stream_data?.stream_url) {
+          refreshedData = refreshResponse.data.stream_data;
+          baseStreamUrl = refreshedData.stream_url;
+        }
       }
 
-      const newStreamData = streamResponse.data.stream_data;
+      // Apply quality client-side based on provider
+      const updatedUrl = streamData?.provider === 'bunny' 
+        ? applyQualityToBunnyUrl(baseStreamUrl, newQuality)
+        : applyCloudflareQuality(baseStreamUrl, newQuality);
 
-      // Step 2: Update stream data to trigger URL change (seamless background loading)
-
-      // Set pending restoration state before updating stream data
+      // Prepare restoration states before swapping URL
       setPendingPositionRestore(currentPosition);
       setPendingPlaybackRestore(wasPlaying);
       setPendingAudioTrackRestore(currentAudioTrack);
 
-      // Update stream data - this will trigger useEffect to reload video with new quality
+      // Mutate stream data locally for instant switch
+      const newStreamData = {
+        ...refreshedData,
+        stream_url: updatedUrl,
+      };
       setStreamData(newStreamData);
       onCacheStream?.(episodeId, newStreamData);
 
-      // Step 3: Send analytics about successful quality change
       const bandwidthHint = getBandwidthHint(newQuality);
-
       await sendQualityAnalytics({
         episode_id: episodeId,
         quality_chosen: newQuality,
         bandwidth_hint: bandwidthHint,
-        user_agent: navigator.userAgent,
-        network_type:
-          (navigator as any)?.connection?.effectiveType || "unknown",
+        user_agent: typeof navigator !== 'undefined' ? navigator.userAgent : 'native',
+        network_type: (navigator as any)?.connection?.effectiveType || 'unknown',
       });
     } catch (error) {
-      console.error(" Quality change failed:", error);
-
-      // Revert quality selection on failure
+      console.error("Quality change failed:", error);
       setSelectedQuality(previousQuality);
-
-      // Send analytics
       try {
         await sendQualityAnalytics({
           episode_id: episodeId,
           quality_chosen: newQuality,
           bandwidth_hint: getBandwidthHint(newQuality),
+          error_message: error instanceof Error ? error.message : 'unknown_error'
         });
       } catch (analyticsError) {
-        console.warn(
-          "Failed to send quality failure analytics:",
-          analyticsError
-        );
+        console.warn("Failed to send quality failure analytics:", analyticsError);
       }
     }
   };
