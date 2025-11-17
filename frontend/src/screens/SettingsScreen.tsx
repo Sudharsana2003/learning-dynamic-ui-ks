@@ -1,3 +1,4 @@
+import AppLanguageIcon from "@assets/settingsPage/globe.svg"; // Reuse globe icon for App Language
 import React, { useState, useEffect, useCallback } from "react";
 import { View, StyleSheet, Pressable, Switch, Platform } from "react-native";
 import GlobalText from "../components/common/GlobalText";
@@ -50,13 +51,19 @@ const SettingsScreen = () => {
     useState(false);
   const [cacheSize, setCacheSize] = useState<string>("568 MB");
 
+  const handleAppLanguagePress = () => {
+    navigation.navigate("AppLanguageScreen", { fromSettings: true });
+  };
+
   // Get cached language data from contexts
-  const { selectedLanguage } = useUserPreferences();
+  const { selectedLanguage, appUiLanguage } = useUserPreferences();
   const { languages } = useLanguages();
 
   // Get display name for current language
-  const currentLanguage =
-    languages.find((lang) => lang.code === selectedLanguage)?.name || "Tamil";
+  const audioLanguageName =
+    languages.find((l) => l.code === selectedLanguage)?.name || "Tamil";
+  const appLanguageName =
+    languages.find((l) => l.code === appUiLanguage)?.name || "English";
 
   // Initialize error handling
   const {
@@ -287,7 +294,23 @@ const SettingsScreen = () => {
             </View>
             <View style={styles.menuItemRight}>
               <GlobalText style={[typography.bodyText, styles.menuValue]}>
-                {currentLanguage}
+                {audioLanguageName}
+              </GlobalText>
+              <RightArrow width={scaleSize(6)} height={scaleSize(10)} />
+            </View>
+          </Pressable>
+
+          {/* App Language (UI language) */}
+          <Pressable style={styles.menuItem} onPress={handleAppLanguagePress}>
+            <View style={styles.menuItemText}>
+              <AppLanguageIcon />
+              <GlobalText style={[typography.bodyText, styles.menuText]}>
+                {t("settings_screen.app_language")}
+              </GlobalText>
+            </View>
+            <View style={styles.menuItemRight}>
+              <GlobalText style={[typography.bodyText, styles.menuValue]}>
+                {appLanguageName}
               </GlobalText>
               <RightArrow width={scaleSize(6)} height={scaleSize(10)} />
             </View>

@@ -1,19 +1,20 @@
 export type RootStackParamList = {
   // Tab Navigator
   Root: undefined;
-  
+
   // Auth Screens
   PhoneNumber: undefined;
   AddUserInfoScreen: undefined;
   OtpVerificationScreen: { phoneNumber: string };
-  
+
   // Main App Screens
   Home: undefined;
   Search: undefined;
   VideoFeedScreen: { showId: number };
   VerificationSuccessScreen: undefined;
   SelectLanguageScreen: { fromSettings?: boolean };
-  
+  AppLanguageScreen: { fromSettings?: boolean };
+
   // Profile Related Screens
   SettingsScreen: undefined;
   CoinPurchase: undefined;
@@ -21,7 +22,7 @@ export type RootStackParamList = {
 
 export type TabParamList = {
   Home: undefined;
-  'My List': undefined;
+  "My List": undefined;
   Profile: undefined;
 };
 

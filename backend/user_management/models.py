@@ -56,6 +56,14 @@ class CustomUser(AbstractUser):
     audio_language = models.ForeignKey(
         Language, null=True, blank=True, related_name="preferred_by_users", on_delete=models.SET_NULL
     )
+    app_language = models.ForeignKey(
+        Language,
+        null=True,
+        blank=True,
+        related_name="ui_preferred_by_users",
+        on_delete=models.SET_NULL,
+        help_text="Preferred app interface (UI) language separate from audio playback language"
+    )
     date_of_birth = models.DateField(null=True, blank=True)
     notifications_enabled = models.BooleanField(default=True)
 

@@ -511,28 +511,54 @@ def verify_otp_view(request):
 def update_language(request):
     serializer = LanguageUpdateSerializer(data=request.data)
     if serializer.is_valid():
-        primary_code = serializer.validated_data["language_code"]
-        lang = Language.objects.get(code=primary_code)
+        audio_code = serializer.validated_data.get("language_code")
+        app_code = serializer.validated_data.get("app_language_code")
 
-        # Get previous language for tracking
-        previous_language = request.user.audio_language.code if request.user.audio_language else None
+        updated_fields = []
+        response_payload = {"status": "updated"}
 
-        # Assign and persist
-        request.user.audio_language = lang
-        request.user.save(update_fields=["audio_language"])
+        # Update audio (playback) language if provided
+        if audio_code:
+            previous_audio = request.user.audio_language.code if request.user.audio_language else None
+            audio_lang = Language.objects.get(code=audio_code)
+            request.user.audio_language = audio_lang
+            updated_fields.append("audio_language")
+            response_payload["audio_language"] = audio_code
 
-        # Track language change in PostHog
-        capture_event(
-            'language_changed',
-            request.user.id,
-            {
-                'new_language': primary_code,
-                'previous_language': previous_language,
-                'language_name': lang.name,
-            }
-        )
+            capture_event(
+                'language_changed',
+                request.user.id,
+                {
+                    'new_language': audio_code,
+                    'previous_language': previous_audio,
+                    'language_name': audio_lang.name,
+                    'type': 'audio'
+                }
+            )
 
-        return JsonResponse({"status": "updated"})
+        # Update app (UI) language if provided
+        if app_code:
+            previous_app = request.user.app_language.code if request.user.app_language else None
+            app_lang = Language.objects.get(code=app_code)
+            request.user.app_language = app_lang
+            updated_fields.append("app_language")
+            response_payload["app_language"] = app_code
+
+            capture_event(
+                'app_language_changed',
+                request.user.id,
+                {
+                    'new_app_language': app_code,
+                    'previous_app_language': previous_app,
+                    'language_name': app_lang.name,
+                    'type': 'ui'
+                }
+            )
+
+        if updated_fields:
+            request.user.save(update_fields=updated_fields)
+
+        return JsonResponse(response_payload)
     return JsonResponse(serializer.errors, status=400)
 
 

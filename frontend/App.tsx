@@ -50,6 +50,7 @@ import VerificationSuccessScreen from "./src/screens/VerificationSuccessScreen";
 import VideoFeedScreen from "./src/screens/VideoFeedScreen";
 import EpisodeEntryScreen from "./src/screens/EpisodeEntryScreen";
 import SelectLanguageScreen from "./src/screens/SelectLanguageScreen";
+import AppLanguageScreen from "./src/screens/AppLanguageScreen";
 import BottomTabNavigator from "./src/navigation/BottomTabNavigator";
 import SearchScreen from "./src/screens/SearchScreen";
 import HomeScreen from "./src/screens/HomeScreen";
@@ -88,7 +89,6 @@ function PopupSetup() {
 
   return null;
 }
-
 
 type AuthContextType = {
   signIn: (token: string) => Promise<void>;
@@ -500,6 +500,10 @@ export default function App() {
                               <Stack.Screen
                                 name="SelectLanguageScreen"
                                 component={SelectLanguageScreen}
+                              />
+                              <Stack.Screen
+                                name="AppLanguageScreen"
+                                component={AppLanguageScreen}
                               />
                             </>
                           ) : (

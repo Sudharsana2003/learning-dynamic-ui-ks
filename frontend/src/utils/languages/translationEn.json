@@ -208,6 +208,7 @@
     "title": "Settings",
     "notification": "Notification",
     "language": "Language",
+    "app_language": "App Language",
     "clear_cache": "Clear cache",
     "terms_conditions": "Terms & Conditions",
     "privacy_policy": "Privacy Policy",
@@ -238,6 +239,13 @@
     "selection_required": "Selection Required",
     "selection_message": "Please select a language.",
     "update_error": "Failed to update language. Please try again."
+  },
+  "app_language_screen": {
+    "title": "App Language",
+    "description": "Choose your interface language (subtitles & audio remain separate).",
+    "apply": "Apply",
+    "info_note": "This changes app menus & labels. Audio language is managed separately.",
+    "loading": "Loading app languages..."
   },
   "verification_success_screen": {
     "title": "Verified!!",
