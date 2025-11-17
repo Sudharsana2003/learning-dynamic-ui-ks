@@ -203,6 +203,7 @@ class EpisodeListSerializer(serializers.ModelSerializer):
         request = self.context.get('request')
         if request and hasattr(request, 'user') and request.user.is_authenticated:
             from .models import UserEpisodeUnlock
+            
             return not UserEpisodeUnlock.objects.filter(
                 user=request.user,
                 episode=obj

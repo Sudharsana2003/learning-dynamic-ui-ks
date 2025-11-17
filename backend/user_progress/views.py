@@ -303,6 +303,29 @@ class EpisodeVideoStreamView(APIView):
                     status=status.HTTP_403_FORBIDDEN,
                 )
 
+            # Auto-create unlock record for free episodes when first streamed
+            # This ensures free episodes show as unlocked in episode lists
+            if episode.coin_cost == 0 and not access_check.get("already_unlocked", False):
+                try:
+                    UserEpisodeUnlock.objects.get_or_create(
+                        user=request.user,
+                        episode=episode,
+                        defaults={
+                            'coins_spent': 0,
+                            'unlock_method': 'free'
+                        }
+                    )
+                    logger.info(
+                        f"Auto-created unlock record for free episode: "
+                        f"user={request.user.id}, episode={episode_id}"
+                    )
+                except Exception as e:
+                    # Non-critical error - don't block streaming
+                    logger.warning(
+                        f"Failed to auto-create unlock record: "
+                        f"user={request.user.id}, episode={episode_id}, error={str(e)}"
+                    )
+
             # Generate authenticated streaming URL with validated duration
             try:
                 stream_url = self._create_provider_stream_url(
