@@ -24,6 +24,7 @@ import NetworkErrorFallback from "../components/NetworkErrorFallback";
 import ErrorBoundary from "../components/ErrorBoundary";
 import { trackScreenView, trackEvent } from "../services/posthog";
 import { Platform } from "react-native";
+import SearchResultSkeleton from "../components/SearchResultSkeleton";
 
 export type Show = {
   genre: any;
@@ -369,12 +370,7 @@ const SearchScreen = () => {
         </GlobalText>
 
         {isLoading ? (
-          <View style={styles.initialLoader}>
-            <ActivityIndicator size="large" color="#007AFF" />
-            <GlobalText style={[typography.bodyText, styles.loadingText]}>
-              {query ? "Searching..." : "Loading trending shows..."}
-            </GlobalText>
-          </View>
+          <SearchResultSkeleton count={8} />
         ) : (
           <FlatList
             data={results}
@@ -493,13 +489,7 @@ const styles = StyleSheet.create({
     color: "#929596",
   },
 
-  // New styles for pagination
-  initialLoader: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-    gap: 12,
-  },
+  // Pagination loading styles
   footerLoader: {
     paddingVertical: 20,
     alignItems: "center",
