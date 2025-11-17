@@ -301,3 +301,75 @@ def add_user_to_cms(request):
             'success': False,
             'message': str(e)
         })
+
+
+@login_required
+@requires_user_manager
+@require_http_methods(["POST"])
+def create_cms_user(request):
+    """
+    Create new CMS user directly with email and password.
+    Requires User Manager role or higher.
+    """
+    try:
+        data = json.loads(request.body)
+        email = data.get('email', '').strip()
+        password = data.get('password', '').strip()
+
+        # Validation
+        if not email:
+            return JsonResponse({
+                'success': False,
+                'message': 'Email is required'
+            })
+
+        if not password:
+            return JsonResponse({
+                'success': False,
+                'message': 'Password is required'
+            })
+
+        if len(password) < 8:
+            return JsonResponse({
+                'success': False,
+                'message': 'Password must be at least 8 characters long'
+            })
+
+        # Check if email already exists
+        if CustomUser.objects.filter(email=email).exists():
+            return JsonResponse({
+                'success': False,
+                'message': 'A user with this email already exists'
+            })
+
+        # Generate username from email (before @ symbol)
+        username = email.split('@')[0]
+        base_username = username
+
+        # Ensure unique username
+        counter = 1
+        while CustomUser.objects.filter(username=username).exists():
+            username = f"{base_username}{counter}"
+            counter += 1
+
+        # Create new CMS user
+        user = CustomUser.objects.create_user(
+            username=username,
+            email=email,
+            password=password,
+            allow_cms_login=True,
+            is_active=True
+        )
+
+        return JsonResponse({
+            'success': True,
+            'message': f'CMS user {email} created successfully. Assign roles now.',
+            'user_id': user.id,
+            'redirect': True
+        })
+
+    except Exception as e:
+        return JsonResponse({
+            'success': False,
+            'message': f'Failed to create user: {str(e)}'
+        })

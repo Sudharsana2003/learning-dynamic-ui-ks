@@ -328,18 +328,18 @@ input:checked + .toggle-slider:before {
                         <button class="btn btn-success" id="saveAllChanges" style="display: none;">
                             <i class="fas fa-save me-2"></i>Save All Changes
                         </button>
-                        <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addUserModal">
-                            <i class="fas fa-user-plus me-2"></i>Add User to CMS
+                        <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#createCmsUserModal">
+                            <i class="fas fa-user-plus me-2"></i>Create New CMS User
                         </button>
                     {% else %}
                         {% include 'admin_dashboard/includes/permission_styles.html' %}
                         <div class="permission-tooltip">
                             <button type="button" class="btn btn-primary disabled-permission-btn" disabled>
-                                <i class="fas fa-user-plus me-2"></i>Add User to CMS <i class="fas fa-lock ms-1" style="font-size:0.65rem"></i>
+                                <i class="fas fa-user-plus me-2"></i>Create New CMS User <i class="fas fa-lock ms-1" style="font-size:0.65rem"></i>
                             </button>
                             <span class="tooltip-content">
                                 <div class="tooltip-header"><i class="fas fa-lock"></i><span>Permission Required</span></div>
-                                <div class="tooltip-body">You need User Update permission to add CMS users.
+                                <div class="tooltip-body">You need User Update permission to create CMS users.
                                     <div class="required-role"><i class="fas fa-user-shield"></i>User Manager or higher</div>
                                 </div>
                             </span>
@@ -583,36 +583,48 @@ input:checked + .toggle-slider:before {
     </div> <!-- End main-content -->
 </div> <!-- End container-fluid -->
 
-<!-- Add User to CMS Modal -->
-<div class="modal fade" id="addUserModal" tabindex="-1">
+<!-- Create New CMS User Modal -->
+<div class="modal fade" id="createCmsUserModal" tabindex="-1">
     <div class="modal-dialog">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title">Add User to CMS</h5>
+                <h5 class="modal-title"><i class="fas fa-user-plus me-2"></i>Create New CMS User</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
             <div class="modal-body">
-                <form id="addUserForm">
+                <form id="createCmsUserForm">
                     <div class="mb-3">
-                        <label class="form-label">Search User</label>
-                        <input type="text" class="form-control" id="userSearch" placeholder="Search by email or phone..." autocomplete="off">
-                        <div id="userSearchResults" class="list-group mt-2" style="display:none;"></div>
+                        <label class="form-label">Email Address <span class="text-danger">*</span></label>
+                        <input type="email" class="form-control" id="cmsUserEmail" placeholder="user@example.com" required autocomplete="off">
+                        <div class="form-text">Will be used as login email</div>
                     </div>
-                    <input type="hidden" id="selectedUserId">
-                    <div id="selectedUserInfo" style="display:none;" class="alert alert-info">
-                        <strong>Selected:</strong> <span id="selectedUserName"></span>
+                    <div class="mb-3">
+                        <label class="form-label">Password <span class="text-danger">*</span></label>
+                        <div class="input-group">
+                            <input type="password" class="form-control" id="cmsUserPassword" placeholder="Minimum 8 characters" required>
+                            <button class="btn btn-outline-secondary" type="button" id="togglePassword">
+                                <i class="fas fa-eye"></i>
+                            </button>
+                        </div>
+                        <div class="form-text">Minimum 8 characters required</div>
+                    </div>
+                    <div class="alert alert-info mb-0">
+                        <i class="fas fa-info-circle me-2"></i>
+                        <strong>Note:</strong> After creating the user, assign appropriate CMS roles on the main page.
                     </div>
                 </form>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                <button type="button" class="btn btn-primary" id="confirmAddUser" disabled>
-                    <i class="fas fa-check me-2"></i>Enable CMS Access
+                <button type="button" class="btn btn-success" id="confirmCreateCmsUser">
+                    <i class="fas fa-check me-2"></i>Create CMS User
                 </button>
             </div>
         </div>
     </div>
 </div>
+
+
 
 <!-- Save Indicator -->
 <div class="save-indicator" id="saveIndicator">
@@ -845,88 +857,95 @@ if (HAS_USER_UPDATE) document.getElementById('saveAllChanges').addEventListener(
     }
 });
 
-// User Search in Modal
-let searchTimeout;
-document.getElementById('userSearch').addEventListener('input', function() {
-    clearTimeout(searchTimeout);
-    const query = this.value.trim();
+// Create New CMS User
+if (HAS_USER_UPDATE) {
+    // Toggle password visibility
+    document.getElementById('togglePassword').addEventListener('click', function() {
+        const passwordInput = document.getElementById('cmsUserPassword');
+        const icon = this.querySelector('i');
+        
+        if (passwordInput.type === 'password') {
+            passwordInput.type = 'text';
+            icon.classList.remove('fa-eye');
+            icon.classList.add('fa-eye-slash');
+        } else {
+            passwordInput.type = 'password';
+            icon.classList.remove('fa-eye-slash');
+            icon.classList.add('fa-eye');
+        }
+    });
     
-    if (query.length < 2) {
-        document.getElementById('userSearchResults').style.display = 'none';
-        return;
-    }
-    
-    searchTimeout = setTimeout(async () => {
+    // Create CMS User
+    document.getElementById('confirmCreateCmsUser').addEventListener('click', async function() {
+        const email = document.getElementById('cmsUserEmail').value.trim();
+        const password = document.getElementById('cmsUserPassword').value.trim();
+        
+        if (!email || !password) {
+            alert('Please fill in all required fields');
+            return;
+        }
+        
+        if (password.length < 8) {
+            alert('Password must be at least 8 characters long');
+            return;
+        }
+        
+        // Email validation
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        if (!emailRegex.test(email)) {
+            alert('Please enter a valid email address');
+            return;
+        }
+        
+        const button = this;
+        button.disabled = true;
+        button.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Creating...';
+        
         try {
-            const response = await fetch(`{% url "admin_dashboard:search_non_cms_users" %}?q=${encodeURIComponent(query)}`);
-            const data = await response.json();
+            const response = await fetch('{% url "admin_dashboard:create_cms_user" %}', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': '{{ csrf_token }}'
+                },
+                body: JSON.stringify({ email, password })
+            });
             
-            const results = document.getElementById('userSearchResults');
-            results.innerHTML = '';
+            const data = await safeJson(response);
+            if (!data) throw new Error(response.status === 403 ? 'Permission denied' : 'Invalid response');
             
-            if (data.users && data.users.length > 0) {
-                data.users.forEach(user => {
-                    const item = document.createElement('a');
-                    item.href = '#';
-                    item.className = 'list-group-item list-group-item-action';
-                    item.innerHTML = `
-                        <strong>${user.name}</strong><br>
-                        <small class="text-muted">${user.email} • ${user.phone_number}</small>
-                    `;
-                    item.addEventListener('click', (e) => {
-                        e.preventDefault();
-                        selectUser(user);
-                    });
-                    results.appendChild(item);
-                });
-                results.style.display = 'block';
+            if (data.success) {
+                const modal = bootstrap.Modal.getInstance(document.getElementById('createCmsUserModal'));
+                modal.hide();
+                
+                // Reset form
+                document.getElementById('createCmsUserForm').reset();
+                
+                // Show success message
+                showSaveIndicator('CMS user created successfully! Assign roles now.', 'success');
+                
+                // Reload page to show new user
+                setTimeout(() => location.reload(), 1500);
             } else {
-                results.innerHTML = '<div class="list-group-item">No users found</div>';
-                results.style.display = 'block';
+                alert('Error: ' + data.message);
+                button.disabled = false;
+                button.innerHTML = '<i class="fas fa-check me-2"></i>Create CMS User';
             }
         } catch (error) {
             console.error('Error:', error);
+            alert('Failed to create CMS user');
+            button.disabled = false;
+            button.innerHTML = '<i class="fas fa-check me-2"></i>Create CMS User';
         }
-    }, 300);
-});
-
-function selectUser(user) {
-    document.getElementById('selectedUserId').value = user.id;
-    document.getElementById('selectedUserName').textContent = `${user.name} (${user.email})`;
-    document.getElementById('selectedUserInfo').style.display = 'block';
-    document.getElementById('userSearchResults').style.display = 'none';
-    document.getElementById('confirmAddUser').disabled = false;
+    });
+    
+    // Reset form when modal closes
+    document.getElementById('createCmsUserModal').addEventListener('hidden.bs.modal', function() {
+        document.getElementById('createCmsUserForm').reset();
+        document.getElementById('confirmCreateCmsUser').disabled = false;
+        document.getElementById('confirmCreateCmsUser').innerHTML = '<i class="fas fa-check me-2"></i>Create CMS User';
+    });
 }
-
-// Confirm Add User
-if (HAS_USER_UPDATE) document.getElementById('confirmAddUser').addEventListener('click', async function() {
-    const userId = document.getElementById('selectedUserId').value;
-    
-    if (!userId) return;
-    
-    try {
-        const response = await fetch('{% url "admin_dashboard:add_user_to_cms" %}', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'X-CSRFToken': '{{ csrf_token }}'
-            },
-            body: JSON.stringify({ user_id: userId })
-        });
-        
-    const data = await safeJson(response);
-    if (!data) throw new Error(response.status === 403 ? 'Permission denied' : 'Invalid response');
-        
-        if (data.success) {
-            location.reload();
-        } else {
-            alert('Error: ' + data.message);
-        }
-    } catch (error) {
-        console.error('Error:', error);
-        alert('Failed to add user to CMS');
-    }
-});
 
 async function safeJson(resp){
     try {

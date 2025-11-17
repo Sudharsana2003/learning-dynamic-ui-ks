@@ -48,6 +48,7 @@ def dashboard_login(request):
     Custom login view for admin dashboard only.
     Does NOT grant access to Django admin (/admin/).
     Requires allow_cms_login permission.
+    Supports authentication via email only.
     """
     from .permissions import check_cms_access
 
@@ -56,12 +57,21 @@ def dashboard_login(request):
         return redirect('admin_dashboard:dashboard_home')
 
     if request.method == 'POST':
-        username = request.POST.get('username')
+        email = request.POST.get('email')
         password = request.POST.get('password')
         remember_me = request.POST.get('remember_me')
 
-        # Authenticate user
-        user = authenticate(request, username=username, password=password)
+        user = None
+        
+        # Authenticate via email only
+        if email:
+            try:
+                # Find user by email
+                user_obj = CustomUser.objects.get(email=email)
+                # Try authenticating with the username
+                user = authenticate(request, username=user_obj.username, password=password)
+            except CustomUser.DoesNotExist:
+                user = None
 
         if user is not None:
             # Check if user has CMS access permission
@@ -77,7 +87,7 @@ def dashboard_login(request):
                     request.session.set_expiry(2592000)  # 30 days in seconds
 
                 messages.success(
-                    request, f'Welcome back, {user.full_name or user.username}!')
+                    request, f'Welcome back, {user.full_name or user.email}!')
 
                 # Redirect to next URL or dashboard home
                 next_url = request.POST.get('next') or request.GET.get('next')
@@ -88,7 +98,7 @@ def dashboard_login(request):
                 messages.error(
                     request, 'You do not have CMS access permission. Please contact your administrator.')
         else:
-            messages.error(request, 'Invalid username or password.')
+            messages.error(request, 'Invalid email or password.')
 
     # Get next URL for redirect after login
     next_url = request.GET.get('next', '')

@@ -23,9 +23,7 @@ urlpatterns = [
     path('access-management/assign-role/', access_views.assign_role, name='assign_role'),
     path('access-management/remove-cms-access/',
          access_views.remove_cms_access, name='remove_cms_access'),
-    path('access-management/search-users/',
-         access_views.search_non_cms_users, name='search_non_cms_users'),
-    path('access-management/add-user/', access_views.add_user_to_cms, name='add_user_to_cms'),
+    path('access-management/create-cms-user/', access_views.create_cms_user, name='create_cms_user'),
 
     # Show management
     path('shows/', views.show_list, name='show_list'),
