@@ -217,13 +217,19 @@ def show_list(request):
 
     # Search functionality
     search_query = request.GET.get('search')
-    if search_query:
+    if search_query and search_query.strip() and search_query.lower() != 'none':
         shows = shows.filter(title__icontains=search_query)
 
     # Genre filter
     genre_filter = request.GET.get('genre')
-    if genre_filter:
-        shows = shows.filter(genre_id=genre_filter)
+    if genre_filter and genre_filter.strip():
+        try:
+            # Convert to integer for proper filtering
+            genre_id = int(genre_filter)
+            shows = shows.filter(genre_id=genre_id)
+        except (ValueError, TypeError):
+            # Invalid genre ID, ignore filter
+            genre_filter = None
 
     # Pagination
     paginator = Paginator(shows, 20)

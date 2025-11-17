@@ -11,12 +11,22 @@
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
     
     <style>
+        /* Z-index management for proper layering */
+        :root {
+            --z-sticky-header: 1020;
+            --z-sidebar: 1000;
+            --z-dropdown: 1030;
+            --z-modal: 10055;
+            --z-modal-backdrop: 10050;
+            --z-tooltip: 10070;
+        }
+
         .sidebar {
             position: fixed;
             top: 0;
             bottom: 0;
             left: 0;
-            z-index: 100;
+            z-index: var(--z-sidebar);
             padding: 48px 0 0;
             box-shadow: inset -1px 0 0 rgba(0, 0, 0, .1);
             overflow: visible;
@@ -40,12 +50,51 @@
             margin-left: 240px;
             padding: 20px;
             overflow: visible;
+            position: relative;
+            z-index: 1;
         }
         
         .container-fluid {
             overflow: visible !important;
+            position: relative;
         }
         
+        /* Enhanced navbar/sticky header styling */
+        .navbar.sticky-top {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: var(--z-sticky-header);
+            background-color: #212529 !important; /* Dark theme consistency */
+            backdrop-filter: blur(10px);
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        /* Ensure body has proper top margin to account for fixed navbar */
+        body {
+            padding-top: 56px; /* Standard Bootstrap navbar height */
+        }
+
+        /* Adjust sidebar to account for fixed navbar */
+        .sidebar {
+            top: 56px;
+            height: calc(100vh - 56px);
+            padding-top: 0;
+        }
+
+        .sidebar-sticky {
+            height: 100%;
+            padding-top: 0.5rem;
+        }
+
+        /* Main content area adjustments */
+        .main {
+            padding-top: 20px;
+            min-height: calc(100vh - 56px);
+        }
+
         .status-badge {
             font-size: 0.75em;
             padding: 0.25em 0.5em;
@@ -69,14 +118,85 @@
         }
         
         @media (max-width: 767.98px) {
-            .sidebar {
-                top: 5rem;
+            body {
+                padding-top: 76px; /* Slightly larger for mobile navbar */
             }
+            
+            .navbar.sticky-top {
+                height: 76px;
+            }
+            
+            .sidebar {
+                top: 76px;
+                height: calc(100vh - 76px);
+            }
+            
             .main {
                 margin-left: 0;
+                padding-top: 20px;
+                min-height: calc(100vh - 76px);
             }
         }
         
+        /* Additional layout enhancements */
+        
+        /* Ensure all Bootstrap alerts work properly with fixed navbar */
+        .alert.position-fixed {
+            z-index: calc(var(--z-sticky-header) + 10);
+        }
+        
+        /* Make sure all modals appear above everything */
+        .modal.fade .modal-dialog {
+            transform: translateY(-50px);
+        }
+        
+        .modal.show .modal-dialog {
+            transform: translateY(0);
+        }
+        
+        /* Fix for any overlay issues - prevent parent containers from interfering with modals */
+        .container-fluid {
+            position: relative;
+            z-index: 1;
+        }
+        
+        /* When modal is open, ensure parent containers don't create stacking context issues */
+        body.modal-open .container-fluid {
+            z-index: auto;
+        }
+        
+        body.modal-open .main {
+            z-index: auto;
+        }
+        
+        .container-fluid > .row {
+            position: relative;
+        }
+
+        /* Prevent any element from blocking modal interaction */
+        body.modal-open * {
+            pointer-events: auto;
+        }
+
+        body.modal-open .modal {
+            pointer-events: auto !important;
+        }
+
+        body.modal-open .modal-backdrop {
+            pointer-events: auto !important;
+        }
+        
+        /* Enhanced navbar brand styling */
+        .navbar-brand {
+            font-weight: 600;
+            font-size: 1.1rem;
+        }
+        
+        .navbar-brand:hover {
+            color: #fff !important;
+            text-decoration: none;
+        }
+
         .card-stats {
             background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
             color: white;
@@ -109,7 +229,7 @@
             opacity: 0.5;
         }
         
-        /* Tooltip styling - Fixed to prevent clipping */
+        /* Tooltip styling - Fixed to prevent clipping with highest z-index */
         .permission-tooltip {
             position: relative;
             display: inline-block;
@@ -125,7 +245,7 @@
             border-radius: 8px;
             padding: 12px 15px;
             position: fixed;
-            z-index: 9999;
+            z-index: var(--z-tooltip);
             opacity: 0;
             transition: opacity 0.3s, visibility 0.3s;
             box-shadow: 0 8px 24px rgba(0,0,0,0.4);
@@ -201,7 +321,7 @@
             }
         }
 
-        /* User dropdown menu styling */
+        /* User dropdown menu styling with proper z-index */
         .navbar-nav .dropdown {
             position: relative;
         }
@@ -213,6 +333,11 @@
             left: auto;
             margin-top: 0.125rem;
             min-width: 200px;
+            z-index: var(--z-dropdown);
+            background-color: #fff;
+            border: 1px solid rgba(0,0,0,.125);
+            border-radius: 0.375rem;
+            box-shadow: 0 0.5rem 1rem rgba(0,0,0,.175);
         }
 
         .navbar-nav .dropdown-toggle {
@@ -222,6 +347,76 @@
 
         .navbar-nav .dropdown-toggle::after {
             margin-left: 0.5rem;
+        }
+
+        /* Bootstrap modal z-index override and interaction fixes */
+        .modal {
+            z-index: var(--z-modal) !important;
+            pointer-events: auto !important;
+        }
+
+        .modal-backdrop {
+            z-index: var(--z-modal-backdrop) !important;
+            background-color: rgba(0, 0, 0, 0.5) !important;
+            pointer-events: auto !important;
+        }
+
+        /* Ensure modal content is fully interactive */
+        .modal-dialog {
+            z-index: calc(var(--z-modal) + 1) !important;
+            position: relative;
+            pointer-events: auto !important;
+            margin: 1.75rem auto;
+        }
+
+        .modal-content {
+            z-index: calc(var(--z-modal) + 2) !important;
+            position: relative;
+            pointer-events: auto !important;
+            background-color: #fff;
+            border-radius: 0.5rem;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+            border: none;
+        }
+
+        /* Modal header, body, and footer must be clickable */
+        .modal-header,
+        .modal-body, 
+        .modal-footer {
+            pointer-events: auto !important;
+            position: relative;
+            z-index: 1;
+        }
+
+        .modal-header .btn-close,
+        .modal-footer .btn,
+        .modal-body .btn,
+        .modal-body input,
+        .modal-body .form-control {
+            pointer-events: auto !important;
+            z-index: 1;
+            position: relative;
+        }
+
+        /* Override any parent opacity or pointer-events interference */
+        .modal.show {
+            opacity: 1 !important;
+            pointer-events: auto !important;
+        }
+
+        .modal.show .modal-dialog {
+            opacity: 1 !important;
+            pointer-events: auto !important;
+        }
+
+        .modal.show .modal-content {
+            opacity: 1 !important;
+            pointer-events: auto !important;
+        }
+
+        /* Fix container stacking context issues */
+        .container-fluid:has(.modal.show) {
+            z-index: auto;
         }
 
         /* Collapsible Sidebar Section Styles */
@@ -1011,6 +1206,95 @@
             section.addEventListener('shown.bs.collapse', function() {
                 localStorage.setItem(storageKey, 'true');
             });
+        });
+    });
+    </script>
+
+    <!-- Modal Fix JavaScript -->
+    <script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // Fix modal z-index and interaction issues
+        document.addEventListener('show.bs.modal', function(event) {
+            const modal = event.target;
+            
+            // Ensure modal has proper z-index (higher than any page content)
+            modal.style.zIndex = '10055';
+            
+            // Force pointer events
+            modal.style.pointerEvents = 'auto';
+            
+            // Find and fix modal content
+            const modalDialog = modal.querySelector('.modal-dialog');
+            const modalContent = modal.querySelector('.modal-content');
+            
+            if (modalDialog) {
+                modalDialog.style.zIndex = '10056';
+                modalDialog.style.pointerEvents = 'auto';
+                modalDialog.style.position = 'relative';
+            }
+            
+            if (modalContent) {
+                modalContent.style.zIndex = '10057';
+                modalContent.style.pointerEvents = 'auto';
+                modalContent.style.position = 'relative';
+                modalContent.style.backgroundColor = '#fff';
+            }
+        });
+        
+        // Ensure backdrop doesn't block modal content
+        document.addEventListener('shown.bs.modal', function(event) {
+            const modal = event.target;
+            const backdrop = document.querySelector('.modal-backdrop');
+            
+            if (backdrop) {
+                backdrop.style.zIndex = '10050';
+                backdrop.style.backgroundColor = 'rgba(0, 0, 0, 0.5)';
+                backdrop.style.pointerEvents = 'auto';
+            }
+            
+            // Ensure all modal interactive elements work
+            const interactiveElements = modal.querySelectorAll('button, input, select, textarea, a, [tabindex]');
+            interactiveElements.forEach(element => {
+                element.style.pointerEvents = 'auto';
+                element.style.position = 'relative';
+                element.style.zIndex = '1';
+            });
+            
+            // Force focus on the modal
+            modal.focus();
+        });
+        
+        // Handle modal backdrop clicks properly
+        document.addEventListener('click', function(event) {
+            if (event.target.classList.contains('modal')) {
+                // Only close modal if clicking the backdrop, not the modal content
+                const rect = event.target.querySelector('.modal-dialog').getBoundingClientRect();
+                const x = event.clientX;
+                const y = event.clientY;
+                
+                if (x < rect.left || x > rect.right || y < rect.top || y > rect.bottom) {
+                    // Clicked outside modal content, close it
+                    const modal = bootstrap.Modal.getInstance(event.target);
+                    if (modal) {
+                        modal.hide();
+                    }
+                }
+            }
+        });
+        
+        // Debug: log modal state changes
+        document.addEventListener('show.bs.modal', function(event) {
+            console.log('Modal opening:', event.target.id);
+        });
+        
+        document.addEventListener('shown.bs.modal', function(event) {
+            console.log('Modal opened:', event.target.id);
+            console.log('Modal z-index:', window.getComputedStyle(event.target).zIndex);
+            
+            const backdrop = document.querySelector('.modal-backdrop');
+            if (backdrop) {
+                console.log('Backdrop z-index:', window.getComputedStyle(backdrop).zIndex);
+            }
         });
     });
     </script>

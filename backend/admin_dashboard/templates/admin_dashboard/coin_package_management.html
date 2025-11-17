@@ -6,6 +6,28 @@
 {% block extra_css %}
 {% include 'admin_dashboard/includes/permission_styles.html' %}
 <style>
+/* Toast/Alert positioning styles - ensure alerts are visible and not cut off */
+.main .alert:first-child {
+    margin-top: 0; /* Remove extra margin as alerts are now in content flow */
+}
+
+/* Custom Alert Container for JavaScript alerts - positioned in content flow */
+#alertContainer {
+    margin-bottom: 1rem;
+}
+
+#alertContainer:empty {
+    margin-bottom: 0;
+}
+
+#alertContainer .alert {
+    margin-bottom: 0.75rem;
+}
+
+#alertContainer .alert:last-child {
+    margin-bottom: 0;
+}
+
 .package-card {
     border: none;
     border-radius: 0.75rem;
@@ -102,6 +124,11 @@
 {% endblock %}
 
 {% block content %}
+<!-- Alert Container for JavaScript-generated alerts -->
+<div id="alertContainer">
+    <!-- Dynamic alerts will be inserted here -->
+</div>
+
 <div class="container-fluid">
     <!-- Header -->
     <div class="d-flex justify-content-between align-items-center mb-4">
@@ -239,11 +266,12 @@
                     <div class="d-flex gap-2">
                         {% if is_super_admin or user_permissions.coin.can_update %}
                             <button type="button" class="btn btn-outline-primary btn-sm flex-fill" 
-                                    onclick="editPackage({{ package.id }}, '{{ package.name }}', {{ package.coins }}, {{ package.price }}, '{{ package.description|default:"" }}', {{ package.is_active|yesno:"true,false" }})">
+                                    onclick="editPackage({{ package.id }}, '{{ package.name }}', {{ package.coins }}, {{ package.price }}, '{{ package.description|default:'' }}', {{ package.is_active|yesno:'true,false' }})">
                                 <i class="fas fa-edit"></i> Edit
                             </button>
                             <button type="button" class="btn btn-outline-secondary btn-sm" 
-                                    onclick="togglePackageStatus({{ package.id }}, {{ package.is_active|yesno:"false,true" }})">
+                                    onclick="togglePackageStatus({{ package.id }}, {{ package.is_active|yesno:'false,true' }})"
+                                    title="{% if package.is_active %}Deactivate Package{% else %}Activate Package{% endif %}">
                                 {% if package.is_active %}
                                 <i class="fas fa-pause"></i>
                                 {% else %}
@@ -262,12 +290,14 @@
                                     </div>
                                 </span>
                             </div>
-                            <button type="button" class="btn btn-outline-secondary btn-sm" disabled>
+                            <button type="button" class="btn btn-outline-secondary btn-sm" disabled
+                                    title="{% if package.is_active %}Deactivate Package{% else %}Activate Package{% endif %}">
                                 <i class="fas fa-pause"></i>
                             </button>
                         {% endif %}
                         <button type="button" class="btn btn-outline-info btn-sm" 
-                                onclick="viewPackageAnalytics({{ package.id }})">
+                                onclick="viewPackageAnalytics({{ package.id }})"
+                                title="View Package Analytics">
                             <i class="fas fa-chart-bar"></i>
                         </button>
                     </div>
@@ -504,13 +534,27 @@ function viewPackageAnalytics(packageId) {
 }
 
 function showAlert(type, message) {
+    const alertContainer = document.getElementById('alertContainer');
+    const alertId = 'alert-' + Date.now();
+    
+    // Create alert that matches Django messages styling exactly
     const alertHtml = `
-        <div class="alert alert-${type === 'error' ? 'danger' : type} alert-dismissible fade show" role="alert">
+        <div id="${alertId}" class="alert alert-${type === 'error' ? 'danger' : type} alert-dismissible fade show" role="alert">
             ${message}
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
         </div>
     `;
-    document.querySelector('.container-fluid').insertAdjacentHTML('afterbegin', alertHtml);
+    
+    alertContainer.insertAdjacentHTML('beforeend', alertHtml);
+    
+    // Auto-dismiss after 5 seconds
+    setTimeout(() => {
+        const alertElement = document.getElementById(alertId);
+        if (alertElement) {
+            const bsAlert = new bootstrap.Alert(alertElement);
+            bsAlert.close();
+        }
+    }, 5000);
 }
 
 // Form validation

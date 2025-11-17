@@ -295,9 +295,6 @@
                             <li><a class="dropdown-item" href="#" onclick="sendNotification()">
                                 <i class="fas fa-bell"></i> Send Notification
                             </a></li>
-                            <li><a class="dropdown-item" href="#" onclick="viewLoginHistory()">
-                                <i class="fas fa-history"></i> Login History
-                            </a></li>
                         </ul>
                     </div>
                 {% else %}
@@ -762,10 +759,6 @@ window.restoreUser = function() {
 
 window.sendNotification = function() {
     alert('Notification feature coming soon!');
-}
-
-window.viewLoginHistory = function() {
-    window.location.href = '{% url "admin_dashboard:user_login_history" user_profile.id %}';
 }
 
 // (Duplicate showAlert removed; unified toast implementation above)
