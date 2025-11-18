@@ -1,0 +1,263 @@
+{% extends 'admin_dashboard/base.html' %}
+{% load static %}
+
+{% block title %}{{ cms_user.full_name|default:cms_user.username }} - CMS User Detail{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <!-- Header -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h1 class="h2 mb-0">CMS User Details</h1>
+            <nav aria-label="breadcrumb">
+                <ol class="breadcrumb mb-0">
+                    <li class="breadcrumb-item"><a href="{% url 'admin_dashboard:access_management' %}">Access Management</a></li>
+                    <li class="breadcrumb-item active">{{ cms_user.email }}</li>
+                </ol>
+            </nav>
+        </div>
+        <div class="btn-group">
+            <a href="{% url 'admin_dashboard:cms_user_edit' cms_user.id %}" class="btn btn-primary">
+                <i class="fas fa-edit me-2"></i>Edit User
+            </a>
+            {% if not cms_user.is_superuser and not cms_user.has_role.super_admin %}
+            <button class="btn btn-danger" onclick="deleteCmsUser({{ cms_user.id }}, '{{ cms_user.email }}')">
+                <i class="fas fa-trash me-2"></i>Deactivate User
+            </button>
+            {% endif %}
+            <a href="{% url 'admin_dashboard:access_management' %}" class="btn btn-secondary">
+                <i class="fas fa-arrow-left me-2"></i>Back to List
+            </a>
+        </div>
+    </div>
+
+    <!-- User Info Card -->
+    <div class="row mb-4">
+        <div class="col-md-4">
+            <div class="card">
+                <div class="card-body text-center">
+                    <div class="user-avatar-large mb-3">
+                        {{ cms_user.email.0|upper }}
+                    </div>
+                    <h4>{{ cms_user.full_name|default:cms_user.username }}</h4>
+                    <p class="text-muted mb-3">{{ cms_user.email }}</p>
+                    
+                    {% if is_django_superuser %}
+                    <span class="badge bg-gradient-primary mb-2" style="font-size: 0.9rem; padding: 0.5rem 1rem;">
+                        <i class="fas fa-crown me-1"></i> Django Superuser
+                    </span>
+                    {% endif %}
+                    
+                    <div class="mt-3">
+                        <span class="badge {% if cms_user.is_active %}bg-success{% else %}bg-danger{% endif %} mb-2">
+                            {% if cms_user.is_active %}Active{% else %}Inactive{% endif %}
+                        </span>
+                        <span class="badge {% if cms_user.allow_cms_login %}bg-info{% else %}bg-secondary{% endif %}">
+                            {% if cms_user.allow_cms_login %}CMS Access Enabled{% else %}CMS Access Disabled{% endif %}
+                        </span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-8">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="fas fa-info-circle me-2"></i>Account Information</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <strong>Username:</strong>
+                            <p class="text-muted">{{ cms_user.username }}</p>
+                        </div>
+                        <div class="col-md-6">
+                            <strong>Email:</strong>
+                            <p class="text-muted">{{ cms_user.email }}</p>
+                        </div>
+                    </div>
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <strong>Date Joined:</strong>
+                            <p class="text-muted">{{ cms_user.date_joined|date:"F d, Y H:i" }}</p>
+                        </div>
+                        <div class="col-md-6">
+                            <strong>Last Login:</strong>
+                            <p class="text-muted">
+                                {% if cms_user.last_login %}
+                                    {{ cms_user.last_login|date:"F d, Y H:i" }}
+                                {% else %}
+                                    Never
+                                {% endif %}
+                            </p>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <strong>Total Roles:</strong>
+                            <p class="text-muted">{{ total_roles }}</p>
+                        </div>
+                        <div class="col-md-6">
+                            <strong>Account Status:</strong>
+                            <p class="text-muted">
+                                {% if cms_user.is_active %}
+                                    <span class="text-success"><i class="fas fa-check-circle"></i> Active</span>
+                                {% else %}
+                                    <span class="text-danger"><i class="fas fa-times-circle"></i> Inactive</span>
+                                {% endif %}
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Roles Section -->
+    <div class="card">
+        <div class="card-header">
+            <h5 class="mb-0"><i class="fas fa-user-shield me-2"></i>CMS Roles & Permissions</h5>
+        </div>
+        <div class="card-body">
+            {% if roles_by_category.super_admin %}
+            <div class="mb-4">
+                <h6 class="text-primary"><i class="fas fa-crown me-2"></i>Super Admin</h6>
+                <div class="alert alert-info">
+                    <strong>Full CMS Access</strong> - This user has unrestricted access to all CMS features.
+                </div>
+                {% for role in roles_by_category.super_admin %}
+                <div class="role-card">
+                    <strong>{{ role.display_name }}</strong>
+                    <p class="text-muted mb-1">{{ role.description }}</p>
+                    <small class="text-muted">Assigned: {{ role.assigned_at|date:"F d, Y H:i" }}</small>
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
+
+            <div class="row">
+                <!-- Content Management -->
+                <div class="col-md-6 mb-4">
+                    <h6 class="text-primary"><i class="fas fa-film me-2"></i>Content Management</h6>
+                    {% if roles_by_category.content %}
+                        {% for role in roles_by_category.content %}
+                        <div class="role-card">
+                            <strong>{{ role.display_name }}</strong>
+                            <p class="text-muted mb-1">{{ role.description }}</p>
+                            <small class="text-muted">Assigned: {{ role.assigned_at|date:"F d, Y H:i" }}</small>
+                        </div>
+                        {% endfor %}
+                    {% else %}
+                        <p class="text-muted">No content management roles assigned</p>
+                    {% endif %}
+                </div>
+
+                <!-- User Management -->
+                <div class="col-md-6 mb-4">
+                    <h6 class="text-primary"><i class="fas fa-users me-2"></i>User Management</h6>
+                    {% if roles_by_category.user %}
+                        {% for role in roles_by_category.user %}
+                        <div class="role-card">
+                            <strong>{{ role.display_name }}</strong>
+                            <p class="text-muted mb-1">{{ role.description }}</p>
+                            <small class="text-muted">Assigned: {{ role.assigned_at|date:"F d, Y H:i" }}</small>
+                        </div>
+                        {% endfor %}
+                    {% else %}
+                        <p class="text-muted">No user management roles assigned</p>
+                    {% endif %}
+                </div>
+
+                <!-- Coin Management -->
+                <div class="col-md-6 mb-4">
+                    <h6 class="text-primary"><i class="fas fa-coins me-2"></i>Coin Management</h6>
+                    {% if roles_by_category.coin %}
+                        {% for role in roles_by_category.coin %}
+                        <div class="role-card">
+                            <strong>{{ role.display_name }}</strong>
+                            <p class="text-muted mb-1">{{ role.description }}</p>
+                            <small class="text-muted">Assigned: {{ role.assigned_at|date:"F d, Y H:i" }}</small>
+                        </div>
+                        {% endfor %}
+                    {% else %}
+                        <p class="text-muted">No coin management roles assigned</p>
+                    {% endif %}
+                </div>
+
+                <!-- Revenue Management -->
+                <div class="col-md-6 mb-4">
+                    <h6 class="text-primary"><i class="fas fa-chart-line me-2"></i>Revenue Management</h6>
+                    {% if roles_by_category.revenue %}
+                        {% for role in roles_by_category.revenue %}
+                        <div class="role-card">
+                            <strong>{{ role.display_name }}</strong>
+                            <p class="text-muted mb-1">{{ role.description }}</p>
+                            <small class="text-muted">Assigned: {{ role.assigned_at|date:"F d, Y H:i" }}</small>
+                        </div>
+                        {% endfor %}
+                    {% else %}
+                        <p class="text-muted">No revenue management roles assigned</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+.user-avatar-large {
+    width: 120px;
+    height: 120px;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    font-weight: bold;
+    font-size: 48px;
+    margin: 0 auto;
+}
+
+.role-card {
+    background: #f8f9fa;
+    border-left: 4px solid #667eea;
+    padding: 1rem;
+    margin-bottom: 0.5rem;
+    border-radius: 4px;
+}
+
+.role-card strong {
+    color: #667eea;
+}
+</style>
+
+<script>
+function deleteCmsUser(userId, email) {
+    if (!confirm(`Are you sure you want to deactivate CMS user ${email}?\n\nThis will:\n- Disable CMS login access\n- Deactivate the account\n- Remove all CMS roles\n\nThis action cannot be undone.`)) {
+        return;
+    }
+    
+    fetch(`/dashboard/cms-users/${userId}/delete/`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': '{{ csrf_token }}'
+        }
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            alert(data.message);
+            window.location.href = '{% url "admin_dashboard:access_management" %}';
+        } else {
+            alert('Error: ' + data.message);
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('Failed to deactivate user');
+    });
+}
+</script>
+{% endblock %}

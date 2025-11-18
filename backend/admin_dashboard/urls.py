@@ -16,7 +16,7 @@ urlpatterns = [
     # Dashboard home
     path('', views.dashboard_home, name='dashboard_home'),
 
-    # Access Management (User Reader+ can access)
+    # Access Management (Super Admin only)
     path('access-management/', access_views.access_management, name='access_management'),
     path('access-management/toggle-cms-access/',
          access_views.toggle_cms_access, name='toggle_cms_access'),
@@ -24,6 +24,11 @@ urlpatterns = [
     path('access-management/remove-cms-access/',
          access_views.remove_cms_access, name='remove_cms_access'),
     path('access-management/create-cms-user/', access_views.create_cms_user, name='create_cms_user'),
+    
+    # CMS User Management (Super Admin only)
+    path('cms-users/<int:user_id>/', access_views.cms_user_detail, name='cms_user_detail'),
+    path('cms-users/<int:user_id>/edit/', access_views.cms_user_edit, name='cms_user_edit'),
+    path('cms-users/<int:user_id>/delete/', access_views.cms_user_delete, name='cms_user_delete'),
 
     # Show management
     path('shows/', views.show_list, name='show_list'),

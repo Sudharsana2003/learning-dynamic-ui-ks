@@ -815,7 +815,8 @@
                     </div>
                     {% endif %}
 
-                    <!-- 🔧 ADMINISTRATION SECTION -->
+                    <!-- 🔧 ADMINISTRATION SECTION (Super Admin Only) -->
+                    {% if is_super_admin %}
                     <div class="sidebar-section">
                         <div class="sidebar-section-header" data-bs-toggle="collapse" data-bs-target="#administrationSection" aria-expanded="true">
                             <span>
@@ -826,39 +827,16 @@
                         <div id="administrationSection" class="collapse show">
                             <ul class="nav flex-column sidebar-section-items">
                                 <!-- Access Control -->
-                                {% if user_permissions.user.can_read %}
                                 <li class="nav-item">
-                                    <a class="nav-link {% if 'access' in request.resolver_match.url_name %}active{% endif %}" 
+                                    <a class="nav-link {% if 'access' in request.resolver_match.url_name or 'cms_user' in request.resolver_match.url_name %}active{% endif %}" 
                                        href="{% url 'admin_dashboard:access_management' %}">
                                         <i class="fas fa-key me-2"></i>Access Control
                                     </a>
                                 </li>
-                                {% else %}
-                                <li class="nav-item">
-                                    <div class="permission-tooltip">
-                                        <a class="nav-link disabled-menu-item" href="javascript:void(0)">
-                                            <i class="fas fa-key me-2"></i>Access Control
-                                            <i class="fas fa-lock lock-icon ms-auto" style="font-size: 0.7rem;"></i>
-                                        </a>
-                                        <span class="tooltip-content">
-                                            <div class="tooltip-header">
-                                                <i class="fas fa-shield-alt"></i>
-                                                <span>Access Restricted</span>
-                                            </div>
-                                            <div class="tooltip-body">
-                                                You need user management permissions to access CMS role management.
-                                                <div class="required-role">
-                                                    <i class="fas fa-key"></i>
-                                                    <span>Required: User Reader or higher</span>
-                                                </div>
-                                            </div>
-                                        </span>
-                                    </div>
-                                </li>
-                                {% endif %}
                             </ul>
                         </div>
                     </div>
+                    {% endif %}
                 </div>
             </nav>
 
