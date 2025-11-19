@@ -1984,14 +1984,35 @@ class MyListView(APIView):
 
     # GET /mylist/episodes/
     def get(self, request):
-        qs = (
+        saved_qs = (
             SavedEpisode.objects
             .filter(user=request.user)
             .select_related("episode", "episode__show")
             .order_by("-created_at")
         )
-        ser = UserEpisodeListItemSerializer(qs, many=True, context={"request": request})
-        return Response(ser.data)
+
+        if saved_qs.exists():
+            following_serializer = UserEpisodeListItemSerializer(
+                saved_qs, many=True, context={"request": request}
+            )
+            return Response({
+                "following": following_serializer.data,
+                "trending": []  # Empty when user has following content
+            }, status=status.HTTP_200_OK)
+        
+        trending_qs = (
+            Show.objects.filter(is_active=True)
+            .annotate(saved_count=Count("episodes__saved_by_users"))
+            .order_by("-saved_count")[:9] 
+        )
+        trending_serializer = ShowListSerializer(
+            trending_qs, many=True, context={"request": request}
+        )
+        
+        return Response({
+            "following": [],  # Empty when no following content
+            "trending": trending_serializer.data
+        }, status=status.HTTP_200_OK)
 
     # DELETE /mylist/episodes/ (bulk removal)
     def delete(self, request):
@@ -2038,7 +2059,6 @@ class MyListView(APIView):
             },
             status=status.HTTP_200_OK
         )
-
 
 class MyListActionsViewSet(viewsets.ViewSet):
     """
