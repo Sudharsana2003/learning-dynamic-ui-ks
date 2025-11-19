@@ -104,6 +104,7 @@ urlpatterns = [
          views.purchase_refund, name='purchase_refund'),
     path('revenue/', views.revenue_dashboard, name='revenue_dashboard'),
     path('coin-packages/', views.coin_package_management, name='coin_package_management'),
+    path('coin-packages/<int:package_id>/toggle-active/', views.coin_package_toggle_active, name='coin_package_toggle_active'),
     path('analytics/', views.analytics_dashboard, name='analytics_dashboard'),
 
     # Analytics endpoints

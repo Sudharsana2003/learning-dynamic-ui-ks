@@ -224,28 +224,7 @@ input:checked + .toggle-slider:before {
     text-shadow: 0 1px 2px rgba(0,0,0,0.35);
 }
 
-.save-indicator {
-    position: fixed;
-    bottom: 2rem;
-    right: 2rem;
-    background: #10b981;
-    color: white;
-    padding: 1rem 1.5rem;
-    border-radius: 0.5rem;
-    box-shadow: 0 10px 25px rgba(0,0,0,0.2);
-    display: none;
-    align-items: center;
-    gap: 0.5rem;
-    z-index: 1000;
-}
 
-.save-indicator.show {
-    display: flex;
-}
-
-.save-indicator.error {
-    background: #ef4444;
-}
 
 .pending-changes-badge {
     background: #f59e0b;
@@ -417,7 +396,7 @@ input:checked + .toggle-slider:before {
                 </div>
                 <div class="col-md-2 d-flex align-items-end">
                     <button type="submit" class="btn btn-primary w-100">
-                        <i class="fas fa-search me-2"></i>Filter
+                        <i class="fas fa-filter me-2"></i>Filter
                     </button>
                 </div>
             </div>
@@ -650,11 +629,7 @@ input:checked + .toggle-slider:before {
     </div>
 </div>
 
-<!-- Save Indicator -->
-<div class="save-indicator" id="saveIndicator">
-    <i class="fas fa-check-circle"></i>
-    <span>Changes saved</span>
-</div>
+
 
 {% endblock %}
 
@@ -868,19 +843,17 @@ if (HAS_USER_UPDATE) document.getElementById('saveAllChanges').addEventListener(
     saveButton.disabled = false;
     updateSaveButton();
     
-    // Show result
-    if (errorCount === 0) {
-        showSaveIndicator(`All ${successCount} changes saved successfully!`, 'success');
-    } else if (successCount > 0) {
-        showSaveIndicator(`${successCount} changes saved, ${errorCount} failed. See details below.`, 'warning');
-        showErrorDetails(errors);
-    } else {
-        showSaveIndicator(`Failed to save changes. See details below.`, 'error');
-        showErrorDetails(errors);
-    }
-});
-
-// Create New CMS User
+            // Show result
+            if (errorCount === 0) {
+                showAlert('success', `All ${successCount} changes saved successfully!`);
+            } else if (successCount > 0) {
+                showAlert('warning', `${successCount} changes saved, ${errorCount} failed. See details below.`);
+                showErrorDetails(errors);
+            } else {
+                showAlert('error', `Failed to save changes. See details below.`);
+                showErrorDetails(errors);
+            }
+        });// Create New CMS User
 if (HAS_USER_UPDATE) {
     // Toggle password visibility
     document.getElementById('togglePassword').addEventListener('click', function() {
@@ -945,7 +918,7 @@ if (HAS_USER_UPDATE) {
                 document.getElementById('createCmsUserForm').reset();
                 
                 // Show success message
-                showSaveIndicator('CMS user created successfully! Assign roles now.', 'success');
+                showAlert('success', 'CMS user created successfully! Assign roles now.');
                 
                 // Reload page to show new user
                 setTimeout(() => location.reload(), 1500);
@@ -978,20 +951,7 @@ async function safeJson(resp){
     } catch(e){ return null; }
 }
 
-function showSaveIndicator(message, type = 'success') {
-    const indicator = document.getElementById('saveIndicator');
-    indicator.innerHTML = `
-        <i class="fas fa-${type === 'success' ? 'check-circle' : type === 'error' ? 'exclamation-circle' : 'exclamation-triangle'}"></i>
-        <span>${message}</span>
-    `;
-    indicator.className = 'save-indicator show';
-    if (type === 'error') {
-        indicator.classList.add('error');
-    }
-    setTimeout(() => {
-        indicator.classList.remove('show');
-    }, 4000);
-}
+
 
 function showErrorDetails(errors) {
     const errorHtml = `

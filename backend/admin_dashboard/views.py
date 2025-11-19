@@ -33,6 +33,7 @@ from .permissions import (
     requires_user_admin,
     requires_any_cms_role,
     requires_coin_reader,
+    requires_coin_manager,
     requires_coin_permission,
     check_role_permission,
 )
@@ -229,10 +230,17 @@ def show_list(request):
     """List all shows with search and filtering - Content Reader+ access"""
     shows = Show.objects.all().select_related('genre')
 
-    # Search functionality
+    # Enhanced search functionality - search across show names, episode names, genres, descriptions, and tags
     search_query = request.GET.get('search')
     if search_query and search_query.strip() and search_query.lower() != 'none':
-        shows = shows.filter(title__icontains=search_query)
+        from django.db.models import Q
+        shows = shows.filter(
+            Q(title__icontains=search_query) |  # Show name
+            Q(description__icontains=search_query) |  # Show description
+            Q(tags__icontains=search_query) |  # Show tags
+            Q(episodes__title__icontains=search_query) |  # Episode names
+            Q(genre__name__icontains=search_query)  # Genre name
+        ).distinct()
 
     # Genre filter
     genre_filter = request.GET.get('genre')
@@ -3415,6 +3423,38 @@ def coin_package_management(request):
 
 
 @login_required
+@requires_coin_manager
+def coin_package_toggle_active(request, package_id):
+    """Toggle coin package active status - Coin Manager+ access"""
+    if request.method == 'POST':
+        from payment_integration.models import CoinPackage
+        
+        package = get_object_or_404(CoinPackage, id=package_id)
+        package.is_active = not package.is_active
+        package.save()
+        
+        status = 'enabled' if package.is_active else 'disabled'
+        messages.success(request, f'Package {status}')
+        
+        # Track event
+        try:
+            from core.analytics_middleware import capture_event
+            capture_event(
+                request.user.id,
+                'coin_package_toggled',
+                {
+                    'package_id': package.id,
+                    'package_name': package.name,
+                    'new_status': 'active' if package.is_active else 'inactive'
+                }
+            )
+        except:
+            pass  # Analytics is optional
+    
+    return redirect('admin_dashboard:coin_package_management')
+
+
+@login_required
 @requires_revenue_reader
 def episode_views_api(request):
     """API endpoint for episode view analytics - Revenue Reader+ access"""
@@ -4656,9 +4696,9 @@ def order_summary_report(request):
     from django.db.models import Sum, Count, Avg, Q, F, DecimalField
     from django.db.models.functions import TruncDate
     
-    # Get filter parameters
+    # Get filter parameters - PRESERVE exact user input
     date_range_type = request.GET.get('date_range_type', 'quick')
-    days = request.GET.get('days', '7')  # Default to 7 days to match component
+    days = request.GET.get('days', '')  # Keep as submitted by user - no automatic default
     date_from_str = request.GET.get('date_from', '')
     date_to_str = request.GET.get('date_to', '')
     status_filter = request.GET.get('status', 'all')
@@ -4669,9 +4709,12 @@ def order_summary_report(request):
     # Base query
     orders_query = PurchaseOrder.objects.select_related('user', 'package')
     
-    # Apply date filters (simplified to match date_filter component)
+    # Apply date filters - PRESERVE USER SELECTION
     date_from = None
     date_to = None
+    
+    # Track if this is initial page load (no filter params submitted)
+    is_initial_load = not any(request.GET.get(param) for param in ['date_range_type', 'days', 'date_from', 'date_to'])
     
     if date_range_type == 'custom' and date_from_str and date_to_str:
         # Custom date range
@@ -4694,8 +4737,8 @@ def order_summary_report(request):
             )
         except ValueError:
             messages.error(request, 'Invalid date format.')
-            date_from = timezone.now() - timedelta(days=7)
-            orders_query = orders_query.filter(created_at__gte=date_from)
+            # Don't reset to defaults - preserve original state
+            pass
     elif days and days != 'all':
         # Quick select (1, 7, or custom days from component)
         try:
@@ -4703,13 +4746,18 @@ def order_summary_report(request):
             date_from = timezone.now() - timedelta(days=days_int)
             orders_query = orders_query.filter(created_at__gte=date_from)
         except ValueError:
-            messages.warning(request, 'Invalid date range. Showing last 7 days.')
+            messages.warning(request, 'Invalid date range.')
+            # Don't reset to defaults - preserve original state
+            pass
+    else:
+        # ONLY default to 7 days if this is the initial page load (no filter params)
+        if is_initial_load:
+            # First-time page load - set reasonable default
+            days = '7'
             date_from = timezone.now() - timedelta(days=7)
             orders_query = orders_query.filter(created_at__gte=date_from)
-    else:
-        # Default to last 7 days
-        date_from = timezone.now() - timedelta(days=7)
-        orders_query = orders_query.filter(created_at__gte=date_from)
+        # If user has set filters but they resulted in empty params, DON'T override
+        # Let them see whatever their current selection returns (even if empty)
     
     # Apply other filters
     if status_filter != 'all':

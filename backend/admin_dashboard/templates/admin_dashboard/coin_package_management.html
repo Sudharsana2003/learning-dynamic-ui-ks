@@ -269,15 +269,18 @@
                                     onclick="editPackage({{ package.id }}, '{{ package.name }}', {{ package.coins }}, {{ package.price }}, '{{ package.description|default:'' }}', {{ package.is_active|yesno:'true,false' }})">
                                 <i class="fas fa-edit"></i> Edit
                             </button>
-                            <button type="button" class="btn btn-outline-secondary btn-sm" 
-                                    onclick="togglePackageStatus({{ package.id }}, {{ package.is_active|yesno:'false,true' }})"
-                                    title="{% if package.is_active %}Deactivate Package{% else %}Activate Package{% endif %}">
-                                {% if package.is_active %}
-                                <i class="fas fa-pause"></i>
-                                {% else %}
-                                <i class="fas fa-play"></i>
-                                {% endif %}
-                            </button>
+                            <form method="post" action="{% url 'admin_dashboard:coin_package_toggle_active' package.id %}" 
+                                  style="display: inline;">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-outline-secondary btn-sm" 
+                                        title="{% if package.is_active %}Disable Package{% else %}Enable Package{% endif %}">
+                                    {% if package.is_active %}
+                                    <i class="fas fa-pause"></i>
+                                    {% else %}
+                                    <i class="fas fa-play"></i>
+                                    {% endif %}
+                                </button>
+                            </form>
                         {% else %}
                             <div class="permission-tooltip flex-fill">
                                 <button type="button" class="btn btn-outline-primary btn-sm w-100 disabled-permission-btn" disabled>
@@ -517,44 +520,9 @@ function editPackage(id, name, coins, price, description, isActive) {
     new bootstrap.Modal(document.getElementById('editPackageModal')).show();
 }
 
-function togglePackageStatus(packageId, newStatus) {
-    const action = newStatus ? 'activate' : 'deactivate';
-    
-    if (!confirm(`Are you sure you want to ${action} this package?`)) {
-        return;
-    }
-    
-    // This would be an AJAX call to update the package status
-    showAlert('info', 'Package status update feature coming soon!');
-}
-
 function viewPackageAnalytics(packageId) {
     // This would show detailed analytics for the package
     showAlert('info', 'Package analytics feature coming soon!');
-}
-
-function showAlert(type, message) {
-    const alertContainer = document.getElementById('alertContainer');
-    const alertId = 'alert-' + Date.now();
-    
-    // Create alert that matches Django messages styling exactly
-    const alertHtml = `
-        <div id="${alertId}" class="alert alert-${type === 'error' ? 'danger' : type} alert-dismissible fade show" role="alert">
-            ${message}
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-        </div>
-    `;
-    
-    alertContainer.insertAdjacentHTML('beforeend', alertHtml);
-    
-    // Auto-dismiss after 5 seconds
-    setTimeout(() => {
-        const alertElement = document.getElementById(alertId);
-        if (alertElement) {
-            const bsAlert = new bootstrap.Alert(alertElement);
-            bsAlert.close();
-        }
-    }, 5000);
 }
 
 // Form validation
@@ -563,13 +531,13 @@ document.querySelector('#createPackageModal form').addEventListener('submit', fu
     const price = parseFloat(document.getElementById('packagePrice').value);
     
     if (coins < 1) {
-        alert('Please enter at least 1 coin.');
+        showAlert('warning', 'Please enter at least 1 coin.');
         e.preventDefault();
         return;
     }
     
     if (price < 0.01) {
-        alert('Please enter a price of at least ₹0.01.');
+        showAlert('warning', 'Please enter a price of at least ₹0.01.');
         e.preventDefault();
         return;
     }
