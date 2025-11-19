@@ -339,12 +339,16 @@ class BunnyStreamClient:
                     logger.warning(
                         f"Video {video_id} not found on CDN - signed URL may also fail")
                 elif test_response.status_code == 403:
-                    logger.info(
-                        f"CDN token authentication enabled - generating signed URL for {video_id}")
-            except Exception:
+                    logger.warning(
+                        f"CDN token authentication enabled but unsigned URL failed (403). "
+                        f"Will generate signed URL. If signed URL also fails, verify BUNNY_SECURITY_KEY "
+                        f"matches the Token Authentication Key in Bunny CDN dashboard: "
+                        f"Pull Zone > Security > Token Authentication"
+                    )
+            except Exception as e:
                 # If test fails, continue with signed URL generation
                 logger.debug(
-                    f"Unsigned URL test failed for {video_id}, generating signed URL")
+                    f"Unsigned URL test failed for {video_id} with error: {e}, generating signed URL")
                 pass
 
             # Generate signed URL using official Bunny CDN algorithm
@@ -445,7 +449,8 @@ class BunnyStreamClient:
                 path_string = "&".join(path_parts)
                 stream_url = f"https://{pull_zone_hostname}/{path_string}/{video_id}/playlist.m3u8"
 
-                logger.debug(f"Generated path-based signed URL for video {video_id}")
+                logger.info(f"Generated path-based signed URL for video {video_id}")
+                logger.info(f"Bunny signed URL: {stream_url[:100]}...")
 
             logger.debug(f"Token expires in {expires_in}s")
             logger.info(

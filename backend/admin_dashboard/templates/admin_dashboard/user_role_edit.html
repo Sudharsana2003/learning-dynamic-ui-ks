@@ -182,8 +182,10 @@
         <div class="d-flex justify-content-between align-items-center">
             <div>
                 <h3 class="h5 mb-2">CMS Access Status</h3>
-                <span class="access-status {% if target_user.allow_cms_login %}access-allowed{% else %}access-denied{% endif %}">
-                    {% if target_user.allow_cms_login %}
+                <span class="access-status {% if target_user.is_superuser or target_user.allow_cms_login %}access-allowed{% else %}access-denied{% endif %}">
+                    {% if target_user.is_superuser %}
+                        ✅ Superuser - Full Access
+                    {% elif target_user.allow_cms_login %}
                         ✅ Access Allowed
                     {% else %}
                         🚫 Access Denied
@@ -203,7 +205,9 @@
             </form>
         </div>
         <p class="text-muted mb-0 mt-3">
-            {% if target_user.allow_cms_login %}
+            {% if target_user.is_superuser %}
+                This user is a superuser and has full access to all CMS features.
+            {% elif target_user.allow_cms_login %}
                 This user can log into the CMS dashboard with their assigned roles.
             {% else %}
                 This user cannot access the CMS dashboard. Enable access to allow login.

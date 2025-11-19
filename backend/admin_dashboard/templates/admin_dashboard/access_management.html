@@ -478,19 +478,25 @@ input:checked + .toggle-slider:before {
 
                 <!-- CMS Access Toggle -->
                 <div class="col-md-2 text-center">
-                    <label class="cms-toggle">
-                        <input type="checkbox" 
-                               class="cms-access-toggle" 
-                               data-user-id="{{ user.id }}"
-                               {% if user.allow_cms_login %}checked{% endif %}
-                               {% if not is_super_admin and not user_permissions.user.can_update %}disabled{% endif %}>
-                        <span class="toggle-slider" {% if not is_super_admin and not user_permissions.user.can_update %}style="cursor:not-allowed; opacity:0.6;"{% endif %}></span>
-                    </label>
-                    <div class="mt-1">
-                        <span class="status-badge {% if user.allow_cms_login %}status-enabled{% else %}status-disabled{% endif %}">
-                            {% if user.allow_cms_login %}Enabled{% else %}Disabled{% endif %}
-                        </span>
-                    </div>
+                    {% if user.is_superuser %}
+                        <div class="mt-2">
+                            <span class="status-badge status-enabled">Superuser</span>
+                        </div>
+                    {% else %}
+                        <label class="cms-toggle">
+                            <input type="checkbox" 
+                                   class="cms-access-toggle" 
+                                   data-user-id="{{ user.id }}"
+                                   {% if user.allow_cms_login %}checked{% endif %}
+                                   {% if not is_super_admin and not user_permissions.user.can_update %}disabled{% endif %}>
+                            <span class="toggle-slider" {% if not is_super_admin and not user_permissions.user.can_update %}style="cursor:not-allowed; opacity:0.6;"{% endif %}></span>
+                        </label>
+                        <div class="mt-1">
+                            <span class="status-badge {% if user.allow_cms_login %}status-enabled{% else %}status-disabled{% endif %}">
+                                {% if user.allow_cms_login %}Enabled{% else %}Disabled{% endif %}
+                            </span>
+                        </div>
+                    {% endif %}
                 </div>
 
                 <!-- Content Role -->

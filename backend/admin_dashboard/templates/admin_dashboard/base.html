@@ -650,6 +650,36 @@
                                     {% endif %}
                                 </li>
 
+                                <!-- CDN Settings -->
+                                <li class="nav-item">
+                                    {% if is_super_admin or user_permissions.content.can_delete %}
+                                        <a class="nav-link {% if 'cdn_settings' in request.resolver_match.url_name %}active{% endif %}" 
+                                           href="{% url 'admin_dashboard:cdn_settings' %}">
+                                            <i class="fas fa-server me-2"></i>CDN Settings
+                                        </a>
+                                    {% else %}
+                                        <div class="permission-tooltip">
+                                            <a class="nav-link disabled-menu-item" href="javascript:void(0)">
+                                                <i class="fas fa-server me-2"></i>CDN Settings
+                                                <i class="fas fa-lock lock-icon ms-auto" style="font-size: 0.7rem;"></i>
+                                            </a>
+                                            <span class="tooltip-content">
+                                                <div class="tooltip-header">
+                                                    <i class="fas fa-shield-alt"></i>
+                                                    <span>Admin Access Required</span>
+                                                </div>
+                                                <div class="tooltip-body">
+                                                    You need content admin permissions to change CDN settings.
+                                                    <div class="required-role">
+                                                        <i class="fas fa-key"></i>
+                                                        <span>Required: Content Admin</span>
+                                                    </div>
+                                                </div>
+                                            </span>
+                                        </div>
+                                    {% endif %}
+                                </li>
+
                                 <!-- Language Management -->
                                 <li class="nav-item">
                                     {% if user_permissions.content.can_read %}

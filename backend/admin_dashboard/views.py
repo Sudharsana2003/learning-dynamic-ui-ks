@@ -178,8 +178,12 @@ def dashboard_home(request):
     total_shows = Show.objects.count()
     total_episodes = Episode.objects.count()
     active_episodes = Episode.objects.filter(is_active=True).count()
+    # Count episodes processing on either provider
+    from django.db.models import Q
     processing_episodes = Episode.objects.filter(
-        processing_status__in=['pending', 'uploading', 'processing']).count()
+        Q(cloudflare_processing_status__in=['pending', 'uploading', 'processing']) |
+        Q(bunny_processing_status__in=['pending', 'uploading', 'processing'])
+    ).distinct().count()
 
     # Recent episodes
     recent_episodes = Episode.objects.select_related('show').order_by('-created_at')[:5]
@@ -649,18 +653,35 @@ def episode_edit(request, episode_id):
 @login_required
 @requires_content_reader
 def episode_detail(request, episode_id):
-    """Episode detail page with video upload and audio tracks - Content Reader+ access"""
+    """
+    Episode detail page with multi-provider video upload and audio tracks.
+    Supports Cloudflare Stream and Bunny CDN with per-language videos.
+    Content Reader+ access
+    """
+    from django.contrib import messages as django_messages
+    
+    # Clear any stale messages from previous actions
+    storage = django_messages.get_messages(request)
+    storage.used = True
+    
     episode = get_object_or_404(Episode, id=episode_id)
     audio_tracks = episode.audio_tracks.all().select_related('language')
-    languages = Language.objects.all()
+    all_languages = Language.objects.all().order_by('name')
+    
+    # Get languages not yet added to this episode
+    existing_language_ids = audio_tracks.values_list('language_id', flat=True)
+    available_languages = all_languages.exclude(id__in=existing_language_ids)
 
     context = {
         'episode': episode,
         'audio_tracks': audio_tracks,
-        'languages': languages,
+        'available_languages': available_languages,
+        'all_languages': all_languages,
         'user_role': get_user_role(request.user),
     }
-    return render(request, 'admin_dashboard/episode_detail.html', context)
+    
+    # Use new multi-provider template
+    return render(request, 'admin_dashboard/episode_video_management.html', context)
 
 # Video Upload Views
 
@@ -745,8 +766,8 @@ def upload_from_url(request, episode_id):
         if response.success:
             # Update episode with new video ID
             episode.cloudflare_video_id = response.data['video_id']
-            episode.processing_status = 'queued'
-            episode.save(update_fields=['cloudflare_video_id', 'processing_status'])
+            episode.cloudflare_processing_status = 'processing'
+            episode.save(update_fields=['cloudflare_video_id', 'cloudflare_processing_status'])
 
             logger.info(
                 f"URL upload initiated for episode {episode_id}, video_id: {response.data['video_id']}")
@@ -878,12 +899,10 @@ def bunny_upload_from_url(request, episode_id):
         )
 
         if response.success:
-            # Update episode with new video ID and set provider
+            # Update episode with new video ID
             episode.bunny_video_id = response.data['video_id']
-            episode.video_provider = 'bunny'
-            episode.processing_status = 'queued'
-            episode.save(update_fields=['bunny_video_id',
-                         'video_provider', 'processing_status'])
+            episode.bunny_processing_status = 'processing'
+            episode.save(update_fields=['bunny_video_id', 'bunny_processing_status'])
 
             logger.info(
                 f"Bunny CDN URL upload initiated for episode {episode_id}, video_id: {response.data['video_id']}")
@@ -940,11 +959,11 @@ def generate_bunny_preview_url(request, episode_id):
     episode = get_object_or_404(Episode, id=episode_id)
 
     # Admin preview check: video must be ready but doesn't need to be active
-    if not episode.bunny_video_id or episode.processing_status != 'ready':
+    if not episode.bunny_video_id or episode.bunny_processing_status != 'ready':
         return JsonResponse({
             'success': False,
             'error': 'Video not ready for preview',
-            'status': episode.processing_status
+            'status': episode.bunny_processing_status
         }, status=400)
 
     try:
@@ -1210,14 +1229,14 @@ def generate_preview_url(request, episode_id):
     has_video = False
     video_provider = None
 
-    if episode.video_provider == 'bunny' and episode.bunny_video_id:
+    if episode.primary_provider == 'bunny' and episode.bunny_video_id:
         has_video = True
         video_provider = 'bunny'
     elif episode.cloudflare_video_id:
         has_video = True
         video_provider = 'cloudflare'
 
-    if not has_video or episode.processing_status != 'ready':
+    if not has_video or episode.current_processing_status != 'ready':
         return JsonResponse({
             'success': False,
             'error': 'Video not ready for preview',
@@ -1343,7 +1362,7 @@ def refresh_video_status(request, episode_id):
 
     try:
         # Determine which provider to refresh based on episode configuration
-        if episode.video_provider == 'bunny' and episode.bunny_video_id:
+        if episode.primary_provider == 'bunny' and episode.bunny_video_id:
             status_updated = episode.refresh_bunny_status()
             provider = 'bunny'
             current_status = episode.bunny_processing_status
@@ -5112,4 +5131,45 @@ def export_order_summary(request):
             ])
     
     return response
+
+
+@login_required
+@requires_content_admin
+def cdn_settings(request):
+    """
+    Global CDN settings management page.
+    Content Admin+ access required.
+    """
+    from contents.models import VideoStreamingSettings
+    
+    settings = VideoStreamingSettings.get_settings()
+    
+    if request.method == 'POST':
+        default_provider = request.POST.get('default_provider')
+        
+        if default_provider in ['cloudflare', 'bunny']:
+            settings.default_provider = default_provider
+            settings.updated_by = request.user
+            settings.save()
+            
+            messages.success(request, f'CDN default provider updated to {default_provider.title()}')
+            return redirect('admin_dashboard:cdn_settings')
+        else:
+            messages.error(request, 'Invalid provider selected')
+    
+    # Count episodes using each provider setting
+    from contents.models import Episode
+    episodes_using_default = Episode.objects.filter(preferred_provider='default').count()
+    episodes_using_cloudflare = Episode.objects.filter(preferred_provider='cloudflare').count()
+    episodes_using_bunny = Episode.objects.filter(preferred_provider='bunny').count()
+    
+    context = {
+        'settings': settings,
+        'episodes_using_default': episodes_using_default,
+        'episodes_using_cloudflare': episodes_using_cloudflare,
+        'episodes_using_bunny': episodes_using_bunny,
+        'user_role': get_user_role(request.user),
+    }
+    
+    return render(request, 'admin_dashboard/cdn_settings.html', context)
 

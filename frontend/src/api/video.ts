@@ -21,6 +21,7 @@ export const addEpisodeToMyList = async (episodeId: number) =>
 // Get video stream URL (quality handled client-side for Cloudflare, provider-driven for Bunny)
 export const getVideoStream = (streamData: {
   episode_id: number;
+  language_code?: string;
 }) => apiClient.post(`/user_progress/video/stream/`, streamData);
 
 // Get episode metadata including language tracks and technical details

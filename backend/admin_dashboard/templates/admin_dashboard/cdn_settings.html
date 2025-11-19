@@ -1,0 +1,275 @@
+{% extends 'admin_dashboard/base.html' %}
+
+{% block title %}CDN Settings - KathaiShorts Admin{% endblock %}
+
+{% block extra_css %}
+<style>
+    /* Fix text visibility when radio button is checked */
+    .btn-check:checked + .btn-outline-primary .text-muted,
+    .btn-check:checked + .btn-outline-warning .text-muted {
+        color: rgba(255, 255, 255, 0.85) !important;
+    }
+    
+    .btn-check:checked + .btn-outline-primary h5,
+    .btn-check:checked + .btn-outline-warning h5 {
+        color: white !important;
+    }
+    
+    .btn-check:checked + .btn-outline-primary .text-primary,
+    .btn-check:checked + .btn-outline-warning .text-warning {
+        color: white !important;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <!-- Header -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h1 class="h2">
+                <i class="fas fa-cog"></i> CDN Provider Settings
+            </h1>
+            <p class="text-muted mb-0">Configure global default CDN provider for video streaming</p>
+        </div>
+    </div>
+
+    <div class="row">
+        <!-- Settings Form -->
+        <div class="col-lg-8">
+            <div class="card">
+                <div class="card-header bg-primary text-white">
+                    <h5 class="mb-0">
+                        <i class="fas fa-server"></i> Global Default Provider
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <form method="post">
+                        {% csrf_token %}
+                        
+                        <div class="alert alert-info">
+                            <i class="fas fa-info-circle"></i>
+                            <strong>What does this setting do?</strong>
+                            <p class="mb-0 mt-2">
+                                This is the default CDN provider used for episodes that have their preference set to "Use Global Default". 
+                                Episodes with specific provider preferences (Cloudflare or Bunny) will override this setting.
+                            </p>
+                        </div>
+
+                        <div class="mb-4">
+                            <label class="form-label">
+                                <strong>Default CDN Provider</strong>
+                            </label>
+                            
+                            <div class="row g-3">
+                                <!-- Cloudflare Option -->
+                                <div class="col-md-6">
+                                    <input type="radio" 
+                                           class="btn-check" 
+                                           name="default_provider" 
+                                           id="provider_cloudflare" 
+                                           value="cloudflare"
+                                           {% if settings.default_provider == 'cloudflare' %}checked{% endif %}>
+                                    <label class="btn btn-outline-primary w-100 h-100 text-start p-4" for="provider_cloudflare">
+                                        <div class="d-flex align-items-start">
+                                            <i class="fas fa-cloud fa-3x me-3 text-primary"></i>
+                                            <div>
+                                                <h5 class="mb-2">Cloudflare Stream</h5>
+                                                <p class="text-muted mb-2">
+                                                    <small>
+                                                        • Integrated multi-audio support<br>
+                                                        • Direct upload (up to 200MB)<br>
+                                                        • URL import (any size)<br>
+                                                        • Global CDN distribution<br>
+                                                        • HLS adaptive streaming
+                                                    </small>
+                                                </p>
+                                                {% if settings.default_provider == 'cloudflare' %}
+                                                    <span class="badge bg-success">
+                                                        <i class="fas fa-check"></i> Currently Selected
+                                                    </span>
+                                                {% endif %}
+                                            </div>
+                                        </div>
+                                    </label>
+                                </div>
+
+                                <!-- Bunny CDN Option -->
+                                <div class="col-md-6">
+                                    <input type="radio" 
+                                           class="btn-check" 
+                                           name="default_provider" 
+                                           id="provider_bunny" 
+                                           value="bunny"
+                                           {% if settings.default_provider == 'bunny' %}checked{% endif %}>
+                                    <label class="btn btn-outline-warning w-100 h-100 text-start p-4" for="provider_bunny">
+                                        <div class="d-flex align-items-start">
+                                            <i class="fas fa-video fa-3x me-3 text-warning"></i>
+                                            <div>
+                                                <h5 class="mb-2">Bunny CDN</h5>
+                                                <p class="text-muted mb-2">
+                                                    <small>
+                                                        • High-performance streaming<br>
+                                                        • TUS resumable uploads<br>
+                                                        • Cost-effective pricing<br>
+                                                        • Global edge network<br>
+                                                        • Advanced analytics
+                                                    </small>
+                                                </p>
+                                                {% if settings.default_provider == 'bunny' %}
+                                                    <span class="badge bg-success">
+                                                        <i class="fas fa-check"></i> Currently Selected
+                                                    </span>
+                                                {% endif %}
+                                            </div>
+                                        </div>
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="d-grid">
+                            <button type="submit" class="btn btn-primary btn-lg">
+                                <i class="fas fa-save"></i> Save Settings
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Impact Analysis -->
+            <div class="card mt-4">
+                <div class="card-header">
+                    <h5 class="mb-0">
+                        <i class="fas fa-chart-bar"></i> Impact Analysis
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <p class="text-muted">
+                        Changing the global default provider will affect the following episodes:
+                    </p>
+                    
+                    <div class="table-responsive">
+                        <table class="table table-sm">
+                            <thead>
+                                <tr>
+                                    <th>Provider Preference</th>
+                                    <th>Episode Count</th>
+                                    <th>Affected by Change?</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr class="table-primary">
+                                    <td>
+                                        <i class="fas fa-globe"></i> <strong>Use Global Default</strong>
+                                    </td>
+                                    <td><span class="badge bg-primary">{{ episodes_using_default }}</span></td>
+                                    <td>
+                                        <span class="badge bg-warning">
+                                            <i class="fas fa-exclamation-triangle"></i> Yes, will use new default
+                                        </span>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td>
+                                        <i class="fas fa-cloud"></i> Force Cloudflare
+                                    </td>
+                                    <td><span class="badge bg-secondary">{{ episodes_using_cloudflare }}</span></td>
+                                    <td>
+                                        <span class="badge bg-success">
+                                            <i class="fas fa-check"></i> No, will stay on Cloudflare
+                                        </span>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td>
+                                        <i class="fas fa-video"></i> Force Bunny CDN
+                                    </td>
+                                    <td><span class="badge bg-secondary">{{ episodes_using_bunny }}</span></td>
+                                    <td>
+                                        <span class="badge bg-success">
+                                            <i class="fas fa-check"></i> No, will stay on Bunny
+                                        </span>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div class="alert alert-warning">
+                        <i class="fas fa-exclamation-triangle"></i>
+                        <strong>Important:</strong> Episodes with specific provider preferences (Cloudflare or Bunny) 
+                        will continue using their chosen provider regardless of this global setting.
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Info Sidebar -->
+        <div class="col-lg-4">
+            <!-- Current Settings -->
+            <div class="card mb-3">
+                <div class="card-header bg-success text-white">
+                    <h6 class="mb-0">
+                        <i class="fas fa-info-circle"></i> Current Configuration
+                    </h6>
+                </div>
+                <div class="card-body">
+                    <dl class="mb-0">
+                        <dt>Active Provider:</dt>
+                        <dd>
+                            {% if settings.default_provider == 'cloudflare' %}
+                                <span class="badge bg-primary">☁️ Cloudflare Stream</span>
+                            {% else %}
+                                <span class="badge bg-warning">🐰 Bunny CDN</span>
+                            {% endif %}
+                        </dd>
+                        
+                        <dt class="mt-3">Last Updated:</dt>
+                        <dd>{{ settings.updated_at|date:"M d, Y H:i" }}</dd>
+                        
+                        <dt class="mt-3">Updated By:</dt>
+                        <dd>
+                            {% if settings.updated_by %}
+                                {{ settings.updated_by.email }}
+                            {% else %}
+                                <span class="text-muted">Not set (default configuration)</span>
+                            {% endif %}
+                        </dd>
+                    </dl>
+                </div>
+            </div>
+
+            <!-- Help Card -->
+            <div class="card">
+                <div class="card-header">
+                    <h6 class="mb-0">
+                        <i class="fas fa-question-circle"></i> How It Works
+                    </h6>
+                </div>
+                <div class="card-body">
+                    <h6 class="text-primary">Provider Resolution Order</h6>
+                    <ol class="small mb-3">
+                        <li>Check episode's preferred provider</li>
+                        <li>If set to "Use Global Default", use this setting</li>
+                        <li>If specific provider chosen, use that</li>
+                        <li>Fallback to available video</li>
+                    </ol>
+
+                    <h6 class="text-success mt-3">Multi-Provider Support</h6>
+                    <p class="small mb-3">
+                        Episodes can have videos on both Cloudflare and Bunny CDN simultaneously. 
+                        The preferred provider setting determines which one is used for streaming.
+                    </p>
+
+                    <h6 class="text-info mt-3">Per-Language Videos</h6>
+                    <p class="small mb-0">
+                        Each language can have separate video IDs on both providers, enabling 
+                        flexible multi-language content management.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

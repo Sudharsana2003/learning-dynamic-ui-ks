@@ -1,6 +1,7 @@
 from django.urls import path
 from . import views
 from . import access_views
+from . import api_views
 
 app_name = 'admin_dashboard'
 
@@ -126,6 +127,9 @@ urlpatterns = [
     path('languages/<int:language_id>/edit/', views.language_edit, name='language_edit'),
     path('languages/<int:language_id>/delete/', views.language_delete, name='language_delete'),
     
+    # CDN Settings
+    path('settings/cdn/', views.cdn_settings, name='cdn_settings'),
+
     # Reports and Analytics
     path('reports/coin-grants/', views.coin_grant_report, name='coin_grant_report'),
     path('reports/coins-unlocks/', views.coins_unlock_dashboard, name='coins_unlock_dashboard'),
@@ -133,4 +137,39 @@ urlpatterns = [
     path('reports/top-users-coins/', views.top_users_by_coins, name='top_users_by_coins'),
     path('reports/order-summary/', views.order_summary_report, name='order_summary_report'),
     path('reports/order-summary/export/', views.export_order_summary, name='export_order_summary'),
+
+    # Multi-Provider Video Management API (NEW)
+    path('api/episodes/<int:episode_id>/update-provider/', 
+         api_views.update_episode_provider, name='api_update_provider'),
+    path('api/episodes/<int:episode_id>/upload-cloudflare/', 
+         api_views.upload_cloudflare_video, name='api_upload_cloudflare'),
+    path('api/episodes/<int:episode_id>/upload-cloudflare-url/', 
+         api_views.upload_cloudflare_url, name='api_upload_cloudflare_url'),
+    path('api/episodes/<int:episode_id>/upload-bunny/', 
+         api_views.upload_bunny_video, name='api_upload_bunny'),
+    
+    # Language-specific video uploads (separate videos per language)
+    path('api/audio-tracks/<int:track_id>/upload-cloudflare/', 
+         api_views.upload_cloudflare_language_video, name='api_upload_cloudflare_language'),
+    path('api/audio-tracks/<int:track_id>/upload-bunny/', 
+         api_views.upload_bunny_language_video, name='api_upload_bunny_language'),
+    
+    path('api/audio-tracks/<int:track_id>/update-video-id/', 
+         api_views.update_audio_track_video_id, name='api_update_track_video_id'),
+    path('api/episodes/<int:episode_id>/add-language/', 
+         api_views.add_episode_language, name='api_add_language'),
+    path('api/audio-tracks/<int:track_id>/remove/', 
+         api_views.remove_episode_language, name='api_remove_language'),
+    path('api/episodes/<int:episode_id>/refresh-cloudflare-status/', 
+         api_views.refresh_cloudflare_status, name='api_refresh_cloudflare_status'),
+    path('api/episodes/<int:episode_id>/refresh-bunny-status/', 
+         api_views.refresh_bunny_status, name='api_refresh_bunny_status'),
+    path('api/episodes/<int:episode_id>/remove-cloudflare-video/', 
+         api_views.remove_cloudflare_video, name='api_remove_cloudflare_video'),
+    path('api/episodes/<int:episode_id>/remove-bunny-video/', 
+         api_views.remove_bunny_video, name='api_remove_bunny_video'),
+    path('api/episodes/<int:episode_id>/cloudflare-preview-url/', 
+         api_views.get_cloudflare_preview_url, name='api_cloudflare_preview_url'),
+    path('api/episodes/<int:episode_id>/bunny-preview-url/', 
+         api_views.get_bunny_preview_url, name='api_bunny_preview_url'),
 ]

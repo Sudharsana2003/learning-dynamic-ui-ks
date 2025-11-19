@@ -213,8 +213,9 @@ class EpisodeVideoStreamView(APIView):
                 return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
             episode_id = serializer.validated_data["episode_id"]
+            language_code = serializer.validated_data.get("language_code")
 
-            result = self._handle_stream_request(request, episode_id)
+            result = self._handle_stream_request(request, episode_id, language_code)
 
             return result
 
@@ -225,8 +226,8 @@ class EpisodeVideoStreamView(APIView):
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
 
-    def _handle_stream_request(self, request, episode_id):
-        """Handle the actual stream request"""
+    def _handle_stream_request(self, request, episode_id, language_code=None):
+        """Handle the actual stream request with language support"""
         try:
             episode = get_object_or_404(Episode, id=episode_id, is_active=True)
 
@@ -240,7 +241,7 @@ class EpisodeVideoStreamView(APIView):
                     {
                         "error": "Episode not available for streaming",
                         "episode_id": episode_id,
-                        "processing_status": episode.processing_status,
+                        "processing_status": episode.current_processing_status,
                     },
                     status=status.HTTP_503_SERVICE_UNAVAILABLE,
                 )
@@ -326,16 +327,17 @@ class EpisodeVideoStreamView(APIView):
                         f"user={request.user.id}, episode={episode_id}, error={str(e)}"
                     )
 
-            # Generate authenticated streaming URL with validated duration
+            # Generate authenticated streaming URL with validated duration and language support
             try:
-                stream_url = self._create_provider_stream_url(
+                stream_url, active_provider = self._create_provider_stream_url(
                     episode=episode,
-                    expires_in=safe_duration
+                    expires_in=safe_duration,
+                    language_code=language_code
                 )
             except Exception as e:
                 logger.error(
                     f"Failed to create stream URL: user={request.user.id}, "
-                    f"episode={episode_id}, error={str(e)}"
+                    f"episode={episode_id}, language={language_code}, error={str(e)}"
                 )
                 return Response(
                     {"error": "Failed to generate streaming URL", "detail": str(e)},
@@ -381,9 +383,10 @@ class EpisodeVideoStreamView(APIView):
                 "is_authenticated": True,
                 "requires_entitlement": True,
                 "ip_restricted": True,
-                "provider": episode.video_provider or "cloudflare",
+                "provider": active_provider,
+                "language_code": language_code,
                 # url_type helps frontend differentiate manifest formats
-                "url_type": "bunny_playlist" if episode.video_provider == "bunny" else "cloudflare_manifest",
+                "url_type": "bunny_playlist" if active_provider == "bunny" else "cloudflare_manifest",
             }
 
             # Successful access with security details
@@ -477,31 +480,85 @@ class EpisodeVideoStreamView(APIView):
             ip = request.META.get('REMOTE_ADDR')
         return ip
 
-    def _create_provider_stream_url(self, episode, expires_in=1800):
-        """Create streaming URL based on episode's video provider"""
-        if episode.video_provider == 'bunny':
-            return self._create_bunny_stream_url(episode, expires_in)
-        else:  # Default to Cloudflare
-            return create_authenticated_stream_url(episode, expires_in)
+    def _create_provider_stream_url(self, episode, expires_in=1800, language_code=None):
+        """
+        Create streaming URL based on episode's preferred provider and language.
+        
+        Returns:
+            tuple: (stream_url, active_provider)
+        """
+        from contents.provider_service import ProviderSelectionService
+        
+        # Validate streaming capability with language support
+        validation = ProviderSelectionService.validate_episode_streaming_capability(
+            episode, language_code
+        )
+        
+        if not validation["can_stream"]:
+            raise ValueError(validation["error"])
+        
+        # Get streaming configuration
+        config = ProviderSelectionService.get_streaming_config(episode, language_code)
+        active_provider = config["provider"]
+        video_id = config["video_id"]
+        
+        # Generate stream URL based on provider
+        if active_provider == 'bunny':
+            stream_url = self._create_bunny_stream_url_with_video_id(
+                video_id, expires_in
+            )
+        else:  # Cloudflare
+            stream_url = self._create_cloudflare_stream_url_with_video_id(
+                video_id, expires_in
+            )
+        
+        return stream_url, active_provider
 
     def _create_bunny_stream_url(self, episode, expires_in=1800):
-        """Create authenticated Bunny CDN streaming URL using official token algorithm"""
+        """
+        Legacy method: Create authenticated Bunny CDN streaming URL
+        Use _create_bunny_stream_url_with_video_id instead
+        """
         if not episode.bunny_video_id:
             raise ValueError("Episode has no Bunny video ID")
+        return self._create_bunny_stream_url_with_video_id(episode.bunny_video_id, expires_in)
 
-        # Use BunnyStreamClient's official signed URL implementation
+    def _create_bunny_stream_url_with_video_id(self, video_id, expires_in=1800):
+        """Create authenticated Bunny CDN streaming URL using official token algorithm"""
+        if not video_id:
+            raise ValueError("No Bunny video ID provided")
+
+        # Use BunnyStreamClient's official signed URL implementation with query format
         client = BunnyStreamClient()
         stream_url = client.create_signed_url(
-            video_id=episode.bunny_video_id,
+            video_id=video_id,
             expires_in=expires_in,
-            downloadable=False 
+            downloadable=False,
+            query_format=True  # Use query-based tokens for better compatibility
         )
 
         return stream_url
 
+    def _create_cloudflare_stream_url_with_video_id(self, video_id, expires_in=1800):
+        """Create authenticated Cloudflare Stream URL"""
+        if not video_id:
+            raise ValueError("No Cloudflare video ID provided")
+        
+        from contents.stream_key_manager import create_signed_token
+        
+        # Generate signed token for Cloudflare Stream
+        signed_token = create_signed_token(
+            video_id=video_id,
+            expires_in=expires_in,
+            downloadable=False
+        )
+        
+        # Return manifest URL with signed token
+        return f"https://videodelivery.net/{signed_token}/manifest/video.m3u8"
+
     def _get_episode_metadata(self, episode):
         """Get comprehensive episode metadata from appropriate provider"""
-        if episode.video_provider == 'bunny':
+        if episode.primary_provider == 'bunny':
             return self._get_bunny_episode_metadata(episode)
         else:  # Default to Cloudflare
             from contents.cloudflare_utils import get_episode_metadata
@@ -674,8 +731,8 @@ class EpisodePlaybackView(APIView):
                     "is_authenticated": False,  # Not yet authenticated
                     "requires_entitlement": True,
                     "ip_restricted": True,
-                    "provider": episode.video_provider or "cloudflare",
-                    "url_type": "bunny_playlist" if episode.video_provider == "bunny" else "cloudflare_manifest",
+                    "provider": episode.primary_provider,
+                    "url_type": "bunny_playlist" if episode.primary_provider == "bunny" else "cloudflare_manifest",
                 }
 
             # Get unlock information if exists
@@ -1210,7 +1267,7 @@ class EpisodeMetadataView(APIView):
                     {
                         "error": "Episode metadata not available",
                         "episode_id": episode_id,
-                        "processing_status": episode.processing_status,
+                        "processing_status": episode.current_processing_status,
                     },
                     status=status.HTTP_503_SERVICE_UNAVAILABLE,
                 )
@@ -1249,10 +1306,18 @@ class EpisodeMetadataView(APIView):
             )
 
     def _get_episode_metadata(self, episode):
-        """Get comprehensive episode metadata from appropriate provider"""
-        if episode.video_provider == 'bunny':
+        """
+        Get comprehensive episode metadata from appropriate provider.
+        Uses provider selection service to determine active provider.
+        """
+        from contents.provider_service import ProviderSelectionService
+        
+        # Get active provider based on episode preference and availability
+        active_provider = ProviderSelectionService.get_active_provider(episode)
+        
+        if active_provider == 'bunny':
             return self._get_bunny_episode_metadata(episode)
-        else:  # Default to Cloudflare
+        else:  # Cloudflare
             from contents.cloudflare_utils import get_episode_metadata
             return get_episode_metadata(episode)
 
@@ -1968,8 +2033,11 @@ def get_episodes_list(request, show_id):
     """
     Get minimal episode list for a show with locked status for current user
     """
-    episodes = Episode.objects.filter(
-        show_id=show_id, is_active=True, processing_status="ready").order_by("episode_number")
+    # Filter for active episodes, check is_streamable via Python since it's a property
+    all_episodes = Episode.objects.filter(
+        show_id=show_id, is_active=True).order_by("episode_number")
+    # Filter to only streamable episodes
+    episodes = [ep for ep in all_episodes if ep.is_streamable]
     serializer = EpisodeListSerializer(
         episodes, many=True, context={"request": request})
     return Response(serializer.data)
@@ -2538,7 +2606,7 @@ def get_provider_metadata(episode):
     Returns thumbnail and poster URLs for the appropriate provider.
     Used across multiple views for consistent metadata retrieval.
     """
-    if episode.video_provider == 'bunny':
+    if episode.primary_provider == 'bunny':
         return get_bunny_metadata(episode)
     else:  # Default to Cloudflare
         from contents.cloudflare_utils import get_stream_urls
