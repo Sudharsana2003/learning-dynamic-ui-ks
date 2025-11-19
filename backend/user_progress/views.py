@@ -1846,7 +1846,7 @@ class SearchView(APIView):
             # Filter shows by title/description and rank by popularity
             shows_qs = (
                 Show.objects.filter(
-                    Q(title__icontains=query) | Q(description__icontains=query),
+                    Q(title__icontains=query) | Q(description__icontains=query)| Q(genre__name__icontains=query),
                     is_active=True,
                     is_coming_soon=False
                 )
@@ -1892,7 +1892,59 @@ class SearchView(APIView):
                 'is_coming_soon': show.is_coming_soon,
             })
 
-        return Response({
+        # You might like section  
+        serialized_recommendations = [] 
+        if len(shows) == 0:  
+            recent_watch_history = (
+                VideoWatchHistory.objects.filter(user=request.user)
+                .select_related('episode', 'episode__show', 'episode__show__genre')
+                .order_by('-session_start')
+                .values('episode__show_id', 'episode__show__genre_id')
+                .distinct()[:10]
+                )
+            
+            watched_show_ids = [history['episode__show_id']
+                               for history in  recent_watch_history]
+            watched_genre_ids = [history['episode__show__genre_id']
+                                 for history in  recent_watch_history if history['episode__show__genre_id']]
+
+            recommendations_qs = (
+                Show.objects.filter(
+                    is_active=True,
+                    is_coming_soon=False,
+                    genre_id__in=watched_genre_ids
+                )
+                .exclude(id__in=watched_show_ids)
+                .select_related('genre')
+                .annotate(total_views=Count('episodes'))
+                .distinct()
+                .order_by('-created_at')
+            )
+
+            if not watched_genre_ids:
+                recommendations_qs = (
+                    Show.objects.filter(is_active=True, is_coming_soon=False)
+                    .select_related('genre')
+                    .annotate(total_views=Count('episodes'))
+                    .order_by('-created_at')
+                )
+
+            for rec in recommendations_qs:
+                serialized_recommendations.append({
+                    'id': rec.id,
+                    'title': rec.title,
+                    'thumbnail': rec.thumbnail or None,
+                    'description': rec.description,
+                    'genre': {
+                        'id': rec.genre.id if rec.genre else None,
+                        'name': rec.genre.name if rec.genre else None,
+                    } if rec.genre else None,
+                    'total_views': getattr(rec, 'total_views', 0),
+                    'is_coming_soon': rec.is_coming_soon,
+                })
+
+        
+        response_data = {
             'results': serialized_shows,
             'pagination': {
                 'has_next_page': has_next_page,
@@ -1902,7 +1954,12 @@ class SearchView(APIView):
                 'total_pages': (total_count + limit - 1) // limit
             },
             'query': query
-        })
+        }
+
+        if len(shows) == 0:
+            response_data['you_might_like'] = serialized_recommendations
+
+        return Response(response_data)
 
 
 @api_view(['GET'])
