@@ -284,7 +284,9 @@
     "search_placeholder": "Search shows",
     "results_title": "Results",
     "trending_searches_title": "Trending Searches",
-    "views_suffix": "views"
+    "views_suffix": "views",
+    "no_results_title": "No results were found",
+    "you_might_like_title": "You Might Like"
   },
   "empty_state": {
     "empty_state_title": "You haven't saved any videos yet",

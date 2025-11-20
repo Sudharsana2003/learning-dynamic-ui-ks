@@ -1983,7 +1983,7 @@ class SearchView(APIView):
                 .select_related('genre')
                 .annotate(total_views=Count('episodes'))
                 .distinct()
-                .order_by('-created_at')
+                .order_by('-created_at')[:10]
             )
 
             if not watched_genre_ids:
@@ -1991,7 +1991,7 @@ class SearchView(APIView):
                     Show.objects.filter(is_active=True, is_coming_soon=False)
                     .select_related('genre')
                     .annotate(total_views=Count('episodes'))
-                    .order_by('-created_at')
+                    .order_by('-created_at')[:10]
                 )
 
             for rec in recommendations_qs:

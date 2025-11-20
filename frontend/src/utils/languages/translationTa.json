@@ -274,7 +274,9 @@
     "search_placeholder": "நிகழ்ச்சிகளை தேடவும்",
     "results_title": "முடிவுகள்",
     "trending_searches_title": "டிரெண்டிங் தேடல்கள்",
-    "views_suffix": "பார்வைகள்"
+    "views_suffix": "பார்வைகள்",
+    "no_results_title": "முடிவுகள் எதுவும் கிடைக்கவில்லை",
+    "you_might_like_title": "நீங்கள் விரும்பலாம்"
   },
   "app_language_screen": {
     "title": "பயன்பாட்டு மொழி",

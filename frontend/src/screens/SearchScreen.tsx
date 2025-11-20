@@ -7,6 +7,7 @@ import {
   Image,
   TouchableOpacity,
   ActivityIndicator,
+  ScrollView,
 } from "react-native";
 import GlobalText from "../components/common/GlobalText";
 import BackButton from "../assets/homeScreen/BackButton.svg";
@@ -25,6 +26,7 @@ import ErrorBoundary from "../components/ErrorBoundary";
 import { trackScreenView, trackEvent } from "../services/posthog";
 import { Platform } from "react-native";
 import SearchResultSkeleton from "../components/SearchResultSkeleton";
+import NoSearchIcon from "../assets/searchScreen/noSearch.svg";
 
 export type Show = {
   genre: any;
@@ -37,6 +39,7 @@ export type Show = {
 const SearchScreen = () => {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<Show[]>([]);
+  const [recommendations, setRecommendations] = useState<Show[]>([]);
   const [pagination, setPagination] = useState<SearchPaginationInfo>({
     has_next_page: false,
     total_count: 0,
@@ -135,6 +138,13 @@ const SearchScreen = () => {
         } else {
           // Replace results for new search
           setResults(searchData.results);
+
+          // Store recommendations for empty search results
+          if (searchData.you_might_like) {
+            setRecommendations(searchData.you_might_like);
+          } else {
+            setRecommendations([]);
+          }
         }
         setPagination(searchData.pagination);
       }
@@ -300,6 +310,92 @@ const SearchScreen = () => {
       </TouchableOpacity>
     );
   };
+
+  const renderRecommendation = ({ item }: { item: Show }) => {
+    return (
+      <TouchableOpacity
+        style={styles.card}
+        onPress={() => handleShowPress(item)}
+        activeOpacity={0.7}
+      >
+        {/* Poster - no rank for recommendations */}
+        {item.thumbnail ? (
+          <Image source={{ uri: item.thumbnail }} style={styles.poster} />
+        ) : (
+          <View style={[styles.poster, styles.posterPlaceholder]}>
+            <GlobalText
+              style={[typography.bodyText, styles.posterPlaceholderText]}
+            >
+              {item.title?.charAt(0)?.toUpperCase() ?? "•"}
+            </GlobalText>
+          </View>
+        )}
+
+        {/* Title + subtitle */}
+        <View style={styles.meta}>
+          <GlobalText
+            style={[typography.bodyText, styles.title]}
+            numberOfLines={1}
+          >
+            {item.title}
+          </GlobalText>
+          <GlobalText
+            style={[typography.smallText, styles.subtitle]}
+            numberOfLines={1}
+          >
+            {item?.genre?.name}
+          </GlobalText>
+        </View>
+
+        {/* Views pill */}
+        <View style={styles.viewsPill}>
+          <GlobalText style={[typography.smallText, styles.viewsText]}>
+            {`${formatViews(item.total_views || 0)} ${t(
+              "search_screen.views_suffix"
+            )}`}
+          </GlobalText>
+        </View>
+      </TouchableOpacity>
+    );
+  };
+
+  const renderEmptySearchState = () => {
+    return (
+      <View style={styles.emptyStateContainer}>
+        {/* No Search Results Illustration */}
+        <View style={styles.illustrationContainer}>
+          <NoSearchIcon width={scaleSize(111)} height={scaleSize(93)} />
+        </View>
+
+        {/* No Results Message */}
+        <GlobalText style={[typography.bodyText, styles.noResultsTitle]}>
+          {t("search_screen.no_results_title")}
+        </GlobalText>
+
+        {/* You Might Like Section */}
+        {recommendations.length > 0 && (
+          <View style={styles.recommendationsContainer}>
+            <GlobalText
+              style={[typography.heading2, styles.recommendationsTitle]}
+            >
+              {t("search_screen.you_might_like_title")}
+            </GlobalText>
+
+            {/* Render recommendations without nested FlatList */}
+            {recommendations.map((item, index) => (
+              <View key={`recommendation-${item.id}`}>
+                {renderRecommendation({ item })}
+                {index < recommendations.length - 1 && (
+                  <View style={{ height: scaleSize(16) }} />
+                )}
+              </View>
+            ))}
+          </View>
+        )}
+      </View>
+    );
+  };
+
   // Temporary adding for user tracking, Will be replaced once got UI from design team
   const renderFooter = () => {
     if (!isLoadingMore) return null;
@@ -365,12 +461,26 @@ const SearchScreen = () => {
     <ErrorBoundary>
       <View style={styles.container}>
         {Header}
-        <GlobalText style={[typography.smallText, styles.listTitle]}>
-          {showListTitle}
-        </GlobalText>
+        {/* Only show list title when there are results or when loading */}
+        {(results.length > 0 || isLoading) && (
+          <GlobalText style={[typography.smallText, styles.listTitle]}>
+            {showListTitle}
+          </GlobalText>
+        )}
 
         {isLoading ? (
           <SearchResultSkeleton count={8} />
+        ) : results.length === 0 && query ? (
+          <ScrollView
+            contentContainerStyle={{
+              flexGrow: 1,
+              paddingBottom: scaleSize(100),
+            }}
+            showsVerticalScrollIndicator={false}
+            style={{ flex: 1 }}
+          >
+            {renderEmptySearchState()}
+          </ScrollView>
         ) : (
           <FlatList
             data={results}
@@ -498,6 +608,30 @@ const styles = StyleSheet.create({
   loadingText: {
     color: "#888",
     textAlign: "center",
+  },
+
+  // Empty state styles
+  emptyStateContainer: {
+    alignItems: "center",
+    paddingTop: scaleSize(40),
+    paddingBottom: scaleSize(40),
+  },
+  illustrationContainer: {
+    marginBottom: scaleSize(24),
+    alignItems: "center",
+  },
+  noResultsTitle: {
+    color: "#929596",
+    textAlign: "center",
+    marginBottom: scaleSize(32),
+  },
+  recommendationsContainer: {
+    width: "100%",
+    alignSelf: "stretch",
+  },
+  recommendationsTitle: {
+    color: "#FFFFFF",
+    marginBottom: scaleSize(16),
   },
 });
 
