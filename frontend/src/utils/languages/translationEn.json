@@ -276,7 +276,9 @@
     "title": "Unlock Episode",
     "unlock_now": "Unlock Now",
     "buy_more_coins": "Buy More Coins",
-    "need_more_coins": "You need more coins to unlock this episode"
+    "need_more_coins": "You need more coins to unlock this episode",
+    "unlock_previous_first": "Unlock Previous Episodes First",
+    "sequential_unlock_message": "Please unlock Episode {{episodeNumber}} first to maintain story continuity"
   },
   "search_screen": {
     "search_placeholder": "Search shows",

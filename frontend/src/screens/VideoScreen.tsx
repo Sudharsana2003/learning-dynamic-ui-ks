@@ -158,6 +158,8 @@ const VideoScreen = ({
 
   // --- Episode state ---
   const [currentEpisode, setCurrentEpisode] = useState<any>(null);
+  const [showInsufficientCoinsMessage, setShowInsufficientCoinsMessage] =
+    useState(false);
 
   // Get user balance from context (replaces manual state management)
   const {
@@ -923,9 +925,12 @@ const VideoScreen = ({
 
     if (isLocked) {
       setCurrentEpisode(currentEp);
-      modalStateMachine.showModal("unlock", currentEp);
 
-      // Refresh balance from context (uses cache if fresh)
+      const episodeCost = currentEp.coin_cost || 0;
+      const hasInsufficientCoins = (userBalance || 0) < episodeCost;
+      setShowInsufficientCoinsMessage(hasInsufficientCoins);
+
+      modalStateMachine.showModal("unlock", currentEp);
       refreshBalance(true);
     } else {
       modalStateMachine.closeModal();
@@ -1219,17 +1224,14 @@ const VideoScreen = ({
 
       await spendCoins(currentEpisode.id, coinCost);
 
+      modalStateMachine.transitionToModal("success", currentEpisode);
+
       // Refresh episodes data and WAIT for completion
       await onRefreshEpisodes?.();
 
       // Refresh playback data for this episode to update has_access flag
       await refreshPlaybackData?.(currentEpisode.id);
-
-      // Transition to success modal
-      modalStateMachine.transitionToModal("success", currentEpisode);
-    } catch (error) {
-      console.error("Failed to unlock episode:", error);
-
+    } catch (error: any) {
       // Rollback optimistic balance deduction on failure
       refreshBalance(true);
 
@@ -1252,9 +1254,8 @@ const VideoScreen = ({
 
   // Handle after successful coin purchase
   const handlePurchaseSuccess = () => {
-    // Refresh user balance from context (force refresh to get latest)
     refreshBalance(true);
-    // Transition back to unlock modal
+    setShowInsufficientCoinsMessage(false);
     modalStateMachine.transitionToModal("unlock", currentEpisode);
   };
 
@@ -1632,6 +1633,7 @@ const VideoScreen = ({
           onUnlock={handleUnlock}
           onOpenEpisodesList={handleOpenEpisodesList}
           allEpisodes={episodes}
+          showInsufficientMessage={showInsufficientCoinsMessage}
         />
 
         {/* UnlockSuccessModal integration */}
