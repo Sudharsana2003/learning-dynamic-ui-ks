@@ -10,6 +10,8 @@ import {
   Image,
   BackHandler,
   Platform,
+  ScrollView,
+  RefreshControl,
 } from "react-native";
 
 import GlobalText from "../components/common/GlobalText";
@@ -27,6 +29,8 @@ import CircleTickIcon from "@assets/MyList/CircleTickIcon.svg";
 import UnTickIcon from "@assets/MyList/CircleUncheckIcon.svg";
 
 import RightArrowIcon from "@assets/videoPlayer/RightFullArrowIcon.svg";
+
+import FollowingIllustration from "@assets/emptyStates/followingIllustration.svg";
 
 import { LinearGradient } from "expo-linear-gradient";
 
@@ -54,6 +58,7 @@ import {
 } from "../utils/responsiveUtils";
 
 import { trackEvent, trackScreenView } from "@/services/posthog";
+import TrendingSection from "../components/myList/TrendingSection";
 
 type TabKey = "following" | "history" | "reserved";
 
@@ -131,6 +136,18 @@ type ReservationItem = {
   created_at: string;
 };
 
+type TrendingShow = {
+  id: number;
+
+  title: string;
+
+  thumbnail?: string | null;
+
+  genre?: { name?: string } | null;
+
+  is_coming_soon?: boolean;
+};
+
 const Tab = createMaterialTopTabNavigator<{
   following: undefined;
 
@@ -172,7 +189,6 @@ const SkeletonLoader = ({ count = 5 }: { count?: number }) => (
   </View>
 );
 
-
 export default function MyListScreen() {
   const navigation = useNavigation<any>();
 
@@ -185,6 +201,8 @@ export default function MyListScreen() {
   const [following, setFollowing] = useState<FollowingItem[]>([]);
 
   const [loadingFollowing, setLoadingFollowing] = useState(false);
+
+  const [trending, setTrending] = useState<TrendingShow[]>([]);
 
   const [reserved, setReserved] = useState<ReservationItem[]>([]);
 
@@ -226,9 +244,17 @@ export default function MyListScreen() {
 
       reserved_count: reserved.length,
 
+      trending_count: trending.length,
+
       platform: Platform.OS,
     });
-  }, [tabKey, following.length, history.length, reserved.length]);
+  }, [
+    tabKey,
+    following.length,
+    history.length,
+    reserved.length,
+    trending.length,
+  ]);
 
   const fetchFollowing = useCallback(async () => {
     setLoadingFollowing(true);
@@ -236,7 +262,15 @@ export default function MyListScreen() {
     try {
       const res = await getMyListEpisodes();
 
-      setFollowing(res.data || []);
+      // Handle new API response structure with following and trending
+      if (res.data && typeof res.data === "object") {
+        setFollowing(res.data.following || []);
+        setTrending(res.data.trending || []);
+      } else {
+        // Fallback for old API response structure
+        setFollowing(res.data || []);
+        setTrending([]);
+      }
     } catch (error) {
       handleError(error, "fetchFollowing", {
         showAlert: true,
@@ -502,6 +536,16 @@ export default function MyListScreen() {
     }
   };
 
+  const navigateToHome = () => {
+    // Track empty state interaction
+    trackEvent("my_list_empty_explore_clicked", {
+      tab: "following",
+      trending_count: trending.length,
+    }).catch(console.error);
+
+    navigation.navigate("Home");
+  };
+
   const renderFollowingItem = ({ item }: { item: FollowingItem }) => {
     const ep = item.episode;
 
@@ -757,6 +801,72 @@ export default function MyListScreen() {
     if (refreshing && tabKey === "following") {
       return (
         <SkeletonLoader count={Math.min(Math.max(following.length, 3), 6)} />
+      );
+    }
+
+    // Empty state with trending shows
+    if (following.length === 0) {
+      // Track empty state view
+      React.useEffect(() => {
+        trackEvent("my_list_empty_state_shown", {
+          tab: "following",
+          trending_count: trending.length,
+        }).catch(console.error);
+      }, []);
+
+      return (
+        <ScrollView
+          style={{ backgroundColor: "#0F0F0F", flex: 1 }}
+          contentContainerStyle={{
+            paddingTop: scaleSize(8),
+            paddingBottom: scaleSize(80),
+          }}
+          refreshControl={
+            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+          }
+        >
+          <View style={styles.emptyStateContainer}>
+            <FollowingIllustration
+              width={scaleSize(150)}
+              height={scaleSize(150)}
+            />
+            <GlobalText style={styles.emptyStateTitle}>
+              {t("my_list_screen.empty_state_title")}
+            </GlobalText>
+            <TouchableOpacity
+              style={styles.exploreButtonContainer}
+              onPress={navigateToHome}
+            >
+              <LinearGradient
+                colors={["#CF2E4E", "#FF6B35"]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={styles.exploreButton}
+              >
+                <GlobalText style={styles.exploreButtonText}>
+                  {t("my_list_screen.explore_more_button")}
+                </GlobalText>
+              </LinearGradient>
+            </TouchableOpacity>
+          </View>
+
+          {trending.length > 0 && (
+            <TrendingSection
+              title={t("my_list_screen.most_trending_title")}
+              data={trending}
+              onPressCard={(show) => {
+                trackEvent("trending_show_clicked", {
+                  show_id: show.id,
+                  show_title: show.title,
+                  genre: show.genre?.name || "Unknown",
+                  from_screen: "my_list_following_empty_state",
+                }).catch(console.error);
+
+                navigation.navigate("VideoFeedScreen", { showId: show.id });
+              }}
+            />
+          )}
+        </ScrollView>
       );
     }
 
@@ -1300,5 +1410,35 @@ const styles = StyleSheet.create({
     height: scaleSize(16),
     backgroundColor: "#2A2A2A",
     borderRadius: scaleSize(4),
+  },
+
+  emptyStateContainer: {
+    alignItems: "center",
+    paddingVertical: scaleSize(40),
+  },
+
+  emptyStateTitle: {
+    ...typography.bodyText,
+    color: "#929596",
+    textAlign: "center",
+    marginTop: scaleSize(16),
+    marginBottom: scaleSize(24),
+  },
+
+  exploreButtonContainer: {
+    marginBottom: scaleSize(40),
+  },
+
+  exploreButton: {
+    paddingHorizontal: scaleSize(24),
+    paddingVertical: scaleSize(12),
+    borderRadius: scaleSize(25),
+    alignItems: "center",
+    justifyContent: "center",
+  },
+
+  exploreButtonText: {
+    ...typography.bodyText,
+    color: "white",
   },
 });
