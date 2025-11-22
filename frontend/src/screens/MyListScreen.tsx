@@ -30,6 +30,10 @@ import UnTickIcon from "@assets/MyList/CircleUncheckIcon.svg";
 
 import RightArrowIcon from "@assets/videoPlayer/RightFullArrowIcon.svg";
 
+import WatchHistoryEmptyIcon from "@assets/MyList/watchHistory.svg";
+
+import ReservedEmptyIcon from "@assets/MyList/ReservedEmpty.svg";
+
 import FollowingIllustration from "@assets/emptyStates/followingIllustration.svg";
 
 import { LinearGradient } from "expo-linear-gradient";
@@ -188,6 +192,55 @@ const SkeletonLoader = ({ count = 5 }: { count?: number }) => (
     ))}
   </View>
 );
+
+const EmptyState = ({
+  icon: IconComponent,
+  title,
+  onDiscoverMore,
+  emptyStateType,
+}: {
+  icon: React.ComponentType<any>;
+  title: string;
+  onDiscoverMore: () => void;
+  emptyStateType: TabKey;
+}) => {
+  const handleDiscoverMore = async () => {
+    try {
+      await trackEvent("discover_more_clicked", {
+        source: "my_list_empty_state",
+        empty_state_type: emptyStateType,
+        platform: Platform.OS,
+      });
+      onDiscoverMore();
+    } catch (error) {
+      console.error("Failed to track discover more click:", error);
+      onDiscoverMore(); // Still navigate even if tracking fails
+    }
+  };
+
+  return (
+    <View style={styles.emptyStateContainer}>
+      <View style={styles.emptyStateIcon}>
+        <IconComponent width={scaleSize(150)} height={scaleSize(150)} />
+      </View>
+      <GlobalText style={styles.emptyStateTitle}>{title}</GlobalText>
+      <TouchableOpacity
+        style={styles.discoverMoreButton}
+        onPress={handleDiscoverMore}
+        activeOpacity={0.7}
+      >
+        <LinearGradient
+          colors={["#CF2E4E", "#FF6B35"]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 0 }}
+          style={styles.discoverMoreGradient}
+        >
+          <GlobalText style={styles.discoverMoreText}>Discover More</GlobalText>
+        </LinearGradient>
+      </TouchableOpacity>
+    </View>
+  );
+};
 
 export default function MyListScreen() {
   const navigation = useNavigation<any>();
@@ -910,6 +963,62 @@ export default function MyListScreen() {
       );
     }
 
+    // Empty state
+    if (!loadingHistory && history.length === 0) {
+      // Track empty state view
+      React.useEffect(() => {
+        (async () => {
+          try {
+            await trackEvent("empty_state_viewed", {
+              screen: "MyList",
+              tab: "history",
+              platform: Platform.OS,
+            });
+          } catch (error) {
+            console.error("Failed to track empty state view:", error);
+          }
+        })();
+      }, []);
+
+      return (
+        <ScrollView
+          style={{ backgroundColor: "#0F0F0F", flex: 1 }}
+          contentContainerStyle={{
+            paddingTop: scaleSize(8),
+            paddingBottom: scaleSize(80),
+          }}
+          refreshControl={
+            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+          }
+        >
+          <View style={styles.emptyStateContainer}>
+            <WatchHistoryEmptyIcon
+              width={scaleSize(150)}
+              height={scaleSize(150)}
+            />
+            <GlobalText style={styles.emptyStateTitle}>
+              No watch history found
+            </GlobalText>
+            <TouchableOpacity
+              style={styles.exploreButtonContainer}
+              onPress={() => navigation.navigate("Home")}
+            >
+              <LinearGradient
+                colors={["#CF2E4E", "#FF6B35"]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={styles.exploreButton}
+              >
+                <GlobalText style={styles.exploreButtonText}>
+                  {t("my_list_screen.explore_more_button")}
+                </GlobalText>
+              </LinearGradient>
+            </TouchableOpacity>
+          </View>
+        </ScrollView>
+      );
+    }
+
     return (
       <FlatList
         data={history}
@@ -949,6 +1058,59 @@ export default function MyListScreen() {
     if (refreshing && tabKey === "reserved") {
       return (
         <SkeletonLoader count={Math.min(Math.max(reserved.length, 3), 6)} />
+      );
+    }
+
+    // Empty state
+    if (!loadingReserved && reserved.length === 0) {
+      // Track empty state view
+      React.useEffect(() => {
+        (async () => {
+          try {
+            await trackEvent("empty_state_viewed", {
+              screen: "MyList",
+              tab: "reserved",
+              platform: Platform.OS,
+            });
+          } catch (error) {
+            console.error("Failed to track empty state view:", error);
+          }
+        })();
+      }, []);
+
+      return (
+        <ScrollView
+          style={{ backgroundColor: "#0F0F0F", flex: 1 }}
+          contentContainerStyle={{
+            paddingTop: scaleSize(8),
+            paddingBottom: scaleSize(80),
+          }}
+          refreshControl={
+            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+          }
+        >
+          <View style={styles.emptyStateContainer}>
+            <ReservedEmptyIcon width={scaleSize(150)} height={scaleSize(150)} />
+            <GlobalText style={styles.emptyStateTitle}>
+              No upcoming videos reserved
+            </GlobalText>
+            <TouchableOpacity
+              style={styles.exploreButtonContainer}
+              onPress={() => navigation.navigate("Home")}
+            >
+              <LinearGradient
+                colors={["#CF2E4E", "#FF6B35"]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={styles.exploreButton}
+              >
+                <GlobalText style={styles.exploreButtonText}>
+                  {t("my_list_screen.explore_more_button")}
+                </GlobalText>
+              </LinearGradient>
+            </TouchableOpacity>
+          </View>
+        </ScrollView>
       );
     }
 
@@ -1252,14 +1414,6 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
   },
 
-  menuIconContainer: {
-    padding: scaleSize(4),
-
-    justifyContent: "center",
-
-    alignItems: "center",
-  },
-
   row: { flexDirection: "row", gap: scaleSize(12), alignItems: "center" },
 
   poster: {
@@ -1414,15 +1568,41 @@ const styles = StyleSheet.create({
 
   emptyStateContainer: {
     alignItems: "center",
-    paddingVertical: scaleSize(40),
+    paddingHorizontal: scaleSize(40),
+    paddingVertical: scaleSize(60),
+  },
+
+  emptyStateIcon: {
+    marginBottom: scaleSize(24),
+    opacity: 0.8,
+    alignItems: "center",
+    justifyContent: "center",
   },
 
   emptyStateTitle: {
-    ...typography.bodyText,
-    color: "#929596",
+    fontSize: scaleFontSize(18),
+    fontWeight: "400",
+    color: "#CCCCCC",
     textAlign: "center",
-    marginTop: scaleSize(16),
-    marginBottom: scaleSize(24),
+    marginBottom: scaleSize(32),
+  },
+
+  discoverMoreButton: {
+    borderRadius: scaleSize(25),
+    overflow: "hidden",
+  },
+
+  discoverMoreGradient: {
+    paddingVertical: scaleSize(12),
+    paddingHorizontal: scaleSize(24),
+    alignItems: "center",
+    justifyContent: "center",
+  },
+
+  discoverMoreText: {
+    color: "white",
+    fontSize: scaleFontSize(16),
+    fontWeight: "600",
   },
 
   exploreButtonContainer: {
