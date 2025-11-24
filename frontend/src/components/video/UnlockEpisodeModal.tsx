@@ -1,6 +1,6 @@
 import React, { useMemo } from "react";
 import { View, StyleSheet, Pressable, Image } from "react-native";
-import GlobalText from '../common/GlobalText';
+import GlobalText from "../common/GlobalText";
 import Modal from "react-native-modal";
 import CoinIcon from "@assets/videoPlayer/episodeDrawerIcons/CoinIcon.svg";
 import { typography } from "theme/typography";
@@ -16,7 +16,8 @@ interface UnlockEpisodeModalProps {
   onCloseEpisodesModal?: () => void;
   onOpenEpisodesList?: () => void;
   onModalHide?: () => void;
-  allEpisodes?: any[]; // All episodes to determine earliest locked (for sequential unlock enforcement)
+  allEpisodes?: any[];
+  showInsufficientMessage?: boolean;
 }
 
 const UnlockEpisodeModal: React.FC<UnlockEpisodeModalProps> = ({
@@ -30,27 +31,43 @@ const UnlockEpisodeModal: React.FC<UnlockEpisodeModalProps> = ({
   onOpenEpisodesList,
   onModalHide,
   allEpisodes,
+  showInsufficientMessage = false,
 }) => {
   const { t } = useTranslation();
   const cost = episode?.coin_cost ?? 0;
   const epNum = episode?.episode_number ?? 1;
   const epTitle = episode?.name || "Episode";
   const poster = episode?.show?.thumbnail || "";
-  const canUnlock = useMemo(() => userBalance >= cost, [userBalance, cost]);
-  
-  // Check if this is the earliest locked episode (sequential unlock enforcement)
+
+  const canUnlock = useMemo(() => {
+    return userBalance >= cost || Math.abs(userBalance - cost) < 0.01;
+  }, [userBalance, cost]);
+
   const isEarliestLocked = useMemo(() => {
-    if (!allEpisodes || !episode) return true; // Default to allowing if no data
-    
+    if (!allEpisodes || !episode) {
+      return true; // Default to allowing if no data
+    }
+
+    if (episode.locked === false) {
+      return true;
+    }
+
     const earliestLocked = allEpisodes.find((e) => e.locked === true);
     return !earliestLocked || earliestLocked.id === episode.id;
   }, [allEpisodes, episode]);
-  
-  // Get the actual earliest locked episode for display
-  const actualEarliestLocked = useMemo(() => {
-    if (!allEpisodes) return null;
-    return allEpisodes.find((e) => e.locked === true);
-  }, [allEpisodes]);
+
+  const blockingEpisode = useMemo(() => {
+    if (!allEpisodes || !episode || isEarliestLocked) return null;
+
+    const currentEpisodeNumber = episode.episode_number;
+    const blockers = allEpisodes
+      .filter(
+        (ep) => ep.episode_number < currentEpisodeNumber && ep.locked === true
+      )
+      .sort((a, b) => a.episode_number - b.episode_number);
+
+    return blockers.length > 0 ? blockers[0] : null;
+  }, [allEpisodes, episode, isEarliestLocked]);
 
   const handleUnlock = () => {
     onCloseEpisodesModal?.();
@@ -59,7 +76,6 @@ const UnlockEpisodeModal: React.FC<UnlockEpisodeModalProps> = ({
 
   const handleClose = () => {
     onClose();
-    // Remove setTimeout - episodes list opening will be handled by state machine
     onOpenEpisodesList?.();
   };
 
@@ -85,7 +101,7 @@ const UnlockEpisodeModal: React.FC<UnlockEpisodeModalProps> = ({
           }}
         >
           <View style={{ flex: 1 }}>
-            <GlobalText style={[typography.heading2, { textAlign: "center" }]}> 
+            <GlobalText style={[typography.heading2, { textAlign: "center" }]}>
               {t("unlock_episode_modal.title")}
             </GlobalText>
           </View>
@@ -96,7 +112,7 @@ const UnlockEpisodeModal: React.FC<UnlockEpisodeModalProps> = ({
         {/* Episode */}
         <View style={styles.epRow}>
           <Image source={{ uri: poster }} style={styles.epImage} />
-          <GlobalText style={typography.bodyText}> 
+          <GlobalText style={typography.bodyText}>
             Ep {epNum} - “{epTitle}”
           </GlobalText>
         </View>
@@ -104,7 +120,7 @@ const UnlockEpisodeModal: React.FC<UnlockEpisodeModalProps> = ({
         {/* Cost & Balance */}
         <View style={styles.metaRow}>
           <View style={styles.metaBlock}>
-            <GlobalText style={[typography.bodyText, { color: "#929596" }]}> 
+            <GlobalText style={[typography.bodyText, { color: "#929596" }]}>
               This Episode:{" "}
             </GlobalText>
             <View style={styles.coinRow}>
@@ -114,7 +130,7 @@ const UnlockEpisodeModal: React.FC<UnlockEpisodeModalProps> = ({
           </View>
 
           <View style={styles.metaBlock}>
-            <GlobalText style={[typography.bodyText, { color: "#929596" }]}> 
+            <GlobalText style={[typography.bodyText, { color: "#929596" }]}>
               Your Balance:{" "}
             </GlobalText>
             <View style={styles.coinRow}>
@@ -133,44 +149,46 @@ const UnlockEpisodeModal: React.FC<UnlockEpisodeModalProps> = ({
           {/* Check if this is the earliest locked episode (sequential unlock enforcement) */}
           {!isEarliestLocked ? (
             // Must unlock previous episodes first
-            <Pressable 
-              style={[styles.primaryBtn, styles.primaryBtnDisabled]} 
+            <Pressable
+              style={[styles.primaryBtn, styles.primaryBtnDisabled]}
               disabled
             >
-              <GlobalText style={[typography.bodyText, styles.disabledBtnText]}> 
+              <GlobalText style={[typography.bodyText, styles.disabledBtnText]}>
                 {t("unlock_episode_modal.unlock_previous_first")}
               </GlobalText>
             </Pressable>
+          ) : // Primary action: Unlock or Buy Coins
+          canUnlock ? (
+            <Pressable style={styles.primaryBtn} onPress={handleUnlock}>
+              <View style={styles.primaryInner}>
+                <CoinIcon width={15} height={15} />
+                <GlobalText style={typography.bodyText}>
+                  {t("unlock_episode_modal.unlock_now")}
+                </GlobalText>
+              </View>
+            </Pressable>
           ) : (
-            // Primary action: Unlock or Buy Coins
-            canUnlock ? (
-              <Pressable style={styles.primaryBtn} onPress={handleUnlock}>
-                <View style={styles.primaryInner}>
-                  <CoinIcon width={15} height={15} />
-                  <GlobalText style={typography.bodyText}>{t("unlock_episode_modal.unlock_now")}</GlobalText>
-                </View>
-              </Pressable>
-            ) : (
-              <Pressable style={styles.primaryBtn} onPress={onBuyCoins}>
-                <View style={styles.primaryInner}>
-                  <CoinIcon width={14} height={14} />
-                  <GlobalText style={typography.bodyText}>{t("unlock_episode_modal.buy_more_coins")}</GlobalText>
-                </View>
-              </Pressable>
-            )
+            <Pressable style={styles.primaryBtn} onPress={onBuyCoins}>
+              <View style={styles.primaryInner}>
+                <CoinIcon width={14} height={14} />
+                <GlobalText style={typography.bodyText}>
+                  {t("unlock_episode_modal.buy_more_coins")}
+                </GlobalText>
+              </View>
+            </Pressable>
           )}
         </View>
 
         {/* Helper messages */}
-        {!isEarliestLocked && actualEarliestLocked && (
-          <GlobalText style={styles.helper}> 
+        {!isEarliestLocked && blockingEpisode && (
+          <GlobalText style={styles.helper}>
             {t("unlock_episode_modal.sequential_unlock_message", {
-              episodeNumber: actualEarliestLocked.episode_number
+              episodeNumber: blockingEpisode.episode_number,
             })}
           </GlobalText>
         )}
-        {isEarliestLocked && !canUnlock && (
-          <GlobalText style={styles.helper}> 
+        {isEarliestLocked && showInsufficientMessage && (
+          <GlobalText style={styles.helper}>
             {t("unlock_episode_modal.need_more_coins")}
           </GlobalText>
         )}

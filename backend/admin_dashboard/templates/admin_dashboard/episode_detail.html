@@ -580,27 +580,6 @@ function switchProvider(provider) {
 }
 
 // Utility functions
-function showAlert(type, message) {
-    // Create and show alert
-    const alertDiv = document.createElement('div');
-    alertDiv.className = `alert alert-${type} alert-dismissible fade show`;
-    alertDiv.innerHTML = `
-        ${message}
-        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-    `;
-    
-    // Insert at top of main content
-    const container = document.querySelector('.col-lg-8');
-    container.insertBefore(alertDiv, container.firstChild);
-    
-    // Auto dismiss after 5 seconds
-    setTimeout(() => {
-        if (alertDiv.parentNode) {
-            alertDiv.remove();
-        }
-    }, 5000);
-}
-
 function showUploadProgress(show = true) {
     const progressDiv = document.getElementById('upload-progress');
     if (progressDiv) {

@@ -50,6 +50,8 @@ export interface StreamData {
   video_duration_seconds: number;
   available_qualities: string[];
   expires_at?: string;
+  provider?: 'cloudflare' | 'bunny' | string;
+  url_type?: 'cloudflare_manifest' | 'bunny_playlist' | string;
   // ... other metadata
 }
 

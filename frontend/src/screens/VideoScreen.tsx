@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from "react";
-import { View, Share, Alert, BackHandler, Platform } from "react-native";
-import GlobalText from '../components/common/GlobalText';
+import { View, Share, BackHandler, Platform } from "react-native";
+import GlobalText from "../components/common/GlobalText";
 import { useNavigation } from "@react-navigation/native"; // 1. Add useNavigation
 import BackButton from "@/components/StyledBackButton"; // 3. Add BackButton
 import { scaleSize } from "../utils/responsiveUtils"; // 4. Add scaleSize
@@ -14,6 +14,8 @@ import { MyListStatusManager } from "../utils/myListStatusManager";
 import { useUserPreferences } from "../contexts/UserPreferencesContext";
 import { useUserBalance } from "../contexts/UserBalanceContext";
 import { useLanguages } from "../contexts/LanguagesContext";
+import { usePopup } from "../contexts/PopupContext";
+import { showErrorPopup } from "../utils/popupUtils";
 
 import VideoPlayerWrapper from "../components/video/VideoPlayerWrappers";
 import OverlayControls from "../components/video/OverlayControls";
@@ -40,6 +42,9 @@ import { PLAYBACK_SPEEDS, DEFAULT_QUALITY } from "manualData/VideoPlayer";
 import {
   QUALITY_BANDWIDTH_MAP,
   getBandwidthHint,
+  applyCloudflareQuality,
+  applyQualityToBunnyUrl,
+  shouldRefreshBeforeQualityChange,
 } from "../utils/qualityBandwidthUtils";
 import { useVideoAnalytics } from "../hooks/useAnalytics";
 import AnalyticsService from "../services/AnalyticsService";
@@ -99,6 +104,7 @@ const VideoScreen = ({
   onModalStateChange,
 }: VideoScreenProps) => {
   const navigation = useNavigation(); // Get navigation object
+  const { showPopupWithAutoClose } = usePopup();
 
   // Initialize video analytics
   const {
@@ -152,6 +158,8 @@ const VideoScreen = ({
 
   // --- Episode state ---
   const [currentEpisode, setCurrentEpisode] = useState<any>(null);
+  const [showInsufficientCoinsMessage, setShowInsufficientCoinsMessage] =
+    useState(false);
 
   // Get user balance from context (replaces manual state management)
   const {
@@ -917,9 +925,12 @@ const VideoScreen = ({
 
     if (isLocked) {
       setCurrentEpisode(currentEp);
-      modalStateMachine.showModal("unlock", currentEp);
 
-      // Refresh balance from context (uses cache if fresh)
+      const episodeCost = currentEp.coin_cost || 0;
+      const hasInsufficientCoins = (userBalance || 0) < episodeCost;
+      setShowInsufficientCoinsMessage(hasInsufficientCoins);
+
+      modalStateMachine.showModal("unlock", currentEp);
       refreshBalance(true);
     } else {
       modalStateMachine.closeModal();
@@ -1213,17 +1224,14 @@ const VideoScreen = ({
 
       await spendCoins(currentEpisode.id, coinCost);
 
+      modalStateMachine.transitionToModal("success", currentEpisode);
+
       // Refresh episodes data and WAIT for completion
       await onRefreshEpisodes?.();
 
       // Refresh playback data for this episode to update has_access flag
       await refreshPlaybackData?.(currentEpisode.id);
-
-      // Transition to success modal
-      modalStateMachine.transitionToModal("success", currentEpisode);
-    } catch (error) {
-      console.error("Failed to unlock episode:", error);
-
+    } catch (error: any) {
       // Rollback optimistic balance deduction on failure
       refreshBalance(true);
 
@@ -1246,9 +1254,8 @@ const VideoScreen = ({
 
   // Handle after successful coin purchase
   const handlePurchaseSuccess = () => {
-    // Refresh user balance from context (force refresh to get latest)
     refreshBalance(true);
-    // Transition back to unlock modal
+    setShowInsufficientCoinsMessage(false);
     modalStateMachine.transitionToModal("unlock", currentEpisode);
   };
 
@@ -1298,58 +1305,59 @@ const VideoScreen = ({
     logQualityChange(previousQuality, newQuality, currentPosition);
 
     try {
-      // Step 1: Request new stream URL with quality parameter (background)
-      const streamResponse = await getVideoStream({
-        episode_id: episodeId,
-        quality: newQuality,
-      });
+      // Decide if we need a backend refresh first (token near expiry)
+      let baseStreamUrl = streamData?.stream_url || "";
+      if (!baseStreamUrl) throw new Error("No existing stream URL to modify");
 
-      if (!streamResponse?.data?.stream_data?.stream_url) {
-        throw new Error("Invalid stream response for quality change");
+      const expiresSoon = shouldRefreshBeforeQualityChange(streamData?.expires_at, 5);
+      let refreshedData = streamData;
+      if (expiresSoon) {
+        // Fetch a fresh base URL without quality (fallback path)
+        const refreshResponse = await getVideoStream({ episode_id: episodeId });
+        if (refreshResponse?.data?.stream_data?.stream_url) {
+          refreshedData = refreshResponse.data.stream_data;
+          baseStreamUrl = refreshedData.stream_url;
+        }
       }
 
-      const newStreamData = streamResponse.data.stream_data;
+      // Apply quality client-side based on provider
+      const updatedUrl = streamData?.provider === 'bunny' 
+        ? applyQualityToBunnyUrl(baseStreamUrl, newQuality)
+        : applyCloudflareQuality(baseStreamUrl, newQuality);
 
-      // Step 2: Update stream data to trigger URL change (seamless background loading)
-
-      // Set pending restoration state before updating stream data
+      // Prepare restoration states before swapping URL
       setPendingPositionRestore(currentPosition);
       setPendingPlaybackRestore(wasPlaying);
       setPendingAudioTrackRestore(currentAudioTrack);
 
-      // Update stream data - this will trigger useEffect to reload video with new quality
+      // Mutate stream data locally for instant switch
+      const newStreamData = {
+        ...refreshedData,
+        stream_url: updatedUrl,
+      };
       setStreamData(newStreamData);
       onCacheStream?.(episodeId, newStreamData);
 
-      // Step 3: Send analytics about successful quality change
       const bandwidthHint = getBandwidthHint(newQuality);
-
       await sendQualityAnalytics({
         episode_id: episodeId,
         quality_chosen: newQuality,
         bandwidth_hint: bandwidthHint,
-        user_agent: navigator.userAgent,
-        network_type:
-          (navigator as any)?.connection?.effectiveType || "unknown",
+        user_agent: typeof navigator !== 'undefined' ? navigator.userAgent : 'native',
+        network_type: (navigator as any)?.connection?.effectiveType || 'unknown',
       });
     } catch (error) {
-      console.error(" Quality change failed:", error);
-
-      // Revert quality selection on failure
+      console.error("Quality change failed:", error);
       setSelectedQuality(previousQuality);
-
-      // Send analytics
       try {
         await sendQualityAnalytics({
           episode_id: episodeId,
           quality_chosen: newQuality,
           bandwidth_hint: getBandwidthHint(newQuality),
+          error_message: error instanceof Error ? error.message : 'unknown_error'
         });
       } catch (analyticsError) {
-        console.warn(
-          "Failed to send quality failure analytics:",
-          analyticsError
-        );
+        console.warn("Failed to send quality failure analytics:", analyticsError);
       }
     }
   };
@@ -1418,7 +1426,8 @@ const VideoScreen = ({
       });
     } catch {
       // Handle share error
-      Alert.alert("Share", "Failed to share episode.");
+      const options = showErrorPopup("Share", "Failed to share episode.");
+      showPopupWithAutoClose(options);
     }
   };
 
@@ -1624,6 +1633,7 @@ const VideoScreen = ({
           onUnlock={handleUnlock}
           onOpenEpisodesList={handleOpenEpisodesList}
           allEpisodes={episodes}
+          showInsufficientMessage={showInsufficientCoinsMessage}
         />
 
         {/* UnlockSuccessModal integration */}

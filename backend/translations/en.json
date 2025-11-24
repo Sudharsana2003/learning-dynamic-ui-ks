@@ -208,6 +208,7 @@
     "title": "Settings",
     "notification": "Notification",
     "language": "Language",
+    "app_language": "App Language",
     "clear_cache": "Clear cache",
     "terms_conditions": "Terms & Conditions",
     "privacy_policy": "Privacy Policy",

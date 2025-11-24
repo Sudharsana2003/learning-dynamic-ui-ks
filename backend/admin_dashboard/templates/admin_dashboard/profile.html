@@ -138,7 +138,7 @@
                     <div class="permission-item">
                         <span><strong>CMS Access:</strong></span>
                         <span>
-                            {% if user.allow_cms_login %}
+                            {% if user.is_superuser or user.allow_cms_login %}
                                 <span class="permission-badge permission-yes">Enabled</span>
                             {% else %}
                                 <span class="permission-badge permission-no">Disabled</span>

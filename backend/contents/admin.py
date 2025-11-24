@@ -23,9 +23,9 @@ class EpisodeAudioTrackInline(admin.TabularInline):
     model = EpisodeAudioTrack
     extra = 1
     fields = ('language', 'display_label', 'audio_file', 'file_info_display', 'is_default',
-              'processing_status_display', 'cloudflare_track_id', 'is_active')
-    readonly_fields = ('display_label', 'processing_status_display',
-                       'cloudflare_track_id', 'file_info_display')
+              'processing_status_display', 'cloudflare_video_id', 'cloudflare_track_id', 
+              'bunny_video_id', 'bunny_library_id', 'is_active')
+    readonly_fields = ('display_label', 'processing_status_display', 'file_info_display')
 
     def file_info_display(self, obj):
         """Display audio file information"""
@@ -157,18 +157,19 @@ class EpisodeAdmin(TranslationAdmin):
         "title",
         "show",
         "episode_number",
-        "processing_status",
+        "preferred_provider",
+        "active_provider_display",
         "cloudflare_video_status",
+        "bunny_video_status",
         "metadata_sync_status",
         "cache_status",
         "audio_tracks_summary",
         "coin_cost",
         "is_active"
     )
-    list_filter = ("show", "is_active", "processing_status", "metadata_synced")
+    list_filter = ("show", "is_active", "cloudflare_processing_status", "bunny_processing_status", "metadata_synced")
     search_fields = ("title", "show__title")
-    readonly_fields = ("video_upload_url",
-                       "created_at", "upload_action_buttons", "audio_tracks_summary")
+    readonly_fields = ("created_at", "upload_action_buttons", "audio_tracks_summary")
 
     class Media:
         js = (
@@ -186,10 +187,12 @@ class EpisodeAdmin(TranslationAdmin):
         }),
         ("Video Management", {
             "fields": (
+                "preferred_provider",
                 "cloudflare_video_id",
-                "video_upload_url",
+                "bunny_video_id",
                 "upload_action_buttons",
-                "processing_status",
+                "cloudflare_processing_status",
+                "bunny_processing_status",
                 "video_duration"
             )
         }),
@@ -388,11 +391,37 @@ class EpisodeAdmin(TranslationAdmin):
                 f"Failed to warm caches for {failed_count} episodes"
             )
 
+    def active_provider_display(self, obj):
+        """Display which provider is currently active for streaming"""
+        active = obj.primary_provider
+        
+        provider_icons = {
+            "cloudflare": "☁️",
+            "bunny": "🐰"
+        }
+        
+        provider_colors = {
+            "cloudflare": "#0051ff",
+            "bunny": "#ff6b00"
+        }
+        
+        icon = provider_icons.get(active, "❓")
+        color = provider_colors.get(active, "gray")
+        
+        return format_html(
+            '<span style="color: {}; font-weight: bold;">{} {}</span>',
+            color,
+            icon,
+            active.title()
+        )
+    
+    active_provider_display.short_description = "Active Provider"
+
     def cloudflare_video_status(self, obj):
         """Display Cloudflare video status with action buttons"""
         if not obj.cloudflare_video_id:
             return format_html(
-                '<span style="color: red;">No Video ID</span>'
+                '<span style="color: red;">No Video</span>'
             )
 
         status_colors = {
@@ -403,16 +432,46 @@ class EpisodeAdmin(TranslationAdmin):
             "failed": "red"
         }
 
-        color = status_colors.get(obj.processing_status, "gray")
+        color = status_colors.get(obj.cloudflare_processing_status, "gray")
 
         return format_html(
             '<span style="color: {};">{}</span><br>'
             '<small>ID: {}</small>',
             color,
-            obj.get_processing_status_display(),
+            obj.cloudflare_processing_status.title(),
             obj.cloudflare_video_id[:20] + "..." if len(
                 obj.cloudflare_video_id) > 20 else obj.cloudflare_video_id
         )
+    
+    cloudflare_video_status.short_description = "Cloudflare"
+    
+    def bunny_video_status(self, obj):
+        """Display Bunny CDN video status"""
+        if not obj.bunny_video_id:
+            return format_html(
+                '<span style="color: red;">No Video</span>'
+            )
+
+        status_colors = {
+            "pending": "orange",
+            "uploading": "blue",
+            "processing": "blue",
+            "ready": "green",
+            "failed": "red"
+        }
+
+        color = status_colors.get(obj.bunny_processing_status, "gray")
+
+        return format_html(
+            '<span style="color: {};">{}</span><br>'
+            '<small>ID: {}</small>',
+            color,
+            obj.bunny_processing_status.title(),
+            obj.bunny_video_id[:20] + "..." if len(
+                obj.bunny_video_id) > 20 else obj.bunny_video_id
+        )
+    
+    bunny_video_status.short_description = "Bunny CDN"
 
     def metadata_sync_status(self, obj):
         """Display metadata sync status with visual indicators"""
@@ -530,8 +589,9 @@ class EpisodeAdmin(TranslationAdmin):
             <strong>Episode Status:</strong><br>
             Episode ID: {obj.pk}<br>
             Cloudflare Video ID: {obj.cloudflare_video_id or "None"}<br>
-            Upload URL: {"Yes" if obj.video_upload_url else "No"}<br>
-            Status: {obj.processing_status}<br>
+            Cloudflare Status: {obj.cloudflare_processing_status}<br>
+            Bunny Video ID: {obj.bunny_video_id or "None"}<br>
+            Bunny Status: {obj.bunny_processing_status}<br>
         </div>
         '''
         buttons.append(status_info)
@@ -551,7 +611,7 @@ class EpisodeAdmin(TranslationAdmin):
                 f'🔄 Refresh Status</a>'
             )
 
-            if obj.processing_status == "ready":
+            if obj.cloudflare_processing_status == "ready" or obj.bunny_processing_status == "ready":
                 # Test streaming button
                 buttons.append(
                     f'<a href="/admin/contents/episode/{obj.pk}/test-stream/" '
@@ -559,207 +619,16 @@ class EpisodeAdmin(TranslationAdmin):
                     f'🎬 Test Stream</a>'
                 )
 
-        # Video picker/uploader section - ALWAYS show if there's an upload URL
-        if obj.video_upload_url:
-            video_picker_html = f'''
-            <div style="margin-top: 15px; padding: 20px; border: 2px solid #27ae60; border-radius: 8px; background-color: #f8fff8;">
-                <h3 style="margin-top: 0; color: #27ae60; border-bottom: 2px solid #27ae60; padding-bottom: 10px;">📹 Video Upload Center</h3>
-                
-                <div style="background-color: #e8f5e8; padding: 15px; border-radius: 5px; margin-bottom: 15px;">
-                    <p style="margin: 0;"><strong>📎 Direct Upload URL Ready:</strong></p>
-                    <p style="margin: 5px 0 0 0; font-size: 12px; color: #666;">
-                        <a href="{obj.video_upload_url}" target="_blank" style="color: #417690; word-break: break-all;">
-                            {obj.video_upload_url[:50]}...
-                        </a>
-                    </p>
-                    <p style="margin: 10px 0 0 0; font-size: 12px; color: #666;">
-                        ✅ Optimized for large files (up to 5GB)<br>
-                        ✅ Direct upload to Cloudflare (bypasses server)<br>
-                        ✅ Progress tracking and error recovery
-                    </p>
-                </div>
-                
-                <div style="border: 2px dashed #27ae60; padding: 20px; border-radius: 8px; text-align: center; background-color: white;">
-                    <div style="font-size: 48px; color: #27ae60; margin-bottom: 10px;">📁</div>
-                    <label for="video-file-{obj.pk}" style="display: block; margin-bottom: 15px; font-weight: bold; font-size: 16px; color: #333;">
-                        Choose Video File to Upload
-                    </label>
-                    <input type="file" id="video-file-{obj.pk}" accept="video/*" 
-                           style="margin-bottom: 15px; padding: 10px; border: 2px solid #27ae60; border-radius: 5px; background-color: white; font-size: 14px;" 
-                           onchange="validateVideoFile{obj.pk}(this)" />
-                    <div id="file-info-{obj.pk}" style="margin-bottom: 15px; font-size: 14px; color: #666; display: none;"></div>
-                    <br>
-                    <button type="button" id="upload-btn-{obj.pk}" onclick="uploadVideo{obj.pk}()" 
-                            style="background-color: #27ae60; color: white; padding: 15px 30px; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; font-size: 16px; box-shadow: 0 2px 4px rgba(0,0,0,0.2);" 
-                            disabled>
-                        🚀 Start Upload
-                    </button>
-                </div>
-                
-                <div id="upload-progress-{obj.pk}" style="margin-top: 20px; display: none;">
-                    <h4 style="color: #333; margin-bottom: 10px;">Upload Progress</h4>
-                    <div style="background-color: #ecf0f1; border-radius: 10px; padding: 3px; box-shadow: inset 0 1px 3px rgba(0,0,0,0.2);">
-                        <div id="progress-bar-{obj.pk}" style="background-color: #3498db; height: 25px; border-radius: 7px; width: 0%; transition: width 0.3s; text-align: center; line-height: 25px; color: white; font-weight: bold; font-size: 14px;"></div>
-                    </div>
-                    <p id="progress-text-{obj.pk}" style="margin: 10px 0 5px 0; font-size: 14px; font-weight: bold; color: #333;">Ready to upload...</p>
-                </div>
-                
-                <script>
-                // File validation function
-                function validateVideoFile{obj.pk}(input) {{
-                    const file = input.files[0];
-                    const fileInfo = document.getElementById('file-info-{obj.pk}');
-                    const uploadBtn = document.getElementById('upload-btn-{obj.pk}');
-                    
-                    if (!file) {{
-                        fileInfo.style.display = 'none';
-                        uploadBtn.disabled = true;
-                        uploadBtn.style.backgroundColor = '#cccccc';
-                        return;
-                    }}
-                    
-                    // Check file type
-                    if (!file.type.startsWith('video/')) {{
-                        fileInfo.innerHTML = '<span style="color: #e74c3c;">❌ Please select a valid video file</span>';
-                        fileInfo.style.display = 'block';
-                        uploadBtn.disabled = true;
-                        uploadBtn.style.backgroundColor = '#cccccc';
-                        return;
-                    }}
-                    
-                    // Check file size (warn if over 1GB, error if over 5GB)
-                    const sizeMB = (file.size / 1024 / 1024).toFixed(1);
-                    const sizeGB = (file.size / 1024 / 1024 / 1024).toFixed(2);
-                    
-                    let sizeWarning = '';
-                    if (file.size > 5 * 1024 * 1024 * 1024) {{ // 5GB
-                        fileInfo.innerHTML = '<span style="color: #e74c3c;">❌ File too large ({{sizeGB}}GB). Maximum size is 5GB.</span>';
-                        fileInfo.style.display = 'block';
-                        uploadBtn.disabled = true;
-                        uploadBtn.style.backgroundColor = '#cccccc';
-                        return;
-                    }} else if (file.size > 1024 * 1024 * 1024) {{ // 1GB
-                        sizeWarning = '<br><span style="color: #f39c12;">⚠️ Large file ({{sizeGB}}GB) - upload may take several minutes</span>';
-                    }}
-                    
-                    fileInfo.innerHTML = `
-                        <span style="color: #27ae60;">✅ {{file.name}}</span><br>
-                        <span style="color: #666;">Size: {{sizeMB}}MB | Type: {{file.type}}</span>
-                        ${{sizeWarning}}
-                    `;
-                    fileInfo.style.display = 'block';
-                    uploadBtn.disabled = false;
-                    uploadBtn.style.backgroundColor = '#27ae60';
-                }}
-                
-                function uploadVideo{obj.pk}() {{
-                    const fileInput = document.getElementById('video-file-{obj.pk}');
-                    const file = fileInput.files[0];
-                    
-                    if (!file) {{
-                        alert('Please select a video file first.');
-                        return;
-                    }}
-                    
-                    if (!file.type.startsWith('video/')) {{
-                        alert('Please select a valid video file.');
-                        return;
-                    }}
-                    
-                    const progressDiv = document.getElementById('upload-progress-{obj.pk}');
-                    const progressBar = document.getElementById('progress-bar-{obj.pk}');
-                    const progressText = document.getElementById('progress-text-{obj.pk}');
-                    const uploadBtn = document.getElementById('upload-btn-{obj.pk}');
-                    
-                    // Disable upload button during upload
-                    uploadBtn.disabled = true;
-                    uploadBtn.style.backgroundColor = '#cccccc';
-                    uploadBtn.textContent = '⏳ Uploading...';
-                    
-                    progressDiv.style.display = 'block';
-                    progressText.textContent = 'Starting upload...';
-                    
-                    const formData = new FormData();
-                    formData.append('file', file);
-                    
-                    const xhr = new XMLHttpRequest();
-                    
-                    // Enhanced progress tracking
-                    xhr.upload.addEventListener('progress', function(e) {{
-                        if (e.lengthComputable) {{
-                            const percentComplete = (e.loaded / e.total) * 100;
-                            const loadedMB = (e.loaded / 1024 / 1024).toFixed(1);
-                            const totalMB = (e.total / 1024 / 1024).toFixed(1);
-                            const speedKBps = Math.round(e.loaded / ((Date.now() - startTime) / 1000) / 1024);
-                            
-                            progressBar.style.width = percentComplete + '%';
-                            progressBar.textContent = Math.round(percentComplete) + '%';
-                            progressText.textContent = `Uploading... ${{Math.round(percentComplete)}}% (${{loadedMB}}MB of ${{totalMB}}MB) - ${{speedKBps}} KB/s`;
-                        }}
-                    }});
-                    
-                    xhr.addEventListener('load', function() {{
-                        if (xhr.status === 200 || xhr.status === 201) {{
-                            progressBar.style.backgroundColor = '#27ae60';
-                            progressBar.textContent = '✓ Upload Complete!';
-                            progressText.textContent = 'Video uploaded successfully! Processing will begin shortly. The page will refresh...';
-                            uploadBtn.textContent = '✅ Upload Complete';
-                            setTimeout(() => {{
-                                location.reload();
-                            }}, 3000);
-                        }} else {{
-                            progressBar.style.backgroundColor = '#e74c3c';
-                            progressBar.textContent = '✗ Upload Failed';
-                            progressText.textContent = `Upload failed with status ${{xhr.status}}. Please try again.`;
-                            uploadBtn.disabled = false;
-                            uploadBtn.style.backgroundColor = '#27ae60';
-                            uploadBtn.textContent = '🚀 Start Upload';
-                        }}
-                    }});
-                    
-                    xhr.addEventListener('error', function() {{
-                        progressBar.style.backgroundColor = '#e74c3c';
-                        progressBar.textContent = '✗ Network Error';
-                        progressText.textContent = 'Upload failed due to network error. Please check your connection and try again.';
-                        uploadBtn.disabled = false;
-                        uploadBtn.style.backgroundColor = '#27ae60';
-                        uploadBtn.textContent = '🚀 Start Upload';
-                    }});
-                    
-                    xhr.addEventListener('timeout', function() {{
-                        progressBar.style.backgroundColor = '#e74c3c';
-                        progressBar.textContent = '✗ Timeout';
-                        progressText.textContent = 'Upload timed out. Please try again or check your network connection.';
-                        uploadBtn.disabled = false;
-                        uploadBtn.style.backgroundColor = '#27ae60';
-                        uploadBtn.textContent = '🚀 Start Upload';
-                    }});
-                    
-                    // Set timeout for large files (30 minutes)
-                    xhr.timeout = 30 * 60 * 1000;
-                    
-                    const startTime = Date.now();
-                    xhr.open('POST', '{obj.video_upload_url}');
-                    xhr.send(formData);
-                }}
-                </script>
-            </div>
-            '''
-            buttons.append(video_picker_html)
-        else:
-            # No upload URL available
-            if obj.cloudflare_video_id:
-                buttons.append(
-                    '<div style="margin-top: 15px; padding: 15px; background-color: #d4edda; border: 1px solid #c3e6cb; border-radius: 4px; color: #155724;">'
-                    '<strong>✅ Video Uploaded:</strong> This episode already has a video uploaded to Cloudflare.'
-                    '</div>'
-                )
-            else:
-                buttons.append(
-                    '<div style="margin-top: 15px; padding: 15px; background-color: #fff3cd; border: 1px solid #ffeaa7; border-radius: 4px; color: #856404;">'
-                    '<strong>📝 Step 1:</strong> Click "Generate Upload URL" above to enable video upload.'
-                    '</div>'
-                )
+        # Video upload note
+        if not obj.cloudflare_video_id and not obj.bunny_video_id:
+            buttons.append(
+                '<div style="margin-top: 15px; padding: 20px; border: 2px solid #417690; border-radius: 8px; background-color: #f0f8ff;">'
+                '<h3 style="margin-top: 0; color: #417690;">📹 Video Upload</h3>'
+                '<p style="margin: 10px 0; color: #666;">'
+                'Use the <a href="/dashboard/" style="color: #417690; font-weight: bold;">Admin Dashboard</a> to upload videos for this episode.'
+                '</p>'
+                '</div>'
+            )
 
         return format_html(''.join(buttons))
 
@@ -1205,6 +1074,29 @@ class GenreAdmin(TranslationAdmin):
         css = {
             'screen': ('modeltranslation/css/tabbed_translation_fields.css',),
         }
+
+
+from .models import VideoStreamingSettings
+
+
+@admin.register(VideoStreamingSettings)
+class VideoStreamingSettingsAdmin(admin.ModelAdmin):
+    """Admin for global video streaming settings"""
+    list_display = ('__str__', 'default_provider', 'updated_at', 'updated_by')
+    readonly_fields = ('updated_at', 'updated_by')
+    
+    def has_add_permission(self, request):
+        """Only allow one instance"""
+        return not VideoStreamingSettings.objects.exists()
+    
+    def has_delete_permission(self, request, obj=None):
+        """Prevent deletion"""
+        return False
+    
+    def save_model(self, request, obj, form, change):
+        """Track who updated the settings"""
+        obj.updated_by = request.user
+        super().save_model(request, obj, form, change)
 
 
 admin.site.register(Genre, GenreAdmin)

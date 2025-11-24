@@ -19,8 +19,9 @@
 
 .user-row {
     border-bottom: 1px solid #e5e7eb;
-    padding: 1rem;
+    padding: 1.5rem 1rem;
     transition: background-color 0.2s;
+    min-height: 120px;
 }
 
 .user-row:hover {
@@ -89,17 +90,22 @@
     }
 }
 
+/* updated: let dropdowns fit their column */
 .role-dropdown {
-    min-width: 150px;
+    width: 100%;
+    min-width: 0;
     font-size: 0.875rem;
 }
 
 .role-category {
     font-weight: 600;
-    font-size: 0.75rem;
+    font-size: 0.7rem;
     text-transform: uppercase;
     color: #6b7280;
     letter-spacing: 0.05em;
+    display: block;
+    margin-bottom: 0.5rem;
+    line-height: 1;
 }
 
 .cms-toggle {
@@ -210,37 +216,15 @@ input:checked + .toggle-slider:before {
     font-size: 0.875rem;
 }
 
-/* Ensure Super Admin stats text remains high-contrast on gradient background.
-   Placed after generic .stats-card p so it isn't overridden by later rule. */
+/* Ensure Super Admin stats text remains high-contrast on gradient background. */
 .super-admin-stats p {
-    color: #f8fafc !important; /* override gray from .stats-card p */
+    color: #f8fafc !important;
     font-weight: 600;
     letter-spacing: 0.5px;
-    text-shadow: 0 1px 2px rgba(0,0,0,0.35); /* subtle shadow for readability */
+    text-shadow: 0 1px 2px rgba(0,0,0,0.35);
 }
 
-.save-indicator {
-    position: fixed;
-    bottom: 2rem;
-    right: 2rem;
-    background: #10b981;
-    color: white;
-    padding: 1rem 1.5rem;
-    border-radius: 0.5rem;
-    box-shadow: 0 10px 25px rgba(0,0,0,0.2);
-    display: none;
-    align-items: center;
-    gap: 0.5rem;
-    z-index: 1000;
-}
 
-.save-indicator.show {
-    display: flex;
-}
-
-.save-indicator.error {
-    background: #ef4444;
-}
 
 .pending-changes-badge {
     background: #f59e0b;
@@ -256,47 +240,98 @@ input:checked + .toggle-slider:before {
     border-color: #f59e0b !important;
     background-color: #fffbeb !important;
 }
+
+/* Fixed Header Section - Same visual appearance */
+.sticky-header-section {
+    position: fixed;
+    top: 53px;
+    left: 270px;
+    right: 0px;
+    z-index: 1025 !important;
+    background: #ffffff !important;
+    background-color: #ffffff !important;
+    padding: 1.5rem 0;
+    opacity: 1 !important;
+    filter: none !important;
+    backdrop-filter: none !important;
+    isolation: isolate;
+}
+
+.sticky-header-section .header-content {
+    background: #ffffff !important;
+    background-color: #ffffff !important;
+    padding: 0 15px;
+    max-width: 100%;
+    margin: 0 auto;
+    position: relative;
+    z-index: 1026 !important;
+}
+
+.sticky-header-section .btn-group {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+/* Ensure proper spacing for main content below fixed header */
+.main-content {
+    position: relative;
+    z-index: 1;
+    margin-top: 140px;
+    padding-top: 1rem;
+}
+
+.main-content > *:first-child {
+    margin-top: 0.5rem;
+}
+
+.container-fluid {
+    position: relative;
+}
 </style>
 {% endblock %}
 
 {% block content %}
 <div class="container-fluid">
-    <!-- Header -->
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <div>
-            <h1 class="h2 mb-0">CMS Access Management</h1>
-            <p class="text-muted">Manage user access to CMS and assign roles</p>
-        </div>
-        <div class="d-flex gap-2">
-            {% if is_super_admin or user_permissions.user.can_update %}
-                <button class="btn btn-success" id="saveAllChanges" style="display: none;">
-                    <i class="fas fa-save me-2"></i>Save All Changes
-                </button>
-                <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addUserModal">
-                    <i class="fas fa-user-plus me-2"></i>Add User to CMS
-                </button>
-            {% else %}
-                {% include 'admin_dashboard/includes/permission_styles.html' %}
-                <div class="permission-tooltip">
-                    <button type="button" class="btn btn-primary disabled-permission-btn" disabled>
-                        <i class="fas fa-user-plus me-2"></i>Add User to CMS <i class="fas fa-lock ms-1" style="font-size:0.65rem"></i>
-                    </button>
-                    <span class="tooltip-content">
-                        <div class="tooltip-header"><i class="fas fa-lock"></i><span>Permission Required</span></div>
-                        <div class="tooltip-body">You need User Update permission to add CMS users.
-                            <div class="required-role"><i class="fas fa-user-shield"></i>User Manager or higher</div>
-                        </div>
-                    </span>
+    <!-- Sticky Header Section -->
+    <div class="sticky-header-section">
+        <div class="header-content">
+            <!-- Header -->
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <div>
+                    <h1 class="h2 mb-0">CMS Access Management</h1>
+                    <p class="text-muted mb-0">Manage user access to CMS and assign roles</p>
                 </div>
-            {% endif %}
+                <div class="btn-group">
+                    {% if is_super_admin %}
+                        <button class="btn btn-success" id="saveAllChanges" style="display: none;">
+                            <i class="fas fa-save me-2"></i>Save All Changes
+                        </button>
+                        <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#createCmsUserModal">
+                            <i class="fas fa-user-plus me-2"></i>Create New CMS User
+                        </button>
+                    {% else %}
+                        {% include 'admin_dashboard/includes/permission_styles.html' %}
+                        <div class="permission-tooltip">
+                            <button type="button" class="btn btn-primary disabled-permission-btn" disabled>
+                                <i class="fas fa-user-plus me-2"></i>Create New CMS User <i class="fas fa-lock ms-1" style="font-size:0.65rem"></i>
+                            </button>
+                            <span class="tooltip-content">
+                                <div class="tooltip-header"><i class="fas fa-lock"></i><span>Permission Required</span></div>
+                                <div class="tooltip-body">Only Super Admins can create CMS users.
+                                    <div class="required-role"><i class="fas fa-crown"></i>Super Admin</div>
+                                </div>
+                            </span>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
         </div>
     </div>
-    {% if not is_super_admin and not user_permissions.user.can_update %}
-    <div class="alert alert-info d-flex align-items-center gap-2">
-        <i class="fas fa-eye"></i>
-        <div>You have read-only access. CMS roles and access toggles are disabled.</div>
-    </div>
-    {% endif %}
+
+    <!-- Main Content -->
+    <div class="main-content">
 
     <!-- Statistics -->
     <div class="row mb-4">
@@ -361,7 +396,7 @@ input:checked + .toggle-slider:before {
                 </div>
                 <div class="col-md-2 d-flex align-items-end">
                     <button type="submit" class="btn btn-primary w-100">
-                        <i class="fas fa-search me-2"></i>Filter
+                        <i class="fas fa-filter me-2"></i>Filter
                     </button>
                 </div>
             </div>
@@ -381,11 +416,16 @@ input:checked + .toggle-slider:before {
                 <div class="col-md-2">
                     <strong>Content</strong>
                 </div>
+                <!-- widened from col-md-1 to col-md-2 -->
                 <div class="col-md-2">
                     <strong>User Mgmt</strong>
                 </div>
-                <div class="col-md-3">
+                <!-- narrowed from col-md-3 to col-md-2 -->
+                <div class="col-md-2">
                     <strong>Coin/Revenue</strong>
+                </div>
+                <div class="col-md-1 text-center">
+                    <strong>Actions</strong>
                 </div>
             </div>
         </div>
@@ -401,7 +441,9 @@ input:checked + .toggle-slider:before {
                         </div>
                         <div class="user-details">
                             <h6>
-                                {{ user.full_name|default:user.username }}
+                                <a href="{% url 'admin_dashboard:cms_user_detail' user.id %}" class="text-decoration-none text-dark">
+                                    {{ user.full_name|default:user.username }}
+                                </a>
                                 {% if user.has_role.super_admin %}
                                 <span class="badge bg-gradient-primary super-admin-badge">
                                     <i class="fas fa-crown"></i> SUPER ADMIN
@@ -415,27 +457,33 @@ input:checked + .toggle-slider:before {
 
                 <!-- CMS Access Toggle -->
                 <div class="col-md-2 text-center">
-                    <label class="cms-toggle">
-                        <input type="checkbox" 
-                               class="cms-access-toggle" 
-                               data-user-id="{{ user.id }}"
-                               {% if user.allow_cms_login %}checked{% endif %}
-                               {% if not is_super_admin and not user_permissions.user.can_update %}disabled{% endif %}>
-                        <span class="toggle-slider" {% if not is_super_admin and not user_permissions.user.can_update %}style="cursor:not-allowed; opacity:0.6;"{% endif %}></span>
-                    </label>
-                    <div class="mt-1">
-                        <span class="status-badge {% if user.allow_cms_login %}status-enabled{% else %}status-disabled{% endif %}">
-                            {% if user.allow_cms_login %}Enabled{% else %}Disabled{% endif %}
-                        </span>
-                    </div>
+                    {% if user.is_superuser %}
+                        <div class="mt-2">
+                            <span class="status-badge status-enabled">Superuser</span>
+                        </div>
+                    {% else %}
+                        <label class="cms-toggle">
+                            <input type="checkbox" 
+                                   class="cms-access-toggle" 
+                                   data-user-id="{{ user.id }}"
+                                   {% if user.allow_cms_login %}checked{% endif %}
+                                   {% if not is_super_admin and not user_permissions.user.can_update %}disabled{% endif %}>
+                            <span class="toggle-slider" {% if not is_super_admin and not user_permissions.user.can_update %}style="cursor:not-allowed; opacity:0.6;"{% endif %}></span>
+                        </label>
+                        <div class="mt-1">
+                            <span class="status-badge {% if user.allow_cms_login %}status-enabled{% else %}status-disabled{% endif %}">
+                                {% if user.allow_cms_login %}Enabled{% else %}Disabled{% endif %}
+                            </span>
+                        </div>
+                    {% endif %}
                 </div>
 
                 <!-- Content Role -->
                 <div class="col-md-2">
-            <select class="form-select form-select-sm role-dropdown" 
-                data-user-id="{{ user.id }}" 
-                data-category="content"
-                {% if not user.allow_cms_login or not is_super_admin and not user_permissions.user.can_update %}disabled{% endif %}>
+                    <select class="form-select form-select-sm role-dropdown" 
+                            data-user-id="{{ user.id }}" 
+                            data-category="content"
+                            {% if not user.allow_cms_login %}disabled{% endif %}>
                         <option value="">None</option>
                         <option value="content_admin" {% if user.has_role.content_admin %}selected{% endif %}>Admin</option>
                         <option value="content_manager" {% if user.has_role.content_manager %}selected{% endif %}>Manager</option>
@@ -443,12 +491,12 @@ input:checked + .toggle-slider:before {
                     </select>
                 </div>
 
-                <!-- User Management Role -->
+                <!-- User Management Role (col-md-1 -> col-md-2) -->
                 <div class="col-md-2">
-            <select class="form-select form-select-sm role-dropdown" 
-                data-user-id="{{ user.id }}" 
-                data-category="user"
-                {% if not user.allow_cms_login or not is_super_admin and not user_permissions.user.can_update %}disabled{% endif %}>
+                    <select class="form-select form-select-sm role-dropdown" 
+                            data-user-id="{{ user.id }}" 
+                            data-category="user"
+                            {% if not user.allow_cms_login %}disabled{% endif %}>
                         <option value="">None</option>
                         <option value="user_admin" {% if user.has_role.user_admin %}selected{% endif %}>Admin</option>
                         <option value="user_manager" {% if user.has_role.user_manager %}selected{% endif %}>Manager</option>
@@ -456,31 +504,49 @@ input:checked + .toggle-slider:before {
                     </select>
                 </div>
 
-                <!-- Coin/Revenue Role -->
-                <div class="col-md-3">
-                    <div class="mb-1">
+                <!-- Coin/Revenue Role (col-md-3 -> col-md-2) -->
+                <div class="col-md-2">
+                    <div class="mb-4">
                         <small class="role-category">Coin</small>
-            <select class="form-select form-select-sm role-dropdown" 
-                data-user-id="{{ user.id }}" 
-                data-category="coin"
-                        {% if not user.allow_cms_login or not is_super_admin and not user_permissions.user.can_update %}disabled{% endif %}>
+                        <select class="form-select form-select-sm role-dropdown" 
+                                data-user-id="{{ user.id }}" 
+                                data-category="coin"
+                                {% if not user.allow_cms_login %}disabled{% endif %}>
                             <option value="">None</option>
                             <option value="coin_admin" {% if user.has_role.coin_admin %}selected{% endif %}>Admin</option>
                             <option value="coin_manager" {% if user.has_role.coin_manager %}selected{% endif %}>Manager</option>
                             <option value="coin_reader" {% if user.has_role.coin_reader %}selected{% endif %}>Reader</option>
                         </select>
                     </div>
-                    <div>
+                    <div class="mt-3">
                         <small class="role-category">Revenue</small>
-            <select class="form-select form-select-sm role-dropdown" 
-                data-user-id="{{ user.id }}" 
-                data-category="revenue"
-                        {% if not user.allow_cms_login or not is_super_admin and not user_permissions.user.can_update %}disabled{% endif %}>
+                        <select class="form-select form-select-sm role-dropdown" 
+                                data-user-id="{{ user.id }}" 
+                                data-category="revenue"
+                                {% if not user.allow_cms_login %}disabled{% endif %}>
                             <option value="">None</option>
                             <option value="revenue_admin" {% if user.has_role.revenue_admin %}selected{% endif %}>Admin</option>
                             <option value="revenue_manager" {% if user.has_role.revenue_manager %}selected{% endif %}>Manager</option>
                             <option value="revenue_reader" {% if user.has_role.revenue_reader %}selected{% endif %}>Reader</option>
                         </select>
+                    </div>
+                </div>
+
+                <!-- Actions -->
+                <div class="col-md-1 text-center">
+                    <div class="d-flex flex-column gap-1">
+                        <a href="{% url 'admin_dashboard:cms_user_detail' user.id %}" 
+                           class="btn btn-outline-primary btn-sm py-1 px-2" 
+                           title="View Details"
+                           style="font-size: 0.75rem;">
+                            <i class="fas fa-eye"></i>
+                        </a>
+                        <a href="{% url 'admin_dashboard:cms_user_edit' user.id %}" 
+                           class="btn btn-outline-secondary btn-sm py-1 px-2" 
+                           title="Edit User"
+                           style="font-size: 0.75rem;">
+                            <i class="fas fa-edit"></i>
+                        </a>
                     </div>
                 </div>
             </div>
@@ -518,51 +584,59 @@ input:checked + .toggle-slider:before {
         </ul>
     </nav>
     {% endif %}
-</div>
+    
+    </div> <!-- End main-content -->
+</div> <!-- End container-fluid -->
 
-<!-- Add User to CMS Modal -->
-<div class="modal fade" id="addUserModal" tabindex="-1">
+<!-- Create New CMS User Modal -->
+<div class="modal fade" id="createCmsUserModal" tabindex="-1">
     <div class="modal-dialog">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title">Add User to CMS</h5>
+                <h5 class="modal-title"><i class="fas fa-user-plus me-2"></i>Create New CMS User</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
             <div class="modal-body">
-                <form id="addUserForm">
+                <form id="createCmsUserForm">
                     <div class="mb-3">
-                        <label class="form-label">Search User</label>
-                        <input type="text" class="form-control" id="userSearch" placeholder="Search by email or phone..." autocomplete="off">
-                        <div id="userSearchResults" class="list-group mt-2" style="display:none;"></div>
+                        <label class="form-label">Email Address <span class="text-danger">*</span></label>
+                        <input type="email" class="form-control" id="cmsUserEmail" placeholder="user@example.com" required autocomplete="off">
+                        <div class="form-text">Will be used as login email</div>
                     </div>
-                    <input type="hidden" id="selectedUserId">
-                    <div id="selectedUserInfo" style="display:none;" class="alert alert-info">
-                        <strong>Selected:</strong> <span id="selectedUserName"></span>
+                    <div class="mb-3">
+                        <label class="form-label">Password <span class="text-danger">*</span></label>
+                        <div class="input-group">
+                            <input type="password" class="form-control" id="cmsUserPassword" placeholder="Minimum 8 characters" required>
+                            <button class="btn btn-outline-secondary" type="button" id="togglePassword">
+                                <i class="fas fa-eye"></i>
+                            </button>
+                        </div>
+                        <div class="form-text">Minimum 8 characters required</div>
+                    </div>
+                    <div class="alert alert-info mb-0">
+                        <i class="fas fa-info-circle me-2"></i>
+                        <strong>Note:</strong> After creating the user, assign appropriate CMS roles on the main page.
                     </div>
                 </form>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                <button type="button" class="btn btn-primary" id="confirmAddUser" disabled>
-                    <i class="fas fa-check me-2"></i>Enable CMS Access
+                <button type="button" class="btn btn-success" id="confirmCreateCmsUser">
+                    <i class="fas fa-check me-2"></i>Create CMS User
                 </button>
             </div>
         </div>
     </div>
 </div>
 
-<!-- Save Indicator -->
-<div class="save-indicator" id="saveIndicator">
-    <i class="fas fa-check-circle"></i>
-    <span>Changes saved</span>
-</div>
+
 
 {% endblock %}
 
 {% block extra_js %}
 <script>
 // Permission flag injected from server (use block tags for max compatibility)
-const HAS_USER_UPDATE = {% if is_super_admin or user_permissions.user.can_update %}true{% else %}false{% endif %};
+const HAS_USER_UPDATE = {% if is_super_admin %}true{% else %}false{% endif %};
 
 // Track pending changes (only if update allowed)
 const pendingChanges = HAS_USER_UPDATE ? {
@@ -603,24 +677,24 @@ document.addEventListener('DOMContentLoaded', function() {
 if (HAS_USER_UPDATE) {
     document.querySelectorAll('.cms-access-toggle').forEach(toggle => {
         toggle.addEventListener('change', function() {
-        const userId = this.dataset.userId;
-        const enabled = this.checked;
-        const originalValue = originalValues.cmsAccess.get(userId);
-        
-        if (enabled !== originalValue) {
-            pendingChanges.cmsAccess.set(userId, enabled);
-            this.parentElement.classList.add('changed-input');
-        } else {
-            pendingChanges.cmsAccess.delete(userId);
-            this.parentElement.classList.remove('changed-input');
-        }
-        
-        // Enable/disable related dropdowns immediately for UX
-        const row = document.querySelector(`[data-user-id="${userId}"]`);
-        const dropdowns = row.querySelectorAll('.role-dropdown');
-        dropdowns.forEach(d => d.disabled = !enabled);
-        
-        updateSaveButton();
+            const userId = this.dataset.userId;
+            const enabled = this.checked;
+            const originalValue = originalValues.cmsAccess.get(userId);
+            
+            if (enabled !== originalValue) {
+                pendingChanges.cmsAccess.set(userId, enabled);
+                this.parentElement.classList.add('changed-input');
+            } else {
+                pendingChanges.cmsAccess.delete(userId);
+                this.parentElement.classList.remove('changed-input');
+            }
+            
+            // Enable/disable related dropdowns immediately for UX
+            const row = document.querySelector(`[data-user-id="${userId}"]`);
+            const dropdowns = row.querySelectorAll('.role-dropdown');
+            dropdowns.forEach(d => d.disabled = !enabled);
+            
+            updateSaveButton();
         });
     });
 } else {
@@ -632,21 +706,21 @@ if (HAS_USER_UPDATE) {
 if (HAS_USER_UPDATE) {
     document.querySelectorAll('.role-dropdown').forEach(select => {
         select.addEventListener('change', function() {
-        const userId = this.dataset.userId;
-        const category = this.dataset.category;
-        const key = `${userId}-${category}`;
-        const role = this.value;
-        const originalValue = originalValues.roles.get(key);
-        
-        if (role !== originalValue) {
-            pendingChanges.roles.set(key, { userId, category, role });
-            this.classList.add('changed-input');
-        } else {
-            pendingChanges.roles.delete(key);
-            this.classList.remove('changed-input');
-        }
-        
-        updateSaveButton();
+            const userId = this.dataset.userId;
+            const category = this.dataset.category;
+            const key = `${userId}-${category}`;
+            const role = this.value;
+            const originalValue = originalValues.roles.get(key);
+            
+            if (role !== originalValue) {
+                pendingChanges.roles.set(key, { userId, category, role });
+                this.classList.add('changed-input');
+            } else {
+                pendingChanges.roles.delete(key);
+                this.classList.remove('changed-input');
+            }
+            
+            updateSaveButton();
         });
     });
 } else {
@@ -689,7 +763,6 @@ if (HAS_USER_UPDATE) document.getElementById('saveAllChanges').addEventListener(
                 body: JSON.stringify({ user_id: userId, enabled: enabled })
             });
             
-            // Safe JSON parse (403 returns HTML -> token '<')
             const data = await safeJson(response);
             if (!data) throw new Error(response.status === 403 ? 'Permission denied' : 'Invalid response');
             
@@ -770,100 +843,105 @@ if (HAS_USER_UPDATE) document.getElementById('saveAllChanges').addEventListener(
     saveButton.disabled = false;
     updateSaveButton();
     
-    // Show result
-    if (errorCount === 0) {
-        showSaveIndicator(`All ${successCount} changes saved successfully!`, 'success');
-    } else if (successCount > 0) {
-        showSaveIndicator(`${successCount} changes saved, ${errorCount} failed. See details below.`, 'warning');
-        showErrorDetails(errors);
-    } else {
-        showSaveIndicator(`Failed to save changes. See details below.`, 'error');
-        showErrorDetails(errors);
-    }
-});
-
-// User Search in Modal
-let searchTimeout;
-document.getElementById('userSearch').addEventListener('input', function() {
-    clearTimeout(searchTimeout);
-    const query = this.value.trim();
-    
-    if (query.length < 2) {
-        document.getElementById('userSearchResults').style.display = 'none';
-        return;
-    }
-    
-    searchTimeout = setTimeout(async () => {
-        try {
-            const response = await fetch(`{% url "admin_dashboard:search_non_cms_users" %}?q=${encodeURIComponent(query)}`);
-            const data = await response.json();
-            
-            const results = document.getElementById('userSearchResults');
-            results.innerHTML = '';
-            
-            if (data.users && data.users.length > 0) {
-                data.users.forEach(user => {
-                    const item = document.createElement('a');
-                    item.href = '#';
-                    item.className = 'list-group-item list-group-item-action';
-                    item.innerHTML = `
-                        <strong>${user.name}</strong><br>
-                        <small class="text-muted">${user.email} • ${user.phone_number}</small>
-                    `;
-                    item.addEventListener('click', (e) => {
-                        e.preventDefault();
-                        selectUser(user);
-                    });
-                    results.appendChild(item);
-                });
-                results.style.display = 'block';
+            // Show result
+            if (errorCount === 0) {
+                showAlert('success', `All ${successCount} changes saved successfully!`);
+            } else if (successCount > 0) {
+                showAlert('warning', `${successCount} changes saved, ${errorCount} failed. See details below.`);
+                showErrorDetails(errors);
             } else {
-                results.innerHTML = '<div class="list-group-item">No users found</div>';
-                results.style.display = 'block';
+                showAlert('error', `Failed to save changes. See details below.`);
+                showErrorDetails(errors);
+            }
+        });// Create New CMS User
+if (HAS_USER_UPDATE) {
+    // Toggle password visibility
+    document.getElementById('togglePassword').addEventListener('click', function() {
+        const passwordInput = document.getElementById('cmsUserPassword');
+        const icon = this.querySelector('i');
+        
+        if (passwordInput.type === 'password') {
+            passwordInput.type = 'text';
+            icon.classList.remove('fa-eye');
+            icon.classList.add('fa-eye-slash');
+        } else {
+            passwordInput.type = 'password';
+            icon.classList.remove('fa-eye-slash');
+            icon.classList.add('fa-eye');
+        }
+    });
+    
+    // Create CMS User
+    document.getElementById('confirmCreateCmsUser').addEventListener('click', async function() {
+        const email = document.getElementById('cmsUserEmail').value.trim();
+        const password = document.getElementById('cmsUserPassword').value.trim();
+        
+        if (!email || !password) {
+            alert('Please fill in all required fields');
+            return;
+        }
+        
+        if (password.length < 8) {
+            alert('Password must be at least 8 characters long');
+            return;
+        }
+        
+        // Email validation
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        if (!emailRegex.test(email)) {
+            alert('Please enter a valid email address');
+            return;
+        }
+        
+        const button = this;
+        button.disabled = true;
+        button.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Creating...';
+        
+        try {
+            const response = await fetch('{% url "admin_dashboard:create_cms_user" %}', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': '{{ csrf_token }}'
+                },
+                body: JSON.stringify({ email, password })
+            });
+            
+            const data = await safeJson(response);
+            if (!data) throw new Error(response.status === 403 ? 'Permission denied' : 'Invalid response');
+            
+            if (data.success) {
+                const modal = bootstrap.Modal.getInstance(document.getElementById('createCmsUserModal'));
+                modal.hide();
+                
+                // Reset form
+                document.getElementById('createCmsUserForm').reset();
+                
+                // Show success message
+                showAlert('success', 'CMS user created successfully! Assign roles now.');
+                
+                // Reload page to show new user
+                setTimeout(() => location.reload(), 1500);
+            } else {
+                alert('Error: ' + data.message);
+                button.disabled = false;
+                button.innerHTML = '<i class="fas fa-check me-2"></i>Create CMS User';
             }
         } catch (error) {
             console.error('Error:', error);
+            alert('Failed to create CMS user');
+            button.disabled = false;
+            button.innerHTML = '<i class="fas fa-check me-2"></i>Create CMS User';
         }
-    }, 300);
-});
-
-function selectUser(user) {
-    document.getElementById('selectedUserId').value = user.id;
-    document.getElementById('selectedUserName').textContent = `${user.name} (${user.email})`;
-    document.getElementById('selectedUserInfo').style.display = 'block';
-    document.getElementById('userSearchResults').style.display = 'none';
-    document.getElementById('confirmAddUser').disabled = false;
+    });
+    
+    // Reset form when modal closes
+    document.getElementById('createCmsUserModal').addEventListener('hidden.bs.modal', function() {
+        document.getElementById('createCmsUserForm').reset();
+        document.getElementById('confirmCreateCmsUser').disabled = false;
+        document.getElementById('confirmCreateCmsUser').innerHTML = '<i class="fas fa-check me-2"></i>Create CMS User';
+    });
 }
-
-// Confirm Add User
-if (HAS_USER_UPDATE) document.getElementById('confirmAddUser').addEventListener('click', async function() {
-    const userId = document.getElementById('selectedUserId').value;
-    
-    if (!userId) return;
-    
-    try {
-        const response = await fetch('{% url "admin_dashboard:add_user_to_cms" %}', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'X-CSRFToken': '{{ csrf_token }}'
-            },
-            body: JSON.stringify({ user_id: userId })
-        });
-        
-    const data = await safeJson(response);
-    if (!data) throw new Error(response.status === 403 ? 'Permission denied' : 'Invalid response');
-        
-        if (data.success) {
-            location.reload();
-        } else {
-            alert('Error: ' + data.message);
-        }
-    } catch (error) {
-        console.error('Error:', error);
-        alert('Failed to add user to CMS');
-    }
-});
 
 async function safeJson(resp){
     try {
@@ -873,20 +951,7 @@ async function safeJson(resp){
     } catch(e){ return null; }
 }
 
-function showSaveIndicator(message, type = 'success') {
-    const indicator = document.getElementById('saveIndicator');
-    indicator.innerHTML = `
-        <i class="fas fa-${type === 'success' ? 'check-circle' : type === 'error' ? 'exclamation-circle' : 'exclamation-triangle'}"></i>
-        <span>${message}</span>
-    `;
-    indicator.className = 'save-indicator show';
-    if (type === 'error') {
-        indicator.classList.add('error');
-    }
-    setTimeout(() => {
-        indicator.classList.remove('show');
-    }, 4000);
-}
+
 
 function showErrorDetails(errors) {
     const errorHtml = `

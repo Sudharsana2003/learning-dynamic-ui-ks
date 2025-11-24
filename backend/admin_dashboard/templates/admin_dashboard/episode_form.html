@@ -327,7 +327,7 @@ document.addEventListener('DOMContentLoaded', function() {
         const titleEn = document.getElementById('title');
         if (!titleEn.value.trim()) {
             e.preventDefault();
-            alert('English title is required!');
+            showAlert('warning', 'English title is required!');
             document.getElementById('lang-en-tab').click();
             titleEn.focus();
         }

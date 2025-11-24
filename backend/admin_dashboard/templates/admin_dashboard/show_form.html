@@ -354,7 +354,7 @@ document.addEventListener('DOMContentLoaded', function() {
         const englishTitle = document.querySelector('input[name="title"]');
         if (!englishTitle.value.trim()) {
             e.preventDefault();
-            alert('English title is required!');
+            showAlert('warning', 'English title is required!');
             // Switch to English tab
             const enTab = document.getElementById('en-tab');
             if (enTab) {

@@ -311,13 +311,13 @@ document.querySelector('form').addEventListener('submit', function(e) {
     
     // Basic validation
     if (email && !isValidEmail(email)) {
-        alert('Please enter a valid email address.');
+        showAlert('warning', 'Please enter a valid email address.');
         e.preventDefault();
         return;
     }
     
     if (phone && !isValidPhone(phone)) {
-        alert('Please enter a valid phone number.');
+        showAlert('warning', 'Please enter a valid phone number.');
         e.preventDefault();
         return;
     }

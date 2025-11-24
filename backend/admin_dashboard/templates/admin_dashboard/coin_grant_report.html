@@ -95,9 +95,16 @@
                            value="{{ max_amount }}" placeholder="Any">
                 </div>
                 <div class="col-md-3 d-flex align-items-end">
-                    <button type="submit" class="btn btn-primary w-100">
-                        <i class="fas fa-sync me-2"></i>Apply Filters
-                    </button>
+                    <div class="d-grid gap-2 d-md-flex w-100">
+                        <button type="submit" class="btn btn-primary flex-fill">
+                            <i class="fas fa-filter me-1"></i>Apply Filters
+                        </button>
+                        <button type="button" class="btn btn-outline-secondary flex-fill" onclick="removeAllFilters()" title="Reset all filters to default">
+                            <i class="fas fa-undo me-1"></i>
+                            <span class="d-none d-lg-inline">Reset</span>
+                            <span class="d-lg-none">Reset</span>
+                        </button>
+                    </div>
                 </div>
             </form>
         </div>
@@ -166,4 +173,36 @@
         {% endif %}
     </div>
 </div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Reset all filters function for coin grant report
+function removeAllFilters() {
+    try {
+        // Clear time period filter - reset to "All time" to show all data
+        const daysField = document.querySelector('select[name="days"]');
+        if (daysField) daysField.value = 'all';
+        
+        // Clear min amount to 0 (no minimum restriction)
+        const minAmountField = document.querySelector('input[name="min_amount"]');
+        if (minAmountField) minAmountField.value = '';
+        
+        // Clear max amount (no maximum restriction)
+        const maxAmountField = document.querySelector('input[name="max_amount"]');
+        if (maxAmountField) maxAmountField.value = '';
+        
+        // Automatically submit the form to show all data immediately
+        const form = document.querySelector('form');
+        if (form) {
+            form.submit();
+        }
+        
+    } catch (error) {
+        console.error('Error clearing filters:', error);
+        // Fallback: redirect to page without parameters to show all data
+        window.location.href = window.location.pathname;
+    }
+}
+</script>
 {% endblock %}

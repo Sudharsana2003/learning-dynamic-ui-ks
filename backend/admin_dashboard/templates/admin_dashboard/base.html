@@ -11,12 +11,23 @@
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
     
     <style>
+        /* Z-index management for proper layering */
+        :root {
+            --z-sticky-header: 1020;
+            --z-sidebar: 1000;
+            --z-dropdown: 1030;
+            --z-modal: 10055;
+            --z-modal-backdrop: 10050;
+            --z-tooltip: 10070;
+            --z-toast: 1050;
+        }
+
         .sidebar {
             position: fixed;
             top: 0;
             bottom: 0;
             left: 0;
-            z-index: 100;
+            z-index: var(--z-sidebar);
             padding: 48px 0 0;
             box-shadow: inset -1px 0 0 rgba(0, 0, 0, .1);
             overflow: visible;
@@ -40,12 +51,51 @@
             margin-left: 240px;
             padding: 20px;
             overflow: visible;
+            position: relative;
+            z-index: 1;
         }
         
         .container-fluid {
             overflow: visible !important;
+            position: relative;
         }
         
+        /* Enhanced navbar/sticky header styling */
+        .navbar.sticky-top {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: var(--z-sticky-header);
+            background-color: #212529 !important; /* Dark theme consistency */
+            backdrop-filter: blur(10px);
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        /* Ensure body has proper top margin to account for fixed navbar */
+        body {
+            padding-top: 56px; /* Standard Bootstrap navbar height */
+        }
+
+        /* Adjust sidebar to account for fixed navbar */
+        .sidebar {
+            top: 56px;
+            height: calc(100vh - 56px);
+            padding-top: 0;
+        }
+
+        .sidebar-sticky {
+            height: 100%;
+            padding-top: 0.5rem;
+        }
+
+        /* Main content area adjustments */
+        .main {
+            padding-top: 20px;
+            min-height: calc(100vh - 56px);
+        }
+
         .status-badge {
             font-size: 0.75em;
             padding: 0.25em 0.5em;
@@ -69,14 +119,85 @@
         }
         
         @media (max-width: 767.98px) {
-            .sidebar {
-                top: 5rem;
+            body {
+                padding-top: 76px; /* Slightly larger for mobile navbar */
             }
+            
+            .navbar.sticky-top {
+                height: 76px;
+            }
+            
+            .sidebar {
+                top: 76px;
+                height: calc(100vh - 76px);
+            }
+            
             .main {
                 margin-left: 0;
+                padding-top: 20px;
+                min-height: calc(100vh - 76px);
             }
         }
         
+        /* Additional layout enhancements */
+        
+        /* Ensure all Bootstrap alerts work properly with fixed navbar */
+        .alert.position-fixed {
+            z-index: calc(var(--z-sticky-header) + 10);
+        }
+        
+        /* Make sure all modals appear above everything */
+        .modal.fade .modal-dialog {
+            transform: translateY(-50px);
+        }
+        
+        .modal.show .modal-dialog {
+            transform: translateY(0);
+        }
+        
+        /* Fix for any overlay issues - prevent parent containers from interfering with modals */
+        .container-fluid {
+            position: relative;
+            z-index: 1;
+        }
+        
+        /* When modal is open, ensure parent containers don't create stacking context issues */
+        body.modal-open .container-fluid {
+            z-index: auto;
+        }
+        
+        body.modal-open .main {
+            z-index: auto;
+        }
+        
+        .container-fluid > .row {
+            position: relative;
+        }
+
+        /* Prevent any element from blocking modal interaction */
+        body.modal-open * {
+            pointer-events: auto;
+        }
+
+        body.modal-open .modal {
+            pointer-events: auto !important;
+        }
+
+        body.modal-open .modal-backdrop {
+            pointer-events: auto !important;
+        }
+        
+        /* Enhanced navbar brand styling */
+        .navbar-brand {
+            font-weight: 600;
+            font-size: 1.1rem;
+        }
+        
+        .navbar-brand:hover {
+            color: #fff !important;
+            text-decoration: none;
+        }
+
         .card-stats {
             background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
             color: white;
@@ -109,7 +230,7 @@
             opacity: 0.5;
         }
         
-        /* Tooltip styling - Fixed to prevent clipping */
+        /* Tooltip styling - Fixed to prevent clipping with highest z-index */
         .permission-tooltip {
             position: relative;
             display: inline-block;
@@ -125,7 +246,7 @@
             border-radius: 8px;
             padding: 12px 15px;
             position: fixed;
-            z-index: 9999;
+            z-index: var(--z-tooltip);
             opacity: 0;
             transition: opacity 0.3s, visibility 0.3s;
             box-shadow: 0 8px 24px rgba(0,0,0,0.4);
@@ -201,7 +322,7 @@
             }
         }
 
-        /* User dropdown menu styling */
+        /* User dropdown menu styling with proper z-index */
         .navbar-nav .dropdown {
             position: relative;
         }
@@ -213,6 +334,11 @@
             left: auto;
             margin-top: 0.125rem;
             min-width: 200px;
+            z-index: var(--z-dropdown);
+            background-color: #fff;
+            border: 1px solid rgba(0,0,0,.125);
+            border-radius: 0.375rem;
+            box-shadow: 0 0.5rem 1rem rgba(0,0,0,.175);
         }
 
         .navbar-nav .dropdown-toggle {
@@ -222,6 +348,76 @@
 
         .navbar-nav .dropdown-toggle::after {
             margin-left: 0.5rem;
+        }
+
+        /* Bootstrap modal z-index override and interaction fixes */
+        .modal {
+            z-index: var(--z-modal) !important;
+            pointer-events: auto !important;
+        }
+
+        .modal-backdrop {
+            z-index: var(--z-modal-backdrop) !important;
+            background-color: rgba(0, 0, 0, 0.5) !important;
+            pointer-events: auto !important;
+        }
+
+        /* Ensure modal content is fully interactive */
+        .modal-dialog {
+            z-index: calc(var(--z-modal) + 1) !important;
+            position: relative;
+            pointer-events: auto !important;
+            margin: 1.75rem auto;
+        }
+
+        .modal-content {
+            z-index: calc(var(--z-modal) + 2) !important;
+            position: relative;
+            pointer-events: auto !important;
+            background-color: #fff;
+            border-radius: 0.5rem;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+            border: none;
+        }
+
+        /* Modal header, body, and footer must be clickable */
+        .modal-header,
+        .modal-body, 
+        .modal-footer {
+            pointer-events: auto !important;
+            position: relative;
+            z-index: 1;
+        }
+
+        .modal-header .btn-close,
+        .modal-footer .btn,
+        .modal-body .btn,
+        .modal-body input,
+        .modal-body .form-control {
+            pointer-events: auto !important;
+            z-index: 1;
+            position: relative;
+        }
+
+        /* Override any parent opacity or pointer-events interference */
+        .modal.show {
+            opacity: 1 !important;
+            pointer-events: auto !important;
+        }
+
+        .modal.show .modal-dialog {
+            opacity: 1 !important;
+            pointer-events: auto !important;
+        }
+
+        .modal.show .modal-content {
+            opacity: 1 !important;
+            pointer-events: auto !important;
+        }
+
+        /* Fix container stacking context issues */
+        .container-fluid:has(.modal.show) {
+            z-index: auto;
         }
 
         /* Collapsible Sidebar Section Styles */
@@ -301,6 +497,169 @@
         /* Disabled items within sections */
         .sidebar-section-items .nav-link.disabled-menu-item {
             padding: 0.6rem 1rem 0.6rem 1.5rem;
+        }
+        
+        /* Global Toast Notification System */
+        .toast-container {
+            position: fixed !important;
+            top: 80px !important;
+            right: 20px !important;
+            z-index: var(--z-toast) !important;
+            pointer-events: none;
+            max-width: 520px !important;
+            width: auto !important;
+        }
+        
+        .admin-toast {
+            position: relative !important;
+            z-index: var(--z-toast) !important;
+            pointer-events: auto;
+            margin-bottom: 0.75rem;
+            min-width: 380px !important;
+            max-width: 500px !important;
+            border-radius: 0.5rem;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.15), 0 4px 16px rgba(0, 0, 0, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            backdrop-filter: blur(10px);
+            animation: slideInFromRight 0.3s ease-out;
+            /* Override Bootstrap alert styling */
+            width: auto !important;
+            display: block !important;
+            font-size: 0.95rem !important;
+            padding: 1.25rem 3rem 1.25rem 1.25rem !important; /* Extra right padding for close button */
+            border-radius: 0.5rem !important;
+            line-height: 1.4 !important;
+        }
+        
+        .admin-toast.removing {
+            animation: slideOutToRight 0.3s ease-in forwards;
+        }
+        
+        .admin-toast.alert-success {
+            background-color: rgba(212, 237, 218, 0.95);
+            border-left: 4px solid #198754;
+            color: #0f5132;
+        }
+        
+        .admin-toast-success {
+            background-color: rgba(212, 237, 218, 0.95);
+            border-left: 4px solid #198754;
+            color: #0f5132;
+            font-weight: 500;
+        }
+        
+        .admin-toast.alert-danger {
+            background-color: rgba(248, 215, 218, 0.95);
+            border-left: 4px solid #dc3545;
+            color: #842029;
+        }
+        
+        .admin-toast-danger {
+            background-color: rgba(248, 215, 218, 0.95);
+            border-left: 4px solid #dc3545;
+            color: #842029;
+            font-weight: 500;
+        }
+        
+        .admin-toast.alert-warning {
+            background-color: rgba(255, 243, 205, 0.95);
+            border-left: 4px solid #ffc107;
+            color: #664d03;
+        }
+        
+        .admin-toast-warning {
+            background-color: rgba(255, 243, 205, 0.95);
+            border-left: 4px solid #ffc107;
+            color: #664d03;
+            font-weight: 500;
+        }
+        
+        .admin-toast.alert-info {
+            background-color: rgba(207, 244, 252, 0.95);
+            border-left: 4px solid #0dcaf0;
+            color: #055160;
+        }
+        
+        .admin-toast-info {
+            background-color: rgba(207, 244, 252, 0.95);
+            border-left: 4px solid #0dcaf0;
+            color: #055160;
+            font-weight: 500;
+        }
+        
+        .admin-toast .btn-close {
+            position: absolute;
+            top: 1rem;
+            right: 1rem;
+            padding: 0;
+            font-size: 1rem;
+            font-weight: bold;
+            line-height: 1;
+            opacity: 0.6;
+            transition: opacity 0.2s ease;
+            width: 24px;
+            height: 24px;
+            background: none;
+            border: none;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            border-radius: 50%;
+        }
+        
+        .admin-toast .btn-close:hover {
+            opacity: 1;
+            background-color: rgba(0, 0, 0, 0.1);
+        }
+        
+        @keyframes slideInFromRight {
+            from {
+                transform: translateX(100%);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+        
+        @keyframes slideOutToRight {
+            from {
+                transform: translateX(0);
+                opacity: 1;
+            }
+            to {
+                transform: translateX(100%);
+                opacity: 0;
+            }
+        }
+        
+        /* Responsive toast positioning */
+        @media (max-width: 767.98px) {
+            .toast-container {
+                top: 90px !important;
+                right: 10px !important;
+                left: 10px !important;
+                max-width: none !important;
+            }
+            
+            .admin-toast {
+                min-width: auto !important;
+                max-width: none !important;
+                margin-bottom: 0.5rem !important;
+                font-size: 0.9rem !important;
+                padding: 1rem 2.5rem 1rem 1rem !important;
+            }
+            
+            .admin-toast .btn-close {
+                top: 0.75rem;
+                right: 0.75rem;
+                width: 20px;
+                height: 20px;
+                font-size: 0.9rem;
+                padding: 0;
+            }
         }
     </style>
     
@@ -448,6 +807,36 @@
                                                     <div class="required-role">
                                                         <i class="fas fa-key"></i>
                                                         <span>Required: Content Reader or higher</span>
+                                                    </div>
+                                                </div>
+                                            </span>
+                                        </div>
+                                    {% endif %}
+                                </li>
+
+                                <!-- CDN Settings -->
+                                <li class="nav-item">
+                                    {% if is_super_admin or user_permissions.content.can_delete %}
+                                        <a class="nav-link {% if 'cdn_settings' in request.resolver_match.url_name %}active{% endif %}" 
+                                           href="{% url 'admin_dashboard:cdn_settings' %}">
+                                            <i class="fas fa-server me-2"></i>CDN Settings
+                                        </a>
+                                    {% else %}
+                                        <div class="permission-tooltip">
+                                            <a class="nav-link disabled-menu-item" href="javascript:void(0)">
+                                                <i class="fas fa-server me-2"></i>CDN Settings
+                                                <i class="fas fa-lock lock-icon ms-auto" style="font-size: 0.7rem;"></i>
+                                            </a>
+                                            <span class="tooltip-content">
+                                                <div class="tooltip-header">
+                                                    <i class="fas fa-shield-alt"></i>
+                                                    <span>Admin Access Required</span>
+                                                </div>
+                                                <div class="tooltip-body">
+                                                    You need content admin permissions to change CDN settings.
+                                                    <div class="required-role">
+                                                        <i class="fas fa-key"></i>
+                                                        <span>Required: Content Admin</span>
                                                     </div>
                                                 </div>
                                             </span>
@@ -620,7 +1009,8 @@
                     </div>
                     {% endif %}
 
-                    <!-- 🔧 ADMINISTRATION SECTION -->
+                    <!-- 🔧 ADMINISTRATION SECTION (Super Admin Only) -->
+                    {% if is_super_admin %}
                     <div class="sidebar-section">
                         <div class="sidebar-section-header" data-bs-toggle="collapse" data-bs-target="#administrationSection" aria-expanded="true">
                             <span>
@@ -631,58 +1021,31 @@
                         <div id="administrationSection" class="collapse show">
                             <ul class="nav flex-column sidebar-section-items">
                                 <!-- Access Control -->
-                                {% if user_permissions.user.can_read %}
                                 <li class="nav-item">
-                                    <a class="nav-link {% if 'access' in request.resolver_match.url_name %}active{% endif %}" 
+                                    <a class="nav-link {% if 'access' in request.resolver_match.url_name or 'cms_user' in request.resolver_match.url_name %}active{% endif %}" 
                                        href="{% url 'admin_dashboard:access_management' %}">
                                         <i class="fas fa-key me-2"></i>Access Control
                                     </a>
                                 </li>
-                                {% else %}
-                                <li class="nav-item">
-                                    <div class="permission-tooltip">
-                                        <a class="nav-link disabled-menu-item" href="javascript:void(0)">
-                                            <i class="fas fa-key me-2"></i>Access Control
-                                            <i class="fas fa-lock lock-icon ms-auto" style="font-size: 0.7rem;"></i>
-                                        </a>
-                                        <span class="tooltip-content">
-                                            <div class="tooltip-header">
-                                                <i class="fas fa-shield-alt"></i>
-                                                <span>Access Restricted</span>
-                                            </div>
-                                            <div class="tooltip-body">
-                                                You need user management permissions to access CMS role management.
-                                                <div class="required-role">
-                                                    <i class="fas fa-key"></i>
-                                                    <span>Required: User Reader or higher</span>
-                                                </div>
-                                            </div>
-                                        </span>
-                                    </div>
-                                </li>
-                                {% endif %}
                             </ul>
                         </div>
                     </div>
+                    {% endif %}
                 </div>
             </nav>
 
             <!-- Main content -->
             <main class="col-md-9 ms-sm-auto col-lg-10 px-md-4 main">
-                {% if messages %}
-                    {% for message in messages %}
-                        <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags }}{% endif %} alert-dismissible fade show" role="alert">
-                            {{ message }}
-                            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-                        </div>
-                    {% endfor %}
-                {% endif %}
-
+                <!-- Django messages are now handled by toast system via JavaScript -->
+                
                 {% block content %}
                 {% endblock %}
             </main>
         </div>
     </div>
+
+    <!-- Global Toast Container -->
+    <div class="toast-container" id="globalToastContainer"></div>
 
     <!-- Quick User Search Modal -->
     <div class="modal fade" id="quickUserModal" tabindex="-1">
@@ -728,6 +1091,89 @@
         }
         
         const csrfToken = getCookie('csrftoken');
+    
+    // Global Toast Notification System
+    function showAlert(type, message, duration = 5000) {
+        const toastContainer = document.getElementById('globalToastContainer');
+        if (!toastContainer) {
+            console.warn('Global toast container not found');
+            return;
+        }
+        
+        // Create unique ID for this toast
+        const toastId = 'toast_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
+        
+        // Determine alert class and icon
+        const alertClass = type === 'error' ? 'danger' : type;
+        let icon = '';
+        switch(type) {
+            case 'success': icon = 'fas fa-check-circle'; break;
+            case 'error': icon = 'fas fa-exclamation-triangle'; break;
+            case 'warning': icon = 'fas fa-exclamation-circle'; break;
+            case 'info': icon = 'fas fa-info-circle'; break;
+            default: icon = 'fas fa-bell';
+        }
+        
+        // Create toast HTML
+        const toastHtml = `
+            <div class="admin-toast admin-toast-${alertClass} fade show" role="alert" id="${toastId}">
+                <button type="button" class="btn-close" aria-label="Close">×</button>
+                <div class="d-flex align-items-start">
+                    <i class="${icon} me-2 mt-1"></i>
+                    <div class="flex-grow-1">${message}</div>
+                </div>
+            </div>
+        `;
+        
+        // Add toast to container
+        toastContainer.insertAdjacentHTML('afterbegin', toastHtml);
+        
+        // Get the newly created toast element
+        const toastElement = document.getElementById(toastId);
+        
+        // Auto-remove after specified duration
+        const autoRemoveTimer = setTimeout(() => {
+            removeToast(toastElement);
+        }, duration);
+        
+        // Handle manual close button
+        const closeButton = toastElement.querySelector('.btn-close');
+        closeButton.addEventListener('click', () => {
+            clearTimeout(autoRemoveTimer);
+            removeToast(toastElement);
+        });
+        
+        // Remove toast function
+        function removeToast(element) {
+            if (!element || !element.parentElement) return;
+            
+            element.classList.add('removing');
+            setTimeout(() => {
+                if (element && element.parentElement) {
+                    element.remove();
+                }
+            }, 300); // Match animation duration
+        }
+        
+        // Clean up old toasts if too many
+        const maxToasts = 5;
+        const allToasts = toastContainer.querySelectorAll('.admin-toast');
+        if (allToasts.length > maxToasts) {
+            for (let i = maxToasts; i < allToasts.length; i++) {
+                removeToast(allToasts[i]);
+            }
+        }
+    }
+    
+    // Convert Django messages to toast notifications
+    document.addEventListener('DOMContentLoaded', function() {
+        {% if messages %}
+            {% for message in messages %}
+                const messageType = '{{ message.tags }}' === 'error' ? 'error' : '{{ message.tags }}';
+                showAlert(messageType, '{{ message|escapejs }}');
+            {% endfor %}
+        {% endif %}
+    });
     </script>
     
     <!-- HLS.js for video streaming -->
@@ -1011,6 +1457,95 @@
             section.addEventListener('shown.bs.collapse', function() {
                 localStorage.setItem(storageKey, 'true');
             });
+        });
+    });
+    </script>
+
+    <!-- Modal Fix JavaScript -->
+    <script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // Fix modal z-index and interaction issues
+        document.addEventListener('show.bs.modal', function(event) {
+            const modal = event.target;
+            
+            // Ensure modal has proper z-index (higher than any page content)
+            modal.style.zIndex = '10055';
+            
+            // Force pointer events
+            modal.style.pointerEvents = 'auto';
+            
+            // Find and fix modal content
+            const modalDialog = modal.querySelector('.modal-dialog');
+            const modalContent = modal.querySelector('.modal-content');
+            
+            if (modalDialog) {
+                modalDialog.style.zIndex = '10056';
+                modalDialog.style.pointerEvents = 'auto';
+                modalDialog.style.position = 'relative';
+            }
+            
+            if (modalContent) {
+                modalContent.style.zIndex = '10057';
+                modalContent.style.pointerEvents = 'auto';
+                modalContent.style.position = 'relative';
+                modalContent.style.backgroundColor = '#fff';
+            }
+        });
+        
+        // Ensure backdrop doesn't block modal content
+        document.addEventListener('shown.bs.modal', function(event) {
+            const modal = event.target;
+            const backdrop = document.querySelector('.modal-backdrop');
+            
+            if (backdrop) {
+                backdrop.style.zIndex = '10050';
+                backdrop.style.backgroundColor = 'rgba(0, 0, 0, 0.5)';
+                backdrop.style.pointerEvents = 'auto';
+            }
+            
+            // Ensure all modal interactive elements work
+            const interactiveElements = modal.querySelectorAll('button, input, select, textarea, a, [tabindex]');
+            interactiveElements.forEach(element => {
+                element.style.pointerEvents = 'auto';
+                element.style.position = 'relative';
+                element.style.zIndex = '1';
+            });
+            
+            // Force focus on the modal
+            modal.focus();
+        });
+        
+        // Handle modal backdrop clicks properly
+        document.addEventListener('click', function(event) {
+            if (event.target.classList.contains('modal')) {
+                // Only close modal if clicking the backdrop, not the modal content
+                const rect = event.target.querySelector('.modal-dialog').getBoundingClientRect();
+                const x = event.clientX;
+                const y = event.clientY;
+                
+                if (x < rect.left || x > rect.right || y < rect.top || y > rect.bottom) {
+                    // Clicked outside modal content, close it
+                    const modal = bootstrap.Modal.getInstance(event.target);
+                    if (modal) {
+                        modal.hide();
+                    }
+                }
+            }
+        });
+        
+        // Debug: log modal state changes
+        document.addEventListener('show.bs.modal', function(event) {
+            console.log('Modal opening:', event.target.id);
+        });
+        
+        document.addEventListener('shown.bs.modal', function(event) {
+            console.log('Modal opened:', event.target.id);
+            console.log('Modal z-index:', window.getComputedStyle(event.target).zIndex);
+            
+            const backdrop = document.querySelector('.modal-backdrop');
+            if (backdrop) {
+                console.log('Backdrop z-index:', window.getComputedStyle(backdrop).zIndex);
+            }
         });
     });
     </script>

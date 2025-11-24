@@ -10,6 +10,8 @@ import GlobalText from "./GlobalText";
 import { LinearGradient } from "expo-linear-gradient";
 import CoinIcon from "../../assets/homeScreen/SingleCoin.svg";
 import SecurePaymentBg from "../../assets/profilePage/SecurePaymentBg.svg";
+import BuyCoinsError from "../../assets/profilePage/Buycoinserror.svg";
+import LottieView from "lottie-react-native";
 import { getCoinPackages } from "../../api/payment";
 import { PurchaseService, CoinPackage } from "../../services/PurchaseService";
 import { typography } from "../../theme/typography";
@@ -17,6 +19,11 @@ import { useCommerceAnalytics } from "../../hooks/useAnalytics";
 import AnalyticsService from "../../services/AnalyticsService";
 import { useTranslation } from "react-i18next";
 import { trackEvent } from "../../services/posthog";
+import {
+  scaleSize,
+  scaleFontSize,
+  getResponsiveSpacing,
+} from "../../utils/responsiveUtils";
 
 interface CoinPurchaseComponentProps {
   fetchCallback: () => void;
@@ -25,11 +32,15 @@ interface CoinPurchaseComponentProps {
     price: number,
     currency: string
   ) => void;
+  onLoadingChange?: (loading: boolean) => void;
+  onErrorChange?: (hasError: boolean) => void;
 }
 
 const CoinPurchaseComponent: React.FC<CoinPurchaseComponentProps> = ({
   fetchCallback,
   onPurchaseSuccess,
+  onLoadingChange,
+  onErrorChange,
 }) => {
   const { t } = useTranslation();
   const [coinPackages, setCoinPackages] = useState<CoinPackage[]>([]);
@@ -42,7 +53,9 @@ const CoinPurchaseComponent: React.FC<CoinPurchaseComponentProps> = ({
   const fetchCoinPackages = async () => {
     try {
       setLoading(true);
+      onLoadingChange?.(true);
       setError(null);
+      onErrorChange?.(false);
       const response = await getCoinPackages();
       setCoinPackages(response.data);
 
@@ -60,8 +73,10 @@ const CoinPurchaseComponent: React.FC<CoinPurchaseComponentProps> = ({
     } catch (error) {
       console.error("Failed to fetch coin packages:", error);
       setError(t("coin_purchase_component.load_error"));
+      onErrorChange?.(true);
     } finally {
       setLoading(false);
+      onLoadingChange?.(false);
     }
   };
   useEffect(() => {
@@ -99,9 +114,13 @@ const CoinPurchaseComponent: React.FC<CoinPurchaseComponentProps> = ({
     });
 
     const result = await PurchaseService.purchaseCoinPackage(pkg, {
-      onLoading: setLoading,
+      onLoading: (loading: boolean) => {
+        setLoading(loading);
+        onLoadingChange?.(loading);
+      },
       onError: async (error) => {
         setError(error);
+        onErrorChange?.(true);
 
         // Track PostHog: Purchase failed
         await trackEvent("coin_purchase_failed", {
@@ -133,6 +152,9 @@ const CoinPurchaseComponent: React.FC<CoinPurchaseComponentProps> = ({
         });
       },
       onSuccess: async (totalCoins, price, currency) => {
+        // Clear error state on successful purchase
+        onErrorChange?.(false);
+
         // Track PostHog: Purchase successful - critical for revenue tracking
         await trackEvent("coin_purchase_completed", {
           package_id: pkg.id,
@@ -175,19 +197,31 @@ const CoinPurchaseComponent: React.FC<CoinPurchaseComponentProps> = ({
   };
   return (
     <View style={styles.container}>
-      {/* Loading/Error States */}
+      {/* Loading State with Lottie */}
       {loading && (
         <View style={styles.loadingContainer}>
-          <GlobalText style={[typography.bodyText]}>
-            {t("coin_purchase_component.loading")}
+          <LottieView
+            source={require("../../assets/animations/coin_loading.json")}
+            autoPlay
+            loop
+            style={styles.lottieAnimation}
+          />
+          <GlobalText style={styles.loadingText}>
+            Loading packages...
           </GlobalText>
         </View>
       )}
 
+      {/* Error State */}
       {error && (
         <View style={styles.errorContainer}>
+          <BuyCoinsError
+            width={scaleSize(60)}
+            height={scaleSize(60)}
+            style={styles.errorIcon}
+          />
           <GlobalText style={[typography.smallText, styles.errorText]}>
-            {error}
+            Loading Failed Please. Try again in a moment
           </GlobalText>
         </View>
       )}
@@ -205,7 +239,7 @@ const CoinPurchaseComponent: React.FC<CoinPurchaseComponentProps> = ({
               style={styles.packageItem}
             >
               <View style={styles.coinIcon}>
-                <CoinIcon width={40} height={40} />
+                <CoinIcon width={scaleSize(40)} height={scaleSize(40)} />
               </View>
 
               <View style={styles.packageContent}>
@@ -243,7 +277,7 @@ const CoinPurchaseComponent: React.FC<CoinPurchaseComponentProps> = ({
 
         {/* Secure Payment Section */}
         <View style={styles.securePaymentContainer}>
-          <SecurePaymentBg width="100%" height={150} />
+          <SecurePaymentBg width="100%" height={scaleSize(150)} />
         </View>
       </ScrollView>
     </View>
@@ -257,31 +291,46 @@ const styles = StyleSheet.create({
     width: "100%",
   },
   loadingContainer: {
-    padding: 20,
+    padding: getResponsiveSpacing(20),
     alignItems: "center",
   },
+  lottieAnimation: {
+    width: scaleSize(100),
+    height: scaleSize(100),
+    marginBottom: getResponsiveSpacing(10),
+  },
+  loadingText: {
+    ...typography.bodyText,
+    color: "#FFFFFF",
+    textAlign: "center",
+    fontSize: scaleFontSize(16),
+    fontWeight: "500",
+  },
   errorContainer: {
-    padding: 10,
-    backgroundColor: "#ff444420",
-    borderRadius: 8,
-    marginBottom: 10,
+    padding: getResponsiveSpacing(20),
+    marginBottom: getResponsiveSpacing(10),
+    alignItems: "center",
+  },
+  errorIcon: {
+    marginBottom: getResponsiveSpacing(10),
   },
   errorText: {
-    color: "#ff4444",
+    color: "#FFFFFF",
     textAlign: "center",
+    fontSize: scaleFontSize(14),
   },
 
   packageItem: {
     width: "100%",
-    borderRadius: 10,
+    borderRadius: scaleSize(10),
     borderWidth: 1,
     borderColor: "#929596",
-    padding: 14,
+    padding: getResponsiveSpacing(14),
     flexDirection: "row",
-    marginBottom: 12,
+    marginBottom: getResponsiveSpacing(12),
   },
   coinIcon: {
-    marginRight: 8,
+    marginRight: getResponsiveSpacing(8),
     justifyContent: "center",
     alignItems: "center",
   },
@@ -292,13 +341,15 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: 5,
+    marginBottom: getResponsiveSpacing(5),
   },
   coinAmount: {
     color: "#5D3208",
+    fontSize: scaleFontSize(16),
   },
   price: {
     color: "#5D3208",
+    fontSize: scaleFontSize(16),
   },
   packageDetails: {
     flexDirection: "row",
@@ -306,18 +357,20 @@ const styles = StyleSheet.create({
   },
   bonusText: {
     color: "#8B4513",
+    fontSize: scaleFontSize(14),
   },
   pricePerCoin: {
     color: "#5D3208",
+    fontSize: scaleFontSize(14),
   },
   securePaymentContainer: {
     alignItems: "center",
     overflow: "hidden",
-    marginBottom: 16,
+    marginBottom: getResponsiveSpacing(16),
   },
   purchaseButtonText: {
     color: "#fff",
-    fontSize: 16,
+    fontSize: scaleFontSize(16),
     fontWeight: "bold",
   },
 });

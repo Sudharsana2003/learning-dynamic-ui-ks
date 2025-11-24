@@ -1,3 +1,4 @@
+import { Show } from "@/screens/SearchScreen";
 import apiClient from "api/apiClient";
 
 export interface SearchPaginationInfo {
@@ -10,6 +11,7 @@ export interface SearchPaginationInfo {
 
 export interface SearchResponse {
   results: any[];
+  you_might_like: Show[];
   pagination: SearchPaginationInfo;
   query: string;
 }

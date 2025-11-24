@@ -502,15 +502,5 @@ function updateDashboard() {
 
 // Update every 5 minutes
 setInterval(updateDashboard, 300000);
-
-function showAlert(type, message) {
-    const alertHtml = `
-        <div class="alert alert-${type === 'error' ? 'danger' : type} alert-dismissible fade show" role="alert">
-            ${message}
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-        </div>
-    `;
-    document.querySelector('.container-fluid').insertAdjacentHTML('afterbegin', alertHtml);
-}
 </script>
 {% endblock %}

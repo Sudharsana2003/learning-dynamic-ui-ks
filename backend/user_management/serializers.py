@@ -5,19 +5,33 @@ from language.serializers import LanguageSerializer
 
 
 class LanguageUpdateSerializer(serializers.Serializer):
-    language_code = serializers.CharField(max_length=5)
+    """Serializer for updating user language preferences.
 
-    def validate_language_code(self, value):
-        # Check if the language code exists
-        if not Language.objects.filter(code=value).exists():
-            raise serializers.ValidationError(f"Invalid language code: {value}")
-        return value
+    Supports updating one or both of:
+    - language_code:    Audio playback language
+    - app_language_code: UI / interface language
+    """
+    language_code = serializers.CharField(max_length=5, required=False, allow_null=True)
+    app_language_code = serializers.CharField(max_length=5, required=False, allow_null=True)
+
+    def validate(self, attrs):
+        # Ensure at least one field provided
+        if not attrs.get('language_code') and not attrs.get('app_language_code'):
+            raise serializers.ValidationError("Provide at least one of language_code or app_language_code")
+
+        # Validate existence independently
+        for field in ('language_code', 'app_language_code'):
+            code = attrs.get(field)
+            if code and not Language.objects.filter(code=code).exists():
+                raise serializers.ValidationError({field: f"Invalid language code: {code}"})
+        return attrs
 
 
 class UserProfileSerializer(serializers.ModelSerializer):
     coin_balance = serializers.SerializerMethodField()
     image = serializers.ImageField()
-    audio_language = LanguageSerializer(read_only=True) 
+    audio_language = LanguageSerializer(read_only=True)
+    app_language = LanguageSerializer(read_only=True)
     
     class Meta:
         model = CustomUser
@@ -27,7 +41,8 @@ class UserProfileSerializer(serializers.ModelSerializer):
             'phone_number', 
             'image', 
             'coin_balance',
-            'audio_language'
+            'audio_language',
+            'app_language'
         ]
         read_only_fields = ['id', 'phone_number', 'coin_balance']
     

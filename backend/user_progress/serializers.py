@@ -165,10 +165,15 @@ class EpisodePlaybackSerializer(serializers.Serializer):
 
 
 class VideoAccessRequestSerializer(serializers.Serializer):
-    """Serializer for video access requests"""
+    """Serializer for video access requests with language support"""
 
     episode_id = serializers.IntegerField(min_value=1)
-    quality = serializers.CharField(max_length=20, required=False, default="auto")
+    language_code = serializers.CharField(
+        max_length=10,
+        required=False,
+        allow_blank=True,
+        help_text="Language code for audio track (e.g., 'hi', 'ta', 'en')"
+    )
 
     def validate_episode_id(self, value):
         """Validate that episode exists and is active"""
@@ -177,14 +182,13 @@ class VideoAccessRequestSerializer(serializers.Serializer):
             return value
         except Episode.DoesNotExist:
             raise serializers.ValidationError("Episode not found or not available")
-
-    def validate_quality(self, value):
-        """Validate quality parameter"""
-        valid_qualities = ["auto", "240p", "360p",
-                           "480p", "720p", "1080p", "1440p", "2160p"]
-        if value not in valid_qualities:
-            raise serializers.ValidationError(
-                f"Invalid quality. Must be one of: {', '.join(valid_qualities)}")
+    
+    def validate_language_code(self, value):
+        """Validate language code if provided"""
+        if value:
+            from language.models import Language
+            if not Language.objects.filter(code=value, is_active=True).exists():
+                raise serializers.ValidationError(f"Language '{value}' is not available")
         return value
 
 
@@ -213,6 +217,7 @@ class EpisodeListSerializer(serializers.ModelSerializer):
         request = self.context.get('request')
         if request and hasattr(request, 'user') and request.user.is_authenticated:
             from .models import UserEpisodeUnlock
+            
             return not UserEpisodeUnlock.objects.filter(
                 user=request.user,
                 episode=obj

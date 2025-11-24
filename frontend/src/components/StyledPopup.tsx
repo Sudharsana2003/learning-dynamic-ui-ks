@@ -1,0 +1,206 @@
+import React from "react";
+import { View, StyleSheet, TouchableOpacity } from "react-native";
+import GlobalText from "./common/GlobalText";
+import { LinearGradient } from "expo-linear-gradient";
+import Modal from "react-native-modal";
+import { typography } from "../theme/typography";
+import { scaleSize, scaleFontSize } from "../utils/responsiveUtils";
+import { useTranslation } from "react-i18next";
+
+interface StyledPopupAction {
+  text: string;
+  onPress: () => void;
+  style?: "primary" | "secondary";
+  disabled?: boolean;
+}
+
+interface StyledPopupProps {
+  isVisible: boolean;
+  title?: string;
+  message?: string;
+  primaryAction?: StyledPopupAction;
+  secondaryAction?: StyledPopupAction;
+  onBackdropPress?: () => void;
+  showCloseButton?: boolean;
+  type?: "normal" | "error" | "success" | "warning";
+}
+
+const StyledPopup: React.FC<StyledPopupProps> = ({
+  isVisible,
+  title,
+  message,
+  primaryAction,
+  secondaryAction,
+  onBackdropPress,
+  showCloseButton = false,
+  type = "normal",
+}) => {
+  const { t } = useTranslation();
+
+  const getGradientColors = (): [string, string] => {
+    return ["#CF2E4E", "#FF6B35"];
+  };
+
+  const handleBackdropPress = () => {
+    if (onBackdropPress) {
+      onBackdropPress();
+    } else if (showCloseButton && secondaryAction) {
+      secondaryAction.onPress();
+    }
+  };
+
+  const handleBackButtonPress = () => {
+    if (secondaryAction) {
+      secondaryAction.onPress();
+    } else if (onBackdropPress) {
+      onBackdropPress();
+    }
+  };
+
+  return (
+    <Modal
+      isVisible={isVisible}
+      onBackdropPress={handleBackdropPress}
+      onBackButtonPress={handleBackButtonPress}
+      backdropOpacity={0.5}
+      style={styles.modal}
+      useNativeDriver={true}
+      useNativeDriverForBackdrop={true}
+      hideModalContentWhileAnimating={true}
+    >
+      <View style={styles.container}>
+        {/* Title */}
+        {title && (
+          <GlobalText style={[typography.heading2, styles.title]}>
+            {title}
+          </GlobalText>
+        )}
+
+        {/* Message */}
+        {message && (
+          <GlobalText style={[typography.bodyText, styles.message]}>
+            {message}
+          </GlobalText>
+        )}
+
+        {/* Buttons Container */}
+        {(primaryAction || secondaryAction) && (
+          <View
+            style={[
+              styles.buttonContainer,
+              !secondaryAction && styles.singleButtonLayout,
+            ]}
+          >
+            {/* Secondary Button */}
+            {secondaryAction && (
+              <TouchableOpacity
+                style={styles.cancelButton}
+                onPress={secondaryAction.onPress}
+                activeOpacity={0.8}
+                disabled={secondaryAction.disabled}
+              >
+                <GlobalText style={[typography.bodyText]}>
+                  {secondaryAction.text}
+                </GlobalText>
+              </TouchableOpacity>
+            )}
+
+            {/* Primary Button */}
+            {primaryAction && (
+              <TouchableOpacity
+                style={[
+                  !secondaryAction && styles.singleButtonContainer,
+                ]}
+                onPress={primaryAction.onPress}
+                activeOpacity={0.8}
+                disabled={primaryAction.disabled}
+              >
+                <LinearGradient
+                  colors={getGradientColors()}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 0 }}
+                  style={[
+                    styles.logoutButton,
+                    primaryAction.disabled && styles.disabledButton,
+                  ]}
+                >
+                  <GlobalText style={[typography.bodyText]}>
+                    {primaryAction.text}
+                  </GlobalText>
+                </LinearGradient>
+              </TouchableOpacity>
+            )}
+          </View>
+        )}
+      </View>
+    </Modal>
+  );
+};
+
+const styles = StyleSheet.create({
+  modal: {
+    justifyContent: "center",
+    alignItems: "center",
+    margin: scaleSize(20),
+  },
+  container: {
+    backgroundColor: "#2A2A2A",
+    borderRadius: scaleSize(10),
+    padding: scaleSize(24),
+    gap: scaleSize(24),
+    width: "100%",
+    maxWidth: scaleSize(320),
+    shadowColor: "#000",
+    shadowOffset: {
+      width: 0,
+      height: 1,
+    },
+    shadowOpacity: 0.25,
+    shadowRadius: 3,
+    elevation: 5,
+  },
+  title: {
+    color: "#FFFFFF",
+    textAlign: "center",
+  },
+  message: {
+    color: "#CCCCCC",
+    textAlign: "center",
+    lineHeight: 22,
+  },
+  buttonContainer: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    gap: scaleSize(10), 
+  },
+  singleButtonLayout: {
+    justifyContent: "center",
+  },
+  singleButtonContainer: {
+    flex: 1,
+  },
+  cancelButton: {
+    backgroundColor: "transparent",
+    borderWidth: 1,
+    borderColor: "#fff", 
+    borderRadius: 25,
+    paddingVertical: scaleSize(8), 
+    paddingHorizontal: scaleSize(40), 
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  
+  logoutButton: {
+    borderRadius: scaleSize(25),
+    paddingVertical: scaleSize(8), 
+    paddingHorizontal: scaleSize(40), 
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  disabledButton: {
+    opacity: 0.6,
+  },
+});
+
+export default StyledPopup;

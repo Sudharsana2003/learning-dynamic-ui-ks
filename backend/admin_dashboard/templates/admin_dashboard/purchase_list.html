@@ -227,9 +227,14 @@
                     {% endfor %}
                 </select>
             </div>
-            <div class="col-md-3">
+            <div class="col-md-2">
                 <button type="submit" class="btn btn-primary w-100">
                     <i class="fas fa-filter"></i> Apply Filters
+                </button>
+            </div>
+            <div class="col-md-1">
+                <button type="button" class="btn btn-outline-secondary w-100" onclick="resetFilters()">
+                    <i class="fas fa-undo"></i> Reset
                 </button>
             </div>
         </form>
@@ -460,7 +465,7 @@ function executeRefund() {
     const reason = document.getElementById('refundReason').value;
     
     if (!reason.trim()) {
-        alert('Please enter a refund reason.');
+        showAlert('warning', 'Please enter a refund reason.');
         return;
     }
     
@@ -581,22 +586,10 @@ document.getElementById('autoRefresh').addEventListener('change', function() {
     }
 });
 
-function showAlert(type, message) {
-    const alertHtml = `
-        <div class="alert alert-${type === 'error' ? 'danger' : type} alert-dismissible fade show" role="alert">
-            ${message}
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-        </div>
-    `;
-    document.querySelector('.container-fluid').insertAdjacentHTML('afterbegin', alertHtml);
-    
-    // Auto-remove alert after 5 seconds
-    setTimeout(() => {
-        const alert = document.querySelector('.alert');
-        if (alert) {
-            bootstrap.Alert.getInstance(alert)?.close();
-        }
-    }, 5000);
+function resetFilters() {
+    // Reset all filters to their default values and redirect to clean URL
+    const baseUrl = window.location.pathname;
+    window.location.href = baseUrl;
 }
 
 // Real-time order status updates (WebSocket would be ideal here)

@@ -1,6 +1,7 @@
 from django.urls import path
 from . import views
 from . import access_views
+from . import api_views
 
 app_name = 'admin_dashboard'
 
@@ -16,16 +17,19 @@ urlpatterns = [
     # Dashboard home
     path('', views.dashboard_home, name='dashboard_home'),
 
-    # Access Management (User Reader+ can access)
+    # Access Management (Super Admin only)
     path('access-management/', access_views.access_management, name='access_management'),
     path('access-management/toggle-cms-access/',
          access_views.toggle_cms_access, name='toggle_cms_access'),
     path('access-management/assign-role/', access_views.assign_role, name='assign_role'),
     path('access-management/remove-cms-access/',
          access_views.remove_cms_access, name='remove_cms_access'),
-    path('access-management/search-users/',
-         access_views.search_non_cms_users, name='search_non_cms_users'),
-    path('access-management/add-user/', access_views.add_user_to_cms, name='add_user_to_cms'),
+    path('access-management/create-cms-user/', access_views.create_cms_user, name='create_cms_user'),
+    
+    # CMS User Management (Super Admin only)
+    path('cms-users/<int:user_id>/', access_views.cms_user_detail, name='cms_user_detail'),
+    path('cms-users/<int:user_id>/edit/', access_views.cms_user_edit, name='cms_user_edit'),
+    path('cms-users/<int:user_id>/delete/', access_views.cms_user_delete, name='cms_user_delete'),
 
     # Show management
     path('shows/', views.show_list, name='show_list'),
@@ -100,6 +104,7 @@ urlpatterns = [
          views.purchase_refund, name='purchase_refund'),
     path('revenue/', views.revenue_dashboard, name='revenue_dashboard'),
     path('coin-packages/', views.coin_package_management, name='coin_package_management'),
+    path('coin-packages/<int:package_id>/toggle-active/', views.coin_package_toggle_active, name='coin_package_toggle_active'),
     path('analytics/', views.analytics_dashboard, name='analytics_dashboard'),
 
     # Analytics endpoints
@@ -123,6 +128,9 @@ urlpatterns = [
     path('languages/<int:language_id>/edit/', views.language_edit, name='language_edit'),
     path('languages/<int:language_id>/delete/', views.language_delete, name='language_delete'),
     
+    # CDN Settings
+    path('settings/cdn/', views.cdn_settings, name='cdn_settings'),
+
     # Reports and Analytics
     path('reports/coin-grants/', views.coin_grant_report, name='coin_grant_report'),
     path('reports/coins-unlocks/', views.coins_unlock_dashboard, name='coins_unlock_dashboard'),
@@ -130,4 +138,39 @@ urlpatterns = [
     path('reports/top-users-coins/', views.top_users_by_coins, name='top_users_by_coins'),
     path('reports/order-summary/', views.order_summary_report, name='order_summary_report'),
     path('reports/order-summary/export/', views.export_order_summary, name='export_order_summary'),
+
+    # Multi-Provider Video Management API (NEW)
+    path('api/episodes/<int:episode_id>/update-provider/', 
+         api_views.update_episode_provider, name='api_update_provider'),
+    path('api/episodes/<int:episode_id>/upload-cloudflare/', 
+         api_views.upload_cloudflare_video, name='api_upload_cloudflare'),
+    path('api/episodes/<int:episode_id>/upload-cloudflare-url/', 
+         api_views.upload_cloudflare_url, name='api_upload_cloudflare_url'),
+    path('api/episodes/<int:episode_id>/upload-bunny/', 
+         api_views.upload_bunny_video, name='api_upload_bunny'),
+    
+    # Language-specific video uploads (separate videos per language)
+    path('api/audio-tracks/<int:track_id>/upload-cloudflare/', 
+         api_views.upload_cloudflare_language_video, name='api_upload_cloudflare_language'),
+    path('api/audio-tracks/<int:track_id>/upload-bunny/', 
+         api_views.upload_bunny_language_video, name='api_upload_bunny_language'),
+    
+    path('api/audio-tracks/<int:track_id>/update-video-id/', 
+         api_views.update_audio_track_video_id, name='api_update_track_video_id'),
+    path('api/episodes/<int:episode_id>/add-language/', 
+         api_views.add_episode_language, name='api_add_language'),
+    path('api/audio-tracks/<int:track_id>/remove/', 
+         api_views.remove_episode_language, name='api_remove_language'),
+    path('api/episodes/<int:episode_id>/refresh-cloudflare-status/', 
+         api_views.refresh_cloudflare_status, name='api_refresh_cloudflare_status'),
+    path('api/episodes/<int:episode_id>/refresh-bunny-status/', 
+         api_views.refresh_bunny_status, name='api_refresh_bunny_status'),
+    path('api/episodes/<int:episode_id>/remove-cloudflare-video/', 
+         api_views.remove_cloudflare_video, name='api_remove_cloudflare_video'),
+    path('api/episodes/<int:episode_id>/remove-bunny-video/', 
+         api_views.remove_bunny_video, name='api_remove_bunny_video'),
+    path('api/episodes/<int:episode_id>/cloudflare-preview-url/', 
+         api_views.get_cloudflare_preview_url, name='api_cloudflare_preview_url'),
+    path('api/episodes/<int:episode_id>/bunny-preview-url/', 
+         api_views.get_bunny_preview_url, name='api_bunny_preview_url'),
 ]

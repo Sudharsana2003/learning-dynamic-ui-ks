@@ -33,6 +33,7 @@ from .permissions import (
     requires_user_admin,
     requires_any_cms_role,
     requires_coin_reader,
+    requires_coin_manager,
     requires_coin_permission,
     check_role_permission,
 )
@@ -48,6 +49,7 @@ def dashboard_login(request):
     Custom login view for admin dashboard only.
     Does NOT grant access to Django admin (/admin/).
     Requires allow_cms_login permission.
+    Supports authentication via email only.
     """
     from .permissions import check_cms_access
 
@@ -56,12 +58,21 @@ def dashboard_login(request):
         return redirect('admin_dashboard:dashboard_home')
 
     if request.method == 'POST':
-        username = request.POST.get('username')
+        email = request.POST.get('email')
         password = request.POST.get('password')
         remember_me = request.POST.get('remember_me')
 
-        # Authenticate user
-        user = authenticate(request, username=username, password=password)
+        user = None
+        
+        # Authenticate via email only
+        if email:
+            try:
+                # Find user by email
+                user_obj = CustomUser.objects.get(email=email)
+                # Try authenticating with the username
+                user = authenticate(request, username=user_obj.username, password=password)
+            except CustomUser.DoesNotExist:
+                user = None
 
         if user is not None:
             # Check if user has CMS access permission
@@ -77,7 +88,7 @@ def dashboard_login(request):
                     request.session.set_expiry(2592000)  # 30 days in seconds
 
                 messages.success(
-                    request, f'Welcome back, {user.full_name or user.username}!')
+                    request, f'Welcome back, {user.full_name or user.email}!')
 
                 # Redirect to next URL or dashboard home
                 next_url = request.POST.get('next') or request.GET.get('next')
@@ -88,7 +99,7 @@ def dashboard_login(request):
                 messages.error(
                     request, 'You do not have CMS access permission. Please contact your administrator.')
         else:
-            messages.error(request, 'Invalid username or password.')
+            messages.error(request, 'Invalid email or password.')
 
     # Get next URL for redirect after login
     next_url = request.GET.get('next', '')
@@ -168,8 +179,12 @@ def dashboard_home(request):
     total_shows = Show.objects.count()
     total_episodes = Episode.objects.count()
     active_episodes = Episode.objects.filter(is_active=True).count()
+    # Count episodes processing on either provider
+    from django.db.models import Q
     processing_episodes = Episode.objects.filter(
-        processing_status__in=['pending', 'uploading', 'processing']).count()
+        Q(cloudflare_processing_status__in=['pending', 'uploading', 'processing']) |
+        Q(bunny_processing_status__in=['pending', 'uploading', 'processing'])
+    ).distinct().count()
 
     # Recent episodes
     recent_episodes = Episode.objects.select_related('show').order_by('-created_at')[:5]
@@ -215,15 +230,28 @@ def show_list(request):
     """List all shows with search and filtering - Content Reader+ access"""
     shows = Show.objects.all().select_related('genre')
 
-    # Search functionality
+    # Enhanced search functionality - search across show names, episode names, genres, descriptions, and tags
     search_query = request.GET.get('search')
-    if search_query:
-        shows = shows.filter(title__icontains=search_query)
+    if search_query and search_query.strip() and search_query.lower() != 'none':
+        from django.db.models import Q
+        shows = shows.filter(
+            Q(title__icontains=search_query) |  # Show name
+            Q(description__icontains=search_query) |  # Show description
+            Q(tags__icontains=search_query) |  # Show tags
+            Q(episodes__title__icontains=search_query) |  # Episode names
+            Q(genre__name__icontains=search_query)  # Genre name
+        ).distinct()
 
     # Genre filter
     genre_filter = request.GET.get('genre')
-    if genre_filter:
-        shows = shows.filter(genre_id=genre_filter)
+    if genre_filter and genre_filter.strip():
+        try:
+            # Convert to integer for proper filtering
+            genre_id = int(genre_filter)
+            shows = shows.filter(genre_id=genre_id)
+        except (ValueError, TypeError):
+            # Invalid genre ID, ignore filter
+            genre_filter = None
 
     # Pagination
     paginator = Paginator(shows, 20)
@@ -633,18 +661,35 @@ def episode_edit(request, episode_id):
 @login_required
 @requires_content_reader
 def episode_detail(request, episode_id):
-    """Episode detail page with video upload and audio tracks - Content Reader+ access"""
+    """
+    Episode detail page with multi-provider video upload and audio tracks.
+    Supports Cloudflare Stream and Bunny CDN with per-language videos.
+    Content Reader+ access
+    """
+    from django.contrib import messages as django_messages
+    
+    # Clear any stale messages from previous actions
+    storage = django_messages.get_messages(request)
+    storage.used = True
+    
     episode = get_object_or_404(Episode, id=episode_id)
     audio_tracks = episode.audio_tracks.all().select_related('language')
-    languages = Language.objects.all()
+    all_languages = Language.objects.all().order_by('name')
+    
+    # Get languages not yet added to this episode
+    existing_language_ids = audio_tracks.values_list('language_id', flat=True)
+    available_languages = all_languages.exclude(id__in=existing_language_ids)
 
     context = {
         'episode': episode,
         'audio_tracks': audio_tracks,
-        'languages': languages,
+        'available_languages': available_languages,
+        'all_languages': all_languages,
         'user_role': get_user_role(request.user),
     }
-    return render(request, 'admin_dashboard/episode_detail.html', context)
+    
+    # Use new multi-provider template
+    return render(request, 'admin_dashboard/episode_video_management.html', context)
 
 # Video Upload Views
 
@@ -729,8 +774,8 @@ def upload_from_url(request, episode_id):
         if response.success:
             # Update episode with new video ID
             episode.cloudflare_video_id = response.data['video_id']
-            episode.processing_status = 'queued'
-            episode.save(update_fields=['cloudflare_video_id', 'processing_status'])
+            episode.cloudflare_processing_status = 'processing'
+            episode.save(update_fields=['cloudflare_video_id', 'cloudflare_processing_status'])
 
             logger.info(
                 f"URL upload initiated for episode {episode_id}, video_id: {response.data['video_id']}")
@@ -862,12 +907,10 @@ def bunny_upload_from_url(request, episode_id):
         )
 
         if response.success:
-            # Update episode with new video ID and set provider
+            # Update episode with new video ID
             episode.bunny_video_id = response.data['video_id']
-            episode.video_provider = 'bunny'
-            episode.processing_status = 'queued'
-            episode.save(update_fields=['bunny_video_id',
-                         'video_provider', 'processing_status'])
+            episode.bunny_processing_status = 'processing'
+            episode.save(update_fields=['bunny_video_id', 'bunny_processing_status'])
 
             logger.info(
                 f"Bunny CDN URL upload initiated for episode {episode_id}, video_id: {response.data['video_id']}")
@@ -924,11 +967,11 @@ def generate_bunny_preview_url(request, episode_id):
     episode = get_object_or_404(Episode, id=episode_id)
 
     # Admin preview check: video must be ready but doesn't need to be active
-    if not episode.bunny_video_id or episode.processing_status != 'ready':
+    if not episode.bunny_video_id or episode.bunny_processing_status != 'ready':
         return JsonResponse({
             'success': False,
             'error': 'Video not ready for preview',
-            'status': episode.processing_status
+            'status': episode.bunny_processing_status
         }, status=400)
 
     try:
@@ -1194,14 +1237,14 @@ def generate_preview_url(request, episode_id):
     has_video = False
     video_provider = None
 
-    if episode.video_provider == 'bunny' and episode.bunny_video_id:
+    if episode.primary_provider == 'bunny' and episode.bunny_video_id:
         has_video = True
         video_provider = 'bunny'
     elif episode.cloudflare_video_id:
         has_video = True
         video_provider = 'cloudflare'
 
-    if not has_video or episode.processing_status != 'ready':
+    if not has_video or episode.current_processing_status != 'ready':
         return JsonResponse({
             'success': False,
             'error': 'Video not ready for preview',
@@ -1327,7 +1370,7 @@ def refresh_video_status(request, episode_id):
 
     try:
         # Determine which provider to refresh based on episode configuration
-        if episode.video_provider == 'bunny' and episode.bunny_video_id:
+        if episode.primary_provider == 'bunny' and episode.bunny_video_id:
             status_updated = episode.refresh_bunny_status()
             provider = 'bunny'
             current_status = episode.bunny_processing_status
@@ -3380,6 +3423,38 @@ def coin_package_management(request):
 
 
 @login_required
+@requires_coin_manager
+def coin_package_toggle_active(request, package_id):
+    """Toggle coin package active status - Coin Manager+ access"""
+    if request.method == 'POST':
+        from payment_integration.models import CoinPackage
+        
+        package = get_object_or_404(CoinPackage, id=package_id)
+        package.is_active = not package.is_active
+        package.save()
+        
+        status = 'enabled' if package.is_active else 'disabled'
+        messages.success(request, f'Package {status}')
+        
+        # Track event
+        try:
+            from core.analytics_middleware import capture_event
+            capture_event(
+                request.user.id,
+                'coin_package_toggled',
+                {
+                    'package_id': package.id,
+                    'package_name': package.name,
+                    'new_status': 'active' if package.is_active else 'inactive'
+                }
+            )
+        except:
+            pass  # Analytics is optional
+    
+    return redirect('admin_dashboard:coin_package_management')
+
+
+@login_required
 @requires_revenue_reader
 def episode_views_api(request):
     """API endpoint for episode view analytics - Revenue Reader+ access"""
@@ -4621,9 +4696,9 @@ def order_summary_report(request):
     from django.db.models import Sum, Count, Avg, Q, F, DecimalField
     from django.db.models.functions import TruncDate
     
-    # Get filter parameters
+    # Get filter parameters - PRESERVE exact user input
     date_range_type = request.GET.get('date_range_type', 'quick')
-    days = request.GET.get('days', '7')  # Default to 7 days to match component
+    days = request.GET.get('days', '')  # Keep as submitted by user - no automatic default
     date_from_str = request.GET.get('date_from', '')
     date_to_str = request.GET.get('date_to', '')
     status_filter = request.GET.get('status', 'all')
@@ -4634,9 +4709,12 @@ def order_summary_report(request):
     # Base query
     orders_query = PurchaseOrder.objects.select_related('user', 'package')
     
-    # Apply date filters (simplified to match date_filter component)
+    # Apply date filters - PRESERVE USER SELECTION
     date_from = None
     date_to = None
+    
+    # Track if this is initial page load (no filter params submitted)
+    is_initial_load = not any(request.GET.get(param) for param in ['date_range_type', 'days', 'date_from', 'date_to'])
     
     if date_range_type == 'custom' and date_from_str and date_to_str:
         # Custom date range
@@ -4659,8 +4737,8 @@ def order_summary_report(request):
             )
         except ValueError:
             messages.error(request, 'Invalid date format.')
-            date_from = timezone.now() - timedelta(days=7)
-            orders_query = orders_query.filter(created_at__gte=date_from)
+            # Don't reset to defaults - preserve original state
+            pass
     elif days and days != 'all':
         # Quick select (1, 7, or custom days from component)
         try:
@@ -4668,13 +4746,18 @@ def order_summary_report(request):
             date_from = timezone.now() - timedelta(days=days_int)
             orders_query = orders_query.filter(created_at__gte=date_from)
         except ValueError:
-            messages.warning(request, 'Invalid date range. Showing last 7 days.')
+            messages.warning(request, 'Invalid date range.')
+            # Don't reset to defaults - preserve original state
+            pass
+    else:
+        # ONLY default to 7 days if this is the initial page load (no filter params)
+        if is_initial_load:
+            # First-time page load - set reasonable default
+            days = '7'
             date_from = timezone.now() - timedelta(days=7)
             orders_query = orders_query.filter(created_at__gte=date_from)
-    else:
-        # Default to last 7 days
-        date_from = timezone.now() - timedelta(days=7)
-        orders_query = orders_query.filter(created_at__gte=date_from)
+        # If user has set filters but they resulted in empty params, DON'T override
+        # Let them see whatever their current selection returns (even if empty)
     
     # Apply other filters
     if status_filter != 'all':
@@ -5096,4 +5179,45 @@ def export_order_summary(request):
             ])
     
     return response
+
+
+@login_required
+@requires_content_admin
+def cdn_settings(request):
+    """
+    Global CDN settings management page.
+    Content Admin+ access required.
+    """
+    from contents.models import VideoStreamingSettings
+    
+    settings = VideoStreamingSettings.get_settings()
+    
+    if request.method == 'POST':
+        default_provider = request.POST.get('default_provider')
+        
+        if default_provider in ['cloudflare', 'bunny']:
+            settings.default_provider = default_provider
+            settings.updated_by = request.user
+            settings.save()
+            
+            messages.success(request, f'CDN default provider updated to {default_provider.title()}')
+            return redirect('admin_dashboard:cdn_settings')
+        else:
+            messages.error(request, 'Invalid provider selected')
+    
+    # Count episodes using each provider setting
+    from contents.models import Episode
+    episodes_using_default = Episode.objects.filter(preferred_provider='default').count()
+    episodes_using_cloudflare = Episode.objects.filter(preferred_provider='cloudflare').count()
+    episodes_using_bunny = Episode.objects.filter(preferred_provider='bunny').count()
+    
+    context = {
+        'settings': settings,
+        'episodes_using_default': episodes_using_default,
+        'episodes_using_cloudflare': episodes_using_cloudflare,
+        'episodes_using_bunny': episodes_using_bunny,
+        'user_role': get_user_role(request.user),
+    }
+    
+    return render(request, 'admin_dashboard/cdn_settings.html', context)
 

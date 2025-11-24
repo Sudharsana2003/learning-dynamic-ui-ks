@@ -5,7 +5,6 @@ import {
   TouchableOpacity,
   SafeAreaView,
   Image,
-  Alert,
   Clipboard,
   ActivityIndicator,
   Platform,
@@ -21,6 +20,8 @@ import { AuthContext } from "../../App";
 import { usePurchaseToast } from "../hooks/usePurchaseToast";
 import { useUserBalance } from "../contexts/UserBalanceContext";
 import { useUserPreferences } from "../contexts/UserPreferencesContext";
+import { usePopup } from "../contexts/PopupContext";
+import { showErrorPopup, showSuccessPopup } from "../utils/popupUtils";
 import StyledPurchaseSuccessfulToast from "../components/common/StyledPurchaseSuccessfulToast";
 import StyledLogoutPopup from "../components/StyledLogoutPopup";
 import StyledAuthCheckPopup from "../components/StyledAuthCheckPopup";
@@ -51,6 +52,7 @@ const ProfileScreen = () => {
   const { t } = useTranslation();
   const navigation = useNavigation<ProfileScreenNavigationProp>();
   const { signOut } = useContext(AuthContext);
+  const { showPopupWithAutoClose } = usePopup();
   const [isCoinPurchaseModalVisible, setIsCoinPurchaseModalVisible] =
     useState(false);
   const [isLogoutPopupVisible, setIsLogoutPopupVisible] = useState(false);
@@ -154,7 +156,11 @@ const ProfileScreen = () => {
       await signOut();
     } catch (error) {
       console.error("Logout error:", error);
-      Alert.alert(t("profile_screen.error"), t("profile_screen.logout_error"));
+      const options = showErrorPopup(
+        t("profile_screen.error"),
+        t("profile_screen.logout_error")
+      );
+      showPopupWithAutoClose(options);
     }
   };
 
@@ -164,7 +170,11 @@ const ProfileScreen = () => {
         await Clipboard.setString(userProfile.id.toString());
       }
     } catch (error) {
-      Alert.alert(t("profile_screen.error"), t("profile_screen.copy_error"));
+      const options = showErrorPopup(
+        t("profile_screen.error"),
+        t("profile_screen.copy_error")
+      );
+      showPopupWithAutoClose(options);
     }
   };
 

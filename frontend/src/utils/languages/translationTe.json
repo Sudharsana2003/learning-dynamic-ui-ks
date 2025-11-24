@@ -208,6 +208,7 @@
     "title": "సెట్టింగ్లు",
     "notification": "నోటిఫికేషన్",
     "language": "భాష",
+    "app_language": "యాప్ భాష",
     "clear_cache": "కాష్ క్లియర్ చేయండి",
     "terms_conditions": "నిబంధనలు & షరతులు",
     "privacy_policy": "గోప్యతా విధానం",
@@ -265,12 +266,30 @@
     "title": "ఎపిసోడ్ అన్‌లాక్ చేయండి",
     "unlock_now": "ఇప్పుడే అన్‌లాక్ చేయండి",
     "buy_more_coins": "మరిన్ని కాయిన్లు కొనండి",
-    "need_more_coins": "ఈ ఎపిసోడ్‌ను అన్‌లాక్ చేయడానికి మీకు మరిన్ని కాయిన్లు అవసరం"
+    "need_more_coins": "ఈ ఎపిసోడ్‌ను అన్‌లాక్ చేయడానికి మీకు మరిన్ని కాయిన్లు అవసరం",
+    "unlock_previous_first": "మొదట మునుపటి ఎపిసోడ్లను అన్‌లాక్ చేయండి",
+    "sequential_unlock_message": "కథ కొనసాగింపును కాపాడేందుకు మొదట ఎపిసోడ్ {{episodeNumber}} ను అన్‌లాక్ చేయండి"
   },
   "search_screen": {
     "search_placeholder": "షోలను వెతకండి",
     "results_title": "ఫలితాలు",
     "trending_searches_title": "ట్రెండింగ్ సెర్చ్లు",
-    "views_suffix": "వీక్షణలు"
+    "views_suffix": "వీక్షణలు",
+    "no_results_title": "ఫలితాలేవీ దొరకలేదు",
+    "you_might_like_title": "మీరు ఇష్టపడవచ్చు"
+  },
+  "app_language_screen": {
+    "title": "యాప్ భాష",
+    "description": "మీ ఇంటర్‌ఫేస్ భాషను ఎంచుకోండి (సబ్‌టైటిల్స్ & ఆడియో వేర్వేరుగా ఉంటాయి).",
+    "apply": "వర్తించు",
+    "info_note": "ఇది యాప్ మెను మరియు లేబుళ్లను మార్చుతుంది. ఆడియో భాష వేరు గా నిర్వహించబడుతుంది.",
+    "loading": "యాప్ భాషలు లోడ్ అవుతున్నాయి..."
+  },
+  "empty_state": {
+    "empty_state_title": "మీరు ఇంకా ఎటువంటి వీడియోలను సేవ్ చేయలేదు",
+    "explore_more_button": "మరిన్ని అన్వేషించండి"
+  },
+  "trending": {
+    "most_trending_title": "అత్యంత ట్రెండింగ్"
   }
 }

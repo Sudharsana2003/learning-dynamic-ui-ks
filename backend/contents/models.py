@@ -5,6 +5,52 @@ from language.models import Language
 from user_management.models import CustomUser as User
 
 
+class VideoStreamingSettings(models.Model):
+    """
+    Singleton model for global video streaming configuration.
+    Stores system-wide default CDN provider preference.
+    """
+    default_provider = models.CharField(
+        max_length=20,
+        choices=[
+            ("cloudflare", "Cloudflare Stream"),
+            ("bunny", "Bunny CDN"),
+        ],
+        default="cloudflare",
+        help_text="Default CDN provider when episode preference is set to 'default'"
+    )
+    updated_at = models.DateTimeField(auto_now=True)
+    updated_by = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        help_text="Last user who updated these settings"
+    )
+
+    class Meta:
+        verbose_name = "Video Streaming Settings"
+        verbose_name_plural = "Video Streaming Settings"
+
+    def __str__(self):
+        return f"Video Streaming Settings (Default: {self.get_default_provider_display()})"
+
+    @classmethod
+    def get_settings(cls):
+        """Get or create singleton settings instance"""
+        settings, created = cls.objects.get_or_create(pk=1)
+        return settings
+
+    def save(self, *args, **kwargs):
+        """Ensure only one instance exists"""
+        self.pk = 1
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        """Prevent deletion of singleton"""
+        pass
+
+
 class Genre(models.Model):
     name = models.CharField(max_length=50, unique=True)
     is_active = models.BooleanField(default=True)
@@ -65,19 +111,16 @@ class Episode(models.Model):
         max_length=255, blank=True, null=True, help_text="Bunny CDN video ID for streaming"
     )
 
-    # Video provider selection
-    video_provider = models.CharField(
+    # Provider preference system
+    preferred_provider = models.CharField(
         max_length=20,
         choices=[
+            ("default", "Use Global Default"),
             ("cloudflare", "Cloudflare Stream"),
             ("bunny", "Bunny CDN"),
         ],
-        default="cloudflare",
-        help_text="Video streaming provider for this episode"
-    )
-
-    video_upload_url = models.URLField(
-        blank=True, null=True, help_text="One-time upload URL from Cloudflare"
+        default="default",
+        help_text="Preferred CDN provider. 'default' uses system-wide setting."
     )
 
     # Separate processing status for each provider
@@ -107,19 +150,6 @@ class Episode(models.Model):
         help_text="Processing status for Bunny CDN"
     )
 
-    # Legacy field for backward compatibility - will be deprecated
-    processing_status = models.CharField(
-        max_length=20,
-        choices=[
-            ("pending", "Pending Upload"),
-            ("uploading", "Uploading"),
-            ("processing", "Processing"),
-            ("ready", "Ready to Stream"),
-            ("failed", "Failed"),
-        ],
-        default="pending",
-        help_text="Legacy processing status - use provider-specific fields instead"
-    )
     coin_cost = models.IntegerField(default=0)
     unlock_time = models.DateTimeField(null=True, blank=True)
     is_active = models.BooleanField(default=True)
@@ -151,15 +181,39 @@ class Episode(models.Model):
 
     @property
     def primary_provider(self):
-        """Get the primary video provider based on available videos"""
-        if self.video_provider and self.video_provider == "bunny" and self.bunny_video_id:
+        """
+        Get the primary video provider based on preferred_provider setting.
+        Resolution order:
+        1. If preferred_provider is 'cloudflare' or 'bunny', use that (if video exists)
+        2. If preferred_provider is 'default', use global default setting
+        3. Fallback to available video (cloudflare first, then bunny)
+        """
+        # If specific provider is preferred and video exists, use it
+        if self.preferred_provider == "cloudflare" and self.cloudflare_video_id:
+            return "cloudflare"
+        elif self.preferred_provider == "bunny" and self.bunny_video_id:
             return "bunny"
-        elif self.cloudflare_video_id:
+        elif self.preferred_provider == "default":
+            # Use global default setting
+            settings = VideoStreamingSettings.get_settings()
+            preferred = settings.default_provider
+            
+            # Check if preferred provider has video
+            if preferred == "cloudflare" and self.cloudflare_video_id:
+                return "cloudflare"
+            elif preferred == "bunny" and self.bunny_video_id:
+                return "bunny"
+        
+        # Fallback to whatever is available
+        if self.cloudflare_video_id:
             return "cloudflare"
         elif self.bunny_video_id:
             return "bunny"
         else:
-            return self.video_provider or "cloudflare"
+            # No videos available, return preferred or default
+            if self.preferred_provider in ["cloudflare", "bunny"]:
+                return self.preferred_provider
+            return VideoStreamingSettings.get_settings().default_provider
 
     @property
     def current_processing_status(self):
@@ -206,12 +260,41 @@ class Episode(models.Model):
 
     @property
     def is_streamable(self):
-        """Check if episode is ready for streaming"""
-        return (
-            self.has_any_video
-            and self.current_processing_status == "ready"
-            and self.is_active
-        )
+        """
+        Check if episode is ready for streaming on the active provider.
+        Episode is streamable if ANY audio track video is ready for the active provider.
+        """
+        if not self.is_active:
+            return False
+        
+        # Get the active provider based on preferences
+        active_provider = self.primary_provider
+        
+        # Check if the active provider has a video and it's ready
+        if active_provider == "cloudflare":
+            # Episode is ready if main video is ready OR any audio track has a ready video
+            has_ready_audio_track = self.audio_tracks.filter(
+                cloudflare_video_id__isnull=False,
+                processing_status="ready"
+            ).exists()
+            
+            return (
+                (self.has_cloudflare_video and self.cloudflare_processing_status == "ready")
+                or has_ready_audio_track
+            )
+        elif active_provider == "bunny":
+            # Episode is ready if main video is ready OR any audio track has a ready video
+            has_ready_audio_track = self.audio_tracks.filter(
+                bunny_video_id__isnull=False,
+                processing_status="ready"
+            ).exists()
+            
+            return (
+                (self.has_bunny_video and self.bunny_processing_status == "ready")
+                or has_ready_audio_track
+            )
+        
+        return False
 
     @property
     def available_languages(self):
@@ -358,8 +441,8 @@ class Episode(models.Model):
             return False
 
     def sync_metadata(self):
-        """Sync metadata from the appropriate provider based on video_provider"""
-        if self.video_provider == 'bunny':
+        """Sync metadata from the appropriate provider based on primary_provider"""
+        if self.primary_provider == 'bunny':
             return self.sync_metadata_from_bunny()
         else:  # Default to Cloudflare
             return self.sync_metadata_from_cloudflare()
@@ -414,7 +497,7 @@ class Episode(models.Model):
 
     def get_thumbnail_url(self, timestamp="0s"):
         """Get video thumbnail from the appropriate provider"""
-        if self.video_provider == 'bunny' and self.bunny_video_id:
+        if self.primary_provider == 'bunny' and self.bunny_video_id:
             # Bunny CDN thumbnail URL format
             from core.bunny_settings import get_bunny_config
             config = get_bunny_config()
@@ -501,14 +584,10 @@ class Episode(models.Model):
         result_data = response.data
 
         # Update episode with new upload details
-        self.video_upload_url = result_data.get("uploadURL")
+        upload_url = result_data.get("uploadURL")
         self.cloudflare_video_id = result_data.get("uid")
         self.cloudflare_processing_status = "pending"
-        self.video_provider = "cloudflare"  # Set provider
-        # Update legacy field for compatibility
-        self.processing_status = "pending"
-        self.save(update_fields=["video_upload_url",
-                  "cloudflare_video_id", "cloudflare_processing_status", "video_provider", "processing_status"])
+        self.save(update_fields=["cloudflare_video_id", "cloudflare_processing_status"])
 
         logger.info(
             f"Generated upload URL for episode {self.id}, video ID: {self.cloudflare_video_id}")
@@ -516,7 +595,7 @@ class Episode(models.Model):
         return {
             "success": True,
             "video_id": self.cloudflare_video_id,
-            "upload_url": self.video_upload_url,
+            "upload_url": upload_url,
             "message": f"Upload URL generated for episode: {self.title}"
         }
 
@@ -557,12 +636,8 @@ class Episode(models.Model):
 
         # Update episode with new upload details
         self.bunny_video_id = result_data.get("guid") or result_data.get("video_id")
-        self.video_provider = "bunny"
         self.bunny_processing_status = "pending"
-        # Update legacy field for compatibility
-        self.processing_status = "pending"
-        self.save(update_fields=["bunny_video_id",
-                  "video_provider", "bunny_processing_status", "processing_status"])
+        self.save(update_fields=["bunny_video_id", "bunny_processing_status"])
 
         logger.info(
             f"Generated Bunny TUS upload for episode {self.id}, video ID: {self.bunny_video_id}")
@@ -676,8 +751,8 @@ class Episode(models.Model):
             return False
 
     def refresh_video_status(self):
-        """Refresh status from the appropriate provider based on video_provider"""
-        if self.video_provider == 'bunny':
+        """Refresh status from the appropriate provider based on primary_provider"""
+        if self.primary_provider == 'bunny':
             return self.refresh_bunny_status()
         else:  # Default to Cloudflare
             return self.refresh_cloudflare_status()
@@ -686,8 +761,9 @@ class Episode(models.Model):
         """Override save to automatically invalidate cache when key fields change"""
         # Fields that affect cached metadata
         cache_affecting_fields = [
-            'cloudflare_video_id', 'bunny_video_id', 'video_provider',
-            'processing_status', 'is_active', 'title', 'video_duration'
+            'cloudflare_video_id', 'bunny_video_id', 'preferred_provider',
+            'cloudflare_processing_status', 'bunny_processing_status', 
+            'is_active', 'title', 'video_duration'
         ]
 
         # Check if this is an update and if cache-affecting fields changed
@@ -763,6 +839,26 @@ class EpisodeAudioTrack(models.Model):
         blank=True,
         null=True,
         help_text="Cloudflare Stream audio track identifier",
+    )
+    cloudflare_video_id = models.CharField(
+        max_length=100,
+        blank=True,
+        null=True,
+        help_text="Cloudflare video ID for this specific language (if separate video per language)",
+    )
+
+    # Bunny CDN audio track metadata
+    bunny_video_id = models.CharField(
+        max_length=255,
+        blank=True,
+        null=True,
+        help_text="Bunny CDN video ID for this specific language",
+    )
+    bunny_library_id = models.CharField(
+        max_length=100,
+        blank=True,
+        null=True,
+        help_text="Bunny CDN library ID",
     )
 
     def upload_to_cloudflare(self):

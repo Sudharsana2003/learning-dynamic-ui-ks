@@ -295,9 +295,6 @@
                             <li><a class="dropdown-item" href="#" onclick="sendNotification()">
                                 <i class="fas fa-bell"></i> Send Notification
                             </a></li>
-                            <li><a class="dropdown-item" href="#" onclick="viewLoginHistory()">
-                                <i class="fas fa-history"></i> Login History
-                            </a></li>
                         </ul>
                     </div>
                 {% else %}
@@ -613,8 +610,8 @@ window.executeGrantCoins = function() {
     const amount = document.getElementById('coinAmount').value;
     const description = document.getElementById('coinDescription').value;
     
-    if (!amount || amount < 1) {
-        alert('Please enter a valid coin amount.');
+    if (!amount || amount <= 0) {
+        showAlert('warning', 'Please enter a valid coin amount.');
         return;
     }
     
@@ -646,41 +643,6 @@ window.executeGrantCoins = function() {
     });
 }
 
-function showAlert(type, message) {
-    // Normalize type
-    const level = type === 'error' ? 'danger' : type;
-    let container = document.querySelector('.admin-toast-container');
-    if (!container) {
-        container = document.createElement('div');
-        container.className = 'admin-toast-container';
-        document.body.appendChild(container);
-    }
-    const toastEl = document.createElement('div');
-    toastEl.className = `toast toast-${level}`;
-    toastEl.role = 'status';
-    toastEl.setAttribute('aria-live', 'polite');
-    toastEl.setAttribute('aria-atomic', 'true');
-    toastEl.dataset.bsAutohide = 'true';
-    toastEl.dataset.bsDelay = '5000';
-    // Icon mapping
-    const iconMap = {
-        success: 'fa-check-circle',
-        danger: 'fa-times-circle',
-        info: 'fa-info-circle',
-        warning: 'fa-exclamation-triangle'
-    };
-    const iconClass = iconMap[level] || 'fa-info-circle';
-    toastEl.innerHTML = `
-        <div class="toast-header">
-            <i class="fas ${iconClass} me-2"></i>
-            <button type="button" class="btn-close ms-auto" data-bs-dismiss="toast" aria-label="Close"></button>
-        </div>
-        <div class="toast-body">${message}</div>
-    `;
-    container.appendChild(toastEl);
-    new bootstrap.Toast(toastEl).show();
-}
-
 console.log('Grant Coins functions loaded');
 </script>
 
@@ -698,7 +660,7 @@ window.executeGrantCoins = function() {
     const description = document.getElementById('coinDescription').value;
     
     if (!amount || amount < 1) {
-        alert('Please enter a valid coin amount.');
+        showAlert('warning', 'Please enter a valid coin amount.');
         return;
     }
     
@@ -761,11 +723,7 @@ window.restoreUser = function() {
 }
 
 window.sendNotification = function() {
-    alert('Notification feature coming soon!');
-}
-
-window.viewLoginHistory = function() {
-    window.location.href = '{% url "admin_dashboard:user_login_history" user_profile.id %}';
+    showAlert('info', 'Notification feature coming soon!');
 }
 
 // (Duplicate showAlert removed; unified toast implementation above)

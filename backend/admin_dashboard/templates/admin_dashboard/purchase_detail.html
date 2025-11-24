@@ -427,7 +427,7 @@ document.addEventListener('DOMContentLoaded', function() {
             const reason = document.getElementById('refundReason').value.trim();
             if (!reason) {
                 e.preventDefault();
-                alert('Please provide a reason for the refund.');
+                showAlert('warning', 'Please provide a reason for the refund.');
                 return;
             }
             

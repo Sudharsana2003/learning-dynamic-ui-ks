@@ -17,19 +17,18 @@ import json
 from user_management.models import CustomUser
 from .models import CMSRole, UserCMSRole
 from .permissions import (
-    requires_cms_access,
     requires_user_reader,
     requires_user_manager,
-    requires_user_admin,
+    requires_super_admin
 )
 
 
 @login_required
-@requires_user_reader
+@requires_super_admin
 def access_management(request):
     """
     Comprehensive CMS access management page with matrix view.
-    Requires User Reader role or higher.
+    Requires Super Admin role only.
     """
     # Permission check handled by @requires_user_reader decorator
     # No need for manual role checking - decorator already validates
@@ -122,12 +121,12 @@ def access_management(request):
 
 
 @login_required
-@requires_user_manager
+@requires_super_admin
 @require_http_methods(["POST"])
 def toggle_cms_access(request):
     """
     Toggle CMS access for a user.
-    Requires User Manager role or higher.
+    Requires Super Admin role only.
     """
     try:
         data = json.loads(request.body)
@@ -159,12 +158,12 @@ def toggle_cms_access(request):
 
 
 @login_required
-@requires_user_manager
+@requires_super_admin
 @require_http_methods(["POST"])
 def assign_role(request):
     """
     Assign a role to a user in a specific category.
-    Requires User Manager role or higher.
+    Requires Super Admin role only.
     """
     try:
         data = json.loads(request.body)
@@ -201,12 +200,12 @@ def assign_role(request):
 
 
 @login_required
-@requires_user_admin
+@requires_super_admin
 @require_http_methods(["POST"])
 def remove_cms_access(request):
     """
     Remove all CMS access and roles for a user.
-    Requires User Admin role (highest permission level).
+    Requires Super Admin role only.
     """
     try:
         data = json.loads(request.body)
@@ -296,6 +295,234 @@ def add_user_to_cms(request):
             'message': f'{user.email} has been added to CMS. Assign roles now.'
         })
 
+    except Exception as e:
+        return JsonResponse({
+            'success': False,
+            'message': str(e)
+        })
+
+
+@login_required
+@require_http_methods(["POST"])
+def create_cms_user(request):
+    """
+    Create new CMS user directly with email and password.
+    Requires Super Admin role only.
+    """
+    from .permissions import has_role
+    
+    # Check if user is super admin
+    if not has_role(request.user, 'super_admin'):
+        return JsonResponse({
+            'success': False,
+            'message': 'Only Super Admins can create CMS users'
+        }, status=403)
+    try:
+        data = json.loads(request.body)
+        email = data.get('email', '').strip()
+        password = data.get('password', '').strip()
+
+        # Validation
+        if not email:
+            return JsonResponse({
+                'success': False,
+                'message': 'Email is required'
+            })
+
+        if not password:
+            return JsonResponse({
+                'success': False,
+                'message': 'Password is required'
+            })
+
+        if len(password) < 8:
+            return JsonResponse({
+                'success': False,
+                'message': 'Password must be at least 8 characters long'
+            })
+
+        # Check if email already exists
+        if CustomUser.objects.filter(email=email).exists():
+            return JsonResponse({
+                'success': False,
+                'message': 'A user with this email already exists'
+            })
+
+        # Generate username from email (before @ symbol)
+        username = email.split('@')[0]
+        base_username = username
+
+        # Ensure unique username
+        counter = 1
+        while CustomUser.objects.filter(username=username).exists():
+            username = f"{base_username}{counter}"
+            counter += 1
+
+        # Create new CMS user
+        user = CustomUser.objects.create_user(
+            username=username,
+            email=email,
+            password=password,
+            allow_cms_login=True,
+            is_active=True
+        )
+
+        return JsonResponse({
+            'success': True,
+            'message': f'CMS user {email} created successfully. Assign roles now.',
+            'user_id': user.id,
+            'redirect': True
+        })
+
+    except Exception as e:
+        return JsonResponse({
+            'success': False,
+            'message': f'Failed to create user: {str(e)}'
+        })
+
+
+@login_required
+@requires_super_admin
+def cms_user_detail(request, user_id):
+    """
+    Detailed view of a CMS user with roles and permissions.
+    Requires Super Admin role only.
+    """
+    user = get_object_or_404(CustomUser, id=user_id)
+    
+    # Get user's CMS roles
+    user_roles = UserCMSRole.objects.filter(user=user).select_related('role')
+    
+    # Build role information
+    roles_by_category = {
+        'super_admin': [],
+        'content': [],
+        'user': [],
+        'coin': [],
+        'revenue': []
+    }
+    
+    for user_role in user_roles:
+        role_name = user_role.role.name
+        role_info = {
+            'name': role_name,
+            'display_name': user_role.role.get_name_display(),
+            'description': user_role.role.description,
+            'assigned_at': user_role.assigned_at,
+        }
+        
+        if role_name == 'super_admin':
+            roles_by_category['super_admin'].append(role_info)
+        elif role_name.startswith('content_'):
+            roles_by_category['content'].append(role_info)
+        elif role_name.startswith('user_'):
+            roles_by_category['user'].append(role_info)
+        elif role_name.startswith('coin_'):
+            roles_by_category['coin'].append(role_info)
+        elif role_name.startswith('revenue_'):
+            roles_by_category['revenue'].append(role_info)
+    
+    # Check if user is Django superuser
+    is_django_superuser = user.is_superuser
+    
+    context = {
+        'cms_user': user,
+        'roles_by_category': roles_by_category,
+        'is_django_superuser': is_django_superuser,
+        'total_roles': user_roles.count(),
+    }
+    
+    return render(request, 'admin_dashboard/cms_user_detail.html', context)
+
+
+@login_required
+@requires_super_admin
+def cms_user_edit(request, user_id):
+    """
+    Edit CMS user details (email, password, active status).
+    Requires Super Admin role only.
+    """
+    user = get_object_or_404(CustomUser, id=user_id)
+    
+    if request.method == 'POST':
+        email = request.POST.get('email', '').strip()
+        new_password = request.POST.get('new_password', '').strip()
+        is_active = request.POST.get('is_active') == 'on'
+        
+        try:
+            # Update email if changed
+            if email and email != user.email:
+                # Check if email already exists
+                if CustomUser.objects.filter(email=email).exclude(id=user.id).exists():
+                    messages.error(request, 'Email already exists for another user.')
+                    return redirect('admin_dashboard:cms_user_edit', user_id=user.id)
+                
+                user.email = email
+            
+            # Update password if provided
+            if new_password:
+                if len(new_password) < 8:
+                    messages.error(request, 'Password must be at least 8 characters long.')
+                    return redirect('admin_dashboard:cms_user_edit', user_id=user.id)
+                
+                user.set_password(new_password)
+            
+            # Update active status
+            user.is_active = is_active
+            user.save()
+            
+            messages.success(request, f'CMS user {user.email} updated successfully.')
+            return redirect('admin_dashboard:cms_user_detail', user_id=user.id)
+            
+        except Exception as e:
+            messages.error(request, f'Failed to update user: {str(e)}')
+            return redirect('admin_dashboard:cms_user_edit', user_id=user.id)
+    
+    context = {
+        'cms_user': user,
+    }
+    
+    return render(request, 'admin_dashboard/cms_user_edit.html', context)
+
+
+@login_required
+@requires_super_admin
+@require_http_methods(["POST"])
+def cms_user_delete(request, user_id):
+    """
+    Delete/deactivate a CMS user.
+    Requires Super Admin role only.
+    Cannot delete super admins or Django superusers.
+    """
+    try:
+        user = get_object_or_404(CustomUser, id=user_id)
+        
+        # Prevent deletion of super admins
+        if user.is_superuser or user.cms_roles.filter(role__name='super_admin').exists():
+            return JsonResponse({
+                'success': False,
+                'message': 'Cannot delete Super Admin users'
+            })
+        
+        # Prevent self-deletion
+        if user.id == request.user.id:
+            return JsonResponse({
+                'success': False,
+                'message': 'Cannot delete your own account'
+            })
+        
+        # Remove CMS access and roles
+        user.allow_cms_login = False
+        user.is_active = False
+        user.save()
+        
+        UserCMSRole.objects.filter(user=user).delete()
+        
+        return JsonResponse({
+            'success': True,
+            'message': f'CMS user {user.email} has been deactivated'
+        })
+        
     except Exception as e:
         return JsonResponse({
             'success': False,
