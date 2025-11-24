@@ -1922,14 +1922,18 @@ class SearchView(APIView):
                 .order_by('-total_views', 'title')
             )
         else:
-            # Return newest shows for discovery/trending section
+            # Return the most-watched shows when no search is provided
             # Exclude coming soon titles to keep discovery focused on available content
-            trending = Show.objects.filter(
-                is_active=True, is_coming_soon=False).order_by("-created_at")
-            shows_qs = trending
-            # Add episode count for consistency with search results
-            shows_qs = shows_qs.select_related('genre').annotate(
-                total_views=Count('episodes')
+            shows_qs = (
+                Show.objects.filter(
+                    is_active=True,
+                    is_coming_soon=False
+                )
+                .select_related("genre")
+                .annotate(
+                    total_views=Sum("episodes__total_views")
+                )
+                .order_by("-total_views", "-created_at")  # Most watched first, then newest
             )
 
         # Count total results for pagination metadata

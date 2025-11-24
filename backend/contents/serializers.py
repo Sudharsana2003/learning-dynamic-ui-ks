@@ -75,7 +75,7 @@ class ShowListSerializer(serializers.ModelSerializer):
         return Reservation.objects.filter(show=obj).count()
     
     def get_episode_count(self, obj):
-        return obj.episodes.count()
+        return obj.episodes.filter(is_active=True).count()
     
     def get_title(self, obj):
         """Return translated show title based on current language"""
