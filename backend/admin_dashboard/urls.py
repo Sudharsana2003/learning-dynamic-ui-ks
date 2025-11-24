@@ -74,9 +74,9 @@ urlpatterns = [
     # Audio track management API endpoints
     path('episodes/<int:episode_id>/add-audio-track/',
          views.add_audio_track, name='add_audio_track'),
-    path('episodes/<int:episode_id>/audio-tracks/<int:track_id>/remove/',
+    path('episodes/<int:episode_id>/audio-tracks/<str:track_id>/remove/',
          views.remove_audio_track, name='remove_audio_track'),
-    path('episodes/<int:episode_id>/audio-tracks/<int:track_id>/set-default/',
+    path('episodes/<int:episode_id>/audio-tracks/<str:track_id>/set-default/',
          views.set_default_audio_track, name='set_default_audio_track'),
     path('episodes/<int:episode_id>/refresh-audio-tracks/',
          views.refresh_audio_tracks, name='refresh_audio_tracks'),
@@ -150,17 +150,17 @@ urlpatterns = [
          api_views.upload_bunny_video, name='api_upload_bunny'),
     
     # Language-specific video uploads (separate videos per language)
-    path('api/audio-tracks/<int:track_id>/upload-cloudflare/', 
+    path('api/audio-tracks/<str:track_id>/upload-cloudflare/', 
          api_views.upload_cloudflare_language_video, name='api_upload_cloudflare_language'),
-    path('api/audio-tracks/<int:track_id>/upload-bunny/', 
+    path('api/audio-tracks/<str:track_id>/upload-bunny/', 
          api_views.upload_bunny_language_video, name='api_upload_bunny_language'),
     
-    path('api/audio-tracks/<int:track_id>/update-video-id/', 
+    path('api/audio-tracks/<str:track_id>/update-video-id/', 
          api_views.update_audio_track_video_id, name='api_update_track_video_id'),
-    path('api/episodes/<int:episode_id>/add-language/', 
-         api_views.add_episode_language, name='api_add_language'),
-    path('api/audio-tracks/<int:track_id>/remove/', 
-         api_views.remove_episode_language, name='api_remove_language'),
+    # path('api/episodes/<int:episode_id>/add-language/', api_views.add_episode_language, name='api_add_language'),  # Removed - languages auto-display
+    # path('api/audio-tracks/<int:track_id>/remove/', api_views.remove_episode_language, name='api_remove_language'),  # Removed - no manual removal
+    path('api/audio-tracks/<str:track_id>/refresh-status/', 
+         api_views.refresh_language_version_status, name='api_refresh_language_status'),
     path('api/episodes/<int:episode_id>/refresh-cloudflare-status/', 
          api_views.refresh_cloudflare_status, name='api_refresh_cloudflare_status'),
     path('api/episodes/<int:episode_id>/refresh-bunny-status/', 

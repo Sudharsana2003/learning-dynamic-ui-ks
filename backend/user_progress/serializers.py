@@ -120,7 +120,7 @@ class EpisodeMetadataSerializer(serializers.Serializer):
     """Serializer for comprehensive episode metadata"""
 
     episode_id = serializers.IntegerField()
-    cloudflare_video_id = serializers.CharField()
+    cloudflare_video_id = serializers.CharField(allow_null=True)
     title = serializers.CharField()
     duration = serializers.FloatField(allow_null=True)
     processing_status = serializers.CharField()
@@ -260,3 +260,44 @@ class VideoWatchHistorySerializer(serializers.ModelSerializer):
             "completed"  # Boolean property indicating full completion
         ]
         read_only_fields = ["session_start"]
+
+
+class LanguageSwitchRequestSerializer(serializers.Serializer):
+    """Serializer for switching language and getting new stream URL"""
+
+    episode_id = serializers.IntegerField(min_value=1)
+    language_code = serializers.CharField(
+        max_length=10,
+        help_text="New language code for audio track (e.g., 'hi', 'ta', 'en')"
+    )
+
+    def validate_episode_id(self, value):
+        """Validate that episode exists and is active"""
+        try:
+            Episode.objects.get(id=value, is_active=True)
+            return value
+        except Episode.DoesNotExist:
+            raise serializers.ValidationError("Episode not found or not available")
+    
+    def validate_language_code(self, value):
+        """Validate language code"""
+        from language.models import Language
+        if not Language.objects.filter(code=value).exists():
+            raise serializers.ValidationError(f"Invalid language code: {value}")
+        return value
+
+
+class VideoStreamResponseSerializer(serializers.Serializer):
+    """Serializer for video stream response data"""
+    
+    stream_url = serializers.URLField()
+    thumbnail_url = serializers.URLField(allow_null=True)
+    poster_url = serializers.URLField(allow_null=True)
+    expires_at = serializers.DateTimeField(allow_null=True)
+    duration_seconds = serializers.IntegerField()
+    video_duration_seconds = serializers.FloatField()
+    is_authenticated = serializers.BooleanField()
+    requires_entitlement = serializers.BooleanField()
+    ip_restricted = serializers.BooleanField()
+    provider = serializers.CharField()
+    language = serializers.DictField()

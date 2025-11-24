@@ -18,6 +18,7 @@ class CustomUserAdmin(UserAdmin):
         "allow_cms_login",
         "is_deleted",
         "date_joined",
+        "app_language"
     )
     list_filter = (
         "is_active",
@@ -43,6 +44,7 @@ class CustomUserAdmin(UserAdmin):
                     "full_name",
                     "audio_language",
                     "date_of_birth",
+                    "app_language"
                 )
             },
         ),

@@ -11,11 +11,11 @@ from django.shortcuts import get_object_or_404
 from django.core.exceptions import ValidationError
 from django.contrib.auth.decorators import login_required
 
-from contents.models import Episode, EpisodeAudioTrack, VideoStreamingSettings
+from contents.models import Episode, VideoStreamingSettings
 from contents.cloudflare_utils import CloudflareStreamClient
 from contents.bunny_stream_utils import BunnyStreamClient
 from language.models import Language
-from admin_dashboard.permissions import requires_content_manager
+from admin_dashboard.permissions import requires_content_manager, requires_content_reader
 
 logger = logging.getLogger(__name__)
 
@@ -94,10 +94,20 @@ def upload_cloudflare_video(request, episode_id):
 def upload_cloudflare_language_video(request, track_id):
     """
     Generate Cloudflare direct upload URL for language-specific video.
-    Updates EpisodeAudioTrack.cloudflare_video_id (not Episode's main video ID).
+    Updates Episode translation fields for cloudflare_lang_video_id.
+    track_id format: "{episode_id}_{language_code}"
     """
     try:
-        track = get_object_or_404(EpisodeAudioTrack, id=track_id)
+        # Parse track_id to get episode_id and language_code
+        parts = track_id.split('_')
+        if len(parts) < 2:
+            return JsonResponse({'error': 'Invalid track_id format'}, status=400)
+        
+        episode_id = '_'.join(parts[:-1])  # Handle UUIDs with underscores
+        language_code = parts[-1]
+        
+        episode = get_object_or_404(Episode, id=episode_id)
+        language = get_object_or_404(Language, code=language_code)
         
         # Create Cloudflare client
         client = CloudflareStreamClient()
@@ -110,12 +120,12 @@ def upload_cloudflare_language_video(request, track_id):
         upload_url = response.data['uploadURL']
         video_id = response.data['uid']
         
-        # Save video ID to AUDIO TRACK (not Episode)
-        track.cloudflare_video_id = video_id
-        track.processing_status = 'pending'
-        track.save(update_fields=['cloudflare_video_id', 'processing_status'])
+        # Save video ID and set status to uploading using translation fields
+        episode.set_language_video_id(language_code, video_id, 'cloudflare')
+        episode.set_language_status(language_code, 'uploading', 'cloudflare')
+        episode.save()
         
-        logger.info(f"Generated Cloudflare upload for language '{track.language.name}' (track_id={track_id}), video_id={video_id}")
+        logger.info(f"Generated Cloudflare upload for language '{language.name}' (episode={episode_id}, lang={language_code}), video_id={video_id}")
         
         return JsonResponse({
             'success': True,
@@ -224,10 +234,20 @@ def upload_bunny_video(request, episode_id):
 def upload_bunny_language_video(request, track_id):
     """
     Generate Bunny CDN direct upload URL for language-specific video.
-    Updates EpisodeAudioTrack.bunny_video_id (not Episode's main video ID).
+    Updates Episode translation fields for bunny_lang_video_id.
+    track_id format: "{episode_id}_{language_code}"
     """
     try:
-        track = get_object_or_404(EpisodeAudioTrack, id=track_id)
+        # Parse track_id to get episode_id and language_code
+        parts = track_id.split('_')
+        if len(parts) < 2:
+            return JsonResponse({'error': 'Invalid track_id format'}, status=400)
+        
+        episode_id = '_'.join(parts[:-1])  # Handle UUIDs with underscores
+        language_code = parts[-1]
+        
+        episode = get_object_or_404(Episode, id=episode_id)
+        language = get_object_or_404(Language, code=language_code)
         
         # Check if Bunny CDN is configured
         try:
@@ -239,7 +259,7 @@ def upload_bunny_language_video(request, track_id):
             }, status=500)
         
         # Create direct upload for language-specific video
-        title = f"{track.episode.show.title} - Episode {track.episode.episode_number} ({track.language.name})"
+        title = f"{episode.show.title} - Episode {episode.episode_number} ({language.name})"
         response = client.create_direct_upload(
             title=title,
             collection_id=""  # Use default collection
@@ -257,12 +277,12 @@ def upload_bunny_language_video(request, track_id):
             logger.error(f"Missing required data in Bunny response for track {track_id}")
             return JsonResponse({'error': 'Invalid response from Bunny CDN'}, status=500)
         
-        # Save video ID to AUDIO TRACK (not Episode)
-        track.bunny_video_id = video_id
-        track.processing_status = 'pending'
-        track.save(update_fields=['bunny_video_id', 'processing_status'])
+        # Save video ID and set status to uploading using translation fields
+        episode.set_language_video_id(language_code, video_id, 'bunny')
+        episode.set_language_status(language_code, 'uploading', 'bunny')
+        episode.save()
         
-        logger.info(f"Generated Bunny upload for language '{track.language.name}' (track_id={track_id}), video_id={video_id}")
+        logger.info(f"Generated Bunny upload for language '{language.name}' (episode={episode_id}, lang={language_code}), video_id={video_id}")
         
         # Return upload configuration for client-side direct upload
         return JsonResponse({
@@ -287,94 +307,43 @@ def update_audio_track_video_id(request, track_id):
     **DEPRECATED**: Use upload_cloudflare_language_video() or upload_bunny_language_video() instead.
     Those endpoints automatically save the video ID when generating the upload URL.
     This endpoint is kept for backward compatibility only.
+    track_id format: "{episode_id}_{language_code}"
     """
     try:
         import json
         data = json.loads(request.body)
-        track = get_object_or_404(EpisodeAudioTrack, id=track_id)
+        
+        # Parse track_id to get episode_id and language_code
+        parts = track_id.split('_')
+        if len(parts) < 2:
+            return JsonResponse({'error': 'Invalid track_id format'}, status=400)
+        
+        episode_id = '_'.join(parts[:-1])
+        language_code = parts[-1]
+        
+        episode = get_object_or_404(Episode, id=episode_id)
         
         provider = data.get('provider')
         video_id = data.get('video_id', '').strip()
         
         if provider == 'cloudflare':
-            track.cloudflare_video_id = video_id if video_id else None
+            episode.set_language_video_id(language_code, video_id if video_id else None, 'cloudflare')
         elif provider == 'bunny':
-            track.bunny_video_id = video_id if video_id else None
+            episode.set_language_video_id(language_code, video_id if video_id else None, 'bunny')
         else:
             return JsonResponse({'error': 'Invalid provider'}, status=400)
         
-        track.save()
+        episode.save()
         
         return JsonResponse({
             'success': True,
-            'track_id': track.id,
+            'track_id': track_id,
             'provider': provider,
             'video_id': video_id
         })
             
     except Exception as e:
         logger.error(f"Error updating track video ID: {e}")
-        return JsonResponse({'error': str(e)}, status=500)
-
-
-@login_required
-@requires_content_manager
-@require_http_methods(["POST"])
-def add_episode_language(request, episode_id):
-    """Add a new language track to episode"""
-    try:
-        import json
-        data = json.loads(request.body)
-        episode = get_object_or_404(Episode, id=episode_id)
-        
-        language_id = data.get('language_id')
-        is_default = data.get('is_default', False)
-        
-        language = get_object_or_404(Language, id=language_id)
-        
-        # Check if track already exists
-        if episode.audio_tracks.filter(language=language).exists():
-            return JsonResponse({
-                'error': 'Language track already exists for this episode'
-            }, status=400)
-        
-        # If setting as default, unset other defaults
-        if is_default:
-            episode.audio_tracks.update(is_default=False)
-        
-        # Create track
-        track = EpisodeAudioTrack.objects.create(
-            episode=episode,
-            language=language,
-            is_default=is_default,
-            processing_status='ready'  # No video yet
-        )
-        
-        return JsonResponse({
-            'success': True,
-            'track_id': track.id,
-            'language': language.name,
-            'is_default': is_default
-        })
-            
-    except Exception as e:
-        logger.error(f"Error adding language: {e}")
-        return JsonResponse({'error': str(e)}, status=500)
-
-
-@login_required
-@requires_content_manager
-@require_http_methods(["POST"])
-def remove_episode_language(request, track_id):
-    """Remove a language track from episode"""
-    try:
-        track = get_object_or_404(EpisodeAudioTrack, id=track_id)
-        track.delete()
-        
-        return JsonResponse({'success': True})
-            
-    except Exception as e:
-        logger.error(f"Error removing language: {e}")
         return JsonResponse({'error': str(e)}, status=500)
 
 
@@ -575,28 +544,102 @@ def get_bunny_preview_url(request, episode_id):
     try:
         from core.bunny_settings import BunnyConfig
         
+        # Check if video_id is provided as query parameter (for track videos)
+        video_id = request.GET.get('video_id')
+        
         episode = get_object_or_404(Episode, id=episode_id)
         
-        if not episode.bunny_video_id or episode.bunny_video_id == '':
-            return JsonResponse({'error': 'No Bunny video available'}, status=400)
+        if not video_id:
+            if not episode.bunny_video_id or episode.bunny_video_id == '':
+                return JsonResponse({'error': 'No Bunny video available'}, status=400)
+            video_id = episode.bunny_video_id
         
         # Get Bunny CDN configuration
         config = BunnyConfig()
         
         # For Bunny Stream, try the direct iframe embed URL instead of HLS
         # This bypasses token authentication issues with m3u8 files
-        iframe_url = f"https://iframe.mediadelivery.net/embed/{config.stream_library_id}/{episode.bunny_video_id}"
+        iframe_url = f"https://iframe.mediadelivery.net/embed/{config.stream_library_id}/{video_id}"
         
-        logger.info(f"Generated Bunny iframe preview URL for episode {episode_id}, video {episode.bunny_video_id}")
+        logger.info(f"Generated Bunny iframe preview URL for episode {episode_id}, video {video_id}")
         
         return JsonResponse({
             'success': True,
             'preview_url': iframe_url,
-            'video_id': episode.bunny_video_id,
+            'video_id': video_id,
+            'library_id': config.stream_library_id,
             'note': 'Bunny Stream iframe embed URL - bypasses token authentication. If this also fails, enable "Allow Direct Play" in your Bunny Stream library settings.',
-            'alternative_hls': f"https://{config.pull_zone_hostname}/{episode.bunny_video_id}/playlist.m3u8"
+            'alternative_hls': f"https://{config.pull_zone_hostname}/{video_id}/playlist.m3u8"
         })
             
     except Exception as e:
         logger.error(f"Error generating Bunny preview URL: {e}")
+        return JsonResponse({'error': str(e)}, status=500)
+
+
+@login_required
+@requires_content_reader
+@require_http_methods(["POST"])
+def refresh_language_version_status(request, track_id):
+    """
+    Refresh processing status for a language version from CDN provider.
+    Checks all providers where the language version has videos.
+    track_id format: "{episode_id}_{language_code}"
+    """
+    try:
+        # Parse track_id to get episode_id and language_code
+        parts = track_id.split('_')
+        if len(parts) < 2:
+            return JsonResponse({'error': 'Invalid track_id format'}, status=400)
+        
+        episode_id = '_'.join(parts[:-1])
+        language_code = parts[-1]
+        
+        episode = get_object_or_404(Episode, id=episode_id)
+        
+        # Refresh status from provider(s) where video exists
+        updated = False
+        checked_providers = []
+        
+        cloudflare_video_id = episode.get_language_video_id(language_code, 'cloudflare')
+        bunny_video_id = episode.get_language_video_id(language_code, 'bunny')
+        
+        if cloudflare_video_id:
+            cf_updated = episode.refresh_language_status(language_code, 'cloudflare')
+            updated = updated or cf_updated
+            checked_providers.append('cloudflare')
+        
+        if bunny_video_id:
+            bunny_updated = episode.refresh_language_status(language_code, 'bunny')
+            updated = updated or bunny_updated
+            checked_providers.append('bunny')
+        
+        providers_checked = ', '.join(checked_providers) if checked_providers else 'none'
+        
+        # Get current statuses
+        cloudflare_status = episode.get_language_status(language_code, 'cloudflare')
+        bunny_status = episode.get_language_status(language_code, 'bunny')
+        
+        # Determine current status based on primary provider
+        if episode.primary_provider == 'bunny' and bunny_video_id:
+            current_status = bunny_status
+        elif cloudflare_video_id:
+            current_status = cloudflare_status
+        else:
+            current_status = bunny_status if bunny_video_id else cloudflare_status
+        
+        return JsonResponse({
+            'success': True,
+            'updated': updated,
+            'status': current_status,  # For backward compatibility
+            'current_status': current_status,
+            'cloudflare_status': cloudflare_status,
+            'bunny_status': bunny_status,
+            'primary_provider': episode.primary_provider,
+            'checked_providers': providers_checked,
+            'message': f'Status refreshed from {providers_checked}' if updated else f'Status unchanged (checked: {providers_checked})'
+        })
+            
+    except Exception as e:
+        logger.error(f"Error refreshing language version status: {e}")
         return JsonResponse({'error': str(e)}, status=500)

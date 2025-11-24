@@ -5,7 +5,7 @@ Management command to load test media data for development and testing
 from django.core.management import call_command
 from django.core.management.base import BaseCommand
 
-from contents.models import Episode, EpisodeAudioTrack, EpisodeMetadata, Genre, Show
+from contents.models import Episode, EpisodeMetadata, Genre, Show
 from language.models import Language
 
 

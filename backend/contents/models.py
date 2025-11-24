@@ -101,14 +101,28 @@ class Episode(models.Model):
     title = models.CharField(max_length=255)
     episode_number = models.IntegerField()
 
-    # Cloudflare Stream integration
+    # Multi-language video support via django-modeltranslation
+    # These fields will be automatically translated for each language:
+    # - cloudflare_video_id_en, cloudflare_video_id_ta, cloudflare_video_id_te, etc.
+    # - bunny_video_id_en, bunny_video_id_ta, bunny_video_id_te, etc.
+    # - cloudflare_processing_status_en, cloudflare_processing_status_ta, etc.
+    # - bunny_processing_status_en, bunny_processing_status_ta, etc.
+    # - is_default_lang_en, is_default_lang_ta, is_default_lang_te, etc.
+    
+    # Cloudflare Stream video ID (translated per language)
     cloudflare_video_id = models.CharField(
-        max_length=100, blank=True, null=True, help_text="Cloudflare Stream video ID"
+        max_length=100, 
+        blank=True, 
+        null=True, 
+        help_text="Cloudflare Stream video ID for this language version"
     )
 
-    # Bunny CDN integration
+    # Bunny CDN video ID (translated per language)
     bunny_video_id = models.CharField(
-        max_length=255, blank=True, null=True, help_text="Bunny CDN video ID for streaming"
+        max_length=255, 
+        blank=True, 
+        null=True, 
+        help_text="Bunny CDN video ID for this language version"
     )
 
     # Provider preference system
@@ -123,7 +137,7 @@ class Episode(models.Model):
         help_text="Preferred CDN provider. 'default' uses system-wide setting."
     )
 
-    # Separate processing status for each provider
+    # Cloudflare processing status (translated per language)
     cloudflare_processing_status = models.CharField(
         max_length=20,
         choices=[
@@ -134,9 +148,10 @@ class Episode(models.Model):
             ("failed", "Failed"),
         ],
         default="pending",
-        help_text="Processing status for Cloudflare Stream"
+        help_text="Processing status for Cloudflare Stream for this language"
     )
 
+    # Bunny CDN processing status (translated per language)
     bunny_processing_status = models.CharField(
         max_length=20,
         choices=[
@@ -147,7 +162,13 @@ class Episode(models.Model):
             ("failed", "Failed"),
         ],
         default="pending",
-        help_text="Processing status for Bunny CDN"
+        help_text="Processing status for Bunny CDN for this language"
+    )
+    
+    # Default language marker (translated per language)
+    is_default_lang = models.BooleanField(
+        default=False,
+        help_text="Whether this language version is the default"
     )
 
     coin_cost = models.IntegerField(default=0)
@@ -184,33 +205,54 @@ class Episode(models.Model):
         """
         Get the primary video provider based on preferred_provider setting.
         Resolution order:
-        1. If preferred_provider is 'cloudflare' or 'bunny', use that (if video exists)
+        1. If preferred_provider is 'cloudflare' or 'bunny', use that (if content exists)
         2. If preferred_provider is 'default', use global default setting
-        3. Fallback to available video (cloudflare first, then bunny)
+        3. Fallback to available content (cloudflare first, then bunny)
         """
-        # If specific provider is preferred and video exists, use it
-        if self.preferred_provider == "cloudflare" and self.cloudflare_video_id:
+        # Helper functions to check content availability (main video or language videos)
+        def has_cloudflare_content():
+            if bool(self.cloudflare_video_id):
+                return True
+            # Check language-specific videos
+            from django.conf import settings
+            for lang_code, _ in settings.LANGUAGES:
+                if self.get_language_video_id(lang_code, 'cloudflare'):
+                    return True
+            return False
+
+        def has_bunny_content():
+            if bool(self.bunny_video_id):
+                return True
+            # Check language-specific videos
+            from django.conf import settings
+            for lang_code, _ in settings.LANGUAGES:
+                if self.get_language_video_id(lang_code, 'bunny'):
+                    return True
+            return False
+
+        # If specific provider is preferred and content exists, use it
+        if self.preferred_provider == "cloudflare" and has_cloudflare_content():
             return "cloudflare"
-        elif self.preferred_provider == "bunny" and self.bunny_video_id:
+        elif self.preferred_provider == "bunny" and has_bunny_content():
             return "bunny"
         elif self.preferred_provider == "default":
             # Use global default setting
             settings = VideoStreamingSettings.get_settings()
             preferred = settings.default_provider
             
-            # Check if preferred provider has video
-            if preferred == "cloudflare" and self.cloudflare_video_id:
+            # Check if preferred provider has content
+            if preferred == "cloudflare" and has_cloudflare_content():
                 return "cloudflare"
-            elif preferred == "bunny" and self.bunny_video_id:
+            elif preferred == "bunny" and has_bunny_content():
                 return "bunny"
         
         # Fallback to whatever is available
-        if self.cloudflare_video_id:
+        if has_cloudflare_content():
             return "cloudflare"
-        elif self.bunny_video_id:
+        elif has_bunny_content():
             return "bunny"
         else:
-            # No videos available, return preferred or default
+            # No content available, return preferred or default
             if self.preferred_provider in ["cloudflare", "bunny"]:
                 return self.preferred_provider
             return VideoStreamingSettings.get_settings().default_provider
@@ -261,47 +303,70 @@ class Episode(models.Model):
     @property
     def is_streamable(self):
         """
-        Check if episode is ready for streaming on the active provider.
-        Episode is streamable if ANY audio track video is ready for the active provider.
+        Check if episode is ready for streaming.
+        Checks primary provider first, then falls back to alternative if available.
+        Episode is streamable if ANY language video is ready.
         """
         if not self.is_active:
+            return False
+        
+        # Helper to check cloudflare readiness
+        def check_cloudflare():
+            # Check main video
+            if self.has_cloudflare_video and self.cloudflare_processing_status == "ready":
+                return True
+            # Check language-specific videos
+            from django.conf import settings
+            for lang_code, _ in settings.LANGUAGES:
+                video_id = self.get_language_video_id(lang_code, 'cloudflare')
+                status = self.get_language_status(lang_code, 'cloudflare')
+                if video_id and status == "ready":
+                    return True
+            return False
+
+        # Helper to check bunny readiness
+        def check_bunny():
+            # Check main video
+            if self.has_bunny_video and self.bunny_processing_status == "ready":
+                return True
+            # Check language-specific videos
+            from django.conf import settings
+            for lang_code, _ in settings.LANGUAGES:
+                video_id = self.get_language_video_id(lang_code, 'bunny')
+                status = self.get_language_status(lang_code, 'bunny')
+                if video_id and status == "ready":
+                    return True
             return False
         
         # Get the active provider based on preferences
         active_provider = self.primary_provider
         
-        # Check if the active provider has a video and it's ready
+        # Check primary provider first, then fallback
         if active_provider == "cloudflare":
-            # Episode is ready if main video is ready OR any audio track has a ready video
-            has_ready_audio_track = self.audio_tracks.filter(
-                cloudflare_video_id__isnull=False,
-                processing_status="ready"
-            ).exists()
-            
-            return (
-                (self.has_cloudflare_video and self.cloudflare_processing_status == "ready")
-                or has_ready_audio_track
-            )
+            if check_cloudflare():
+                return True
+            if check_bunny():
+                return True
         elif active_provider == "bunny":
-            # Episode is ready if main video is ready OR any audio track has a ready video
-            has_ready_audio_track = self.audio_tracks.filter(
-                bunny_video_id__isnull=False,
-                processing_status="ready"
-            ).exists()
-            
-            return (
-                (self.has_bunny_video and self.bunny_processing_status == "ready")
-                or has_ready_audio_track
-            )
+            if check_bunny():
+                return True
+            if check_cloudflare():
+                return True
         
         return False
 
     @property
     def available_languages(self):
         """Get list of available languages for this episode"""
-        return self.audio_tracks.filter(is_active=True).values_list(
-            "language__code", flat=True
-        )
+        from django.conf import settings
+        available = []
+        for lang_code, _ in settings.LANGUAGES:
+            # Check if language has video on any provider
+            has_cloudflare = bool(self.get_language_video_id(lang_code, 'cloudflare'))
+            has_bunny = bool(self.get_language_video_id(lang_code, 'bunny'))
+            if has_cloudflare or has_bunny:
+                available.append(lang_code)
+        return available
     
     def is_available_in_language(self, language_code):
         """
@@ -323,6 +388,384 @@ class Episode(models.Model):
             is_default=True, is_active=True
         ).first()
         return default_track.language if default_track else None
+
+    def get_language_video_id(self, language_code, provider='cloudflare'):
+        """
+        Get video ID for a specific language using translation fields.
+        
+        Args:
+            language_code: Language code (e.g., 'en', 'ta', 'te')
+            provider: 'cloudflare' or 'bunny'
+        
+        Returns:
+            Video ID string or None
+        """
+        field_name = f"{provider}_video_id_{language_code}"
+        return getattr(self, field_name, None)
+    
+    def set_language_video_id(self, language_code, video_id, provider='cloudflare'):
+        """
+        Set video ID for a specific language using translation fields.
+        
+        Args:
+            language_code: Language code (e.g., 'en', 'ta', 'te')
+            video_id: Video ID to set
+            provider: 'cloudflare' or 'bunny'
+        """
+        field_name = f"{provider}_video_id_{language_code}"
+        setattr(self, field_name, video_id)
+    
+    def get_language_status(self, language_code, provider='cloudflare'):
+        """
+        Get processing status for a specific language using translation fields.
+        
+        Args:
+            language_code: Language code (e.g., 'en', 'ta', 'te')
+            provider: 'cloudflare' or 'bunny'
+        
+        Returns:
+            Status string (e.g., 'pending', 'processing', 'ready')
+        """
+        field_name = f"{provider}_processing_status_{language_code}"
+        return getattr(self, field_name, 'pending')
+    
+    def set_language_status(self, language_code, status, provider='cloudflare'):
+        """
+        Set processing status for a specific language using translation fields.
+        
+        Args:
+            language_code: Language code (e.g., 'en', 'ta', 'te')
+            status: Status to set (e.g., 'pending', 'processing', 'ready')
+            provider: 'cloudflare' or 'bunny'
+        """
+        field_name = f"{provider}_processing_status_{language_code}"
+        setattr(self, field_name, status)
+    
+    def is_language_default(self, language_code):
+        """Check if a language is marked as default"""
+        field_name = f"is_default_lang_{language_code}"
+        return getattr(self, field_name, False)
+    
+    def set_language_default(self, language_code, is_default=True):
+        """
+        Set a language as default, clearing other default flags.
+        
+        Args:
+            language_code: Language code to set as default
+            is_default: Boolean, default True
+        """
+        from django.conf import settings
+        
+        # Clear all default flags if setting a new default
+        if is_default:
+            for lang_code, _ in settings.LANGUAGES:
+                field_name = f"is_default_lang_{lang_code}"
+                setattr(self, field_name, False)
+        
+        # Set the requested language as default
+        field_name = f"is_default_lang_{language_code}"
+        setattr(self, field_name, is_default)
+    
+    def get_available_language_tracks(self):
+        """
+        Get list of available language tracks with their metadata.
+        
+        Returns:
+            List of dicts with language track information, mimicking EpisodeLanguageVersion structure
+        """
+        from django.conf import settings
+        from language.models import Language
+        
+        tracks = []
+        languages = Language.objects.all()
+        
+        for language in languages:
+            lang_code = language.code
+            
+            # Check if this language has video content on any provider
+            cloudflare_video_id = self.get_language_video_id(lang_code, 'cloudflare')
+            bunny_video_id = self.get_language_video_id(lang_code, 'bunny')
+            
+            # Skip if no video for this language
+            if not cloudflare_video_id and not bunny_video_id:
+                continue
+            
+            # Get statuses
+            cloudflare_status = self.get_language_status(lang_code, 'cloudflare')
+            bunny_status = self.get_language_status(lang_code, 'bunny')
+            
+            # Determine current status based on primary provider
+            if self.primary_provider == 'bunny':
+                current_status = bunny_status if bunny_video_id else cloudflare_status
+                current_video_id = bunny_video_id or cloudflare_video_id
+            else:
+                current_status = cloudflare_status if cloudflare_video_id else bunny_status
+                current_video_id = cloudflare_video_id or bunny_video_id
+            
+            is_default = self.is_language_default(lang_code)
+            
+            # Create a dict that mimics EpisodeLanguageVersion structure
+            track = {
+                'id': f"{self.id}_{lang_code}",  # Synthetic ID for compatibility
+                'episode': self,
+                'language': language,
+                'cloudflare_video_id': cloudflare_video_id,
+                'bunny_video_id': bunny_video_id,
+                'cloudflare_processing_status': cloudflare_status,
+                'bunny_processing_status': bunny_status,
+                'is_default': is_default,
+                'is_active': True,
+                'processing_status': current_status,
+                'current_video_id': current_video_id,
+                'display_label': language.native_name or language.name,
+                'is_ready': current_status == 'ready',
+            }
+            
+            tracks.append(track)
+        
+        # Sort by default first, then by language name
+        tracks.sort(key=lambda t: (not t['is_default'], t['language'].name))
+        return tracks
+    
+    def refresh_language_status(self, language_code, provider='cloudflare'):
+        """
+        Refresh processing status for a specific language from provider API.
+        
+        Args:
+            language_code: Language code to refresh
+            provider: 'cloudflare' or 'bunny'
+        
+        Returns:
+            Boolean indicating if status was updated
+        """
+        video_id = self.get_language_video_id(language_code, provider)
+        if not video_id:
+            return False
+        
+        try:
+            if provider == 'cloudflare':
+                from .cloudflare_utils import CloudflareStreamClient
+                import logging
+                
+                logger = logging.getLogger(__name__)
+                client = CloudflareStreamClient()
+                response = client.get_video_details(video_id)
+                
+                if response.success:
+                    video_data = response.data
+                    old_status = self.get_language_status(language_code, 'cloudflare')
+                    
+                    # Map Cloudflare status
+                    cf_status = video_data.get('status', '')
+                    logger.info(f"Cloudflare video {video_id} ({language_code}) raw status: '{cf_status}'")
+                    
+                    if cf_status == 'ready':
+                        new_status = 'ready'
+                    elif cf_status == 'error':
+                        new_status = 'failed'
+                    elif cf_status == 'inprogress':
+                        new_status = 'processing'
+                    elif cf_status in ['pending', 'queued']:
+                        new_status = 'pending' if old_status != 'uploading' else 'pending'
+                    else:
+                        duration = video_data.get('duration')
+                        if duration and duration > 0:
+                            new_status = 'ready'
+                        else:
+                            logger.warning(f"Unknown Cloudflare status '{cf_status}' for {language_code}")
+                            return False
+                    
+                    if old_status != new_status:
+                        self.set_language_status(language_code, new_status, 'cloudflare')
+                        self.save(update_fields=[f'cloudflare_processing_status_{language_code}'])
+                        logger.info(f"Updated Cloudflare status for {language_code}: {old_status} -> {new_status}")
+                        return True
+                    return False
+                else:
+                    logger.warning(f"Failed to refresh Cloudflare status for {language_code}: {response.error}")
+                    return False
+                    
+            elif provider == 'bunny':
+                from .bunny_stream_utils import BunnyStreamClient
+                import logging
+                
+                logger = logging.getLogger(__name__)
+                client = BunnyStreamClient()
+                response = client.get_video_details(video_id)
+                
+                if response.success:
+                    video_data = response.data
+                    old_status = self.get_language_status(language_code, 'bunny')
+                    
+                    # Map Bunny status
+                    status_obj = video_data.get('status', {})
+                    if isinstance(status_obj, dict):
+                        status_state = status_obj.get('state', '').lower()
+                        if status_state == 'ready':
+                            new_status = "ready"
+                        elif status_state == 'processing':
+                            new_status = "processing"
+                        elif status_state == 'failed':
+                            new_status = "failed"
+                        else:
+                            new_status = "processing"
+                    else:
+                        bunny_status = status_obj or video_data.get('status', 0)
+                        if bunny_status == 4:
+                            new_status = "ready"
+                        elif bunny_status == 3:
+                            new_status = "processing"
+                        elif bunny_status == 2:
+                            new_status = "processing"
+                        elif bunny_status == 1:
+                            new_status = "pending"
+                        else:
+                            new_status = "failed"
+                    
+                    if old_status != new_status:
+                        self.set_language_status(language_code, new_status, 'bunny')
+                        self.save(update_fields=[f'bunny_processing_status_{language_code}'])
+                        logger.info(f"Updated Bunny status for {language_code}: {old_status} -> {new_status}")
+                        return True
+                    return False
+                else:
+                    logger.warning(f"Failed to refresh Bunny status for {language_code}: {response.error}")
+                    return False
+                    
+        except Exception as e:
+            import logging
+            logger = logging.getLogger(__name__)
+            logger.error(f"Error refreshing {provider} status for {language_code}: {e}")
+            return False
+
+    # Compatibility property to mimic the old audio_tracks relationship
+    @property
+    def audio_tracks(self):
+        """
+        Compatibility property that returns language tracks from translation fields.
+        Mimics the old EpisodeLanguageVersion QuerySet behavior.
+        """
+        class AudioTracksProxy:
+            """Proxy class to mimic QuerySet behavior for backward compatibility"""
+            
+            def __init__(self, episode):
+                self.episode = episode
+                self._tracks = None
+            
+            def _get_tracks(self):
+                if self._tracks is None:
+                    self._tracks = self.episode.get_available_language_tracks()
+                return self._tracks
+            
+            def all(self):
+                return AudioTracksProxy(self.episode)
+            
+            def filter(self, **kwargs):
+                tracks = self._get_tracks()
+                
+                # Handle common filter patterns
+                if 'language__code' in kwargs:
+                    lang_code = kwargs['language__code']
+                    tracks = [t for t in tracks if t['language'].code == lang_code]
+                
+                if 'is_active' in kwargs:
+                    is_active = kwargs['is_active']
+                    tracks = [t for t in tracks if t['is_active'] == is_active]
+                
+                if 'is_default' in kwargs:
+                    is_default = kwargs['is_default']
+                    tracks = [t for t in tracks if t['is_default'] == is_default]
+                
+                if 'cloudflare_video_id__isnull' in kwargs:
+                    is_null = kwargs['cloudflare_video_id__isnull']
+                    if is_null:
+                        tracks = [t for t in tracks if not t['cloudflare_video_id']]
+                    else:
+                        tracks = [t for t in tracks if t['cloudflare_video_id']]
+                
+                if 'bunny_video_id__isnull' in kwargs:
+                    is_null = kwargs['bunny_video_id__isnull']
+                    if is_null:
+                        tracks = [t for t in tracks if not t['bunny_video_id']]
+                    else:
+                        tracks = [t for t in tracks if t['bunny_video_id']]
+                
+                if 'cloudflare_processing_status' in kwargs:
+                    status = kwargs['cloudflare_processing_status']
+                    tracks = [t for t in tracks if t['cloudflare_processing_status'] == status]
+                
+                if 'bunny_processing_status' in kwargs:
+                    status = kwargs['bunny_processing_status']
+                    tracks = [t for t in tracks if t['bunny_processing_status'] == status]
+                
+                # Create new proxy with filtered tracks
+                proxy = AudioTracksProxy(self.episode)
+                proxy._tracks = tracks
+                return proxy
+            
+            def select_related(self, *args):
+                # No-op for compatibility
+                return self
+            
+            def first(self):
+                tracks = self._get_tracks()
+                return tracks[0] if tracks else None
+            
+            def exists(self):
+                tracks = self._get_tracks()
+                return len(tracks) > 0
+            
+            def count(self):
+                tracks = self._get_tracks()
+                return len(tracks)
+            
+            def __iter__(self):
+                return iter(self._get_tracks())
+            
+            def __len__(self):
+                return len(self._get_tracks())
+            
+            def __bool__(self):
+                return self.exists()
+            
+            def values_list(self, *fields, flat=False):
+                tracks = self._get_tracks()
+                if flat and len(fields) == 1:
+                    field = fields[0]
+                    # Handle nested field access like 'language__code'
+                    if '__' in field:
+                        parts = field.split('__')
+                        return [self._get_nested_value(t, parts) for t in tracks]
+                    return [t.get(field) for t in tracks]
+                else:
+                    return [tuple(t.get(f) for f in fields) for t in tracks]
+            
+            def _get_nested_value(self, obj, parts):
+                """Get nested value from dict/object"""
+                current = obj
+                for part in parts:
+                    if isinstance(current, dict):
+                        current = current.get(part)
+                    else:
+                        current = getattr(current, part, None)
+                return current
+            
+            def update(self, **kwargs):
+                """Update all tracks with given values"""
+                tracks = self._get_tracks()
+                for track in tracks:
+                    for key, value in kwargs.items():
+                        if key in track:
+                            track[key] = value
+                            # Also update the actual model fields
+                            if key == 'is_default':
+                                lang_code = track['language'].code
+                                self.episode.set_language_default(lang_code, value)
+                if tracks:
+                    self.episode.save()
+                return len(tracks)
+        
+        return AudioTracksProxy(self)
 
     def sync_metadata_from_cloudflare(self):
         """Load and cache metadata from Cloudflare with intelligent caching"""
@@ -811,330 +1254,6 @@ class Episode(models.Model):
             import logging
             logger = logging.getLogger(__name__)
             logger.warning(f"Failed to auto-clear cache for episode {self.id}: {e}")
-
-
-class EpisodeAudioTrack(models.Model):
-    """
-    Audio tracks for multi-language support in episodes - simplified
-    """
-
-    episode = models.ForeignKey(
-        Episode, on_delete=models.CASCADE, related_name="audio_tracks"
-    )
-    language = models.ForeignKey(
-        Language, on_delete=models.CASCADE, help_text="Language of this audio track"
-    )
-
-    # Audio file upload field
-    audio_file = models.FileField(
-        upload_to='audio_tracks/',
-        blank=True,
-        null=True,
-        help_text="Upload audio file (MP3, WAV, etc.)"
-    )
-
-    # Cloudflare Stream audio track metadata
-    cloudflare_track_id = models.CharField(
-        max_length=100,
-        blank=True,
-        null=True,
-        help_text="Cloudflare Stream audio track identifier",
-    )
-    cloudflare_video_id = models.CharField(
-        max_length=100,
-        blank=True,
-        null=True,
-        help_text="Cloudflare video ID for this specific language (if separate video per language)",
-    )
-
-    # Bunny CDN audio track metadata
-    bunny_video_id = models.CharField(
-        max_length=255,
-        blank=True,
-        null=True,
-        help_text="Bunny CDN video ID for this specific language",
-    )
-    bunny_library_id = models.CharField(
-        max_length=100,
-        blank=True,
-        null=True,
-        help_text="Bunny CDN library ID",
-    )
-
-    def upload_to_cloudflare(self):
-        """
-        Upload this audio track to Cloudflare Stream and update the model with the returned track ID and status.
-        Requires environment variables: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID
-        """
-        import os
-        from cloudflare import Cloudflare
-        if not self.audio_file or not self.episode.cloudflare_video_id:
-            raise ValueError(
-                "audio_file and episode.cloudflare_video_id must be set.")
-        api_token = os.environ.get("CLOUDFLARE_API_TOKEN")
-        account_id = os.environ.get("CLOUDFLARE_ACCOUNT_ID")
-        if not api_token or not account_id:
-            raise EnvironmentError(
-                "CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID must be set in environment.")
-        client = Cloudflare(api_token=api_token)
-
-        # Read the file content
-        self.audio_file.seek(0)  # Ensure we're at the start of the file
-
-        result = client.stream.audio_tracks.copy(
-            identifier=self.episode.cloudflare_video_id,
-            account_id=account_id,
-            label=self.cloudflare_label,
-            file=self.audio_file.read(),
-        )
-        # Update model with Cloudflare audio track ID and status
-        self.cloudflare_track_id = result["result"]["uid"]
-        self.processing_status = result["result"].get("status", "processing")
-        self.save(update_fields=["cloudflare_track_id", "processing_status"])
-        return result
-
-    # Cloudflare-specific metadata (truth table for Cloudflare integration)
-    cloudflare_label = models.CharField(
-        max_length=100,
-        blank=True,
-        help_text="Actual label used in Cloudflare Stream (auto-generated from language)",
-    )
-
-    # Track metadata derived from language model
-    is_default = models.BooleanField(
-        default=False, help_text="Whether this is the default audio track"
-    )
-    is_active = models.BooleanField(default=True)
-
-    # Processing status
-    processing_status = models.CharField(
-        max_length=20,
-        choices=[
-            ("pending", "Pending Upload"),
-            ("uploading", "Uploading"),
-            ("processing", "Processing"),
-            ("ready", "Ready"),
-            ("failed", "Failed"),
-        ],
-        default="pending",
-    )
-
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
-
-    class Meta:
-        unique_together = ("episode", "language")
-        ordering = ["episode", "is_default", "language__name"]
-
-    def __str__(self):
-        return f"{self.episode.title} - {self.language.name}"
-
-    @property
-    def display_label(self):
-        """Get display label from language model (source of truth)"""
-        return self.language.native_name if self.language.native_name else self.language.name
-
-    def generate_cloudflare_label(self):
-        """Generate Cloudflare-compatible label using just the language code"""
-        # Use just the language code for consistent matching
-        # This ensures frontend "ta" matches backend "ta" exactly
-        return self.language.code
-
-    def save(self, *args, **kwargs):
-        # Generate Cloudflare-compatible label from language information
-        if not self.cloudflare_label:
-            self.cloudflare_label = self.generate_cloudflare_label()
-
-        # Ensure only one track per episode is marked as default
-        if self.is_default:
-            EpisodeAudioTrack.objects.filter(
-                episode=self.episode,
-                is_default=True
-            ).exclude(pk=self.pk).update(is_default=False)
-        super().save(*args, **kwargs)
-
-    @property
-    def is_ready(self):
-        """Check if audio track is ready for streaming"""
-        return self.processing_status == "ready" and self.is_active
-
-    def upload_to_cloudflare(self):
-        """
-        Upload this audio track to Cloudflare Stream and update the model with the returned track ID and status.
-        Requires environment variables: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID
-        """
-        import os
-        import requests
-        from cloudflare import Cloudflare
-
-        if not self.audio_file or not self.episode.cloudflare_video_id:
-            raise ValueError(
-                "audio_file and episode.cloudflare_video_id must be set.")
-
-        api_token = os.environ.get("CLOUDFLARE_API_TOKEN")
-        account_id = os.environ.get("CLOUDFLARE_ACCOUNT_ID")
-        if not api_token or not account_id:
-            raise EnvironmentError(
-                "CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID must be set.")
-
-        # Use the auto-generated Cloudflare label (consistent across uploads)
-        if not self.cloudflare_label:
-            self.cloudflare_label = self.generate_cloudflare_label()
-
-        # Use direct HTTP request for file upload to Cloudflare Stream
-        url = f"https://api.cloudflare.com/client/v4/accounts/{account_id}/stream/{self.episode.cloudflare_video_id}/audio"
-
-        headers = {
-            "Authorization": f"Bearer {api_token}",
-        }
-
-        # Reset file pointer to beginning
-        self.audio_file.seek(0)
-
-        files = {
-            'file': (self.audio_file.name, self.audio_file, 'audio/mpeg')
-        }
-
-        data = {
-            'label': self.cloudflare_label,
-            'default': self.is_default
-        }
-
-        try:
-            response = requests.post(url, headers=headers, files=files, data=data)
-            response.raise_for_status()
-            result = response.json()
-
-            # Update model with Cloudflare audio track ID and status
-            self.cloudflare_track_id = result["result"]["uid"]
-            self.processing_status = result["result"].get("status", "processing")
-            self.save(update_fields=["cloudflare_track_id", "processing_status"])
-            return result
-
-        except requests.exceptions.RequestException as e:
-            self.processing_status = "failed"
-            self.save(update_fields=["processing_status"])
-            raise Exception(f"Failed to upload audio track to Cloudflare: {str(e)}")
-
-    def edit_cloudflare_track(self, **kwargs):
-        """Edit audio track in Cloudflare Stream"""
-        import os
-        from cloudflare import Cloudflare
-        if not self.cloudflare_track_id or not self.episode.cloudflare_video_id:
-            raise ValueError(
-                "cloudflare_track_id and episode.cloudflare_video_id must be set.")
-
-        api_token = os.environ.get("CLOUDFLARE_API_TOKEN")
-        account_id = os.environ.get("CLOUDFLARE_ACCOUNT_ID")
-        if not api_token or not account_id:
-            raise EnvironmentError(
-                "CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID must be set.")
-
-        client = Cloudflare(api_token=api_token)
-        result = client.stream.audio_tracks.edit(
-            audio_identifier=self.cloudflare_track_id,
-            account_id=account_id,
-            identifier=self.episode.cloudflare_video_id,
-            default=kwargs.get('default', self.is_default),
-            label=kwargs.get('label', self.cloudflare_label),
-        )
-        return result
-
-    def upload_to_cloudflare_stream(self):
-        """
-        Uploads audio track to Cloudflare Stream using CloudflareStreamClient.
-        Handles URL construction, language setting, and status updates.
-        """
-        from .cloudflare_utils import CloudflareStreamClient
-        import logging
-
-        logger = logging.getLogger(__name__)
-
-        if not self.audio_file or not self.episode.cloudflare_video_id:
-            raise ValueError("audio_file and episode.cloudflare_video_id must be set.")
-
-        try:
-            # Get the audio file URL (should be Azure Storage URL with public access)
-            audio_file_url = self.audio_file.url
-
-            # Ensure absolute URL
-            if audio_file_url.startswith('/'):
-                from django.conf import settings
-                media_url_base = getattr(settings, 'MEDIA_URL', '')
-                if media_url_base.startswith('http'):
-                    audio_file_url = audio_file_url.lstrip('/')
-                    if not media_url_base.endswith('/'):
-                        media_url_base += '/'
-                    audio_file_url = media_url_base + audio_file_url
-                else:
-                    raise ValueError("MEDIA_URL must be configured for external access")
-
-            # Use the consolidated CloudflareStreamClient
-            client = CloudflareStreamClient()
-
-            self.processing_status = "uploading"
-            self.save(update_fields=["processing_status"])
-
-            response = client.upload_audio_track_from_url(
-                video_id=self.episode.cloudflare_video_id,
-                audio_url=audio_file_url,
-                label=self.cloudflare_label,
-                default=self.is_default
-            )
-
-            if response.success:
-                track_data = response.data
-                self.cloudflare_track_id = track_data.get("uid")
-                self.processing_status = "ready"
-                self.save(update_fields=["cloudflare_track_id", "processing_status"])
-
-                logger.info(
-                    f"Successfully uploaded audio track {self.id} to Cloudflare: {self.cloudflare_track_id}")
-                return response
-            else:
-                self.processing_status = "failed"
-                self.save(update_fields=["processing_status"])
-                raise Exception(f"Cloudflare upload failed: {response.error}")
-
-        except Exception as e:
-            self.processing_status = "failed"
-            self.save(update_fields=["processing_status"])
-            logger.error(f"Failed to upload audio track {self.id} to Cloudflare: {e}")
-            raise
-
-    def delete_from_cloudflare(self):
-        """Delete audio track from Cloudflare Stream using consolidated client"""
-        from .cloudflare_utils import CloudflareStreamClient
-        import logging
-
-        logger = logging.getLogger(__name__)
-
-        if not self.cloudflare_track_id or not self.episode.cloudflare_video_id:
-            raise ValueError(
-                "cloudflare_track_id and episode.cloudflare_video_id must be set.")
-
-        try:
-            client = CloudflareStreamClient()
-            response = client.delete_audio_track(
-                video_id=self.episode.cloudflare_video_id,
-                audio_track_id=self.cloudflare_track_id
-            )
-
-            if response.success:
-                # Update local model
-                self.cloudflare_track_id = None
-                self.processing_status = "deleted"
-                self.save(update_fields=['cloudflare_track_id', 'processing_status'])
-                logger.info(
-                    f"Successfully deleted audio track {self.id} from Cloudflare")
-            else:
-                logger.error(
-                    f"Failed to delete audio track {self.id} from Cloudflare: {response.error}")
-                raise Exception(f"Cloudflare deletion failed: {response.error}")
-
-        except Exception as e:
-            logger.error(f"Error deleting audio track {self.id} from Cloudflare: {e}")
-            raise
 
 
 class EpisodeMetadata(models.Model):

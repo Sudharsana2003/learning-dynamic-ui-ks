@@ -39,7 +39,9 @@ from .serializers import (
     UserEpisodeListItemSerializer,
     EpisodeListFollowRequestSerializer,
     VideoStreamSerializer,
-    VideoWatchHistorySerializer
+    VideoWatchHistorySerializer,
+    LanguageSwitchRequestSerializer,
+    VideoStreamResponseSerializer
 )
 from .services import EpisodeUnlockService
 
@@ -227,13 +229,17 @@ class EpisodeVideoStreamView(APIView):
             )
 
     def _handle_stream_request(self, request, episode_id, language_code=None):
-        """Handle the actual stream request with language support"""
+        """Handle the actual stream request with user language preference support"""
         try:
             episode = get_object_or_404(Episode, id=episode_id, is_active=True)
 
             # Access logging with user context
             user_agent = request.META.get("HTTP_USER_AGENT", "")
             client_ip = self._get_client_ip(request)
+
+            # Determine preferred language for stream
+            preferred_language = self._determine_preferred_language(request.user, episode, language_code)
+            logger.info(f"Stream request for episode {episode_id}: user preferred language = {preferred_language}")
 
             # Check if episode is streamable
             if not episode.is_streamable:
@@ -332,7 +338,7 @@ class EpisodeVideoStreamView(APIView):
                 stream_url, active_provider = self._create_provider_stream_url(
                     episode=episode,
                     expires_in=safe_duration,
-                    language_code=language_code
+                    language_code=preferred_language
                 )
             except Exception as e:
                 logger.error(
@@ -384,6 +390,11 @@ class EpisodeVideoStreamView(APIView):
                 "requires_entitlement": True,
                 "ip_restricted": True,
                 "provider": active_provider,
+                "language": {
+                    "code": preferred_language,
+                    "is_user_preference": language_code is None,  # True if using user's default preference
+                    "is_explicit_request": language_code is not None  # True if language explicitly requested
+                },
                 "language_code": language_code,
                 # url_type helps frontend differentiate manifest formats
                 "url_type": "bunny_playlist" if active_provider == "bunny" else "cloudflare_manifest",
@@ -480,6 +491,61 @@ class EpisodeVideoStreamView(APIView):
             ip = request.META.get('REMOTE_ADDR')
         return ip
 
+    def _determine_preferred_language(self, user, episode, requested_language_code=None):
+        """
+        Determine the preferred language for streaming based on:
+        1. Explicit language request (highest priority)
+        2. User's audio language preference 
+        3. Episode's default language
+        4. First available language (fallback)
+        
+        Returns: language_code string or None
+        """
+        # Priority 1: Explicit language request
+        if requested_language_code:
+            # Validate that requested language is available for this episode
+            available_track = episode.audio_tracks.filter(
+                language__code=requested_language_code,
+                is_active=True
+            ).first()
+            if available_track:
+                logger.info(f"Using explicitly requested language: {requested_language_code}")
+                return requested_language_code
+            else:
+                logger.warning(f"Requested language {requested_language_code} not available for episode {episode.id}")
+        
+        # Priority 2: User's audio language preference
+        if user.audio_language:
+            user_preferred_code = user.audio_language.code
+            available_track = episode.audio_tracks.filter(
+                language__code=user_preferred_code,
+                is_active=True
+            ).first()
+            if available_track:
+                logger.info(f"Using user's preferred language: {user_preferred_code}")
+                return user_preferred_code
+            else:
+                logger.info(f"User's preferred language {user_preferred_code} not available for episode {episode.id}")
+        
+        # Priority 3: Episode's default language
+        default_track = episode.audio_tracks.filter(
+            is_default=True,
+            is_active=True
+        ).first()
+        if default_track:
+            logger.info(f"Using episode's default language: {default_track['language'].code}")
+            return default_track['language'].code
+        
+        # Priority 4: First available language (fallback)
+        first_track = episode.audio_tracks.filter(is_active=True).first()
+        if first_track:
+            logger.info(f"Using first available language: {first_track['language'].code}")
+            return first_track['language'].code
+        
+        # No language tracks available
+        logger.warning(f"No language tracks available for episode {episode.id}")
+        return None
+
     def _create_provider_stream_url(self, episode, expires_in=1800, language_code=None):
         """
         Create streaming URL based on episode's preferred provider and language.
@@ -528,13 +594,13 @@ class EpisodeVideoStreamView(APIView):
         if not video_id:
             raise ValueError("No Bunny video ID provided")
 
-        # Use BunnyStreamClient's official signed URL implementation with query format
+        # Use BunnyStreamClient's official signed URL implementation
         client = BunnyStreamClient()
         stream_url = client.create_signed_url(
             video_id=video_id,
             expires_in=expires_in,
-            downloadable=False,
-            query_format=True  # Use query-based tokens for better compatibility
+            downloadable=False
+            # Default to path-based tokens which work better with frontend quality replacement regex
         )
 
         return stream_url
@@ -577,11 +643,15 @@ class EpisodeVideoStreamView(APIView):
                 video_data = response.data
 
                 # Get audio tracks from database (Bunny CDN API doesn't expose this yet)
+                # Filter for Bunny provider only (include all statuses to show processing tracks)
                 audio_tracks = []
                 available_languages = []
                 default_language = None
 
-                for track in episode.audio_tracks.filter(is_active=True):
+                for track in episode.audio_tracks.filter(
+                    is_active=True,
+                    bunny_video_id__isnull=False
+                ):
                     audio_tracks.append({
                         "language_code": track.language.code,
                         "language_name": track.language.name,
@@ -589,7 +659,8 @@ class EpisodeVideoStreamView(APIView):
                         "is_default": track.is_default,
                         "is_ready": track.is_ready,
                         "processing_status": track.processing_status,
-                        "cloudflare_track_id": track.cloudflare_track_id,  # Legacy field
+                        "cloudflare_video_id": track.cloudflare_video_id,  # Cloudflare video ID
+                        "bunny_video_id": track.bunny_video_id,  # Bunny video ID
                     })
 
                     # Build available languages list
@@ -658,6 +729,132 @@ class EpisodeVideoStreamView(APIView):
             5: "ready",       # Resolution finished
         }
         return status_map.get(bunny_status, "failed")
+
+
+class EpisodeLanguageSwitchView(APIView):
+    """
+    Switch language for an episode and get new stream URL
+    
+    This endpoint allows users to change their preferred audio language
+    for a specific episode and receive a new authenticated stream URL.
+    """
+
+    permission_classes = [IsAuthenticated]
+    throttle_classes = [VideoAccessThrottle]
+
+    def post(self, request):
+        """
+        Switch to a different language and return new stream URL
+        
+        Request Body:
+        {
+            "episode_id": 123,
+            "language_code": "hi"
+        }
+        
+        Response:
+        - New authenticated stream URL for the requested language
+        - Language information (code, availability)
+        - Updated user preference status (always updated)
+        - Same security features as main stream endpoint
+        """
+        try:
+            serializer = LanguageSwitchRequestSerializer(data=request.data)
+            if not serializer.is_valid():
+                return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+            episode_id = serializer.validated_data["episode_id"]
+            language_code = serializer.validated_data["language_code"]
+
+            # Always update user's audio language preference when switching languages
+            preference_updated, old_preference = self._update_user_language_preference(
+                request.user, language_code
+            )
+
+            # Reuse the main stream request logic with explicit language
+            result = self._handle_stream_request(request, episode_id, language_code)
+            
+            # If the stream request was successful, add preference update info to response
+            if result.status_code == 200 and hasattr(result, 'data'):
+                result.data["language_preference"] = {
+                    "updated": preference_updated,
+                    "previous_language": old_preference,
+                    "current_language": language_code,
+                    "user_preference_source": "language_switch"
+                }
+                
+                # Track language preference change in PostHog
+                if preference_updated:
+                    capture_event(
+                        'user_language_preference_changed',
+                        request.user.id,
+                        {
+                            'previous_language': old_preference,
+                            'new_language': language_code,
+                            'episode_id': episode_id,
+                            'change_source': 'video_language_switch',
+                            'update_method': 'automatic'
+                        }
+                    )
+
+            return result
+
+        except Exception as e:
+            logger.error(f"Error in language switch request: {str(e)}")
+            return Response(
+                {"error": "Internal server error"},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+
+    def _handle_stream_request(self, request, episode_id, language_code):
+        """Reuse the main stream view logic"""
+        # Create instance of main stream view and delegate
+        # EpisodeVideoStreamView is available in the same module - no import needed
+        stream_view = EpisodeVideoStreamView()
+        return stream_view._handle_stream_request(request, episode_id, language_code)
+
+    def _update_user_language_preference(self, user, language_code):
+        """
+        Update user's audio language preference
+        
+        Args:
+            user: User instance
+            language_code: New language code to set as preference
+            
+        Returns:
+            tuple: (preference_updated: bool, old_preference: str|None)
+        """
+        try:
+            from language.models import Language
+            
+            # Get current preference
+            old_preference = user.audio_language.code if user.audio_language else None
+            
+            # Don't update if it's already the same
+            if old_preference == language_code:
+                logger.info(f"User {user.id} already has {language_code} as preferred language")
+                return False, old_preference
+            
+            # Get the new language object
+            try:
+                new_language = Language.objects.get(code=language_code)
+            except Language.DoesNotExist:
+                logger.warning(f"Language {language_code} not found in database")
+                return False, old_preference
+            
+            # Update user's preference
+            user.audio_language = new_language
+            user.save(update_fields=['audio_language'])
+            
+            logger.info(
+                f"Updated user {user.id} language preference: {old_preference} → {language_code}"
+            )
+            
+            return True, old_preference
+            
+        except Exception as e:
+            logger.error(f"Error updating user language preference: {str(e)}")
+            return False, user.audio_language.code if user.audio_language else None
 
 
 class EpisodePlaybackView(APIView):
@@ -1309,59 +1506,125 @@ class EpisodeMetadataView(APIView):
         """
         Get comprehensive episode metadata from appropriate provider.
         Uses provider selection service to determine active provider.
+        Falls back to alternative provider if primary fails.
         """
         from contents.provider_service import ProviderSelectionService
+        import logging
+        
+        logger = logging.getLogger(__name__)
         
         # Get active provider based on episode preference and availability
         active_provider = ProviderSelectionService.get_active_provider(episode)
         
+        # Try primary provider first
+        metadata = None
         if active_provider == 'bunny':
-            return self._get_bunny_episode_metadata(episode)
+            logger.info(f"Attempting to get metadata for episode {episode.id} from Bunny CDN")
+            metadata = self._get_bunny_episode_metadata(episode)
         else:  # Cloudflare
+            logger.info(f"Attempting to get metadata for episode {episode.id} from Cloudflare")
             from contents.cloudflare_utils import get_episode_metadata
-            return get_episode_metadata(episode)
+            metadata = get_episode_metadata(episode)
+        
+        # If primary provider fails, try fallback
+        if not metadata:
+            logger.warning(f"Primary provider ({active_provider}) failed for episode {episode.id}, trying fallback")
+            
+            if active_provider == 'bunny':
+                # Fallback to Cloudflare if it has any content (video or audio tracks)
+                has_cloudflare_content = (
+                    episode.cloudflare_video_id or 
+                    episode.audio_tracks.filter(cloudflare_video_id__isnull=False).exists()
+                )
+                
+                if has_cloudflare_content:
+                    logger.info(f"Falling back to Cloudflare for episode {episode.id}")
+                    from contents.cloudflare_utils import get_episode_metadata
+                    metadata = get_episode_metadata(episode)
+                    
+            elif active_provider == 'cloudflare':
+                # Fallback to Bunny if it has any content (video or audio tracks)
+                has_bunny_content = (
+                    episode.bunny_video_id or 
+                    episode.audio_tracks.filter(bunny_video_id__isnull=False).exists()
+                )
+                
+                if has_bunny_content:
+                    logger.info(f"Falling back to Bunny CDN for episode {episode.id}")
+                    metadata = self._get_bunny_episode_metadata(episode)
+        
+        if metadata:
+            logger.info(f"Successfully retrieved metadata for episode {episode.id} from {metadata.get('provider', 'unknown')} provider")
+        else:
+            logger.error(f"Failed to retrieve metadata for episode {episode.id} from any provider")
+            
+        return metadata
 
     def _get_bunny_episode_metadata(self, episode):
         """Get comprehensive Bunny CDN episode metadata with audio track information"""
-        if not episode.bunny_video_id:
-            return None
+        # Removed early return for missing bunny_video_id to support audio-track-only videos
+        
+        video_data = {}
+        if episode.bunny_video_id:
+            try:
+                from contents.bunny_stream_utils import BunnyStreamClient
+                client = BunnyStreamClient()
+                response = client.get_video_details(episode.bunny_video_id)
+
+                if response.success:
+                    video_data = response.data
+                else:
+                    logger.warning(
+                        f"Failed to get Bunny metadata for episode {episode.id}: {response.error}")
+            except Exception as e:
+                logger.error(f"Error getting Bunny metadata for episode {episode.id}: {e}", exc_info=True)
 
         try:
-            from contents.bunny_stream_utils import BunnyStreamClient
-            client = BunnyStreamClient()
-            response = client.get_video_details(episode.bunny_video_id)
+            # Get audio tracks from translation fields for Bunny provider only
+            from language.models import Language
+            audio_tracks = []
+            available_languages = []
+            default_language = None
 
-            if response.success:
-                video_data = response.data
+            # Loop through all languages to build audio tracks
+            for language in Language.objects.all():
+                lang_code = language.code
+                bunny_video_id = episode.get_language_video_id(lang_code, 'bunny')
+                
+                # Only include languages that have Bunny video IDs
+                if not bunny_video_id:
+                    continue
+                
+                bunny_status = episode.get_language_status(lang_code, 'bunny')
+                cloudflare_video_id = episode.get_language_video_id(lang_code, 'cloudflare')
+                is_default = episode.is_language_default(lang_code)
+                is_ready = bunny_status == 'ready'
+                
+                audio_tracks.append({
+                    "language_code": lang_code,
+                    "language_name": language.name,
+                    "track_label": language.native_name or language.name,
+                    "is_default": is_default,
+                    "is_ready": is_ready,
+                    "processing_status": bunny_status,
+                    "cloudflare_video_id": cloudflare_video_id,  # For reference only
+                    "bunny_video_id": bunny_video_id,  # Bunny video ID
+                })
 
-                # Get audio tracks from database (Bunny CDN API doesn't expose this yet)
-                audio_tracks = []
-                available_languages = []
-                default_language = None
+                # Build available languages list
+                available_languages.append(lang_code)
 
-                for track in episode.audio_tracks.filter(is_active=True):
-                    audio_tracks.append({
-                        "language_code": track.language.code,
-                        "language_name": track.language.name,
-                        "track_label": track.display_label,
-                        "is_default": track.is_default,
-                        "is_ready": track.is_ready,
-                        "processing_status": track.processing_status,
-                        "cloudflare_track_id": track.cloudflare_track_id,  # Legacy field
-                    })
+                # Set default language
+                if is_default:
+                    default_language = lang_code
 
-                    # Build available languages list
-                    available_languages.append(track.language.code)
+            # If no default language set, use the first available
+            if not default_language and available_languages:
+                default_language = available_languages[0]
 
-                    # Set default language
-                    if track.is_default:
-                        default_language = track.language.code
-
-                # If no default language set, use the first available
-                if not default_language and available_languages:
-                    default_language = available_languages[0]
-
-                # Extract status from nested structure
+            # Extract status from nested structure
+            processing_status = "pending"
+            if video_data:
                 status_data = video_data.get("status", {})
                 if isinstance(status_data, dict):
                     processing_status = status_data.get("state", "unknown")
@@ -1370,43 +1633,47 @@ class EpisodeMetadataView(APIView):
                     meta = video_data.get("meta", {})
                     bunny_status_code = meta.get("bunny_status", 0)
                     processing_status = self._map_bunny_status(bunny_status_code)
+            elif not episode.bunny_video_id:
+                # If no main video but has audio tracks, consider it ready if tracks are ready
+                processing_status = "ready" if audio_tracks else "pending"
 
-                # Map Bunny response to standardized metadata format (matching Cloudflare structure)
-                metadata = {
-                    "episode_id": episode.id,
-                    "cloudflare_video_id": episode.bunny_video_id,  # Use bunny_video_id for compatibility
-                    "bunny_video_id": episode.bunny_video_id,  # Provider-specific field
-                    "video_id": episode.bunny_video_id,  # Compatibility field
-                    "title": episode.title,
-                    "show_title": episode.show.title,
-                    "episode_number": episode.episode_number,
-                    "duration": video_data.get("duration", 0),  # Fixed: use 'duration' not 'length'
-                    "thumbnail_url": episode.get_thumbnail_url(),
-                    "processing_status": processing_status,
-                    "created": video_data.get("created"),  # Fixed: use 'created' not 'dateUploaded'
-                    "size": video_data.get("size", 0),  # Fixed: use 'size' not 'storageSize'
-                    "provider": "bunny",
-                    "coin_cost": episode.coin_cost or 0,
+            # Use DB duration if API duration is missing
+            duration = video_data.get("duration", 0)
+            if not duration:
+                duration = episode.video_duration or 0
 
-                    # Audio track information from database
-                    "audio_tracks": audio_tracks,
-                    "available_languages": available_languages,
-                    "default_language": default_language,
+            # Map Bunny response to standardized metadata format (matching Cloudflare structure)
+            metadata = {
+                "episode_id": episode.id,
+                "cloudflare_video_id": episode.bunny_video_id,  # Use bunny_video_id for compatibility
+                "bunny_video_id": episode.bunny_video_id,  # Provider-specific field
+                "video_id": episode.bunny_video_id,  # Compatibility field
+                "title": episode.title,
+                "show_title": episode.show.title,
+                "episode_number": episode.episode_number,
+                "duration": duration,
+                "thumbnail_url": episode.get_thumbnail_url(),
+                "processing_status": processing_status,
+                "created": video_data.get("created"),  # Fixed: use 'created' not 'dateUploaded'
+                "size": video_data.get("size", 0),  # Fixed: use 'size' not 'storageSize'
+                "provider": "bunny",
+                "coin_cost": episode.coin_cost or 0,
 
-                    # Additional Bunny-specific metadata
-                    "bunny_metadata": {
-                        "views": video_data.get("views", 0),
-                        "thumbnail_file": video_data.get("thumbnailFileName", ""),
-                        "guid": video_data.get("guid", ""),
-                        "uid": video_data.get("uid", ""),
-                    }
+                # Audio track information from database
+                "audio_tracks": audio_tracks,
+                "available_languages": available_languages,
+                "default_language": default_language,
+
+                # Additional Bunny-specific metadata
+                "bunny_metadata": {
+                    "views": video_data.get("views", 0),
+                    "thumbnail_file": video_data.get("thumbnailFileName", ""),
+                    "guid": video_data.get("guid", ""),
+                    "uid": video_data.get("uid", ""),
                 }
+            }
 
-                return metadata
-            else:
-                logger.warning(
-                    f"Failed to get Bunny metadata for episode {episode.id}: {response.error}")
-                return None
+            return metadata
 
         except Exception as e:
             logger.error(f"Error getting Bunny metadata for episode {episode.id}: {e}", exc_info=True)

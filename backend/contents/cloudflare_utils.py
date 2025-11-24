@@ -960,19 +960,41 @@ def update_episode_from_cloudflare(episode) -> bool:
 
         video_details = details_response.data
 
-        # Map Cloudflare status to our status choices
-        cf_status = video_details.get("status", "unknown")
+        # Extract Cloudflare status - CloudflareStreamClient returns it as a direct string
+        # get_video_details() returns: {"status": "ready", "duration": 123, ...}
+        cf_status = video_details.get("status", "").lower()
+        
+        logger.info(f"Episode {episode.id} Cloudflare raw status: '{cf_status}', duration: {video_details.get('duration', 0)}s")
 
-        status_mapping = {
-            "pendingupload": "pending",
-            "downloading": "processing",
-            "queued": "processing",
-            "inprogress": "processing",
-            "ready": "ready",
-            "error": "error",
-        }
-
-        new_status = status_mapping.get(cf_status, "pending")
+        # Map to our internal status - handle 'uploading' transitions
+        old_status = episode.cloudflare_processing_status
+        if cf_status == 'ready':
+            new_status = 'ready'
+        elif cf_status == 'error':
+            new_status = 'failed'
+        elif cf_status == 'inprogress':
+            new_status = 'processing'
+        elif cf_status in ['pending', 'queued']:
+            # If currently 'uploading', this means upload completed
+            if old_status == 'uploading':
+                new_status = 'pending'
+                logger.info(f"Episode {episode.id} upload completed, now pending processing")
+            else:
+                new_status = 'pending'
+        else:
+            # Unknown status - check if video has duration (might be ready)
+            duration = video_details.get('duration')
+            if duration and duration > 0:
+                logger.warning(f"Unknown Cloudflare status '{cf_status}' but video has duration {duration}s - treating as ready")
+                new_status = 'ready'
+            else:
+                # If we were uploading, assume it's now pending
+                if old_status == 'uploading':
+                    new_status = 'pending'
+                    logger.info(f"Unknown status '{cf_status}' after upload - setting to pending")
+                else:
+                    logger.warning(f"Unknown Cloudflare status '{cf_status}' for episode {episode.id}")
+                    return False
 
         # Update episode if processing status differs from Cloudflare
         updated = False
@@ -1026,47 +1048,71 @@ def get_episode_metadata(episode) -> Optional[Dict]:
     Returns:
         Dict containing combined episode and video metadata, or None if not streamable
     """
-    if not episode.cloudflare_video_id:
-        logger.warning(f"Episode {episode.id} has no Cloudflare video ID")
-        return None
+    # Removed early return for missing cloudflare_video_id to support audio-track-only videos
+    
+    video_details = {}
+    if episode.cloudflare_video_id:
+        try:
+            client = CloudflareStreamClient()
+            metadata_response = client.get_video_metadata(episode.cloudflare_video_id)
 
-    try:
-        client = CloudflareStreamClient()
-        metadata_response = client.get_video_metadata(episode.cloudflare_video_id)
+            if not metadata_response.success:
+                logger.error(
+                    f"Failed to get metadata for episode {episode.id}: {metadata_response.error}")
+                return None
 
-        if not metadata_response.success:
-            logger.error(
-                f"Failed to get metadata for episode {episode.id}: {metadata_response.error}")
+            video_details = metadata_response.data
+        except Exception as e:
+            logger.error(f"Exception getting metadata for episode {episode.id}: {e}")
             return None
 
-        video_details = metadata_response.data
-
-        # Get audio tracks from database with detailed information
+    try:
+        # Get audio tracks from translation fields for Cloudflare provider only
+        from language.models import Language
         audio_tracks = []
         available_languages = []
         default_language = None
 
-        for track in episode.audio_tracks.filter(is_active=True):
+        # Loop through all languages to build audio tracks
+        for language in Language.objects.all():
+            lang_code = language.code
+            cloudflare_video_id = episode.get_language_video_id(lang_code, 'cloudflare')
+            
+            # Only include languages that have Cloudflare video IDs
+            if not cloudflare_video_id:
+                continue
+            
+            cloudflare_status = episode.get_language_status(lang_code, 'cloudflare')
+            bunny_video_id = episode.get_language_video_id(lang_code, 'bunny')
+            is_default = episode.is_language_default(lang_code)
+            is_ready = cloudflare_status == 'ready'
+            
             audio_tracks.append({
-                "language_code": track.language.code,
-                "language_name": track.language.name,
-                "track_label": track.display_label,
-                "is_default": track.is_default,
-                "is_ready": track.is_ready,
-                "processing_status": track.processing_status,
-                "cloudflare_track_id": track.cloudflare_track_id,
+                "language_code": lang_code,
+                "language_name": language.name,
+                "track_label": language.native_name or language.name,
+                "is_default": is_default,
+                "is_ready": is_ready,
+                "processing_status": cloudflare_status,
+                "cloudflare_track_id": cloudflare_video_id,
+                "bunny_video_id": bunny_video_id,  # For reference only
             })
 
             # Build available languages list
-            available_languages.append(track.language.code)
+            available_languages.append(lang_code)
 
             # Set default language
-            if track.is_default:
-                default_language = track.language.code
+            if is_default:
+                default_language = lang_code
 
         # If no default language set, use the first available
         if not default_language and available_languages:
             default_language = available_languages[0]
+
+        # Use DB duration if API duration is missing
+        duration = video_details.get("duration")
+        if duration is None:
+            duration = episode.video_duration
 
         metadata = {
             "episode_id": episode.id,
@@ -1074,8 +1120,8 @@ def get_episode_metadata(episode) -> Optional[Dict]:
             "title": episode.title,
             "show_title": episode.show.title,
             "episode_number": episode.episode_number,
-            "duration": video_details.get("duration"),
-            "status": video_details.get("status"),
+            "duration": duration,
+            "status": video_details.get("status", "ready" if not episode.cloudflare_video_id else "pending"),
             "audio_tracks": audio_tracks,
             "available_languages": available_languages,
             "default_language": default_language,

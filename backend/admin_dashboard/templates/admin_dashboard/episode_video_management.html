@@ -107,6 +107,47 @@
         margin-bottom: 1.5rem;
     }
     
+    .badge.processing-badge {
+        animation: pulse 2s ease-in-out infinite;
+    }
+    
+    @keyframes pulse {
+        0%, 100% {
+            opacity: 1;
+        }
+        50% {
+            opacity: 0.7;
+        }
+    }
+    
+    .processing-overlay {
+        position: relative;
+    }
+    
+    .processing-overlay::after {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background: rgba(255, 243, 205, 0.1);
+        pointer-events: none;
+        animation: shimmer 2s ease-in-out infinite;
+    }
+    
+    @keyframes shimmer {
+        0% {
+            opacity: 0;
+        }
+        50% {
+            opacity: 1;
+        }
+        100% {
+            opacity: 0;
+        }
+    }
+    
     .progress-bar-animated {
         animation: progress-bar-stripes 1s linear infinite;
     }
@@ -389,25 +430,29 @@
         <div class="card-body">
             <div class="alert alert-info">
                 <i class="fas fa-info-circle"></i>
-                You can upload separate videos for each language or use multi-audio tracks in a single video.
+                You can upload separate videos for each language.
                 Each language can have videos on both Cloudflare and Bunny CDN.
             </div>
 
-            <!-- Add New Language Button -->
-            <div class="mb-4">
-                <button class="btn btn-success" data-bs-toggle="modal" data-bs-target="#addLanguageModal">
-                    <i class="fas fa-plus"></i> Add Language Track
+            <!-- All Languages Auto-Displayed -->
+            <div class="mb-4 d-flex justify-content-between align-items-center">
+                <div class="alert alert-success mb-0">
+                    <i class="fas fa-info-circle"></i> All languages are automatically shown below. Upload videos for the languages you want to support.
+                </div>
+                <button class="btn btn-outline-primary" onclick="refreshAllTracksStatus()">
+                    <i class="fas fa-sync-alt"></i> Refresh All Status
                 </button>
             </div>
 
             <!-- Language Tracks List -->
             <div id="language-tracks-container">
-                {% for track in episode.audio_tracks.all %}
+                {% for track in audio_tracks %}
                     <div class="language-track-item 
                                 {% if track.cloudflare_video_id and track.bunny_video_id %}has-both
                                 {% elif track.cloudflare_video_id %}has-cloudflare
                                 {% elif track.bunny_video_id %}has-bunny
-                                {% endif %}"
+                                {% endif %}
+                                {% if track.cloudflare_processing_status == 'processing' or track.bunny_processing_status == 'processing' %}processing-overlay{% endif %}"
                          data-track-id="{{ track.id }}">
                         <div class="row mb-3">
                             <div class="col-12">
@@ -425,10 +470,6 @@
                                             <span class="badge bg-primary ms-2">Default</span>
                                         {% endif %}
                                     </h6>
-                                    <button class="btn btn-outline-danger btn-sm" 
-                                            onclick="removeLanguageTrack({{ track.id }})">
-                                        <i class="fas fa-trash"></i> Remove
-                                    </button>
                                 </div>
                             </div>
                         </div>
@@ -446,23 +487,35 @@
                                             <div class="alert alert-success py-2 mb-2">
                                                 <small><i class="fas fa-check-circle"></i> Video ID: {{ track.cloudflare_video_id }}</small>
                                             </div>
+                                            <div class="mb-2">
+                                                <small class="text-muted">Status:</small>
+                                                <span id="track-{{ track.id }}-cf-status" class="badge bg-{% if track.cloudflare_processing_status == 'ready' %}success{% elif track.cloudflare_processing_status == 'processing' %}warning processing-badge{% elif track.cloudflare_processing_status == 'uploading' %}info{% else %}danger{% endif %}">
+                                                    {% if track.cloudflare_processing_status == 'processing' %}
+                                                        <i class="fas fa-spinner fa-spin"></i> 
+                                                    {% endif %}
+                                                    {{ track.cloudflare_processing_status|default:'unknown' }}
+                                                </span>
+                                            </div>
                                             <div class="btn-group btn-group-sm w-100">
                                                 <button class="btn btn-outline-primary" 
-                                                        onclick="previewTrackVideo({{ track.id }}, 'cloudflare', '{{ track.cloudflare_video_id }}')">
+                                                        onclick="previewTrackVideo('{{ track.id }}', 'cloudflare', '{{ track.cloudflare_video_id }}')"
+                                                        {% if track.cloudflare_processing_status == 'processing' %}disabled{% endif %}>
                                                     <i class="fas fa-play"></i> Preview
                                                 </button>
                                                 <button class="btn btn-outline-warning" 
-                                                        onclick="uploadTrackToCloudflare({{ track.id }}, '{{ track.language.code }}')">
+                                                        onclick="uploadTrackToCloudflare('{{ track.id }}', '{{ track.language.code }}')"
+                                                        {% if track.cloudflare_processing_status == 'processing' %}disabled{% endif %}>
                                                     <i class="fas fa-sync"></i> Replace
                                                 </button>
                                                 <button class="btn btn-outline-danger" 
-                                                        onclick="removeTrackVideo({{ track.id }}, 'cloudflare')">
+                                                        onclick="removeTrackVideo('{{ track.id }}', 'cloudflare')"
+                                                        {% if track.cloudflare_processing_status == 'processing' %}disabled{% endif %}>
                                                     <i class="fas fa-trash"></i> Remove
                                                 </button>
                                             </div>
                                         {% else %}
                                             <div class="upload-zone" id="track-{{ track.id }}-cloudflare-zone"
-                                                 onclick="uploadTrackToCloudflare({{ track.id }}, '{{ track.language.code }}')">
+                                                 onclick="uploadTrackToCloudflare('{{ track.id }}', '{{ track.language.code }}')">
                                                 <i class="fas fa-cloud-upload-alt fa-2x mb-2"></i>
                                                 <p class="mb-0">Click or drag video here</p>
                                                 <small class="text-muted">Upload to Cloudflare</small>
@@ -472,7 +525,8 @@
                                         <!-- Progress bar -->
                                         <div id="track-{{ track.id }}-cloudflare-progress" class="progress mt-2" style="display: none;">
                                             <div id="track-{{ track.id }}-cloudflare-progress-bar" 
-                                                 class="progress-bar" role="progressbar" style="width: 0%">0%</div>
+                                                 class="progress-bar" role="progressbar" style="width: 0%">0%
+                                            </div>
                                         </div>
                                     </div>
                                 </div>
@@ -490,23 +544,35 @@
                                             <div class="alert alert-success py-2 mb-2">
                                                 <small><i class="fas fa-check-circle"></i> Video ID: {{ track.bunny_video_id }}</small>
                                             </div>
+                                            <div class="mb-2">
+                                                <small class="text-muted">Status:</small>
+                                                <span id="track-{{ track.id }}-bunny-status" class="badge bg-{% if track.bunny_processing_status == 'ready' %}success{% elif track.bunny_processing_status == 'processing' %}warning processing-badge{% elif track.bunny_processing_status == 'uploading' %}info{% else %}danger{% endif %}">
+                                                    {% if track.bunny_processing_status == 'processing' %}
+                                                        <i class="fas fa-spinner fa-spin"></i> 
+                                                    {% endif %}
+                                                    {{ track.bunny_processing_status|default:'unknown' }}
+                                                </span>
+                                            </div>
                                             <div class="btn-group btn-group-sm w-100">
                                                 <button class="btn btn-outline-primary" 
-                                                        onclick="previewTrackVideo({{ track.id }}, 'bunny', '{{ track.bunny_video_id }}')">
+                                                        onclick="previewTrackVideo('{{ track.id }}', 'bunny', '{{ track.bunny_video_id }}')"
+                                                        {% if track.bunny_processing_status == 'processing' %}disabled{% endif %}>
                                                     <i class="fas fa-play"></i> Preview
                                                 </button>
                                                 <button class="btn btn-outline-warning" 
-                                                        onclick="uploadTrackToBunny({{ track.id }}, '{{ track.language.code }}')">
+                                                        onclick="uploadTrackToBunny('{{ track.id }}', '{{ track.language.code }}')"
+                                                        {% if track.bunny_processing_status == 'processing' %}disabled{% endif %}>
                                                     <i class="fas fa-sync"></i> Replace
                                                 </button>
                                                 <button class="btn btn-outline-danger" 
-                                                        onclick="removeTrackVideo({{ track.id }}, 'bunny')">
+                                                        onclick="removeTrackVideo('{{ track.id }}', 'bunny')"
+                                                        {% if track.bunny_processing_status == 'processing' %}disabled{% endif %}>
                                                     <i class="fas fa-trash"></i> Remove
                                                 </button>
                                             </div>
                                         {% else %}
                                             <div class="upload-zone" id="track-{{ track.id }}-bunny-zone"
-                                                 onclick="uploadTrackToBunny({{ track.id }}, '{{ track.language.code }}')">
+                                                 onclick="uploadTrackToBunny('{{ track.id }}', '{{ track.language.code }}')">
                                                 <i class="fas fa-cloud-upload-alt fa-2x mb-2"></i>
                                                 <p class="mb-0">Click or drag video here</p>
                                                 <small class="text-muted">Upload to Bunny CDN</small>
@@ -517,7 +583,8 @@
                                         <div id="track-{{ track.id }}-bunny-progress" class="progress mt-2" style="display: none;">
                                             <div id="track-{{ track.id }}-bunny-progress-bar" 
                                                  class="progress-bar progress-bar-striped progress-bar-animated bg-warning" 
-                                                 role="progressbar" style="width: 0%">0%</div>
+                                                 role="progressbar" style="width: 0%">0%
+                                            </div>
                                         </div>
                                     </div>
                                 </div>
@@ -529,7 +596,7 @@
                 {% empty %}
                     <div class="text-center text-muted py-5">
                         <i class="fas fa-language fa-3x mb-3"></i>
-                        <p>No language tracks added yet. Click "Add Language Track" to get started.</p>
+                        <p>No languages configured in database yet. Add languages to Language model first.</p>
                     </div>
                 {% endfor %}
             </div>
@@ -576,45 +643,6 @@
                     </h3>
                     <p class="text-muted mb-0">Providers</p>
                 </div>
-            </div>
-        </div>
-    </div>
-</div>
-
-<!-- Add Language Modal -->
-<div class="modal fade" id="addLanguageModal" tabindex="-1">
-    <div class="modal-dialog">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title">
-                    <i class="fas fa-language"></i> Add Language Track
-                </h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-            </div>
-            <div class="modal-body">
-                <form id="addLanguageForm">
-                    <div class="mb-3">
-                        <label class="form-label">Language</label>
-                        <select class="form-select" id="new-language-select" required>
-                            <option value="">Select Language...</option>
-                            {% for lang in available_languages %}
-                                <option value="{{ lang.id }}">{{ lang.name }} ({{ lang.code }})</option>
-                            {% endfor %}
-                        </select>
-                    </div>
-                    <div class="form-check mb-3">
-                        <input class="form-check-input" type="checkbox" id="new-language-default">
-                        <label class="form-check-label" for="new-language-default">
-                            Set as default language
-                        </label>
-                    </div>
-                </form>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                <button type="button" class="btn btn-success" onclick="saveLanguageTrack()">
-                    <i class="fas fa-plus"></i> Add Language
-                </button>
             </div>
         </div>
     </div>
@@ -750,6 +778,92 @@ function pollCloudflareStatus() {
     }, 600000);
 }
 
+// Poll language version status after upload
+function pollLanguageVersionStatus(trackId, languageCode) {
+    const interval = setInterval(() => {
+        fetch(`/dashboard/api/audio-tracks/${trackId}/refresh-status/`, {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': CSRF_TOKEN
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                // API returns 'current_status' not 'status'
+                const status = data.current_status || data.status;
+                console.log(`Polling ${languageCode} status:`, status);
+                
+                if (status === 'ready') {
+                    clearInterval(interval);
+                    showNotification(`${languageCode} video processing complete!`, 'success');
+                    setTimeout(() => location.reload(), 1500);
+                } else if (status === 'failed' || status === 'error') {
+                    clearInterval(interval);
+                    showNotification(`${languageCode} video processing failed`, 'error');
+                    setTimeout(() => location.reload(), 1500);
+                }
+            }
+        })
+        .catch(error => {
+            console.error('Error polling status:', error);
+        });
+    }, 5000); // Poll every 5 seconds
+    
+    // Stop polling after 10 minutes
+    setTimeout(() => {
+        clearInterval(interval);
+        location.reload();
+    }, 600000);
+}
+
+// Refresh all language tracks status for this episode
+function refreshAllTracksStatus() {
+    const trackElements = document.querySelectorAll('.language-track-item');
+    const trackIds = Array.from(trackElements).map(el => el.getAttribute('data-track-id'));
+    
+    if (trackIds.length === 0) {
+        showNotification('No language tracks to refresh', 'info');
+        return;
+    }
+    
+    showNotification(`Refreshing status for ${trackIds.length} track(s)...`, 'info');
+    
+    // Refresh all tracks in parallel
+    const promises = trackIds.map(trackId => {
+        return fetch(`/dashboard/api/audio-tracks/${trackId}/refresh-status/`, {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': CSRF_TOKEN
+            }
+        })
+        .then(response => response.json())
+        .catch(error => {
+            console.error(`Error refreshing track ${trackId}:`, error);
+            return { success: false, error: error.message };
+        });
+    });
+    
+    Promise.all(promises)
+        .then(results => {
+            const successCount = results.filter(r => r.success).length;
+            const failedCount = results.length - successCount;
+            
+            if (failedCount === 0) {
+                showNotification(`All ${successCount} track(s) refreshed successfully!`, 'success');
+            } else {
+                showNotification(`${successCount} succeeded, ${failedCount} failed`, 'warning');
+            }
+            
+            // Reload to show updated statuses
+            setTimeout(() => location.reload(), 1000);
+        })
+        .catch(error => {
+            console.error('Error in batch refresh:', error);
+            showNotification('Error refreshing tracks', 'error');
+        });
+}
+
 function uploadCloudflareFromUrl() {
     const url = document.getElementById('cloudflare-url-input').value;
     if (!url) {
@@ -875,36 +989,6 @@ function pollBunnyStatus() {
     }, 5000); // Poll every 5 seconds
 }
 
-// Add new language track
-function saveLanguageTrack() {
-    const languageId = document.getElementById('new-language-select').value;
-    const isDefault = document.getElementById('new-language-default').checked;
-    
-    if (!languageId) {
-        alert('Please select a language');
-        return;
-    }
-    
-    fetch(`/dashboard/api/episodes/${EPISODE_ID}/add-language/`, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            'X-CSRFToken': CSRF_TOKEN
-        },
-        body: JSON.stringify({ 
-            language_id: languageId,
-            is_default: isDefault
-        })
-    })
-    .then(response => response.json())
-    .then(data => {
-        if (data.success) {
-            showNotification('Language added', 'success');
-            location.reload();
-        }
-    });
-}
-
 // Notification helper
 function showNotification(message, type) {
     // Use Bootstrap toast or alert
@@ -953,10 +1037,21 @@ function uploadTrackToCloudflare(trackId, languageCode) {
         if (file) {
             const progressDiv = document.getElementById(`track-${trackId}-cloudflare-progress`);
             const progressBar = document.getElementById(`track-${trackId}-cloudflare-progress-bar`);
+            const uploadZone = document.getElementById(`track-${trackId}-cloudflare-zone`);
+            const statusBadge = document.getElementById(`track-${trackId}-cf-status`);
             
+            // Show initializing state
             progressDiv.style.display = 'block';
-            progressBar.style.width = '0%';
-            progressBar.textContent = '0%';
+            progressBar.style.width = '100%';
+            progressBar.classList.add('progress-bar-striped', 'progress-bar-animated');
+            progressBar.textContent = 'Initializing upload...';
+            showNotification(`Preparing to upload ${languageCode} video...`, 'info');
+            
+            // Disable upload zone if it exists
+            if (uploadZone) {
+                uploadZone.style.pointerEvents = 'none';
+                uploadZone.style.opacity = '0.6';
+            }
             
             // Step 1: Get upload URL for THIS LANGUAGE TRACK (not main episode)
             fetch(`/dashboard/api/audio-tracks/${trackId}/upload-cloudflare/`, {
@@ -968,29 +1063,56 @@ function uploadTrackToCloudflare(trackId, languageCode) {
                 if (!data.success) {
                     showNotification('Failed: ' + (data.error || 'Unknown error'), 'error');
                     progressDiv.style.display = 'none';
+                    if (uploadZone) {
+                        uploadZone.style.pointerEvents = 'auto';
+                        uploadZone.style.opacity = '1';
+                    }
                     return;
                 }
                 
                 // Step 2: Upload directly to Cloudflare
+                progressBar.textContent = 'Uploading to Cloudflare...';
+                progressBar.style.width = '0%';
+                progressBar.classList.remove('progress-bar-striped', 'progress-bar-animated');
+                
                 const xhr = new XMLHttpRequest();
                 
                 xhr.upload.addEventListener('progress', (e) => {
                     if (e.lengthComputable) {
                         const percent = Math.round((e.loaded / e.total) * 100);
                         progressBar.style.width = percent + '%';
-                        progressBar.textContent = percent + '%';
+                        progressBar.textContent = `Uploading: ${percent}%`;
                     }
                 });
                 
                 xhr.addEventListener('load', () => {
                     if (xhr.status === 200 || xhr.status === 201) {
                         // Video ID already saved by backend - no need to update again
+                        progressBar.style.width = '100%';
+                        progressBar.classList.add('progress-bar-striped', 'progress-bar-animated', 'bg-warning');
                         progressBar.textContent = 'Upload complete - Processing...';
-                        showNotification(`${languageCode} uploaded successfully!`, 'success');
-                        setTimeout(() => location.reload(), 2000);
+                        
+                        // Update status badge to show processing
+                        if (statusBadge) {
+                            statusBadge.className = 'badge bg-warning processing-badge';
+                            statusBadge.innerHTML = '<i class="fas fa-spinner fa-spin"></i> processing';
+                        }
+                        
+                        showNotification(`${languageCode} uploaded successfully! Video is now processing...`, 'success');
+                        
+                        // Keep progress bar visible with processing animation
+                        setTimeout(() => {
+                            progressDiv.style.display = 'none';
+                            // Start polling for status updates
+                            pollLanguageVersionStatus(trackId, languageCode);
+                        }, 2000);
                     } else {
                         showNotification('Upload failed', 'error');
                         progressDiv.style.display = 'none';
+                        if (uploadZone) {
+                            uploadZone.style.pointerEvents = 'auto';
+                            uploadZone.style.opacity = '1';
+                        }
                     }
                 });
                 
@@ -1017,10 +1139,21 @@ function uploadTrackToBunny(trackId, languageCode) {
         if (file) {
             const progressDiv = document.getElementById(`track-${trackId}-bunny-progress`);
             const progressBar = document.getElementById(`track-${trackId}-bunny-progress-bar`);
+            const uploadZone = document.getElementById(`track-${trackId}-bunny-zone`);
+            const statusBadge = document.getElementById(`track-${trackId}-bunny-status`);
             
+            // Show initializing state
             progressDiv.style.display = 'block';
-            progressBar.style.width = '0%';
-            progressBar.textContent = '0%';
+            progressBar.style.width = '100%';
+            progressBar.classList.add('progress-bar-striped', 'progress-bar-animated');
+            progressBar.textContent = 'Initializing upload...';
+            showNotification(`Preparing to upload ${languageCode} video to Bunny CDN...`, 'info');
+            
+            // Disable upload zone if it exists
+            if (uploadZone) {
+                uploadZone.style.pointerEvents = 'none';
+                uploadZone.style.opacity = '0.6';
+            }
             
             // Step 1: Get upload URL for THIS LANGUAGE TRACK (not main episode)
             fetch(`/dashboard/api/audio-tracks/${trackId}/upload-bunny/`, {
@@ -1032,29 +1165,56 @@ function uploadTrackToBunny(trackId, languageCode) {
                 if (!data.success) {
                     showNotification('Failed: ' + (data.error || 'Unknown error'), 'error');
                     progressDiv.style.display = 'none';
+                    if (uploadZone) {
+                        uploadZone.style.pointerEvents = 'auto';
+                        uploadZone.style.opacity = '1';
+                    }
                     return;
                 }
                 
                 // Step 2: Upload directly to Bunny CDN
+                progressBar.textContent = 'Uploading to Bunny CDN...';
+                progressBar.style.width = '0%';
+                progressBar.classList.remove('progress-bar-striped', 'progress-bar-animated');
+                
                 const xhr = new XMLHttpRequest();
                 
                 xhr.upload.addEventListener('progress', (e) => {
                     if (e.lengthComputable) {
                         const percent = Math.round((e.loaded / e.total) * 100);
                         progressBar.style.width = percent + '%';
-                        progressBar.textContent = percent + '%';
+                        progressBar.textContent = `Uploading: ${percent}%`;
                     }
                 });
                 
                 xhr.addEventListener('load', () => {
                     if (xhr.status === 200 || xhr.status === 201) {
                         // Video ID already saved by backend - no need to update again
+                        progressBar.style.width = '100%';
+                        progressBar.classList.add('progress-bar-striped', 'progress-bar-animated', 'bg-warning');
                         progressBar.textContent = 'Upload complete - Processing...';
-                        showNotification(`${languageCode} uploaded successfully!`, 'success');
-                        setTimeout(() => location.reload(), 2000);
+                        
+                        // Update status badge to show processing
+                        if (statusBadge) {
+                            statusBadge.className = 'badge bg-warning processing-badge';
+                            statusBadge.innerHTML = '<i class="fas fa-spinner fa-spin"></i> processing';
+                        }
+                        
+                        showNotification(`${languageCode} uploaded to Bunny CDN! Video is now processing...`, 'success');
+                        
+                        // Keep progress bar visible with processing animation
+                        setTimeout(() => {
+                            progressDiv.style.display = 'none';
+                            // Start polling for status updates
+                            pollLanguageVersionStatus(trackId, languageCode);
+                        }, 2000);
                     } else {
                         showNotification('Upload failed', 'error');
                         progressDiv.style.display = 'none';
+                        if (uploadZone) {
+                            uploadZone.style.pointerEvents = 'auto';
+                            uploadZone.style.opacity = '1';
+                        }
                     }
                 });
                 
@@ -1098,18 +1258,45 @@ function previewTrackVideo(trackId, provider, videoId) {
             });
     } else {
         // Bunny CDN - get library ID from backend
-        fetch(endpoint)
+        fetch(`${endpoint}?video_id=${videoId}`)
             .then(response => response.json())
             .then(data => {
                 if (data.success) {
-                    const libraryId = data.preview_url.split('/embed/')[1].split('/')[0];
-                    const previewUrl = `https://iframe.mediadelivery.net/embed/${libraryId}/${videoId}`;
-                    showVideoPreviewModal('Bunny CDN Track Preview', previewUrl);
+                    showVideoPreviewModal('Bunny CDN Track Preview', data.preview_url);
                 } else {
-                    alert('Failed to generate preview');
+                    alert('Failed to generate preview: ' + (data.error || 'Unknown error'));
                 }
+            })
+            .catch(error => {
+                showNotification('Error generating preview URL', 'error');
             });
     }
+}
+
+function updateTrackVideoId(trackId, provider, videoId) {
+    fetch(`/dashboard/api/audio-tracks/${trackId}/update-video-id/`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': CSRF_TOKEN
+        },
+        body: JSON.stringify({ 
+            provider: provider,
+            video_id: videoId 
+        })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            console.log('Track video ID updated successfully');
+        } else {
+            showNotification('Failed to update track: ' + data.error, 'error');
+        }
+    })
+    .catch(error => {
+        console.error('Error updating track:', error);
+        showNotification('Error: ' + error.message, 'error');
+    });
 }
 
 function removeTrackVideo(trackId, provider) {
@@ -1256,32 +1443,7 @@ function removeBunnyVideo() {
     });
 }
 
-// Remove language track (entire audio track with all videos)
-function removeLanguageTrack(trackId) {
-    if (!confirm('Are you sure you want to remove this language track? This will remove all videos for this language. This cannot be undone.')) {
-        return;
-    }
-    
-    fetch(`/dashboard/api/audio-tracks/${trackId}/remove/`, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            'X-CSRFToken': CSRF_TOKEN
-        }
-    })
-    .then(response => response.json())
-    .then(data => {
-        if (data.success) {
-            showNotification('Language track removed successfully', 'success');
-            setTimeout(() => location.reload(), 1000);
-        } else {
-            showNotification('Failed to remove language track: ' + data.error, 'error');
-        }
-    })
-    .catch(error => {
-        showNotification('Error: ' + error.message, 'error');
-    });
-}
+// removeLanguageTrack function removed - languages cannot be manually removed
 
 // Show video preview in modal
 function showVideoPreviewModal(title, iframeUrl) {
@@ -1326,5 +1488,32 @@ function showVideoPreviewModal(title, iframeUrl) {
         this.remove();
     });
 }
+
+// Auto-start polling for tracks that are currently processing
+document.addEventListener('DOMContentLoaded', function() {
+    // Find all tracks with processing status
+    const processingTracks = [];
+    
+    {% for track in audio_tracks %}
+        {% if track.cloudflare_processing_status == 'processing' or track.bunny_processing_status == 'processing' %}
+            processingTracks.push({
+                trackId: '{{ track.id }}',
+                languageCode: '{{ track.language.code }}',
+                languageName: '{{ track.language.name }}'
+            });
+        {% endif %}
+    {% endfor %}
+    
+    // Start polling for each processing track
+    if (processingTracks.length > 0) {
+        console.log(`Found ${processingTracks.length} track(s) currently processing`);
+        showNotification(`Monitoring ${processingTracks.length} video(s) currently processing...`, 'info');
+        
+        processingTracks.forEach(track => {
+            console.log(`Auto-polling status for ${track.languageName} (${track.languageCode})`);
+            pollLanguageVersionStatus(track.trackId, track.languageCode);
+        });
+    }
+});
 </script>
 {% endblock %}

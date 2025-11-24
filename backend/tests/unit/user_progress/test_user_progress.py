@@ -724,9 +724,9 @@ class VideoStreamingAPITest(APITestCase):
         )
 
         # Create audio tracks for multi-language support
-        from contents.models import EpisodeAudioTrack
+        from contents.models import EpisodeLanguageVersion
 
-        self.hindi_audio = EpisodeAudioTrack.objects.create(
+        self.hindi_audio = EpisodeLanguageVersion.objects.create(
             episode=self.episode,
             language=self.hindi_lang,
             track_label="Hindi Audio",
@@ -735,7 +735,7 @@ class VideoStreamingAPITest(APITestCase):
             processing_status="ready",
         )
 
-        self.english_audio = EpisodeAudioTrack.objects.create(
+        self.english_audio = EpisodeLanguageVersion.objects.create(
             episode=self.episode,
             language=self.english_lang,
             track_label="English Audio",
@@ -905,9 +905,9 @@ class VideoStreamingAPITest(APITestCase):
         )
 
         # Add audio track for language validation
-        from contents.models import EpisodeAudioTrack
+        from contents.models import EpisodeLanguageVersion
 
-        EpisodeAudioTrack.objects.create(
+        EpisodeLanguageVersion.objects.create(
             episode=locked_episode,
             language=self.hindi_lang,
             track_label="Hindi Audio",

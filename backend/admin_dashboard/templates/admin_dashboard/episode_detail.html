@@ -271,9 +271,28 @@
                                                     {% endif %}
                                                 </td>
                                                 <td>
-                                                    <span class="badge bg-{% if track.processing_status == 'ready' %}success{% elif track.processing_status == 'processing' %}warning{% else %}danger{% endif %}">
-                                                        {{ track.processing_status|default:'unknown' }}
-                                                    </span>
+                                                    <div>
+                                                        <small class="text-muted">Unified:</small>
+                                                        <span class="badge bg-{% if track.processing_status == 'ready' %}success{% elif track.processing_status == 'processing' %}warning{% else %}danger{% endif %}">
+                                                            {{ track.processing_status|default:'unknown' }}
+                                                        </span>
+                                                    </div>
+                                                    {% if track.cloudflare_video_id %}
+                                                    <div class="mt-1">
+                                                        <small class="text-muted">☁️ Cloudflare:</small>
+                                                        <span class="badge bg-{% if track.cloudflare_processing_status == 'ready' %}success{% elif track.cloudflare_processing_status == 'processing' %}warning{% elif track.cloudflare_processing_status == 'uploading' %}info{% else %}danger{% endif %}">
+                                                            {{ track.cloudflare_processing_status|default:'unknown' }}
+                                                        </span>
+                                                    </div>
+                                                    {% endif %}
+                                                    {% if track.bunny_video_id %}
+                                                    <div class="mt-1">
+                                                        <small class="text-muted">🐰 Bunny:</small>
+                                                        <span class="badge bg-{% if track.bunny_processing_status == 'ready' %}success{% elif track.bunny_processing_status == 'processing' %}warning{% elif track.bunny_processing_status == 'uploading' %}info{% else %}danger{% endif %}">
+                                                            {{ track.bunny_processing_status|default:'unknown' }}
+                                                        </span>
+                                                    </div>
+                                                    {% endif %}
                                                 </td>
                                                 <td>
                                                     {% if user_role != 'Read Only' %}

@@ -158,7 +158,10 @@ export const applyQualityToBunnyUrl = (baseUrl: string, quality: string): string
   const qualityFile = `play_${normalizedQuality}.mp4`;
   
   // Replace existing filename with quality-specific one
-  return baseUrl.replace(/\/(playlist\.m3u8|play_\d+p\.mp4)$/, `/${qualityFile}`);
+  // Handles both clean URLs and URLs with query parameters
+  return baseUrl.replace(/\/(playlist\.m3u8|play_\d+p\.mp4)(\?.*)?$/, (match, filename, query) => {
+    return `/${qualityFile}${query || ''}`;
+  });
 };
 
 /**
