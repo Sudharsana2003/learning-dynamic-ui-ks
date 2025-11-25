@@ -249,9 +249,12 @@
                 </div>
 
                 <!-- Actions -->
-                <div class="col-md-2 d-flex align-items-end">
-                    <button type="submit" class="btn btn-primary w-100">
-                        <i class="fas fa-filter"></i> Apply Filters
+                <div class="col-md-4 d-flex align-items-end gap-3">
+                    <button type="submit" class="btn btn-primary px-4">
+                        <i class="fas fa-filter me-2"></i> Apply Filters
+                    </button>
+                    <button type="button" onclick="resetFilters()" class="btn btn-outline-secondary px-4">
+                        <i class="fas fa-undo me-2"></i> Reset
                     </button>
                 </div>
             </div>
@@ -566,5 +569,34 @@
         </div>
     </div>
 </div>
+
+<script>
+function resetFilters() {
+    // Reset all form elements to their default values
+    const form = document.getElementById('filterForm');
+    
+    // Reset all select elements to first option
+    const selects = form.querySelectorAll('select');
+    selects.forEach(select => {
+        select.selectedIndex = 0;
+    });
+    
+    // Reset date filter component
+    const dateButtons = document.querySelectorAll('#order_summary_dateButtonsContainer .btn');
+    if (dateButtons.length > 0) {
+        // Click the first button ("Last 24 Hours")
+        dateButtons[0].click();
+    }
+    
+    // Reset custom date inputs if they exist
+    const customDateInputs = form.querySelectorAll('input[type="date"]');
+    customDateInputs.forEach(input => {
+        input.value = '';
+    });
+    
+    // Submit the form to apply the reset
+    form.submit();
+}
+</script>
 
 {% endblock %}

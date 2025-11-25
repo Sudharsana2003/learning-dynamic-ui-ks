@@ -394,9 +394,12 @@ input:checked + .toggle-slider:before {
                         <option value="revenue" {% if category_filter == 'revenue' %}selected{% endif %}>Revenue & Analytics</option>
                     </select>
                 </div>
-                <div class="col-md-2 d-flex align-items-end">
-                    <button type="submit" class="btn btn-primary w-100">
+                <div class="col-md-2 d-flex align-items-end gap-2">
+                    <button type="submit" class="btn btn-primary flex-fill">
                         <i class="fas fa-filter me-2"></i>Filter
+                    </button>
+                    <button type="button" onclick="resetFilters()" class="btn btn-outline-secondary flex-fill">
+                        <i class="fas fa-undo me-2"></i>Reset
                     </button>
                 </div>
             </div>
@@ -994,6 +997,26 @@ function showRoleMissingError() {
         const header = container.querySelector('.d-flex.justify-content-between');
         header.insertAdjacentHTML('afterend', errorHtml);
     }
+}
+
+// Function to reset all filters
+function resetFilters() {
+    const form = document.getElementById('filterForm');
+    
+    // Reset search input
+    const searchInput = form.querySelector('input[name="search"]');
+    if (searchInput) {
+        searchInput.value = '';
+    }
+    
+    // Reset all select elements to first option ("All" options)
+    const selects = form.querySelectorAll('select');
+    selects.forEach(select => {
+        select.selectedIndex = 0;
+    });
+    
+    // Submit the form to apply the reset
+    form.submit();
 }
 </script>
 {% endblock %}
