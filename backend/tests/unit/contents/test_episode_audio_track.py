@@ -1,7 +1,7 @@
 import os
 from unittest import mock
 from django.test import TestCase
-from contents.models import Episode, EpisodeAudioTrack, Show, Genre
+from contents.models import Episode, Show, Genre
 from language.models import Language
 
 

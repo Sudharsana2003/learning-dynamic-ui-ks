@@ -52,14 +52,30 @@ class EpisodeTranslationOptions(TranslationOptions):
 
     Translates:
     - title: Episode title in multiple languages
+    - cloudflare_video_id: Cloudflare video ID for each language version
+    - bunny_video_id: Bunny CDN video ID for each language version
+    - cloudflare_processing_status: Processing status for Cloudflare per language
+    - bunny_processing_status: Processing status for Bunny CDN per language
+    - is_default_lang: Default language flag per language
 
-    Note: Episode descriptions can be added here if needed in the future.
+    This replaces the EpisodeLanguageVersion model, storing language-specific
+    video data directly on the Episode model using django-modeltranslation.
 
     Example:
     Episode.title_en = "Pilot"
     Episode.title_ta = "முதல் எபிசோட்"
+    Episode.cloudflare_video_id_ta = "abc123"
+    Episode.cloudflare_processing_status_ta = "ready"
+    Episode.is_default_lang_en = True
     """
-    fields = ('title',)
+    fields = (
+        'title',
+        'cloudflare_video_id',
+        'bunny_video_id',
+        'cloudflare_processing_status',
+        'bunny_processing_status',
+        'is_default_lang',
+    )
 
 
 # Register models with modeltranslation

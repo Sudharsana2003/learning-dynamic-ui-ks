@@ -14,6 +14,7 @@ import { MyListStatusManager } from "../utils/myListStatusManager";
 import { useUserPreferences } from "../contexts/UserPreferencesContext";
 import { useUserBalance } from "../contexts/UserBalanceContext";
 import { useLanguages } from "../contexts/LanguagesContext";
+import { useEpisodeAudioTracks } from "../hooks/useEpisodeAudioTracks";
 import { usePopup } from "../contexts/PopupContext";
 import { showErrorPopup } from "../utils/popupUtils";
 
@@ -35,6 +36,7 @@ import {
   addEpisodeToMyList,
   getMyListEpisodeStatus,
   getVideoStream,
+  switchVideoLanguage,
   sendQualityAnalytics,
 } from "api/video";
 import { removeEpisodesFromMyList } from "api/mylist";
@@ -88,6 +90,8 @@ type VideoScreenProps = {
   onModalStateChange?: (hasOpenModal: boolean) => void;
 };
 
+import { LANGUAGE_NAMES } from "../manualData/VideoPlayer";
+
 const VideoScreen = ({
   episodeId,
   episodePlayback,
@@ -120,9 +124,17 @@ const VideoScreen = ({
   const { startTimer, endTimer, trackScreenLoadTime } =
     usePerformanceAnalytics();
 
-  // Get languages from global context (fetched once on app startup)
-  const { languages: availableLanguages, isLoading: languagesLoading } =
-    useLanguages();
+  // Get episode-specific audio tracks dynamically (with caching)
+  // This also includes resume_position and watch_percentage from metadata
+  const { 
+    availableLanguages, 
+    defaultLanguage, 
+    audioTracks,
+    metadata: episodeMetadata,
+    isLoading: languagesLoading,
+    error: audioTracksError,
+    refetch: refetchAudioTracks
+  } = useEpisodeAudioTracks(episodeId);
 
   // Initialize error handling
   const {
@@ -214,20 +226,20 @@ const VideoScreen = ({
   const showThumbnail = currentEp?.show?.thumbnail;
   const displayThumbnail = isLocked ? showThumbnail : thumbnailUrl;
 
-  // Initialize video player with stream URL (only when available and ready)
-  const player = useVideoPlayer(
-    streamData?.stream_url && !loadingStream && isActive
-      ? streamData.stream_url
-      : null,
-    (p) => {
-      p.loop = false; // Disable loop - video should stop at end
-      p.preservesPitch = true; // Prevent robot voice when changing playback speed
-    }
-  );
+  // Initialize video player with stable source management
+  // Always initialize with null and update source via replace() to avoid state issues
+  const player = useVideoPlayer(null, (p) => {
+    p.loop = false; // Disable loop - video should stop at end
+    p.preservesPitch = true; // Prevent robot voice when changing playback speed
+  });
 
   // Initialize safe video controls to prevent "shared object released" errors
   const { safePlay, safePause, safeReplay, safeSeek } =
     useSafeExpoVideoControls(player);
+
+  // Track player initialization state to avoid calling methods on uninitialized player
+  const [playerInitialized, setPlayerInitialized] = useState(false);
+  const [pendingPlaybackResumption, setPendingPlaybackResumption] = useState(false);
 
   // Get user preferences from context (replaces SecureStore access)
   const {
@@ -255,30 +267,54 @@ const VideoScreen = ({
     setAudioTracksReady(false);
   }, [episodeId, streamData?.stream_url]);
 
-  // Update player source when stream URL changes (prevents "shared object released" errors)
+  // Initialize player source when stream data becomes available
   useEffect(() => {
-    if (!player || !streamData?.stream_url || loadingStream || !isActive)
+    if (!streamData?.stream_url || !isActive || loadingStream) {
+      setPlayerInitialized(false);
       return;
-
-    try {
-      // Pause before changing source to prevent audio-only states
-      if (player.playing) {
-        safePause();
-      }
-
-      // Use replace() to update video source without recreating player
-      player.replace(streamData.stream_url);
-
-      // CRITICAL FIX: Pause immediately after replace to prevent default audio from playing
-      // The correct audio track will be selected before playback starts
-      // This prevents users from hearing wrong audio during track detection
-      player.pause();
-      console.log(
-        "🔇 Player paused after source change - waiting for correct audio track selection"
-      );
-    } catch (error) {
-      console.error("Failed to update player source:", error);
     }
+
+    if (!player) {
+      console.error('Player not available for source initialization');
+      return;
+    }
+
+    const initializePlayerSource = async () => {
+      try {
+        // Validate player state before any operations
+        if (typeof player.replace !== 'function') {
+          console.error('Player replace method not available');
+          return;
+        }
+
+        console.log(`Initializing player source: ${streamData.stream_url.substring(0, 50)}...`);
+
+        // Ensure player is paused before source change
+        if (player.playing) {
+          safePause();
+          await new Promise(resolve => setTimeout(resolve, 100)); // Brief pause for state stabilization
+        }
+
+        // Replace source with validation
+        console.log(`Replacing video source with stream URL: ${streamData.stream_url}`);
+        player.replace(streamData.stream_url);
+        
+        // Immediately pause after replace to prevent unwanted audio playback
+        player.pause();
+        console.log('Player paused after source initialization - waiting for correct audio track selection');
+
+        // Reset states for new source
+        setAudioTracksReady(false);
+        setPlayerInitialized(true); // Mark player as initialized with new source
+
+        console.log('Player source initialized successfully');
+      } catch (error) {
+        console.error('Failed to initialize player source:', error);
+        setPlayerInitialized(false);
+      }
+    };
+
+    initializePlayerSource();
   }, [
     player,
     streamData?.stream_url,
@@ -362,6 +398,14 @@ const VideoScreen = ({
 
     return () => backHandler.remove();
   }, []);
+
+  // Resume playback after player reinitialization (e.g., after language switch)
+  useEffect(() => {
+    if (playerInitialized && pendingPlaybackResumption && audioTracksReady && !userPaused && !isLocked) {
+      setPendingPlaybackResumption(false);
+      // The main playback control effect will handle starting playback
+    }
+  }, [playerInitialized, pendingPlaybackResumption, audioTracksReady, userPaused, isLocked]);
 
   const addToList = async () => {
     setListBusy(true);
@@ -517,44 +561,31 @@ const VideoScreen = ({
     executeWithRetry,
   ]);
 
-  // Fetch episode metadata and set initial resume position
+  // Set initial resume position from metadata (already fetched by useEpisodeAudioTracks)
   useEffect(() => {
-    if (!episodeId || !streamData?.video_duration_seconds) return;
+    if (!episodeId || !streamData?.video_duration_seconds || !episodeMetadata) return;
 
-    const fetchMetadata = async () => {
-      try {
-        const { getEpisodeMetadata } = await import("../api/video");
-        const response = await getEpisodeMetadata(episodeId);
-        const metadata = response.data;
+    // Check if user has previous watch progress
+    if (episodeMetadata.resume_position && episodeMetadata.watch_percentage) {
+      const resumeSeconds = episodeMetadata.resume_position;
+      const watchPercent = episodeMetadata.watch_percentage;
 
-        // Check if user has previous watch progress
-        if (metadata.resume_position && metadata.watch_percentage) {
-          const resumeSeconds = metadata.resume_position;
-          const watchPercent = metadata.watch_percentage;
+      // Set initial position for resume functionality
+      setInitialPosition(resumeSeconds, watchPercent);
 
-          // Set initial position for resume functionality
-          setInitialPosition(resumeSeconds, watchPercent);
+      // Only auto-resume if watch progress is between 5% and 95%
+      if (watchPercent > 5 && watchPercent < 95) {
+        console.log(
+          `📺 Auto-resuming episode ${episodeId} at ${Math.round(
+            watchPercent
+          )}% (${resumeSeconds}s)`
+        );
 
-          // Only auto-resume if watch progress is between 5% and 95%
-          if (watchPercent > 5 && watchPercent < 95) {
-            console.log(
-              `📺 Auto-resuming episode ${episodeId} at ${Math.round(
-                watchPercent
-              )}% (${resumeSeconds}s)`
-            );
-
-            // Set pending position restore for when player is ready
-            setPendingPositionRestore(resumeSeconds);
-          }
-        }
-      } catch (error) {
-        console.error("Failed to fetch episode metadata:", error);
-        // Not critical - continue without resume
+        // Set pending position restore for when player is ready
+        setPendingPositionRestore(resumeSeconds);
       }
-    };
-
-    fetchMetadata();
-  }, [episodeId, streamData?.video_duration_seconds, setInitialPosition]);
+    }
+  }, [episodeId, streamData?.video_duration_seconds, episodeMetadata, setInitialPosition]);
 
   // Initialize available qualities from frontend quality mapping
   useEffect(() => {
@@ -768,6 +799,7 @@ const VideoScreen = ({
 
     return () => clearInterval(interval);
   }, [player, audioTracksReady, selectedLanguage, episodeId]);
+  
 
   // Configure audio track when language selection changes manually (expo-video audio track API)
   useEffect(() => {
@@ -964,7 +996,7 @@ const VideoScreen = ({
   // Controls video playback based on screen visibility and audio track readiness
   // Manage play/pause based on active state & user intent
   useEffect(() => {
-    if (!player) return;
+    if (!player || !playerInitialized) return;
 
     console.log("🎮 Playback control triggered:", {
       episodeId,
@@ -975,22 +1007,35 @@ const VideoScreen = ({
       loadingStream,
       audioTracksReady,
       playerPlaying: player.playing,
+      playerInitialized,
     });
 
     if (isActive) {
       // Only start playback when ALL conditions are met, including audio tracks ready
-      if (
-        !userPaused &&
+      const shouldAutoplay = !userPaused &&
         !isLocked &&
         streamData?.stream_url &&
         !loadingStream &&
-        audioTracksReady
-      ) {
+        audioTracksReady;
+
+      console.log("🎯 Autoplay check:", {
+        shouldAutoplay,
+        userPaused,
+        isLocked,
+        hasStreamUrl: !!streamData?.stream_url,
+        loadingStream,
+        audioTracksReady,
+        isCurrentlyPlaying: player.playing,
+      });
+
+      if (shouldAutoplay) {
         if (!player.playing) {
-          console.log("▶️ Starting playback (audio tracks ready)");
+          console.log("▶️ Starting autoplay (all conditions met)");
           logState("PLAY_ATTEMPTED");
           safePlay();
           logStart(selectedQuality, selectedLanguage);
+        } else {
+          console.log("Already playing - autoplay conditions satisfied");
         }
       } else {
         if (
@@ -1001,16 +1046,6 @@ const VideoScreen = ({
             !streamData?.stream_url ||
             !audioTracksReady)
         ) {
-          const reason = !audioTracksReady
-            ? "audio tracks not ready"
-            : userPaused
-            ? "user paused"
-            : isLocked
-            ? "locked"
-            : loadingStream
-            ? "loading"
-            : "no stream URL";
-          console.log(`⏸️ Pausing playback (${reason})`);
           logState("PAUSE_CONDITION_MET");
           safePause();
           logPause(currentTime);
@@ -1019,7 +1054,6 @@ const VideoScreen = ({
     } else {
       // Immediately pause when not active (out of focus/scroll)
       if (player.playing) {
-        console.log("⏸️ Pausing playback (not active)");
         logState("PAUSE_INACTIVE");
         safePause();
         logPause(currentTime);
@@ -1033,6 +1067,7 @@ const VideoScreen = ({
     streamData?.stream_url,
     audioTracksReady,
     player,
+    playerInitialized,
     logStart,
     logPause,
     selectedQuality,
@@ -1268,25 +1303,111 @@ const VideoScreen = ({
   };
 
   const handleLanguageChange = async (newLanguage: string) => {
+    if (!player) {
+      console.error('Cannot change language - player not available');
+      return;
+    }
+
+    // Validate player object state before proceeding
+    try {
+      // Check if player methods are available
+      if (typeof player.replace !== 'function' || typeof player.pause !== 'function') {
+        console.error('Cannot change language - player methods not available');
+        return;
+      }
+
+      // Test player state access
+      const _ = player.playing;
+    } catch (playerStateError) {
+      console.error('Cannot change language - player in invalid state:', playerStateError);
+      return;
+    }
     if (newLanguage === selectedLanguage) return;
 
     const previousLanguage = selectedLanguage;
+    const currentPosition = player?.currentTime || 0;
+    const wasPlaying = player?.playing || false;
+
     setLanguageVisible(false);
 
     // Track audio track change analytics
-    logAudioTrackChange(previousLanguage, newLanguage, currentTime);
+    logAudioTrackChange(previousLanguage, newLanguage, currentPosition);
 
-    // Update user preferences context (handles SecureStore in background)
     try {
-      await setUserLanguage(newLanguage);
-      console.log("Language preference updated:", newLanguage);
-    } catch (error) {
-      console.error("Failed to save language preference:", error);
-      // UI will be updated by context, so user experience is not affected
-    }
+      // Show loading state for language switching
+      setLoadingStream(true);
 
-    // Language changes affect UI and analytics
-    // Stream URLs are universal and language selection happens at playback level
+      // Request new stream URL for the selected language
+      console.log(`Switching language from ${previousLanguage} to ${newLanguage}`);
+      const switchResponse = await switchVideoLanguage({
+        episode_id: episodeId,
+        language_code: newLanguage,
+      });
+
+      if (switchResponse?.data) {
+        const newStreamData = switchResponse.data.stream_data;
+        
+        // Update stream data
+        setStreamData(newStreamData);
+        
+        // Cache the new stream data
+        if (onCacheStream) {
+          onCacheStream(episodeId, newStreamData);
+        }
+
+        // Update stream data to trigger player reinitialization
+        if (newStreamData.stream_url) {
+          try {
+            // Update the stream data state - this will trigger the useEffect above
+            // which will properly reinitialize the player with the new source
+            setStreamData(newStreamData);
+            setPlayerInitialized(false); // Mark as needing reinitialization
+            
+            // Store playback state for resumption after source loads
+            if (wasPlaying) {
+              setPendingPlaybackResumption(true);
+            }
+          } catch (error: any) {
+            console.error('Failed to initiate language switch:', error);
+            throw new Error(`Language switch error: ${error?.message || 'Unknown error'}`);
+          }
+        } else {
+          console.warn('Cannot switch language - no stream URL in response');
+          throw new Error('No stream URL received for language switch');
+        }
+
+        // Update user preferences context (handles SecureStore in background)
+        await setUserLanguage(newLanguage);
+        
+        // Track successful language URL switch (different from audio track change)
+        AnalyticsService.logEvent("video_language_url_switch", {
+          episode_id: episodeId,
+          from_language: previousLanguage,
+          to_language: newLanguage,
+          provider: newStreamData.provider,
+          switch_timestamp: new Date().toISOString(),
+          current_position: currentPosition,
+        });
+        
+      } else {
+        throw new Error("Invalid response from language switch API");
+      }
+
+    } catch (error) {
+      console.error("Failed to switch language:", error);
+      
+      // Show error to user
+      showErrorPopup(
+        "Language Switch Failed",
+        "Unable to switch language. Please try again."
+      );
+      
+      // Revert UI state on error
+      // selectedLanguage will remain as previous value since setUserLanguage wasn't called
+      
+    } finally {
+      setLoadingStream(false);
+    }
   };
 
   const handleQualityChange = async (newQuality: string) => {
@@ -1531,7 +1652,10 @@ const VideoScreen = ({
 
         {/* Overlay Controls (My List wired) */}
         <OverlayControls
-          onSettingsPress={() => setSettingsVisible(true)}
+          onSettingsPress={() => {
+            setSettingsVisible(true);
+            refetchAudioTracks();
+          }}
           onAddToList={handleAddToList}
           isInList={isInList}
           onShare={handleShare}
@@ -1559,9 +1683,9 @@ const VideoScreen = ({
           }}
           playbackSpeed={playbackSpeed}
           selectedLanguage={
-            // Get language name from global languages context
-            availableLanguages.find((lang) => lang.code === selectedLanguage)
-              ?.name || selectedLanguage
+            // Get language name from episode audio tracks
+            audioTracks.find((track) => track.language_code === selectedLanguage)
+              ?.language_name || LANGUAGE_NAMES[selectedLanguage] || selectedLanguage
           }
           selectedQuality={selectedQuality}
         />
@@ -1589,10 +1713,10 @@ const VideoScreen = ({
         <LanguageSelectionModal
           visible={languageVisible}
           onClose={() => setLanguageVisible(false)}
-          languages={availableLanguages.map((lang) => ({
-            code: lang.code,
-            native: lang.native_name,
-            english: lang.name,
+          languages={audioTracks.map((track) => ({
+            code: track.language_code,
+            native: track.language_name, // Use language_name as native
+            english: track.language_name,
           }))}
           selectedLanguage={selectedLanguage}
           onSelectLanguage={handleLanguageChange}

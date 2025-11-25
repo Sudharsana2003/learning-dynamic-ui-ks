@@ -15,7 +15,7 @@ from unittest import skipIf
 from django.test import TestCase
 from django.conf import settings
 from django.core.files.uploadedfile import SimpleUploadedFile
-from contents.models import Episode, EpisodeAudioTrack, Show, Genre
+from contents.models import Episode, Show, Genre
 from contents.cloudflare_utils import CloudflareStreamClient
 from language.models import Language
 

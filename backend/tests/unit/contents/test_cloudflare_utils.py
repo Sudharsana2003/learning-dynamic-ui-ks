@@ -15,7 +15,7 @@ from contents.cloudflare_utils import (
     get_episode_metadata,
     get_stream_urls,
 )
-from contents.models import Episode, EpisodeAudioTrack, EpisodeMetadata, Genre, Show
+from contents.models import Episode, EpisodeMetadata, Genre, Show
 from language.models import Language
 
 User = get_user_model()

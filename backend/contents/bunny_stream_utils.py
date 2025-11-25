@@ -327,30 +327,6 @@ class BunnyStreamClient:
                     f"No security key configured - returning unsigned URL for {video_id}")
                 return base_url
 
-            # Test if unsigned URL works first (CDN token auth might be disabled)
-            import requests
-            try:
-                test_response = requests.head(base_url, timeout=5)
-                if test_response.status_code == 200:
-                    logger.info(
-                        f"CDN token authentication disabled - using unsigned URL for {video_id}")
-                    return base_url
-                elif test_response.status_code == 404:
-                    logger.warning(
-                        f"Video {video_id} not found on CDN - signed URL may also fail")
-                elif test_response.status_code == 403:
-                    logger.warning(
-                        f"CDN token authentication enabled but unsigned URL failed (403). "
-                        f"Will generate signed URL. If signed URL also fails, verify BUNNY_SECURITY_KEY "
-                        f"matches the Token Authentication Key in Bunny CDN dashboard: "
-                        f"Pull Zone > Security > Token Authentication"
-                    )
-            except Exception as e:
-                # If test fails, continue with signed URL generation
-                logger.debug(
-                    f"Unsigned URL test failed for {video_id} with error: {e}, generating signed URL")
-                pass
-
             # Generate signed URL using official Bunny CDN algorithm
             current_time = int(time.time())
             expiry_time = current_time + expires_in
@@ -375,12 +351,12 @@ class BunnyStreamClient:
             token_path = f"/{video_id}/"
             signed_url = token_path  # This is what gets signed according to docs
 
-            # Add token_path to optional params for path-based format
-            if not use_query_format:
-                optional_params['token_path'] = token_path
+            # Always include token_path in optional_params to ensure directory access works
+            optional_params['token_path'] = token_path
 
             # Build encoded query parameters string (ascending order, form-encoded)
-            # Exclude 'token' and 'expires' as per documentation
+            # Exclude 'token' and 'expires'
+            # NOTE: token_path IS included in the hash if it's in the URL parameters
             query_params = []
             for key in sorted(optional_params.keys()):
                 if key not in ['token', 'expires']:
@@ -422,9 +398,9 @@ class BunnyStreamClient:
 
                 # Add optional parameters
                 for key, value in optional_params.items():
-                    if key != 'token_path':  # Don't include token_path in query format
-                        encoded_value = urllib.parse.quote_plus(str(value))
-                        query_parts.append(f"{key}={encoded_value}")
+                    # Include token_path in query to ensure directory token works
+                    encoded_value = urllib.parse.quote_plus(str(value))
+                    query_parts.append(f"{key}={encoded_value}")
 
                 query_string = "&".join(query_parts)
                 stream_url = f"{base_url}?{query_string}"
@@ -476,8 +452,6 @@ class BunnyStreamClient:
             if security_features:
                 logger.info(
                     f"Security features enabled: {', '.join(security_features)}")
-
-            return stream_url
 
             return stream_url
 

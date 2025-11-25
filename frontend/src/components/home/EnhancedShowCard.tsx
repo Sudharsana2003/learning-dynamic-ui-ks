@@ -18,7 +18,7 @@ import { cardTypography } from "../../theme/typography";
 type Variant = "default" | "comingSoon" | "wide" | "enhanced";
 
 type Props = {
-  show: Show;
+  show: Show | null | undefined;
   onPress?: () => void;
   variant?: Variant;
   onReservePress?: () => void;
@@ -45,6 +45,11 @@ const EnhancedShowCard = React.memo(function EnhancedShowCard({
 }: Props) {
   const { W, H, IMAGE_H } = enhancedCardMetrics();
 
+  // Safety check: return null if show data is invalid
+  if (!show) {
+    return null;
+  }
+
   return (
     <Pressable
       style={[styles.card, { width: W, height: H }]}
@@ -56,7 +61,7 @@ const EnhancedShowCard = React.memo(function EnhancedShowCard({
     >
       <View style={[styles.imageWrap, { height: IMAGE_H }]}>
         <Image
-          source={{ uri: show.thumbnail }}
+          source={{ uri: show?.thumbnail || '' }}
           style={styles.image}
           resizeMode="cover"
         />
@@ -68,7 +73,7 @@ const EnhancedShowCard = React.memo(function EnhancedShowCard({
         />
         
         {/* Top-left genre tag */}
-        {show.genre.tag_image && (
+        {show.genre?.tag_image && (
           <View style={styles.genreTag}>
             <Image
               source={{ uri: show.genre.tag_image }}

@@ -15,7 +15,7 @@ import logging
 import requests
 import re
 
-from contents.models import Show, Episode, Genre, EpisodeAudioTrack
+from contents.models import Show, Episode, Genre
 from language.models import Language
 from user_management.models import CustomUser
 from contents.cloudflare_utils import CloudflareStreamClient
@@ -664,6 +664,7 @@ def episode_detail(request, episode_id):
     """
     Episode detail page with multi-provider video upload and audio tracks.
     Supports Cloudflare Stream and Bunny CDN with per-language videos.
+    All languages from database are automatically shown - no manual add/remove.
     Content Reader+ access
     """
     from django.contrib import messages as django_messages
@@ -673,17 +674,47 @@ def episode_detail(request, episode_id):
     storage.used = True
     
     episode = get_object_or_404(Episode, id=episode_id)
-    audio_tracks = episode.audio_tracks.all().select_related('language')
-    all_languages = Language.objects.all().order_by('name')
     
-    # Get languages not yet added to this episode
-    existing_language_ids = audio_tracks.values_list('language_id', flat=True)
-    available_languages = all_languages.exclude(id__in=existing_language_ids)
+    # Get all languages and build track data for each
+    all_languages = Language.objects.all().order_by('name')
+    audio_tracks = []
+    
+    for language in all_languages:
+        lang_code = language.code
+        
+        # Get video IDs and statuses for this language
+        cloudflare_video_id = episode.get_language_video_id(lang_code, 'cloudflare')
+        bunny_video_id = episode.get_language_video_id(lang_code, 'bunny')
+        cloudflare_status = episode.get_language_status(lang_code, 'cloudflare')
+        bunny_status = episode.get_language_status(lang_code, 'bunny')
+        is_default = episode.is_language_default(lang_code)
+        
+        # Determine current status based on primary provider
+        if episode.primary_provider == 'bunny':
+            current_status = bunny_status if bunny_video_id else cloudflare_status
+            current_video_id = bunny_video_id or cloudflare_video_id
+        else:
+            current_status = cloudflare_status if cloudflare_video_id else bunny_status
+            current_video_id = cloudflare_video_id or bunny_video_id
+        
+        # Build track dict (mimics old structure for template compatibility)
+        track = {
+            'id': f"{episode.id}_{lang_code}",
+            'language': language,
+            'cloudflare_video_id': cloudflare_video_id,
+            'bunny_video_id': bunny_video_id,
+            'cloudflare_processing_status': cloudflare_status,
+            'bunny_processing_status': bunny_status,
+            'is_default': is_default,
+            'processing_status': current_status,
+            'current_video_id': current_video_id,
+            'is_ready': current_status == 'ready',
+        }
+        audio_tracks.append(track)
 
     context = {
         'episode': episode,
         'audio_tracks': audio_tracks,
-        'available_languages': available_languages,
         'all_languages': all_languages,
         'user_role': get_user_role(request.user),
     }
@@ -1318,11 +1349,11 @@ def generate_preview_url(request, episode_id):
                 track_data = {
                     'language_code': track.language.code,
                     'language_name': track.language.name,
-                    'cloudflare_track_id': track.cloudflare_track_id,
-                    'cloudflare_label': track.cloudflare_label,
+                    'cloudflare_video_id': track.cloudflare_video_id,
+                    'bunny_video_id': track.bunny_video_id,
                     'is_default': track.is_default,
                     'is_active': track.is_active,
-                    'processing_status': getattr(track, 'processing_status', None)
+                    'processing_status': track.processing_status
                 }
                 audio_tracks.append(track_data)
 
@@ -1400,162 +1431,20 @@ def refresh_video_status(request, episode_id):
             'error': 'Failed to refresh status'
         }, status=500)
 
-# Audio Track Management
-
+# Audio Track Management - DEPRECATED
+# These functions are deprecated - language tracks are now managed via translation fields
+# See api_views.py for current implementation
 
 @login_required
 @requires_content_manager
 @csrf_exempt
 @require_http_methods(["POST"])
 def add_audio_track(request, episode_id):
-    """Add audio track to episode - Content Manager+ access"""
-    episode = get_object_or_404(Episode, id=episode_id)
-
-    try:
-        # Enhanced logging for debugging 400 errors
-        logger.info(f"Processing add_audio_track request for episode {episode_id}")
-        logger.info(f"Request method: {request.method}")
-        logger.info(f"Request content type: {request.content_type}")
-        logger.info(f"Request POST data: {request.POST}")
-        logger.info(f"Request FILES data: {list(request.FILES.keys())}")
-
-        language_id = request.POST.get('language_id')
-        is_default = request.POST.get('is_default') == 'true'
-        audio_file = request.FILES.get('audio_file')
-
-        logger.info(
-            f"Parsed values - language_id: {language_id}, is_default: {is_default}, audio_file: {audio_file}")
-
-        # Additional validation
-        if audio_file:
-            logger.info(
-                f"Audio file details - name: {audio_file.name}, size: {audio_file.size}, content_type: {getattr(audio_file, 'content_type', 'unknown')}")
-
-        if not language_id or not audio_file:
-            logger.warning(
-                f"Missing required fields - language_id: {language_id}, audio_file: {audio_file}")
-            return JsonResponse({
-                'success': False,
-                'error': 'Language and audio file are required'
-            }, status=400)
-
-        language = get_object_or_404(Language, id=language_id)
-        logger.info(f"Found language: {language.name} (ID: {language.id})")
-
-        # Check if track already exists for this language in Django
-        existing_track = episode.audio_tracks.filter(language=language).first()
-        if existing_track:
-            logger.warning(
-                f"Duplicate audio track detected for language {language.name} on episode {episode_id} - existing track ID: {existing_track.id}")
-
-            # Build helpful error message
-            error_msg = f'Audio track for {language.name} already exists.'
-            if existing_track.cloudflare_track_id:
-                error_msg += f' (Cloudflare ID: {existing_track.cloudflare_track_id})'
-            error_msg += ' Please remove the existing track first or choose a different language.'
-
-            return JsonResponse({
-                'success': False,
-                'error': error_msg,
-                'existing_track_id': existing_track.id,
-                'existing_track_language': language.name,
-                'existing_track_cloudflare_id': existing_track.cloudflare_track_id
-            }, status=400)
-
-        # Also check if track exists in Cloudflare but not synced to Django yet
-        # This prevents "track already exists in Cloudflare" errors
-        if episode.cloudflare_video_id:
-            try:
-                client = CloudflareStreamClient()
-                tracks_response = client.get_video_audio_tracks(
-                    episode.cloudflare_video_id)
-
-                if tracks_response.success:
-                    # Check if any Cloudflare track has this language code as label
-                    for cf_track in tracks_response.data:
-                        if cf_track['label'] and cf_track['label'].lower() == language.code.lower():
-                            logger.warning(
-                                f"Audio track for {language.name} exists in Cloudflare but not synced to Django. "
-                                f"Cloudflare UID: {cf_track['uid']}"
-                            )
-                            return JsonResponse({
-                                'success': False,
-                                'error': f'Audio track for {language.name} already exists in Cloudflare. '
-                                f'Click "Refresh" to sync it to the dashboard, or delete it from Cloudflare first.',
-                                'cloudflare_track_id': cf_track['uid'],
-                                'suggestion': 'Click the Refresh button to sync this track from Cloudflare'
-                            }, status=400)
-            except Exception as check_error:
-                # Don't block upload if check fails, just log it
-                logger.warning(
-                    f"Failed to check Cloudflare for existing tracks: {check_error}")
-
-        logger.info("Starting transaction for audio track creation")
-        with transaction.atomic():
-            # Clear existing default flags when setting this as default
-            if is_default:
-                logger.info(
-                    f"Clearing existing default tracks for episode {episode_id}")
-                episode.audio_tracks.update(is_default=False)
-
-            # Create local audio track record (language model is source of truth for labeling)
-            logger.info(
-                f"Creating EpisodeAudioTrack: episode={episode_id}, language={language_id}, is_default={is_default}")
-            try:
-                audio_track = EpisodeAudioTrack.objects.create(
-                    episode=episode,
-                    language=language,
-                    audio_file=audio_file,
-                    is_default=is_default,
-                    processing_status='uploading'
-                )
-                logger.info(
-                    f"Successfully created audio track with ID: {audio_track.id}")
-            except Exception as model_error:
-                logger.error(f"Model creation failed: {str(model_error)}")
-                return JsonResponse({
-                    'success': False,
-                    'error': f'Failed to create audio track: {str(model_error)}'
-                }, status=400)
-
-            # Upload to Cloudflare Stream if video exists
-            if episode.cloudflare_video_id:
-                try:
-                    # Use the model method for cleaner code
-                    logger.info(
-                        f"Attempting to upload audio track {audio_track.id} to Cloudflare Stream")
-                    audio_track.upload_to_cloudflare_stream()
-
-                    return JsonResponse({
-                        'success': True,
-                        'track_id': audio_track.id,
-                        'cloudflare_track_id': audio_track.cloudflare_track_id,
-                        'message': f'Audio track for {language.name} uploaded to Cloudflare successfully'
-                    })
-
-                except Exception as cf_error:
-                    logger.error(
-                        f"Cloudflare upload failed for audio track {audio_track.id}: {str(cf_error)}")
-                    return JsonResponse({
-                        'success': False,
-                        'error': f'Upload to Cloudflare failed: {str(cf_error)}'
-                    }, status=500)
-            else:
-                # Just save locally if no video yet
-                audio_track.processing_status = 'ready'
-                audio_track.save(update_fields=['processing_status'])
-                return JsonResponse({
-                    'success': True,
-                    'track_id': audio_track.id,
-                    'message': f'Audio track for {language.name} added successfully (will upload to Cloudflare when video is ready)'
-                })
-
-    except Exception as e:
-        logger.error(f"Error adding audio track to episode {episode_id}: {str(e)}")
-        return JsonResponse({
-            'success': False,
-            'error': 'Failed to add audio track'
-        }, status=500)
+    """DEPRECATED: Add audio track to episode - Content Manager+ access"""
+    return JsonResponse({
+        'success': False,
+        'error': 'This function is deprecated. Language tracks are now managed automatically via translation fields.'
+    }, status=410)
 
 # Enhanced Audio Track Management
 
@@ -1565,33 +1454,11 @@ def add_audio_track(request, episode_id):
 @csrf_exempt
 @require_http_methods(["POST"])
 def remove_audio_track(request, episode_id, track_id):
-    """Remove audio track from episode and Cloudflare - Content Admin only (Delete operation)"""
-    episode = get_object_or_404(Episode, id=episode_id)
-    audio_track = get_object_or_404(EpisodeAudioTrack, id=track_id, episode=episode)
-
-    try:
-        # Delete from Cloudflare Stream if track exists there
-        if audio_track.cloudflare_track_id and episode.cloudflare_video_id:
-            try:
-                audio_track.delete_from_cloudflare()
-            except Exception as cf_error:
-                logger.warning(f"Failed to delete from Cloudflare: {str(cf_error)}")
-
-        # Delete local database record
-        language_name = audio_track.language.name
-        audio_track.delete()
-
-        return JsonResponse({
-            'success': True,
-            'message': f'Audio track for {language_name} removed successfully'
-        })
-
-    except Exception as e:
-        logger.error(f"Error removing audio track {track_id}: {str(e)}")
-        return JsonResponse({
-            'success': False,
-            'error': 'Failed to remove audio track'
-        }, status=500)
+    """DEPRECATED: Remove audio track from episode and Cloudflare - Content Admin only (Delete operation)"""
+    return JsonResponse({
+        'success': False,
+        'error': 'This function is deprecated. Language tracks are now managed automatically via translation fields.'
+    }, status=410)
 
 
 @login_required
@@ -1599,47 +1466,11 @@ def remove_audio_track(request, episode_id, track_id):
 @csrf_exempt
 @require_http_methods(["POST"])
 def set_default_audio_track(request, episode_id, track_id):
-    """Set audio track as default - Content Admin only (Update operation)"""
-    episode = get_object_or_404(Episode, id=episode_id)
-    audio_track = get_object_or_404(EpisodeAudioTrack, id=track_id, episode=episode)
-
-    try:
-        with transaction.atomic():
-            # Clear default status from all other tracks for this episode
-            episode.audio_tracks.update(is_default=False)
-
-            # Set this track as default
-            audio_track.is_default = True
-            audio_track.save(update_fields=['is_default'])
-
-            # Update in Cloudflare if track exists
-            if audio_track.cloudflare_track_id and episode.cloudflare_video_id:
-                try:
-                    client = CloudflareStreamClient()
-                    edit_response = client.edit_audio_track(
-                        video_id=episode.cloudflare_video_id,
-                        audio_track_id=audio_track.cloudflare_track_id,
-                        default=True,
-                        label=audio_track.cloudflare_label
-                    )
-                    if not edit_response.success:
-                        logger.warning(
-                            f"Failed to update default in Cloudflare: {edit_response.error}")
-                except Exception as cf_error:
-                    logger.warning(
-                        f"Failed to update default in Cloudflare: {str(cf_error)}")
-
-        return JsonResponse({
-            'success': True,
-            'message': f'{audio_track.language.name} set as default audio track'
-        })
-
-    except Exception as e:
-        logger.error(f"Error setting default audio track {track_id}: {str(e)}")
-        return JsonResponse({
-            'success': False,
-            'error': 'Failed to set default audio track'
-        }, status=500)
+    """DEPRECATED: Set audio track as default - Content Admin only (Update operation)"""
+    return JsonResponse({
+        'success': False,
+        'error': 'This function is deprecated. Use the new API to set default language.'
+    }, status=410)
 
 
 def parse_audio_tracks_from_hls_manifest(manifest_url):
@@ -1704,134 +1535,15 @@ def parse_audio_tracks_from_hls_manifest(manifest_url):
 @require_http_methods(["POST"])
 def refresh_audio_tracks(request, episode_id):
     """
-    Refresh audio track UIDs from HLS manifest (source of truth).
-    Falls back to Cloudflare API if manifest parsing fails.
-    Content Reader+ access required.
+    DEPRECATED: This function was for audio overlay approach (Approach 2).
+    Current architecture uses separate video files per language (Approach 1).
+    Language versions are now managed separately with individual video IDs.
     """
-    episode = get_object_or_404(Episode, id=episode_id)
-
-    if not episode.cloudflare_video_id:
-        return JsonResponse({
-            'success': False,
-            'error': 'No video uploaded yet'
-        }, status=400)
-
-    try:
-        client = CloudflareStreamClient()
-
-        # Get audio tracks from Cloudflare API
-        tracks_response = client.get_video_audio_tracks(episode.cloudflare_video_id)
-
-        if not tracks_response.success:
-            return JsonResponse({
-                'success': False,
-                'error': f'Failed to fetch audio tracks: {tracks_response.error}'
-            }, status=500)
-
-        updated_tracks = []
-        created_tracks = []
-
-        # Process each track from Cloudflare API
-        for cf_track in tracks_response.data:
-            cf_uid = cf_track['uid']
-            cf_label = cf_track['label']
-            cf_status = cf_track['status']
-            cf_default = cf_track['default']
-
-            logger.info(
-                f"Processing Cloudflare track: {cf_label} with UID {cf_uid[:8]}...")
-
-            # Try to find language by label
-            language = Language.objects.filter(code=cf_label).first()
-            if not language:
-                language = Language.objects.filter(code__iexact=cf_label).first()
-
-            if not language:
-                logger.warning(f"No language found for label '{cf_label}', skipping")
-                continue
-
-            # Find existing track for this episode + language
-            existing_track = episode.audio_tracks.filter(language=language).first()
-
-            if existing_track:
-                # Update existing track
-                old_status = existing_track.processing_status
-                old_uid = existing_track.cloudflare_track_id
-
-                # Check if anything changed
-                needs_update = (
-                    existing_track.cloudflare_track_id != cf_uid or
-                    existing_track.is_default != cf_default or
-                    existing_track.processing_status != cf_status
-                )
-
-                if needs_update:
-                    if old_uid != cf_uid:
-                        logger.info(
-                            f"✨ Updating {language.name} UID: {old_uid[:8] if old_uid else 'None'}... → {cf_uid[:8]}...")
-
-                    existing_track.cloudflare_track_id = cf_uid
-                    existing_track.cloudflare_label = cf_label
-                    existing_track.is_default = cf_default
-                    existing_track.processing_status = cf_status
-                    existing_track.save(update_fields=[
-                                        'cloudflare_track_id', 'cloudflare_label', 'is_default', 'processing_status'])
-
-                    updated_tracks.append({
-                        'id': existing_track.id,
-                        'language': language.name,
-                        'language_code': language.code,
-                        'status': cf_status,
-                        'cloudflare_id': cf_uid
-                    })
-                else:
-                    logger.info(f"✓ {language.name} track unchanged")
-            else:
-                # Track doesn't exist - create it
-                logger.info(
-                    f"Creating new track for {language.name} with UID {cf_uid[:8]}...")
-
-                new_track = EpisodeAudioTrack.objects.create(
-                    episode=episode,
-                    language=language,
-                    cloudflare_track_id=cf_uid,
-                    cloudflare_label=cf_label,
-                    is_default=cf_default,
-                    processing_status=cf_status,
-                    is_active=True
-                )
-
-                created_tracks.append({
-                    'id': new_track.id,
-                    'language': language.name,
-                    'language_code': language.code,
-                    'status': cf_status,
-                    'cloudflare_id': cf_uid
-                })
-
-        response_message = []
-        if updated_tracks:
-            response_message.append(f'Updated {len(updated_tracks)} existing track(s)')
-        if created_tracks:
-            response_message.append(
-                f'Synced {len(created_tracks)} new track(s) from Cloudflare')
-        if not updated_tracks and not created_tracks:
-            response_message.append('No changes detected')
-
-        return JsonResponse({
-            'success': True,
-            'updated_tracks': updated_tracks,
-            'created_tracks': created_tracks,
-            'message': ', '.join(response_message)
-        })
-
-    except Exception as e:
-        logger.error(
-            f"Error refreshing audio tracks for episode {episode_id}: {str(e)}")
-        return JsonResponse({
-            'success': False,
-            'error': 'Failed to refresh audio tracks'
-        }, status=500)
+    return JsonResponse({
+        'success': False,
+        'error': 'This feature is deprecated. Use separate video uploads for each language version instead.',
+        'info': 'Language versions now use separate video files (cloudflare_video_id/bunny_video_id) instead of audio overlays.'
+    }, status=410)  # 410 Gone - resource no longer available
 
 # Utility Functions
 
@@ -3710,9 +3422,18 @@ def language_list(request):
     """Display list of all languages - Content Reader+ access"""
     languages = Language.objects.all().order_by('name')
     
-    # Count audio tracks per language
+    # Count episodes using translation fields for each language
+    from django.conf import settings
     for language in languages:
-        language.tracks_count = EpisodeAudioTrack.objects.filter(language=language).count()
+        # Count episodes that have video for this language
+        lang_code = language.code
+        count = 0
+        for episode in Episode.objects.all():
+            cf_video = episode.get_language_video_id(lang_code, 'cloudflare')
+            bunny_video = episode.get_language_video_id(lang_code, 'bunny')
+            if cf_video or bunny_video:
+                count += 1
+        language.tracks_count = count
     
     context = {
         'languages': languages,
@@ -3868,13 +3589,20 @@ def language_delete(request, language_id):
     if request.method == 'POST':
         language = get_object_or_404(Language, id=language_id)
         
-        # Check if language has associated audio tracks
-        tracks_count = EpisodeAudioTrack.objects.filter(language=language).count()
+        # Check if language has videos in any episodes using translation fields
+        lang_code = language.code
+        tracks_count = 0
+        for episode in Episode.objects.all():
+            cf_video = episode.get_language_video_id(lang_code, 'cloudflare')
+            bunny_video = episode.get_language_video_id(lang_code, 'bunny')
+            if cf_video or bunny_video:
+                tracks_count += 1
+        
         if tracks_count > 0:
             messages.error(
                 request, 
-                f'Cannot delete language "{language.name}". It has {tracks_count} audio track(s) associated with it. '
-                'Please delete those tracks first.'
+                f'Cannot delete language "{language.name}". It has {tracks_count} episode(s) with videos. '
+                'Please remove those videos first.'
             )
             return redirect('admin_dashboard:language_list')
         

@@ -24,6 +24,12 @@ export const getVideoStream = (streamData: {
   language_code?: string;
 }) => apiClient.post(`/user_progress/video/stream/`, streamData);
 
+// Switch language and get new stream URL
+export const switchVideoLanguage = (switchData: {
+  episode_id: number;
+  language_code: string;
+}) => apiClient.post(`/user_progress/video/switch-language/`, switchData);
+
 // Get episode metadata including language tracks and technical details
 export const getEpisodeMetadata = (episodeId: number) =>
   apiClient.get(`/user_progress/video/metadata/${episodeId}/`);

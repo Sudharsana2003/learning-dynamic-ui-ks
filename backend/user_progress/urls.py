@@ -8,6 +8,7 @@ from .views import (
     EpisodePlaybackView,
     EpisodeUnlockViewSet,
     EpisodeVideoStreamView,
+    EpisodeLanguageSwitchView,
     HomeScreenView,
     ReserveShowView,
     SearchView,
@@ -48,6 +49,10 @@ urlpatterns = [
     # Primary video streaming access (POST: generate signed URLs)
     path(
         "video/stream/", EpisodeVideoStreamView.as_view(), name="episode_video_stream"
+    ),
+    # Language switching for episodes (POST: new stream URL with different language)
+    path(
+        "video/switch-language/", EpisodeLanguageSwitchView.as_view(), name="episode_language_switch"
     ),
     # Episode playback data (GET: metadata + access control)
     path(

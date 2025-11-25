@@ -11,7 +11,7 @@ Usage:
 """
 
 from django.core.management.base import BaseCommand
-from contents.models import Episode, EpisodeAudioTrack
+from contents.models import Episode
 from language.models import Language
 from contents.cloudflare_utils import CloudflareStreamClient
 import logging

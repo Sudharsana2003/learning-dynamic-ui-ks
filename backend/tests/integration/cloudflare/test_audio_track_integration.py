@@ -2,7 +2,7 @@ import os
 from unittest import skipIf
 from django.test import TestCase
 from django.conf import settings
-from contents.models import Episode, EpisodeAudioTrack, Show, Genre
+from contents.models import Episode, Show, Genre
 from language.models import Language
 
 
