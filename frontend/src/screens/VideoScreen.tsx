@@ -164,6 +164,8 @@ const VideoScreen = ({
   // selectedLanguage now comes from context - see useUserPreferences below
   const [selectedQuality, setSelectedQuality] = useState(DEFAULT_QUALITY);
   const [availableQualities, setAvailableQualities] = useState<string[]>([]);
+  // Track current playing language from stream data (may differ from user preference due to fallback)
+  const [currentPlayingLanguage, setCurrentPlayingLanguage] = useState<string | null>(null);
 
   // --- Modal State Machine (replaces multiple boolean states) ---
   const modalStateMachine = useModalStateMachine();
@@ -257,6 +259,7 @@ const VideoScreen = ({
   useEffect(() => {
     setStreamData(null);
     setLoadingStream(false);
+    setCurrentPlayingLanguage(null); // Reset current playing language on episode change
   }, [episodeId]);
 
   // Reset audio tracks ready state when episode changes or stream URL changes (new video loading)
@@ -461,6 +464,12 @@ const VideoScreen = ({
     // Use cached stream data if available and it's for the current episode
     if (cachedStream && cachedStream.episode_id === episodeId) {
       setStreamData(cachedStream);
+      
+      // Initialize current playing language from cached stream data
+      if (cachedStream.language?.code) {
+        setCurrentPlayingLanguage(cachedStream.language.code);
+      }
+      
       return;
     }
 
@@ -519,6 +528,12 @@ const VideoScreen = ({
                 `✅ Stream data fetched in ${fetchTime}ms for episode ${episodeId}`
               );
               setStreamData(streamData);
+              
+              // Update current playing language from stream data (handles fallback)
+              if (streamData.language?.code) {
+                setCurrentPlayingLanguage(streamData.language.code);
+              }
+              
               onCacheStream?.(episodeId, streamData); // Cache after success
             }
 
@@ -1350,6 +1365,11 @@ const VideoScreen = ({
         // Update stream data
         setStreamData(newStreamData);
         
+        // Update current playing language from new stream
+        if (newStreamData.language?.code) {
+          setCurrentPlayingLanguage(newStreamData.language.code);
+        }
+        
         // Cache the new stream data
         if (onCacheStream) {
           onCacheStream(episodeId, newStreamData);
@@ -1683,9 +1703,10 @@ const VideoScreen = ({
           }}
           playbackSpeed={playbackSpeed}
           selectedLanguage={
-            // Get language name from episode audio tracks
-            audioTracks.find((track) => track.language_code === selectedLanguage)
-              ?.language_name || LANGUAGE_NAMES[selectedLanguage] || selectedLanguage
+            // Get language name from episode audio tracks using current playing language
+            // Falls back to user preference if current playing language not yet determined
+            audioTracks.find((track) => track.language_code === (currentPlayingLanguage || selectedLanguage))
+              ?.language_name || LANGUAGE_NAMES[currentPlayingLanguage || selectedLanguage] || (currentPlayingLanguage || selectedLanguage)
           }
           selectedQuality={selectedQuality}
         />
@@ -1718,7 +1739,7 @@ const VideoScreen = ({
             native: track.language_name, // Use language_name as native
             english: track.language_name,
           }))}
-          selectedLanguage={selectedLanguage}
+          selectedLanguage={currentPlayingLanguage || selectedLanguage}
           onSelectLanguage={handleLanguageChange}
         />
         {/* Quality Selection Modal */}
