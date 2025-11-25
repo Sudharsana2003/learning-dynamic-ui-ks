@@ -164,6 +164,79 @@
     </div>
 </div>
 
+<!-- Video Provider Distribution -->
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">
+                    <i class="fas fa-network-wired"></i> Video Provider Distribution
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-4 mb-3 mb-md-0">
+                        <div class="text-center p-3" style="background-color: #fff5e6; border-radius: 8px;">
+                            <div style="color: #ff9500; font-size: 2.5rem; font-weight: 600;">
+                                {{ cloudflare_episodes }}
+                            </div>
+                            <div class="text-muted mt-2">
+                                <i class="fas fa-cloud"></i> Cloudflare Stream
+                            </div>
+                            <div class="progress mt-2" style="height: 6px;">
+                                <div class="progress-bar" 
+                                     style="width: {% widthratio cloudflare_episodes total_episodes 100 %}%; background-color: #ff9500;">
+                                </div>
+                            </div>
+                            <small class="text-muted">
+                                {% widthratio cloudflare_episodes total_episodes 100 %}% of total
+                            </small>
+                        </div>
+                    </div>
+                    
+                    <div class="col-md-4 mb-3 mb-md-0">
+                        <div class="text-center p-3" style="background-color: #fff0ed; border-radius: 8px;">
+                            <div style="color: #ff6b35; font-size: 2.5rem; font-weight: 600;">
+                                {{ bunny_episodes }}
+                            </div>
+                            <div class="text-muted mt-2">
+                                <i class="fas fa-rabbit-fast"></i> Bunny CDN
+                            </div>
+                            <div class="progress mt-2" style="height: 6px;">
+                                <div class="progress-bar" 
+                                     style="width: {% widthratio bunny_episodes total_episodes 100 %}%; background-color: #ff6b35;">
+                                </div>
+                            </div>
+                            <small class="text-muted">
+                                {% widthratio bunny_episodes total_episodes 100 %}% of total
+                            </small>
+                        </div>
+                    </div>
+                    
+                    <div class="col-md-4">
+                        <div class="text-center p-3" style="background-color: #f8f9fa; border-radius: 8px;">
+                            <div style="color: #6c757d; font-size: 2.5rem; font-weight: 600;">
+                                {{ no_video_episodes }}
+                            </div>
+                            <div class="text-muted mt-2">
+                                <i class="fas fa-question-circle"></i> No Video
+                            </div>
+                            <div class="progress mt-2" style="height: 6px;">
+                                <div class="progress-bar bg-secondary" 
+                                     style="width: {% widthratio no_video_episodes total_episodes 100 %}%;">
+                                </div>
+                            </div>
+                            <small class="text-muted">
+                                {% widthratio no_video_episodes total_episodes 100 %}% of total
+                            </small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
 <div class="row">
     <!-- Recent Episodes -->
     <div class="col-lg-8">

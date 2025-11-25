@@ -186,6 +186,20 @@ def dashboard_home(request):
         Q(bunny_processing_status__in=['pending', 'uploading', 'processing'])
     ).distinct().count()
 
+    # Video provider statistics
+    cloudflare_episodes = Episode.objects.filter(
+        cloudflare_video_id__isnull=False,
+        cloudflare_processing_status='ready'
+    ).count()
+    bunny_episodes = Episode.objects.filter(
+        bunny_video_id__isnull=False,
+        bunny_processing_status='ready'
+    ).count()
+    no_video_episodes = Episode.objects.filter(
+        Q(cloudflare_video_id__isnull=True) | Q(cloudflare_processing_status__in=['pending', 'failed']),
+        Q(bunny_video_id__isnull=True) | Q(bunny_processing_status__in=['pending', 'failed'])
+    ).count()
+
     # Recent episodes
     recent_episodes = Episode.objects.select_related('show').order_by('-created_at')[:5]
 
@@ -212,6 +226,9 @@ def dashboard_home(request):
         'total_episodes': total_episodes,
         'active_episodes': active_episodes,
         'processing_episodes': processing_episodes,
+        'cloudflare_episodes': cloudflare_episodes,
+        'bunny_episodes': bunny_episodes,
+        'no_video_episodes': no_video_episodes,
         'recent_episodes': recent_episodes,
         'languages': languages,
         'user_role': get_user_role(request.user),
@@ -445,11 +462,25 @@ def toggle_show_active(request, show_id):
 @requires_content_reader
 def show_detail(request, show_id):
     """Show detail page with episodes - Content Reader+ access"""
+    from contents.models import VideoStreamingSettings
+    
     show = get_object_or_404(Show, id=show_id)
-    episodes = show.episodes.all().order_by('episode_number')
+    episodes_qs = show.episodes.all().order_by('episode_number')
+    
+    # Get global default provider
+    streaming_settings = VideoStreamingSettings.get_settings()
+    global_default_provider = streaming_settings.default_provider
+    
+    # Debug: Log episode provider info
+    for ep in episodes_qs[:5]:  # First 5 episodes
+        logger.debug(f"Episode {ep.episode_number}: cloudflare_video_id='{ep.cloudflare_video_id}' (type: {type(ep.cloudflare_video_id)}), "
+                    f"bunny_video_id='{ep.bunny_video_id}' (type: {type(ep.bunny_video_id)}), "
+                    f"cloudflare_status='{ep.cloudflare_processing_status}', "
+                    f"bunny_status='{ep.bunny_processing_status}', "
+                    f"is_active={ep.is_active}")
 
     # Pagination for episodes
-    paginator = Paginator(episodes, 20)
+    paginator = Paginator(episodes_qs, 20)
     page_number = request.GET.get('page')
     episodes = paginator.get_page(page_number)
 
@@ -457,6 +488,7 @@ def show_detail(request, show_id):
         'show': show,
         'episodes': episodes,
         'user_role': get_user_role(request.user),
+        'global_default_provider': global_default_provider,
     }
     return render(request, 'admin_dashboard/show_detail.html', context)
 
