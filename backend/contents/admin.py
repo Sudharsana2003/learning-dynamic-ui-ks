@@ -274,6 +274,79 @@ class EpisodeAdmin(TranslationAdmin):
                 f"Failed to warm caches for {failed_count} episodes"
             )
 
+    def get_form(self, request, obj=None, **kwargs):
+        """Customize form to show default values and help text for all language versions"""
+        form = super().get_form(request, obj, **kwargs)
+        
+        # Get all available language codes from settings
+        from django.conf import settings
+        languages = [settings.LANGUAGE_CODE] + [lang[0] for lang in getattr(settings, 'LANGUAGES', [])]
+        
+        # Add help text for all language-specific video ID fields
+        for lang_code in set(languages):
+            cf_field = f'cloudflare_video_id_{lang_code}'
+            bunny_field = f'bunny_video_id_{lang_code}'
+            cf_status_field = f'cloudflare_processing_status_{lang_code}'
+            bunny_status_field = f'bunny_processing_status_{lang_code}'
+            
+            if cf_field in form.base_fields:
+                form.base_fields[cf_field].help_text = (
+                    f"Cloudflare Stream video ID for {lang_code.upper()}. Default: Empty (no video)"
+                )
+                form.base_fields[cf_field].widget.attrs['placeholder'] = 'No video ID'
+            
+            if bunny_field in form.base_fields:
+                form.base_fields[bunny_field].help_text = (
+                    f"Bunny CDN video ID for {lang_code.upper()}. Default: Empty (no video)"
+                )
+                form.base_fields[bunny_field].widget.attrs['placeholder'] = 'No video ID'
+            
+            if cf_status_field in form.base_fields:
+                form.base_fields[cf_status_field].help_text = (
+                    f"Cloudflare status for {lang_code.upper()}. Default: 'Pending Upload'"
+                )
+                # Set initial value to 'pending' for new objects or when no video exists
+                if not obj:
+                    form.base_fields[cf_status_field].initial = 'pending'
+            
+            if bunny_status_field in form.base_fields:
+                form.base_fields[bunny_status_field].help_text = (
+                    f"Bunny CDN status for {lang_code.upper()}. Default: 'Pending Upload'"
+                )
+                # Set initial value to 'pending' for new objects or when no video exists
+                if not obj:
+                    form.base_fields[bunny_status_field].initial = 'pending'
+        
+        # Also handle base fallback fields if they exist
+        if 'cloudflare_video_id' in form.base_fields:
+            form.base_fields['cloudflare_video_id'].help_text = (
+                "Cloudflare Stream video ID (fallback/default). Default: Empty"
+            )
+            form.base_fields['cloudflare_video_id'].widget.attrs['placeholder'] = 'No video ID (empty)'
+        
+        if 'bunny_video_id' in form.base_fields:
+            form.base_fields['bunny_video_id'].help_text = (
+                "Bunny CDN video ID (fallback/default). Default: Empty"
+            )
+            form.base_fields['bunny_video_id'].widget.attrs['placeholder'] = 'No video ID (empty)'
+        
+        if 'cloudflare_processing_status' in form.base_fields:
+            form.base_fields['cloudflare_processing_status'].help_text = (
+                "Cloudflare processing status (fallback). Default: 'Pending Upload'"
+            )
+            if not obj:
+                form.base_fields['cloudflare_processing_status'].initial = 'pending'
+        
+        if 'bunny_processing_status' in form.base_fields:
+            form.base_fields['bunny_processing_status'].help_text = (
+                "Bunny CDN processing status (fallback). Default: 'Pending Upload'"
+            )
+            if not obj:
+                form.base_fields['bunny_processing_status'].initial = 'pending'
+        
+        return form
+
+    @admin.display(description="Active Provider")
     def active_provider_display(self, obj):
         """Display which provider is currently active for streaming"""
         active = obj.primary_provider
@@ -297,9 +370,8 @@ class EpisodeAdmin(TranslationAdmin):
             icon,
             active.title()
         )
-    
-    active_provider_display.short_description = "Active Provider"
 
+    @admin.display(description="Cloudflare")
     def cloudflare_video_status(self, obj):
         """Display Cloudflare video status with action buttons"""
         if not obj.cloudflare_video_id:
@@ -326,8 +398,7 @@ class EpisodeAdmin(TranslationAdmin):
                 obj.cloudflare_video_id) > 20 else obj.cloudflare_video_id
         )
     
-    cloudflare_video_status.short_description = "Cloudflare"
-    
+    @admin.display(description="Bunny CDN")
     def bunny_video_status(self, obj):
         """Display Bunny CDN video status"""
         if not obj.bunny_video_id:
@@ -353,9 +424,8 @@ class EpisodeAdmin(TranslationAdmin):
             obj.bunny_video_id[:20] + "..." if len(
                 obj.bunny_video_id) > 20 else obj.bunny_video_id
         )
-    
-    bunny_video_status.short_description = "Bunny CDN"
 
+    @admin.display(description="Metadata Sync")
     def metadata_sync_status(self, obj):
         """Display metadata sync status with visual indicators"""
         if not obj.cloudflare_video_id:
@@ -376,9 +446,7 @@ class EpisodeAdmin(TranslationAdmin):
                 '<small style="color: #d63384;">First stream will be slow</small>'
             )
 
-    metadata_sync_status.short_description = "Metadata Sync"
-    metadata_sync_status.admin_order_field = "metadata_synced"
-
+    @admin.display(description="Cache Status")
     def cache_status(self, obj):
         """Display cache status for episode metadata"""
         if not obj.cloudflare_video_id:
@@ -419,8 +487,7 @@ class EpisodeAdmin(TranslationAdmin):
         except Exception:
             return format_html('<span style="color: red;">❌ Cache Error</span>')
 
-    cache_status.short_description = "Cache Status"
-
+    @admin.display(description="Audio Tracks")
     def audio_tracks_summary(self, obj):
         """Display summary of audio tracks with quick actions"""
         if not obj.pk:
@@ -435,19 +502,30 @@ class EpisodeAdmin(TranslationAdmin):
 
         summary_parts = []
         for track in tracks:
+            # Handle both dict and model instance formats
+            if isinstance(track, dict):
+                processing_status = track.get('processing_status', 'unknown')
+                is_default = track.get('is_default', False)
+                language_code = track['language'].code
+            else:
+                processing_status = track.processing_status
+                is_default = track.is_default
+                language_code = track.language.code
+            
             status_icon = {
                 'pending': '⏳',
                 'uploading': '📤',
                 'processing': '⚙️',
                 'ready': '✅',
                 'error': '❌',
+                'failed': '❌',
                 'deleted': '🗑️',
-            }.get(track.processing_status, '❓')
+            }.get(processing_status, '❓')
 
-            default_badge = ' <strong>[DEFAULT]</strong>' if track.is_default else ''
+            default_badge = ' <strong>[DEFAULT]</strong>' if is_default else ''
 
             summary_parts.append(
-                f'{status_icon} {track.language.code.upper()}: {track.processing_status}{default_badge}'
+                f'{status_icon} {language_code.upper()}: {processing_status}{default_badge}'
             )
 
         return format_html(
@@ -457,8 +535,7 @@ class EpisodeAdmin(TranslationAdmin):
             ', '.join(obj.available_languages) if obj.available_languages else 'None'
         )
 
-    audio_tracks_summary.short_description = "Audio Tracks"
-
+    @admin.display(description="Upload Actions")
     def upload_action_buttons(self, obj):
         """Add action buttons and video picker for individual episodes"""
         if not obj.pk:  # New episode, not saved yet
@@ -514,8 +591,6 @@ class EpisodeAdmin(TranslationAdmin):
             )
 
         return format_html(''.join(buttons))
-
-    upload_action_buttons.short_description = "Actions"
 
     def get_urls(self):
         """Add custom URLs for individual episode actions"""
