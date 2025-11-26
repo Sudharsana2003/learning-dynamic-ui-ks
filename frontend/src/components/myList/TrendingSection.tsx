@@ -104,6 +104,7 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: "row",
     marginBottom: scaleSize(16),
+    justifyContent: "flex-start",
   },
   cardContainer: {
     width: "33.33%",
