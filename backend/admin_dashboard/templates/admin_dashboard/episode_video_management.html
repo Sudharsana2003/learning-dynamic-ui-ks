@@ -148,6 +148,57 @@
         }
     }
     
+    /* Language Tabs Styling */
+    #languageTabs .nav-link {
+        color: #495057;
+        font-weight: 500;
+        border: 2px solid transparent;
+        border-radius: 0.5rem 0.5rem 0 0;
+        padding: 0.75rem 1.5rem;
+        margin-right: 0.25rem;
+        transition: all 0.3s ease;
+    }
+    
+    #languageTabs .nav-link:hover {
+        background-color: #f8f9fa;
+        border-color: #dee2e6 #dee2e6 transparent;
+    }
+    
+    #languageTabs .nav-link.active {
+        color: #0d6efd;
+        background-color: #fff;
+        border-color: #0d6efd #0d6efd transparent;
+        font-weight: 600;
+    }
+    
+    #languageTabs .nav-link i {
+        font-size: 0.875rem;
+    }
+    
+    .tab-content {
+        border: 2px solid #0d6efd;
+        border-top: none;
+        border-radius: 0 0.5rem 0.5rem 0.5rem;
+        padding: 1.5rem;
+        background-color: #fff;
+        min-height: 400px;
+    }
+    
+    .tab-pane {
+        animation: fadeIn 0.3s ease-in;
+    }
+    
+    @keyframes fadeIn {
+        from {
+            opacity: 0;
+            transform: translateY(10px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+    
     .progress-bar-animated {
         animation: progress-bar-stripes 1s linear infinite;
     }
@@ -434,45 +485,84 @@
                 Each language can have videos on both Cloudflare and Bunny CDN.
             </div>
 
-            <!-- All Languages Auto-Displayed -->
-            <div class="mb-4 d-flex justify-content-between align-items-center">
+            <!-- Language Tabs Navigation -->
+            <ul class="nav nav-tabs mb-3" id="languageTabs" role="tablist">
+                {% for track in audio_tracks %}
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link {% if forloop.first %}active{% endif %}" 
+                            id="lang-tab-{{ track.language.code }}" 
+                            data-bs-toggle="tab" 
+                            data-bs-target="#lang-content-{{ track.language.code }}" 
+                            type="button" 
+                            role="tab" 
+                            aria-controls="lang-content-{{ track.language.code }}" 
+                            aria-selected="{% if forloop.first %}true{% else %}false{% endif %}">
+                        {% if track.language.code == 'en' %}🇬🇧
+                        {% elif track.language.code == 'hi' %}🇮🇳
+                        {% elif track.language.code == 'ta' %}🇮🇳
+                        {% elif track.language.code == 'te' %}🇮🇳
+                        {% elif track.language.code == 'kn' %}🇮🇳
+                        {% elif track.language.code == 'ml' %}🇮🇳
+                        {% endif %}
+                        {{ track.language.name }}
+                        {% if track.is_default %}
+                            <span class="badge bg-primary ms-1">Default</span>
+                        {% endif %}
+                        {% if track.cloudflare_video_id and track.bunny_video_id %}
+                            <i class="fas fa-check-double text-success ms-1"></i>
+                        {% elif track.cloudflare_video_id or track.bunny_video_id %}
+                            <i class="fas fa-check text-success ms-1"></i>
+                        {% endif %}
+                    </button>
+                </li>
+                {% endfor %}
+            </ul>
+
+            <!-- All Languages Auto-Displayed Info (moved below tabs) -->
+            <div class="mb-3 d-flex justify-content-between align-items-center">
                 <div class="alert alert-success mb-0">
-                    <i class="fas fa-info-circle"></i> All languages are automatically shown below. Upload videos for the languages you want to support.
+                    <i class="fas fa-info-circle"></i> Select a language tab to manage its video uploads.
                 </div>
                 <button class="btn btn-outline-primary" onclick="refreshAllTracksStatus()">
                     <i class="fas fa-sync-alt"></i> Refresh All Status
                 </button>
             </div>
 
-            <!-- Language Tracks List -->
-            <div id="language-tracks-container">
+            <!-- Language Tracks Tab Content -->
+            <div class="tab-content" id="languageTabContent">
                 {% for track in audio_tracks %}
-                    <div class="language-track-item 
-                                {% if track.cloudflare_video_id and track.bunny_video_id %}has-both
-                                {% elif track.cloudflare_video_id %}has-cloudflare
-                                {% elif track.bunny_video_id %}has-bunny
-                                {% endif %}
-                                {% if track.cloudflare_processing_status == 'processing' or track.bunny_processing_status == 'processing' %}processing-overlay{% endif %}"
-                         data-track-id="{{ track.id }}">
-                        <div class="row mb-3">
-                            <div class="col-12">
-                                <div class="d-flex justify-content-between align-items-center mb-2">
-                                    <h6 class="mb-0">
-                                        {% if track.language.code == 'en' %}🇬🇧
-                                        {% elif track.language.code == 'hi' %}🇮🇳
-                                        {% elif track.language.code == 'ta' %}🇮🇳
-                                        {% elif track.language.code == 'te' %}🇮🇳
-                                        {% elif track.language.code == 'kn' %}🇮🇳
-                                        {% elif track.language.code == 'ml' %}🇮🇳
-                                        {% endif %}
-                                        {{ track.language.name }} <small class="text-muted">({{ track.language.code }})</small>
-                                        {% if track.is_default %}
-                                            <span class="badge bg-primary ms-2">Default</span>
-                                        {% endif %}
-                                    </h6>
+                    <div class="tab-pane fade {% if forloop.first %}show active{% endif %}" 
+                         id="lang-content-{{ track.language.code }}" 
+                         role="tabpanel" 
+                         aria-labelledby="lang-tab-{{ track.language.code }}">
+                        
+                        <div class="language-track-item 
+                                    {% if track.cloudflare_video_id and track.bunny_video_id %}has-both
+                                    {% elif track.cloudflare_video_id %}has-cloudflare
+                                    {% elif track.bunny_video_id %}has-bunny
+                                    {% endif %}
+                                    {% if track.cloudflare_processing_status == 'processing' or track.bunny_processing_status == 'processing' %}processing-overlay{% endif %}"
+                             data-track-id="{{ track.id }}">
+                            
+                            <div class="row mb-3">
+                                <div class="col-12">
+                                    <div class="d-flex justify-content-between align-items-center mb-2">
+                                        <h5 class="mb-0">
+                                            {% if track.language.code == 'en' %}🇬🇧
+                                            {% elif track.language.code == 'hi' %}🇮🇳
+                                            {% elif track.language.code == 'ta' %}🇮🇳
+                                            {% elif track.language.code == 'te' %}🇮🇳
+                                            {% elif track.language.code == 'kn' %}🇮🇳
+                                            {% elif track.language.code == 'ml' %}🇮🇳
+                                            {% endif %}
+                                            {{ track.language.name }} <small class="text-muted">({{ track.language.code }})</small>
+                                            {% if track.is_default %}
+                                                <span class="badge bg-primary ms-2">Default</span>
+                                            {% endif %}
+                                        </h5>
+                                    </div>
                                 </div>
                             </div>
-                        </div>
                         
                         <!-- Cloudflare Upload Section -->
                         <div class="row g-3 mb-3">
@@ -591,15 +681,17 @@
                             </div>
                         </div>
                         
-                        <hr>
-                    </div>
+                        </div><!-- End language-track-item -->
+                    </div><!-- End tab-pane -->
                 {% empty %}
-                    <div class="text-center text-muted py-5">
-                        <i class="fas fa-language fa-3x mb-3"></i>
-                        <p>No languages configured in database yet. Add languages to Language model first.</p>
+                    <div class="tab-pane fade show active">
+                        <div class="text-center text-muted py-5">
+                            <i class="fas fa-language fa-3x mb-3"></i>
+                            <p>No languages configured in database yet. Add languages to Language model first.</p>
+                        </div>
                     </div>
                 {% endfor %}
-            </div>
+            </div><!-- End tab-content -->
         </div>
     </div>
 
@@ -867,7 +959,7 @@ function refreshAllTracksStatus() {
 function uploadCloudflareFromUrl() {
     const url = document.getElementById('cloudflare-url-input').value;
     if (!url) {
-        alert('Please enter a URL');
+        showAlert('warning', 'Please enter a URL');
         return;
     }
     
@@ -991,8 +1083,9 @@ function pollBunnyStatus() {
 
 // Notification helper
 function showNotification(message, type) {
-    // Use Bootstrap toast or alert
-    alert(message);
+    // Use Bootstrap toast or showAlert
+    const alertType = type === 'error' ? 'danger' : type;
+    showAlert(alertType, message);
 }
 
 // Drag and drop handlers
@@ -1230,7 +1323,7 @@ function uploadTrackToBunny(trackId, languageCode) {
 
 function previewTrackVideo(trackId, provider, videoId) {
     if (!videoId) {
-        alert('No video uploaded yet');
+        showAlert('warning', 'No video uploaded yet');
         return;
     }
     
@@ -1264,7 +1357,7 @@ function previewTrackVideo(trackId, provider, videoId) {
                 if (data.success) {
                     showVideoPreviewModal('Bunny CDN Track Preview', data.preview_url);
                 } else {
-                    alert('Failed to generate preview: ' + (data.error || 'Unknown error'));
+                    showAlert('danger', 'Failed to generate preview: ' + (data.error || 'Unknown error'));
                 }
             })
             .catch(error => {
@@ -1315,7 +1408,7 @@ const BUNNY_VIDEO_ID = {% if episode.bunny_video_id %}'{{ episode.bunny_video_id
 
 function previewCloudflareVideo() {
     if (!CLOUDFLARE_VIDEO_ID) {
-        alert('No Cloudflare video uploaded yet');
+        showAlert('warning', 'No Cloudflare video uploaded yet');
         return;
     }
     
@@ -1326,18 +1419,18 @@ function previewCloudflareVideo() {
             if (data.success) {
                 showVideoPreviewModal('Cloudflare Stream Preview', data.preview_url);
             } else {
-                alert('Failed to generate preview URL: ' + (data.error || 'Unknown error'));
+                showAlert('danger', 'Failed to generate preview URL: ' + (data.error || 'Unknown error'));
             }
         })
         .catch(error => {
             console.error('Error:', error);
-            alert('Failed to generate preview URL');
+            showAlert('danger', 'Failed to generate preview URL');
         });
 }
 
 function previewBunnyVideo() {
     if (!BUNNY_VIDEO_ID) {
-        alert('No Bunny video uploaded yet');
+        showAlert('warning', 'No Bunny video uploaded yet');
         return;
     }
     
@@ -1348,12 +1441,12 @@ function previewBunnyVideo() {
             if (data.success) {
                 showVideoPreviewModal('Bunny CDN Preview', data.preview_url);
             } else {
-                alert('Failed to generate preview URL: ' + (data.error || 'Unknown error'));
+                showAlert('danger', 'Failed to generate preview URL: ' + (data.error || 'Unknown error'));
             }
         })
         .catch(error => {
             console.error('Error:', error);
-            alert('Failed to generate preview URL');
+            showAlert('danger', 'Failed to generate preview URL');
         });
 }
 

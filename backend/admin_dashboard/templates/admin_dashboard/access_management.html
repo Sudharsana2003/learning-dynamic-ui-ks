@@ -880,19 +880,19 @@ if (HAS_USER_UPDATE) {
         const password = document.getElementById('cmsUserPassword').value.trim();
         
         if (!email || !password) {
-            alert('Please fill in all required fields');
+            showAlert('warning', 'Please fill in all required fields');
             return;
         }
         
         if (password.length < 8) {
-            alert('Password must be at least 8 characters long');
+            showAlert('warning', 'Password must be at least 8 characters long');
             return;
         }
         
         // Email validation
         const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
         if (!emailRegex.test(email)) {
-            alert('Please enter a valid email address');
+            showAlert('warning', 'Please enter a valid email address');
             return;
         }
         
@@ -926,13 +926,13 @@ if (HAS_USER_UPDATE) {
                 // Reload page to show new user
                 setTimeout(() => location.reload(), 1500);
             } else {
-                alert('Error: ' + data.message);
+                showAlert('danger', 'Error: ' + data.message);
                 button.disabled = false;
                 button.innerHTML = '<i class="fas fa-check me-2"></i>Create CMS User';
             }
         } catch (error) {
             console.error('Error:', error);
-            alert('Failed to create CMS user');
+            showAlert('danger', 'Failed to create CMS user');
             button.disabled = false;
             button.innerHTML = '<i class="fas fa-check me-2"></i>Create CMS User';
         }
