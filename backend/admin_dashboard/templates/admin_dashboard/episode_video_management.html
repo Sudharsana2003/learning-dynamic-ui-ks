@@ -593,7 +593,7 @@
                                                     <i class="fas fa-play"></i> Preview
                                                 </button>
                                                 <button class="btn btn-outline-warning" 
-                                                        onclick="uploadTrackToCloudflare('{{ track.id }}', '{{ track.language.code }}')"
+                                                        onclick="uploadTrackToCloudflare('{{ track.id }}', '{{ track.language.name }}')"
                                                         {% if track.cloudflare_processing_status == 'processing' %}disabled{% endif %}>
                                                     <i class="fas fa-sync"></i> Replace
                                                 </button>
@@ -605,7 +605,7 @@
                                             </div>
                                         {% else %}
                                             <div class="upload-zone" id="track-{{ track.id }}-cloudflare-zone"
-                                                 onclick="uploadTrackToCloudflare('{{ track.id }}', '{{ track.language.code }}')">
+                                                 onclick="uploadTrackToCloudflare('{{ track.id }}', '{{ track.language.name }}')">
                                                 <i class="fas fa-cloud-upload-alt fa-2x mb-2"></i>
                                                 <p class="mb-0">Click or drag video here</p>
                                                 <small class="text-muted">Upload to Cloudflare</small>
@@ -650,7 +650,7 @@
                                                     <i class="fas fa-play"></i> Preview
                                                 </button>
                                                 <button class="btn btn-outline-warning" 
-                                                        onclick="uploadTrackToBunny('{{ track.id }}', '{{ track.language.code }}')"
+                                                        onclick="uploadTrackToBunny('{{ track.id }}', '{{ track.language.name }}')"
                                                         {% if track.bunny_processing_status == 'processing' %}disabled{% endif %}>
                                                     <i class="fas fa-sync"></i> Replace
                                                 </button>
@@ -662,7 +662,7 @@
                                             </div>
                                         {% else %}
                                             <div class="upload-zone" id="track-{{ track.id }}-bunny-zone"
-                                                 onclick="uploadTrackToBunny('{{ track.id }}', '{{ track.language.code }}')">
+                                                 onclick="uploadTrackToBunny('{{ track.id }}', '{{ track.language.name }}')">
                                                 <i class="fas fa-cloud-upload-alt fa-2x mb-2"></i>
                                                 <p class="mb-0">Click or drag video here</p>
                                                 <small class="text-muted">Upload to Bunny CDN</small>
@@ -871,7 +871,7 @@ function pollCloudflareStatus() {
 }
 
 // Poll language version status after upload
-function pollLanguageVersionStatus(trackId, languageCode) {
+function pollLanguageVersionStatus(trackId, languageName) {
     const interval = setInterval(() => {
         fetch(`/dashboard/api/audio-tracks/${trackId}/refresh-status/`, {
             method: 'POST',
@@ -884,15 +884,15 @@ function pollLanguageVersionStatus(trackId, languageCode) {
             if (data.success) {
                 // API returns 'current_status' not 'status'
                 const status = data.current_status || data.status;
-                console.log(`Polling ${languageCode} status:`, status);
+                console.log(`Polling ${languageName} status:`, status);
                 
                 if (status === 'ready') {
                     clearInterval(interval);
-                    showNotification(`${languageCode} video processing complete!`, 'success');
+                    showNotification(`${languageName} video processing complete!`, 'success');
                     setTimeout(() => location.reload(), 1500);
                 } else if (status === 'failed' || status === 'error') {
                     clearInterval(interval);
-                    showNotification(`${languageCode} video processing failed`, 'error');
+                    showNotification(`${languageName} video processing failed`, 'error');
                     setTimeout(() => location.reload(), 1500);
                 }
             }
@@ -1120,7 +1120,7 @@ document.getElementById('bunny-upload-zone')?.addEventListener('drop', (e) => {
 });
 
 // Audio Track Upload Functions
-function uploadTrackToCloudflare(trackId, languageCode) {
+function uploadTrackToCloudflare(trackId, languageName) {
     const fileInput = document.createElement('input');
     fileInput.type = 'file';
     fileInput.accept = 'video/*';
@@ -1138,7 +1138,7 @@ function uploadTrackToCloudflare(trackId, languageCode) {
             progressBar.style.width = '100%';
             progressBar.classList.add('progress-bar-striped', 'progress-bar-animated');
             progressBar.textContent = 'Initializing upload...';
-            showNotification(`Preparing to upload ${languageCode} video...`, 'info');
+            showNotification(`Preparing to upload ${languageName} video...`, 'info');
             
             // Disable upload zone if it exists
             if (uploadZone) {
@@ -1191,13 +1191,13 @@ function uploadTrackToCloudflare(trackId, languageCode) {
                             statusBadge.innerHTML = '<i class="fas fa-spinner fa-spin"></i> processing';
                         }
                         
-                        showNotification(`${languageCode} uploaded successfully! Video is now processing...`, 'success');
+                        showNotification(`${languageName} uploaded successfully! Video is now processing...`, 'success');
                         
                         // Keep progress bar visible with processing animation
                         setTimeout(() => {
                             progressDiv.style.display = 'none';
                             // Start polling for status updates
-                            pollLanguageVersionStatus(trackId, languageCode);
+                            pollLanguageVersionStatus(trackId, languageName);
                         }, 2000);
                     } else {
                         showNotification('Upload failed', 'error');
@@ -1222,7 +1222,7 @@ function uploadTrackToCloudflare(trackId, languageCode) {
     fileInput.click();
 }
 
-function uploadTrackToBunny(trackId, languageCode) {
+function uploadTrackToBunny(trackId, languageName) {
     const fileInput = document.createElement('input');
     fileInput.type = 'file';
     fileInput.accept = 'video/*';
@@ -1240,7 +1240,7 @@ function uploadTrackToBunny(trackId, languageCode) {
             progressBar.style.width = '100%';
             progressBar.classList.add('progress-bar-striped', 'progress-bar-animated');
             progressBar.textContent = 'Initializing upload...';
-            showNotification(`Preparing to upload ${languageCode} video to Bunny CDN...`, 'info');
+            showNotification(`Preparing to upload ${languageName} video to Bunny CDN...`, 'info');
             
             // Disable upload zone if it exists
             if (uploadZone) {
@@ -1293,13 +1293,13 @@ function uploadTrackToBunny(trackId, languageCode) {
                             statusBadge.innerHTML = '<i class="fas fa-spinner fa-spin"></i> processing';
                         }
                         
-                        showNotification(`${languageCode} uploaded to Bunny CDN! Video is now processing...`, 'success');
+                        showNotification(`${languageName} uploaded to Bunny CDN! Video is now processing...`, 'success');
                         
                         // Keep progress bar visible with processing animation
                         setTimeout(() => {
                             progressDiv.style.display = 'none';
                             // Start polling for status updates
-                            pollLanguageVersionStatus(trackId, languageCode);
+                            pollLanguageVersionStatus(trackId, languageName);
                         }, 2000);
                     } else {
                         showNotification('Upload failed', 'error');
@@ -1604,7 +1604,7 @@ document.addEventListener('DOMContentLoaded', function() {
         
         processingTracks.forEach(track => {
             console.log(`Auto-polling status for ${track.languageName} (${track.languageCode})`);
-            pollLanguageVersionStatus(track.trackId, track.languageCode);
+            pollLanguageVersionStatus(track.trackId, track.languageName);
         });
     }
 });
