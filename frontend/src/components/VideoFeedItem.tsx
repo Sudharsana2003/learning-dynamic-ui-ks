@@ -19,6 +19,8 @@ interface VideoFeedItemProps {
   onModalStateChange: (hasModal: boolean) => void;
   episodePlayback?: any;
   refreshPlaybackData: (episodeId: number) => Promise<void>;
+  isLoadingEpisodes?: boolean;
+  isLoadingPlayback?: boolean;
 }
 
 const VideoFeedItem: React.FC<VideoFeedItemProps> = React.memo(({
@@ -34,6 +36,8 @@ const VideoFeedItem: React.FC<VideoFeedItemProps> = React.memo(({
   onModalStateChange,
   episodePlayback,
   refreshPlaybackData,
+  isLoadingEpisodes = false,
+  isLoadingPlayback = false,
 }) => {
   const insets = useSafeAreaInsets();
   const safeHeight = height - insets.top - insets.bottom;
@@ -59,6 +63,8 @@ const VideoFeedItem: React.FC<VideoFeedItemProps> = React.memo(({
         refreshPlaybackData={refreshPlaybackData}
         getValidStreamData={getValidStreamData}
         onModalStateChange={onModalStateChange}
+        isLoadingEpisodes={isLoadingEpisodes}
+        isLoadingPlayback={isLoadingPlayback}
       />
     </View>
   );
@@ -70,7 +76,9 @@ const VideoFeedItem: React.FC<VideoFeedItemProps> = React.memo(({
     prevProps.activeIndex === nextProps.activeIndex &&
     prevProps.cachedStream === nextProps.cachedStream &&
     prevProps.episodePlayback === nextProps.episodePlayback &&
-    prevProps.episodes.length === nextProps.episodes.length
+    prevProps.episodes.length === nextProps.episodes.length &&
+    prevProps.isLoadingEpisodes === nextProps.isLoadingEpisodes &&
+    prevProps.isLoadingPlayback === nextProps.isLoadingPlayback
   );
 });
 

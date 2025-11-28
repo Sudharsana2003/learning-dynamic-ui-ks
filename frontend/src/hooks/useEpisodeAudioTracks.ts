@@ -34,8 +34,9 @@ type UseEpisodeAudioTracksResult = {
 
 /**
  * Hook to fetch and manage episode-specific audio tracks
+ * @param shouldFetch - Whether to automatically fetch metadata (default: true)
  */
-export function useEpisodeAudioTracks(episodeId: number | null): UseEpisodeAudioTracksResult {
+export function useEpisodeAudioTracks(episodeId: number | null, shouldFetch: boolean = true): UseEpisodeAudioTracksResult {
   const [audioTracks, setAudioTracks] = useState<AudioTrack[]>([]);
   const [availableLanguages, setAvailableLanguages] = useState<string[]>([]);
   const [defaultLanguage, setDefaultLanguage] = useState<string | null>(null);
@@ -107,10 +108,12 @@ export function useEpisodeAudioTracks(episodeId: number | null): UseEpisodeAudio
     }
   }, [episodeId]);
 
-  // Auto-fetch on episodeId change
+  // Auto-fetch on episodeId change (only if shouldFetch is enabled)
   useEffect(() => {
-    fetchAudioTracks();
-  }, [fetchAudioTracks]);
+    if (shouldFetch) {
+      fetchAudioTracks();
+    }
+  }, [fetchAudioTracks, shouldFetch]);
 
   return {
     audioTracks,

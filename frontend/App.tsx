@@ -492,6 +492,11 @@ export default function App() {
                               <Stack.Screen
                                 name="VideoFeedScreen"
                                 component={VideoFeedScreen}
+                                options={{
+                                  contentStyle: { backgroundColor: '#000' },
+                                  animation: 'fade',
+                                  animationDuration: 150,
+                                }}
                               />
                               <Stack.Screen
                                 name="VerificationSuccessScreen"

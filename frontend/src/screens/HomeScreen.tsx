@@ -516,7 +516,12 @@ const HomeScreen = () => {
             }
           );
 
-          navigation.navigate("VideoFeedScreen", { showId: show.id });
+          // Navigate with first episode if available (for immediate player display)
+          const firstEpisodeId = show.episodes?.[0]?.id;
+          navigation.navigate("VideoFeedScreen", { 
+            showId: show.id,
+            ...(firstEpisodeId && { episodeId: firstEpisodeId })
+          });
         }}
         onReservePress={handleReservePress}
       />
