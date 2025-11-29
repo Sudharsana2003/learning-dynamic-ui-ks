@@ -411,7 +411,7 @@ const ProfileScreen = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#000",
+    backgroundColor: "#0f0f0f",
   },
   loadingContainer: {
     flex: 1,

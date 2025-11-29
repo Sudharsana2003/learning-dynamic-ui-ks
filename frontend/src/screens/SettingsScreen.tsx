@@ -382,7 +382,7 @@ const styles = StyleSheet.create({
     paddingVertical: scaleSize(30),
     paddingHorizontal: scaleSize(20),
     flex: 1,
-    backgroundColor: "#000",
+    backgroundColor: "#0f0f0f",
   },
   menuContainer: {
     marginTop: scaleSize(50),

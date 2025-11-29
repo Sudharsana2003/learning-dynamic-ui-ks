@@ -9,7 +9,7 @@ import MyListOutlined from "../assets/Navbar/MyListOutlined.svg";
 import ProfileFilled from "../assets/Navbar/ProfileFilled.svg";
 import ProfileOutlined from "../assets/Navbar/ProfileOutlined.svg";
 import { StyleSheet, View } from "react-native";
-import GlobalText from '../components/common/GlobalText';
+import GlobalText from "../components/common/GlobalText";
 import MyListScreen from "@screens/MyListScreen";
 import { useTranslation } from "react-i18next";
 import { typography } from "theme/typography";
@@ -23,9 +23,9 @@ const makeLabel =
   (text: string) =>
   ({ color }: { focused: boolean; color: string }) =>
     (
-  <GlobalText style={[typography.bodyText, styles.tabLabel, { color }]}> 
+      <GlobalText style={[typography.bodyText, styles.tabLabel, { color }]}>
         {text}
-  </GlobalText>
+      </GlobalText>
     );
 
 export default function BottomTabNavigator() {
@@ -41,8 +41,8 @@ export default function BottomTabNavigator() {
           height: scaleSize(70), // Increased height to accommodate responsive text
           paddingBottom: getResponsiveSpacing(8), // Increased bottom padding
           paddingTop: getResponsiveSpacing(4), // Reduced top padding to give more space for text
-          backgroundColor: "black",
-          borderBlockStartColor: "black",
+          backgroundColor: "#0f0f0f",
+          borderBlockStartColor: "#0f0f0f",
         },
         tabBarIcon: ({ focused }) => {
           let Icon;

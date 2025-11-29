@@ -518,9 +518,9 @@ const HomeScreen = () => {
 
           // Navigate with first episode if available (for immediate player display)
           const firstEpisodeId = show.episodes?.[0]?.id;
-          navigation.navigate("VideoFeedScreen", { 
+          navigation.navigate("VideoFeedScreen", {
             showId: show.id,
-            ...(firstEpisodeId && { episodeId: firstEpisodeId })
+            ...(firstEpisodeId && { episodeId: firstEpisodeId }),
           });
         }}
         onReservePress={handleReservePress}
@@ -736,7 +736,7 @@ const HomeScreen = () => {
 };
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#000" },
+  container: { flex: 1, backgroundColor: "#0f0f0f" },
   content: { paddingBottom: 24 },
 });
 

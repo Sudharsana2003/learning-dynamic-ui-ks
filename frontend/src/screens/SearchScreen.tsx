@@ -487,7 +487,7 @@ const SearchScreen = () => {
             renderItem={renderShow}
             keyExtractor={(item) => String(item.id)}
             ItemSeparatorComponent={() => (
-              <View style={{ height: scaleSize(24) }} />
+              <View style={{ height: scaleSize(8) }} />
             )}
             contentContainerStyle={{ paddingBottom: scaleSize(32) }}
             onEndReached={handleEndReached}
@@ -506,7 +506,7 @@ const CARD_BG = "#1B1B1B";
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#000",
+    backgroundColor: "#0f0f0f",
     paddingHorizontal: 12,
     paddingTop: 10,
   },

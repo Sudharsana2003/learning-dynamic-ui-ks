@@ -346,7 +346,7 @@ const FollowingTabContent = React.memo(
       <FlatList
         ref={listRef}
         data={data}
-        extraData={selectedEpisodes} 
+        extraData={selectedEpisodes}
         keyExtractor={(i) => `episode:${i.episode.id}`}
         renderItem={renderItem}
         ItemSeparatorComponent={ItemSeparator}
@@ -745,7 +745,6 @@ const ReservedTabContent = React.memo(
   }
 );
 
-
 export default function MyListScreen() {
   const DEBUG_SELECTION = __DEV__ && true;
   const navigation = useNavigation<any>();
@@ -798,8 +797,8 @@ export default function MyListScreen() {
         height: scaleSize(70),
         paddingBottom: getResponsiveSpacing(8),
         paddingTop: getResponsiveSpacing(4),
-        backgroundColor: "black",
-        borderBlockStartColor: "black",
+        backgroundColor: "#0f0f0f",
+        borderBlockStartColor: "#0f0f0f",
         display: isChoosing ? "none" : "flex",
       },
     });
@@ -1070,11 +1069,6 @@ export default function MyListScreen() {
         initialRouteName="following"
         screenOptions={{
           swipeEnabled: !isChoosing,
-          tabBarIndicatorStyle: {
-            backgroundColor: "#CF2E4E",
-            height: 3,
-            borderRadius: 1.5,
-          },
           tabBarStyle: {
             backgroundColor: "#0F0F0F",
             paddingRight: scaleSize(16),
@@ -1089,10 +1083,9 @@ export default function MyListScreen() {
         tabBar={(props) => (
           <View
             style={{
-              backgroundColor: "#0F0F0F",
               flexDirection: "row",
-              alignItems: "flex-start",
-              marginBottom: scaleSize(24),
+              alignItems: "center",
+              marginBottom: scaleSize(4),
               display: isChoosing ? "none" : "flex",
             }}
           >
@@ -1100,8 +1093,8 @@ export default function MyListScreen() {
               <View
                 style={{
                   flexDirection: "row",
-                  backgroundColor: "#0f0f0f",
-                  paddingBottom: scaleSize(4),
+                  flex: 1,
+                  justifyContent: "space-between",
                 }}
               >
                 {props.state.routes.map((route, index) => {
@@ -1127,10 +1120,9 @@ export default function MyListScreen() {
                       key={route.key}
                       onPress={onPress}
                       style={{
-                        flex: 1,
-                        alignItems: "center",
+                        justifyContent: "center",
                         paddingVertical: scaleSize(12),
-                        paddingHorizontal: scaleSize(8),
+                        paddingHorizontal: scaleSize(16),
                       }}
                     >
                       <GlobalText
@@ -1160,6 +1152,7 @@ export default function MyListScreen() {
                             bottom: 0,
                             height: 3,
                             backgroundColor: "#CF2E4E",
+                            marginLeft: scaleSize(16),
                             borderRadius: 1.5,
                             width: tabLabelWidths[route.key] || 0,
                           }}
