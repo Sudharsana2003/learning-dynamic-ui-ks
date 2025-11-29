@@ -200,6 +200,7 @@ const VideoScreen = ({
   
   const [userPaused, setUserPaused] = useState(false);
   const [videoStarted, setVideoStarted] = useState(false);
+  const [userPauseRequested, setUserPauseRequested] = useState(false);
 
   // Quality change state management
   const [pendingPositionRestore, setPendingPositionRestore] = useState<
@@ -208,6 +209,8 @@ const VideoScreen = ({
   const [pendingPlaybackRestore, setPendingPlaybackRestore] = useState(false);
   const [pendingAudioTrackRestore, setPendingAudioTrackRestore] =
     useState<any>(null);
+  const [sourceChangeInProgress, setSourceChangeInProgress] = useState(false);
+  const sourceChangeStartRef = useRef<number | null>(null);
 
   // Track audio track changes to restart slider after language switch
   const [audioTrackChangeTimestamp, setAudioTrackChangeTimestamp] = useState(0);
@@ -304,18 +307,24 @@ const VideoScreen = ({
         console.log(`Initializing player source: ${streamData.stream_url.substring(0, 50)}...`);
 
         // Ensure player is paused before source change
-        if (player.playing) {
-          safePause();
-          await new Promise(resolve => setTimeout(resolve, 100)); // Brief pause for state stabilization
-        }
+        const wasPlayingBeforeReplace = !!player.playing;
 
         // Replace source with validation
         console.log(`Replacing video source with stream URL: ${streamData.stream_url}`);
         player.replace(streamData.stream_url);
-        
-        // Immediately pause after replace to prevent unwanted audio playback
-        player.pause();
-        console.log('Player paused after source initialization - waiting for correct audio track selection');
+        // Try to restore playing state after replace if it was playing before
+        if (wasPlayingBeforeReplace) {
+          // Give the player a short moment to accept the new source, but avoid long blocking
+          setTimeout(() => {
+            try {
+              if (!player.playing) {
+                safePlay();
+              }
+            } catch (e) {
+              // ignore
+            }
+          }, 120);
+        }
 
         // Reset states for new source
         setPlayerInitialized(true); // Mark player as initialized with new source
@@ -617,36 +626,112 @@ const VideoScreen = ({
 
   // Handle position restoration after quality change
   useEffect(() => {
-    if (
-      !player ||
-      !pendingPositionRestore ||
-      !player.duration ||
-      player.duration <= 0
-    ) {
+    if (player == null || pendingPositionRestore === null) {
       return;
     }
-    // Restore position
-    safeSeek(pendingPositionRestore);
 
-    // Audio track restoration not needed - we use separate stream URLs for different languages
+    let cancelled = false;
+    const targetPosition = pendingPositionRestore;
+    let attempts = 0;
+    const maxAttempts = 20;
+    const toleranceSeconds = 0.35;
+    const scheduledTimers: Array<NodeJS.Timeout> = [];
 
-    // Restore playback state
-    if (pendingPlaybackRestore) {
-      safePlay();
-    }
-    // Clear pending restoration state
-    setPendingPositionRestore(null);
-    setPendingPlaybackRestore(false);
-    setPendingAudioTrackRestore(null);
-  }, [
-    player,
-    player?.duration,
-    pendingPositionRestore,
-    pendingPlaybackRestore,
-    pendingAudioTrackRestore,
-    safeSeek,
-    safePlay,
-  ]);
+    const finalizeRestore = (resume: boolean) => {
+      if (cancelled) return;
+      setPendingPositionRestore(null);
+      setPendingPlaybackRestore(false);
+      setPendingAudioTrackRestore(null);
+      setSourceChangeInProgress(false);
+      sourceChangeStartRef.current = null;
+      if (resume) {
+        setTimeout(() => {
+          if (!cancelled) {
+            safePlay();
+          }
+        }, 0);
+      }
+    };
+
+    const schedule = (callback: () => void, delay: number) => {
+      const timer = setTimeout(() => {
+        const index = scheduledTimers.indexOf(timer);
+        if (index >= 0) {
+          scheduledTimers.splice(index, 1);
+        }
+        callback();
+      }, delay);
+      scheduledTimers.push(timer);
+    };
+
+    const attemptSeek = () => {
+      if (cancelled) return;
+
+      const currentPlayer = player;
+      attempts += 1;
+
+      try {
+        const duration = currentPlayer?.duration ?? 0;
+        if (!currentPlayer || duration <= 0) {
+          if (attempts < maxAttempts) {
+            schedule(attemptSeek, 60);
+          } else {
+            finalizeRestore(pendingPlaybackRestore);
+          }
+          return;
+        }
+
+        // Try direct assignment first for immediate resume
+        try {
+          currentPlayer.currentTime = targetPosition;
+        } catch {
+          safeSeek(targetPosition);
+        }
+
+        // Verify the seek landed close enough to the original position
+        schedule(() => {
+          if (cancelled) return;
+
+          try {
+            const currentTime = currentPlayer.currentTime ?? 0;
+            const positionDelta = Math.abs(currentTime - targetPosition);
+
+            if (positionDelta <= toleranceSeconds || attempts >= maxAttempts) {
+              finalizeRestore(pendingPlaybackRestore);
+            } else {
+              if (attempts < maxAttempts) {
+                schedule(attemptSeek, 40);
+              } else {
+                safeSeek(targetPosition);
+                finalizeRestore(pendingPlaybackRestore);
+              }
+            }
+          } catch {
+            if (attempts < maxAttempts) {
+              attemptSeek();
+            } else {
+              safeSeek(targetPosition);
+              finalizeRestore(pendingPlaybackRestore);
+            }
+          }
+        }, 80);
+      } catch {
+        if (attempts < maxAttempts) {
+          schedule(attemptSeek, 80);
+        } else {
+          safeSeek(targetPosition);
+          finalizeRestore(pendingPlaybackRestore);
+        }
+      }
+    };
+
+    attemptSeek();
+
+    return () => {
+      cancelled = true;
+      scheduledTimers.forEach(clearTimeout);
+    };
+  }, [player, pendingPositionRestore, pendingPlaybackRestore, safePlay, safeSeek]);
 
   // Check if episode is locked and show unlock modal
   useEffect(() => {
@@ -717,16 +802,20 @@ const VideoScreen = ({
     if (isActive) {
       // Only start playback when ALL conditions are met
       const shouldAutoplay = !userPaused &&
-        !isLocked &&
-        streamData?.stream_url &&
-        !loadingStream;
+      !isLocked &&
+      streamData?.stream_url &&
+      !loadingStream &&
+      !sourceChangeInProgress &&
+      pendingPositionRestore === null;
 
-      console.log("🎯 Autoplay check:", {
+        console.log("🎯 Autoplay check:", {
         shouldAutoplay,
         userPaused,
         isLocked,
         hasStreamUrl: !!streamData?.stream_url,
         loadingStream,
+          sourceChangeInProgress,
+        pendingPositionRestore,
         isCurrentlyPlaying: player.playing,
       });
 
@@ -748,7 +837,10 @@ const VideoScreen = ({
           (userPaused ||
             isLocked ||
             loadingStream ||
-            !streamData?.stream_url)
+            !streamData?.stream_url ||
+            pendingPositionRestore !== null ||
+            (sourceChangeInProgress && sourceChangeStartRef.current && Date.now() - sourceChangeStartRef.current > 350)
+          )
         ) {
           logState("PAUSE_CONDITION_MET");
           safePause();
@@ -779,6 +871,8 @@ const VideoScreen = ({
     safePlay,
     safePause,
     episodeId,
+    sourceChangeInProgress,
+    pendingPositionRestore,
   ]);
 
   // Receives playback position updates from VideoProgressTracker component for tracking only
@@ -1034,6 +1128,7 @@ const VideoScreen = ({
     const previousLanguage = selectedLanguage;
     const currentPosition = player?.currentTime || 0;
     const wasPlaying = player?.playing || false;
+    const currentAudioTrack = player?.audioTrack;
 
     setLanguageVisible(false);
 
@@ -1070,15 +1165,34 @@ const VideoScreen = ({
         // Update stream data to trigger player reinitialization
         if (newStreamData.stream_url) {
           try {
-            // Update the stream data state - this will trigger the useEffect above
-            // which will properly reinitialize the player with the new source
-            setStreamData(newStreamData);
+            setLanguageVisible(false);
+            setSourceChangeInProgress(true);
+            sourceChangeStartRef.current = Date.now();
             setPlayerInitialized(false); // Mark as needing reinitialization
-            
-            // Store playback state for resumption after source loads
-            if (wasPlaying) {
-              setPendingPlaybackResumption(true);
+
+            // Try to pre-warm the new stream URL (best-effort)
+            try {
+              if (newStreamData.stream_url && typeof fetch === 'function') {
+                const headUrl = (newStreamData.stream_url as string).replace(/\.m3u8.*$/, '.m3u8');
+                fetch(headUrl, { method: 'GET', cache: 'no-cache' }).catch(() => {});
+              }
+            } catch (e) {
+              // ignore
             }
+
+            // Prepare restoration states so the common restore effect will
+            // seek back to the previous position and resume playback when ready
+            setPendingPositionRestore(currentPosition);
+            setPendingPlaybackRestore(wasPlaying);
+            setPendingAudioTrackRestore(currentAudioTrack);
+
+            // Mutate stream data locally to trigger player replace
+            setStreamData(newStreamData);
+
+            // Attempt an immediate seek to reduce perceived interruption
+            try {
+              safeSeek(currentPosition);
+            } catch {}
           } catch (error: any) {
             console.error('Failed to initiate language switch:', error);
             throw new Error(`Language switch error: ${error?.message || 'Unknown error'}`);
@@ -1126,7 +1240,7 @@ const VideoScreen = ({
     if (newQuality === selectedQuality) return;
 
     const previousQuality = selectedQuality;
-    const currentPosition = player?.currentTime || 0;
+    const currentPosition = sliderCurrentTime;
     const wasPlaying = player?.playing || false;
     const currentAudioTrack = player?.audioTrack;
 
@@ -1134,8 +1248,15 @@ const VideoScreen = ({
     setSelectedQuality(newQuality);
     setQualityVisible(false);
 
+    // Prevent autoplay until we restore playback state
+    setSourceChangeInProgress(true);
+    sourceChangeStartRef.current = Date.now();
+    setPlayerInitialized(false);
+
     // Track quality change analytics
     logQualityChange(previousQuality, newQuality, currentPosition);
+
+    let streamUpdated = false;
 
     try {
       // Decide if we need a backend refresh first (token near expiry)
@@ -1158,6 +1279,16 @@ const VideoScreen = ({
         ? applyQualityToBunnyUrl(baseStreamUrl, newQuality)
         : applyCloudflareQuality(baseStreamUrl, newQuality);
 
+      // Try to pre-warm the updated URL by fetching its manifest / HEAD request where possible
+      try {
+        if (updatedUrl && typeof fetch === 'function') {
+          const headUrl = updatedUrl.replace(/\.m3u8.*$/, '.m3u8');
+          fetch(headUrl, { method: 'GET', cache: 'no-cache' }).catch(() => {});
+        }
+      } catch (e) {
+        // ignore pre-warm failures
+      }
+
       // Prepare restoration states before swapping URL
       setPendingPositionRestore(currentPosition);
       setPendingPlaybackRestore(wasPlaying);
@@ -1169,6 +1300,11 @@ const VideoScreen = ({
         stream_url: updatedUrl,
       };
       setStreamData(newStreamData);
+      // Attempt an immediate seek to reduce perceived interruption
+      try {
+        safeSeek(currentPosition);
+      } catch {}
+      streamUpdated = true;
       onCacheStream?.(episodeId, newStreamData);
 
       const bandwidthHint = getBandwidthHint(newQuality);
@@ -1181,7 +1317,14 @@ const VideoScreen = ({
       });
     } catch (error) {
       console.error("Quality change failed:", error);
-      setSelectedQuality(previousQuality);
+      if (!streamUpdated) {
+        setSelectedQuality(previousQuality);
+        setSourceChangeInProgress(false);
+        setPlayerInitialized(true);
+        setPendingPositionRestore(null);
+        setPendingPlaybackRestore(false);
+        setPendingAudioTrackRestore(null);
+      }
       try {
         await sendQualityAnalytics({
           episode_id: episodeId,
@@ -1212,6 +1355,7 @@ const VideoScreen = ({
       safePause();
       logPause(currentTime);
       setUserPaused(true);
+      setUserPauseRequested(true);
     } else {
       // Play/Resume - Medium haptic for important action
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
@@ -1232,6 +1376,7 @@ const VideoScreen = ({
       } else {
         safePlay();
         logResume(currentTime);
+        setUserPauseRequested(false);
       }
       setUserPaused(false);
     }
@@ -1345,6 +1490,9 @@ const VideoScreen = ({
               duration={duration}
               episodeTitle={episodeTitle}
               showThumbnailOverlay={isLocked || !videoStarted} // Show thumbnail until video starts or if locked
+              suppressPlayButton={sourceChangeInProgress || pendingPositionRestore !== null}
+              showLoader={sourceChangeInProgress}
+              forceShowPlay={userPauseRequested}
               // No longer passing back button props here
             />
           )

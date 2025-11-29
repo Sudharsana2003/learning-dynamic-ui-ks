@@ -1,9 +1,11 @@
 import React, { useEffect } from "react";
+import { useState, useRef } from "react";
 import {
   View,
   TouchableWithoutFeedback,
   Dimensions,
   Image,
+  ActivityIndicator,
 } from "react-native";
 import GlobalText from "../common/GlobalText";
 import PlayIcon from "@assets/videoPlayer/Play.svg";
@@ -22,6 +24,9 @@ interface VideoPlayerWrapperProps {
   showThumbnailOverlay?: boolean;
   paused?: boolean;
   duration?: number;
+  suppressPlayButton?: boolean;
+  showLoader?: boolean;
+  forceShowPlay?: boolean;
 }
 
 const VideoPlayerWrapper: React.FC<VideoPlayerWrapperProps> = ({
@@ -32,8 +37,58 @@ const VideoPlayerWrapper: React.FC<VideoPlayerWrapperProps> = ({
   thumbnailUrl,
   showThumbnailOverlay = false,
   paused = false,
+  suppressPlayButton = false,
+  showLoader = false,
+  forceShowPlay = false,
 }) => {
   const insets = useSafeAreaInsets();
+
+  // Debounced play icon: only show the play icon if pause persists
+  const [showPlayDebounced, setShowPlayDebounced] = useState(false);
+  const playDebounceRef = useRef<NodeJS.Timeout | null>(null);
+
+  useEffect(() => {
+    // If loader or suppression or thumbnail overlay is active, never show play
+    if (showLoader || suppressPlayButton || showThumbnailOverlay) {
+      if (playDebounceRef.current) {
+        clearTimeout(playDebounceRef.current);
+        playDebounceRef.current = null;
+      }
+      setShowPlayDebounced(false);
+      return;
+    }
+
+    // If playing, hide immediately
+    if (isPlaying) {
+      if (playDebounceRef.current) {
+        clearTimeout(playDebounceRef.current);
+        playDebounceRef.current = null;
+      }
+      setShowPlayDebounced(false);
+      return;
+    }
+
+    // If paused, set a debounce before showing play icon
+    if (!isPlaying) {
+      if (playDebounceRef.current) clearTimeout(playDebounceRef.current);
+      // If caller explicitly requests immediate play icon (user pause), skip debounce
+      if (forceShowPlay) {
+        setShowPlayDebounced(true);
+      } else {
+        playDebounceRef.current = setTimeout(() => {
+          setShowPlayDebounced(true);
+          playDebounceRef.current = null;
+        }, 600); // 600ms threshold
+      }
+    }
+
+    return () => {
+      if (playDebounceRef.current) {
+        clearTimeout(playDebounceRef.current);
+        playDebounceRef.current = null;
+      }
+    };
+  }, [isPlaying, showLoader, suppressPlayButton, showThumbnailOverlay]);
 
   const safeHeight = height - insets.top - insets.bottom;
 
@@ -98,7 +153,7 @@ const VideoPlayerWrapper: React.FC<VideoPlayerWrapperProps> = ({
         </>
       )}
 
-      <TouchableWithoutFeedback onPress={togglePlayback}>
+      <TouchableWithoutFeedback onPress={suppressPlayButton ? undefined : togglePlayback}>
         <View
           style={{
             position: "absolute",
@@ -109,16 +164,29 @@ const VideoPlayerWrapper: React.FC<VideoPlayerWrapperProps> = ({
             zIndex: 15,
           }}
         >
-          {!isPlaying && (
+          {/* Show loader overlay during quality changes or explicit loader requests */}
+          {showLoader ? (
             <View
               style={{
                 position: "absolute",
-                top: safeHeight / 2 - 32,
-                left: width / 2 - 32,
+                top: safeHeight / 2 - 16,
+                left: width / 2 - 16,
               }}
             >
-              <PlayIcon width={64} height={64} />
+              <ActivityIndicator size="large" color="#fff" />
             </View>
+          ) : (
+            showPlayDebounced && !suppressPlayButton && !showThumbnailOverlay && (
+              <View
+                style={{
+                  position: "absolute",
+                  top: safeHeight / 2 - 32,
+                  left: width / 2 - 32,
+                }}
+              >
+                <PlayIcon width={64} height={64} />
+              </View>
+            )
           )}
         </View>
       </TouchableWithoutFeedback>
