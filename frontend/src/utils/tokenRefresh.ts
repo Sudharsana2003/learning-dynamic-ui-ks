@@ -19,6 +19,8 @@ const tokenRefreshClient = axios.create({
  * Refresh access token using refresh token
  * This is a standalone function that doesn't use the main apiClient to avoid circular dependencies
  * Handles Django SimpleJWT token rotation (ROTATE_REFRESH_TOKENS = True)
+ * 
+ * @throws Error with isNetworkError flag to distinguish network errors from auth errors
  */
 export const refreshAccessToken = async (refreshTokenValue: string): Promise<string | null> => {
   try {
@@ -42,8 +44,25 @@ export const refreshAccessToken = async (refreshTokenValue: string): Promise<str
     
     console.error('[TOKEN-REFRESH] No access token in response');
     return null;
-  } catch (error) {
-    console.error('[TOKEN-REFRESH] Token refresh failed:', error);
+  } catch (error: any) {
+    // Check if this is a network error (no response from server)
+    const isNetworkError = !error.response || 
+                          error.code === 'ECONNABORTED' || 
+                          error.code === 'ETIMEDOUT' ||
+                          error.message?.includes('Network Error') ||
+                          error.message?.includes('timeout');
+    
+    if (isNetworkError) {
+      console.error('[TOKEN-REFRESH] Network error during token refresh:', error.message);
+      // Throw with network error flag so caller knows not to logout
+      const networkError = new Error('Network error during token refresh');
+      (networkError as any).isNetworkError = true;
+      (networkError as any).originalError = error;
+      throw networkError;
+    }
+    
+    // Auth error (401/403) - invalid refresh token
+    console.error('[TOKEN-REFRESH] Token refresh failed (invalid token):', error.response?.status);
     return null;
   }
 };
