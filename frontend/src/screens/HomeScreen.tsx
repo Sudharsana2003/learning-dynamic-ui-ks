@@ -70,16 +70,9 @@ const HomeScreen = () => {
   const [drawerVisible, setDrawerVisible] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
 
-  // Debug log for activeGenreIndex changes
+  // Validate and reset activeGenreIndex if invalid
   useEffect(() => {
-    console.log(
-      "activeGenreIndex changed to:",
-      activeGenreIndex,
-      "genres.length:",
-      genres.length
-    );
     if (activeGenreIndex < 0 || activeGenreIndex >= genres.length) {
-      console.warn("Invalid activeGenreIndex detected:", activeGenreIndex);
       if (genres.length > 0) {
         setActiveGenreIndex(0); // Reset to first genre
       }
@@ -117,12 +110,6 @@ const HomeScreen = () => {
   // Helper to get current home data
   const currentHomeData = useMemo(() => {
     const data = homeDataByGenre[activeGenreIndex];
-    console.log(
-      "Current home data for index",
-      activeGenreIndex,
-      ":",
-      data ? "exists" : "missing"
-    );
     return (
       data || {
         continue_watching: {
@@ -181,15 +168,12 @@ const HomeScreen = () => {
             t("home_screen.new_genre"),
             ...genreRes.data.map((g: any) => g.name),
           ];
-          console.log("Loaded genres:", allGenres);
           setGenres(allGenres);
         }
       } catch (e) {
-        console.error("Failed to load genres:", e);
         // Graceful degradation: Use default translated "New" genre if fetch fails
         if (mounted) {
           const fallbackGenres = [t("home_screen.new_genre")];
-          console.log("Using fallback genres:", fallbackGenres);
           setGenres(fallbackGenres);
           handleError(e, "fetchGenres", { showAlert: false });
         }
@@ -203,15 +187,7 @@ const HomeScreen = () => {
   // Load home data for the current genre
   const loadHomeDataForGenre = useCallback(
     async (genreIndex: number) => {
-      console.log(
-        "Loading data for genre index:",
-        genreIndex,
-        "Genre name:",
-        genres[genreIndex]
-      );
-
       if (homeDataByGenre[genreIndex]) {
-        console.log("Data already exists for genre index:", genreIndex);
         return; // Data already loaded for this genre
       }
 
@@ -221,7 +197,6 @@ const HomeScreen = () => {
           genreName && genreName !== t("home_screen.new_genre")
             ? genreName
             : undefined;
-        console.log("Making API call with genre param:", genreParam);
 
         const res = await getPaginatedHomeData(1, 10, genreParam);
 
@@ -230,9 +205,7 @@ const HomeScreen = () => {
           [genreIndex]: res.data,
         }));
 
-        console.log("Successfully loaded data for genre index:", genreIndex);
       } catch (e) {
-        console.error(`Failed to load home data for genre ${genreIndex}:`, e);
         handleError(e, "fetchHomeData", {
           showAlert: true,
           fallbackMessage:
@@ -263,7 +236,6 @@ const HomeScreen = () => {
         // Note: ContinueWatchingSection and WatchAgainSection have their own refresh mechanisms
       }
     } catch (error) {
-      console.error("Error during refresh:", error);
       handleError(error, "refresh", { showAlert: false });
     } finally {
       setRefreshing(false);
@@ -273,23 +245,9 @@ const HomeScreen = () => {
   // Load initial data when genres are available
   useEffect(() => {
     if (genres.length > 0) {
-      console.log(
-        "Loading initial data for activeGenreIndex:",
-        activeGenreIndex
-      );
       loadHomeDataForGenre(activeGenreIndex);
     }
   }, [genres, activeGenreIndex, loadHomeDataForGenre]);
-
-  // Debug log for state changes
-  useEffect(() => {
-    console.log(
-      "State change - activeGenreIndex:",
-      activeGenreIndex,
-      "currentGenreName:",
-      currentGenreName
-    );
-  }, [activeGenreIndex, currentGenreName]);
 
   // Load more items for a specific section
   const loadMoreForSection = useCallback(
@@ -331,7 +289,6 @@ const HomeScreen = () => {
           },
         }));
       } catch (e) {
-        console.error(`Failed to load more for ${sectionKey}:`, e);
         // Silent failure for pagination - keep existing content
         handleError(e, "loadMoreForSection", { showAlert: false });
       } finally {
@@ -354,7 +311,6 @@ const HomeScreen = () => {
           show?.genre?.name?.toLowerCase() === currentGenreName.toLowerCase()
       );
     } catch (error) {
-      console.error("Error filtering genre-based data:", error);
       return [];
     }
   }, [
@@ -616,9 +572,7 @@ const HomeScreen = () => {
           genres={genres}
           active={currentGenreName}
           onChange={(newGenre) => {
-            console.log("Tab clicked - newGenre:", newGenre);
             const newIndex = genres.indexOf(newGenre);
-            console.log("Tab clicked - newIndex:", newIndex);
             if (newIndex !== -1) {
               setActiveGenreIndex(newIndex);
             }
@@ -628,12 +582,6 @@ const HomeScreen = () => {
           genres={genres}
           activeGenreIndex={activeGenreIndex}
           onGenreChange={(genreIndex) => {
-            console.log(
-              "HomeScreen onGenreChange called with index:",
-              genreIndex,
-              "Genre:",
-              genres[genreIndex]
-            );
             setActiveGenreIndex(genreIndex);
             loadHomeDataForGenre(genreIndex);
           }}
@@ -688,12 +636,6 @@ const HomeScreen = () => {
           onClose={closeModal}
           fetchCallback={() => {}}
           onPurchaseSuccess={(coinAmount, price, currency) => {
-            console.log("HomeScreen: Purchase success triggered:", {
-              coinAmount,
-              price,
-              currency,
-            });
-
             // Show success toast
             const currencySymbol = currency === "INR" ? "₹" : "$";
             showToast(
@@ -706,7 +648,6 @@ const HomeScreen = () => {
             );
 
             // Close modal
-            console.log("HomeScreen: Closing modal");
             setModalVisible(false);
           }}
         />

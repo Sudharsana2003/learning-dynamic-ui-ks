@@ -98,17 +98,6 @@ const VideoPlayerWrapper: React.FC<VideoPlayerWrapperProps> = ({
   const isPlayerValid = player && 
     typeof player.play === "function";
 
-  // Debug logging for audio-only issues
-  useEffect(() => {
-    if (player) {
-      console.log("🎬 VideoPlayerWrapper state:", {
-        isPlayerValid,
-        isPlaying,
-        paused
-      });
-    }
-  }, [player, isPlayerValid, isPlaying, paused]);
-
   return (
     <>
       {isPlayerValid && (

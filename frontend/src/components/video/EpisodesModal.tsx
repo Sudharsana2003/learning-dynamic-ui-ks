@@ -145,7 +145,6 @@ const EpisodesModal: React.FC<Props> = ({
           setShowUnlockSuccessModal(true);
         }, 300);
       } catch (e) {
-        // Optionally show error to user
         console.error("Failed to unlock episode:", e);
       }
     }

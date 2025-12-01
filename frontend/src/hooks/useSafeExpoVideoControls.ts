@@ -64,16 +64,6 @@ export const useSafeExpoVideoControls = (player: any): SafeVideoControls => {
         } catch (error: any) {
           // Silently handle "shared object already released" errors
           // This can happen during quality changes, episode switches, or unmounting
-          if (
-            error?.message?.includes("released") ||
-            error?.message?.includes("cast")
-          ) {
-            console.log(
-              "Player command skipped (player released or unavailable)"
-            );
-          } else {
-            console.log("Player command failed:", error?.message || error);
-          }
         }
       });
     });
@@ -167,9 +157,8 @@ export const useSafeExpoVideoControls = (player: any): SafeVideoControls => {
           const duration = currentPlayer.duration;
           currentPlayer.play();
         } catch (error) {
-          console.log(
-            "⚠️ Skipped play command - player not ready or no source"
-          );
+          // Play command failed - player not ready or no valid source
+          // This is expected during source transitions, safely skip
         }
       }
     });
@@ -213,7 +202,7 @@ export const useSafeExpoVideoControls = (player: any): SafeVideoControls => {
             currentPlayer.play();
           }
         } catch (e) {
-          console.log("Replay fallback failed", e);
+          console.error("Replay fallback failed", e);
         }
       };
 

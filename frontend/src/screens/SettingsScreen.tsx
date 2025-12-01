@@ -77,7 +77,7 @@ const SettingsScreen = () => {
   useEffect(() => {
     loadCacheSize();
     loadNotificationPreference();
-    performCacheCleanup().catch(console.error);
+    performCacheCleanup().catch(() => {}); // Silent fail
   }, []);
 
   // Track screen view
@@ -98,7 +98,6 @@ const SettingsScreen = () => {
       const size = await getCacheSize();
       setCacheSize(size);
     } catch (error) {
-      console.error("Error loading cache size:", error);
       setCacheSize("0 MB");
       handleError(error, "SettingsScreen.loadCacheSize", {
         showAlert: false, // Silent failure - show 0 MB
@@ -121,16 +120,11 @@ const SettingsScreen = () => {
           setNotificationsEnabled(serverEnabled);
         }
       } catch (serverError) {
-        console.warn(
-          "Could not sync notification preference from server:",
-          serverError
-        );
         handleError(serverError, "SettingsScreen.syncNotificationPreference", {
           showAlert: false, // Silent failure - use local preference
         });
       }
     } catch (error) {
-      console.error("Error loading notification preference:", error);
       setNotificationsEnabled(true); // Default to enabled
       handleError(error, "SettingsScreen.loadNotificationPreference", {
         showAlert: false, // Silent failure - default to enabled
@@ -138,11 +132,7 @@ const SettingsScreen = () => {
     }
   };
 
-  useEffect(() => {
-    // Load cache size on component mount and perform cleanup
-    loadCacheSize();
-    performCacheCleanup().catch(console.error);
-  }, []);
+
 
   // Re-fetch cache size when screen comes into focus
   useFocusEffect(
@@ -161,7 +151,6 @@ const SettingsScreen = () => {
     try {
       const result = await toggleNotificationPreference(value);
       // API call succeeded
-      console.log("Notification preference updated:", result);
 
       // Track notification preference change
       await trackEvent("notification_preference_changed", {
@@ -171,7 +160,6 @@ const SettingsScreen = () => {
       });
     } catch (error) {
       // API call failed - revert UI state
-      console.error("Failed to update notification preference:", error);
       setNotificationsEnabled(previousValue);
       handleError(error, "SettingsScreen.handleNotificationToggle", {
         showAlert: true,
@@ -211,7 +199,6 @@ const SettingsScreen = () => {
     try {
       await clearAllCache();
       await loadCacheSize(); // Refresh cache size display
-      console.log("Cache cleared successfully");
 
       // Track cache clearing
       await trackEvent("cache_cleared", {
@@ -219,17 +206,12 @@ const SettingsScreen = () => {
         platform: Platform.OS,
       });
     } catch (error) {
-      console.error("Error clearing cache:", error);
       handleError(error, "SettingsScreen.handleClearCacheConfirm", {
         showAlert: true,
         fallbackMessage: "Failed to clear cache. Please try again.",
         retryCallback: handleClearCacheConfirm,
       });
     }
-  };
-
-  const handleDeleteAccountConfirm = () => {
-    console.log("Account deletion initiated");
   };
 
   // Show error fallback if critical settings fail to load

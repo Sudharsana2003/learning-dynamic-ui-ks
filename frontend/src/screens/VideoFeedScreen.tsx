@@ -47,8 +47,8 @@ const VideoFeedScreen: React.FC = () => {
         .then((res: any) => {
           setEarlyPlaybackData(res.data);
         })
-        .catch((err: any) => {
-          console.error(`Early playback data fetch failed:`, err);
+        .catch(() => {
+          // Silent fail - will retry when episodes load
         });
     }
   }, [selectedEpisodeId, earlyPlaybackData]);
@@ -109,7 +109,6 @@ const VideoFeedScreen: React.FC = () => {
     // Skip if we already have playback data for this episode
     if (playbackData[episodeId]) return;
 
-    console.log(`🎬 Fetching playback data for active episode ${episodeId}`);
     refreshPlaybackData(episodeId);
   }, [episodes, activeIndex, playbackData, refreshPlaybackData]);
 
@@ -226,7 +225,6 @@ const VideoFeedScreen: React.FC = () => {
           
           // Add error handling:
           onScrollToIndexFailed={(info) => {
-            console.log('❌ ScrollToIndexFailed:', info);
             setTimeout(() => {
               flatListRef.current?.scrollToOffset({ 
                 offset: safeHeight * info.index, 

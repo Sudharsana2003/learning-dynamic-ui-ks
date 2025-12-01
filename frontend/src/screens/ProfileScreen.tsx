@@ -70,7 +70,6 @@ const ProfileScreen = () => {
 
   // Initialize analytics
   useScreenAnalytics("ProfileScreen");
-  const { logUserInteraction } = useEngagementAnalytics();
 
   // Track screen view
   useEffect(() => {
@@ -99,8 +98,6 @@ const ProfileScreen = () => {
 
   const handleCloseCoinPurchaseModal = () => {
     setIsCoinPurchaseModalVisible(false);
-    // Refresh coin balance from context (faster than full profile refetch)
-    refreshBalance(true);
   };
 
   const handlePurchaseSuccess = (
@@ -155,7 +152,6 @@ const ProfileScreen = () => {
 
       await signOut();
     } catch (error) {
-      console.error("Logout error:", error);
       const options = showErrorPopup(
         t("profile_screen.error"),
         t("profile_screen.logout_error")

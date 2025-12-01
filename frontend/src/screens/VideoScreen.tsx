@@ -200,15 +200,12 @@ const VideoScreen = ({
   
   const [userPaused, setUserPaused] = useState(false);
   const [videoStarted, setVideoStarted] = useState(false);
-  const [userPauseRequested, setUserPauseRequested] = useState(false);
 
   // Quality change state management
   const [pendingPositionRestore, setPendingPositionRestore] = useState<
     number | null
   >(null);
   const [pendingPlaybackRestore, setPendingPlaybackRestore] = useState(false);
-  const [pendingAudioTrackRestore, setPendingAudioTrackRestore] =
-    useState<any>(null);
   const [sourceChangeInProgress, setSourceChangeInProgress] = useState(false);
   const sourceChangeStartRef = useRef<number | null>(null);
 
@@ -292,7 +289,6 @@ const VideoScreen = ({
     }
 
     if (!player) {
-      console.error('Player not available for source initialization');
       return;
     }
 
@@ -300,17 +296,13 @@ const VideoScreen = ({
       try {
         // Validate player state before any operations
         if (typeof player.replace !== 'function') {
-          console.error('Player replace method not available');
           return;
         }
-
-        console.log(`Initializing player source: ${streamData.stream_url.substring(0, 50)}...`);
 
         // Ensure player is paused before source change
         const wasPlayingBeforeReplace = !!player.playing;
 
         // Replace source with validation
-        console.log(`Replacing video source with stream URL: ${streamData.stream_url}`);
         player.replace(streamData.stream_url);
         // Try to restore playing state after replace if it was playing before
         if (wasPlayingBeforeReplace) {
@@ -329,9 +321,7 @@ const VideoScreen = ({
         // Reset states for new source
         setPlayerInitialized(true); // Mark player as initialized with new source
 
-        console.log('Player source initialized successfully');
       } catch (error) {
-        console.error('Failed to initialize player source:', error);
         setPlayerInitialized(false);
       }
     };
@@ -373,10 +363,6 @@ const VideoScreen = ({
       })
       .catch((error) => {
         const fetchTime = Date.now() - startTime;
-        console.error(
-          `❌ Background MyList status update failed after ${fetchTime}ms for episode ${episodeId}:`,
-          error
-        );
         if (!cancelled) {
           setIsInList(false);
         }
@@ -509,9 +495,6 @@ const VideoScreen = ({
     // At this point: has access but no stream URL - fetch it
     let cancelled = false;
     const fetchStreamUrl = async () => {
-      console.log(
-        `🎬 Starting stream fetch for episode ${episodeId} (has_access: ${canAccess})`
-      );
       setLoadingStream(true);
 
       try {
@@ -522,13 +505,9 @@ const VideoScreen = ({
 
             // Use expiration-aware stream data fetching if available
             if (getValidStreamData) {
-              console.log(
-                `📡 Using getValidStreamData for episode ${episodeId}`
-              );
               streamData = await getValidStreamData(episodeId);
             } else {
               // Fallback to direct API call for backward compatibility
-              console.log(`📡 Using direct API call for episode ${episodeId}`);
               const response = await getVideoStream({
                 episode_id: episodePlayback.episode_id ?? episodeId,
               });
@@ -537,9 +516,6 @@ const VideoScreen = ({
 
             if (!cancelled && streamData) {
               const fetchTime = Date.now() - startTime;
-              console.log(
-                `✅ Stream data fetched in ${fetchTime}ms for episode ${episodeId}`
-              );
               setStreamData(streamData);
               
               // Update current playing language from stream data (handles fallback)
@@ -558,18 +534,12 @@ const VideoScreen = ({
 
         // If result is null, executeWithRetry already handled the error
         if (result === null && !cancelled) {
-          console.log(`❌ Stream fetch failed for episode ${episodeId}`);
           setStreamData(null);
         }
       } catch (err) {
-        console.error(
-          `❌ Failed to fetch stream for episode ${episodeId}:`,
-          err
-        );
         if (!cancelled) setStreamData(null);
       } finally {
         if (!cancelled) {
-          console.log(`🏁 Stream fetch completed for episode ${episodeId}`);
           setLoadingStream(false);
           // Mark initial load as complete once stream data is ready
           setIsInitialLoadComplete(true);
@@ -606,12 +576,6 @@ const VideoScreen = ({
 
       // Only auto-resume if watch progress is between 5% and 95%
       if (watchPercent > 5 && watchPercent < 95) {
-        console.log(
-          `📺 Auto-resuming episode ${episodeId} at ${Math.round(
-            watchPercent
-          )}% (${resumeSeconds}s)`
-        );
-
         // Set pending position restore for when player is ready
         setPendingPositionRestore(resumeSeconds);
       }
@@ -641,7 +605,6 @@ const VideoScreen = ({
       if (cancelled) return;
       setPendingPositionRestore(null);
       setPendingPlaybackRestore(false);
-      setPendingAudioTrackRestore(null);
       setSourceChangeInProgress(false);
       sourceChangeStartRef.current = null;
       if (resume) {
@@ -788,17 +751,6 @@ const VideoScreen = ({
   useEffect(() => {
     if (!player || !playerInitialized) return;
 
-    console.log("🎮 Playback control triggered:", {
-      episodeId,
-      isActive,
-      userPaused,
-      isLocked,
-      hasStreamUrl: !!streamData?.stream_url,
-      loadingStream,
-      playerPlaying: player.playing,
-      playerInitialized,
-    });
-
     if (isActive) {
       // Only start playback when ALL conditions are met
       const shouldAutoplay = !userPaused &&
@@ -808,27 +760,14 @@ const VideoScreen = ({
       !sourceChangeInProgress &&
       pendingPositionRestore === null;
 
-        console.log("🎯 Autoplay check:", {
-        shouldAutoplay,
-        userPaused,
-        isLocked,
-        hasStreamUrl: !!streamData?.stream_url,
-        loadingStream,
-          sourceChangeInProgress,
-        pendingPositionRestore,
-        isCurrentlyPlaying: player.playing,
-      });
-
       if (shouldAutoplay) {
         if (!player.playing) {
-          console.log("▶️ Starting autoplay (all conditions met)");
           logState("PLAY_ATTEMPTED");
           safePlay();
           logStart(selectedQuality, selectedLanguage);
           // Mark video as started once playback begins
           setVideoStarted(true);
         } else {
-          console.log("Already playing - autoplay conditions satisfied");
           setVideoStarted(true);
         }
       } else {
@@ -1005,7 +944,6 @@ const VideoScreen = ({
     player,
     isActive,
     isPlaying,
-    audioTrackChangeTimestamp,
     pendingSeekValue,
   ]);
 
@@ -1022,7 +960,6 @@ const VideoScreen = ({
   // Immediate pause when video becomes inactive (out of focus/scroll)
   useEffect(() => {
     if (!isActive && player && player.playing) {
-      console.log("🚫 Immediate pause - video out of focus");
       logState("IMMEDIATE_PAUSE_OUT_OF_FOCUS");
       safePause();
     }
@@ -1031,7 +968,6 @@ const VideoScreen = ({
   // Emergency pause when no stream URL available but player is playing (prevents audio-only)
   useEffect(() => {
     if (player && player.playing && !streamData?.stream_url) {
-      console.log("🚨 Emergency pause - no stream URL but player playing");
       logState("EMERGENCY_PAUSE_NO_SOURCE");
       safePause();
     }
@@ -1105,7 +1041,6 @@ const VideoScreen = ({
 
   const handleLanguageChange = async (newLanguage: string) => {
     if (!player) {
-      console.error('Cannot change language - player not available');
       return;
     }
 
@@ -1113,14 +1048,12 @@ const VideoScreen = ({
     try {
       // Check if player methods are available
       if (typeof player.replace !== 'function' || typeof player.pause !== 'function') {
-        console.error('Cannot change language - player methods not available');
         return;
       }
 
       // Test player state access
       const _ = player.playing;
     } catch (playerStateError) {
-      console.error('Cannot change language - player in invalid state:', playerStateError);
       return;
     }
     if (newLanguage === selectedLanguage) return;
@@ -1128,7 +1061,6 @@ const VideoScreen = ({
     const previousLanguage = selectedLanguage;
     const currentPosition = player?.currentTime || 0;
     const wasPlaying = player?.playing || false;
-    const currentAudioTrack = player?.audioTrack;
 
     setLanguageVisible(false);
 
@@ -1140,7 +1072,6 @@ const VideoScreen = ({
       setLoadingStream(true);
 
       // Request new stream URL for the selected language
-      console.log(`Switching language from ${previousLanguage} to ${newLanguage}`);
       const switchResponse = await switchVideoLanguage({
         episode_id: episodeId,
         language_code: newLanguage,
@@ -1184,7 +1115,6 @@ const VideoScreen = ({
             // seek back to the previous position and resume playback when ready
             setPendingPositionRestore(currentPosition);
             setPendingPlaybackRestore(wasPlaying);
-            setPendingAudioTrackRestore(currentAudioTrack);
 
             // Mutate stream data locally to trigger player replace
             setStreamData(newStreamData);
@@ -1194,11 +1124,9 @@ const VideoScreen = ({
               safeSeek(currentPosition);
             } catch {}
           } catch (error: any) {
-            console.error('Failed to initiate language switch:', error);
             throw new Error(`Language switch error: ${error?.message || 'Unknown error'}`);
           }
         } else {
-          console.warn('Cannot switch language - no stream URL in response');
           throw new Error('No stream URL received for language switch');
         }
 
@@ -1220,8 +1148,6 @@ const VideoScreen = ({
       }
 
     } catch (error) {
-      console.error("Failed to switch language:", error);
-      
       // Show error to user
       showErrorPopup(
         "Language Switch Failed",
@@ -1242,7 +1168,6 @@ const VideoScreen = ({
     const previousQuality = selectedQuality;
     const currentPosition = sliderCurrentTime;
     const wasPlaying = player?.playing || false;
-    const currentAudioTrack = player?.audioTrack;
 
     // Update quality state immediately for UI feedback
     setSelectedQuality(newQuality);
@@ -1292,7 +1217,6 @@ const VideoScreen = ({
       // Prepare restoration states before swapping URL
       setPendingPositionRestore(currentPosition);
       setPendingPlaybackRestore(wasPlaying);
-      setPendingAudioTrackRestore(currentAudioTrack);
 
       // Mutate stream data locally for instant switch
       const newStreamData = {
@@ -1316,14 +1240,12 @@ const VideoScreen = ({
         network_type: (navigator as any)?.connection?.effectiveType || 'unknown',
       });
     } catch (error) {
-      console.error("Quality change failed:", error);
       if (!streamUpdated) {
         setSelectedQuality(previousQuality);
         setSourceChangeInProgress(false);
         setPlayerInitialized(true);
         setPendingPositionRestore(null);
         setPendingPlaybackRestore(false);
-        setPendingAudioTrackRestore(null);
       }
       try {
         await sendQualityAnalytics({
@@ -1355,7 +1277,6 @@ const VideoScreen = ({
       safePause();
       logPause(currentTime);
       setUserPaused(true);
-      setUserPauseRequested(true);
     } else {
       // Play/Resume - Medium haptic for important action
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
@@ -1376,7 +1297,6 @@ const VideoScreen = ({
       } else {
         safePlay();
         logResume(currentTime);
-        setUserPauseRequested(false);
       }
       setUserPaused(false);
     }
@@ -1492,7 +1412,7 @@ const VideoScreen = ({
               showThumbnailOverlay={isLocked || !videoStarted} // Show thumbnail until video starts or if locked
               suppressPlayButton={sourceChangeInProgress || pendingPositionRestore !== null}
               showLoader={sourceChangeInProgress}
-              forceShowPlay={userPauseRequested}
+              forceShowPlay={userPaused}
               // No longer passing back button props here
             />
           )

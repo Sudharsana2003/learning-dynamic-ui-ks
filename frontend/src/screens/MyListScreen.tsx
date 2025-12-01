@@ -233,9 +233,7 @@ const FollowingTabContent = React.memo(
     navigation,
     t,
     listRef,
-    savedOffsetRef,
     activePressRef,
-    firstVisibleIndexRef,
   }: any) => {
     const ItemSeparator = useCallback(
       () => <View style={{ height: scaleSize(35) }} />,
@@ -285,7 +283,7 @@ const FollowingTabContent = React.memo(
       trackEvent("my_list_empty_explore_clicked", {
         tab: "following",
         trending_count: trending.length,
-      }).catch(console.error);
+      }).catch(() => {}); // Silent fail for analytics
       navigation.navigate("Home");
     };
 
@@ -362,19 +360,6 @@ const FollowingTabContent = React.memo(
         style={{ backgroundColor: "#0F0F0F" }}
         refreshing={false}
         onRefresh={onRefresh}
-        onScroll={(e) => {
-          if (savedOffsetRef)
-            savedOffsetRef.current = e.nativeEvent.contentOffset.y;
-        }}
-        onViewableItemsChanged={({ viewableItems }) => {
-          if (viewableItems.length && firstVisibleIndexRef) {
-            const first = viewableItems.reduce(
-              (min, v) => (v.index != null && v.index < min ? v.index : min),
-              viewableItems[0].index ?? 0
-            );
-            if (typeof first === "number") firstVisibleIndexRef.current = first;
-          }
-        }}
         ListFooterComponent={
           <View
             style={{ alignItems: "center", paddingVertical: scaleSize(24) }}
@@ -746,7 +731,6 @@ const ReservedTabContent = React.memo(
 );
 
 export default function MyListScreen() {
-  const DEBUG_SELECTION = __DEV__ && true;
   const navigation = useNavigation<any>();
   const { t } = useTranslation();
   const { handleError } = useErrorHandling("MyListScreen");
@@ -775,8 +759,6 @@ export default function MyListScreen() {
   }>({});
 
   const followingListRef = useRef<FlatList<FollowingItem>>(null);
-  const savedFollowingOffset = useRef<number>(0);
-  const firstVisibleIndexRef = useRef<number>(0);
   const activePress = useRef<{ id: number; ts: number } | null>(null);
   const lastToggleCall = useRef<{ id: number; timestamp: number } | null>(null);
   const frameProcessedIds = useRef<Set<number>>(new Set());
@@ -1202,9 +1184,7 @@ export default function MyListScreen() {
               navigation={navigation}
               t={t}
               listRef={followingListRef}
-              savedOffsetRef={savedFollowingOffset}
               activePressRef={activePress}
-              firstVisibleIndexRef={firstVisibleIndexRef}
             />
           )}
         </Tab.Screen>

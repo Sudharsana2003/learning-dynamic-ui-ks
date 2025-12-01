@@ -12,8 +12,6 @@ export const useVideoFeedAnalytics = (showId: number, episodes: Episode[]) => {
   const trackEpisodeView = useCallback((episode: Episode, index: number, source: string = 'video_feed') => {
     const episodeTitle = episode.title || episode.name || `Episode ${episode.id}`;
     
-    console.log(`📊 Tracking episode view: ${episodeTitle} (${source})`);
-    
     logEpisodeView(String(episode.id), String(showId), episodeTitle, source);
     
     logUserInteraction("swipe", `episode_${episode.id}`, "card", {
@@ -31,14 +29,12 @@ export const useVideoFeedAnalytics = (showId: number, episodes: Episode[]) => {
 
   const trackShowView = useCallback((episodeCount: number) => {
     if (episodeCount > 0) {
-      console.log(`📊 Tracking show view: Show ${showId} with ${episodeCount} episodes`);
       logShowView(String(showId), `Show ${showId}`);
     }
   }, [logShowView, showId]);
 
   const trackManualSelection = useCallback((episode: Episode) => {
     const episodeTitle = episode.title || episode.name || `Episode ${episode.id}`;
-    console.log(`📊 Tracking manual selection: ${episodeTitle}`);
     
     logEpisodeView(
       String(episode.id), 

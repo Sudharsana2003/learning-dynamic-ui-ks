@@ -68,7 +68,6 @@ export function useEpisodeAudioTracks(episodeId: number | null, shouldFetch: boo
 
     // Prevent duplicate fetches for the same episode
     if (currentFetchRef.current === episodeId) {
-      console.log(`[AudioTracks] Already fetching episode ${episodeId}, skipping...`);
       return;
     }
 
@@ -77,7 +76,6 @@ export function useEpisodeAudioTracks(episodeId: number | null, shouldFetch: boo
       setIsLoading(true);
       setError(null);
 
-      console.log(`[AudioTracks] Fetching audio tracks for episode ${episodeId}...`);
       const response = await getEpisodeMetadata(episodeId);
       const metadata = response.data;
 
@@ -93,11 +91,10 @@ export function useEpisodeAudioTracks(episodeId: number | null, shouldFetch: boo
       setMetadata(metadata); // Store full metadata for resume position, etc.
       setIsLoading(false);
 
-      console.log(`[AudioTracks] Fetched ${tracks.length} audio tracks for episode ${episodeId}`);
     } catch (err: any) {
       if (!isMountedRef.current) return;
 
-      console.error(`[AudioTracks] Failed to fetch audio tracks for episode ${episodeId}:`, err);
+
       setError(err.message || 'Failed to load audio tracks');
       setAudioTracks([]);
       setAvailableLanguages([]);
