@@ -133,19 +133,24 @@ def send_otp_view(request):
         payload, status = generate_and_store_otp(phone_number_str)
         return JsonResponse(payload, status=status)
 
-    # External provider path (existing behavior)
+    # External provider path (Message Central)
+    from wrappers.auth_io import extract_message_central_error
     response = get_otp_from_message_central(country_code, phone_number)
+
     if response.status_code == 200:
         return JsonResponse(response.json())
-    elif (
-        response.status_code == 400
-        and response.json().get("message") == "REQUEST_ALREADY_EXISTS"
-    ):
-        return JsonResponse(response.json())
-    else:
-        return JsonResponse(
-            {"status": "error", "message": response.text}, status=response.status_code
-        )
+
+    # Special case: REQUEST_ALREADY_EXISTS (still a 400, but not a hard error)
+    try:
+        resp_json = response.json()
+        if response.status_code == 400 and resp_json.get("message") == "REQUEST_ALREADY_EXISTS":
+            return JsonResponse(resp_json)
+    except Exception:
+        pass
+
+    # For all other errors, extract clean error message
+    error_message = extract_message_central_error(response)
+    return JsonResponse({"status": "error", "message": error_message}, status=response.status_code)
 
 
 def track_api_login(request, user, device_info=None):
@@ -437,13 +442,12 @@ def verify_otp_view(request):
 
     # External provider path (existing behavior)
     response = validate_otp_by_message_central(verification_id, otp_code)
-
+    from wrappers.auth_io import extract_message_central_error
     try:
         response_data = response.json()
     except ValueError:
-        return JsonResponse(
-            {"error": "Invalid response from OTP provider."}, status=502
-        )
+        error_message = extract_message_central_error(response)
+        return JsonResponse({"error": error_message}, status=502)
 
     if response_data.get("responseCode") == 200:
         # Check if this is a new user (just registered)
@@ -480,30 +484,9 @@ def verify_otp_view(request):
                 "refresh": tokens["refresh"],
             }
         )
-    elif response_data.get("responseCode") == 702:
-        return JsonResponse(
-            {
-                "status": response_data.get("responseCode"),
-                "message": response_data.get("message"),
-            },
-            status=400,
-        )
-    elif response_data.get("responseCode") in (705, 505):
-        return JsonResponse(
-            {
-                "status": response_data.get("responseCode"),
-                "message": response_data.get("message"),
-            },
-            status=400,
-        )
-
-    return JsonResponse(
-        {
-            "status": response_data.get("responseCode"),
-            "message": response_data.get("message"),
-        },
-        status=400,
-    )
+    else:
+        error_message = extract_message_central_error(response)
+        return JsonResponse({"error": error_message}, status=400)
 
 
 @api_view(["POST"])
