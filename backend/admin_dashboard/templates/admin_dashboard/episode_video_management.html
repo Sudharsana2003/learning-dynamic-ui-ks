@@ -207,6 +207,48 @@
         0% { background-position: 1rem 0; }
         100% { background-position: 0 0; }
     }
+    
+    /* Processing overlay styles */
+    .processing-overlay {
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background: rgba(255, 255, 255, 0.95);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 0.5rem;
+        z-index: 10;
+        backdrop-filter: blur(2px);
+    }
+    
+    .processing-content {
+        text-align: center;
+        padding: 1rem;
+    }
+    
+    .processing-content .spinner-border {
+        width: 2rem;
+        height: 2rem;
+    }
+    
+    .processing-content p {
+        font-weight: 600;
+        font-size: 1rem;
+        margin-bottom: 0.25rem;
+    }
+    
+    .processing-content small {
+        font-size: 0.875rem;
+        opacity: 0.8;
+    }
+    
+    /* Ensure relative positioning for upload zones */
+    .upload-zone.position-relative {
+        position: relative;
+    }
 </style>
 {% endblock %}
 
@@ -540,8 +582,7 @@
                                     {% if track.cloudflare_video_id and track.bunny_video_id %}has-both
                                     {% elif track.cloudflare_video_id %}has-cloudflare
                                     {% elif track.bunny_video_id %}has-bunny
-                                    {% endif %}
-                                    {% if track.cloudflare_processing_status == 'processing' or track.bunny_processing_status == 'processing' %}processing-overlay{% endif %}"
+                                    {% endif %}"
                              data-track-id="{{ track.id }}">
                             
                             <div class="row mb-3">
@@ -604,11 +645,22 @@
                                                 </button>
                                             </div>
                                         {% else %}
-                                            <div class="upload-zone" id="track-{{ track.id }}-cloudflare-zone"
+                                            <div class="upload-zone position-relative" id="track-{{ track.id }}-cloudflare-zone"
                                                  onclick="uploadTrackToCloudflare('{{ track.id }}', '{{ track.language.name }}')">
                                                 <i class="fas fa-cloud-upload-alt fa-2x mb-2"></i>
                                                 <p class="mb-0">Click or drag video here</p>
                                                 <small class="text-muted">Upload to Cloudflare</small>
+                                                
+                                                <!-- Processing overlay -->
+                                                <div id="track-{{ track.id }}-cloudflare-processing-overlay" class="processing-overlay" style="display: none;">
+                                                    <div class="processing-content">
+                                                        <div class="spinner-border text-primary mb-2" role="status">
+                                                            <span class="visually-hidden">Processing...</span>
+                                                        </div>
+                                                        <p class="mb-0 text-primary">Processing Video...</p>
+                                                        <small class="text-muted">Please wait while your video is being processed</small>
+                                                    </div>
+                                                </div>
                                             </div>
                                         {% endif %}
                                         
@@ -661,11 +713,22 @@
                                                 </button>
                                             </div>
                                         {% else %}
-                                            <div class="upload-zone" id="track-{{ track.id }}-bunny-zone"
+                                            <div class="upload-zone position-relative" id="track-{{ track.id }}-bunny-zone"
                                                  onclick="uploadTrackToBunny('{{ track.id }}', '{{ track.language.name }}')">
                                                 <i class="fas fa-cloud-upload-alt fa-2x mb-2"></i>
                                                 <p class="mb-0">Click or drag video here</p>
                                                 <small class="text-muted">Upload to Bunny CDN</small>
+                                                
+                                                <!-- Processing overlay -->
+                                                <div id="track-{{ track.id }}-bunny-processing-overlay" class="processing-overlay" style="display: none;">
+                                                    <div class="processing-content">
+                                                        <div class="spinner-border text-primary mb-2" role="status">
+                                                            <span class="visually-hidden">Processing...</span>
+                                                        </div>
+                                                        <p class="mb-0 text-primary">Processing Video...</p>
+                                                        <small class="text-muted">Please wait while your video is being processed</small>
+                                                    </div>
+                                                </div>
                                             </div>
                                         {% endif %}
                                         
@@ -888,10 +951,21 @@ function pollLanguageVersionStatus(trackId, languageName) {
                 
                 if (status === 'ready') {
                     clearInterval(interval);
+                    
+                    // Don't hide overlays - reload immediately to go directly to final state
                     showNotification(`${languageName} video processing complete!`, 'success');
-                    setTimeout(() => location.reload(), 1500);
+                    // Reload immediately without delay to prevent empty state
+                    location.reload();
                 } else if (status === 'failed' || status === 'error') {
                     clearInterval(interval);
+                    
+                    // Hide processing overlays on failure only
+                    const cfProcessingOverlay = document.getElementById(`track-${trackId}-cloudflare-processing-overlay`);
+                    const bunnyProcessingOverlay = document.getElementById(`track-${trackId}-bunny-processing-overlay`);
+                    
+                    if (cfProcessingOverlay) cfProcessingOverlay.style.display = 'none';
+                    if (bunnyProcessingOverlay) bunnyProcessingOverlay.style.display = 'none';
+                    
                     showNotification(`${languageName} video processing failed`, 'error');
                     setTimeout(() => location.reload(), 1500);
                 }
@@ -1193,9 +1267,18 @@ function uploadTrackToCloudflare(trackId, languageName) {
                         
                         showNotification(`${languageName} uploaded successfully! Video is now processing...`, 'success');
                         
+                        // Show processing overlay on empty upload zone only
+                        const processingOverlay = document.getElementById(`track-${trackId}-cloudflare-processing-overlay`);
+                        
                         // Keep progress bar visible with processing animation
                         setTimeout(() => {
                             progressDiv.style.display = 'none';
+                            
+                            // Show processing overlay only for empty upload zones
+                            if (processingOverlay) {
+                                processingOverlay.style.display = 'flex';
+                            }
+                            
                             // Start polling for status updates
                             pollLanguageVersionStatus(trackId, languageName);
                         }, 2000);
@@ -1295,9 +1378,18 @@ function uploadTrackToBunny(trackId, languageName) {
                         
                         showNotification(`${languageName} uploaded to Bunny CDN! Video is now processing...`, 'success');
                         
+                        // Show processing overlay on empty upload zone only
+                        const processingOverlay = document.getElementById(`track-${trackId}-bunny-processing-overlay`);
+                        
                         // Keep progress bar visible with processing animation
                         setTimeout(() => {
                             progressDiv.style.display = 'none';
+                            
+                            // Show processing overlay only for empty upload zones
+                            if (processingOverlay) {
+                                processingOverlay.style.display = 'flex';
+                            }
+                            
                             // Start polling for status updates
                             pollLanguageVersionStatus(trackId, languageName);
                         }, 2000);
@@ -1582,8 +1674,28 @@ function showVideoPreviewModal(title, iframeUrl) {
     });
 }
 
+// Save active tab to localStorage when switching tabs
+document.querySelectorAll('#languageTabs button[data-bs-toggle="tab"]').forEach(tabButton => {
+    tabButton.addEventListener('shown.bs.tab', function(event) {
+        const languageCode = event.target.id.replace('lang-tab-', '');
+        localStorage.setItem('activeLanguageTab', languageCode);
+        console.log('Active tab saved:', languageCode);
+    });
+});
+
 // Auto-start polling for tracks that are currently processing
 document.addEventListener('DOMContentLoaded', function() {
+    // Restore active tab from localStorage
+    const savedTab = localStorage.getItem('activeLanguageTab');
+    if (savedTab) {
+        const tabButton = document.getElementById(`lang-tab-${savedTab}`);
+        if (tabButton) {
+            const tab = new bootstrap.Tab(tabButton);
+            tab.show();
+            console.log('Restored active tab:', savedTab);
+        }
+    }
+    
     // Find all tracks with processing status
     const processingTracks = [];
     
