@@ -15,6 +15,7 @@
 - **Deployment**: Azure App Service + CI/CD via Azure Pipelines
 - **Economy**: Coin-based episode purchases with RevenueCat integration
 - **Analytics**: PostHog (40 events, 27 auto-enriched properties, 5 OTT intelligence helpers)
+- **Audit**: Django Easy Audit (login, CRUD, request tracking)
 
 ## Core Domain Models
 

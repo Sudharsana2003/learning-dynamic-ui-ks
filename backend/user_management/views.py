@@ -12,6 +12,7 @@ from django.db import transaction
 
 from django.conf import settings
 from django.http import JsonResponse
+from django.contrib.auth.signals import user_logged_in
 
 from core.posthog_client import capture_event, identify_user
 from language.models import Language
@@ -357,6 +358,9 @@ def verify_otp_view(request):
         # Track login in LoginHistory
         track_api_login(request, user, device_info)
 
+        # Send Django login signal for easyaudit
+        user_logged_in.send(sender=user.__class__, request=request, user=user)
+
         # Identify user in PostHog
         identify_user(user.id, {
             'phone': user.phone_number,
@@ -402,6 +406,9 @@ def verify_otp_view(request):
 
             # Track login in LoginHistory
             track_api_login(request, user, device_info)
+
+            # Send Django login signal for easyaudit
+            user_logged_in.send(sender=user.__class__, request=request, user=user)
 
             # Identify user in PostHog
             identify_user(user.id, {
@@ -455,6 +462,9 @@ def verify_otp_view(request):
 
         # Track login in LoginHistory
         track_api_login(request, user, device_info)
+
+        # Send Django login signal for easyaudit
+        user_logged_in.send(sender=user.__class__, request=request, user=user)
 
         # Identify user in PostHog
         identify_user(user.id, {
