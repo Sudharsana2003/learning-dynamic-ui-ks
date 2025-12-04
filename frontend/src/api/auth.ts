@@ -24,20 +24,15 @@ export const verifyOtp = async (
 ) => {
   try {
     // Collect device and network information
-    console.log("[Auth] Collecting device info...");
     const deviceInfo = await getDeviceInfo();
-    console.log("[Auth] Device info collected:", JSON.stringify(deviceInfo, null, 2));
     
     const networkInfo = await getNetworkInfo();
-    console.log("[Auth] Network info collected:", JSON.stringify(networkInfo, null, 2));
     
     // Combine device and network info
     const device_info = {
       ...deviceInfo,
       ...networkInfo,
     };
-    
-    console.log("[Auth] Sending device_info to backend:", JSON.stringify(device_info, null, 2));
     
     return apiClient.post("/user/verify_otp/", {
       verificationId,
@@ -60,8 +55,18 @@ export async function updateUserLanguage(language_code: string): Promise<void> {
   return apiClient.post("/user/update_language/", { language_code });
 }
 
+export async function updateAppLanguage(app_language_code: string | null): Promise<void> {
+  return apiClient.post("/user/update_language/", { 
+    app_language_code: app_language_code === null ? 'system_default' : app_language_code 
+  });
+}
+
 export async function getLanguages(): Promise<any> {
   return apiClient.get("/languages/");
+}
+
+export async function getTranslationLanguages(): Promise<any> {
+  return apiClient.get("/languages/translations/");
 }
 
 // Token validation - checks if the stored token is still valid

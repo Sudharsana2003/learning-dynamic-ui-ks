@@ -143,6 +143,12 @@ export const getResponsiveTypography = () => ({
     fontSize: scaleFontSize(16),
     ...FONT_SCALING_PROPS,
   },
+  caption: {
+    color: "#666",
+    fontFamily: "Roboto_400Regular",
+    fontSize: scaleFontSize(12),
+    ...FONT_SCALING_PROPS,
+  },
 });
 
 /**

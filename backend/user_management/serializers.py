@@ -9,21 +9,30 @@ class LanguageUpdateSerializer(serializers.Serializer):
 
     Supports updating one or both of:
     - language_code:    Audio playback language
-    - app_language_code: UI / interface language
+    - app_language_code: UI / interface language (use 'system_default' or empty for system default)
     """
-    language_code = serializers.CharField(max_length=5, required=False, allow_null=True)
-    app_language_code = serializers.CharField(max_length=5, required=False, allow_null=True)
+    language_code = serializers.CharField(max_length=5, required=False, allow_null=True, allow_blank=True)
+    app_language_code = serializers.CharField(max_length=20, required=False, allow_null=True, allow_blank=True)
 
     def validate(self, attrs):
         # Ensure at least one field provided
-        if not attrs.get('language_code') and not attrs.get('app_language_code'):
+        if not attrs.get('language_code') and 'app_language_code' not in attrs:
             raise serializers.ValidationError("Provide at least one of language_code or app_language_code")
 
-        # Validate existence independently
-        for field in ('language_code', 'app_language_code'):
-            code = attrs.get(field)
-            if code and not Language.objects.filter(code=code).exists():
-                raise serializers.ValidationError({field: f"Invalid language code: {code}"})
+        # Validate language_code existence
+        lang_code = attrs.get('language_code')
+        if lang_code and lang_code.strip():
+            if not Language.objects.filter(code=lang_code).exists():
+                raise serializers.ValidationError({'language_code': f"Invalid language code: {lang_code}"})
+        
+        # Validate app_language_code (allow 'system_default' or empty string for null)
+        app_code = attrs.get('app_language_code')
+        if app_code and app_code not in ['system_default', '']:
+            if not Language.objects.filter(code=app_code, is_translation_supported=True).exists():
+                raise serializers.ValidationError({
+                    'app_language_code': f"Invalid or unsupported translation language code: {app_code}"
+                })
+        
         return attrs
 
 

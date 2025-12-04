@@ -13,7 +13,6 @@ export type RootStackParamList = {
   VideoFeedScreen: { showId: number };
   VerificationSuccessScreen: undefined;
   SelectLanguageScreen: { fromSettings?: boolean };
-  AppLanguageScreen: { fromSettings?: boolean };
 
   // Profile Related Screens
   SettingsScreen: undefined;

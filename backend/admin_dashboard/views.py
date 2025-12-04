@@ -707,8 +707,8 @@ def episode_detail(request, episode_id):
     
     episode = get_object_or_404(Episode, id=episode_id)
     
-    # Get all languages and build track data for each
-    all_languages = Language.objects.all().order_by('name')
+    # Get languages with audio support and build track data for each
+    all_languages = Language.objects.filter(is_audio_supported=True).order_by('name')
     audio_tracks = []
     
     for language in all_languages:
@@ -2204,9 +2204,9 @@ def user_list(request):
     ).distinct().count()
     conversion_rate = (paying_users * 100 / total_users) if total_users > 0 else 0
 
-    # Get languages for filter dropdown
+    # Get languages for filter dropdown (only audio-supported)
     from language.models import Language
-    languages = Language.objects.all()
+    languages = Language.objects.filter(is_audio_supported=True)
 
     context = {
         'page_obj': page_obj,
@@ -2427,9 +2427,9 @@ def user_edit(request, user_id):
 
         return redirect('admin_dashboard:user_detail', user_id=user.id)
 
-    # Get languages for dropdown
+    # Get languages for dropdown (only audio-supported)
     from language.models import Language
-    languages = Language.objects.all()
+    languages = Language.objects.filter(is_audio_supported=True)
 
     # Calculate completed purchases count
     from payment_integration.models import PurchaseOrder

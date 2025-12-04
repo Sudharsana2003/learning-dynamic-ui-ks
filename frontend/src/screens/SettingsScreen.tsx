@@ -1,4 +1,3 @@
-import AppLanguageIcon from "@assets/settingsPage/globe.svg"; // Reuse globe icon for App Language
 import React, { useState, useEffect, useCallback } from "react";
 import { View, StyleSheet, Pressable, Switch, Platform } from "react-native";
 import GlobalText from "../components/common/GlobalText";
@@ -18,6 +17,12 @@ import DeleteIcon from "@/assets/settingsPage/delete.svg";
 import CacheIcon from "@/assets/settingsPage/clearCache.svg";
 import { useUserPreferences } from "../contexts/UserPreferencesContext";
 import { useLanguages } from "../contexts/LanguagesContext";
+import AppLanguageSelectionModal from "@/components/settings/AppLanguageSelectionModal";
+import { 
+  getSystemLanguageCode, 
+  getSystemDefaultDisplayName,
+  isLanguageSupported 
+} from "@/utils/systemLanguage";
 import openExternalLink from "@/utils/externalLinking";
 import {
   getCacheSize,
@@ -50,20 +55,44 @@ const SettingsScreen = () => {
   const [deleteAccountModalVisible, setDeleteAccountModalVisible] =
     useState(false);
   const [cacheSize, setCacheSize] = useState<string>("568 MB");
-
-  const handleAppLanguagePress = () => {
-    navigation.navigate("AppLanguageScreen", { fromSettings: true });
-  };
+  const [appLanguageModalVisible, setAppLanguageModalVisible] = useState(false);
 
   // Get cached language data from contexts
-  const { selectedLanguage, appUiLanguage } = useUserPreferences();
+  const { appUiLanguage, setAppUiLanguage, translationLanguages } = useUserPreferences();
   const { languages } = useLanguages();
 
-  // Get display name for current language
-  const audioLanguageName =
-    languages.find((l) => l.code === selectedLanguage)?.name || "Tamil";
-  const appLanguageName =
-    languages.find((l) => l.code === appUiLanguage)?.name || "English";
+  // Get system language info
+  const systemLangCode = getSystemLanguageCode();
+  const systemDefaultDisplayName = getSystemDefaultDisplayName(
+    systemLangCode, 
+    translationLanguages
+  );
+
+  // Get display name for current app language
+  const getAppLanguageDisplayName = () => {
+    if (appUiLanguage === null || appUiLanguage === 'system_default') {
+      // Use pre-computed system default display name
+      return systemDefaultDisplayName;
+    }
+    // Look in translation languages (not audio languages) for UI language name
+    return translationLanguages.find((l) => l.code === appUiLanguage)?.name || appUiLanguage.toUpperCase();
+  };
+
+  const handleAppLanguagePress = () => {
+    setAppLanguageModalVisible(true);
+  };
+
+  const handleAppLanguageSelect = async (languageCode: string | null) => {
+    try {
+      await setAppUiLanguage(languageCode);
+      await trackEvent("app_language_changed_from_settings", {
+        new_language: languageCode === null ? 'system_default' : languageCode,
+        platform: Platform.OS,
+      });
+    } catch (error) {
+      console.error("Error updating app language:", error);
+    }
+  };
 
   // Initialize error handling
   const {
@@ -85,7 +114,7 @@ const SettingsScreen = () => {
     const trackScreen = async () => {
       await trackScreenView("Settings", {
         notifications_enabled: notificationsEnabled,
-        current_language: selectedLanguage,
+        current_app_language: appUiLanguage === null ? 'system_default' : appUiLanguage,
         cache_size: cacheSize,
         platform: Platform.OS,
       });
@@ -168,10 +197,6 @@ const SettingsScreen = () => {
         retryCallback: () => handleNotificationToggle(value),
       });
     }
-  };
-
-  const handleLanguagePress = () => {
-    navigation.navigate("SelectLanguageScreen", { fromSettings: true });
   };
 
   const handleClearCachePress = () => {
@@ -267,32 +292,17 @@ const SettingsScreen = () => {
             </View>
           </View>
 
-          <Pressable style={styles.menuItem} onPress={handleLanguagePress}>
+          {/* App Language (UI language) - moved from audio language */}
+          <Pressable style={styles.menuItem} onPress={handleAppLanguagePress}>
             <View style={styles.menuItemText}>
               <LanguageIcon />
               <GlobalText style={[typography.bodyText, styles.menuText]}>
-                {t("settings_screen.language")}
+                {t("settings_screen.app_language", "App Language")}
               </GlobalText>
             </View>
             <View style={styles.menuItemRight}>
               <GlobalText style={[typography.bodyText, styles.menuValue]}>
-                {audioLanguageName}
-              </GlobalText>
-              <RightArrow width={scaleSize(6)} height={scaleSize(10)} />
-            </View>
-          </Pressable>
-
-          {/* App Language (UI language) */}
-          <Pressable style={styles.menuItem} onPress={handleAppLanguagePress}>
-            <View style={styles.menuItemText}>
-              <AppLanguageIcon />
-              <GlobalText style={[typography.bodyText, styles.menuText]}>
-                {t("settings_screen.app_language")}
-              </GlobalText>
-            </View>
-            <View style={styles.menuItemRight}>
-              <GlobalText style={[typography.bodyText, styles.menuValue]}>
-                {appLanguageName}
+                {getAppLanguageDisplayName()}
               </GlobalText>
               <RightArrow width={scaleSize(6)} height={scaleSize(10)} />
             </View>
@@ -353,6 +363,18 @@ const SettingsScreen = () => {
         <DeleteAccountModal
           visible={deleteAccountModalVisible}
           onClose={() => setDeleteAccountModalVisible(false)}
+        />
+
+        <AppLanguageSelectionModal
+          visible={appLanguageModalVisible}
+          onClose={() => setAppLanguageModalVisible(false)}
+          languages={translationLanguages.map(lang => ({
+            ...lang,
+            native_name: languages.find(l => l.code === lang.code)?.native_name || lang.name
+          }))}
+          selectedLanguage={appUiLanguage}
+          onSelectLanguage={handleAppLanguageSelect}
+          systemDefaultDisplayName={systemDefaultDisplayName}
         />
       </View>
     </ErrorBoundary>

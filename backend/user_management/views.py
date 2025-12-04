@@ -522,21 +522,39 @@ def update_language(request):
         # Update app (UI) language if provided
         if app_code:
             previous_app = request.user.app_language.code if request.user.app_language else None
-            app_lang = Language.objects.get(code=app_code)
-            request.user.app_language = app_lang
-            updated_fields.append("app_language")
-            response_payload["app_language"] = app_code
+            
+            # Handle "system_default" or empty string as null (system default)
+            if app_code == "system_default" or app_code == "":
+                request.user.app_language = None
+                updated_fields.append("app_language")
+                response_payload["app_language"] = None
+                
+                capture_event(
+                    'app_language_changed',
+                    request.user.id,
+                    {
+                        'new_app_language': 'system_default',
+                        'previous_app_language': previous_app,
+                        'language_name': 'System Default',
+                        'type': 'ui'
+                    }
+                )
+            else:
+                app_lang = Language.objects.get(code=app_code)
+                request.user.app_language = app_lang
+                updated_fields.append("app_language")
+                response_payload["app_language"] = app_code
 
-            capture_event(
-                'app_language_changed',
-                request.user.id,
-                {
-                    'new_app_language': app_code,
-                    'previous_app_language': previous_app,
-                    'language_name': app_lang.name,
-                    'type': 'ui'
-                }
-            )
+                capture_event(
+                    'app_language_changed',
+                    request.user.id,
+                    {
+                        'new_app_language': app_code,
+                        'previous_app_language': previous_app,
+                        'language_name': app_lang.name,
+                        'type': 'ui'
+                    }
+                )
 
         if updated_fields:
             request.user.save(update_fields=updated_fields)
