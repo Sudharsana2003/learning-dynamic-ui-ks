@@ -73,18 +73,11 @@ type VideoScreenProps = {
   episodes: Array<any>;
   onSelectEpisode?: (episodeId: number) => void;
 
-  // stream cache plumbing
-  cachedStream?: any;
-  onCacheStream?: (episodeId: number, streamData: any) => void;
-
   // refresh episodes data after unlock
   onRefreshEpisodes?: () => void;
 
   // refresh playback data for a specific episode
   refreshPlaybackData?: (episodeId: number) => Promise<void>;
-
-  // function to get valid stream data with expiration handling
-  getValidStreamData?: (episodeId: number) => Promise<any>;
 
   // callback to notify parent about modal state changes
   onModalStateChange?: (hasOpenModal: boolean) => void;
@@ -94,6 +87,14 @@ type VideoScreenProps = {
 
   // flag to indicate playback data is being fetched
   isLoadingPlayback?: boolean;
+
+  // Video cache functions (shared from parent to avoid duplicate caches)
+  getStreamData: (episodeId: number, languageCode?: string) => Promise<any>;
+  getCachedStream: (episodeId: number) => any | null;
+  getMetadata: (episodeId: number) => Promise<any>;
+  getCachedMetadata: (episodeId: number) => any | null;
+  prefetchNextEpisodes: (currentEpisodeId: number, allEpisodes: any[], count?: number, delayMs?: number) => void;
+  prefetchStreamForNextEpisode: (currentEpisodeId: number, allEpisodes: any[]) => Promise<void>;
 };
 
 import { LANGUAGE_NAMES } from "../manualData/VideoPlayer";
@@ -106,14 +107,17 @@ const VideoScreen = ({
   currentEpisodeNumber,
   episodes,
   onSelectEpisode,
-  cachedStream,
-  onCacheStream,
   onRefreshEpisodes,
   refreshPlaybackData,
-  getValidStreamData,
   onModalStateChange,
   isLoadingEpisodes = false,
   isLoadingPlayback = false,
+  getStreamData: getCachedOrFetchStream,
+  getCachedStream,
+  getMetadata,
+  getCachedMetadata,
+  prefetchNextEpisodes,
+  prefetchStreamForNextEpisode,
 }: VideoScreenProps) => {
   const navigation = useNavigation(); // Get navigation object
   const { showPopupWithAutoClose } = usePopup();
@@ -132,13 +136,11 @@ const VideoScreen = ({
   const { startTimer, endTimer, trackScreenLoadTime } =
     usePerformanceAnalytics();
 
-  // Get episode-specific audio tracks dynamically (with caching)
-  // This also includes resume_position and watch_percentage from metadata
   const { 
     audioTracks,
     metadata: episodeMetadata,
     refetch: refetchAudioTracks
-  } = useEpisodeAudioTracks(episodeId, isActive);
+  } = useEpisodeAudioTracks(episodeId, isActive, getMetadata, getCachedMetadata);
 
   // Initialize error handling
   const {
@@ -191,7 +193,7 @@ const VideoScreen = ({
   const [listBusy, setListBusy] = useState(false);
 
   const [streamData, setStreamData] = useState<any>(
-    cachedStream ?? episodePlayback?.stream_data ?? null
+    episodePlayback?.stream_data ?? null
   );
   const [loadingStream, setLoadingStream] = useState(false);
   
@@ -450,19 +452,20 @@ const VideoScreen = ({
     else addToList();
   };
 
-  // Fetches and caches video stream data for active episodes
+  // Fetches and caches video stream data for active episodes using new cache system
   useEffect(() => {
     if (!isActive) return; // Only fetch for the active episode
 
     if (!episodePlayback && !isLoadingEpisodes) return;
 
-    // Use cached stream data if available and it's for the current episode
-    if (cachedStream && cachedStream.episode_id === episodeId) {
-      setStreamData(cachedStream);
+    // Check cache first using new video cache system
+    const cachedStreamData = getCachedStream(episodeId);
+    if (cachedStreamData) {
+      setStreamData(cachedStreamData);
       
       // Initialize current playing language from cached stream data
-      if (cachedStream.language?.code) {
-        setCurrentPlayingLanguage(cachedStream.language.code);
+      if (cachedStreamData.language?.code) {
+        setCurrentPlayingLanguage(cachedStreamData.language.code);
       }
       
       // Mark as complete since we have cached data
@@ -476,7 +479,6 @@ const VideoScreen = ({
     // If episode has access and we have stream data in playback, use it
     if (canAccess && episodePlayback?.stream_data?.stream_url) {
       setStreamData(episodePlayback.stream_data);
-      onCacheStream?.(episodeId, episodePlayback.stream_data);
       setIsInitialLoadComplete(true);
       return;
     }
@@ -492,7 +494,7 @@ const VideoScreen = ({
       return;
     }
 
-    // At this point: has access but no stream URL - fetch it
+    // At this point: has access but no stream URL - fetch it using new cache system
     let cancelled = false;
     const fetchStreamUrl = async () => {
       setLoadingStream(true);
@@ -501,18 +503,8 @@ const VideoScreen = ({
         const startTime = Date.now();
         const result = await executeWithRetry(
           async () => {
-            let streamData;
-
-            // Use expiration-aware stream data fetching if available
-            if (getValidStreamData) {
-              streamData = await getValidStreamData(episodeId);
-            } else {
-              // Fallback to direct API call for backward compatibility
-              const response = await getVideoStream({
-                episode_id: episodePlayback.episode_id ?? episodeId,
-              });
-              streamData = response.data.stream_data;
-            }
+            // Use new video cache system to get stream data
+            const streamData = await getCachedOrFetchStream(episodeId);
 
             if (!cancelled && streamData) {
               const fetchTime = Date.now() - startTime;
@@ -522,8 +514,6 @@ const VideoScreen = ({
               if (streamData.language?.code) {
                 setCurrentPlayingLanguage(streamData.language.code);
               }
-              
-              onCacheStream?.(episodeId, streamData); // Cache after success
             }
 
             return streamData;
@@ -554,12 +544,10 @@ const VideoScreen = ({
     isActive,
     episodeId,
     episodePlayback,
-    cachedStream,
-    streamData, // Add streamData to detect when we need to fetch
-    onCacheStream,
-    getValidStreamData,
     executeWithRetry,
     isLoadingEpisodes,
+    getCachedStream,
+    getCachedOrFetchStream
   ]);
 
   // Set initial resume position from metadata (already fetched by useEpisodeAudioTracks)
@@ -833,6 +821,68 @@ const VideoScreen = ({
     }
   };
 
+  // Hybrid prefetch approach:
+  // 1. Early prefetch: Metadata only (5 seconds after playback starts)
+  useEffect(() => {
+    if (!isActive || !player?.playing || !videoStarted) return;
+
+    const metadataPrefetchTimer = setTimeout(() => {
+      prefetchNextEpisodes(episodeId, episodes, 1, 0);
+    }, 5000);
+
+    return () => {
+      clearTimeout(metadataPrefetchTimer);
+    };
+  }, [isActive, player?.playing, videoStarted, episodeId, episodes, prefetchNextEpisodes]);
+
+  // 2. Late prefetch: Stream URL (when 90% through video or <2 min remaining)
+  const streamPrefetchedRef = useRef(false);
+  
+  useEffect(() => {
+    // Reset prefetch flag when episode changes
+    streamPrefetchedRef.current = false;
+  }, [episodeId]);
+
+  useEffect(() => {
+    // Only require isActive and videoStarted
+    if (!isActive || !videoStarted) {
+      return;
+    }
+    if (!player?.duration || player.duration <= 0) {
+      return;
+    }
+    if (streamPrefetchedRef.current) {
+      return; // Already prefetched
+    }
+
+    // Check player progress every 2 seconds for stream prefetch
+    const checkInterval = setInterval(() => {
+      try {
+        if (!player || !player.playing) return;
+        
+        const currentTime = player.currentTime ?? 0;
+        const currentProgress = (currentTime / player.duration) * 100;
+        const timeRemaining = player.duration - currentTime;
+
+        // Trigger stream prefetch when EITHER:
+        // 1. User is 90% through video, OR
+        // 2. Less than 2 minutes remaining (whichever comes first)
+        const shouldPrefetchStream = currentProgress >= 90 || timeRemaining <= 120;
+
+        if (shouldPrefetchStream && !streamPrefetchedRef.current) {
+          streamPrefetchedRef.current = true;
+          prefetchStreamForNextEpisode(episodeId, episodes);
+        }
+      } catch (error) {
+        // Player released or in invalid state
+      }
+    }, 2000); // Check every 2 seconds
+
+    return () => {
+      clearInterval(checkInterval);
+    };
+  }, [isActive, videoStarted, player, player?.duration, episodeId, episodes, prefetchStreamForNextEpisode]);
+
   // Real-time slider position updates without intervals
   // Resilient to player reinitialization (e.g., during language/quality changes)
   // Uses isPlaying event to restart loop after audio track or quality changes
@@ -1087,11 +1137,6 @@ const VideoScreen = ({
         if (newStreamData.language?.code) {
           setCurrentPlayingLanguage(newStreamData.language.code);
         }
-        
-        // Cache the new stream data
-        if (onCacheStream) {
-          onCacheStream(episodeId, newStreamData);
-        }
 
         // Update stream data to trigger player reinitialization
         if (newStreamData.stream_url) {
@@ -1229,7 +1274,6 @@ const VideoScreen = ({
         safeSeek(currentPosition);
       } catch {}
       streamUpdated = true;
-      onCacheStream?.(episodeId, newStreamData);
 
       const bandwidthHint = getBandwidthHint(newQuality);
       await sendQualityAnalytics({

@@ -11,10 +11,9 @@ import ErrorBoundary from "../components/ErrorBoundary";
 
 // Custom hooks for separation of concerns
 import { useEpisodeData } from "../hooks/useEpisodeData";
-import { useStreamCache } from "../hooks/useStreamCache";
+import { useVideoCache } from "../hooks/useVideoCache";
 import { useVideoFeedNavigation } from "../hooks/useVideoFeedNavigation";
 import { useVideoFeedAnalytics } from "../hooks/useVideoFeedAnalytics";
-import { getVideoPlayback } from "../api/video";
 
 // Memoized components
 import VideoFeedItem from "../components/VideoFeedItem";
@@ -39,20 +38,6 @@ const VideoFeedScreen: React.FC = () => {
   // Error handling
   const { error: feedError, hasError: hasFeedError, clearError } = useErrorHandling('VideoFeedScreen');
 
-  // Early playback data fetch for selected episode (before episodes list loads)
-  const [earlyPlaybackData, setEarlyPlaybackData] = React.useState<any>(null);
-  React.useEffect(() => {
-    if (selectedEpisodeId && !earlyPlaybackData) {
-      getVideoPlayback(selectedEpisodeId)
-        .then((res: any) => {
-          setEarlyPlaybackData(res.data);
-        })
-        .catch(() => {
-          // Silent fail - will retry when episodes load
-        });
-    }
-  }, [selectedEpisodeId, earlyPlaybackData]);
-
   // Data management hooks
   const { 
     episodes, 
@@ -63,14 +48,47 @@ const VideoFeedScreen: React.FC = () => {
     refreshPlaybackData,
     setPlaybackData 
   } = useEpisodeData(showId, selectedEpisodeId);
-  
-  // Stream caching hook
-  const { 
-    getValidStreamData, 
-    cacheStream, 
-    getCachedStream, 
-    cleanupObsoleteEntries 
-  } = useStreamCache();
+
+  // Video caching hook for streams and metadata management
+  const {
+    getStreamData,
+    getCachedStream,
+    getMetadata,
+    getCachedMetadata,
+    prefetchNextEpisodes,
+    prefetchStreamForNextEpisode,
+  } = useVideoCache();
+
+  // Early playback data fetch for selected episode (before episodes list loads)
+  // Uses cache to prevent duplicate calls
+  const [earlyPlaybackData, setEarlyPlaybackData] = React.useState<any>(null);
+  React.useEffect(() => {
+    if (!selectedEpisodeId || earlyPlaybackData) return;
+    
+    // Check cache first
+    const cachedMetadata = getCachedMetadata(selectedEpisodeId);
+    if (cachedMetadata) {
+      setEarlyPlaybackData(cachedMetadata);
+      setPlaybackData((prev) => ({
+        ...prev,
+        [selectedEpisodeId]: cachedMetadata,
+      }));
+      return;
+    }
+    
+    // Fetch using cache (prevents duplicate calls across components)
+    getMetadata(selectedEpisodeId)
+      .then((data) => {
+        setEarlyPlaybackData(data);
+        setPlaybackData((prev) => ({
+          ...prev,
+          [selectedEpisodeId]: data,
+        }));
+      })
+      .catch(() => {
+        // Silent fail - will retry when episodes load
+      });
+  }, [selectedEpisodeId, earlyPlaybackData, getCachedMetadata, getMetadata, setPlaybackData]);
   
   // Navigation & UI state hook
   const { 
@@ -101,6 +119,7 @@ const VideoFeedScreen: React.FC = () => {
   }, [activeIndex, episodes, trackEpisodeView]);
 
   // Fetch playback data for visible episode - CRITICAL FOR STREAM LOADING
+  // Uses cache to prevent duplicate API calls
   useEffect(() => {
     if (episodes.length === 0) return;
     const episodeId = episodes[activeIndex]?.id;
@@ -108,17 +127,28 @@ const VideoFeedScreen: React.FC = () => {
     
     // Skip if we already have playback data for this episode
     if (playbackData[episodeId]) return;
-
-    refreshPlaybackData(episodeId);
-  }, [episodes, activeIndex, playbackData, refreshPlaybackData]);
-
-  // Clean up obsolete cache entries when episodes change
-  useEffect(() => {
-    if (episodes.length > 0) {
-      const episodeIds = new Set(episodes.map(ep => ep.id));
-      cleanupObsoleteEntries(episodeIds);
+    
+    // Check cache first, then fetch if not cached
+    const cachedMetadata = getCachedMetadata(episodeId);
+    if (cachedMetadata) {
+      // Populate from cache without API call
+      setPlaybackData((prev) => ({
+        ...prev,
+        [episodeId]: cachedMetadata,
+      }));
+      return;
     }
-  }, [episodes, cleanupObsoleteEntries]);
+    
+    // Fetch and cache (also populates playbackData via cache)
+    getMetadata(episodeId).then((metadata) => {
+      setPlaybackData((prev) => ({
+        ...prev,
+        [episodeId]: metadata,
+      }));
+    }).catch((error) => {
+      console.error(`Failed to fetch metadata for episode ${episodeId}:`, error);
+    });
+  }, [episodes, activeIndex, playbackData, getCachedMetadata, getMetadata, setPlaybackData]);
 
   // Enhanced select episode handler with analytics
   const handleSelectEpisodeWithAnalytics = (episodeId: number) => {
@@ -170,15 +200,18 @@ const VideoFeedScreen: React.FC = () => {
         activeIndex={activeIndex}
         episodes={displayEpisodes}
         onSelectEpisode={handleSelectEpisodeWithAnalytics}
-        cachedStream={getCachedStream(item.id)}
-        onCacheStream={cacheStream}
         onRefreshEpisodes={refreshEpisodes}
-        getValidStreamData={getValidStreamData}
         onModalStateChange={setHasOpenModal}
         episodePlayback={episodePlaybackData}
         refreshPlaybackData={refreshPlaybackData}
         isLoadingEpisodes={isLoading}
         isLoadingPlayback={isLoadingPlayback}
+        getStreamData={getStreamData}
+        getCachedStream={getCachedStream}
+        getMetadata={getMetadata}
+        getCachedMetadata={getCachedMetadata}
+        prefetchNextEpisodes={prefetchNextEpisodes}
+        prefetchStreamForNextEpisode={prefetchStreamForNextEpisode}
       />
     );
   };

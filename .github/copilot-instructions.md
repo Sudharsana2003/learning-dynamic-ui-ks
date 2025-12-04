@@ -97,12 +97,16 @@ def current_processing_status(self):
     """Get processing status for the primary provider"""
 ```
 
-**Enhanced Metadata API**: `user_progress/views.py` - `EpisodeMetadataView` provides provider-agnostic metadata:
+**Unified Playback API**: `user_progress/views.py` - `EpisodePlaybackView` provides complete player initialization data:
 ```python
-def _get_episode_metadata(self, episode):
-    """Get comprehensive episode metadata from appropriate provider"""
+# Single endpoint returns: access control + metadata + audio tracks + resume position
+# GET /user_progress/video/playback/{episode_id}/
+# Response includes all fields needed except the signed stream URL (separate request)
+
+def _get_audio_tracks_for_provider(self, episode, provider):
+    """Get audio tracks from translation fields for specific provider"""
     # Auto-detects provider and returns unified structure
-    # Includes audio tracks from database as fallback
+    # Includes audio tracks from database for all languages
 ```
 
 **Video Upload Methods:**
@@ -612,15 +616,23 @@ FIREBASE_CREDENTIALS=...  # JSON credentials for FCM
 
 ## API Patterns & Security
 
-### Video Streaming Flow (Complete Workflow)
+### Video Streaming Flow (2-API Pattern)
 ```python
-# 1. Check access: GET /user_progress/api/unlocks/check-access/{episode_id}/
-# 2. Unlock if locked: POST /user_progress/api/unlocks/unlock/
-#    Body: {"episode_id": 123, "unlock_method": "coins"}
-# 3. Get metadata: GET /user_progress/video/metadata/{episode_id}/
-# 4. Request stream: POST /user_progress/video/stream/
-#    Body: {"episode_id": 123, "language_code": "hi", "platform": "android"}
+# Industry-standard pattern: 2 API calls for video playback
+# 
+# 1. Get playback data: GET /user_progress/video/playback/{episode_id}/
+#    Returns: Access control + metadata + audio tracks + resume position
+#    Response includes:
+#    - has_access, access_reason, coin_cost, user_balance (access control)
+#    - audio_tracks, available_languages, default_language (multi-language support)
+#    - resume_position, watch_percentage (user progress)
+#    - episode_title, show_title, description, episode_number, duration (metadata)
+#    - stream_data with thumbnails (no stream_url yet)
+#
+# 2. Request stream: POST /user_progress/video/stream/
+#    Body: {"episode_id": 123, "language_code": "hi"}
 #    Returns: Signed URL with 30-minute expiration
+#
 ```
 
 ### Authentication Pattern

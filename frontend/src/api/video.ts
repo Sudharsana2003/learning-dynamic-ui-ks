@@ -30,10 +30,6 @@ export const switchVideoLanguage = (switchData: {
   language_code: string;
 }) => apiClient.post(`/user_progress/video/switch-language/`, switchData);
 
-// Get episode metadata including language tracks and technical details
-export const getEpisodeMetadata = (episodeId: number) =>
-  apiClient.get(`/user_progress/video/metadata/${episodeId}/`);
-
 // Send quality selection analytics to backend
 export const sendQualityAnalytics = (analyticsData: {
   episode_id: number;
@@ -44,10 +40,6 @@ export const sendQualityAnalytics = (analyticsData: {
   error_message?: string; // optional failure diagnostics
 }) => apiClient.post(`/analytics/video/quality-choice/`, analyticsData);
 
-// Quality options are defined statically in frontend (qualityBandwidthUtils)
-// Cloudflare Stream handles adaptive bitrate streaming automatically
-// Legacy endpoint (removed):
-// export const getVideoQualities = () => apiClient.get(`/user_progress/video/qualities/`);
 
 // Get show episodes
 export const getShowEpisodes = (showId: number) =>

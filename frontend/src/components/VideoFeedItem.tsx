@@ -12,15 +12,19 @@ interface VideoFeedItemProps {
   activeIndex: number;
   episodes: Episode[];
   onSelectEpisode: (episodeId: number) => void;
-  cachedStream: any;
-  onCacheStream: (episodeId: number, streamData: any) => void;
   onRefreshEpisodes: () => Promise<void>;
-  getValidStreamData: (episodeId: number) => Promise<any>;
   onModalStateChange: (hasModal: boolean) => void;
   episodePlayback?: any;
   refreshPlaybackData: (episodeId: number) => Promise<void>;
   isLoadingEpisodes?: boolean;
   isLoadingPlayback?: boolean;
+  // Video cache functions (shared across all videos)
+  getStreamData: (episodeId: number, languageCode?: string) => Promise<any>;
+  getCachedStream: (episodeId: number) => any | null;
+  getMetadata: (episodeId: number) => Promise<any>;
+  getCachedMetadata: (episodeId: number) => any | null;
+  prefetchNextEpisodes: (currentEpisodeId: number, allEpisodes: any[], count?: number, delayMs?: number) => void;
+  prefetchStreamForNextEpisode: (currentEpisodeId: number, allEpisodes: any[]) => Promise<void>;
 }
 
 const VideoFeedItem: React.FC<VideoFeedItemProps> = React.memo(({
@@ -29,15 +33,18 @@ const VideoFeedItem: React.FC<VideoFeedItemProps> = React.memo(({
   activeIndex,
   episodes,
   onSelectEpisode,
-  cachedStream,
-  onCacheStream,
   onRefreshEpisodes,
-  getValidStreamData,
   onModalStateChange,
   episodePlayback,
   refreshPlaybackData,
   isLoadingEpisodes = false,
   isLoadingPlayback = false,
+  getStreamData,
+  getCachedStream,
+  getMetadata,
+  getCachedMetadata,
+  prefetchNextEpisodes,
+  prefetchStreamForNextEpisode,
 }) => {
   const insets = useSafeAreaInsets();
   const safeHeight = height - insets.top - insets.bottom;
@@ -57,14 +64,17 @@ const VideoFeedItem: React.FC<VideoFeedItemProps> = React.memo(({
         episodesLength={episodes.length}
         episodes={episodes}
         onSelectEpisode={onSelectEpisode}
-        cachedStream={cachedStream}
-        onCacheStream={onCacheStream}
         onRefreshEpisodes={onRefreshEpisodes}
         refreshPlaybackData={refreshPlaybackData}
-        getValidStreamData={getValidStreamData}
         onModalStateChange={onModalStateChange}
         isLoadingEpisodes={isLoadingEpisodes}
         isLoadingPlayback={isLoadingPlayback}
+        getStreamData={getStreamData}
+        getCachedStream={getCachedStream}
+        getMetadata={getMetadata}
+        getCachedMetadata={getCachedMetadata}
+        prefetchNextEpisodes={prefetchNextEpisodes}
+        prefetchStreamForNextEpisode={prefetchStreamForNextEpisode}
       />
     </View>
   );
@@ -74,7 +84,6 @@ const VideoFeedItem: React.FC<VideoFeedItemProps> = React.memo(({
     prevProps.episode.id === nextProps.episode.id &&
     prevProps.index === nextProps.index &&
     prevProps.activeIndex === nextProps.activeIndex &&
-    prevProps.cachedStream === nextProps.cachedStream &&
     prevProps.episodePlayback === nextProps.episodePlayback &&
     prevProps.episodes.length === nextProps.episodes.length &&
     prevProps.isLoadingEpisodes === nextProps.isLoadingEpisodes &&

@@ -1,17 +1,16 @@
 /**
  * Episode Audio Tracks Hook
  * 
- * Dynamically fetches available audio tracks per episode from backend metadata API.
+ * Fetches and manages available audio tracks for episodes.
  * 
  * Features:
- * - Episode-specific audio track fetching
- * - Loading and error states
- * 
- * Note: Caching temporarily disabled for debugging
+ * - Episode-specific audio track fetching with intelligent caching
+ * - Integrates with shared video cache to prevent redundant API calls
+ * - Provides loading and error states for UI feedback
+ * - Returns complete metadata including resume position and watch percentage
  */
 
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { getEpisodeMetadata } from '../api/video';
 
 export type AudioTrack = {
   language_code: string;
@@ -34,9 +33,17 @@ type UseEpisodeAudioTracksResult = {
 
 /**
  * Hook to fetch and manage episode-specific audio tracks
+ * @param episodeId - The episode ID to fetch metadata for
  * @param shouldFetch - Whether to automatically fetch metadata (default: true)
+ * @param getMetadata - Cache-aware metadata fetcher from useVideoCache
+ * @param getCachedMetadata - Direct cache access from useVideoCache
  */
-export function useEpisodeAudioTracks(episodeId: number | null, shouldFetch: boolean = true): UseEpisodeAudioTracksResult {
+export function useEpisodeAudioTracks(
+  episodeId: number | null,
+  shouldFetch: boolean = true,
+  getMetadata?: (episodeId: number) => Promise<any>,
+  getCachedMetadata?: (episodeId: number) => any | null
+): UseEpisodeAudioTracksResult {
   const [audioTracks, setAudioTracks] = useState<AudioTrack[]>([]);
   const [availableLanguages, setAvailableLanguages] = useState<string[]>([]);
   const [defaultLanguage, setDefaultLanguage] = useState<string | null>(null);
@@ -73,11 +80,38 @@ export function useEpisodeAudioTracks(episodeId: number | null, shouldFetch: boo
 
     try {
       currentFetchRef.current = episodeId;
+      
+      if (getCachedMetadata) {
+        const cachedMetadata = getCachedMetadata(episodeId);
+        if (cachedMetadata) {
+          if (!isMountedRef.current) return;
+          
+          const tracks = cachedMetadata.audio_tracks || [];
+          const languages = cachedMetadata.available_languages || [];
+          const defaultLang = cachedMetadata.default_language || (languages.length > 0 ? languages[0] : null);
+
+          setAudioTracks(tracks);
+          setAvailableLanguages(languages);
+          setDefaultLanguage(defaultLang);
+          setMetadata(cachedMetadata);
+          setIsLoading(false);
+          setError(null);
+          return;
+        }
+      }
+      
       setIsLoading(true);
       setError(null);
 
-      const response = await getEpisodeMetadata(episodeId);
-      const metadata = response.data;
+      let metadata;
+      if (getMetadata) {
+        metadata = await getMetadata(episodeId);
+      } else {
+        // Fallback: Fetch directly from playback API when cache not available
+        const { getVideoPlayback } = await import('../api/video');
+        const response = await getVideoPlayback(episodeId);
+        metadata = response.data;
+      }
 
       if (!isMountedRef.current) return;
 
@@ -94,7 +128,6 @@ export function useEpisodeAudioTracks(episodeId: number | null, shouldFetch: boo
     } catch (err: any) {
       if (!isMountedRef.current) return;
 
-
       setError(err.message || 'Failed to load audio tracks');
       setAudioTracks([]);
       setAvailableLanguages([]);
@@ -103,7 +136,7 @@ export function useEpisodeAudioTracks(episodeId: number | null, shouldFetch: boo
     } finally {
       currentFetchRef.current = null;
     }
-  }, [episodeId]);
+  }, [episodeId, getMetadata, getCachedMetadata]);
 
   // Auto-fetch on episodeId change (only if shouldFetch is enabled)
   useEffect(() => {

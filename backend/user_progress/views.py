@@ -866,12 +866,72 @@ class EpisodePlaybackView(APIView):
     Returns:
     - Episode metadata
     - Access control status
+    - Audio tracks and language options
+    - User progress (resume position, watch percentage)
     - Streaming data (if accessible)
     - User unlock information
+    
+    Design: Provides all data needed for video player initialization in a single request.
+    The stream URL requires a separate authenticated request due to 30-minute expiration.
     """
 
     permission_classes = [IsAuthenticated]
     throttle_classes = [VideoAccessThrottle]
+
+    def _get_audio_tracks_for_provider(self, episode, provider):
+        """Get audio tracks from translation fields for specific provider"""
+        from language.models import Language
+        
+        audio_tracks = []
+        available_languages = []
+        default_language = None
+
+        # Loop through all languages to build audio tracks
+        for language in Language.objects.all():
+            lang_code = language.code
+            video_id = episode.get_language_video_id(lang_code, provider)
+            
+            # Only include languages that have video IDs for this provider
+            if not video_id:
+                continue
+            
+            status = episode.get_language_status(lang_code, provider)
+            is_default = episode.is_language_default(lang_code)
+            is_ready = status == 'ready'
+            
+            # Get the other provider's video ID for reference
+            other_provider = 'bunny' if provider == 'cloudflare' else 'cloudflare'
+            other_video_id = episode.get_language_video_id(lang_code, other_provider)
+            
+            track_data = {
+                "language_code": lang_code,
+                "language_name": language.name,
+                "track_label": language.native_name or language.name,
+                "is_default": is_default,
+                "is_ready": is_ready,
+                "processing_status": status,
+            }
+            
+            # Add provider-specific IDs
+            if provider == 'cloudflare':
+                track_data["cloudflare_track_id"] = video_id
+                track_data["bunny_video_id"] = other_video_id
+            else:  # bunny
+                track_data["bunny_video_id"] = video_id
+                track_data["cloudflare_video_id"] = other_video_id
+            
+            audio_tracks.append(track_data)
+            available_languages.append(lang_code)
+
+            # Set default language
+            if is_default:
+                default_language = lang_code
+
+        # If no default language set, use the first available
+        if not default_language and available_languages:
+            default_language = available_languages[0]
+
+        return audio_tracks, available_languages, default_language
 
     def get(self, request, episode_id):
         """
@@ -932,12 +992,31 @@ class EpisodePlaybackView(APIView):
                     "url_type": "bunny_playlist" if episode.primary_provider == "bunny" else "cloudflare_manifest",
                 }
 
+            # Get audio tracks for the episode's primary provider (same logic as metadata API)
+            audio_tracks, available_languages, default_language = self._get_audio_tracks_for_provider(
+                episode, episode.primary_provider
+            )
+
+            # Get user's resume position and watch percentage
+            resume_position = None
+            watch_percentage = None
+            try:
+                resume_state = EpisodeResumeState.objects.filter(
+                    user=request.user, episode=episode
+                ).first()
+                
+                if resume_state:
+                    resume_position = resume_state.resume_position_seconds
+                    watch_percentage = resume_state.watch_percentage
+            except Exception as e:
+                logger.warning(f"Failed to get resume state for episode {episode_id}: {e}")
+
             # Get unlock information if exists
             unlock_info = UserEpisodeUnlock.objects.filter(
                 user=request.user, episode=episode
             ).first()
 
-            # Prepare comprehensive response
+            # Prepare comprehensive response (includes everything from metadata API)
             playback_data = {
                 "episode_id": episode.id,
                 "episode_title": episode.title,
@@ -949,6 +1028,15 @@ class EpisodePlaybackView(APIView):
                 "duration": getattr(episode, "duration", None),
                 "episode_number": episode.episode_number,
                 "season_number": getattr(episode, "season_number", 1),
+                # Audio tracks and language data (from metadata API)
+                "audio_tracks": audio_tracks,
+                "available_languages": available_languages,
+                "default_language": default_language,
+                "processing_status": episode.current_processing_status,
+                # User progress data
+                "resume_position": resume_position,
+                "watch_percentage": watch_percentage,
+                # Unlock information
                 "coin_cost": episode.coin_cost or 0,
                 "user_balance": access_check.get("user_balance", 0),
                 "can_afford": access_check.get("can_afford", False),
@@ -1435,72 +1523,6 @@ class VideoQualitiesView(APIView):
             )
 
 
-class EpisodeMetadataView(APIView):
-    """
-    Get comprehensive episode metadata including multi-language support
-
-    User Journey: Episode Selection → Get Metadata → Show Language Options
-    """
-
-    permission_classes = [IsAuthenticated]
-
-    def get(self, request, episode_id):
-        """
-        Get episode metadata including available languages and technical details
-
-        This endpoint provides:
-        - Available audio tracks and languages
-        - Technical metadata (duration, resolution, etc.)
-        - Processing status
-        """
-        try:
-            episode = get_object_or_404(Episode, id=episode_id, is_active=True)
-
-            # Get comprehensive metadata using provider utils
-            metadata = self._get_episode_metadata(episode)
-
-            if not metadata:
-                return Response(
-                    {
-                        "error": "Episode metadata not available",
-                        "episode_id": episode_id,
-                        "processing_status": episode.current_processing_status,
-                    },
-                    status=status.HTTP_503_SERVICE_UNAVAILABLE,
-                )
-
-            # Check user access for additional security context
-            unlock_service = EpisodeUnlockService()
-            access_check = unlock_service.check_episode_access(request.user, episode_id)
-
-            # Enhance metadata with user-specific information
-            metadata.update(
-                {
-                    "user_access": {
-                        "has_access": access_check.get("has_access", False),
-                        "access_reason": access_check.get("access_reason"),
-                        "already_unlocked": access_check.get("already_unlocked", False),
-                        "coin_cost": episode.coin_cost or 0,
-                        "user_balance": access_check.get("user_balance", 0),
-                    }
-                }
-            )
-
-            from .serializers import EpisodeMetadataSerializer
-
-            serializer = EpisodeMetadataSerializer(metadata)
-            return Response(serializer.data)
-
-        except Episode.DoesNotExist:
-            return Response(
-                {"error": "Episode not found"}, status=status.HTTP_404_NOT_FOUND
-            )
-        except Exception as e:
-            logger.error(f"Metadata error: episode={episode_id}, error={str(e)}")
-            return Response(
-                {"error": "Failed to retrieve episode metadata"},
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            )
 
     def _get_episode_metadata(self, episode):
         """
@@ -1562,7 +1584,7 @@ class EpisodeMetadataView(APIView):
 
     def _get_bunny_episode_metadata(self, episode):
         """Get comprehensive Bunny CDN episode metadata with audio track information"""
-        # Removed early return for missing bunny_video_id to support audio-track-only videos
+        # Supports audio-only episodes by gracefully handling missing video IDs
         
         video_data = {}
         if episode.bunny_video_id:
