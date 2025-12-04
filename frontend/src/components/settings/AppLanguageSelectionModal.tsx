@@ -1,6 +1,6 @@
 import React, { useRef } from "react";
 import { View, TouchableOpacity, FlatList, Animated } from "react-native";
-import GlobalText from '../common/GlobalText';
+import GlobalText from "../common/GlobalText";
 import Modal from "react-native-modal";
 import * as Haptics from "expo-haptics";
 import GlobeIcon from "@assets/settingsPage/globe.svg";
@@ -63,13 +63,13 @@ const AppLanguageSelectionModal: React.FC<Props> = ({
 
   // Prepare data with system default as first option
   const dataWithSystemDefault = [
-    { 
-      code: 'system_default', 
+    {
+      code: "system_default",
       name: systemDefaultDisplayName,
-      native_name: '',
-      is_translation_supported: true 
+      native_name: "",
+      is_translation_supported: true,
     },
-    ...languages.filter(l => l.is_translation_supported)
+    ...languages.filter((l) => l.is_translation_supported),
   ];
 
   return (
@@ -118,7 +118,7 @@ const AppLanguageSelectionModal: React.FC<Props> = ({
             width: "100%",
             maxHeight: "70%",
           },
-          { transform: [{ translateY: bounceAnim }] }
+          { transform: [{ translateY: bounceAnim }] },
         ]}
       >
         {/* Drag indicator */}
@@ -143,7 +143,7 @@ const AppLanguageSelectionModal: React.FC<Props> = ({
         >
           <GlobeIcon width={22} height={22} style={{ marginRight: 8 }} />
           <GlobalText style={typography.heading2}>
-            {t("app_language_modal.title", "App Language")}
+            {t("app_language_bottom_sheet.title", "Select App Language")}
           </GlobalText>
         </View>
 
@@ -152,11 +152,12 @@ const AppLanguageSelectionModal: React.FC<Props> = ({
           data={dataWithSystemDefault}
           keyExtractor={(item) => item.code}
           renderItem={({ item }) => {
-            const isSystemDefault = item.code === 'system_default';
-            const isSelected = isSystemDefault 
-              ? selectedLanguage === null || selectedLanguage === 'system_default'
+            const isSystemDefault = item.code === "system_default";
+            const isSelected = isSystemDefault
+              ? selectedLanguage === null ||
+                selectedLanguage === "system_default"
               : selectedLanguage === item.code;
-            
+
             return (
               <TouchableOpacity
                 style={{
@@ -186,21 +187,14 @@ const AppLanguageSelectionModal: React.FC<Props> = ({
                     style={[
                       typography.bodyText,
                       { color: "#929596" },
-                      isSelected && { fontFamily: "Roboto_700Bold", color: "#fff" },
+                      isSelected && {
+                        fontFamily: "Roboto_700Bold",
+                        color: "#fff",
+                      },
                     ]}
                   >
                     {item.name}
                   </GlobalText>
-                  {item.native_name && (
-                    <GlobalText
-                      style={[
-                        typography.caption,
-                        { color: "#666", marginTop: 2 },
-                      ]}
-                    >
-                      {item.native_name}
-                    </GlobalText>
-                  )}
                 </View>
               </TouchableOpacity>
             );

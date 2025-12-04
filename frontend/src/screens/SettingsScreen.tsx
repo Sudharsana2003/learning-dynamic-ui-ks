@@ -18,10 +18,8 @@ import CacheIcon from "@/assets/settingsPage/clearCache.svg";
 import { useUserPreferences } from "../contexts/UserPreferencesContext";
 import { useLanguages } from "../contexts/LanguagesContext";
 import AppLanguageSelectionModal from "@/components/settings/AppLanguageSelectionModal";
-import { 
-  getSystemLanguageCode, 
-  getSystemDefaultDisplayName,
-  isLanguageSupported 
+import {
+  getSystemLanguageCode,
 } from "@/utils/systemLanguage";
 import openExternalLink from "@/utils/externalLinking";
 import {
@@ -58,24 +56,34 @@ const SettingsScreen = () => {
   const [appLanguageModalVisible, setAppLanguageModalVisible] = useState(false);
 
   // Get cached language data from contexts
-  const { appUiLanguage, setAppUiLanguage, translationLanguages } = useUserPreferences();
+  const { appUiLanguage, setAppUiLanguage, translationLanguages } =
+    useUserPreferences();
   const { languages } = useLanguages();
 
   // Get system language info
   const systemLangCode = getSystemLanguageCode();
-  const systemDefaultDisplayName = getSystemDefaultDisplayName(
-    systemLangCode, 
-    translationLanguages
+  const isSystemSupported = translationLanguages.some(
+    (lang) => lang.code === systemLangCode
   );
+  const systemLanguageName =
+    translationLanguages.find((lang) => lang.code === systemLangCode)?.name ||
+    "English";
 
-  // Get display name for current app language
+  const systemDefaultSettingsDisplayName = `System Default (${systemLanguageName})`;
+
+  const systemDefaultModalDisplayName = isSystemSupported
+    ? `System Default (Using ${systemLanguageName})`
+    : "System Default (Not supported, using English)";
+
+  // Get display name for current app language in Settings
   const getAppLanguageDisplayName = () => {
-    if (appUiLanguage === null || appUiLanguage === 'system_default') {
-      // Use pre-computed system default display name
-      return systemDefaultDisplayName;
+    if (appUiLanguage === null || appUiLanguage === "system_default") {
+      return systemDefaultSettingsDisplayName;
     }
-    // Look in translation languages (not audio languages) for UI language name
-    return translationLanguages.find((l) => l.code === appUiLanguage)?.name || appUiLanguage.toUpperCase();
+    return (
+      translationLanguages.find((l) => l.code === appUiLanguage)?.name ||
+      appUiLanguage.toUpperCase()
+    );
   };
 
   const handleAppLanguagePress = () => {
@@ -86,7 +94,7 @@ const SettingsScreen = () => {
     try {
       await setAppUiLanguage(languageCode);
       await trackEvent("app_language_changed_from_settings", {
-        new_language: languageCode === null ? 'system_default' : languageCode,
+        new_language: languageCode === null ? "system_default" : languageCode,
         platform: Platform.OS,
       });
     } catch (error) {
@@ -114,7 +122,8 @@ const SettingsScreen = () => {
     const trackScreen = async () => {
       await trackScreenView("Settings", {
         notifications_enabled: notificationsEnabled,
-        current_app_language: appUiLanguage === null ? 'system_default' : appUiLanguage,
+        current_app_language:
+          appUiLanguage === null ? "system_default" : appUiLanguage,
         cache_size: cacheSize,
         platform: Platform.OS,
       });
@@ -160,8 +169,6 @@ const SettingsScreen = () => {
       });
     }
   };
-
-
 
   // Re-fetch cache size when screen comes into focus
   useFocusEffect(
@@ -368,13 +375,15 @@ const SettingsScreen = () => {
         <AppLanguageSelectionModal
           visible={appLanguageModalVisible}
           onClose={() => setAppLanguageModalVisible(false)}
-          languages={translationLanguages.map(lang => ({
+          languages={translationLanguages.map((lang) => ({
             ...lang,
-            native_name: languages.find(l => l.code === lang.code)?.native_name || lang.name
+            native_name:
+              languages.find((l) => l.code === lang.code)?.native_name ||
+              lang.name,
           }))}
           selectedLanguage={appUiLanguage}
           onSelectLanguage={handleAppLanguageSelect}
-          systemDefaultDisplayName={systemDefaultDisplayName}
+          systemDefaultDisplayName={systemDefaultModalDisplayName}
         />
       </View>
     </ErrorBoundary>

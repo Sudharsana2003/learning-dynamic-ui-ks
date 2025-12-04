@@ -240,6 +240,9 @@
     "selection_message": "Please select a language.",
     "update_error": "Failed to update language. Please try again."
   },
+  "app_language_bottom_sheet": {
+    "title": "Select App Language"
+  },
   "verification_success_screen": {
     "title": "Verified!!",
     "message": "Your account has been verified successfully",

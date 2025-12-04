@@ -1,6 +1,7 @@
 {
   "common": {
-    "ok": "సరే"
+    "ok": "సరే",
+    "close": "మూసేయండి"
   },
   "forced_update_screen": {
     "title": "అప్డేట్ అవసరం",
@@ -169,7 +170,11 @@
     "remove_button": "తీసివేయండి",
     "remove_videos_modal_title": "వీడియోలను తీసివేయండి",
     "remove_videos_modal_body": "ఎంచుకున్న కంటెంట్ను జాబితా నుండి తీసివేయాలని మీరు ఖచ్చితంగా అనుకుంటున్నారా?",
-    "ep_prefix": "ఎపి."
+    "ep_prefix": "ఎపి.",
+    "empty_state_title": "మీరు ఇంకా ఏ వీడియోలను సేవ్ చేయలేదు",
+    "explore_more_button": "మరిన్ని అన్వేషించండి",
+    "most_trending_title": "అత్యంత ట్రెండింగ్",
+    "no_upcoming_videos_reserved": "రాబోయే వీడియోలు ఏవీ రిజర్వ్ చేయబడలేదు"
   },
   "profile_screen": {
     "default_user_name": "వినియోగదారు",
@@ -239,6 +244,9 @@
     "selection_required": "ఎంపిక అవసరం",
     "selection_message": "దయచేసి ఒక భాషను ఎంచుకోండి.",
     "update_error": "భాషను అప్‌డేట్ చేయడంలో విఫలమైంది. దయచేసి మళ్ళీ ప్రయత్నించండి."
+  },
+  "app_language_bottom_sheet": {
+    "title": "యాప్ భాష ఎంచుకోండి"
   },
   "verification_success_screen": {
     "title": "వెరిఫై చేయబడింది!!",

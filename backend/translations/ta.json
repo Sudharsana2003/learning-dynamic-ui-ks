@@ -273,5 +273,8 @@
     "results_title": "முடிவுகள்",
     "trending_searches_title": "டிரெண்டிங் தேடல்கள்",
     "views_suffix": "பார்வைகள்"
+  },
+  "app_language_bottom_sheet": {
+    "title": "ஆப் மொழியைத் தேர்ந்தெடுங்கள்"
   }
 }

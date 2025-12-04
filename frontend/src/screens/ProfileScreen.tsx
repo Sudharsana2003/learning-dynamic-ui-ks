@@ -34,7 +34,7 @@ import QuestionMark from "../assets/profilePage/QuestionMark.svg";
 import RightArrow from "../assets/profilePage/RightArrow.svg";
 import LogoutIcon from "../assets/profilePage/logout.svg";
 import MyCoinsCardBG from "../assets/profilePage/MyCoinsCardBG.svg";
-import LanguageIcon from "../assets/settingsPage/globe.svg";
+import AudioLanguageIcon from "../assets/profilePage/AudioLanguageIcon.svg";
 import CoinPurchaseBottomSheet from "../components/home/CoinPurchaseBottomSheet";
 import { useLanguages } from "../contexts/LanguagesContext";
 import openExternalLink from "@/utils/externalLinking";
@@ -61,8 +61,9 @@ const ProfileScreen = () => {
   const [isAuthCheckPopupVisible, setIsAuthCheckPopupVisible] = useState(false);
 
   // Get cached profile data from UserPreferencesContext (no API call needed)
-  const { userProfile, isProfileLoading, selectedLanguage } = useUserPreferences();
-  
+  const { userProfile, isProfileLoading, selectedLanguage } =
+    useUserPreferences();
+
   // Get available languages
   const { languages } = useLanguages();
 
@@ -327,21 +328,31 @@ const ProfileScreen = () => {
 
           {/* Menu Options */}
           <View style={styles.menuSection}>
-            <TouchableOpacity 
-              style={styles.menuItem} 
+            <TouchableOpacity
+              style={styles.menuItem}
               onPress={handleAudioLanguagePress}
             >
               <View style={styles.menuItemLeft}>
                 <View style={styles.menuIcon}>
-                  <LanguageIcon width={scaleSize(20)} height={scaleSize(20)} />
+                  <AudioLanguageIcon
+                    width={scaleSize(24)}
+                    height={scaleSize(24)}
+                  />
                 </View>
                 <GlobalText style={[typography.bodyText, styles.menuText]}>
-                  {t("profile_screen.audio_language", "Audio Language")}
+                  {t("settings_modal.audio_language")}
                 </GlobalText>
               </View>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: scaleSize(8) }}>
-                <GlobalText style={[typography.caption, { color: '#666' }]}>
-                  {languages.find(l => l.code === selectedLanguage)?.native_name || selectedLanguage.toUpperCase()}
+              <View
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: scaleSize(8),
+                }}
+              >
+                <GlobalText style={[typography.bodyText, { color: "#666" }]}>
+                  {languages.find((l) => l.code === selectedLanguage)?.name ||
+                    selectedLanguage.toUpperCase()}
                 </GlobalText>
                 <RightArrow
                   width={scaleSize(6)}
@@ -354,7 +365,7 @@ const ProfileScreen = () => {
             <TouchableOpacity style={styles.menuItem} onPress={handleSettings}>
               <View style={styles.menuItemLeft}>
                 <View style={styles.menuIcon}>
-                  <SettingsIcon width={scaleSize(20)} height={scaleSize(20)} />
+                  <SettingsIcon width={scaleSize(24)} height={scaleSize(24)} />
                 </View>
                 <GlobalText style={[typography.bodyText, styles.menuText]}>
                   {t("profile_screen.settings")}
@@ -373,7 +384,7 @@ const ProfileScreen = () => {
             >
               <View style={styles.menuItemLeft}>
                 <View style={styles.menuIcon}>
-                  <QuestionMark width={scaleSize(20)} height={scaleSize(20)} />
+                  <QuestionMark width={scaleSize(24)} height={scaleSize(24)} />
                 </View>
                 <GlobalText style={[typography.bodyText, styles.menuText]}>
                   {t("profile_screen.help_feedback")}

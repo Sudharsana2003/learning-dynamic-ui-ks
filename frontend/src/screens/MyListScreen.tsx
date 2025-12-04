@@ -679,7 +679,7 @@ const ReservedTabContent = React.memo(
           <View style={styles.emptyStateContainer}>
             <ReservedEmptyIcon width={scaleSize(150)} height={scaleSize(150)} />
             <GlobalText style={styles.emptyStateTitle}>
-              No upcoming videos reserved
+              {t("my_list_screen.no_upcoming_videos_reserved")}
             </GlobalText>
             <TouchableOpacity
               style={styles.exploreButtonContainer}
@@ -1035,7 +1035,7 @@ export default function MyListScreen() {
             onPress={exitChoose}
           >
             <GlobalText style={typography.heading2}>
-              {t("my_list_screen.cancel_button")}
+              {t("common.close")}
             </GlobalText>
           </TouchableOpacity>
         </View>

@@ -1,6 +1,7 @@
 {
   "common": {
-    "ok": "ಸರಿ"
+    "ok": "ಸರಿ",
+    "close": "ಮುಚ್ಚಿ"
   },
   "forced_update_screen": {
     "title": "ಅಪ್ಡೇಟ್ ಅಗತ್ಯ",
@@ -99,6 +100,9 @@
     "selection_message": "ದಯವಿಟ್ಟು ಒಂದು ಭಾಷೆಯನ್ನು ಆಯ್ಕೆಮಾಡಿ.",
     "update_error": "ಭಾಷೆ ಅಪ್‌ಡೇಟ್ ಮಾಡುವಲ್ಲಿ ವಿಫಲವಾಗಿದೆ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ."
   },
+  "app_language_bottom_sheet": {
+    "title": "ಆ್ಯಪ್ ಭಾಷೆ ಆಯ್ಕೆಮಾಡಿ"
+  },
   "verification_success_screen": {
     "title": "ಪರಿಶೀಲಿಸಲಾಗಿದೆ!!",
     "message": "ನಿಮ್ಮ ಖಾತೆ ಯಶಸ್ವಿಯಾಗಿ ಪರಿಶೀಲಿಸಲಾಗಿದೆ",
@@ -147,6 +151,34 @@
   "empty_state": {
     "empty_state_title": "ನೀವು ಇನ್ನೂ ಯಾವುದೇ ವೀಡಿಯೋಗಳನ್ನು ಉಳಿಸಿಲ್ಲ",
     "explore_more_button": "ಹೆಚ್ಚು ಅನ್ವೇಷಿಸಿ"
+  },
+  "my_list_screen": {
+    "my_list_alert_title": "ನನ್ನ ಪಟ್ಟಿ",
+    "failed_to_load_saved_episodes": "ನಿಮ್ಮ ಉಳಿಸಿದ ಸಂಚಿಕೆಗಳನ್ನು ಲೋಡ್ ಮಾಡಲು ವಿಫಲವಾಗಿದೆ.",
+    "reserved_alert_title": "ಕಾಯ್ದಿರಿಸಲಾಗಿದೆ",
+    "failed_to_load_reservations": "ನಿಮ್ಮ ಕಾಯ್ದಿರಿಸುವಿಕೆಗಳನ್ನು ಲೋಡ್ ಮಾಡಲು ವಿಫಲವಾಗಿದೆ.",
+    "history_alert_title": "ಇತಿಹಾಸ",
+    "failed_to_load_history": "ನಿಮ್ಮ ಇತಿಹಾಸವನ್ನು ಲೋಡ್ ಮಾಡಲು ವಿಫಲವಾಗಿದೆ.",
+    "remove_alert_title": "ತೆಗೆದುಹಾಕಿ",
+    "failed_to_remove_items": "ಐಟಂಗಳನ್ನು ತೆಗೆದುಹಾಕಲು ವಿಫಲವಾಗಿದೆ.",
+    "following_tab": "ಅನುಸರಿಸುವುದು",
+    "watch_history_tab": "ವೀಕ್ಷಣೆ ಇತಿಹಾಸ",
+    "reserved_tab": "ಕಾಯ್ದಿರಿಸಲಾಗಿದೆ",
+    "choose_header": "ಆಯ್ಕೆ ಮಾಡಿ",
+    "cancel_button": "ರದ್ದುಮಾಡಿ",
+    "untitled_show": "ಶೀರ್ಷಿಕೆಯಿಲ್ಲದ ಪ್ರದರ್ಶನ",
+    "coming_soon": "ಶೀಘ್ರದಲ್ಲಿ ಬರುವ",
+    "online_watch_now": "ಆನ್‌ಲೈನ್ • ಈಗ ವೀಕ್ಷಿಸಿ",
+    "loading": "ಲೋಡ್ ಆಗುತ್ತಿದೆ...",
+    "no_more_content": "ಹೆಚ್ಚು ಕಂಟೆಂಟ್ ಇಲ್ಲ",
+    "remove_button": "ತೆಗೆದುಹಾಕಿ",
+    "remove_videos_modal_title": "ವೀಡಿಯೊಗಳನ್ನು ತೆಗೆದುಹಾಕಿ",
+    "remove_videos_modal_body": "ಆಯ್ದ ಕಂಟೆಂಟ್ ಅನ್ನು ಪಟ್ಟಿಯಿಂದ ತೆಗೆದುಹಾಕಲು ನೀವು ಖಚಿತವಾಗಿ ಬಯಸುವಿರಾ?",
+    "ep_prefix": "ಸಂಚಿಕೆ.",
+    "empty_state_title": "ನೀವು ಇನ್ನೂ ಯಾವುದೇ ವೀಡಿಯೋಗಳನ್ನು ಉಳಿಸಿಲ್ಲ",
+    "explore_more_button": "ಹೆಚ್ಚು ಅನ್ವೇಷಿಸಿ",
+    "most_trending_title": "ಅತ್ಯಂತ ಟ್ರೆಂಡಿಂಗ್",
+    "no_upcoming_videos_reserved": "ಯಾವುದೇ ಮುಂಬರುವ ವೀಡಿಯೊಗಳು ಕಾಯ್ದಿರಿಸಲಾಗಿಲ್ಲ"
   },
   "trending": {
     "most_trending_title": "ಅತ್ಯಂತ ಟ್ರೆಂಡಿಂಗ್"

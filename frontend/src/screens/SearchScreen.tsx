@@ -404,7 +404,7 @@ const SearchScreen = () => {
       <View style={styles.footerLoader}>
         <ActivityIndicator size="small" color="#007AFF" />
         <GlobalText style={[typography.smallText, styles.loadingText]}>
-          Loading more results...
+          {t("my_list_screen.loading")}
         </GlobalText>
       </View>
     );
