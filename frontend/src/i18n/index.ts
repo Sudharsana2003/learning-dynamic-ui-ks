@@ -226,60 +226,8 @@ export const refreshTranslations = async (
   }
 };
 
-// Handle dynamic locale changes when app returns to foreground
-let appStateSubscription: any = null;
-
-const handleAppStateChange = async (nextAppState: string) => {
-  if (nextAppState === "active") {
-    // App returned to foreground
-    // Only change language if user has "system default" selected
-    // Do NOT override user's explicit language choice
-    try {
-      const storedAppLang = await AsyncStorage.getItem("appUiLanguage");
-      
-      // Only update if user chose system default (null or 'system_default')
-      if (!storedAppLang || storedAppLang === 'system_default' || storedAppLang === 'null') {
-        const deviceLanguage = getDeviceLanguage();
-        
-        if (i18n.language !== deviceLanguage) {
-          await changeLanguage(deviceLanguage);
-        }
-      } else {
-        // User has explicit language preference - restore it if needed
-        if (i18n.language !== storedAppLang) {
-          await changeLanguage(storedAppLang);
-        }
-      }
-    } catch (error) {
-      console.error("Error in handleAppStateChange:", error);
-    }
-  }
-};
-
-/**
- * Sets up app state listener for dynamic language updates.
- */
-const setupAppStateListener = () => {
-  appStateSubscription?.remove();
-  appStateSubscription = AppState.addEventListener(
-    "change",
-    handleAppStateChange
-  );
-};
-
-/**
- * Cleanup function for app state listener.
- */
-export const cleanupI18n = () => {
-  if (appStateSubscription) {
-    appStateSubscription.remove();
-    appStateSubscription = null;
-  }
-};
 
 // Initialize on module load
-initI18n().then(() => {
-  setupAppStateListener();
-});
+initI18n();
 
 export default i18n;

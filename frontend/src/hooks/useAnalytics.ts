@@ -25,7 +25,7 @@ export const useAppLifecycleAnalytics = () => {
     AnalyticsService.logAppOpen();
     sessionStartTime.current = Date.now();
 
-    const handleAppStateChange = (nextAppState: AppStateStatus) => {
+    const handleAnalyticsAppStateChange = (nextAppState: AppStateStatus) => {
       if (appState.current.match(/inactive|background/) && nextAppState === 'active') {
         // App has come to the foreground
         AnalyticsService.logEvent('app_foreground', {
@@ -47,7 +47,7 @@ export const useAppLifecycleAnalytics = () => {
       appState.current = nextAppState;
     };
 
-    const subscription = AppState.addEventListener('change', handleAppStateChange);
+    const subscription = AppState.addEventListener('change', handleAnalyticsAppStateChange);
 
     // Cleanup function
     return () => {

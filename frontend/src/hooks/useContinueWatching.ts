@@ -63,14 +63,14 @@ export const useContinueWatching = (
   useEffect(() => {
     if (!autoRefresh) return;
 
-    const handleAppStateChange = (nextAppState: string) => {
+    const handleContinueWatchingRefresh = (nextAppState: string) => {
       if (nextAppState === 'active') {
         refreshContinueWatching();
       }
     };
 
     // Use React Native's AppState for proper mobile app state management
-    const subscription = AppState.addEventListener('change', handleAppStateChange);
+    const subscription = AppState.addEventListener('change', handleContinueWatchingRefresh);
 
     // Also refresh periodically when app is active
     const interval = setInterval(() => {
