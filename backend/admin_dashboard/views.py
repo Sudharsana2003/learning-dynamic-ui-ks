@@ -212,6 +212,7 @@ def dashboard_home(request):
     # Real-time stats
     from django.utils import timezone
     from datetime import timedelta
+    import json
 
     today_events = AnalyticsEvent.objects.filter(
         timestamp__date=timezone.now().date()
@@ -233,6 +234,7 @@ def dashboard_home(request):
         'languages': languages,
         'user_role': get_user_role(request.user),
         'analytics_metrics': analytics_metrics,
+        'analytics_metrics_json': json.dumps(analytics_metrics),  # Add JSON version for JavaScript
         'today_events': today_events,
         'online_users': online_users,
     }
