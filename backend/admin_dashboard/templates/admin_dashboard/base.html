@@ -728,7 +728,7 @@
                                 <!-- Browse Content -->
                                 <li class="nav-item">
                                     {% if user_permissions.content.can_read %}
-                                        <a class="nav-link {% if 'show' in request.resolver_match.url_name or 'episode' in request.resolver_match.url_name %}active{% endif %}" 
+                                        <a class="nav-link {% if 'show_list' in request.resolver_match.url_name or 'show_detail' in request.resolver_match.url_name or 'show_edit' in request.resolver_match.url_name or 'episode' in request.resolver_match.url_name %}active{% endif %}" 
                                            href="{% url 'admin_dashboard:show_list' %}">
                                             <i class="fas fa-tv me-2"></i>Browse Content
                                         </a>
@@ -758,7 +758,7 @@
                                 <!-- Create Show -->
                                 <li class="nav-item">
                                     {% if user_permissions.content.can_create %}
-                                        <a class="nav-link" href="{% url 'admin_dashboard:show_create' %}">
+                                        <a class="nav-link {% if 'show_create' in request.resolver_match.url_name %}active{% endif %}" href="{% url 'admin_dashboard:show_create' %}">
                                             <i class="fas fa-plus me-2"></i>Create Show
                                         </a>
                                     {% else %}

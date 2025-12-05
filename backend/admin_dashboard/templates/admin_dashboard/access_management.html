@@ -953,6 +953,14 @@ if (HAS_USER_UPDATE) {
         }
     });
     
+    // Clear form when modal opens to ensure blank fields
+    document.getElementById('createCmsUserModal').addEventListener('show.bs.modal', function() {
+        document.getElementById('cmsUserEmail').value = '';
+        document.getElementById('cmsUserPassword').value = '';
+        document.getElementById('confirmCreateCmsUser').disabled = false;
+        document.getElementById('confirmCreateCmsUser').innerHTML = '<i class="fas fa-check me-2"></i>Create CMS User';
+    });
+    
     // Reset form when modal closes
     document.getElementById('createCmsUserModal').addEventListener('hidden.bs.modal', function() {
         document.getElementById('createCmsUserForm').reset();
