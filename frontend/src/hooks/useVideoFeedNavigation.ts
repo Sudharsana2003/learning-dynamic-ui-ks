@@ -1,7 +1,9 @@
 import { useState, useEffect, useRef, useCallback } from "react";
-import { FlatList, ViewToken } from "react-native";
+import { FlatList, ViewToken, Dimensions } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
 import type { Episode } from "./useEpisodeData";
+import { useScrollRestriction } from "./useScrollRestriction";
 
 export const useVideoFeedNavigation = (
   episodes: Episode[],
@@ -97,6 +99,22 @@ export const useVideoFeedNavigation = (
     waitForInteraction: false,
   };
 
+  // Calculate item height for scroll restriction
+  const insets = useSafeAreaInsets();
+  const { height } = Dimensions.get('window');
+  const itemHeight = height - insets.top - insets.bottom;
+
+  // Use scroll restriction hook:
+  // 1. Prevent multi-episode swiping for ALL episodes (one swipe = one episode max)
+  // 2. Block forward navigation completely if current episode is locked
+  const { onScroll, onScrollBeginDrag, onScrollEndDrag, onMomentumScrollEnd } = useScrollRestriction(
+    episodes,
+    activeIndex,
+    flatListRef,
+    (episode) => episode.locked === true, // Only restrict forward for locked episodes
+    itemHeight
+  );
+
   return {
     activeIndex,
     hasOpenModal,
@@ -106,5 +124,9 @@ export const useVideoFeedNavigation = (
     onViewableItemsChanged,
     viewabilityConfig,
     isInitializing: !hasInitialized.current,
+    onScroll,
+    onScrollBeginDrag,
+    onScrollEndDrag,
+    onMomentumScrollEnd,
   };
 };

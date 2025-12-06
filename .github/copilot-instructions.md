@@ -747,6 +747,88 @@ from notification.expo_service import ExpoPushService
 ExpoPushService.send_to_all_users("New Episode!", "Watch now!")
 ```
 
+### 6. Video Feed Navigation & Scroll Restriction
+
+**Architecture**: Vertical video feed with FlatList pagination, enforcing single-episode navigation and locked episode restrictions.
+
+**Component Hierarchy**:
+```
+VideoFeedScreen (FlatList container)
+  ↓
+VideoFeedItem (single episode wrapper)
+  ↓
+VideoScreen (video player + controls)
+```
+
+**Navigation Pattern**:
+```typescript
+// frontend/src/hooks/useVideoFeedNavigation.ts
+// Manages FlatList state, episode selection, and scroll restrictions
+export const useVideoFeedNavigation = (episodes, selectedEpisodeId) => {
+  // Returns: activeIndex, flatListRef, handleSelectEpisode, scroll handlers
+  // Composes useScrollRestriction hook for scroll behavior enforcement
+}
+
+// frontend/src/hooks/useScrollRestriction.ts
+// Reusable hook for enforcing scroll boundaries
+export const useScrollRestriction = (items, activeIndex, flatListRef, shouldRestrict, itemHeight) => {
+  // Returns: onScroll, onScrollBeginDrag, onScrollEndDrag, onMomentumScrollEnd
+}
+```
+
+**Critical Scroll Behaviors**:
+
+1. **Single-Episode Swiping (Universal)**:
+   - Users can only swipe to adjacent episode (±1) regardless of swipe force
+   - Prevents multi-episode jumps from momentum or aggressive swiping
+   - Calculates target index in real-time: `targetIndex = Math.round(scrollY / itemHeight)`
+   - If `indexDelta > 1`, immediately clamps to adjacent episode with no animation
+   - Medium haptic feedback on multi-swipe attempt
+
+2. **Locked Episode Restriction**:
+   - Blocks forward scrolling completely if `episode.locked === true`
+   - Allows backward scrolling to previously unlocked episodes
+   - Triggers at 30% scroll threshold (`itemHeight * 0.3`)
+   - Snaps back to current position with warning haptic feedback
+   - User sees slight scroll preview but cannot complete swipe
+
+3. **FlatList Configuration**:
+```typescript
+<FlatList
+  pagingEnabled={!hasOpenModal}
+  scrollEnabled={!hasOpenModal && displayEpisodes.length > 1}
+  decelerationRate="fast"
+  disableIntervalMomentum={true}  // Critical: prevents momentum multi-swipe
+  scrollEventThrottle={16}         // 60fps scroll monitoring
+  onScroll={onScroll}              // Real-time boundary enforcement
+  onScrollBeginDrag={onScrollBeginDrag}
+  onScrollEndDrag={onScrollEndDrag}
+  onMomentumScrollEnd={onMomentumScrollEnd}  // Catches force-swipes
+/>
+```
+
+4. **Scroll Event Flow**:
+   - `onScrollBeginDrag`: Captures initial position, resets feedback flags
+   - `onScroll` (every 16ms): Monitors scroll delta, enforces boundaries in real-time
+   - `onScrollEndDrag`: Final position check after user releases
+   - `onMomentumScrollEnd`: Catches any momentum-based jumps, corrects to adjacent episode
+
+**When to Modify**:
+- **New scroll restrictions**: Update `shouldRestrict` callback in `useVideoFeedNavigation`
+- **Different scroll behavior**: Adjust thresholds in `useScrollRestriction` (currently 30% for locked, indexDelta > 1 for multi-swipe)
+- **Other list-based screens**: Reuse `useScrollRestriction` hook with custom `shouldRestrict` logic
+- **Analytics**: Add tracking to scroll restriction events (currently has haptic feedback only)
+
+**Type Requirements**:
+```typescript
+// Episodes must include locked status
+type Episode = {
+  id: number;
+  locked?: boolean;
+  // ... other fields
+}
+```
+
 ## File Structure Priorities
 
 When working on features, focus on these key directories:
@@ -756,6 +838,7 @@ When working on features, focus on these key directories:
 - `backend/admin_dashboard/` - Django templates-based CMS with role-based access
 - `frontend/src/api/` - API integration layer
 - `frontend/src/components/` - Reusable UI components
+- `frontend/src/hooks/` - Custom React hooks (navigation, analytics, caching)
 
 ## Additional Documentation
 

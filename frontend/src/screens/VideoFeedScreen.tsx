@@ -91,6 +91,7 @@ const VideoFeedScreen: React.FC = () => {
   }, [selectedEpisodeId, earlyPlaybackData, getCachedMetadata, getMetadata, setPlaybackData]);
   
   // Navigation & UI state hook
+  // Includes scroll restriction to prevent swiping to next episode when current is locked
   const { 
     activeIndex, 
     hasOpenModal, 
@@ -99,7 +100,11 @@ const VideoFeedScreen: React.FC = () => {
     handleSelectEpisode,
     onViewableItemsChanged,
     viewabilityConfig,
-    isInitializing
+    isInitializing,
+    onScroll,
+    onScrollBeginDrag,
+    onScrollEndDrag,
+    onMomentumScrollEnd,
   } = useVideoFeedNavigation(episodes, selectedEpisodeId);
   
   // Analytics hook
@@ -245,11 +250,17 @@ const VideoFeedScreen: React.FC = () => {
           scrollEnabled={!hasOpenModal && displayEpisodes.length > 1}
           snapToAlignment="start"
           decelerationRate="fast"
+          disableIntervalMomentum={true}
           showsVerticalScrollIndicator={false}
           style={{ flex: 1, backgroundColor: 'black' }}
           renderItem={renderItem}
           onViewableItemsChanged={onViewableItemsChanged}
           viewabilityConfig={viewabilityConfig}
+          onScroll={onScroll}
+          onScrollBeginDrag={onScrollBeginDrag}
+          onScrollEndDrag={onScrollEndDrag}
+          onMomentumScrollEnd={onMomentumScrollEnd}
+          scrollEventThrottle={16}
           getItemLayout={(_, i) => ({
             length: safeHeight,
             offset: safeHeight * i,

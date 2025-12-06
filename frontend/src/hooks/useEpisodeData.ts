@@ -10,6 +10,10 @@ export type Episode = {
   episode_number?: number;
   description?: string;
   thumbnail_url?: string;
+  locked?: boolean;
+  show?: {
+    thumbnail?: string;
+  };
 };
 
 export type PlaybackData = {
