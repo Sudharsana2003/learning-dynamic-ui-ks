@@ -7,6 +7,9 @@ export type Episode = {
   name?: string;
   title?: string;
   coin_cost?: number;
+  episode_number?: number;
+  description?: string;
+  thumbnail_url?: string;
 };
 
 export type PlaybackData = {

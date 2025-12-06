@@ -18,6 +18,7 @@ interface VideoFeedItemProps {
   refreshPlaybackData: (episodeId: number) => Promise<void>;
   isLoadingEpisodes?: boolean;
   isLoadingPlayback?: boolean;
+  isInitializing?: boolean;
   // Video cache functions (shared across all videos)
   getStreamData: (episodeId: number, languageCode?: string) => Promise<any>;
   getCachedStream: (episodeId: number) => any | null;
@@ -39,6 +40,7 @@ const VideoFeedItem: React.FC<VideoFeedItemProps> = React.memo(({
   refreshPlaybackData,
   isLoadingEpisodes = false,
   isLoadingPlayback = false,
+  isInitializing = false,
   getStreamData,
   getCachedStream,
   getMetadata,
@@ -48,7 +50,9 @@ const VideoFeedItem: React.FC<VideoFeedItemProps> = React.memo(({
 }) => {
   const insets = useSafeAreaInsets();
   const safeHeight = height - insets.top - insets.bottom;
-  const isActive = index === activeIndex;
+  // Don't mark as active during initialization to prevent showing loading state for wrong episode
+  const isActive = !isInitializing && index === activeIndex;
+
 
   return (
     <View style={{ 
@@ -60,7 +64,7 @@ const VideoFeedItem: React.FC<VideoFeedItemProps> = React.memo(({
         episodeId={episode.id}
         episodePlayback={episodePlayback}
         isActive={isActive}
-        currentEpisodeNumber={index + 1}
+        currentEpisodeNumber={episode?.episode_number || index + 1}
         episodesLength={episodes.length}
         episodes={episodes}
         onSelectEpisode={onSelectEpisode}
@@ -87,7 +91,8 @@ const VideoFeedItem: React.FC<VideoFeedItemProps> = React.memo(({
     prevProps.episodePlayback === nextProps.episodePlayback &&
     prevProps.episodes.length === nextProps.episodes.length &&
     prevProps.isLoadingEpisodes === nextProps.isLoadingEpisodes &&
-    prevProps.isLoadingPlayback === nextProps.isLoadingPlayback
+    prevProps.isLoadingPlayback === nextProps.isLoadingPlayback &&
+    prevProps.isInitializing === nextProps.isInitializing
   );
 });
 

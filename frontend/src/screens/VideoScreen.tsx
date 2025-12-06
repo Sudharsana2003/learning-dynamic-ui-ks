@@ -260,8 +260,8 @@ const VideoScreen = ({
 
   // Calculate unified loading state after all dependencies are declared
   const hasStreamData = streamData?.stream_url != null;
-  // Keep loader visible until: data loaded AND player initialized
-  const isLoading = !isInitialLoadComplete && (isLoadingEpisodes || isLoadingPlayback || loadingStream || !hasStreamData || !playerInitialized);
+  // Keep loader visible until: data loaded AND player initialized (only for active videos)
+  const isLoading = isActive && !isInitialLoadComplete && (isLoadingEpisodes || isLoadingPlayback || loadingStream || !hasStreamData || !playerInitialized);
 
   // Get user preferences from context (replaces SecureStore access)
   const {

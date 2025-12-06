@@ -12,30 +12,26 @@ import { ContinueWatchingCarousel } from './ContinueWatchingCarousel';
 import { useContinueWatching } from '../hooks/useContinueWatching';
 
 interface ContinueWatchingSectionProps {
-  onEpisodePress?: (episodeId: number) => void;
   onSeriesPress: (showId: number, episodeId: number) => void;
-  displayMode?: 'carousel' | 'list';
   limit?: number;
   genreFilter?: string;
+  isScreenFocused?: boolean;
 }
 
 export const ContinueWatchingSection: React.FC<ContinueWatchingSectionProps> = ({
-  onEpisodePress,
   onSeriesPress,
-  displayMode = 'carousel',
   limit = 6,
-  genreFilter
+  genreFilter,
+  isScreenFocused = true
 }) => {
   const { 
-    episodes, 
     series, 
     isLoading, 
-    error, 
-    refreshContinueWatching 
-  } = useContinueWatching(limit, limit, true, genreFilter);
+    error
+  } = useContinueWatching(limit, limit, true, genreFilter, isScreenFocused);
 
   // Don't render if no content and not loading
-  if (!isLoading && !series.length && !episodes.length) {
+  if (!isLoading && !series.length) {
     return null;
   }
 
@@ -43,9 +39,6 @@ export const ContinueWatchingSection: React.FC<ContinueWatchingSectionProps> = (
     onSeriesPress(seriesId, episodeId);
   };
 
-  const handleEpisodePress = (episodeId: number) => {
-    onEpisodePress?.(episodeId);
-  };
 
   return (
     <View style={styles.container}>

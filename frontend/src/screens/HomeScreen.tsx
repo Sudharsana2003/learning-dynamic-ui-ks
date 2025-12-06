@@ -15,7 +15,7 @@ import ReserveDrawer from "../components/home/ReserveDrawer";
 import StyledReservedPopup from "../components/StyledReservedPopup";
 import ComingSoonCarousel from "../components/home/comingSoonCarousel";
 import CoinPurchaseModal from "../components/home/CoinPurchaseModal";
-import { useNavigation } from "@react-navigation/native";
+import { useNavigation, useIsFocused } from "@react-navigation/native";
 import { usePurchaseToast } from "../hooks/usePurchaseToast";
 import StyledPurchaseSuccessfulToast from "../components/common/StyledPurchaseSuccessfulToast";
 import { useTranslation } from "react-i18next";
@@ -46,6 +46,7 @@ interface SectionLoadingState {
 
 const HomeScreen = () => {
   const navigation = useNavigation<any>();
+  const isFocused = useIsFocused();
   const { t } = useTranslation();
 
   // Toast hook for purchase success
@@ -507,6 +508,7 @@ const HomeScreen = () => {
           displayMode="carousel"
           limit={6}
           genreFilter={!isNewGenreSelected ? currentGenreName : undefined}
+          isScreenFocused={isFocused}
         />
 
         {/* Watch it Again Section - available in all genres */}

@@ -98,7 +98,8 @@ const VideoFeedScreen: React.FC = () => {
     flatListRef, 
     handleSelectEpisode,
     onViewableItemsChanged,
-    viewabilityConfig 
+    viewabilityConfig,
+    isInitializing
   } = useVideoFeedNavigation(episodes, selectedEpisodeId);
   
   // Analytics hook
@@ -122,6 +123,12 @@ const VideoFeedScreen: React.FC = () => {
   // Uses cache to prevent duplicate API calls
   useEffect(() => {
     if (episodes.length === 0) return;
+    
+    // Skip during initialization to prevent loading wrong episode (index 0)
+    if (isInitializing && selectedEpisodeId) {
+      return;
+    }
+    
     const episodeId = episodes[activeIndex]?.id;
     if (!episodeId) return;
     
@@ -148,7 +155,7 @@ const VideoFeedScreen: React.FC = () => {
     }).catch((error) => {
       console.error(`Failed to fetch metadata for episode ${episodeId}:`, error);
     });
-  }, [episodes, activeIndex, playbackData, getCachedMetadata, getMetadata, setPlaybackData]);
+  }, [episodes, activeIndex, playbackData, getCachedMetadata, getMetadata, setPlaybackData, isInitializing, selectedEpisodeId]);
 
   // Enhanced select episode handler with analytics
   const handleSelectEpisodeWithAnalytics = (episodeId: number) => {
@@ -206,6 +213,7 @@ const VideoFeedScreen: React.FC = () => {
         refreshPlaybackData={refreshPlaybackData}
         isLoadingEpisodes={isLoading}
         isLoadingPlayback={isLoadingPlayback}
+        isInitializing={isInitializing}
         getStreamData={getStreamData}
         getCachedStream={getCachedStream}
         getMetadata={getMetadata}

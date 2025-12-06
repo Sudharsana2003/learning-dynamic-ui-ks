@@ -616,6 +616,32 @@ FIREBASE_CREDENTIALS=...  # JSON credentials for FCM
 
 ## API Patterns & Security
 
+### Continue Watching & Video Feed Navigation
+**Continue Watching displays series cards** with resume progress, showing the next unwatched episode for each series. When clicking a card:
+- Navigation passes both `showId` and `episodeId` (the specific episode to resume)
+- VideoFeedScreen loads all episodes for the show
+- Initial scroll position set to the resume episode (not always index 0)
+- Other sections (Latest Release, You Might Like) start from first episode (index 0)
+
+**Critical Implementation:**
+```typescript
+// useVideoFeedNavigation handles initial index calculation
+// - Sets activeIndex IMMEDIATELY when episodes load (not in useEffect delay)
+// - Returns isInitializing flag to prevent loading wrong episode
+// - Only marks video as active after correct index is determined
+
+// VideoFeedScreen skips metadata fetch during initialization
+if (isInitializing && selectedEpisodeId) return; // Prevents loading episode at index 0
+
+// VideoScreen only shows loading when active
+const isLoading = isActive && !isInitialLoadComplete && (...conditions);
+```
+
+**Auto-refresh behavior:**
+- Continue Watching API refreshes every 60 seconds **only when HomeScreen is focused**
+- Uses `useIsFocused()` hook to prevent calls when user navigates away
+- Reduces unnecessary API calls
+
 ### Video Streaming Flow (2-API Pattern)
 ```python
 # Industry-standard pattern: 2 API calls for video playback

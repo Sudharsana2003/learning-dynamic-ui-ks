@@ -22,7 +22,8 @@ export const useContinueWatching = (
   limit = 10,
   seriesLimit = 6,
   autoRefresh = true,
-  genreFilter?: string
+  genreFilter?: string,
+  isScreenFocused = true
 ): UseContinueWatchingResult => {
   const [episodes, setEpisodes] = useState<ContinueWatchingEpisode[]>([]);
   const [series, setSeries] = useState<ContinueWatchingSeries[]>([]);
@@ -59,12 +60,12 @@ export const useContinueWatching = (
     refreshContinueWatching();
   }, [refreshContinueWatching]);
 
-  // Auto-refresh when app comes to foreground (if enabled)
+  // Auto-refresh when app comes to foreground (if enabled and screen is focused)
   useEffect(() => {
-    if (!autoRefresh) return;
+    if (!autoRefresh || !isScreenFocused) return;
 
     const handleContinueWatchingRefresh = (nextAppState: string) => {
-      if (nextAppState === 'active') {
+      if (nextAppState === 'active' && isScreenFocused) {
         refreshContinueWatching();
       }
     };
@@ -72,9 +73,9 @@ export const useContinueWatching = (
     // Use React Native's AppState for proper mobile app state management
     const subscription = AppState.addEventListener('change', handleContinueWatchingRefresh);
 
-    // Also refresh periodically when app is active
+    // Also refresh periodically when app is active and screen is focused
     const interval = setInterval(() => {
-      if (AppState.currentState === 'active') {
+      if (AppState.currentState === 'active' && isScreenFocused) {
         refreshContinueWatching();
       }
     }, 60000); // Refresh every minute when active
@@ -83,7 +84,7 @@ export const useContinueWatching = (
       subscription?.remove();
       clearInterval(interval);
     };
-  }, [autoRefresh, refreshContinueWatching]);
+  }, [autoRefresh, refreshContinueWatching, isScreenFocused]);
 
   return {
     episodes,
