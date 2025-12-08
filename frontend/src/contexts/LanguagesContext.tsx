@@ -13,7 +13,7 @@
  * to get episode-specific available audio tracks.
  */
 
-import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useEffect, ReactNode, useCallback } from 'react';
 import { getLanguages } from '../api/auth';
 import { authManager } from '../utils/AuthManager';
 import { TokenManagerEvent } from '../types/tokenManager';
@@ -42,7 +42,7 @@ export const LanguagesProvider: React.FC<{ children: ReactNode }> = ({ children 
   const [error, setError] = useState<string | null>(null);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
 
-  const fetchLanguages = async () => {
+  const fetchLanguages = useCallback(async () => {
     try {
       setIsLoading(true);
       setError(null);
@@ -60,17 +60,16 @@ export const LanguagesProvider: React.FC<{ children: ReactNode }> = ({ children 
     } finally {
       setIsLoading(false);
     }
-  };
+  }, []);
 
   // Initialize with not loading if no initial auth check needed
   useEffect(() => {
     // Don't fetch immediately on mount - wait for AuthSync to trigger fetchIfAuthenticated
     setIsLoading(false);
-    console.log('[LanguagesContext] Context initialized, waiting for authentication trigger...');
   }, []);
 
   // Public method to fetch languages if user is authenticated
-  const fetchIfAuthenticated = async () => {
+  const fetchIfAuthenticated = useCallback(async () => {
     try {
       const token = await authManager.getValidToken();
       if (token && languages.length === 0) {
@@ -80,7 +79,7 @@ export const LanguagesProvider: React.FC<{ children: ReactNode }> = ({ children 
     } catch (error) {
       console.error('[LanguagesContext] Error in fetchIfAuthenticated:', error);
     }
-  };
+  }, [fetchLanguages]);
 
   return (
     <LanguagesContext.Provider value={{ languages, isLoading, error, refetch: fetchLanguages, fetchIfAuthenticated }}>

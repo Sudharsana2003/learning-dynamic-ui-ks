@@ -492,7 +492,11 @@ const HomeScreen = () => {
     ]
   );
 
-  const renderListHeader = useCallback(() => {
+  const renderListHeader = useCallback((genreIndex: number) => {
+    if (genreIndex !== activeGenreIndex) {
+      return null;
+    }
+
     return (
       <View>
         {/* Continue Watching Section - available in all genres */}
@@ -505,7 +509,6 @@ const HomeScreen = () => {
               episodeId,
             });
           }}
-          displayMode="carousel"
           limit={6}
           genreFilter={!isNewGenreSelected ? currentGenreName : undefined}
           isScreenFocused={isFocused}
@@ -521,7 +524,6 @@ const HomeScreen = () => {
               episodeId,
             });
           }}
-          displayMode="carousel"
           limit={6}
           genreFilter={!isNewGenreSelected ? currentGenreName : undefined}
         />
@@ -536,8 +538,11 @@ const HomeScreen = () => {
       </View>
     );
   }, [
+    activeGenreIndex,
     comingSoonCarouselData,
     isNewGenreSelected,
+    currentGenreName,
+    isFocused,
     handleReservePress,
     navigation,
   ]);
@@ -595,9 +600,7 @@ const HomeScreen = () => {
               renderItem={renderRow}
               keyExtractor={(s) => `${index}-${s.key}`}
               showsVerticalScrollIndicator={false}
-              ListHeaderComponent={
-                index === activeGenreIndex ? renderListHeader : null
-              }
+              ListHeaderComponent={renderListHeader(index)}
               scrollEnabled={index === activeGenreIndex}
               style={{ flex: 1 }}
               directionalLockEnabled={true}

@@ -166,6 +166,11 @@ export const UserPreferencesProvider: React.FC<
 
   // Sync language and profile from backend (called after login)
   const syncFromBackend = useCallback(async () => {
+    // Don't sync if already loading or if profile already exists
+    if (isProfileLoading || userProfile !== null) {
+      return;
+    }
+
     setIsProfileLoading(true);
     try {
       const response = await apiClient.get("/user/profile/");
@@ -212,7 +217,7 @@ export const UserPreferencesProvider: React.FC<
     } finally {
       setIsProfileLoading(false);
     }
-  }, []);
+  }, [isProfileLoading, userProfile, resolveAndApplyLanguage, translationLanguages.length]);
 
   const setSelectedLanguage = useCallback(async (language: string) => {
     try {

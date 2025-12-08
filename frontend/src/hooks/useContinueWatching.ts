@@ -58,7 +58,7 @@ export const useContinueWatching = (
   // Initial load
   useEffect(() => {
     refreshContinueWatching();
-  }, [refreshContinueWatching]);
+  }, []);
 
   // Auto-refresh when app comes to foreground (if enabled and screen is focused)
   useEffect(() => {

@@ -14,7 +14,6 @@ import { useWatchAgain } from '../hooks/useWatchAgain';
 interface WatchAgainSectionProps {
   onEpisodePress?: (episodeId: number) => void;
   onSeriesPress: (showId: number, episodeId: number) => void;
-  displayMode?: 'carousel' | 'list';
   limit?: number;
   genreFilter?: string;
 }
@@ -22,8 +21,6 @@ interface WatchAgainSectionProps {
 export const WatchAgainSection: React.FC<WatchAgainSectionProps> = ({
   onEpisodePress,
   onSeriesPress,
-  displayMode = 'carousel',
-  limit = 6,
   genreFilter
 }) => {
   const { 

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { getWatchAgainSeries, getWatchAgainEpisodes, WatchAgainSeries, WatchAgainEpisode } from '../api/continueWatching';
 
 interface UseWatchAgainReturn {
@@ -15,7 +15,7 @@ export const useWatchAgain = (genreFilter?: string): UseWatchAgainReturn => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const fetchWatchAgainData = async () => {
+  const fetchWatchAgainData = useCallback(async () => {
     try {
       setLoading(true);
       setError(null);
@@ -35,11 +35,11 @@ export const useWatchAgain = (genreFilter?: string): UseWatchAgainReturn => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [genreFilter]);
 
   useEffect(() => {
     fetchWatchAgainData();
-  }, [genreFilter]);
+  }, [fetchWatchAgainData]);
 
   const refetch = () => {
     fetchWatchAgainData();
