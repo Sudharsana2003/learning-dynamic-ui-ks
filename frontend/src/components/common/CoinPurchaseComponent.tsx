@@ -45,16 +45,18 @@ const CoinPurchaseComponent: React.FC<CoinPurchaseComponentProps> = ({
   const { t } = useTranslation();
   const [coinPackages, setCoinPackages] = useState<CoinPackage[]>([]);
   const [loading, setLoading] = useState(false);
+  const [fetchLoading, setFetchLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [fetchError, setFetchError] = useState<string | null>(null);
 
   // Initialize commerce analytics
   const { logPurchaseStart, logPurchaseComplete, logPurchaseFailed } =
     useCommerceAnalytics();
   const fetchCoinPackages = async () => {
     try {
-      setLoading(true);
+      setFetchLoading(true);
       onLoadingChange?.(true);
-      setError(null);
+      setFetchError(null);
       onErrorChange?.(false);
       const response = await getCoinPackages();
       setCoinPackages(response.data);
@@ -72,10 +74,10 @@ const CoinPurchaseComponent: React.FC<CoinPurchaseComponentProps> = ({
       });
     } catch (error) {
       console.error("Failed to fetch coin packages:", error);
-      setError(t("coin_purchase_component.load_error"));
+      setFetchError(t("coin_purchase_component.load_error"));
       onErrorChange?.(true);
     } finally {
-      setLoading(false);
+      setFetchLoading(false);
       onLoadingChange?.(false);
     }
   };
@@ -84,7 +86,9 @@ const CoinPurchaseComponent: React.FC<CoinPurchaseComponentProps> = ({
   }, []);
 
   const handlePurchase = async (pkg: CoinPackage) => {
-    // Track PostHog: User clicked on a coin package to initiate purchase
+    setError(null);
+    onErrorChange?.(false);
+
     await trackEvent("coin_purchase_initiated", {
       package_id: pkg.id,
       coins: pkg.coins,
@@ -152,7 +156,7 @@ const CoinPurchaseComponent: React.FC<CoinPurchaseComponentProps> = ({
         });
       },
       onSuccess: async (totalCoins, price, currency) => {
-        // Clear error state on successful purchase
+        setError(null);
         onErrorChange?.(false);
 
         // Track PostHog: Purchase successful - critical for revenue tracking
@@ -197,8 +201,18 @@ const CoinPurchaseComponent: React.FC<CoinPurchaseComponentProps> = ({
   };
   return (
     <View style={styles.container}>
-      {/* Loading State with Lottie */}
-      {loading && (
+      {fetchError ? (
+        <View style={styles.errorContainer}>
+          <BuyCoinsError
+            width={scaleSize(60)}
+            height={scaleSize(60)}
+            style={styles.errorIcon}
+          />
+          <GlobalText style={[typography.bodyText, styles.errorText]}>
+            Loading Failed Please. Try again in a moment
+          </GlobalText>
+        </View>
+      ) : fetchLoading ? (
         <View style={styles.loadingContainer}>
           <LottieView
             source={require("../../assets/animations/coin_loading.json")}
@@ -210,76 +224,84 @@ const CoinPurchaseComponent: React.FC<CoinPurchaseComponentProps> = ({
             Loading packages...
           </GlobalText>
         </View>
-      )}
+      ) : null}
 
-      {/* Error State */}
       {error && (
         <View style={styles.errorContainer}>
-          <BuyCoinsError
-            width={scaleSize(60)}
-            height={scaleSize(60)}
-            style={styles.errorIcon}
-          />
-          <GlobalText style={[typography.smallText, styles.errorText]}>
-            Loading Failed Please. Try again in a moment
+          <GlobalText style={[typography.bodyText, styles.errorTextRed]}>
+            Payment failed. Please try again.
           </GlobalText>
         </View>
       )}
 
-      {/* Coin Packages */}
-      <ScrollView showsVerticalScrollIndicator={false}>
-        {coinPackages.map((pkg) => (
-          <Pressable
-            key={pkg.id}
-            onPress={() => handlePurchase(pkg)}
-            disabled={loading}
-          >
-            <LinearGradient
-              colors={["#FFE99E", "#FED974"]}
-              style={styles.packageItem}
-            >
-              <View style={styles.coinIcon}>
-                <CoinIcon width={scaleSize(40)} height={scaleSize(40)} />
-              </View>
-
-              <View style={styles.packageContent}>
-                <View style={styles.packageHeader}>
-                  <GlobalText style={[typography.bodyText, styles.coinAmount]}>
-                    {pkg.coins} {t("coin_purchase_component.coins")}
-                  </GlobalText>
-                  <GlobalText style={[typography.bodyText, styles.price]}>
-                    {pkg.currency === "INR" ? "₹" : "$"}
-                    {pkg.price}
-                  </GlobalText>
-                </View>
-
-                <View style={styles.packageDetails}>
-                  {pkg.bonus_coins && (
-                    <GlobalText style={[typography.bodyText, styles.bonusText]}>
-                      + {pkg.bonus_coins}{" "}
-                      {t("coin_purchase_component.bonus_coins")}
-                    </GlobalText>
-                  )}
-                  <GlobalText
-                    style={[typography.bodyText, styles.pricePerCoin]}
-                  >
-                    {pkg.currency === "INR" ? "₹" : "$"}
-                    {(pkg.price / (pkg.coins + (pkg.bonus_coins || 0))).toFixed(
-                      2
-                    )}
-                    /{t("coin_purchase_component.per_coin")}
-                  </GlobalText>
-                </View>
-              </View>
-            </LinearGradient>
-          </Pressable>
-        ))}
-
-        {/* Secure Payment Section */}
-        <View style={styles.securePaymentContainer}>
-          <SecurePaymentBg width="100%" height={scaleSize(150)} />
+      {loading && (
+        <View style={styles.errorContainer}>
+          <GlobalText style={[typography.bodyText, styles.errorText]}>
+            Loading...
+          </GlobalText>
         </View>
-      </ScrollView>
+      )}
+
+      {!fetchLoading && coinPackages.length > 0 && (
+        <ScrollView showsVerticalScrollIndicator={false}>
+          {coinPackages.map((pkg) => (
+            <Pressable
+              key={pkg.id}
+              onPress={() => handlePurchase(pkg)}
+              disabled={loading}
+            >
+              <LinearGradient
+                colors={["#FFE99E", "#FED974"]}
+                style={styles.packageItem}
+              >
+                <View style={styles.coinIcon}>
+                  <CoinIcon width={scaleSize(40)} height={scaleSize(40)} />
+                </View>
+
+                <View style={styles.packageContent}>
+                  <View style={styles.packageHeader}>
+                    <GlobalText
+                      style={[typography.bodyText, styles.coinAmount]}
+                    >
+                      {pkg.coins} {t("coin_purchase_component.coins")}
+                    </GlobalText>
+                    <GlobalText style={[typography.bodyText, styles.price]}>
+                      {pkg.currency === "INR" ? "₹" : "$"}
+                      {pkg.price}
+                    </GlobalText>
+                  </View>
+
+                  <View style={styles.packageDetails}>
+                    {pkg.bonus_coins && (
+                      <GlobalText
+                        style={[typography.bodyText, styles.bonusText]}
+                      >
+                        + {pkg.bonus_coins}{" "}
+                        {t("coin_purchase_component.bonus_coins")}
+                      </GlobalText>
+                    )}
+                    <GlobalText
+                      style={[typography.bodyText, styles.pricePerCoin]}
+                    >
+                      {pkg.currency === "INR" ? "₹" : "$"}
+                      {(
+                        pkg.price /
+                        (pkg.coins + (pkg.bonus_coins || 0))
+                      ).toFixed(2)}
+                      /{t("coin_purchase_component.per_coin")}
+                    </GlobalText>
+                  </View>
+                </View>
+              </LinearGradient>
+            </Pressable>
+          ))}
+
+          {/* Secure Payment Section */}
+          <View style={styles.securePaymentContainer}>
+            <SecurePaymentBg width="100%" height={scaleSize(150)} />
+          </View>
+        </ScrollView>
+      )}
     </View>
   );
 };
@@ -316,6 +338,11 @@ const styles = StyleSheet.create({
   },
   errorText: {
     color: "#FFFFFF",
+    textAlign: "center",
+    fontSize: scaleFontSize(14),
+  },
+  errorTextRed: {
+    color: "#FF0000",
     textAlign: "center",
     fontSize: scaleFontSize(14),
   },
