@@ -1,40 +1,63 @@
 import { useState, useEffect, useRef, useCallback } from "react";
-import { FlatList, ViewToken } from "react-native";
+import { FlatList, ViewToken, Dimensions } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
 import type { Episode } from "./useEpisodeData";
+import { useScrollRestriction } from "./useScrollRestriction";
 
 export const useVideoFeedNavigation = (
   episodes: Episode[],
   selectedEpisodeId?: number
 ) => {
-  const [activeIndex, setActiveIndex] = useState(0);
+  // Calculate initial index synchronously to prevent flickering
+  const getInitialIndex = () => {
+    if (episodes.length === 0 || !selectedEpisodeId) return 0;
+    const index = episodes.findIndex((e) => e.id === selectedEpisodeId);
+    return index >= 0 ? index : 0;
+  };
+
+  const [activeIndex, setActiveIndex] = useState(() => getInitialIndex());
   const [hasOpenModal, setHasOpenModal] = useState(false);
   const flatListRef = useRef<FlatList<Episode>>(null);
   const hasInitialized = useRef(false);
+  const [isReadyForInteraction, setIsReadyForInteraction] = useState(false);
 
-  // Set initial active index for selected episode
-  // Note: FlatList's initialScrollIndex handles the actual scrolling
-  // Only run on initial mount to avoid resetting during episodes refresh
+  // Update activeIndex when episodes load (only runs once)
   useEffect(() => {
-    if (episodes.length === 0 || !selectedEpisodeId) return;
+    if (episodes.length === 0 || hasInitialized.current) {
+      return;
+    }
 
-    // Only set initial index once
-    if (hasInitialized.current) return;
+    // If no specific episode selected, start from index 0
+    if (!selectedEpisodeId) {
+      hasInitialized.current = true;
+      setIsReadyForInteraction(true);
+      return;
+    }
 
     const selectedIndex = episodes.findIndex((e) => e.id === selectedEpisodeId);
 
-    if (selectedIndex >= 0) {
-      console.log(
-        `🎯 Setting initial episode ${selectedEpisodeId} at index ${selectedIndex}`
-      );
-      setActiveIndex(selectedIndex);
+    if (selectedIndex !== -1) {
+      // Mark as initialized IMMEDIATELY to prevent metadata fetch for wrong episode
       hasInitialized.current = true;
-    } else if (selectedEpisodeId && selectedIndex === -1) {
-      console.warn(
-        `⚠️ Deep link: Episode ${selectedEpisodeId} not found in show`
-      );
+      
+      // Only update if different to prevent unnecessary re-render
+      if (activeIndex !== selectedIndex) {
+        setActiveIndex(selectedIndex);
+      }
+      
+      // Enable interactions immediately so metadata fetch can proceed with correct index
+      setIsReadyForInteraction(true);
+      
+      // Scroll to it after a short delay for UI stability
+      setTimeout(() => {
+        flatListRef.current?.scrollToIndex({
+          index: selectedIndex,
+          animated: false,
+        });
+      }, 250);
     }
-  }, [episodes, selectedEpisodeId]);
+  }, [episodes, selectedEpisodeId, activeIndex]);
 
   const handleSelectEpisode = useCallback(
     (episodeId: number) => {
@@ -43,13 +66,7 @@ export const useVideoFeedNavigation = (
         const currentIndex = activeIndex;
         const distance = Math.abs(index - currentIndex);
 
-        // Only animate if target is adjacent (1 episode away)
-        // For larger jumps, instant scroll prevents long animations
         const shouldAnimate = distance <= 1;
-
-        console.log(
-          `👆 Manual episode selection: ${episodeId} at index ${index} (distance: ${distance}, animated: ${shouldAnimate})`
-        );
 
         flatListRef.current?.scrollToIndex({
           index,
@@ -63,61 +80,17 @@ export const useVideoFeedNavigation = (
 
   const onViewableItemsChanged = useCallback(
     (info: { viewableItems: ViewToken[]; changed: ViewToken[] }) => {
-      if (info.viewableItems.length === 0) return;
-
-      // Get all valid viewable indices
-      const viewableIndices = info.viewableItems
-        .map((item) => item.index)
-        .filter(
-          (index): index is number => index !== null && index !== undefined
-        )
-        .sort((a, b) => a - b);
-
-      if (viewableIndices.length === 0) return;
-
-      console.log(
-        `👁️ Viewable episodes: ${viewableIndices
-          .map((i) => i + 1)
-          .join(", ")} (current: ${activeIndex + 1})`
-      );
-
-      // SMART SELECTION: Find the closest episode to current position
-      let bestIndex = viewableIndices[0];
-      let minDistance = Math.abs(viewableIndices[0] - activeIndex);
-
-      for (const index of viewableIndices) {
-        const distance = Math.abs(index - activeIndex);
-        if (distance < minDistance) {
-          minDistance = distance;
-          bestIndex = index;
-        }
-      }
-
-      // SAFETY CHECK: Reject suspicious large jumps (virtualization bugs)
-      if (minDistance > 2) {
-        console.log(
-          `🚨 REJECTING suspicious jump from Episode ${
-            activeIndex + 1
-          } to Episode ${bestIndex + 1} (distance: ${minDistance})`
-        );
+      if (!isReadyForInteraction || info.viewableItems.length === 0) {
         return;
       }
 
-      // Only update if different
-      if (bestIndex !== activeIndex) {
-        console.log(
-          `📍 Smart navigation: Episode ${activeIndex + 1} → Episode ${
-            bestIndex + 1
-          }`
-        );
-
-        // Provide haptic feedback when swiping to a new episode
+      const viewableItem = info.viewableItems[0];
+      if (viewableItem.index !== null && viewableItem.index !== activeIndex) {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-
-        setActiveIndex(bestIndex);
+        setActiveIndex(viewableItem.index);
       }
     },
-    [activeIndex]
+    [activeIndex, isReadyForInteraction]
   );
 
   const viewabilityConfig = {
@@ -125,6 +98,22 @@ export const useVideoFeedNavigation = (
     minimumViewTime: 150, // Add minimum view time
     waitForInteraction: false,
   };
+
+  // Calculate item height for scroll restriction
+  const insets = useSafeAreaInsets();
+  const { height } = Dimensions.get('window');
+  const itemHeight = height - insets.top - insets.bottom;
+
+  // Use scroll restriction hook:
+  // 1. Prevent multi-episode swiping for ALL episodes (one swipe = one episode max)
+  // 2. Block forward navigation completely if current episode is locked
+  const { onScroll, onScrollBeginDrag, onScrollEndDrag, onMomentumScrollEnd } = useScrollRestriction(
+    episodes,
+    activeIndex,
+    flatListRef,
+    (episode) => episode.locked === true, // Only restrict forward for locked episodes
+    itemHeight
+  );
 
   return {
     activeIndex,
@@ -134,5 +123,10 @@ export const useVideoFeedNavigation = (
     handleSelectEpisode,
     onViewableItemsChanged,
     viewabilityConfig,
+    isInitializing: !hasInitialized.current,
+    onScroll,
+    onScrollBeginDrag,
+    onScrollEndDrag,
+    onMomentumScrollEnd,
   };
 };

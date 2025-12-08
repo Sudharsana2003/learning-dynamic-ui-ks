@@ -1,6 +1,7 @@
 {
   "common": {
-    "ok": "ശരി"
+    "ok": "ശരി",
+    "close": "അടയ്ക്കുക"
   },
   "forced_update_screen": {
     "title": "അപ്ഡേറ്റ് ആവശ്യം",
@@ -99,6 +100,9 @@
     "selection_message": "ദയവായി ഒരു ഭാഷ തിരഞ്ഞെടുക്കുക.",
     "update_error": "ഭാഷ അപ്‌ഡേറ്റ് ചെയ്യുന്നതിൽ പരാജയപ്പെട്ടു. വീണ്ടും ശ്രമിക്കുക."
   },
+  "app_language_bottom_sheet": {
+    "title": "ആപ്പ് ഭാഷ തിരഞ്ഞെടുക്കുക"
+  },
   "verification_success_screen": {
     "title": "പരിശോധിച്ചു!!",
     "message": "നിങ്ങളുടെ അക്കൗണ്ട് വിജയകരമായി പരിശോധിച്ചു",
@@ -131,6 +135,8 @@
   },
   "unlock_episode_modal": {
     "title": "എപ്പിസോഡ് അൺലോക്ക് ചെയ്യുക",
+    "this_episode": "ഈ എപ്പിസോഡ്:",
+    "your_balance": "നിങ്ങളുടെ ബാക്കി:",
     "unlock_now": "ഇപ്പോൾ അൺലോക്ക് ചെയ്യുക",
     "buy_more_coins": "കൂടുതൽ കാശുകൾ വാങ്ങുക",
     "need_more_coins": "ഈ എപ്പിസോഡ് അൺലോക്ക് ചെയ്യാൻ നിങ്ങൾക്ക് കൂടുതൽ കാശുകൾ ആവശ്യമാണ്",
@@ -147,6 +153,34 @@
   "empty_state": {
     "empty_state_title": "നിങ്ങൾ ഇതുവരെ വീഡിയോകൾ സേവ് ചെയ്തിട്ടില്ല",
     "explore_more_button": "കൂടുതൽ അന്വേഷിക്കുക"
+  },
+  "my_list_screen": {
+    "my_list_alert_title": "എന്റെ ലിസ്റ്റ്",
+    "failed_to_load_saved_episodes": "നിങ്ങളുടെ സേവ് ചെയ്ത എപ്പിസോഡുകൾ ലോഡ് ചെയ്യുന്നതിൽ പരാജയപ്പെട്ടു.",
+    "reserved_alert_title": "റിസർവ്",
+    "failed_to_load_reservations": "നിങ്ങളുടെ റിസർവേഷനുകൾ ലോഡ് ചെയ്യുന്നതിൽ പരാജയപ്പെട്ടു.",
+    "history_alert_title": "ചരിത്രം",
+    "failed_to_load_history": "നിങ്ങളുടെ ചരിത്രം ലോഡ് ചെയ്യുന്നതിൽ പരാജയപ്പെട്ടു.",
+    "remove_alert_title": "നീക്കം ചെയ്യുക",
+    "failed_to_remove_items": "ഇനങ്ങൾ നീക്കം ചെയ്യുന്നതിൽ പരാജയപ്പെട്ടു.",
+    "following_tab": "ഫോളോയിംഗ്",
+    "watch_history_tab": "കാണൽ ചരിത്രം",
+    "reserved_tab": "റിസർവ്",
+    "choose_header": "തിരഞ്ഞെടുക്കുക",
+    "cancel_button": "റദ്ദാക്കുക",
+    "untitled_show": "ശീർഷകമില്ലാത്ത ഷോ",
+    "coming_soon": "ഉടൻ വരുന്നു",
+    "online_watch_now": "ഓൺലൈൻ • ഇപ്പോൾ കാണുക",
+    "loading": "ലോഡ് ചെയ്യുന്നു...",
+    "no_more_content": "കൂടുതൽ ഉള്ളടക്കമില്ല",
+    "remove_button": "നീക്കം ചെയ്യുക",
+    "remove_videos_modal_title": "വീഡിയോകൾ നീക്കം ചെയ്യുക",
+    "remove_videos_modal_body": "തിരഞ്ഞെടുത്ത ഉള്ളടക്കം ലിസ്റ്റിൽ നിന്ന് നീക്കം ചെയ്യണമെന്ന് നിങ്ങൾക്ക് ഉറപ്പാണോ?",
+    "ep_prefix": "എപ്.",
+    "empty_state_title": "നിങ്ങൾ ഇതുവരെ വീഡിയോകൾ സേവ് ചെയ്തിട്ടില്ല",
+    "explore_more_button": "കൂടുതൽ അന്വേഷിക്കുക",
+    "most_trending_title": "ഏറ്റവും ട്രെൻഡിംഗ്",
+    "no_upcoming_videos_reserved": "വരാനിരിക്കുന്ന വീഡിയോകളൊന്നും റിസർവ് ചെയ്തിട്ടില്ല"
   },
   "trending": {
     "most_trending_title": "ഏറ്റവും ട്രെൻഡിംഗ്"

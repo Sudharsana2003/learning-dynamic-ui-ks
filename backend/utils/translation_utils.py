@@ -2,7 +2,7 @@
 Translation utilities for handling multi-language content in API responses.
 
 This module provides utilities to:
-1. Extract language preference from request headers
+1. Extract language preference from the authenticated user's profile
 2. Activate Django translation for the request language
 3. Provide fallback mechanisms for unsupported languages
 
@@ -20,41 +20,27 @@ from django.conf import settings
 
 def get_request_language(request):
     """
-    Extract language preference from request headers or user preferences.
-    
-    Priority order:
-    1. Accept-Language header (from mobile app device settings)
-    2. User's profile language preference (if authenticated)
-    3. Default language from settings
-    
+    Resolve the active language from the user's app language preference.
+
     Args:
         request: Django HttpRequest object
-        
+
     Returns:
         str: Language code (e.g., 'en', 'ta', 'te', 'kn', 'ml')
     """
-    # Get language from Accept-Language header (set by mobile app based on device language)
-    accept_language = request.META.get('HTTP_ACCEPT_LANGUAGE', '').lower()
-    
-    # Supported languages from django-modeltranslation
+    fallback_language = getattr(settings, 'LANGUAGE_CODE', 'en')
     supported_languages = getattr(settings, 'LANGUAGES', [('en', 'English')])
-    supported_codes = [code for code, _ in supported_languages]
-    
-    # Check if the requested language is supported
-    if accept_language in supported_codes:
-        return accept_language
-    
-    # Fallback: Check user's audio language preference if authenticated
+    supported_codes = {code for code, _ in supported_languages}
+
     if hasattr(request, 'user') and request.user.is_authenticated:
         try:
-            user_language = getattr(request.user, 'audio_language', None)
-            if user_language and user_language.code in supported_codes:
-                return user_language.code
+            app_language = getattr(request.user, 'app_language', None)
+            if app_language and app_language.code in supported_codes:
+                return app_language.code
         except Exception:
             pass
-    
-    # Final fallback: Use default language
-    return getattr(settings, 'LANGUAGE_CODE', 'en')
+
+    return fallback_language
 
 
 def activate_request_language(language_code):

@@ -7,6 +7,13 @@ export type Episode = {
   name?: string;
   title?: string;
   coin_cost?: number;
+  episode_number?: number;
+  description?: string;
+  thumbnail_url?: string;
+  locked?: boolean;
+  show?: {
+    thumbnail?: string;
+  };
 };
 
 export type PlaybackData = {
@@ -17,6 +24,7 @@ export const useEpisodeData = (showId: number, selectedEpisodeId?: number) => {
   const [episodes, setEpisodes] = useState<Episode[]>([]);
   const [playbackData, setPlaybackData] = useState<PlaybackData>({});
   const [isLoading, setIsLoading] = useState(false);
+  const [isLoadingPlayback, setIsLoadingPlayback] = useState(false);
   
   const { handleError } = useErrorHandling('EpisodeData');
 
@@ -40,6 +48,7 @@ export const useEpisodeData = (showId: number, selectedEpisodeId?: number) => {
 
   const refreshPlaybackData = useCallback(async (episodeId: number) => {
     try {
+      setIsLoadingPlayback(true);
       const res = await getVideoPlayback(episodeId);
       setPlaybackData((prev) => ({
         ...prev,
@@ -48,6 +57,8 @@ export const useEpisodeData = (showId: number, selectedEpisodeId?: number) => {
     } catch (error) {
       console.error("Failed to refresh playback data:", error);
       handleError(error, 'refreshPlaybackData', { showAlert: false });
+    } finally {
+      setIsLoadingPlayback(false);
     }
   }, [handleError]);
 
@@ -63,6 +74,7 @@ export const useEpisodeData = (showId: number, selectedEpisodeId?: number) => {
     episodes,
     playbackData,
     isLoading,
+    isLoadingPlayback,
     refreshEpisodes,
     refreshPlaybackData,
     setPlaybackData,

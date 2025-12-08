@@ -51,7 +51,6 @@ const DeleteAccountModal: React.FC<DeleteAccountModalProps> = ({
         })
       );
     } catch (error) {
-      console.error("Delete account error:", error);
       const options = showErrorPopup(
         t("delete_account_modal.error_title"),
         t("delete_account_modal.error_message")

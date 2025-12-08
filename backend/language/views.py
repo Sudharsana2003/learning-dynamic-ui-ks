@@ -8,7 +8,16 @@ from rest_framework.permissions import IsAuthenticated
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])
 def get_languages(request):
-    """Get all available languages"""
-    languages = Language.objects.all()
+    """Get languages available for video/episode content (for audio language selection)"""
+    languages = Language.objects.filter(is_audio_supported=True)
+    serializer = LanguageSerializer(languages, many=True, context={'request': request})
+    return Response(serializer.data)
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def get_translation_languages(request):
+    """Get languages with translation support (for app UI selection)"""
+    languages = Language.objects.filter(is_translation_supported=True)
     serializer = LanguageSerializer(languages, many=True, context={'request': request})
     return Response(serializer.data)

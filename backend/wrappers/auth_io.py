@@ -6,6 +6,25 @@ from rest_framework_simplejwt.tokens import RefreshToken
 
 MESSAGE_CENTRAL_BASE_URL = "https://cpaas.messagecentral.com"
 
+def extract_message_central_error(response):
+    """
+    Extracts a clean error message from a Message Central response object.
+    Tries common fields: 'message', 'error', 'detail'.
+    Falls back to response.text or a generic message if needed.
+    """
+    try:
+        data = response.json()
+        if isinstance(data, str):
+            return data
+        return (
+            data.get("message")
+            or data.get("error")
+            or data.get("detail")
+            or "Failed to process request"
+        )
+    except Exception:
+        # If not JSON, fallback to text or generic
+        return response.text if response.text else "Failed to process request"
 
 def generate_token(customer_id):
     password = getattr(settings, "MSG_CENTRAL_PASSWORD")

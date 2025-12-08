@@ -6,6 +6,14 @@ class Language(models.Model):
     name = models.CharField(max_length=50)
     native_name = models.CharField(max_length=50, default='')
     image = models.ImageField(upload_to='language_images/', blank=True, null=True)
+    is_translation_supported = models.BooleanField(
+        default=False,
+        help_text="Whether this language has app UI translations available"
+    )
+    is_audio_supported = models.BooleanField(
+        default=True,
+        help_text="Whether this language has audio/video content available"
+    )
 
     class Meta:
         verbose_name = 'Language'

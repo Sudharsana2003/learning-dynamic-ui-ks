@@ -12,6 +12,7 @@ from django.db import transaction
 
 from django.conf import settings
 from django.http import JsonResponse
+from django.contrib.auth.signals import user_logged_in
 
 from core.posthog_client import capture_event, identify_user
 from language.models import Language
@@ -133,19 +134,24 @@ def send_otp_view(request):
         payload, status = generate_and_store_otp(phone_number_str)
         return JsonResponse(payload, status=status)
 
-    # External provider path (existing behavior)
+    # External provider path (Message Central)
+    from wrappers.auth_io import extract_message_central_error
     response = get_otp_from_message_central(country_code, phone_number)
+
     if response.status_code == 200:
         return JsonResponse(response.json())
-    elif (
-        response.status_code == 400
-        and response.json().get("message") == "REQUEST_ALREADY_EXISTS"
-    ):
-        return JsonResponse(response.json())
-    else:
-        return JsonResponse(
-            {"status": "error", "message": response.text}, status=response.status_code
-        )
+
+    # Special case: REQUEST_ALREADY_EXISTS (still a 400, but not a hard error)
+    try:
+        resp_json = response.json()
+        if response.status_code == 400 and resp_json.get("message") == "REQUEST_ALREADY_EXISTS":
+            return JsonResponse(resp_json)
+    except Exception:
+        pass
+
+    # For all other errors, extract clean error message
+    error_message = extract_message_central_error(response)
+    return JsonResponse({"status": "error", "message": error_message}, status=response.status_code)
 
 
 def track_api_login(request, user, device_info=None):
@@ -352,6 +358,9 @@ def verify_otp_view(request):
         # Track login in LoginHistory
         track_api_login(request, user, device_info)
 
+        # Send Django login signal for easyaudit
+        user_logged_in.send(sender=user.__class__, request=request, user=user)
+
         # Identify user in PostHog
         identify_user(user.id, {
             'phone': user.phone_number,
@@ -398,6 +407,9 @@ def verify_otp_view(request):
             # Track login in LoginHistory
             track_api_login(request, user, device_info)
 
+            # Send Django login signal for easyaudit
+            user_logged_in.send(sender=user.__class__, request=request, user=user)
+
             # Identify user in PostHog
             identify_user(user.id, {
                 'phone': user.phone_number,
@@ -437,13 +449,12 @@ def verify_otp_view(request):
 
     # External provider path (existing behavior)
     response = validate_otp_by_message_central(verification_id, otp_code)
-
+    from wrappers.auth_io import extract_message_central_error
     try:
         response_data = response.json()
     except ValueError:
-        return JsonResponse(
-            {"error": "Invalid response from OTP provider."}, status=502
-        )
+        error_message = extract_message_central_error(response)
+        return JsonResponse({"error": error_message}, status=502)
 
     if response_data.get("responseCode") == 200:
         # Check if this is a new user (just registered)
@@ -451,6 +462,9 @@ def verify_otp_view(request):
 
         # Track login in LoginHistory
         track_api_login(request, user, device_info)
+
+        # Send Django login signal for easyaudit
+        user_logged_in.send(sender=user.__class__, request=request, user=user)
 
         # Identify user in PostHog
         identify_user(user.id, {
@@ -480,30 +494,9 @@ def verify_otp_view(request):
                 "refresh": tokens["refresh"],
             }
         )
-    elif response_data.get("responseCode") == 702:
-        return JsonResponse(
-            {
-                "status": response_data.get("responseCode"),
-                "message": response_data.get("message"),
-            },
-            status=400,
-        )
-    elif response_data.get("responseCode") in (705, 505):
-        return JsonResponse(
-            {
-                "status": response_data.get("responseCode"),
-                "message": response_data.get("message"),
-            },
-            status=400,
-        )
-
-    return JsonResponse(
-        {
-            "status": response_data.get("responseCode"),
-            "message": response_data.get("message"),
-        },
-        status=400,
-    )
+    else:
+        error_message = extract_message_central_error(response)
+        return JsonResponse({"error": error_message}, status=400)
 
 
 @api_view(["POST"])
@@ -539,21 +532,39 @@ def update_language(request):
         # Update app (UI) language if provided
         if app_code:
             previous_app = request.user.app_language.code if request.user.app_language else None
-            app_lang = Language.objects.get(code=app_code)
-            request.user.app_language = app_lang
-            updated_fields.append("app_language")
-            response_payload["app_language"] = app_code
+            
+            # Handle "system_default" or empty string as null (system default)
+            if app_code == "system_default" or app_code == "":
+                request.user.app_language = None
+                updated_fields.append("app_language")
+                response_payload["app_language"] = None
+                
+                capture_event(
+                    'app_language_changed',
+                    request.user.id,
+                    {
+                        'new_app_language': 'system_default',
+                        'previous_app_language': previous_app,
+                        'language_name': 'System Default',
+                        'type': 'ui'
+                    }
+                )
+            else:
+                app_lang = Language.objects.get(code=app_code)
+                request.user.app_language = app_lang
+                updated_fields.append("app_language")
+                response_payload["app_language"] = app_code
 
-            capture_event(
-                'app_language_changed',
-                request.user.id,
-                {
-                    'new_app_language': app_code,
-                    'previous_app_language': previous_app,
-                    'language_name': app_lang.name,
-                    'type': 'ui'
-                }
-            )
+                capture_event(
+                    'app_language_changed',
+                    request.user.id,
+                    {
+                        'new_app_language': app_code,
+                        'previous_app_language': previous_app,
+                        'language_name': app_lang.name,
+                        'type': 'ui'
+                    }
+                )
 
         if updated_fields:
             request.user.save(update_fields=updated_fields)

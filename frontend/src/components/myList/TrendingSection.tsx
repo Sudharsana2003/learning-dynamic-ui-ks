@@ -1,10 +1,11 @@
 import React from "react";
-import { View, StyleSheet } from "react-native";
+import { View, StyleSheet, Dimensions } from "react-native";
 import GlobalText from "../common/GlobalText";
 import ShowCard, { cardMetrics } from "../home/ShowCard";
 import { Show } from "../../types/types";
-import { typography, cardTypography } from "theme/typography";
+import { cardTypography } from "theme/typography";
 import { scaleSize, scaleFontSize } from "../../utils/responsiveUtils";
+import EnhancedShowCard from "../home/EnhancedShowCard";
 
 type TrendingShow = {
   id: number;
@@ -44,36 +45,6 @@ const TrendingSection = React.memo(function TrendingSection({
     episodes: [],
   });
 
-  const renderGridItems = () => {
-    const itemsPerRow = 3;
-    const rows = Math.ceil(data.length / itemsPerRow);
-
-    return Array.from({ length: rows }).map((_, rowIndex) => {
-      const startIndex = rowIndex * itemsPerRow;
-      const rowItems = data.slice(startIndex, startIndex + itemsPerRow);
-
-      return (
-        <View key={`row-${rowIndex}`} style={styles.row}>
-          {rowItems.map((item) => {
-            const convertedShow = convertToShow(item);
-            return (
-              <View key={item.id} style={styles.cardContainer}>
-                <View style={styles.scaledCard}>
-                  <ShowCard
-                    show={convertedShow}
-                    variant="default"
-                    onPress={() => onPressCard(item)}
-                  />
-                </View>
-              </View>
-            );
-          })}
-          {/* Natural empty space - no filler views needed */}
-        </View>
-      );
-    });
-  };
-
   if (!data || data.length === 0) {
     return null;
   }
@@ -81,7 +52,20 @@ const TrendingSection = React.memo(function TrendingSection({
   return (
     <View style={styles.container}>
       <GlobalText style={styles.title}>{title}</GlobalText>
-      <View style={styles.gridContainer}>{renderGridItems()}</View>
+      <View style={styles.gridContainer}>
+        {data.map((item) => {
+          const convertedShow = convertToShow(item);
+          return (
+            <View key={item.id} style={styles.cardWrapper}>
+              <ShowCard
+                show={convertedShow}
+                variant="small"
+                onPress={() => onPressCard(item)}
+              />
+            </View>
+          );
+        })}
+      </View>
     </View>
   );
 });
@@ -90,6 +74,7 @@ const styles = StyleSheet.create({
   container: {
     backgroundColor: "#0F0F0F",
     paddingHorizontal: scaleSize(16),
+    marginTop: scaleSize(8),
   },
   title: {
     ...cardTypography.showTitle,
@@ -97,20 +82,18 @@ const styles = StyleSheet.create({
     fontWeight: "bold",
     fontSize: scaleFontSize(18),
     marginBottom: scaleSize(16),
+    textAlign: "left",
   },
   gridContainer: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: scaleSize(12),
+    justifyContent: "flex-start",
     paddingBottom: scaleSize(8),
   },
-  row: {
-    flexDirection: "row",
-    marginBottom: scaleSize(16),
-  },
-  cardContainer: {
-    width: "33.33%",
-    paddingRight: scaleSize(8),
-  },
-  scaledCard: {
-    transform: [{ scale: 0.85 }],
+  cardWrapper: {
+    width: "31%",
+    marginBottom: scaleSize(8),
   },
 });
 

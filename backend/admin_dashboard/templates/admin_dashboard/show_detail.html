@@ -128,7 +128,7 @@
 </div>
 
 <!-- Episodes List -->
-<div class="card mt-4"
+<div class="card mt-4">
     <div class="card-header d-flex justify-content-between align-items-center">
         <h5 class="card-title mb-0">Episodes</h5>
         {% if user_role != 'Read Only' %}
@@ -139,12 +139,79 @@
     </div>
     <div class="card-body">
         {% if episodes %}
+            <!-- Video Provider Distribution Chart -->
+            <div class="mb-4 p-3" style="background-color: #f8f9fa; border-radius: 8px;">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h6 class="mb-0"><i class="fas fa-chart-bar"></i> Video Provider Distribution</h6>
+                    <div>
+                        <span class="badge" style="background-color: #ff9500; color: white;">
+                            <i class="fas fa-cloud"></i> Cloudflare
+                        </span>
+                        <span class="badge" style="background-color: #ff6b35; color: white;">
+                            <i class="fas fa-rabbit-fast"></i> Bunny CDN
+                        </span>
+                        <span class="badge bg-info">
+                            <i class="fas fa-globe"></i> Global Default
+                        </span>
+                    </div>
+                </div>
+                
+                <!-- Provider Chart Grid -->
+                <div class="provider-chart-container">
+                    <div class="d-flex flex-wrap gap-1" style="max-width: 100%;">
+                        {% for episode in episodes %}
+                            {% if episode.primary_provider == 'cloudflare' %}
+                                <div class="provider-box cloudflare-provider {% if not episode.is_streamable %}processing{% endif %}{% if episode.preferred_provider == 'default' %} global-choice{% endif %}{% if not episode.is_active %} inactive-episode{% endif %}" 
+                                     title="Episode {{ episode.episode_number }}: {{ episode.title|truncatechars:30 }} - Cloudflare{% if episode.preferred_provider == 'default' %} (via Global){% endif %}{% if episode.is_streamable %} ✓ Ready{% else %} ({{ episode.current_processing_status }}){% endif %}{% if not episode.is_active %} ⚠️ INACTIVE{% endif %}"
+                                     data-bs-toggle="tooltip">
+                                    <span class="episode-num">{{ episode.episode_number }}</span>
+                                </div>
+                            {% elif episode.primary_provider == 'bunny' %}
+                                <div class="provider-box bunny-provider {% if not episode.is_streamable %}processing{% endif %}{% if episode.preferred_provider == 'default' %} global-choice{% endif %}{% if not episode.is_active %} inactive-episode{% endif %}" 
+                                     title="Episode {{ episode.episode_number }}: {{ episode.title|truncatechars:30 }} - Bunny CDN{% if episode.preferred_provider == 'default' %} (via Global){% endif %}{% if episode.is_streamable %} ✓ Ready{% else %} ({{ episode.current_processing_status }}){% endif %}{% if not episode.is_active %} ⚠️ INACTIVE{% endif %}"
+                                     data-bs-toggle="tooltip">
+                                    <span class="episode-num">{{ episode.episode_number }}</span>
+                                </div>
+                            {% else %}
+                                <div class="provider-box global-default{% if not episode.is_active %} inactive-episode{% endif %}" 
+                                     title="Episode {{ episode.episode_number }}: {{ episode.title|truncatechars:30 }} - No video yet (will use {{ global_default_provider|title }}){% if not episode.is_active %} ⚠️ INACTIVE{% endif %}"
+                                     data-bs-toggle="tooltip">
+                                    <span class="episode-num">{{ episode.episode_number }}</span>
+                                </div>
+                            {% endif %}
+                        {% endfor %}
+                    </div>
+                </div>
+                
+                <!-- Provider Statistics -->
+                <div class="mt-3 d-flex justify-content-around text-center">
+                    <div>
+                        <div class="h4 mb-0" style="color: #ff9500;">
+                            <span id="cloudflare-count">0</span>
+                        </div>
+                        <small class="text-muted">Cloudflare</small>
+                    </div>
+                    <div>
+                        <div class="h4 mb-0" style="color: #ff6b35;">
+                            <span id="bunny-count">0</span>
+                        </div>
+                        <small class="text-muted">Bunny CDN</small>
+                    </div>
+                    <div>
+                        <div class="h4 mb-0" style="color: #17a2b8;">
+                            <span id="global-default-count">0</span>
+                        </div>
+                        <small class="text-muted">Global Default</small>
+                    </div>
+                </div>
+            </div>
             <div class="table-responsive">
                 <table class="table table-striped">
                     <thead>
                         <tr>
                             <th>Episode</th>
                             <th>Title</th>
+                            <th>Provider</th>
                             <th>Status</th>
                             <th>Cost</th>
                             <th>Views</th>
@@ -161,19 +228,70 @@
                             </td>
                             <td>{{ episode.title|truncatechars:40 }}</td>
                             <td>
-                                {% if episode.processing_status == 'ready' %}
-                                    <span class="badge bg-success">Ready</span>
-                                {% elif episode.processing_status == 'processing' %}
-                                    <span class="badge bg-warning">Processing</span>
-                                {% elif episode.processing_status == 'failed' %}
-                                    <span class="badge bg-danger">Failed</span>
+                                {% if episode.primary_provider == 'cloudflare' %}
+                                    <span class="badge" style="background-color: #ff9500; color: white;">
+                                        <i class="fas fa-cloud"></i> Cloudflare
+                                        {% if episode.preferred_provider == 'default' %}
+                                            <i class="fas fa-globe" style="font-size: 0.7em; margin-left: 2px;" title="Using global setting"></i>
+                                        {% endif %}
+                                    </span>
+                                {% elif episode.primary_provider == 'bunny' %}
+                                    <span class="badge" style="background-color: #ff6b35; color: white;">
+                                        <i class="fas fa-rabbit-fast"></i> Bunny
+                                        {% if episode.preferred_provider == 'default' %}
+                                            <i class="fas fa-globe" style="font-size: 0.7em; margin-left: 2px;" title="Using global setting"></i>
+                                        {% endif %}
+                                    </span>
                                 {% else %}
-                                    <span class="badge bg-secondary">{{ episode.processing_status|title }}</span>
+                                    {% if episode.preferred_provider == 'default' %}
+                                        <span class="badge bg-info" title="Will use {{ global_default_provider|title }} (global setting)">
+                                            <i class="fas fa-globe"></i> Global → {{ global_default_provider|title }}
+                                        </span>
+                                    {% else %}
+                                        <span class="badge bg-secondary">
+                                            <i class="fas fa-video-slash"></i> No Video
+                                        </span>
+                                    {% endif %}
                                 {% endif %}
-                                
-                                {% if not episode.is_active %}
-                                    <span class="badge bg-dark ms-1">Inactive</span>
-                                {% endif %}
+                            </td>
+                            <td>
+                                <div class="d-flex flex-wrap gap-1">
+                                    {% if episode.is_active %}
+                                        <span class="badge bg-success">
+                                            <i class="fas fa-check-circle"></i> Active
+                                        </span>
+                                    {% else %}
+                                        <span class="badge bg-secondary">
+                                            <i class="fas fa-times-circle"></i> Inactive
+                                        </span>
+                                    {% endif %}
+                                    
+                                    {% if episode.is_streamable %}
+                                        <span class="badge bg-primary">
+                                            <i class="fas fa-video"></i> Ready
+                                        </span>
+                                    {% elif episode.current_processing_status == 'processing' %}
+                                        <span class="badge bg-warning">
+                                            <i class="fas fa-spinner fa-spin"></i> Processing
+                                        </span>
+                                    {% elif episode.current_processing_status == 'failed' %}
+                                        <span class="badge bg-danger">
+                                            <i class="fas fa-exclamation-triangle"></i> Failed
+                                        </span>
+                                    {% elif episode.current_processing_status == 'uploading' %}
+                                        <span class="badge bg-info">
+                                            <i class="fas fa-upload"></i> Uploading
+                                        </span>
+                                    {% elif episode.has_any_video %}
+                                        <span class="badge bg-warning">
+                                            <i class="fas fa-clock"></i> Pending
+                                        </span>
+                                    {% else %}
+                                        <span class="badge bg-secondary">
+                                            <i class="fas fa-video-slash"></i> No Video
+                                        </span>
+                                    {% endif %}
+                                </div>
                             </td>
                             <td>
                                 {% if episode.coin_cost == 0 %}
@@ -253,8 +371,184 @@
 </div>
 {% endblock %}
 
+{% block extra_css %}
+<style>
+    /* Provider Chart Styles */
+    .provider-chart-container {
+        overflow-x: auto;
+    }
+    
+    .provider-box {
+        width: 42px;
+        height: 42px;
+        border-radius: 6px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        border: 2px solid transparent;
+        font-weight: 600;
+        font-size: 11px;
+    }
+    
+    .provider-box:hover {
+        transform: scale(1.15);
+        box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+        z-index: 10;
+    }
+    
+    .cloudflare-provider {
+        background-color: #ff9500;
+        color: white;
+    }
+    
+    .cloudflare-provider:hover {
+        border-color: #cc7700;
+        background-color: #ffad33;
+    }
+    
+    .bunny-provider {
+        background-color: #ff6b35;
+        color: white;
+    }
+    
+    .bunny-provider:hover {
+        border-color: #cc5529;
+        background-color: #ff854f;
+    }
+    
+    .global-default {
+        background-color: #17a2b8;
+        color: white;
+    }
+    
+    .global-default:hover {
+        border-color: #117a8b;
+        background-color: #1ab6cf;
+    }
+    
+    .no-video {
+        background-color: #e9ecef;
+        color: #6c757d;
+        border: 2px dashed #ced4da;
+    }
+    
+    .no-video:hover {
+        background-color: #dee2e6;
+        border-color: #adb5bd;
+    }
+    
+    /* Processing state (not ready yet) */
+    .provider-box.processing {
+        opacity: 0.6;
+        border: 2px dashed currentColor;
+        animation: pulse 2s ease-in-out infinite;
+    }
+    
+    /* Episodes using global default choice */
+    .provider-box.global-choice::after {
+        content: '🌐';
+        position: absolute;
+        top: -4px;
+        right: -4px;
+        font-size: 12px;
+        background: white;
+        border-radius: 50%;
+        width: 16px;
+        height: 16px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+    }
+    
+    .provider-box {
+        position: relative;
+    }
+    
+    /* Inactive episodes - grayscale with diagonal stripes */
+    .provider-box.inactive-episode {
+        filter: grayscale(100%);
+        opacity: 0.5;
+        background-image: repeating-linear-gradient(
+            45deg,
+            transparent,
+            transparent 3px,
+            rgba(0, 0, 0, 0.1) 3px,
+            rgba(0, 0, 0, 0.1) 6px
+        );
+    }
+    
+    .provider-box.inactive-episode:hover {
+        filter: grayscale(80%);
+        opacity: 0.7;
+    }
+    
+    .provider-box.inactive-episode::before {
+        content: '⚠️';
+        position: absolute;
+        top: -4px;
+        left: -4px;
+        font-size: 10px;
+        background: #dc3545;
+        color: white;
+        border-radius: 50%;
+        width: 14px;
+        height: 14px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.3);
+        z-index: 1;
+    }
+    
+    @keyframes pulse {
+        0%, 100% {
+            opacity: 0.6;
+        }
+        50% {
+            opacity: 0.9;
+        }
+    }
+    
+    .episode-num {
+        font-size: 10px;
+        font-weight: 600;
+    }
+    
+    /* Responsive adjustments */
+    @media (max-width: 768px) {
+        .provider-box {
+            width: 36px;
+            height: 36px;
+            font-size: 10px;
+        }
+    }
+</style>
+{% endblock %}
+
 {% block extra_js %}
 <script>
+// Initialize tooltips
+document.addEventListener('DOMContentLoaded', function() {
+    // Initialize Bootstrap tooltips
+    var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
+    var tooltipList = tooltipTriggerList.map(function (tooltipTriggerEl) {
+        return new bootstrap.Tooltip(tooltipTriggerEl);
+    });
+    
+    // Count and display provider statistics
+    const cloudflareCount = document.querySelectorAll('.cloudflare-provider').length;
+    const bunnyCount = document.querySelectorAll('.bunny-provider').length;
+    const globalDefaultCount = document.querySelectorAll('.global-default').length;
+    const globalChoiceCount = document.querySelectorAll('.global-choice').length;
+    
+    document.getElementById('cloudflare-count').textContent = cloudflareCount;
+    document.getElementById('bunny-count').textContent = bunnyCount;
+    document.getElementById('global-default-count').textContent = globalDefaultCount + globalChoiceCount;
+});
+
 function toggleShowActive() {
     const showId = {{ show.id }};
     const btn = document.getElementById('toggle-show-btn');

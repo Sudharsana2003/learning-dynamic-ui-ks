@@ -4,7 +4,6 @@ from django.urls import include, path
 
 from . import views
 from .views import (
-    EpisodeMetadataView,
     EpisodePlaybackView,
     EpisodeUnlockViewSet,
     EpisodeVideoStreamView,
@@ -76,12 +75,6 @@ urlpatterns = [
     path("video/history/", UserVideoHistoryView.as_view(), name="user_video_history"),
     # Video quality options (GET: available qualities)
     path("video/qualities/", VideoQualitiesView.as_view(), name="video_qualities"),
-    # Episode metadata (GET: multi-language metadata)
-    path(
-        "video/metadata/<int:episode_id>/",
-        EpisodeMetadataView.as_view(),
-        name="episode_metadata",
-    ),
     path('show/<int:show_id>/episodes/', get_episodes_list, name='show-episodes'),
 
     # Continue Watching API endpoints

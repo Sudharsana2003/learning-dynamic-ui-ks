@@ -1,11 +1,11 @@
 /**
  * Continue Watching List Component
- * 
+ *
  * Displays a vertical list of partially watched episodes.
  * Optimized for detailed episode information and resume functionality.
  */
 
-import React from 'react';
+import React from "react";
 import {
   View,
   Text,
@@ -13,9 +13,10 @@ import {
   TouchableOpacity,
   Image,
   StyleSheet,
-} from 'react-native';
-import { ContinueWatchingEpisode } from '../api/continueWatching';
-import { cardTypography } from '../theme/typography';
+} from "react-native";
+import { useTranslation } from "react-i18next";
+import { ContinueWatchingEpisode } from "../api/continueWatching";
+import { cardTypography } from "../theme/typography";
 
 interface ContinueWatchingListProps {
   episodes: ContinueWatchingEpisode[];
@@ -26,15 +27,21 @@ interface ContinueWatchingListProps {
 export const ContinueWatchingList: React.FC<ContinueWatchingListProps> = ({
   episodes,
   onEpisodePress,
-  isLoading = false
+  isLoading = false,
 }) => {
+  const { t } = useTranslation();
+
   if (isLoading) {
     return (
       <View style={styles.container}>
-        <Text style={styles.sectionTitle}>Continue Watching</Text>
+        <Text style={styles.sectionTitle}>
+          {t("home_screen.continue_watching")}
+        </Text>
         <FlatList
           data={[1, 2, 3, 4]}
-          renderItem={() => <View style={[styles.episodeCard, styles.loadingCard]} />}
+          renderItem={() => (
+            <View style={[styles.episodeCard, styles.loadingCard]} />
+          )}
           keyExtractor={(item) => item.toString()}
           showsVerticalScrollIndicator={false}
         />
@@ -45,10 +52,16 @@ export const ContinueWatchingList: React.FC<ContinueWatchingListProps> = ({
   if (!episodes.length) {
     return (
       <View style={styles.container}>
-        <Text style={styles.sectionTitle}>Continue Watching</Text>
+        <Text style={styles.sectionTitle}>
+          {t("home_screen.continue_watching")}
+        </Text>
         <View style={styles.emptyContainer}>
-          <Text style={styles.emptyText}>No episodes to continue watching</Text>
-          <Text style={styles.emptySubtext}>Start watching a series to see it here</Text>
+          <Text style={styles.emptyText}>
+            {t("my_list_screen.empty_state_title")}
+          </Text>
+          <Text style={styles.emptySubtext}>
+            {t("my_list_screen.explore_more_button")}
+          </Text>
         </View>
       </View>
     );
@@ -62,14 +75,16 @@ export const ContinueWatchingList: React.FC<ContinueWatchingListProps> = ({
     >
       <View style={styles.thumbnailContainer}>
         <Image
-          source={{ 
-            uri: item.thumbnail_url || 'https://via.placeholder.com/120x90?text=No+Image' 
+          source={{
+            uri:
+              item.thumbnail_url ||
+              "https://via.placeholder.com/120x90?text=No+Image",
           }}
           style={styles.thumbnail}
           resizeMode="cover"
         />
       </View>
-      
+
       <View style={styles.episodeInfo}>
         <Text style={styles.showTitle} numberOfLines={1}>
           {item.show_title}
@@ -83,7 +98,9 @@ export const ContinueWatchingList: React.FC<ContinueWatchingListProps> = ({
 
   return (
     <View style={styles.container}>
-      <Text style={styles.sectionTitle}>Continue Watching</Text>
+      <Text style={styles.sectionTitle}>
+        {t("home_screen.continue_watching")}
+      </Text>
       <FlatList
         data={episodes}
         renderItem={renderEpisodeItem}
@@ -98,7 +115,7 @@ export const ContinueWatchingList: React.FC<ContinueWatchingListProps> = ({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#1A1A1A',
+    backgroundColor: "#1A1A1A",
   },
   sectionTitle: {
     ...cardTypography.sectionTitle,
@@ -110,29 +127,29 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
   },
   episodeCard: {
-    flexDirection: 'row',
-    backgroundColor: '#2A2A2A',
+    flexDirection: "row",
+    backgroundColor: "#2A2A2A",
     borderRadius: 8,
     marginBottom: 12,
-    overflow: 'hidden',
+    overflow: "hidden",
   },
   loadingCard: {
     height: 90,
-    backgroundColor: '#2A2A2A',
+    backgroundColor: "#2A2A2A",
     borderRadius: 8,
     marginBottom: 12,
   },
   thumbnailContainer: {
-    position: 'relative',
+    position: "relative",
     width: 120,
     height: 90,
   },
   thumbnail: {
-    width: '100%',
-    height: '100%',
+    width: "100%",
+    height: "100%",
   },
   progressOverlay: {
-    position: 'absolute',
+    position: "absolute",
     bottom: 0,
     left: 0,
     right: 0,
@@ -140,18 +157,18 @@ const styles = StyleSheet.create({
   },
   progressBarBackground: {
     height: 2,
-    backgroundColor: 'rgba(255,255,255,0.3)',
+    backgroundColor: "rgba(255,255,255,0.3)",
     borderRadius: 1,
   },
   progressBar: {
-    height: '100%',
-    backgroundColor: '#FF6B6B',
+    height: "100%",
+    backgroundColor: "#FF6B6B",
     borderRadius: 1,
   },
   episodeInfo: {
     flex: 1,
     padding: 12,
-    justifyContent: 'space-between',
+    justifyContent: "space-between",
   },
   showTitle: {
     ...cardTypography.episodeTitle,
@@ -162,37 +179,37 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   progressInfo: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
     marginBottom: 4,
   },
   progressText: {
     fontSize: 12,
-    color: '#FF6B6B',
-    fontWeight: '500',
+    color: "#FF6B6B",
+    fontWeight: "500",
   },
   timeText: {
     fontSize: 12,
-    color: '#CCCCCC',
+    color: "#CCCCCC",
   },
   lastWatched: {
     fontSize: 11,
-    color: '#999999',
+    color: "#999999",
   },
   emptyContainer: {
     flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
+    justifyContent: "center",
+    alignItems: "center",
     padding: 32,
   },
   emptyText: {
     ...cardTypography.emptyText,
-    textAlign: 'center',
+    textAlign: "center",
     marginBottom: 8,
   },
   emptySubtext: {
     ...cardTypography.emptySubtext,
-    textAlign: 'center',
+    textAlign: "center",
   },
 });

@@ -1,4 +1,3 @@
-import AppLanguageIcon from "@assets/settingsPage/globe.svg"; // Reuse globe icon for App Language
 import React, { useState, useEffect, useCallback } from "react";
 import { View, StyleSheet, Pressable, Switch, Platform } from "react-native";
 import GlobalText from "../components/common/GlobalText";
@@ -18,6 +17,8 @@ import DeleteIcon from "@/assets/settingsPage/delete.svg";
 import CacheIcon from "@/assets/settingsPage/clearCache.svg";
 import { useUserPreferences } from "../contexts/UserPreferencesContext";
 import { useLanguages } from "../contexts/LanguagesContext";
+import AppLanguageSelectionModal from "@/components/settings/AppLanguageSelectionModal";
+import { getSystemLanguageCode } from "@/utils/systemLanguage";
 import openExternalLink from "@/utils/externalLinking";
 import {
   getCacheSize,
@@ -50,20 +51,54 @@ const SettingsScreen = () => {
   const [deleteAccountModalVisible, setDeleteAccountModalVisible] =
     useState(false);
   const [cacheSize, setCacheSize] = useState<string>("568 MB");
-
-  const handleAppLanguagePress = () => {
-    navigation.navigate("AppLanguageScreen", { fromSettings: true });
-  };
+  const [appLanguageModalVisible, setAppLanguageModalVisible] = useState(false);
 
   // Get cached language data from contexts
-  const { selectedLanguage, appUiLanguage } = useUserPreferences();
+  const { appUiLanguage, setAppUiLanguage, translationLanguages } =
+    useUserPreferences();
   const { languages } = useLanguages();
 
-  // Get display name for current language
-  const audioLanguageName =
-    languages.find((l) => l.code === selectedLanguage)?.name || "Tamil";
-  const appLanguageName =
-    languages.find((l) => l.code === appUiLanguage)?.name || "English";
+  // Get system language info
+  const systemLangCode = getSystemLanguageCode();
+  const isSystemSupported = translationLanguages.some(
+    (lang) => lang.code === systemLangCode
+  );
+  const systemLanguageName =
+    translationLanguages.find((lang) => lang.code === systemLangCode)?.name ||
+    "English";
+
+  const systemDefaultSettingsDisplayName = `System Default (${systemLanguageName})`;
+
+  const systemDefaultModalDisplayName = isSystemSupported
+    ? `System Default (Using ${systemLanguageName})`
+    : "System Default (Not supported, using English)";
+
+  // Get display name for current app language in Settings
+  const getAppLanguageDisplayName = () => {
+    if (appUiLanguage === null || appUiLanguage === "system_default") {
+      return systemDefaultSettingsDisplayName;
+    }
+    return (
+      translationLanguages.find((l) => l.code === appUiLanguage)?.name ||
+      appUiLanguage.toUpperCase()
+    );
+  };
+
+  const handleAppLanguagePress = () => {
+    setAppLanguageModalVisible(true);
+  };
+
+  const handleAppLanguageSelect = async (languageCode: string | null) => {
+    try {
+      await setAppUiLanguage(languageCode);
+      await trackEvent("app_language_changed_from_settings", {
+        new_language: languageCode === null ? "system_default" : languageCode,
+        platform: Platform.OS,
+      });
+    } catch (error) {
+      console.error("Error updating app language:", error);
+    }
+  };
 
   // Initialize error handling
   const {
@@ -77,7 +112,7 @@ const SettingsScreen = () => {
   useEffect(() => {
     loadCacheSize();
     loadNotificationPreference();
-    performCacheCleanup().catch(console.error);
+    performCacheCleanup().catch(() => {}); // Silent fail
   }, []);
 
   // Track screen view
@@ -85,7 +120,8 @@ const SettingsScreen = () => {
     const trackScreen = async () => {
       await trackScreenView("Settings", {
         notifications_enabled: notificationsEnabled,
-        current_language: selectedLanguage,
+        current_app_language:
+          appUiLanguage === null ? "system_default" : appUiLanguage,
         cache_size: cacheSize,
         platform: Platform.OS,
       });
@@ -98,7 +134,6 @@ const SettingsScreen = () => {
       const size = await getCacheSize();
       setCacheSize(size);
     } catch (error) {
-      console.error("Error loading cache size:", error);
       setCacheSize("0 MB");
       handleError(error, "SettingsScreen.loadCacheSize", {
         showAlert: false, // Silent failure - show 0 MB
@@ -121,28 +156,17 @@ const SettingsScreen = () => {
           setNotificationsEnabled(serverEnabled);
         }
       } catch (serverError) {
-        console.warn(
-          "Could not sync notification preference from server:",
-          serverError
-        );
         handleError(serverError, "SettingsScreen.syncNotificationPreference", {
           showAlert: false, // Silent failure - use local preference
         });
       }
     } catch (error) {
-      console.error("Error loading notification preference:", error);
       setNotificationsEnabled(true); // Default to enabled
       handleError(error, "SettingsScreen.loadNotificationPreference", {
         showAlert: false, // Silent failure - default to enabled
       });
     }
   };
-
-  useEffect(() => {
-    // Load cache size on component mount and perform cleanup
-    loadCacheSize();
-    performCacheCleanup().catch(console.error);
-  }, []);
 
   // Re-fetch cache size when screen comes into focus
   useFocusEffect(
@@ -161,7 +185,6 @@ const SettingsScreen = () => {
     try {
       const result = await toggleNotificationPreference(value);
       // API call succeeded
-      console.log("Notification preference updated:", result);
 
       // Track notification preference change
       await trackEvent("notification_preference_changed", {
@@ -171,7 +194,6 @@ const SettingsScreen = () => {
       });
     } catch (error) {
       // API call failed - revert UI state
-      console.error("Failed to update notification preference:", error);
       setNotificationsEnabled(previousValue);
       handleError(error, "SettingsScreen.handleNotificationToggle", {
         showAlert: true,
@@ -180,10 +202,6 @@ const SettingsScreen = () => {
         retryCallback: () => handleNotificationToggle(value),
       });
     }
-  };
-
-  const handleLanguagePress = () => {
-    navigation.navigate("SelectLanguageScreen", { fromSettings: true });
   };
 
   const handleClearCachePress = () => {
@@ -211,7 +229,6 @@ const SettingsScreen = () => {
     try {
       await clearAllCache();
       await loadCacheSize(); // Refresh cache size display
-      console.log("Cache cleared successfully");
 
       // Track cache clearing
       await trackEvent("cache_cleared", {
@@ -219,17 +236,12 @@ const SettingsScreen = () => {
         platform: Platform.OS,
       });
     } catch (error) {
-      console.error("Error clearing cache:", error);
       handleError(error, "SettingsScreen.handleClearCacheConfirm", {
         showAlert: true,
         fallbackMessage: "Failed to clear cache. Please try again.",
         retryCallback: handleClearCacheConfirm,
       });
     }
-  };
-
-  const handleDeleteAccountConfirm = () => {
-    console.log("Account deletion initiated");
   };
 
   // Show error fallback if critical settings fail to load
@@ -285,32 +297,17 @@ const SettingsScreen = () => {
             </View>
           </View>
 
-          <Pressable style={styles.menuItem} onPress={handleLanguagePress}>
+          {/* App Language (UI language) - moved from audio language */}
+          <Pressable style={styles.menuItem} onPress={handleAppLanguagePress}>
             <View style={styles.menuItemText}>
               <LanguageIcon />
               <GlobalText style={[typography.bodyText, styles.menuText]}>
-                {t("settings_screen.language")}
+                {t("settings_screen.app_language", "App Language")}
               </GlobalText>
             </View>
             <View style={styles.menuItemRight}>
               <GlobalText style={[typography.bodyText, styles.menuValue]}>
-                {audioLanguageName}
-              </GlobalText>
-              <RightArrow width={scaleSize(6)} height={scaleSize(10)} />
-            </View>
-          </Pressable>
-
-          {/* App Language (UI language) */}
-          <Pressable style={styles.menuItem} onPress={handleAppLanguagePress}>
-            <View style={styles.menuItemText}>
-              <AppLanguageIcon />
-              <GlobalText style={[typography.bodyText, styles.menuText]}>
-                {t("settings_screen.app_language")}
-              </GlobalText>
-            </View>
-            <View style={styles.menuItemRight}>
-              <GlobalText style={[typography.bodyText, styles.menuValue]}>
-                {appLanguageName}
+                {getAppLanguageDisplayName()}
               </GlobalText>
               <RightArrow width={scaleSize(6)} height={scaleSize(10)} />
             </View>
@@ -372,6 +369,20 @@ const SettingsScreen = () => {
           visible={deleteAccountModalVisible}
           onClose={() => setDeleteAccountModalVisible(false)}
         />
+
+        <AppLanguageSelectionModal
+          visible={appLanguageModalVisible}
+          onClose={() => setAppLanguageModalVisible(false)}
+          languages={translationLanguages.map((lang) => ({
+            ...lang,
+            native_name:
+              languages.find((l) => l.code === lang.code)?.native_name ||
+              lang.name,
+          }))}
+          selectedLanguage={appUiLanguage}
+          onSelectLanguage={handleAppLanguageSelect}
+          systemDefaultDisplayName={systemDefaultModalDisplayName}
+        />
       </View>
     </ErrorBoundary>
   );
@@ -382,7 +393,7 @@ const styles = StyleSheet.create({
     paddingVertical: scaleSize(30),
     paddingHorizontal: scaleSize(20),
     flex: 1,
-    backgroundColor: "#000",
+    backgroundColor: "#0f0f0f",
   },
   menuContainer: {
     marginTop: scaleSize(50),
@@ -398,18 +409,24 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: scaleSize(8),
+    flex: 1,
+    flexShrink: 1,
   },
   menuItemRight: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
+    flexShrink: 0,
   },
   menuText: {
     marginLeft: scaleSize(10),
+    flex: 1,
+    flexShrink: 1,
   },
   menuValue: {
     color: "#929596",
     marginRight: scaleSize(15),
+    flexShrink: 1,
   },
   switchContainer: {
     justifyContent: "center",

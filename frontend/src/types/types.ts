@@ -24,6 +24,7 @@ export interface Episode {
   language: number;
   show: number;
   genre: number;
+  locked?: boolean;
 }
 
 export interface Genre {

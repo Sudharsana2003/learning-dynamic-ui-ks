@@ -1,6 +1,7 @@
 {
   "common": {
-    "ok": "OK"
+    "ok": "OK",
+    "close": "Close"
   },
   "forced_update_screen": {
     "title": "Update Required",
@@ -172,7 +173,8 @@
     "ep_prefix": "Ep.",
     "empty_state_title": "You haven't saved any videos yet",
     "explore_more_button": "Explore More",
-    "most_trending_title": "Most Trending"
+    "most_trending_title": "Most Trending",
+    "no_upcoming_videos_reserved": "No upcoming videos reserved"
   },
   "profile_screen": {
     "default_user_name": "User",
@@ -243,6 +245,9 @@
     "selection_message": "Please select a language.",
     "update_error": "Failed to update language. Please try again."
   },
+  "app_language_bottom_sheet": {
+    "title": "Select App Language"
+  },
   "app_language_screen": {
     "title": "App Language",
     "description": "Choose your interface language (subtitles & audio remain separate).",
@@ -274,6 +279,8 @@
   },
   "unlock_episode_modal": {
     "title": "Unlock Episode",
+    "this_episode": "This Episode:",
+    "your_balance": "Your Balance:",
     "unlock_now": "Unlock Now",
     "buy_more_coins": "Buy More Coins",
     "need_more_coins": "You need more coins to unlock this episode",

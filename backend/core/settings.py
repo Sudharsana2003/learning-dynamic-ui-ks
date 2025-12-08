@@ -159,6 +159,8 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     # Third-party Apps
     "rest_framework",
+    "easyaudit",  # Audit logging for login, CRUD, and request tracking
+    "core.apps.CoreConfig",
     "modeltranslation",  # Must be before apps with translated models
     # Local Apps
     "analytics",  # Analytics and metrics tracking
@@ -183,6 +185,7 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "easyaudit.middleware.easyaudit.EasyAuditMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
@@ -358,3 +361,23 @@ FRONTEND_BASE_URL = os.environ.get(
     "FRONTEND_BASE_URL",
     "https://calm-forest-0dc84d200.1.azurestaticapps.net",
 )
+
+AUTHENTICATION_BACKENDS = [
+    'django.contrib.auth.backends.ModelBackend',  # Default Django auth
+]
+
+# Django Easy Audit Configuration
+# Tracks login events, CRUD operations, and HTTP requests
+DJANGO_EASY_AUDIT_WATCH_LOGIN_EVENTS = True  # Track user login/logout events
+DJANGO_EASY_AUDIT_WATCH_REQUEST_EVENTS = True  # Track all HTTP requests
+DJANGO_EASY_AUDIT_WATCH_MODEL_EVENTS = True  # Track CRUD operations on models
+
+# Store user information in audit logs
+DJANGO_EASY_AUDIT_WATCH_AUTH_EVENTS = True  # Track authentication events
+DJANGO_EASY_AUDIT_ADMIN_SHOW_MODEL_EVENTS = True  # Show model events in admin
+
+# Custom user model (required for login tracking with custom user)
+DJANGO_EASY_AUDIT_USER_MODEL = "user_management.CustomUser"
+
+# Django signals for login tracking
+DJANGO_EASY_AUDIT_PROPAGATE_EXCEPTIONS = False  # Don't break app if audit fails

@@ -19,7 +19,6 @@ const ClearCacheModal: React.FC<ClearCacheModalProps> = ({
 }) => {
   const { t } = useTranslation();
   const handleClearCache = async () => {
-    console.log("Clear cache confirmed");
     if (onConfirm) {
       await onConfirm();
     }

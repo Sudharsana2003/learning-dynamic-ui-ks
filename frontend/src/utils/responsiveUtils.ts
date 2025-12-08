@@ -80,11 +80,12 @@ export const isLargeScreen = (): boolean => {
  * @param variant - Card variant type
  * @returns Responsive card dimensions
  */
-export const getResponsiveCardDimensions = (variant: 'default' | 'comingSoon' | 'wide') => {
+export const getResponsiveCardDimensions = (variant: 'default' | 'comingSoon' | 'wide' | 'small') => {
   const baseMetrics = {
     default: { W: 133, H: 272, IMAGE_H: 191, GAP: 10 },
     comingSoon: { W: 133, H: 272, IMAGE_H: 191, GAP: 10 },
     wide: { W: 208, H: 253, IMAGE_H: 130, GAP: 10 },
+    small: { W: 110, H: 205, IMAGE_H: 145, GAP: 8 },
   };
 
   const base = baseMetrics[variant];
@@ -140,6 +141,12 @@ export const getResponsiveTypography = () => ({
     color: "#fff",
     fontFamily: "Roboto_400Regular", 
     fontSize: scaleFontSize(16),
+    ...FONT_SCALING_PROPS,
+  },
+  caption: {
+    color: "#666",
+    fontFamily: "Roboto_400Regular",
+    fontSize: scaleFontSize(12),
     ...FONT_SCALING_PROPS,
   },
 });

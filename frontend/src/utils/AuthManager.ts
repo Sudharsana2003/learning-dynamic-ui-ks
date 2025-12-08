@@ -74,6 +74,7 @@ class AuthManager {
   /**
    * Get valid access token - industry standard approach
    * This ensures we always have a fresh token before making API calls
+   * @throws Error with isNetworkError flag for network errors during refresh
    */
   async getValidToken(): Promise<string | null> {
     try {
@@ -93,7 +94,13 @@ class AuthManager {
       // Token needs refresh
       console.log('[AuthManager] Token needs refresh');
       return await this.refreshTokenSafely(refreshToken);
-    } catch (error) {
+    } catch (error: any) {
+      // If network error during refresh, propagate it
+      if (error.isNetworkError) {
+        console.error('[AuthManager] Network error during token validation');
+        throw error;
+      }
+      
       console.error('[AuthManager] Error getting valid token:', error);
       return null;
     }
@@ -102,6 +109,7 @@ class AuthManager {
   /**
    * Safely refresh token with request queuing
    * Prevents multiple concurrent refresh attempts
+   * @throws Error with isNetworkError flag for network errors
    */
   private async refreshTokenSafely(refreshToken: string): Promise<string | null> {
     // If already refreshing, queue this request
@@ -120,6 +128,13 @@ class AuthManager {
       this.processQueue(result);
       
       return result;
+    } catch (error: any) {
+      // If network error, propagate it
+      if (error.isNetworkError) {
+        this.processQueue(null); // Clear queue
+        throw error; // Propagate to caller
+      }
+      throw error;
     } finally {
       // Reset refresh state
       this.isRefreshing = false;
@@ -129,6 +144,7 @@ class AuthManager {
 
   /**
    * Perform the actual token refresh
+   * @throws Error with isNetworkError flag for network errors
    */
   private async performRefresh(refreshToken: string): Promise<string | null> {
     try {
@@ -137,9 +153,16 @@ class AuthManager {
       if (newToken) {
         return newToken;
       } else {
+        // No token returned - invalid refresh token (auth error)
         return null;
       }
-    } catch (error) {
+    } catch (error: any) {
+      // If this is a network error, propagate it so caller knows not to logout
+      if (error.isNetworkError) {
+        console.error('[AuthManager] Network error during refresh - keeping user logged in');
+        throw error; // Propagate network error
+      }
+      
       console.error('[AuthManager] Token refresh failed:', error);
       return null;
     }

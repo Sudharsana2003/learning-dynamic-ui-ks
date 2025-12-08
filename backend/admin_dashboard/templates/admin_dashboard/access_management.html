@@ -241,13 +241,13 @@ input:checked + .toggle-slider:before {
     background-color: #fffbeb !important;
 }
 
-/* Fixed Header Section - Same visual appearance */
+/* Fixed Header Section - Responsive positioning */
 .sticky-header-section {
     position: fixed;
-    top: 53px;
-    left: 270px;
-    right: 0px;
-    z-index: 1025 !important;
+    top: 48px; /* Adjusted for navbar clearance */
+    right: 0;
+    left: 0;
+    z-index: 999 !important; /* Below sidebar (z-index: 1000) */
     background: #ffffff !important;
     background-color: #ffffff !important;
     padding: 1.5rem 0;
@@ -255,6 +255,21 @@ input:checked + .toggle-slider:before {
     filter: none !important;
     backdrop-filter: none !important;
     isolation: isolate;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    margin-left: 0;
+}
+
+/* Responsive left margin to match sidebar width */
+@media (min-width: 768px) {
+    .sticky-header-section {
+        margin-left: 25%; /* col-md-3 = 3/12 = 25% */
+    }
+}
+
+@media (min-width: 992px) {
+    .sticky-header-section {
+        margin-left: 16.666667%; /* col-lg-2 = 2/12 = 16.67% */
+    }
 }
 
 .sticky-header-section .header-content {
@@ -298,7 +313,7 @@ input:checked + .toggle-slider:before {
     <div class="sticky-header-section">
         <div class="header-content">
             <!-- Header -->
-            <div class="d-flex justify-content-between align-items-center mb-3">
+            <div class="d-flex justify-content-between align-items-center mt-1 mb-2">
                 <div>
                     <h1 class="h2 mb-0">CMS Access Management</h1>
                     <p class="text-muted mb-0">Manage user access to CMS and assign roles</p>
@@ -394,9 +409,12 @@ input:checked + .toggle-slider:before {
                         <option value="revenue" {% if category_filter == 'revenue' %}selected{% endif %}>Revenue & Analytics</option>
                     </select>
                 </div>
-                <div class="col-md-2 d-flex align-items-end">
-                    <button type="submit" class="btn btn-primary w-100">
+                <div class="col-md-2 d-flex align-items-end gap-2">
+                    <button type="submit" class="btn btn-primary flex-fill">
                         <i class="fas fa-filter me-2"></i>Filter
+                    </button>
+                    <button type="button" onclick="resetFilters()" class="btn btn-outline-secondary flex-fill">
+                        <i class="fas fa-undo me-2"></i>Reset
                     </button>
                 </div>
             </div>
@@ -877,19 +895,19 @@ if (HAS_USER_UPDATE) {
         const password = document.getElementById('cmsUserPassword').value.trim();
         
         if (!email || !password) {
-            alert('Please fill in all required fields');
+            showAlert('warning', 'Please fill in all required fields');
             return;
         }
         
         if (password.length < 8) {
-            alert('Password must be at least 8 characters long');
+            showAlert('warning', 'Password must be at least 8 characters long');
             return;
         }
         
         // Email validation
         const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
         if (!emailRegex.test(email)) {
-            alert('Please enter a valid email address');
+            showAlert('warning', 'Please enter a valid email address');
             return;
         }
         
@@ -923,16 +941,24 @@ if (HAS_USER_UPDATE) {
                 // Reload page to show new user
                 setTimeout(() => location.reload(), 1500);
             } else {
-                alert('Error: ' + data.message);
+                showAlert('danger', 'Error: ' + data.message);
                 button.disabled = false;
                 button.innerHTML = '<i class="fas fa-check me-2"></i>Create CMS User';
             }
         } catch (error) {
             console.error('Error:', error);
-            alert('Failed to create CMS user');
+            showAlert('danger', 'Failed to create CMS user');
             button.disabled = false;
             button.innerHTML = '<i class="fas fa-check me-2"></i>Create CMS User';
         }
+    });
+    
+    // Clear form when modal opens to ensure blank fields
+    document.getElementById('createCmsUserModal').addEventListener('show.bs.modal', function() {
+        document.getElementById('cmsUserEmail').value = '';
+        document.getElementById('cmsUserPassword').value = '';
+        document.getElementById('confirmCreateCmsUser').disabled = false;
+        document.getElementById('confirmCreateCmsUser').innerHTML = '<i class="fas fa-check me-2"></i>Create CMS User';
     });
     
     // Reset form when modal closes
@@ -994,6 +1020,26 @@ function showRoleMissingError() {
         const header = container.querySelector('.d-flex.justify-content-between');
         header.insertAdjacentHTML('afterend', errorHtml);
     }
+}
+
+// Function to reset all filters
+function resetFilters() {
+    const form = document.getElementById('filterForm');
+    
+    // Reset search input
+    const searchInput = form.querySelector('input[name="search"]');
+    if (searchInput) {
+        searchInput.value = '';
+    }
+    
+    // Reset all select elements to first option ("All" options)
+    const selects = form.querySelectorAll('select');
+    selects.forEach(select => {
+        select.selectedIndex = 0;
+    });
+    
+    // Submit the form to apply the reset
+    form.submit();
 }
 </script>
 {% endblock %}

@@ -48,7 +48,7 @@ export const AuthSync: React.FC<AuthSyncProps> = ({ isAuthenticated }) => {
       console.log('[AuthSync] User logged out, resetting sync flag');
       hasSynced.current = false;
     }
-  }, [isAuthenticated, syncFromBackend, fetchIfAuthenticated]);
+  }, [isAuthenticated]);
 
   return null; // This component doesn't render anything
 };

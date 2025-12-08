@@ -154,7 +154,12 @@ export default function SelectLanguageScreen() {
         {/* Header */}
         <View style={{ alignItems: "center", marginBottom: 32 }}>
           <GlobeIcon width={59} height={59} />
-          <GlobalText style={[typography.heading1, { marginTop: 16 }]}>
+          <GlobalText
+            style={[
+              typography.heading1,
+              { marginTop: 16, textAlign: "center" },
+            ]}
+          >
             {t("select_language_screen.title")}
           </GlobalText>
 

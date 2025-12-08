@@ -158,10 +158,26 @@ const PhoneNumberVerifyScreen: React.FC = () => {
         return;
       }
 
+      // Extract clean error message from response
+      let errorMessage = t("phone_number_verify_screen.unable_to_verify_phone");
+      
+      if (err?.response?.data) {
+        // Try different possible error message locations
+        if (typeof err.response.data === 'string') {
+          errorMessage = err.response.data;
+        } else if (err.response.data.error) {
+          errorMessage = err.response.data.error;
+        } else if (err.response.data.message) {
+          errorMessage = err.response.data.message;
+        } else if (err.response.data.detail) {
+          errorMessage = err.response.data.detail;
+        }
+      } else if (err?.message) {
+        errorMessage = err.message;
+      }
+
       setErrors({
-        phone:
-          getErrorMessage(err) ||
-          t("phone_number_verify_screen.unable_to_verify_phone"),
+        phone: errorMessage,
       });
     } finally {
       setLoading(false);

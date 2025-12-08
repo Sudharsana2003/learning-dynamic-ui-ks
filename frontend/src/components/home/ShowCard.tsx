@@ -1,14 +1,21 @@
 import React from "react";
 import { View, StyleSheet, Image, Pressable } from "react-native";
-import GlobalText from '../common/GlobalText';
+import GlobalText from "../common/GlobalText";
 import { LinearGradient } from "expo-linear-gradient";
 import * as Haptics from "expo-haptics";
 import { Show } from "../../types/types";
-import { typography, createResponsiveTextStyle } from "theme/typography";
-import { getResponsiveCardDimensions, scaleSize } from "../../utils/responsiveUtils";
+import {
+  typography,
+  createResponsiveTextStyle,
+  cardTypography,
+} from "theme/typography";
+import {
+  getResponsiveCardDimensions,
+  scaleSize,
+} from "../../utils/responsiveUtils";
 import ReserveIcon from "@assets/homeScreen/ReserveButton.svg";
 
-type Variant = "default" | "comingSoon" | "wide";
+type Variant = "default" | "comingSoon" | "wide" | "small";
 
 type Props = {
   show: Show;
@@ -22,10 +29,12 @@ const LEGACY_SIZES = {
   default: { W: 133, H: 272, IMAGE_H: 191, GAP: 10 },
   comingSoon: { W: 133, H: 272, IMAGE_H: 191, GAP: 10 },
   wide: { W: 208, H: 253, IMAGE_H: 130, GAP: 10 },
+  small: { W: 100, H: 205, IMAGE_H: 145, GAP: 8 },
 } as const;
 
 // New responsive card metrics - automatically scales with screen size
-export const cardMetrics = (variant: Variant = "default") => getResponsiveCardDimensions(variant);
+export const cardMetrics = (variant: Variant = "default") =>
+  getResponsiveCardDimensions(variant);
 
 const ShowCard = React.memo(function ShowCard({
   show,
@@ -77,7 +86,7 @@ const ShowCard = React.memo(function ShowCard({
               <GlobalText
                 style={[
                   createResponsiveTextStyle(12),
-                  { marginLeft: scaleSize(6) }
+                  { marginLeft: scaleSize(6) },
                 ]}
               >
                 Reserve
@@ -87,39 +96,37 @@ const ShowCard = React.memo(function ShowCard({
         )}
       </View>
 
-  <GlobalText style={[typography.heading2, styles.title]} numberOfLines={2}>
+      <GlobalText style={styles.title} numberOfLines={2}>
         {show?.title}
-  </GlobalText>
-  <GlobalText 
+      </GlobalText>
+      <GlobalText
         style={[
           createResponsiveTextStyle(14, {
-            fontFamily: "Roboto_400Regular"
+            fontFamily: "Roboto_400Regular",
           }),
-          styles.genre
-        ]} 
+          styles.genre,
+        ]}
         numberOfLines={1}
-
-
       >
         {show?.genre?.name}
-  </GlobalText>
+      </GlobalText>
     </Pressable>
   );
 });
 
 const styles = StyleSheet.create({
   card: { marginRight: scaleSize(12) },
-  imageWrap: { borderRadius: scaleSize(12), overflow: "hidden" },
+  imageWrap: { borderRadius: scaleSize(8), overflow: "hidden" },
   image: { width: "100%", height: "100%" },
-  title: { 
+  title: {
     marginTop: scaleSize(6),
-    // Remove fixed fontSize - handled by responsive typography
+    ...cardTypography.showTitle,
+    marginBottom: scaleSize(2),
   },
-  genre: { 
-    marginTop: scaleSize(3),
-    // Removed debug background - genre text is now visible
-    paddingVertical: scaleSize(4), // Increased padding for better visibility
-    minHeight: scaleSize(22), // Increased minimum height for text visibility
+  genre: {
+    ...cardTypography.genreText,
+    marginTop: scaleSize(2),
+    color: "#929596",
   },
 
   reservePillContainer: {

@@ -6,6 +6,7 @@ import CoinIcon from "@assets/videoPlayer/episodeDrawerIcons/CoinIcon.svg";
 import { typography } from "theme/typography";
 import CloseIcon from "@assets/CloseIcon";
 import { useTranslation } from "react-i18next";
+import { scaleSize } from "@/utils/responsiveUtils";
 interface UnlockEpisodeModalProps {
   visible: boolean;
   episode: any;
@@ -121,7 +122,7 @@ const UnlockEpisodeModal: React.FC<UnlockEpisodeModalProps> = ({
         <View style={styles.metaRow}>
           <View style={styles.metaBlock}>
             <GlobalText style={[typography.bodyText, { color: "#929596" }]}>
-              This Episode:{" "}
+              {t("unlock_episode_modal.this_episode")}{" "}
             </GlobalText>
             <View style={styles.coinRow}>
               <CoinIcon width={14} height={15} />
@@ -131,7 +132,7 @@ const UnlockEpisodeModal: React.FC<UnlockEpisodeModalProps> = ({
 
           <View style={styles.metaBlock}>
             <GlobalText style={[typography.bodyText, { color: "#929596" }]}>
-              Your Balance:{" "}
+              {t("unlock_episode_modal.your_balance")}{" "}
             </GlobalText>
             <View style={styles.coinRow}>
               <CoinIcon width={14} height={15} />
@@ -143,7 +144,9 @@ const UnlockEpisodeModal: React.FC<UnlockEpisodeModalProps> = ({
         {/* Actions */}
         <View style={styles.actions}>
           <Pressable onPress={handleClose} style={styles.cancelTap}>
-            <GlobalText style={typography.bodyText}>Cancel</GlobalText>
+            <GlobalText style={[typography.bodyText]}>
+              {t("my_list_screen.cancel_button")}
+            </GlobalText>
           </Pressable>
 
           {/* Check if this is the earliest locked episode (sequential unlock enforcement) */}
@@ -205,11 +208,11 @@ const styles = StyleSheet.create({
   card: {
     backgroundColor: "#212121",
     borderRadius: 16,
-    paddingTop: 18,
-    paddingHorizontal: 18,
-    paddingBottom: 24,
+    paddingTop: scaleSize(18),
+    paddingHorizontal: scaleSize(18),
+    paddingBottom: scaleSize(24),
     flexDirection: "column",
-    rowGap: 16,
+    rowGap: scaleSize(16),
   },
   closeBtn: {
     position: "absolute",
@@ -241,20 +244,21 @@ const styles = StyleSheet.create({
   actions: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 24,
+    justifyContent: "space-between",
   },
 
   cancelTap: {
-    paddingVertical: 12,
+    paddingVertical: scaleSize(12),
     borderRadius: 6,
-    paddingHorizontal: 14,
+    paddingHorizontal: scaleSize(14),
     alignItems: "center",
+    flexWrap: "wrap",
     flex: 1,
   },
 
   primaryBtn: {
-    paddingVertical: 12,
-    paddingHorizontal: 14,
+    paddingVertical: scaleSize(12),
+    paddingHorizontal: scaleSize(14),
     borderRadius: 6,
     backgroundColor: "#CF2E4E",
   },

@@ -75,15 +75,6 @@
                                             <i class="fas fa-cloud fa-3x me-3 text-primary"></i>
                                             <div>
                                                 <h5 class="mb-2">Cloudflare Stream</h5>
-                                                <p class="text-muted mb-2">
-                                                    <small>
-                                                        • Integrated multi-audio support<br>
-                                                        • Direct upload (up to 200MB)<br>
-                                                        • URL import (any size)<br>
-                                                        • Global CDN distribution<br>
-                                                        • HLS adaptive streaming
-                                                    </small>
-                                                </p>
                                                 {% if settings.default_provider == 'cloudflare' %}
                                                     <span class="badge bg-success">
                                                         <i class="fas fa-check"></i> Currently Selected
@@ -107,15 +98,6 @@
                                             <i class="fas fa-video fa-3x me-3 text-warning"></i>
                                             <div>
                                                 <h5 class="mb-2">Bunny CDN</h5>
-                                                <p class="text-muted mb-2">
-                                                    <small>
-                                                        • High-performance streaming<br>
-                                                        • TUS resumable uploads<br>
-                                                        • Cost-effective pricing<br>
-                                                        • Global edge network<br>
-                                                        • Advanced analytics
-                                                    </small>
-                                                </p>
                                                 {% if settings.default_provider == 'bunny' %}
                                                     <span class="badge bg-success">
                                                         <i class="fas fa-check"></i> Currently Selected
@@ -248,12 +230,11 @@
                     </h6>
                 </div>
                 <div class="card-body">
-                    <h6 class="text-primary">Provider Resolution Order</h6>
                     <ol class="small mb-3">
-                        <li>Check episode's preferred provider</li>
-                        <li>If set to "Use Global Default", use this setting</li>
-                        <li>If specific provider chosen, use that</li>
-                        <li>Fallback to available video</li>
+                        <li>Each episode can use Global or Custom.</li>
+                        <li>If it uses Custom, the video is uploaded and streamed from the provider chosen for that episode (Cloudflare or Bunny).</li>
+                        <li>If it uses Global, the video is uploaded and streamed from the default provider set on this page.</li>
+                        <li>If there is no video in the selected provider, the episode will not be available to play.</li>
                     </ol>
 
                     <h6 class="text-success mt-3">Multi-Provider Support</h6>

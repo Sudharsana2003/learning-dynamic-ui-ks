@@ -283,7 +283,20 @@ apiClient.interceptors.response.use(
           }
           
           // Use auth manager for safe token refresh
-          const newToken = await authManager.getValidToken();
+          let newToken: string | null = null;
+          try {
+            newToken = await authManager.getValidToken();
+          } catch (refreshError: any) {
+            // If network error during refresh, keep user logged in
+            if (refreshError.isNetworkError) {
+              if (__DEV__) {
+                console.log("Network error during token refresh - keeping user logged in");
+              }
+              return Promise.reject(refreshError);
+            }
+            // Other errors, let it fall through
+            throw refreshError;
+          }
           
           if (newToken) {
             if (__DEV__) {
@@ -312,8 +325,7 @@ apiClient.interceptors.response.use(
           // If refresh fails, proceed to session expiry handling
         }
         
-        // If we reach here, token refresh failed or no refresh token available
-        // This is a genuine auth error - trigger logout (only once)
+        // If we reach here, token refresh failed - trigger logout (only once)
         if (!isHandlingAuthError) {
           isHandlingAuthError = true;
           

@@ -50,7 +50,6 @@ import VerificationSuccessScreen from "./src/screens/VerificationSuccessScreen";
 import VideoFeedScreen from "./src/screens/VideoFeedScreen";
 import EpisodeEntryScreen from "./src/screens/EpisodeEntryScreen";
 import SelectLanguageScreen from "./src/screens/SelectLanguageScreen";
-import AppLanguageScreen from "./src/screens/AppLanguageScreen";
 import BottomTabNavigator from "./src/navigation/BottomTabNavigator";
 import SearchScreen from "./src/screens/SearchScreen";
 import HomeScreen from "./src/screens/HomeScreen";
@@ -492,6 +491,11 @@ export default function App() {
                               <Stack.Screen
                                 name="VideoFeedScreen"
                                 component={VideoFeedScreen}
+                                options={{
+                                  contentStyle: { backgroundColor: '#000' },
+                                  animation: 'fade',
+                                  animationDuration: 150,
+                                }}
                               />
                               <Stack.Screen
                                 name="VerificationSuccessScreen"
@@ -500,10 +504,6 @@ export default function App() {
                               <Stack.Screen
                                 name="SelectLanguageScreen"
                                 component={SelectLanguageScreen}
-                              />
-                              <Stack.Screen
-                                name="AppLanguageScreen"
-                                component={AppLanguageScreen}
                               />
                             </>
                           ) : (

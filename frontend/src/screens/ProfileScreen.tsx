@@ -34,7 +34,9 @@ import QuestionMark from "../assets/profilePage/QuestionMark.svg";
 import RightArrow from "../assets/profilePage/RightArrow.svg";
 import LogoutIcon from "../assets/profilePage/logout.svg";
 import MyCoinsCardBG from "../assets/profilePage/MyCoinsCardBG.svg";
+import AudioLanguageIcon from "../assets/profilePage/AudioLanguageIcon.svg";
 import CoinPurchaseBottomSheet from "../components/home/CoinPurchaseBottomSheet";
+import { useLanguages } from "../contexts/LanguagesContext";
 import openExternalLink from "@/utils/externalLinking";
 import { useErrorHandling } from "../hooks/useErrorHandling";
 import NetworkErrorFallback from "../components/NetworkErrorFallback";
@@ -59,7 +61,11 @@ const ProfileScreen = () => {
   const [isAuthCheckPopupVisible, setIsAuthCheckPopupVisible] = useState(false);
 
   // Get cached profile data from UserPreferencesContext (no API call needed)
-  const { userProfile, isProfileLoading } = useUserPreferences();
+  const { userProfile, isProfileLoading, selectedLanguage } =
+    useUserPreferences();
+
+  // Get available languages
+  const { languages } = useLanguages();
 
   // Get coin balance from global context (cached, instant display)
   const { balance: coinBalance, refreshBalance } = useUserBalance();
@@ -70,7 +76,6 @@ const ProfileScreen = () => {
 
   // Initialize analytics
   useScreenAnalytics("ProfileScreen");
-  const { logUserInteraction } = useEngagementAnalytics();
 
   // Track screen view
   useEffect(() => {
@@ -99,8 +104,6 @@ const ProfileScreen = () => {
 
   const handleCloseCoinPurchaseModal = () => {
     setIsCoinPurchaseModalVisible(false);
-    // Refresh coin balance from context (faster than full profile refetch)
-    refreshBalance(true);
   };
 
   const handlePurchaseSuccess = (
@@ -124,6 +127,10 @@ const ProfileScreen = () => {
 
     // Refresh coin balance from context (instant update)
     refreshBalance(true);
+  };
+
+  const handleAudioLanguagePress = () => {
+    navigation.navigate("SelectLanguageScreen", { fromSettings: true });
   };
 
   const handleSettings = () => {
@@ -155,7 +162,6 @@ const ProfileScreen = () => {
 
       await signOut();
     } catch (error) {
-      console.error("Logout error:", error);
       const options = showErrorPopup(
         t("profile_screen.error"),
         t("profile_screen.logout_error")
@@ -322,10 +328,44 @@ const ProfileScreen = () => {
 
           {/* Menu Options */}
           <View style={styles.menuSection}>
+            <TouchableOpacity
+              style={styles.menuItem}
+              onPress={handleAudioLanguagePress}
+            >
+              <View style={styles.menuItemLeft}>
+                <View style={styles.menuIcon}>
+                  <AudioLanguageIcon
+                    width={scaleSize(24)}
+                    height={scaleSize(24)}
+                  />
+                </View>
+                <GlobalText style={[typography.bodyText, styles.menuText]}>
+                  {t("settings_modal.audio_language")}
+                </GlobalText>
+              </View>
+              <View
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: scaleSize(8),
+                }}
+              >
+                <GlobalText style={[typography.bodyText, { color: "#666" }]}>
+                  {languages.find((l) => l.code === selectedLanguage)?.name ||
+                    selectedLanguage.toUpperCase()}
+                </GlobalText>
+                <RightArrow
+                  width={scaleSize(6)}
+                  height={scaleSize(10)}
+                  stroke="#FFFFFF"
+                />
+              </View>
+            </TouchableOpacity>
+
             <TouchableOpacity style={styles.menuItem} onPress={handleSettings}>
               <View style={styles.menuItemLeft}>
                 <View style={styles.menuIcon}>
-                  <SettingsIcon width={scaleSize(20)} height={scaleSize(20)} />
+                  <SettingsIcon width={scaleSize(24)} height={scaleSize(24)} />
                 </View>
                 <GlobalText style={[typography.bodyText, styles.menuText]}>
                   {t("profile_screen.settings")}
@@ -344,7 +384,7 @@ const ProfileScreen = () => {
             >
               <View style={styles.menuItemLeft}>
                 <View style={styles.menuIcon}>
-                  <QuestionMark width={scaleSize(20)} height={scaleSize(20)} />
+                  <QuestionMark width={scaleSize(24)} height={scaleSize(24)} />
                 </View>
                 <GlobalText style={[typography.bodyText, styles.menuText]}>
                   {t("profile_screen.help_feedback")}
@@ -411,7 +451,7 @@ const ProfileScreen = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#000",
+    backgroundColor: "#0f0f0f",
   },
   loadingContainer: {
     flex: 1,

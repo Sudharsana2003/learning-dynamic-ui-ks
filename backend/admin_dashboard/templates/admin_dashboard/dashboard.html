@@ -313,123 +313,139 @@
 {% endif %}
 
 <script>
+// -------------------------------
 // Analytics Dashboard JavaScript
-let analyticsData = null;
-let dailyViewsChart = null;
-let dailyTrendChart = null;
+// -------------------------------
 
-// Initialize analytics on page load
-document.addEventListener('DOMContentLoaded', function() {
-    loadRealTimeStats();
-    loadAnalyticsData();
-    
-    // Refresh every 30 seconds
+// Initial analytics data from Django
+let analyticsData = {{ analytics_metrics_json|safe }};
+let dailyViewsChart = null;
+
+// -------------------------------
+// Initialize on page load
+// -------------------------------
+document.addEventListener("DOMContentLoaded", function () {
+    updateAnalyticsDisplay();
+    drawDailyViewsChart();
+
+    // Auto-refresh every 30 seconds
+    setInterval(loadAnalyticsData, 30000);
     setInterval(loadRealTimeStats, 30000);
 });
 
+
+// ---------------------------------------------------------
+// 1. FETCH UPDATED ANALYTICS DATA (NO PAGE RELOAD)
+// ---------------------------------------------------------
+async function loadAnalyticsData() {
+    try {
+        const response = await fetch("/dashboard/ajax/analytics-charts/");
+        const result = await response.json();
+
+        if (result.success && result.data) {
+            analyticsData = result.data;
+            updateAnalyticsDisplay();
+            drawDailyViewsChart();
+        }
+    } catch (error) {
+        console.error("Failed to load analytics:", error);
+    }
+}
+
+
+// ---------------------------------------------------------
+// 1B. REAL-TIME STATS
+// ---------------------------------------------------------
 async function loadRealTimeStats() {
     try {
         const response = await fetch('/dashboard/ajax/realtime-analytics/');
-        const data = await response.json();
-        
-        if (data.success && data.data) {
-            document.getElementById('views-today').textContent = data.data.views_today || '0';
-            document.getElementById('active-users').textContent = data.data.active_users || '0';
-            document.getElementById('online-users').textContent = data.data.online_users || '0';
-            document.getElementById('completion-rate').textContent = data.data.completion_rate || '0%';
+        const result = await response.json();
+
+        if (result.success) {
+            document.getElementById('views-today').textContent = result.views_today;
+            document.getElementById('active-users').textContent = result.active_users;
+            document.getElementById('online-users').textContent = result.online_users;
         }
     } catch (error) {
-        console.error('Failed to load real-time stats:', error);
-        // Set default values on error
+        console.error("Failed to load real-time stats:", error);
         document.getElementById('views-today').textContent = '0';
         document.getElementById('active-users').textContent = '0';
         document.getElementById('online-users').textContent = '0';
-        document.getElementById('completion-rate').textContent = '0%';
     }
 }
 
-async function loadAnalyticsData() {
-    try {
-        // Load dashboard chart data from our analytics API
-        const response = await fetch('/dashboard/ajax/analytics-charts/');
-        const data = await response.json();
-        
-        if (data.success && data.data) {
-            analyticsData = data.data;
-            updateAnalyticsDisplay();
-            createMiniChart();
-        }
-    } catch (error) {
-        console.error('Failed to load analytics data:', error);
-    }
-}
 
+// ---------------------------------------------------------
+// 2. UPDATE UI ELEMENTS WITH NEW ANALYTICS DATA
+// ---------------------------------------------------------
 function updateAnalyticsDisplay() {
     if (!analyticsData) return;
-    
-    // Update analytics overview
-    document.getElementById('total-views').textContent = 
-        analyticsData.content?.total_views || '0';
-    document.getElementById('avg-engagement').textContent = 
-        (analyticsData.engagement?.completion_rate || 0).toFixed(1) + '%';
-    
-    // Update top episode
-    const topEpisode = analyticsData.top_episodes?.[0];
-    if (topEpisode) {
-        document.getElementById('top-episode').innerHTML = 
-            `<strong>${topEpisode.episode__title || 'No data'}</strong><br>
-             <small class="text-muted">${topEpisode.views || 0} views</small>`;
+
+    // Total views
+    document.getElementById("total-views").textContent =
+        analyticsData.content?.total_views || 0;
+
+    // Avg Engagement
+    document.getElementById("avg-engagement").textContent =
+        (analyticsData.engagement?.completion_rate || 0).toFixed(1) + "%";
+
+    // Trending Episode
+    const topEpisodes = analyticsData.top_episodes;
+    if (topEpisodes && topEpisodes.length > 0) {
+        const ep = topEpisodes[0];
+
+        document.getElementById("top-episode").innerHTML = `
+            <strong>${ep.episode__title}</strong><br>
+            <small class="text-muted">${ep.view_count} views</small>
+        `;
+    } else {
+        document.getElementById("top-episode").innerHTML =
+            `<small class="text-muted">No trending episode</small>`;
     }
 }
 
-function createMiniChart() {
+
+// ---------------------------------------------------------
+// 3. MINI LINE CHART (7-Day Views)
+// ---------------------------------------------------------
+function drawDailyViewsChart() {
     if (!analyticsData?.daily_views) return;
-    
-    const canvas = document.getElementById('daily-views-chart');
+
+    const canvas = document.getElementById("daily-views-chart");
     if (!canvas) return;
-    
-    const ctx = canvas.getContext('2d');
-    const data = analyticsData.daily_views;
-    const maxViews = Math.max(...data.map(d => d.views));
-    
-    // Clear canvas
+
+    const ctx = canvas.getContext("2d");
+    const views = analyticsData.daily_views.map(v => v.views);
+
+    const maxViews = Math.max(...views);
+    if (maxViews === 0) {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        return;
+    }
+
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-    
-    // Draw simple line chart
-    ctx.strokeStyle = '#007bff';
-    ctx.lineWidth = 2;
     ctx.beginPath();
-    
-    data.forEach((point, index) => {
-        const x = (index / (data.length - 1)) * canvas.width;
-        const y = canvas.height - ((point.views / maxViews) * canvas.height * 0.8);
-        
-        if (index === 0) {
-            ctx.moveTo(x, y);
-        } else {
-            ctx.lineTo(x, y);
-        }
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = "#007bff";
+
+    views.forEach((v, i) => {
+        const x = (i / (views.length - 1)) * canvas.width;
+        const y = canvas.height - (v / maxViews) * canvas.height * 0.8;
+
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
     });
+
     ctx.stroke();
 }
 
-function refreshAnalytics(event) {
-    loadRealTimeStats();
+
+// ---------------------------------------------------------
+// 4. MANUAL REFRESH BUTTON
+// ---------------------------------------------------------
+function refreshAnalytics() {
     loadAnalyticsData();
-    
-    // Show refresh animation
-    if (event) {
-        const refreshBtn = event.target.closest('button');
-        if (refreshBtn) {
-            const icon = refreshBtn.querySelector('i');
-            if (icon) {
-                icon.style.animation = 'spin 1s linear';
-                setTimeout(() => {
-                    icon.style.animation = '';
-                }, 1000);
-            }
-        }
-    }
+    loadRealTimeStats();
 }
 
 // Add CSS animation for refresh button

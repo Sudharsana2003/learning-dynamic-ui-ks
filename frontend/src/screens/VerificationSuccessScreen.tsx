@@ -20,6 +20,7 @@ const VerificationSuccessScreen: React.FC = () => {
     try {
       const isNewUser = await AsyncStorage.getItem("isNewUser");
       if (isNewUser === "true") {
+        // New user - show audio language selection first
         navigation.dispatch(
           CommonActions.reset({
             index: 0,
@@ -28,7 +29,7 @@ const VerificationSuccessScreen: React.FC = () => {
         );
         await AsyncStorage.removeItem("isNewUser");
       } else {
-        // Navigate to main app and completely reset the navigation stack
+        // Existing user - go directly to main app
         navigation.dispatch(
           CommonActions.reset({
             index: 0,

@@ -155,6 +155,16 @@ class EpisodePlaybackSerializer(serializers.Serializer):
     episode_number = serializers.IntegerField(allow_null=True)
     season_number = serializers.IntegerField(allow_null=True)
 
+    # Multi-language support
+    available_languages = serializers.ListField(child=serializers.CharField(), required=False)
+    default_language = serializers.CharField(allow_null=True, required=False)
+    audio_tracks = AudioTrackSerializer(many=True, required=False)
+    processing_status = serializers.CharField(required=False)
+
+    # User progress data
+    resume_position = serializers.FloatField(allow_null=True, required=False)
+    watch_percentage = serializers.FloatField(allow_null=True, required=False)
+
     # Unlock information
     coin_cost = serializers.IntegerField()
     user_balance = serializers.IntegerField()

@@ -248,15 +248,15 @@ function deleteCmsUser(userId, email) {
     .then(response => response.json())
     .then(data => {
         if (data.success) {
-            alert(data.message);
+            showAlert('success', data.message);
             window.location.href = '{% url "admin_dashboard:access_management" %}';
         } else {
-            alert('Error: ' + data.message);
+            showAlert('danger', 'Error: ' + data.message);
         }
     })
     .catch(error => {
         console.error('Error:', error);
-        alert('Failed to deactivate user');
+        showAlert('danger', 'Failed to deactivate user');
     });
 }
 </script>

@@ -2,13 +2,15 @@
  * User Preferences Context
  *
  * Manages user preferences and profile data with:
- * 1. Language preference (AsyncStorage + Backend sync)
- * 2. User profile data (cached from backend to avoid redundant API calls)
+ * 1. Audio language preference - for video playback
+ * 2. App UI language preference - for interface translations (supports system default)
+ * 3. User profile data (cached from backend to avoid redundant API calls)
  *
  * Flow:
- * - On login: Fetch user profile → Extract audio_language + cache profile data
+ * - On login: Fetch user profile → Extract audio_language + app_language + cache profile data
  * - On language change: Update AsyncStorage + Backend simultaneously
  * - On app launch: Load from AsyncStorage (already synced from last login)
+ * - System default: If app_language is null, use device system language or fallback to English
  *
  * Profile data cached here includes: id, full_name, image
  * This eliminates redundant API calls from ProfileScreen and other components
@@ -21,9 +23,11 @@ import React, {
   useCallback,
   useEffect,
 } from "react";
+import { AppState } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import apiClient from "../api/apiClient";
 import i18n from "../i18n";
+import { resolveAppLanguage } from "../utils/systemLanguage";
 
 interface UserProfile {
   id: string;
@@ -36,15 +40,17 @@ interface UserPreferences {
 }
 
 interface UserPreferencesContextType {
-  selectedLanguage: string; // audio language
+  selectedLanguage: string; // audio language for video playback
   setSelectedLanguage: (language: string) => Promise<void>;
-  appUiLanguage: string; // interface language
-  setAppUiLanguage: (language: string) => Promise<void>;
+  appUiLanguage: string | null; // interface language (null = system default)
+  setAppUiLanguage: (language: string | null) => Promise<void>;
+  resolvedAppLanguage: string; // actual language code being used (resolved from system default)
   syncFromBackend: () => Promise<void>;
   isLoading: boolean;
   // User profile data (cached from backend)
   userProfile: UserProfile | null;
   isProfileLoading: boolean;
+  translationLanguages: Array<{ code: string; name: string; is_translation_supported: boolean }>;
 }
 
 const UserPreferencesContext = createContext<
@@ -67,41 +73,59 @@ export const UserPreferencesProvider: React.FC<
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
   const [isProfileLoading, setIsProfileLoading] = useState<boolean>(false);
-  const [appUiLanguage, setAppUiLanguageState] = useState<string>("en");
+  const [appUiLanguage, setAppUiLanguageState] = useState<string | null>(null); // null = system default
+  const [translationLanguages, setTranslationLanguages] = useState<Array<any>>([]);
+  const [resolvedAppLanguage, setResolvedAppLanguage] = useState<string>("en");
+
+  // Centralized function to resolve and apply language
+  const resolveAndApplyLanguage = useCallback(async (appLang: string | null) => {
+    const resolved = resolveAppLanguage(appLang, translationLanguages);
+    setResolvedAppLanguage(resolved);
+    
+    if (i18n.language !== resolved) {
+      try {
+        await i18n.changeLanguage(resolved);
+        console.log(`[UserPreferences] Applied language: ${resolved}`);
+      } catch (e) {
+        console.error("[UserPreferences] Failed to apply language to i18n:", e);
+      }
+    }
+    return resolved;
+  }, [translationLanguages]);
 
   // Load initial preferences from AsyncStorage on mount
   useEffect(() => {
     const loadInitialPreferences = async () => {
       try {
+        // Load translation languages FIRST and WAIT for them
+        let loadedTranslationLanguages: Array<any> = [];
+        try {
+          const translationsResponse = await apiClient.get("/languages/translations/");
+          loadedTranslationLanguages = translationsResponse.data || [];
+          setTranslationLanguages(loadedTranslationLanguages);
+        } catch (err) {
+          loadedTranslationLanguages = [{ code: 'en', name: 'English', is_translation_supported: true }];
+          setTranslationLanguages(loadedTranslationLanguages);
+        }
+
         const storedLanguage = await AsyncStorage.getItem("userLanguages"); // audio
-        const storedAppLang = await AsyncStorage.getItem("appUiLanguage"); // UI
+        const storedAppLang = await AsyncStorage.getItem("appUiLanguage"); // UI (can be 'system_default' or null)
+        
         if (storedLanguage) {
-          console.log(
-            "[UserPreferences] Loaded language from storage:",
-            storedLanguage
-          );
           setSelectedLanguageState(storedLanguage);
         }
-        if (storedAppLang) {
-          console.log(
-            "[UserPreferences] Loaded app UI language from storage:",
-            storedAppLang
-          );
+        
+        // Handle app UI language (null or 'system_default' means system default)
+        let appLang: string | null = null;
+        if (storedAppLang && storedAppLang !== 'system_default' && storedAppLang !== 'null') {
+          appLang = storedAppLang;
           setAppUiLanguageState(storedAppLang);
-          // Apply UI language immediately on app startup
-          try {
-            await i18n.changeLanguage(storedAppLang);
-            console.log(
-              "[UserPreferences] Applied stored UI language to i18n:",
-              storedAppLang
-            );
-          } catch (e) {
-            console.error(
-              "[UserPreferences] Failed to apply stored UI language to i18n:",
-              e
-            );
-          }
+        } else {
+          setAppUiLanguageState(null); // Use system default
         }
+        
+        // Resolve and apply language using centralized function
+        await resolveAndApplyLanguage(appLang);
       } catch (error) {
         console.error("[UserPreferences] Error loading preferences:", error);
         // Keep default language
@@ -113,17 +137,45 @@ export const UserPreferencesProvider: React.FC<
     loadInitialPreferences();
   }, []);
 
+  // Handle app state changes for system default language
+  useEffect(() => {
+    const handleLanguageValidationOnForeground = async (nextAppState: string) => {
+      if (nextAppState === "active") {
+        // App returned to foreground
+        // Re-validate system default language against backend-supported languages
+        try {
+          const storedAppLang = await AsyncStorage.getItem("appUiLanguage");
+          
+          // Only re-validate if user chose system default (null or 'system_default')
+          if (!storedAppLang || storedAppLang === 'system_default' || storedAppLang === 'null') {
+            console.log('[UserPreferences] App foregrounded with system default - re-validating...');
+            await resolveAndApplyLanguage(null);
+          }
+        } catch (error) {
+          console.error("[UserPreferences] Error in handleLanguageValidationOnForeground:", error);
+        }
+      }
+    };
+
+    const subscription = AppState.addEventListener("change", handleLanguageValidationOnForeground);
+    
+    return () => {
+      subscription?.remove();
+    };
+  }, [translationLanguages]); // Re-run if supported languages change
+
   // Sync language and profile from backend (called after login)
   const syncFromBackend = useCallback(async () => {
+    // Don't sync if already loading or if profile already exists
+    if (isProfileLoading || userProfile !== null) {
+      return;
+    }
+
     setIsProfileLoading(true);
     try {
       const response = await apiClient.get("/user/profile/");
-      console.log(
-        "[ <====> UserPreferences <====> ] Fetched user profile from backend:",
-        response.data
-      );
       const backendLanguage = response.data?.audio_language?.code; // audio language
-      const backendAppLanguage = response.data?.app_language?.code; // UI language
+      const backendAppLanguage = response.data?.app_language?.code; // UI language (null means system default)
 
       // Extract and cache user profile data
       const profileData: UserProfile = {
@@ -132,36 +184,32 @@ export const UserPreferencesProvider: React.FC<
         image: response.data?.image,
       };
       setUserProfile(profileData);
-      console.log("[UserPreferences] Cached user profile:", profileData);
 
       if (backendLanguage) {
-        console.log(
-          "[UserPreferences] Synced language from backend:",
-          backendLanguage
-        );
         setSelectedLanguageState(backendLanguage);
         await AsyncStorage.setItem("userLanguages", backendLanguage);
       }
+      
+      // Handle app UI language (can be null for system default)
       if (backendAppLanguage) {
-        console.log(
-          "[UserPreferences] Synced app UI language from backend:",
-          backendAppLanguage
-        );
         setAppUiLanguageState(backendAppLanguage);
         await AsyncStorage.setItem("appUiLanguage", backendAppLanguage);
-        // Apply backend authoritative value (might differ from cached storage)
-        try {
-          await i18n.changeLanguage(backendAppLanguage);
-          console.log(
-            "[UserPreferences] Applied backend UI language to i18n:",
-            backendAppLanguage
-          );
-        } catch (e) {
-          console.error(
-            "[UserPreferences] Failed to apply backend UI language to i18n:",
-            e
-          );
+        await resolveAndApplyLanguage(backendAppLanguage);
+      } else {
+        setAppUiLanguageState(null);
+        await AsyncStorage.removeItem("appUiLanguage");
+        
+        // Load translation languages if not already loaded
+        if (translationLanguages.length === 0) {
+          try {
+            const translationsResponse = await apiClient.get("/languages/translations/");
+            setTranslationLanguages(translationsResponse.data || []);
+          } catch (err) {
+            setTranslationLanguages([{ code: 'en', name: 'English', is_translation_supported: true }]);
+          }
         }
+        
+        await resolveAndApplyLanguage(null);
       }
     } catch (error) {
       console.error("[UserPreferences] Error syncing from backend:", error);
@@ -169,7 +217,7 @@ export const UserPreferencesProvider: React.FC<
     } finally {
       setIsProfileLoading(false);
     }
-  }, []);
+  }, [isProfileLoading, userProfile, resolveAndApplyLanguage, translationLanguages.length]);
 
   const setSelectedLanguage = useCallback(async (language: string) => {
     try {
@@ -195,11 +243,6 @@ export const UserPreferencesProvider: React.FC<
           );
           // Local state is already updated, so user experience isn't affected
         });
-
-      console.log(
-        "[UserPreferences] Language preference saved locally:",
-        language
-      );
     } catch (error) {
       console.error(
         "[UserPreferences] Error saving language preference:",
@@ -209,31 +252,31 @@ export const UserPreferencesProvider: React.FC<
     }
   }, []);
 
-  // Update app (UI) language
-  const setAppUiLanguage = useCallback(async (language: string) => {
+  // Update app (UI) language (null = system default)
+  const setAppUiLanguage = useCallback(async (language: string | null) => {
     try {
-      setAppUiLanguageState(language); // immediate UI
-      await AsyncStorage.setItem("appUiLanguage", language);
+      setAppUiLanguageState(language); // immediate UI state update
+      
+      // Save preference
+      if (language === null) {
+        await AsyncStorage.removeItem("appUiLanguage");
+      } else {
+        await AsyncStorage.setItem("appUiLanguage", language);
+      }
 
+      // Resolve and apply language using centralized function
+      await resolveAndApplyLanguage(language);
+
+      // Sync to backend (non-blocking)
       apiClient
-        .post("/user/update_language/", { app_language_code: language })
-        .then(async () => {
+        .post("/user/update_language/", { 
+          app_language_code: language === null ? 'system_default' : language 
+        })
+        .then(() => {
           console.log(
             "[UserPreferences] App UI language synced to backend:",
-            language
+            language === null ? 'system_default' : language
           );
-          try {
-            await i18n.changeLanguage(language);
-            console.log(
-              "[UserPreferences] Applied new UI language to i18n:",
-              language
-            );
-          } catch (e) {
-            console.error(
-              "[UserPreferences] Failed to apply new UI language to i18n:",
-              e
-            );
-          }
         })
         .catch((err) => {
           console.error(
@@ -241,18 +284,13 @@ export const UserPreferencesProvider: React.FC<
             err
           );
         });
-
-      console.log(
-        "[UserPreferences] App UI language preference saved locally:",
-        language
-      );
     } catch (error) {
       console.error(
         "[UserPreferences] Error saving app UI language preference:",
         error
       );
     }
-  }, []);
+  }, [translationLanguages]);
 
   return (
     <UserPreferencesContext.Provider
@@ -261,10 +299,12 @@ export const UserPreferencesProvider: React.FC<
         setSelectedLanguage,
         appUiLanguage,
         setAppUiLanguage,
+        resolvedAppLanguage,
         syncFromBackend,
         isLoading,
         userProfile,
         isProfileLoading,
+        translationLanguages,
       }}
     >
       {children}

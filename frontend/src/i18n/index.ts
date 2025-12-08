@@ -50,14 +50,11 @@ export const getDeviceLanguage = (): string => {
     const locales = Localization.getLocales();
 
     if (!locales || locales.length === 0) {
-      console.warn("⚠️ No locales returned, defaulting to English");
       return "en";
     }
 
     const primaryLocale = locales[0];
     const deviceLanguage = primaryLocale.languageCode?.toLowerCase() || "en";
-
-    console.log(`📱 Device language detected: ${deviceLanguage}`);
 
     // Map device locales to our supported languages
     switch (deviceLanguage) {
@@ -70,13 +67,9 @@ export const getDeviceLanguage = (): string => {
       case "ml":
         return "ml";
       default:
-        console.log(
-          `ℹ️ Unsupported device language '${deviceLanguage}', defaulting to English`
-        );
         return "en";
     }
   } catch (error) {
-    console.error("❌ Failed to detect device language:", error);
     return "en";
   }
 };
@@ -92,7 +85,6 @@ export const getDeviceLanguage = (): string => {
  */
 export const initI18n = async (): Promise<void> => {
   if (isInitialized) {
-    console.log("ℹ️ i18n already initialized");
     return;
   }
 
@@ -100,12 +92,11 @@ export const initI18n = async (): Promise<void> => {
     // Get saved UI language preference (app interface) or detect device language
     // We now store UI preference under 'appUiLanguage' to distinguish from audio playback language
     let preferredLanguage = await AsyncStorage.getItem("appUiLanguage");
-    if (!preferredLanguage) {
+    
+    // If system default is selected (null, 'system_default', or 'null'), use device language
+    if (!preferredLanguage || preferredLanguage === 'system_default' || preferredLanguage === 'null') {
       preferredLanguage = getDeviceLanguage();
-      await AsyncStorage.setItem("appUiLanguage", preferredLanguage);
     }
-
-    console.log(`🌍 Initializing i18n with language: ${preferredLanguage}`);
 
     // Initialize i18n with bundled translations for immediate availability
     const initialResources: Record<string, any> = {};
@@ -126,15 +117,13 @@ export const initI18n = async (): Promise<void> => {
       },
     });
 
-    console.log("✅ i18n initialized with bundled translations");
-
     // Load fresh translations from backend in background (non-blocking)
     // This happens asynchronously - app continues with bundled translations
     loadTranslationWithFallback(preferredLanguage);
 
     isInitialized = true;
   } catch (error) {
-    console.error("❌ Failed to initialize i18n:", error);
+    console.error("Failed to initialize i18n:", error);
     throw error;
   }
 };
@@ -166,7 +155,6 @@ const loadTranslationWithFallback = async (
         true,
         true
       );
-      console.log(`✅ Updated i18n with fresh translation for ${languageCode}`);
       return;
     }
   } catch (error) {
@@ -179,15 +167,11 @@ const loadTranslationWithFallback = async (
   // 2. Bundled translation is already loaded in init, so we're good
   const bundledTranslation = bundledTranslations[languageCode];
   if (bundledTranslation) {
-    console.log(`📦 Using bundled translation for ${languageCode}`);
     return;
   }
 
   // 3. Final fallback: English
   if (languageCode !== "en" && bundledTranslations.en) {
-    console.warn(
-      `⚠️ Language ${languageCode} not found, falling back to English`
-    );
     i18n.addResourceBundle(
       "en",
       "translation",
@@ -206,8 +190,6 @@ const loadTranslationWithFallback = async (
  */
 export const changeLanguage = async (languageCode: string): Promise<void> => {
   try {
-    console.log(`🔄 Changing language to ${languageCode}`);
-
     // Save UI preference under appUiLanguage
     await AsyncStorage.setItem("appUiLanguage", languageCode);
 
@@ -216,10 +198,8 @@ export const changeLanguage = async (languageCode: string): Promise<void> => {
 
     // Change i18n language
     await i18n.changeLanguage(languageCode);
-
-    console.log(`✅ Language changed to ${languageCode}`);
   } catch (error) {
-    console.error(`❌ Failed to change language to ${languageCode}:`, error);
+    console.error(`Failed to change language to ${languageCode}:`, error);
     throw error;
   }
 };
@@ -241,56 +221,13 @@ export const refreshTranslations = async (
       // Reload current language
       await loadTranslationWithFallback(i18n.language);
     }
-
-    console.log("✅ Translations refreshed");
   } catch (error) {
     console.error("❌ Failed to refresh translations:", error);
   }
 };
 
-// Handle dynamic locale changes when app returns to foreground
-let appStateSubscription: any = null;
-
-const handleAppStateChange = async (nextAppState: string) => {
-  if (nextAppState === "active") {
-    // App returned to foreground - check if device language changed
-    const currentLanguage = getDeviceLanguage();
-
-    if (i18n.language !== currentLanguage) {
-      console.log(
-        `🔄 Device language changed from ${i18n.language} to ${currentLanguage}`
-      );
-      await changeLanguage(currentLanguage);
-    }
-  }
-};
-
-/**
- * Sets up app state listener for dynamic language updates.
- */
-const setupAppStateListener = () => {
-  appStateSubscription?.remove();
-  appStateSubscription = AppState.addEventListener(
-    "change",
-    handleAppStateChange
-  );
-  console.log("👂 App state listener setup for language changes");
-};
-
-/**
- * Cleanup function for app state listener.
- */
-export const cleanupI18n = () => {
-  if (appStateSubscription) {
-    appStateSubscription.remove();
-    appStateSubscription = null;
-    console.log("🧹 App state listener cleaned up");
-  }
-};
 
 // Initialize on module load
-initI18n().then(() => {
-  setupAppStateListener();
-});
+initI18n();
 
 export default i18n;
