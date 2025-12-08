@@ -354,10 +354,13 @@ const styles = StyleSheet.create({
   packageDetails: {
     flexDirection: "row",
     justifyContent: "space-between",
+    flexWrap: "wrap",
+    gap: getResponsiveSpacing(4),
   },
   bonusText: {
     color: "#8B4513",
     fontSize: scaleFontSize(14),
+    flex: 0,
   },
   pricePerCoin: {
     color: "#5D3208",

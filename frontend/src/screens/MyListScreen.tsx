@@ -1105,6 +1105,7 @@ export default function MyListScreen() {
                         justifyContent: "center",
                         paddingVertical: scaleSize(12),
                         paddingHorizontal: scaleSize(16),
+                        maxWidth: scaleSize(130),
                       }}
                     >
                       <GlobalText
@@ -1116,6 +1117,7 @@ export default function MyListScreen() {
                           textAlign: "center",
                         }}
                         numberOfLines={1}
+                        ellipsizeMode="tail"
                         onLayout={(e) => {
                           const w = e.nativeEvent.layout.width;
                           setTabLabelWidths((prev) =>

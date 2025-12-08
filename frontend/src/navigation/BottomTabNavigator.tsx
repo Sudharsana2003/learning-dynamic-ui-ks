@@ -23,7 +23,10 @@ const makeLabel =
   (text: string) =>
   ({ color }: { focused: boolean; color: string }) =>
     (
-      <GlobalText style={[typography.bodyText, styles.tabLabel, { color }]}>
+      <GlobalText
+        style={[typography.bodyText, styles.tabLabel, { color }]}
+        adjustsFontSizeToFit
+      >
         {text}
       </GlobalText>
     );

@@ -279,6 +279,8 @@
   },
   "unlock_episode_modal": {
     "title": "Unlock Episode",
+    "this_episode": "This Episode:",
+    "your_balance": "Your Balance:",
     "unlock_now": "Unlock Now",
     "buy_more_coins": "Buy More Coins",
     "need_more_coins": "You need more coins to unlock this episode",

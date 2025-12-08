@@ -18,9 +18,7 @@ import CacheIcon from "@/assets/settingsPage/clearCache.svg";
 import { useUserPreferences } from "../contexts/UserPreferencesContext";
 import { useLanguages } from "../contexts/LanguagesContext";
 import AppLanguageSelectionModal from "@/components/settings/AppLanguageSelectionModal";
-import {
-  getSystemLanguageCode,
-} from "@/utils/systemLanguage";
+import { getSystemLanguageCode } from "@/utils/systemLanguage";
 import openExternalLink from "@/utils/externalLinking";
 import {
   getCacheSize,
@@ -411,18 +409,24 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: scaleSize(8),
+    flex: 1,
+    flexShrink: 1,
   },
   menuItemRight: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
+    flexShrink: 0,
   },
   menuText: {
     marginLeft: scaleSize(10),
+    flex: 1,
+    flexShrink: 1,
   },
   menuValue: {
     color: "#929596",
     marginRight: scaleSize(15),
+    flexShrink: 1,
   },
   switchContainer: {
     justifyContent: "center",

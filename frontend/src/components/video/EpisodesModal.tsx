@@ -6,7 +6,7 @@ import {
   Image,
   Animated,
 } from "react-native";
-import GlobalText from '../common/GlobalText';
+import GlobalText from "../common/GlobalText";
 import Modal from "react-native-modal";
 import * as Haptics from "expo-haptics";
 import { useTranslation } from "react-i18next";
@@ -25,7 +25,7 @@ import { typography } from "theme/typography";
 type Episode = {
   id: number;
   name: string;
-  episode_number?: number; 
+  episode_number?: number;
   video_duration?: string;
   unlock_time?: any;
   coin_cost?: number;
@@ -177,21 +177,21 @@ const EpisodesModal: React.FC<Props> = ({
 
   const handleEpisodePress = (item: Episode) => {
     const locked = item.locked ?? false; // Use locked field from backend
-    
+
     // Find the index of the current episode
     const currentIndex = episodes.findIndex((ep) => ep.id === item.id);
-    
+
     // Check if there are any locked episodes before the current one
     const hasBlockingLockedEpisodes = episodes
       .slice(0, currentIndex)
       .some((ep) => ep.locked);
-    
+
     // Block access if there are previous locked episodes (even for free episodes)
     if (hasBlockingLockedEpisodes) {
       setShowUnlockTooltip(true);
       return;
     }
-    
+
     if (locked) {
       // If this is not the earliest locked episode, show tooltip instead of unlock modal
       if (earliestLockedEpisode && item.id !== earliestLockedEpisode.id) {
@@ -223,7 +223,12 @@ const EpisodesModal: React.FC<Props> = ({
         animationOutTiming={250}
         animationIn="slideInUp"
         animationOut="slideOutDown"
-        style={{ justifyContent: "flex-end", margin: 0, marginTop: "90%", zIndex: 50 }}
+        style={{
+          justifyContent: "flex-end",
+          margin: 0,
+          marginTop: "90%",
+          zIndex: 50,
+        }}
         accessibilityLabel={t("episodes_modal.accessibility_label")}
         useNativeDriver={true}
         hideModalContentWhileAnimating={false}
@@ -267,6 +272,8 @@ const EpisodesModal: React.FC<Props> = ({
               alignItems: "center",
               marginBottom: 15,
               marginTop: 4,
+              flexWrap: "wrap",
+              gap: 8,
             }}
           >
             <GlobalText

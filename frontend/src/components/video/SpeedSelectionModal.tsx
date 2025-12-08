@@ -1,11 +1,12 @@
 import React, { useRef } from "react";
 import { View, TouchableOpacity, FlatList, Animated } from "react-native";
-import GlobalText from '../common/GlobalText';
+import GlobalText from "../common/GlobalText";
 import Modal from "react-native-modal";
 import * as Haptics from "expo-haptics";
 import TickIcon from "@assets/videoPlayer/SettingsDrawerIcons/Selected tick-icon.svg";
 import PlaybackSpeedIconWhite from "@assets/videoPlayer/SettingsDrawerIcons/playback-speed-icon-white.svg";
 import { typography } from "theme/typography";
+import { useTranslation } from "react-i18next";
 
 type Props = {
   visible: boolean;
@@ -22,6 +23,7 @@ const SpeedSelectionModal: React.FC<Props> = ({
   selectedSpeed,
   onSelectSpeed,
 }) => {
+  const { t } = useTranslation();
   const bounceAnim = useRef(new Animated.Value(0)).current;
 
   const handleSwipeMove = (percentageShown: number, gestureState?: any) => {
@@ -80,89 +82,100 @@ const SpeedSelectionModal: React.FC<Props> = ({
       useNativeDriver={true}
       hideModalContentWhileAnimating={true}
       propagateSwipe={false}
-  >
-    <Animated.View
-      style={[
-        {
-          backgroundColor: "#000",
-          borderTopLeftRadius: 20,
-          borderTopRightRadius: 20,
-          paddingHorizontal: 20,
-          paddingTop: 20,
-          paddingBottom: 35,
-          width: "100%",
-        },
-        { transform: [{ translateY: bounceAnim }] }
-      ]}
     >
-      {/* Drag handle */}
-      <View
-        style={{
-          alignSelf: "center",
-          width: 40,
-          height: 4,
-          borderRadius: 2,
-          backgroundColor: "#666",
-          marginBottom: 12,
-        }}
-      />
-
-      {/* Header */}
-      <View
-        style={{ flexDirection: "row", alignItems: "center", marginBottom: 20 }}
+      <Animated.View
+        style={[
+          {
+            backgroundColor: "#000",
+            borderTopLeftRadius: 20,
+            borderTopRightRadius: 20,
+            paddingHorizontal: 20,
+            paddingTop: 20,
+            paddingBottom: 35,
+            width: "100%",
+          },
+          { transform: [{ translateY: bounceAnim }] },
+        ]}
       >
-        <PlaybackSpeedIconWhite
-          width={22}
-          height={22}
-          style={{ marginRight: 8 }}
+        {/* Drag handle */}
+        <View
+          style={{
+            alignSelf: "center",
+            width: 40,
+            height: 4,
+            borderRadius: 2,
+            backgroundColor: "#666",
+            marginBottom: 12,
+          }}
         />
-  <GlobalText style={typography.heading2}>Playback Speed</GlobalText>
-      </View>
 
-      {/* Speed options */}
-      <FlatList
-        data={speeds}
-        keyExtractor={(item) => item.toString()}
-        renderItem={({ item }) => {
-          const isSelected = item === selectedSpeed;
-          return (
-            <TouchableOpacity
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                paddingVertical: 14,
-                paddingHorizontal: 8,
-                borderRadius: 8,
-                backgroundColor: isSelected ? "rgba(255, 255, 255, 0.1)" : "transparent",
-              }}
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-                onSelectSpeed(item);
-              }}
-              activeOpacity={0.7}
-              accessibilityRole="button"
-              accessibilityLabel={`Select playback speed ${item}x`}
-            >
-              {isSelected ? (
-                <TickIcon width={20} height={20} style={{ marginRight: 8 }} />
-              ) : (
-                <View style={{ width: 20, marginRight: 10 }} />
-              )}
-              <GlobalText
-                style={[
-                  typography.bodyText,
-                  { color: "#929596" },
-                  isSelected && { fontWeight: "bold", color: "#FFF" },
-                ]}
+        {/* Header */}
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            marginBottom: 20,
+          }}
+        >
+          <PlaybackSpeedIconWhite
+            width={22}
+            height={22}
+            style={{ marginRight: 8 }}
+          />
+          <GlobalText style={typography.heading2}>
+            {t("settings_modal.playback_speed")}
+          </GlobalText>
+        </View>
+
+        {/* Speed options */}
+        <FlatList
+          data={speeds}
+          keyExtractor={(item) => item.toString()}
+          renderItem={({ item }) => {
+            const isSelected = item === selectedSpeed;
+            return (
+              <TouchableOpacity
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  paddingVertical: 14,
+                  paddingHorizontal: 8,
+                  borderRadius: 8,
+                  backgroundColor: isSelected
+                    ? "rgba(255, 255, 255, 0.1)"
+                    : "transparent",
+                }}
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                  onSelectSpeed(item);
+                }}
+                activeOpacity={0.7}
+                accessibilityRole="button"
+                accessibilityLabel={t(
+                  "settings_modal.playback_speed_accessibility",
+                  { speed: item }
+                )}
               >
-                {item}x
-              </GlobalText>
-            </TouchableOpacity>
-          );
-        }}
-      />
-    </Animated.View>
-  </Modal>
+                {isSelected ? (
+                  <TickIcon width={20} height={20} style={{ marginRight: 8 }} />
+                ) : (
+                  <View style={{ width: 20, marginRight: 10 }} />
+                )}
+                <GlobalText
+                  style={[
+                    typography.bodyText,
+                    { color: "#929596" },
+                    isSelected && { fontWeight: "bold", color: "#FFF" },
+                  ]}
+                >
+                  {item}x
+                </GlobalText>
+              </TouchableOpacity>
+            );
+          }}
+        />
+      </Animated.View>
+    </Modal>
   );
 };
 
