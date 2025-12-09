@@ -1059,7 +1059,7 @@
                     <div class="mb-3">
                         <label for="quickUserSearch" class="form-label">Search Users</label>
                         <input type="text" class="form-control" id="quickUserSearch" 
-                               placeholder="Enter username, email, or phone..." autocomplete="off">
+                               placeholder="Name, email, phone..." autocomplete="off" autofocus>
                     </div>
                     <div id="quickUserResults" class="list-group" style="max-height: 300px; overflow-y: auto;"></div>
                 </div>
@@ -1232,6 +1232,33 @@
                             quickUserResults.innerHTML = '<div class="text-center text-danger p-3">Search failed</div>';
                         });
                 }, 300);
+            });
+            
+            // Auto-focus search input when modal opens
+            document.getElementById('quickUserModal').addEventListener('shown.bs.modal', function() {
+                const searchInput = document.getElementById('quickUserSearch');
+                
+                requestAnimationFrame(() => {
+                    searchInput.focus();
+                    searchInput.setSelectionRange(0, 0);
+                    
+                    // Verification and fallback
+                    requestAnimationFrame(() => {
+                        if (document.activeElement !== searchInput) {
+                            searchInput.focus();
+                            searchInput.click();
+                        }
+                    });
+                });
+            });
+            
+            // Enter key submits search (already handled by input event, but ensures cursor)
+            quickUserSearch.addEventListener('keydown', function(event) {
+                if (event.key === 'Enter') {
+                    event.preventDefault();
+                    // Trigger search by dispatching input event
+                    this.dispatchEvent(new Event('input'));
+                }
             });
             
             // Clear results when modal is hidden

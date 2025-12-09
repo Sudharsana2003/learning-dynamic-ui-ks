@@ -760,7 +760,7 @@
 
     <!-- Episode Statistics -->
     <div class="row g-4 mt-4">
-        <div class="col-md-3">
+        <div class="col-md-4">
             <div class="card text-center">
                 <div class="card-body">
                     <i class="fas fa-eye fa-2x text-primary mb-2"></i>
@@ -769,7 +769,7 @@
                 </div>
             </div>
         </div>
-        <div class="col-md-3">
+        <div class="col-md-4">
             <div class="card text-center">
                 <div class="card-body">
                     <i class="fas fa-coins fa-2x text-warning mb-2"></i>
@@ -778,25 +778,12 @@
                 </div>
             </div>
         </div>
-        <div class="col-md-3">
+        <div class="col-md-4">
             <div class="card text-center">
                 <div class="card-body">
                     <i class="fas fa-language fa-2x text-success mb-2"></i>
                     <h3 class="mb-0">{{ episode.audio_tracks.count }}</h3>
                     <p class="text-muted mb-0">Languages</p>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-3">
-            <div class="card text-center">
-                <div class="card-body">
-                    <i class="fas fa-server fa-2x text-info mb-2"></i>
-                    <h3 class="mb-0">
-                        {% if episode.cloudflare_video_id and episode.bunny_video_id %}2
-                        {% elif episode.cloudflare_video_id or episode.bunny_video_id %}1
-                        {% else %}0{% endif %}
-                    </h3>
-                    <p class="text-muted mb-0">Providers</p>
                 </div>
             </div>
         </div>

@@ -84,7 +84,7 @@
                                            id="title{% if lang_code != 'en' %}_{{ lang_code }}{% endif %}" 
                                            name="title{% if lang_code != 'en' %}_{{ lang_code }}{% endif %}"
                                            data-lang="{{ lang_code }}"
-                                           {% if lang_code == 'en' %}required{% endif %}
+                                           {% if lang_code == 'en' %}required autofocus{% else %}{% endif %}
                                            {% if mode == 'edit' and show %}
                                                {% if lang_code == 'en' %}value="{{ show.title }}"
                                                {% elif lang_code == 'ta' %}value="{{ show.title_ta }}"
