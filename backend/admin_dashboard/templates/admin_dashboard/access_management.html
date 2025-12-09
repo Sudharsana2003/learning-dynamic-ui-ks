@@ -618,7 +618,7 @@ input:checked + .toggle-slider:before {
                 <form id="createCmsUserForm">
                     <div class="mb-3">
                         <label class="form-label">Email Address <span class="text-danger">*</span></label>
-                        <input type="email" class="form-control" id="cmsUserEmail" placeholder="user@example.com" required autocomplete="off">
+                        <input type="email" class="form-control" id="cmsUserEmail" placeholder="user@example.com" required autocomplete="off" autofocus>
                         <div class="form-text">Will be used as login email</div>
                     </div>
                     <div class="mb-3">
@@ -959,6 +959,43 @@ if (HAS_USER_UPDATE) {
         document.getElementById('cmsUserPassword').value = '';
         document.getElementById('confirmCreateCmsUser').disabled = false;
         document.getElementById('confirmCreateCmsUser').innerHTML = '<i class="fas fa-check me-2"></i>Create CMS User';
+    });
+    
+    // focus when modal is fully shown - use requestAnimationFrame for reliable timing
+    document.getElementById('createCmsUserModal').addEventListener('shown.bs.modal', function() {
+        const emailInput = document.getElementById('cmsUserEmail');
+        
+        // Use requestAnimationFrame to ensure DOM is ready
+        requestAnimationFrame(() => {
+            emailInput.focus();
+            emailInput.setSelectionRange(0, 0);
+            
+            // Double check with another frame
+            requestAnimationFrame(() => {
+                if (document.activeElement !== emailInput) {
+                    emailInput.focus();
+                    emailInput.click();
+                }
+            });
+        });
+    });
+    
+    // Add keyboard navigation between form fields
+    document.getElementById('cmsUserEmail').addEventListener('keydown', function(event) {
+        if (event.key === 'Enter') {
+            event.preventDefault();
+            const passwordInput = document.getElementById('cmsUserPassword');
+            passwordInput.focus();
+            passwordInput.click(); // Ensure cursor is visible and blinking
+        }
+    });
+    
+    document.getElementById('cmsUserPassword').addEventListener('keydown', function(event) {
+        if (event.key === 'Enter') {
+            event.preventDefault();
+            // Trigger the create user action when Enter is pressed in password field
+            document.getElementById('confirmCreateCmsUser').click();
+        }
     });
     
     // Reset form when modal closes

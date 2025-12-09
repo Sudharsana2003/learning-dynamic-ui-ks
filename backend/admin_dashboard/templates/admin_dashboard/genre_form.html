@@ -32,7 +32,7 @@
                         </label>
                         <input type="text" class="form-control" id="name" name="name" 
                                value="{% if is_edit %}{{ genre.name }}{% elif form_data %}{{ form_data.name }}{% endif %}" 
-                               required maxlength="50">
+                               required maxlength="50" autofocus>
                         <small class="form-text text-muted">
                             Enter a unique genre name (e.g., "Action", "Drama", "Comedy")
                         </small>

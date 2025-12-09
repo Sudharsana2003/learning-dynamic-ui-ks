@@ -15,6 +15,7 @@ import {
 } from "react-native";
 
 import GlobalText from "../components/common/GlobalText";
+import EmptySelectionState from "../components/common/EmptySelectionState";
 import * as Haptics from "expo-haptics";
 import { typography } from "../theme/typography";
 
@@ -292,6 +293,15 @@ const FollowingTabContent = React.memo(
     if (refreshing && data.length === 0) return <SkeletonLoader count={6} />;
 
     if (data.length === 0) {
+      // In choose mode with no data - show simple empty state
+      if (isChoosing) {
+        return (
+          <EmptySelectionState
+            message={t("my_list_screen.no_items_to_select")}
+          />
+        );
+      }
+
       return (
         <ScrollView
           style={{ backgroundColor: "#0F0F0F", flex: 1 }}
@@ -476,6 +486,15 @@ const HistoryTabContent = React.memo(
     if (loading && data.length === 0) return <SkeletonLoader count={6} />;
 
     if (data.length === 0) {
+      // In choose mode with no data - show simple empty state
+      if (isChoosing) {
+        return (
+          <EmptySelectionState
+            message={t("my_list_screen.no_items_to_select")}
+          />
+        );
+      }
+
       return (
         <ScrollView
           style={{ backgroundColor: "#0F0F0F", flex: 1 }}
@@ -665,6 +684,15 @@ const ReservedTabContent = React.memo(
     if (loading && data.length === 0) return <SkeletonLoader count={6} />;
 
     if (data.length === 0) {
+      // In choose mode with no data - show simple empty state
+      if (isChoosing) {
+        return (
+          <EmptySelectionState
+            message={t("my_list_screen.no_items_to_select")}
+          />
+        );
+      }
+
       return (
         <ScrollView
           style={{ backgroundColor: "#0F0F0F", flex: 1 }}

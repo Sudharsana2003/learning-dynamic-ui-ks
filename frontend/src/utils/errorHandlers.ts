@@ -9,7 +9,18 @@ import { Platform } from "react-native";
 import ApiErrorManager from "./ApiErrorManager";
 import AnalyticsService from "../services/AnalyticsService";
 import { authManager } from "./AuthManager";
-import { showErrorPopup, showConfirmationPopup } from "./popupUtils";
+import {
+  showErrorPopup,
+  showConfirmationPopup,
+  ShowPopupOptions,
+} from "./popupUtils";
+
+// Global reference to popup context for direct access
+let globalPopupContext: any = null;
+
+export const setPopupContext = (popupContext: any) => {
+  globalPopupContext = popupContext;
+};
 
 export interface ErrorHandlerOptions {
   showAlert?: boolean;
@@ -134,16 +145,29 @@ export const handleAuthError = async (
       // Clear auth data and show sign-in prompt
       await authManager.clearAuth();
 
-      const popupOptions = showConfirmationPopup(
-        "Session Expired",
-        "Your session has expired. Please sign in again.",
-        () => signOutCallback?.(),
-        undefined, // No cancel callback
-        "Sign In"
-      );
+      // Create popup options with proper button actions that work with PopupContext
+      const popupOptions: ShowPopupOptions = {
+        title: "Session Expired",
+        message: "Your session has expired. Please sign in again.",
+        type: "warning",
+        primaryAction: {
+          text: "Sign In",
+          onPress: () => {
+            signOutCallback?.();
+          },
+        },
+        secondaryAction: {
+          text: "Cancel",
+          onPress: () => {
+            // Popup will auto-close, no additional action needed
+          },
+        },
+      };
 
-      // Use provided popup callback or fallback to console
-      if (showPopupCallback) {
+      // Use global popup context or provided callback or fallback to console
+      if (globalPopupContext?.showPopupWithAutoClose) {
+        globalPopupContext.showPopupWithAutoClose(popupOptions);
+      } else if (showPopupCallback) {
         showPopupCallback(popupOptions);
       } else {
         console.warn(

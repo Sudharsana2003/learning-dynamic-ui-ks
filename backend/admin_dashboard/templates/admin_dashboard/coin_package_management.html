@@ -359,7 +359,7 @@
                     <div class="mb-3">
                         <label for="packageName" class="form-label">Package Name</label>
                         <input type="text" class="form-control" id="packageName" name="name" required
-                               placeholder="e.g., Starter Pack, Premium Bundle">
+                               placeholder="e.g., Starter Pack, Premium Bundle" autofocus>
                     </div>
                     
                     <div class="row">
@@ -532,6 +532,69 @@ function viewPackageAnalytics(packageId) {
     // This would show detailed analytics for the package
     showAlert('info', 'Package analytics feature coming soon!');
 }
+
+// Modal focus management
+document.getElementById('createPackageModal').addEventListener('show.bs.modal', function() {
+    // Clear form and reset button state
+    const form = this.querySelector('form');
+    form.reset();
+    document.getElementById('packageActive').checked = true;
+    document.getElementById('pricePerCoin').textContent = '₹0.00';
+});
+
+// Auto-focus Package Name field when modal is fully shown
+document.getElementById('createPackageModal').addEventListener('shown.bs.modal', function() {
+    const packageNameInput = document.getElementById('packageName');
+    
+    requestAnimationFrame(() => {
+        packageNameInput.focus();
+        packageNameInput.setSelectionRange(0, 0);
+        
+        // Verification and fallback
+        requestAnimationFrame(() => {
+            if (document.activeElement !== packageNameInput) {
+                packageNameInput.focus();
+                packageNameInput.click();
+            }
+        });
+    });
+});
+
+// Enter key navigation: Package Name → Coins → Price → Description → Submit
+document.getElementById('packageName').addEventListener('keydown', function(event) {
+    if (event.key === 'Enter') {
+        event.preventDefault();
+        const coinsInput = document.getElementById('packageCoins');
+        coinsInput.focus();
+        coinsInput.click();
+    }
+});
+
+document.getElementById('packageCoins').addEventListener('keydown', function(event) {
+    if (event.key === 'Enter') {
+        event.preventDefault();
+        const priceInput = document.getElementById('packagePrice');
+        priceInput.focus();
+        priceInput.click();
+    }
+});
+
+document.getElementById('packagePrice').addEventListener('keydown', function(event) {
+    if (event.key === 'Enter') {
+        event.preventDefault();
+        const descriptionInput = document.getElementById('packageDescription');
+        descriptionInput.focus();
+        descriptionInput.click();
+    }
+});
+
+document.getElementById('packageDescription').addEventListener('keydown', function(event) {
+    if (event.key === 'Enter' && event.ctrlKey) {
+        event.preventDefault();
+        // Ctrl+Enter submits the form from description field
+        document.querySelector('#createPackageModal form').dispatchEvent(new Event('submit'));
+    }
+});
 
 // Form validation
 document.querySelector('#createPackageModal form').addEventListener('submit', function(e) {

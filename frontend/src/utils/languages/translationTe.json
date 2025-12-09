@@ -174,7 +174,8 @@
     "empty_state_title": "మీరు ఇంకా ఏ వీడియోలను సేవ్ చేయలేదు",
     "explore_more_button": "మరిన్ని అన్వేషించండి",
     "most_trending_title": "అత్యంత ట్రెండింగ్",
-    "no_upcoming_videos_reserved": "రాబోయే వీడియోలు ఏవీ రిజర్వ్ చేయబడలేదు"
+    "no_upcoming_videos_reserved": "రాబోయే వీడియోలు ఏవీ రిజర్వ్ చేయబడలేదు",
+    "no_items_to_select": "ఎంపిక చేయడానికి అంశాలు లేవు"
   },
   "profile_screen": {
     "default_user_name": "వినియోగదారు",

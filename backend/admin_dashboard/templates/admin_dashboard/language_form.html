@@ -33,7 +33,7 @@
                         <input type="text" class="form-control" id="code" name="code" 
                                value="{% if is_edit %}{{ language.code }}{% elif form_data %}{{ form_data.code }}{% endif %}" 
                                required maxlength="5" pattern="[a-z]{2,5}"
-                               style="text-transform: lowercase;">
+                               style="text-transform: lowercase;" autofocus>
                         <small class="form-text text-muted">
                             ISO 639 language code (2-5 lowercase letters, e.g., "en", "hi", "ta", "kn")
                         </small>

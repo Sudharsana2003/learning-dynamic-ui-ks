@@ -63,7 +63,6 @@ const ProfileScreen = () => {
   // Get cached profile data from UserPreferencesContext (no API call needed)
   const { userProfile, isProfileLoading, selectedLanguage } =
     useUserPreferences();
-
   // Get available languages
   const { languages } = useLanguages();
 

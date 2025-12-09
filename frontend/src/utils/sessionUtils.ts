@@ -1,5 +1,5 @@
 import * as SecureStore from "expo-secure-store";
-import { showConfirmationPopup } from "./popupUtils";
+import { showConfirmationPopup, ShowPopupOptions } from "./popupUtils";
 
 /**
  * Session management utilities for handling authentication state
@@ -7,12 +7,15 @@ import { showConfirmationPopup } from "./popupUtils";
 
 let navigationRef: any = null;
 let signOutFunction: (() => Promise<void>) | null = null;
-let showPopupCallback: ((options: any) => void) | null = null;
+let popupContextRef: any = null;
 
-// Set popup callback for styled popups
-export const setShowPopupCallback = (callback: (options: any) => void) => {
-  showPopupCallback = callback;
+// Set popup context reference for direct popup control
+export const setPopupContextRef = (popupContext: any) => {
+  popupContextRef = popupContext;
 };
+
+// Export popup context reference for external access (testing)
+export const getPopupContextRef = () => popupContextRef;
 
 // Set navigation reference for global navigation
 export const setNavigationRef = (ref: any) => {
@@ -66,23 +69,32 @@ export const handleSessionExpired = async (customMessage?: string) => {
       sessionExpiredAlertShown = true;
 
       // Show alert with professional OTT messaging for session timeouts only
-      if (showPopupCallback) {
-        const popupOptions = showConfirmationPopup(
-          "Session Timed Out",
-          "For your security, your session has timed out. Please sign in again to continue watching.",
-          () => {
-            // Navigation will be handled by the auth context change
-            // The app will automatically navigate to login screen
-            // Reset flags after a longer delay to prevent rapid re-triggering
-            setTimeout(() => {
+      if (popupContextRef?.showPopupWithAutoClose) {
+        const popupOptions: ShowPopupOptions = {
+          title: "Session Timed Out",
+          message:
+            "For your security, your session has timed out. Please sign in again to continue watching.",
+          type: "warning",
+          primaryAction: {
+            text: "Sign In",
+            onPress: () => {
+              // Navigation will be handled by the auth context change
+              // The app will automatically navigate to login screen
+              // Reset flags immediately
               sessionExpiredAlertShown = false;
               isHandlingSessionExpiry = false;
-            }, 3000); // 3 seconds delay
+            },
           },
-          undefined,
-          "Sign In"
-        );
-        showPopupCallback(popupOptions);
+          secondaryAction: {
+            text: "Cancel",
+            onPress: () => {
+              // Reset flags when user cancels
+              sessionExpiredAlertShown = false;
+              isHandlingSessionExpiry = false;
+            },
+          },
+        };
+        popupContextRef.showPopupWithAutoClose(popupOptions);
       } else {
         // Fallback to console if no popup callback available
         console.warn(

@@ -638,12 +638,12 @@ class Episode(models.Model):
             logger.error(f"Error refreshing {provider} status for {language_code}: {e}")
             return False
 
-    # Compatibility property to mimic the old audio_tracks relationship
+    # QuerySet-like interface for accessing language tracks from translation fields
     @property
     def audio_tracks(self):
         """
-        Compatibility property that returns language tracks from translation fields.
-        Mimics the old EpisodeLanguageVersion QuerySet behavior.
+        Provides QuerySet-like interface for language tracks stored in translation fields.
+        Used by streaming views to build audio_tracks API responses.
         """
         class AudioTracksProxy:
             """Proxy class to mimic QuerySet behavior for backward compatibility"""
@@ -769,11 +769,25 @@ class Episode(models.Model):
 
     def sync_metadata_from_cloudflare(self):
         """Load and cache metadata from Cloudflare with intelligent caching"""
-        if self.metadata_synced or not self.cloudflare_video_id:
+        if self.metadata_synced:
             return True
+        
+        # Find a valid Cloudflare video ID (main or language-specific)
+        video_id_to_sync = self.cloudflare_video_id
+        if not video_id_to_sync:
+            # Try to find a language-specific video ID
+            from django.conf import settings
+            for lang_code, _ in settings.LANGUAGES:
+                lang_video_id = self.get_language_video_id(lang_code, 'cloudflare')
+                if lang_video_id:
+                    video_id_to_sync = lang_video_id
+                    break
+        
+        if not video_id_to_sync:
+            return True  # No Cloudflare video to sync
 
         # Check if another process already synced this recently
-        cache_key = f"metadata_sync_{self.cloudflare_video_id}"
+        cache_key = f"metadata_sync_{video_id_to_sync}"
         try:
             from django.core.cache import cache
             if cache.get(cache_key):
@@ -790,7 +804,7 @@ class Episode(models.Model):
 
             logger = logging.getLogger(__name__)
             client = CloudflareStreamClient()
-            details_response = client.get_video_details(self.cloudflare_video_id)
+            details_response = client.get_video_details(video_id_to_sync)
 
             if details_response.success:
                 video_details = details_response.data
@@ -827,11 +841,25 @@ class Episode(models.Model):
 
     def sync_metadata_from_bunny(self):
         """Load and cache metadata from Bunny CDN with intelligent caching"""
-        if self.metadata_synced or not self.bunny_video_id:
+        if self.metadata_synced:
             return True
+        
+        # Find a valid Bunny video ID (main or language-specific)
+        video_id_to_sync = self.bunny_video_id
+        if not video_id_to_sync:
+            # Try to find a language-specific video ID
+            from django.conf import settings
+            for lang_code, _ in settings.LANGUAGES:
+                lang_video_id = self.get_language_video_id(lang_code, 'bunny')
+                if lang_video_id:
+                    video_id_to_sync = lang_video_id
+                    break
+        
+        if not video_id_to_sync:
+            return True  # No Bunny video to sync
 
         # Check if another process already synced this recently
-        cache_key = f"metadata_sync_bunny_{self.bunny_video_id}"
+        cache_key = f"metadata_sync_bunny_{video_id_to_sync}"
         try:
             from django.core.cache import cache
             if cache.get(cache_key):
@@ -848,7 +876,7 @@ class Episode(models.Model):
 
             logger = logging.getLogger(__name__)
             client = BunnyStreamClient()
-            details_response = client.get_video_details(self.bunny_video_id)
+            details_response = client.get_video_details(video_id_to_sync)
 
             if details_response.success:
                 video_details = details_response.data
