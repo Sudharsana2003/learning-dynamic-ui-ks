@@ -11,8 +11,9 @@ import { isClarityEnabled } from "./src/utils/clarityUtils";
 import {
   setNavigationRef,
   setSignOutFunction,
-  setShowPopupCallback,
+  setPopupContextRef,
 } from "./src/utils/sessionUtils";
+import { setPopupContext } from "./src/utils/errorHandlers";
 import {
   useAnalyticsInitialization,
   useAppLifecycleAnalytics,
@@ -71,20 +72,21 @@ import { performCacheCleanup } from "./src/utils/cacheManager";
 const Stack = createNativeStackNavigator();
 
 function PopupSetup() {
-  const showPopup = (() => {
+  const popupContext = (() => {
     try {
       const { usePopup } = require("./src/contexts/PopupContext");
-      return usePopup().showPopup;
+      return usePopup();
     } catch (e) {
       return null;
     }
   })();
 
   useEffect(() => {
-    if (showPopup) {
-      setShowPopupCallback(showPopup);
+    if (popupContext) {
+      setPopupContextRef(popupContext);
+      setPopupContext(popupContext);
     }
-  }, [showPopup]);
+  }, [popupContext]);
 
   return null;
 }
@@ -492,8 +494,8 @@ export default function App() {
                                 name="VideoFeedScreen"
                                 component={VideoFeedScreen}
                                 options={{
-                                  contentStyle: { backgroundColor: '#000' },
-                                  animation: 'fade',
+                                  contentStyle: { backgroundColor: "#000" },
+                                  animation: "fade",
                                   animationDuration: 150,
                                 }}
                               />
