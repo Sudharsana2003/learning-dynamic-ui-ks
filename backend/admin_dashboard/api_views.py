@@ -355,11 +355,25 @@ def refresh_cloudflare_status(request, episode_id):
     try:
         episode = get_object_or_404(Episode, id=episode_id)
         
-        if not episode.cloudflare_video_id:
+        # Find a valid Cloudflare video ID (main or language-specific)
+        video_id_to_refresh = episode.cloudflare_video_id
+        language_code = None
+        
+        if not video_id_to_refresh:
+            # Try to find a language-specific video ID
+            from django.conf import settings
+            for lang_code, _ in settings.LANGUAGES:
+                lang_video_id = episode.get_language_video_id(lang_code, 'cloudflare')
+                if lang_video_id:
+                    video_id_to_refresh = lang_video_id
+                    language_code = lang_code
+                    break
+        
+        if not video_id_to_refresh:
             return JsonResponse({'error': 'No Cloudflare video'}, status=400)
         
         client = CloudflareStreamClient()
-        response = client.get_video_details(episode.cloudflare_video_id)
+        response = client.get_video_details(video_id_to_refresh)
         
         if response.success:
             video_data = response.data
@@ -374,7 +388,13 @@ def refresh_cloudflare_status(request, episode_id):
             
             # video_data['status'] is already the state string from _safe_get_status
             status = video_data.get('status', 'unknown')
-            episode.cloudflare_processing_status = status_map.get(status, 'pending')
+            new_status = status_map.get(status, 'pending')
+            
+            # Update the appropriate status field
+            if language_code:
+                episode.set_language_status(language_code, new_status, 'cloudflare')
+            else:
+                episode.cloudflare_processing_status = new_status
             
             # Update duration if available
             duration = video_data.get('duration')
@@ -385,8 +405,9 @@ def refresh_cloudflare_status(request, episode_id):
             
             return JsonResponse({
                 'success': True,
-                'status': episode.cloudflare_processing_status,
-                'duration': episode.video_duration
+                'status': new_status,
+                'duration': episode.video_duration,
+                'language_code': language_code
             })
         else:
             return JsonResponse({'error': response.error}, status=500)
@@ -404,11 +425,25 @@ def refresh_bunny_status(request, episode_id):
     try:
         episode = get_object_or_404(Episode, id=episode_id)
         
-        if not episode.bunny_video_id:
+        # Find a valid Bunny video ID (main or language-specific)
+        video_id_to_refresh = episode.bunny_video_id
+        language_code = None
+        
+        if not video_id_to_refresh:
+            # Try to find a language-specific video ID
+            from django.conf import settings
+            for lang_code, _ in settings.LANGUAGES:
+                lang_video_id = episode.get_language_video_id(lang_code, 'bunny')
+                if lang_video_id:
+                    video_id_to_refresh = lang_video_id
+                    language_code = lang_code
+                    break
+        
+        if not video_id_to_refresh:
             return JsonResponse({'error': 'No Bunny video'}, status=400)
         
         client = BunnyStreamClient()
-        response = client.get_video_details(episode.bunny_video_id)
+        response = client.get_video_details(video_id_to_refresh)
         
         if response.success:
             video_data = response.data
@@ -431,7 +466,11 @@ def refresh_bunny_status(request, episode_id):
                 }
                 bunny_status = status_map.get(status_obj, 'pending')
             
-            episode.bunny_processing_status = bunny_status
+            # Update the appropriate status field
+            if language_code:
+                episode.set_language_status(language_code, bunny_status, 'bunny')
+            else:
+                episode.bunny_processing_status = bunny_status
             
             # Update duration if available
             duration = video_data.get('length') or video_data.get('duration')
@@ -442,8 +481,9 @@ def refresh_bunny_status(request, episode_id):
             
             return JsonResponse({
                 'success': True,
-                'status': episode.bunny_processing_status,
-                'duration': episode.video_duration
+                'status': bunny_status,
+                'duration': episode.video_duration,
+                'language_code': language_code
             })
         else:
             return JsonResponse({'error': response.error}, status=500)

@@ -174,7 +174,8 @@
     "empty_state_title": "You haven't saved any videos yet",
     "explore_more_button": "Explore More",
     "most_trending_title": "Most Trending",
-    "no_upcoming_videos_reserved": "No upcoming videos reserved"
+    "no_upcoming_videos_reserved": "No upcoming videos reserved",
+    "no_items_to_select": "No items to select"
   },
   "profile_screen": {
     "default_user_name": "User",
