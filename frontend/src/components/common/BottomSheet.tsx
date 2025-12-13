@@ -1,4 +1,4 @@
-import React, { useRef, useEffect, ReactNode } from "react";
+import React, { useRef, useEffect, ReactNode, useState } from "react";
 import {
   View,
   Animated,
@@ -7,6 +7,7 @@ import {
   PanResponder,
   StyleSheet,
   ViewStyle,
+  Dimensions,
 } from "react-native";
 import * as Haptics from "expo-haptics";
 
@@ -15,6 +16,7 @@ type Props = {
   onClose: () => void;
   children: ReactNode;
   height?: number;
+  heightPercentage?: number; // 0-100, overrides height prop if provided
   showDragHandle?: boolean;
   backgroundColor?: string;
   backdropColor?: string;
@@ -41,58 +43,99 @@ const BottomSheet: React.FC<Props> = ({
   onClose,
   children,
   height = DEFAULT_HEIGHT,
+  heightPercentage,
   showDragHandle = true,
   backgroundColor = "#0F0F0F",
   backdropColor = "rgba(0, 0, 0, 0.01)",
   containerStyle,
   enableHaptics = true,
 }) => {
-  const slideAnim = useRef(new Animated.Value(height)).current;
+  // Calculate effective height - percentage takes precedence
+  const screenHeight = Dimensions.get("window").height;
+  const effectiveHeight = heightPercentage
+    ? (heightPercentage / 100) * screenHeight
+    : height;
+
+  // Internal visibility state to allow close animation before unmounting
+  const [internalVisible, setInternalVisible] = useState(visible);
+  
+  const slideAnim = useRef(new Animated.Value(effectiveHeight)).current;
   const backdropAnim = useRef(new Animated.Value(0)).current;
   const bounceAnim = useRef(new Animated.Value(0)).current;
-
+  const isClosing = useRef(false);
+  
+  // Store current values in refs for PanResponder callbacks
+  const effectiveHeightRef = useRef(effectiveHeight);
+  const onCloseRef = useRef(onClose);
+  const enableHapticsRef = useRef(enableHaptics);
+  
   useEffect(() => {
-    if (visible) {
-      Animated.parallel([
-        Animated.timing(slideAnim, {
-          toValue: 0,
-          duration: 300,
-          useNativeDriver: true,
-        }),
-        Animated.timing(backdropAnim, {
-          toValue: 1,
-          duration: 300,
-          useNativeDriver: true,
-        }),
-      ]).start();
-      if (enableHaptics) {
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-      }
-    } else {
-      slideAnim.setValue(height);
-      backdropAnim.setValue(0);
-    }
-  }, [visible, height]);
+    effectiveHeightRef.current = effectiveHeight;
+    onCloseRef.current = onClose;
+    enableHapticsRef.current = enableHaptics;
+  });
 
   const closeWithAnimation = () => {
-    if (enableHaptics) {
+    if (isClosing.current) return; // Prevent double close
+    isClosing.current = true;
+
+    if (enableHapticsRef.current) {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     }
     Animated.parallel([
       Animated.timing(slideAnim, {
-        toValue: height,
-        duration: 250,
+        toValue: effectiveHeightRef.current,
+        duration: 200,
         useNativeDriver: true,
       }),
       Animated.timing(backdropAnim, {
         toValue: 0,
-        duration: 250,
+        duration: 180,
         useNativeDriver: true,
       }),
     ]).start(() => {
-      onClose();
+      setInternalVisible(false);
+      onCloseRef.current();
     });
   };
+
+  // Store closeWithAnimation in ref so useEffect can access latest version
+  const closeWithAnimationRef = useRef(closeWithAnimation);
+  closeWithAnimationRef.current = closeWithAnimation;
+
+  // Handle visibility changes from parent
+  useEffect(() => {
+    if (visible) {
+      // Opening: show modal immediately, then animate
+      setInternalVisible(true);
+      isClosing.current = false;
+      
+      // Animate open
+      slideAnim.setValue(effectiveHeight);
+      backdropAnim.setValue(0);
+      
+      Animated.parallel([
+        Animated.spring(slideAnim, {
+          toValue: 0,
+          useNativeDriver: true,
+          tension: 80,
+          friction: 12,
+        }),
+        Animated.timing(backdropAnim, {
+          toValue: 1,
+          duration: 250,
+          useNativeDriver: true,
+        }),
+      ]).start();
+      
+      if (enableHapticsRef.current) {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      }
+    } else if (internalVisible && !isClosing.current) {
+      // Parent set visible to false - trigger close animation
+      closeWithAnimationRef.current();
+    }
+  }, [visible]);
 
   const panResponder = useRef(
     PanResponder.create({
@@ -101,7 +144,7 @@ const BottomSheet: React.FC<Props> = ({
         return Math.abs(gestureState.dy) > 5;
       },
       onPanResponderGrant: () => {
-        if (enableHaptics) {
+        if (enableHapticsRef.current) {
           Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
         }
       },
@@ -133,11 +176,10 @@ const BottomSheet: React.FC<Props> = ({
           closeWithAnimation();
         } else {
           // Snap back to open position
-          Animated.spring(slideAnim, {
+          Animated.timing(slideAnim, {
             toValue: 0,
+            duration: 200,
             useNativeDriver: true,
-            tension: 300,
-            friction: 20,
           }).start();
         }
       },
@@ -151,7 +193,7 @@ const BottomSheet: React.FC<Props> = ({
       onStartShouldSetPanResponder: () => true,
       onMoveShouldSetPanResponder: () => true,
       onPanResponderGrant: () => {
-        if (enableHaptics) {
+        if (enableHapticsRef.current) {
           Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
         }
       },
@@ -179,11 +221,10 @@ const BottomSheet: React.FC<Props> = ({
         if (gestureState.dy > 50 || gestureState.vy > 0.5) {
           closeWithAnimation();
         } else {
-          Animated.spring(slideAnim, {
+          Animated.timing(slideAnim, {
             toValue: 0,
+            duration: 200,
             useNativeDriver: true,
-            tension: 300,
-            friction: 20,
           }).start();
         }
       },
@@ -193,7 +234,7 @@ const BottomSheet: React.FC<Props> = ({
   return (
     <Modal
       transparent
-      visible={visible}
+      visible={internalVisible}
       animationType="none"
       onRequestClose={closeWithAnimation}
       statusBarTranslucent
@@ -218,6 +259,8 @@ const BottomSheet: React.FC<Props> = ({
             styles.container,
             {
               backgroundColor,
+              height: heightPercentage ? effectiveHeight : undefined,
+              maxHeight: heightPercentage ? effectiveHeight : undefined,
               transform: [
                 { translateY: slideAnim },
                 { translateY: bounceAnim },

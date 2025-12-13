@@ -1,14 +1,7 @@
-import React, { useState, useEffect, useMemo, useRef } from "react";
-import {
-  View,
-  TouchableOpacity,
-  FlatList,
-  Image,
-  Animated,
-} from "react-native";
+import React, { useState, useEffect, useMemo } from "react";
+import { View, TouchableOpacity, FlatList, Image } from "react-native";
 import GlobalText from "../common/GlobalText";
-import Modal from "react-native-modal";
-import * as Haptics from "expo-haptics";
+import BottomSheet from "../common/BottomSheet";
 import { useTranslation } from "react-i18next";
 import UnlockEpisodeModal from "./UnlockEpisodeModal";
 import UnlockSuccessModal from "./UnlockSuccessModal";
@@ -69,29 +62,6 @@ const EpisodesModal: React.FC<Props> = ({
     refreshBalance,
     spendCoins: deductCoins,
   } = useUserBalance();
-
-  const bounceAnim = useRef(new Animated.Value(0)).current;
-
-  const handleSwipeMove = (percentageShown: number, gestureState?: any) => {
-    // Detect swipe-up and trigger bounce animation
-    if (gestureState && gestureState.dy < -20) {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-      Animated.sequence([
-        Animated.spring(bounceAnim, {
-          toValue: -15,
-          useNativeDriver: true,
-          tension: 300,
-          friction: 10,
-        }),
-        Animated.spring(bounceAnim, {
-          toValue: 0,
-          useNativeDriver: true,
-          tension: 300,
-          friction: 10,
-        }),
-      ]).start();
-    }
-  };
 
   const earliestLockedEpisode = useMemo(
     () => episodes.find((e) => e.locked),
@@ -207,187 +177,134 @@ const EpisodesModal: React.FC<Props> = ({
 
   return (
     <>
-      <Modal
-        isVisible={visible}
-        onBackdropPress={onClose}
-        onBackButtonPress={onClose}
-        onSwipeComplete={onClose}
-        onSwipeStart={() => {
-          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-        }}
-        onSwipeMove={handleSwipeMove}
-        swipeDirection={["down"]}
-        swipeThreshold={50} // Pixels to trigger swipe
-        backdropOpacity={0}
-        animationInTiming={300}
-        animationOutTiming={250}
-        animationIn="slideInUp"
-        animationOut="slideOutDown"
-        style={{
-          justifyContent: "flex-end",
-          margin: 0,
-          marginTop: "90%",
-          zIndex: 50,
-        }}
-        accessibilityLabel={t("episodes_modal.accessibility_label")}
-        useNativeDriver={true}
-        hideModalContentWhileAnimating={false}
-        onModalShow={() => {
-          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-        }}
-        onModalHide={() => {}}
+      <BottomSheet
+        visible={visible}
+        onClose={onClose}
+        heightPercentage={80}
+        containerStyle={{ padding: 16, paddingBottom: 30 }}
       >
-        <Animated.View
-          style={[
-            {
-              backgroundColor: "#111",
-              borderTopLeftRadius: 20,
-              borderTopRightRadius: 20,
-              padding: 16,
-              paddingBottom: 30,
-              width: "100%",
-            },
-            { transform: [{ translateY: bounceAnim }] },
-          ]}
+        {/* Title + Category + Episode count */}
+        <GlobalText style={[typography.heading2, { marginBottom: 4 }]}>
+          {showTitle}
+        </GlobalText>
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            marginBottom: 15,
+            marginTop: 4,
+            flexWrap: "wrap",
+            gap: 8,
+          }}
         >
-          {/* Drag indicator */}
-          <View
-            style={{
-              alignSelf: "center",
-              width: 40,
-              height: 4,
-              borderRadius: 2,
-              backgroundColor: "#444",
-              marginBottom: 10,
-            }}
-          />
-
-          {/* Title + Category + Episode count */}
-          <GlobalText style={[typography.heading2, { marginBottom: 4 }]}>
-            {showTitle}
+          <GlobalText
+            style={[typography.bodyText, { color: "#929596", marginRight: 8 }]}
+          >
+            {genre}
           </GlobalText>
           <View
             style={{
-              flexDirection: "row",
-              alignItems: "center",
-              marginBottom: 15,
-              marginTop: 4,
-              flexWrap: "wrap",
-              gap: 8,
+              backgroundColor: "#5C5C5C",
+              borderRadius: 12,
+              paddingHorizontal: 8,
+              paddingVertical: 2,
             }}
           >
-            <GlobalText
-              style={[
-                typography.bodyText,
-                { color: "#929596", marginRight: 8 },
-              ]}
-            >
-              {genre}
+            <GlobalText style={typography.bodyText}>
+              {t("episodes_modal.all_episodes", { count: episodes.length })}
             </GlobalText>
-            <View
-              style={{
-                backgroundColor: "#5C5C5C",
-                borderRadius: 12,
-                paddingHorizontal: 8,
-                paddingVertical: 2,
-              }}
-            >
-              <GlobalText style={typography.bodyText}>
-                {t("episodes_modal.all_episodes", { count: episodes.length })}
-              </GlobalText>
-            </View>
           </View>
+        </View>
 
-          {/* Episode list */}
-          <FlatList
-            data={episodes}
-            keyExtractor={(item) => item.id.toString()}
-            renderItem={({ item }) => {
-              const locked = item.locked ?? false; // Use locked field from backend
-              return (
-                <TouchableOpacity
+        {/* Episode list */}
+        <FlatList
+          data={episodes}
+          keyExtractor={(item) => item.id.toString()}
+          renderItem={({ item }) => {
+            const locked = item.locked ?? false; // Use locked field from backend
+            return (
+              <TouchableOpacity
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  paddingVertical: 12,
+                  opacity: locked ? 0.6 : 1,
+                }}
+                onPress={() => handleEpisodePress(item)}
+                accessibilityRole="button"
+                accessibilityLabel={t(
+                  "episodes_modal.open_episode_accessibility_label",
+                  { name: item?.name }
+                )}
+              >
+                {/* Thumbnail */}
+                <Image
+                  source={{ uri: item?.show?.thumbnail || "" }}
                   style={{
-                    flexDirection: "row",
-                    alignItems: "center",
-                    paddingVertical: 12,
-                    opacity: locked ? 0.6 : 1,
+                    width: 60,
+                    height: 60,
+                    borderRadius: 6,
+                    marginRight: 12,
                   }}
-                  onPress={() => handleEpisodePress(item)}
-                  accessibilityRole="button"
-                  accessibilityLabel={t(
-                    "episodes_modal.open_episode_accessibility_label",
-                    { name: item?.name }
+                />
+
+                {/* Title & Info */}
+                <View style={{ flex: 1 }}>
+                  <GlobalText style={typography.bodyText}>
+                    {`Ep ${item?.episode_number} - "${item?.name}"`}
+                  </GlobalText>
+
+                  {/* Duration or lock info */}
+                  {locked ? (
+                    <View
+                      style={{
+                        flexDirection: "row",
+                        alignItems: "center",
+                        marginTop: 2,
+                      }}
+                    >
+                      <CoinIcon
+                        width={12}
+                        height={12}
+                        style={{ marginRight: 4 }}
+                      />
+                      <GlobalText
+                        style={[typography.smallText, { color: "#929596" }]}
+                      >
+                        {t("episodes_modal.unlock_now_message", {
+                          cost: item.coin_cost,
+                        })}
+                      </GlobalText>
+                    </View>
+                  ) : (
+                    <View
+                      style={{
+                        flexDirection: "row",
+                        alignItems: "center",
+                        marginTop: 2,
+                      }}
+                    >
+                      <DurationIcon
+                        width={14}
+                        height={14}
+                        style={{ marginRight: 4 }}
+                      />
+                      <GlobalText
+                        style={[typography.smallText, { color: "#929596" }]}
+                      >
+                        {formatDuration(item?.video_duration)}
+                      </GlobalText>
+                    </View>
                   )}
-                >
-                  {/* Thumbnail */}
-                  <Image
-                    source={{ uri: item?.show?.thumbnail || "" }}
-                    style={{
-                      width: 60,
-                      height: 60,
-                      borderRadius: 6,
-                      marginRight: 12,
-                    }}
-                  />
+                </View>
 
-                  {/* Title & Info */}
-                  <View style={{ flex: 1 }}>
-                    <GlobalText style={typography.bodyText}>
-                      {`Ep ${item?.episode_number} - "${item?.name}"`}
-                    </GlobalText>
-
-                    {/* Duration or lock info */}
-                    {locked ? (
-                      <View
-                        style={{
-                          flexDirection: "row",
-                          alignItems: "center",
-                          marginTop: 2,
-                        }}
-                      >
-                        <CoinIcon
-                          width={12}
-                          height={12}
-                          style={{ marginRight: 4 }}
-                        />
-                        <GlobalText
-                          style={[typography.smallText, { color: "#929596" }]}
-                        >
-                          {t("episodes_modal.unlock_now_message", {
-                            cost: item.coin_cost,
-                          })}
-                        </GlobalText>
-                      </View>
-                    ) : (
-                      <View
-                        style={{
-                          flexDirection: "row",
-                          alignItems: "center",
-                          marginTop: 2,
-                        }}
-                      >
-                        <DurationIcon
-                          width={14}
-                          height={14}
-                          style={{ marginRight: 4 }}
-                        />
-                        <GlobalText
-                          style={[typography.smallText, { color: "#929596" }]}
-                        >
-                          {formatDuration(item?.video_duration)}
-                        </GlobalText>
-                      </View>
-                    )}
-                  </View>
-
-                  {/* Lock icon */}
-                  {locked && <LockIcon width={18} height={18} />}
-                </TouchableOpacity>
-              );
-            }}
-          />
-        </Animated.View>
-      </Modal>
+                {/* Lock icon */}
+                {locked && <LockIcon width={18} height={18} />}
+              </TouchableOpacity>
+            );
+          }}
+        />
+      </BottomSheet>
 
       {/* UnlockEpisodeModal integration */}
       <UnlockEpisodeModal
