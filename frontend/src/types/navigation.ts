@@ -16,6 +16,7 @@ export type RootStackParamList = {
 
   // Profile Related Screens
   SettingsScreen: undefined;
+  HelpAndFeedbackScreen: undefined;
   CoinPurchase: undefined;
 };
 

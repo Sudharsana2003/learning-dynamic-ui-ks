@@ -56,6 +56,7 @@ import SearchScreen from "./src/screens/SearchScreen";
 import HomeScreen from "./src/screens/HomeScreen";
 import SplashScreen from "./src/components/SplashScreen";
 import SettingsScreen from "./src/screens/SettingsScreen";
+import HelpAndFeedbackScreen from "./src/screens/HelpAndFeedbackScreen";
 import ForcedUpdateScreen from "@components/ForcedUpdateScreen";
 import { UserPreferencesProvider } from "./src/contexts/UserPreferencesContext";
 import { UserBalanceProvider } from "./src/contexts/UserBalanceContext";
@@ -485,6 +486,10 @@ export default function App() {
                               <Stack.Screen
                                 name="SettingsScreen"
                                 component={SettingsScreen}
+                              />
+                              <Stack.Screen
+                                name="HelpAndFeedbackScreen"
+                                component={HelpAndFeedbackScreen}
                               />
                               <Stack.Screen
                                 name="EpisodeEntryScreen"

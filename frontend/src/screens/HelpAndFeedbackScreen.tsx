@@ -1,0 +1,153 @@
+import React, { useEffect } from "react";
+import { View, StyleSheet, ScrollView, Pressable } from "react-native";
+import GlobalText from "../components/common/GlobalText";
+import { useNavigation } from "@react-navigation/native";
+import { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import { RootStackParamList } from "../types/navigation";
+import { useTranslation } from "react-i18next";
+import { typography } from "../theme/typography";
+import { scaleSize } from "../utils/responsiveUtils";
+import HelpCard from "@/components/helpScreen/HelpCard";
+import { trackScreenView } from "@/services/posthog";
+
+// Icons
+import FaqIcon from "@/assets/helpPage/faq.svg";
+import SupportTicketIcon from "@/assets/helpPage/support-ticket.svg";
+import MyTicketsIcon from "@/assets/helpPage/my-tickets.svg";
+import LeftArrow from "@/assets/profilePage/LeftArrow.svg";
+import Logo from "@/assets/topBar/Logo.svg";
+
+type HelpAndFeedbackScreenNavigationProp =
+  NativeStackNavigationProp<RootStackParamList>;
+
+const HelpAndFeedbackScreen = () => {
+  const { t } = useTranslation();
+  const navigation = useNavigation<HelpAndFeedbackScreenNavigationProp>();
+
+  useEffect(() => {
+    trackScreenView("Help and Feedback");
+  }, []);
+
+  const handleGoBack = () => {
+    navigation.goBack();
+  };
+
+  const handleFAQPress = () => {
+    console.log("FAQ Pressed");
+  };
+
+  const handleCreateTicketPress = () => {
+    console.log("Create Ticket Pressed");
+  };
+
+  const handleMyTicketsPress = () => {
+    console.log("My Ticket Pressed");
+  };
+
+  return (
+    <View style={styles.container}>
+      <View style={styles.logoContainer}>
+        <Logo width={scaleSize(26)} height={scaleSize(36)} />
+      </View>
+
+      <Pressable style={styles.header} onPress={handleGoBack}>
+        <View style={styles.headerRow}>
+          <LeftArrow width={scaleSize(8)} height={scaleSize(14)} />
+          <GlobalText style={[typography.heading1, styles.title]}>
+            {t("help_feedback.title", "Help and Feedback")}
+          </GlobalText>
+        </View>
+        <GlobalText style={styles.subtitle}>
+          {t("help_feedback.subtitle", "We're here to assist you.")}
+        </GlobalText>
+      </Pressable>
+
+      <ScrollView
+        style={styles.scrollView}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.cardsColumn}>
+          <HelpCard
+            icon={<FaqIcon width={scaleSize(24)} height={scaleSize(24)} />}
+            title={t("help_feedback.faqs_title", "FAQs")}
+            subtitle={t(
+              "help_feedback.faqs_subtitle",
+              "Quick answers to common questions"
+            )}
+            onPress={handleFAQPress}
+          />
+
+          <HelpCard
+            icon={
+              <SupportTicketIcon width={scaleSize(24)} height={scaleSize(24)} />
+            }
+            title={t(
+              "help_feedback.create_ticket_title",
+              "Create Support Ticket"
+            )}
+            subtitle={t(
+              "help_feedback.create_ticket_subtitle",
+              "Get personalized help from our team"
+            )}
+            onPress={handleCreateTicketPress}
+          />
+
+          <HelpCard
+            icon={
+              <MyTicketsIcon width={scaleSize(24)} height={scaleSize(24)} />
+            }
+            title={t("help_feedback.my_tickets_title", "My Tickets")}
+            subtitle={t(
+              "help_feedback.my_tickets_subtitle",
+              "View your support history"
+            )}
+            onPress={handleMyTicketsPress}
+          />
+        </View>
+      </ScrollView>
+    </View>
+  );
+};
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: "#0f0f0f",
+    paddingVertical: scaleSize(30),
+    paddingHorizontal: scaleSize(20),
+  },
+  logoContainer: {
+    alignSelf: "flex-start",
+    marginBottom: scaleSize(16),
+  },
+  header: {
+    marginBottom: scaleSize(30),
+  },
+  headerRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: scaleSize(8),
+  },
+  title: {
+    color: "#FFFFFF",
+  },
+  subtitle: {
+    color: "#929596",
+    fontSize: scaleSize(14),
+    marginTop: scaleSize(8),
+    marginLeft: scaleSize(16),
+  },
+  scrollView: {
+    flex: 1,
+  },
+  scrollContent: {
+    paddingTop: scaleSize(10),
+  },
+  cardsColumn: {
+    flexDirection: "column",
+    gap: scaleSize(16),
+  },
+});
+
+export default HelpAndFeedbackScreen;
