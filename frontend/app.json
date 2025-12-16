@@ -1,29 +1,32 @@
 {
   "expo": {
     "name": "Kadhai shorts",
-    "slug": "kadhai-shorts",
+    "slug": "kadhaishorts",
     "owner": "victopia",
-    "version": "1.0.4",
+    "version": "1.0.6",
     "orientation": "portrait",
     "icon": "./src/assets/KadhaishortsAppLogo.png",
     "userInterfaceStyle": "dark",
-    "assetBundlePatterns": ["**/*"],
+    "assetBundlePatterns": [
+      "**/*"
+    ],
     "scheme": "kadhaishorts",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.victopialabs.kadhaishorts",
-      "googleServicesFile": "./GoogleService-Info.plist",
+      "bundleIdentifier": "com.kadhaishorts.app",
       "appleTeamId": "U26Y6X36XR"
     },
     "android": {
-      "package": "com.victopialabs.kadhaishorts",
+      "package": "com.kadhaishorts.app",
       "adaptiveIcon": {
         "foregroundImage": "./src/assets/KadhaishortsAppLogo.png",
         "backgroundColor": "#000000"
       },
-      "permissions": ["BILLING", "READ_MEDIA_IMAGES", "NOTIFICATIONS"],
-      "googleServicesFile": "./google-services.json",
-      "useFcmV1": true,
+      "permissions": [
+        "BILLING",
+        "READ_MEDIA_IMAGES",
+        "NOTIFICATIONS"
+      ],
       "intentFilters": [
         {
           "action": "VIEW",
@@ -35,7 +38,10 @@
               "pathPrefix": "/video"
             }
           ],
-          "category": ["BROWSABLE", "DEFAULT"]
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ]
         }
       ]
     },
@@ -58,14 +64,14 @@
       "expo-notifications",
       "./withCapturePrevention"
     ],
-    "extra": {
-      "eas": {
-        "projectId": "b832c7ad-a387-486d-b206-5f2a3d7c7387"
-      }
-    },
     "notification": {
       "icon": "./src/assets/KadhaishortsAppLogo.png",
       "color": "#FFFFFF"
+    },
+    "extra": {
+      "eas": {
+        "projectId": "eb927f12-84e9-474a-83d6-6dba6f9ed640"
+      }
     }
   }
 }
