@@ -37,7 +37,7 @@ const HelpAndFeedbackScreen = () => {
   };
 
   const handleCreateTicketPress = () => {
-    console.log("Create Ticket Pressed");
+    navigation.navigate("SupportTicketScreen");
   };
 
   const handleMyTicketsPress = () => {

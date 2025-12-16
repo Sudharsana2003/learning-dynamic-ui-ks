@@ -57,6 +57,7 @@ import HomeScreen from "./src/screens/HomeScreen";
 import SplashScreen from "./src/components/SplashScreen";
 import SettingsScreen from "./src/screens/SettingsScreen";
 import HelpAndFeedbackScreen from "./src/screens/HelpAndFeedbackScreen";
+import SupportTicketScreen from "./src/screens/SupportTicketScreen";
 import ForcedUpdateScreen from "@components/ForcedUpdateScreen";
 import { UserPreferencesProvider } from "./src/contexts/UserPreferencesContext";
 import { UserBalanceProvider } from "./src/contexts/UserBalanceContext";
@@ -511,6 +512,10 @@ export default function App() {
                               <Stack.Screen
                                 name="SelectLanguageScreen"
                                 component={SelectLanguageScreen}
+                              />
+                              <Stack.Screen
+                                name="SupportTicketScreen"
+                                component={SupportTicketScreen}
                               />
                             </>
                           ) : (

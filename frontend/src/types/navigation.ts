@@ -18,6 +18,10 @@ export type RootStackParamList = {
   SettingsScreen: undefined;
   HelpAndFeedbackScreen: undefined;
   CoinPurchase: undefined;
+
+  // Help & Support Screens
+  FAQScreen: undefined;
+  SupportTicketScreen: undefined;
 };
 
 export type TabParamList = {

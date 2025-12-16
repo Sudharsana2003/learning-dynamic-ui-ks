@@ -185,5 +185,41 @@
   },
   "trending": {
     "most_trending_title": "ಅತ್ಯಂತ ಟ್ರೆಂಡಿಂಗ್"
+  },
+  "help_feedback": {
+    "title": "ಸಹಾಯ ಮತ್ತು ಪ್ರತಿಕ್ರಿಯೆ",
+    "subtitle": "ನಿಮಗೆ ಸಹಾಯ ಮಾಡಲು ನಾವು ಇಲ್ಲಿದ್ದೇವೆ.",
+    "faqs_title": "ಪದೇ ಪದೇ ಕೇಳುವ ಪ್ರಶ್ನೆಗಳು",
+    "faqs_subtitle": "ಸಾಮಾನ್ಯ ಪ್ರಶ್ನೆಗಳಿಗೆ ತ್ವರಿತ ಉತ್ತರಗಳು",
+    "create_ticket_title": "ಬೆಂಬಲ ಟಿಕೆಟ್ ರಚಿಸಿ",
+    "create_ticket_subtitle": "ನಮ್ಮ ತಂಡದಿಂದ ವೈಯಕ್ತಿಕ ಸಹಾಯ ಪಡೆಯಿರಿ",
+    "my_tickets_title": "ನನ್ನ ಟಿಕೆಟ್‌ಗಳು",
+    "my_tickets_subtitle": "ನಿಮ್ಮ ಬೆಂಬಲ ಇತಿಹಾಸವನ್ನು ವೀಕ್ಷಿಸಿ"
+  },
+  "support_ticket": {
+    "title": "ಬೆಂಬಲ ಟಿಕೆಟ್ ರಚಿಸಿ",
+    "subtitle": "ನಮ್ಮ ತಂಡದಿಂದ ವೈಯಕ್ತಿಕ ಸಹಾಯ ಪಡೆಯಿರಿ",
+    "email_label": "ಇಮೇಲ್ ವಿಳಾಸ",
+    "email_placeholder": "ನಿಮ್ಮ ಇಮೇಲ್ ನಮೂದಿಸಿ",
+    "category_label": "ಸಮಸ್ಯೆ ವರ್ಗವನ್ನು ಆಯ್ಕೆಮಾಡಿ",
+    "category_placeholder": "ಆ್ಯಪ್ ಸಮಸ್ಯೆ",
+    "description_label": "ವಿವರಣೆ",
+    "description_placeholder": "ನಿಮ್ಮ ಸಮಸ್ಯೆಯನ್ನು ವಿವರವಾಗಿ ವಿವರಿಸಿ..",
+    "screenshot_label": "ಸ್ಕ್ರೀನ್‌ಶಾಟ್‌ಗಳನ್ನು ಅಪ್‌ಲೋಡ್ ಮಾಡಿ (ಐಚ್ಛಿಕ)",
+    "submit_button": "ಟಿಕೆಟ್ ಸಲ್ಲಿಸಿ",
+    "success_title": "ಧನ್ಯವಾದಗಳು",
+    "success_message": "ನಿಮ್ಮ ಪ್ರತಿಕ್ರಿಯೆಗೆ ಧನ್ಯವಾದಗಳು, ನಾವು ಶೀಘ್ರದಲ್ಲೇ ನಿಮ್ಮನ್ನು ಸಂಪರ್ಕಿಸುತ್ತೇವೆ",
+    "success_button": "ದೃಢೀಕರಿಸಿ"
+  },
+  "image_uploader": {
+    "tap_to_upload": "ಅಪ್‌ಲೋಡ್ ಮಾಡಲು ಟ್ಯಾಪ್ ಮಾಡಿ",
+    "file_format": "PNG, JPG {{maxSizeMB}}MB ವರೆಗೆ",
+    "add_image": "ಚಿತ್ರ ಸೇರಿಸಿ",
+    "permission_required": "ಅನುಮತಿ ಅಗತ್ಯ",
+    "permission_message": "ಚಿತ್ರಗಳನ್ನು ಅಪ್‌ಲೋಡ್ ಮಾಡಲು ಕ್ಯಾಮೆರಾ ರೋಲ್ ಅನುಮತಿಗಳನ್ನು ನೀಡಿ.",
+    "max_images_title": "ಗರಿಷ್ಠ ಚಿತ್ರಗಳು",
+    "max_images_message": "ನೀವು {{maxImages}} ಚಿತ್ರಗಳನ್ನು ಮಾತ್ರ ಅಪ್‌ಲೋಡ್ ಮಾಡಬಹುದು.",
+    "error_title": "ದೋಷ",
+    "error_message": "ಚಿತ್ರವನ್ನು ಆಯ್ಕೆ ಮಾಡುವಲ್ಲಿ ವಿಫಲವಾಗಿದೆ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ."
   }
 }

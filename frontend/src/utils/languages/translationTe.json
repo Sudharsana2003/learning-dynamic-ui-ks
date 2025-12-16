@@ -289,6 +289,42 @@
     "no_results_title": "ఫలితాలేవీ దొరకలేదు",
     "you_might_like_title": "మీరు ఇష్టపడవచ్చు"
   },
+  "help_feedback": {
+    "title": "సహాయం మరియు ఫీడ్‌బ్యాక్",
+    "subtitle": "మీకు సహాయం చేయడానికి మేము ఇక్కడ ఉన్నాము.",
+    "faqs_title": "తరచుగా అడిగే ప్రశ్నలు",
+    "faqs_subtitle": "సాధారణ ప్రశ్నలకు త్వరిత సమాధానాలు",
+    "create_ticket_title": "సపోర్ట్ టికెట్ సృష్టించండి",
+    "create_ticket_subtitle": "మా బృందం నుండి వ్యక్తిగత సహాయం పొందండి",
+    "my_tickets_title": "నా టికెట్లు",
+    "my_tickets_subtitle": "మీ సపోర్ట్ చరిత్రను చూడండి"
+  },
+  "support_ticket": {
+    "title": "సపోర్ట్ టికెట్ సృష్టించండి",
+    "subtitle": "మా బృందం నుండి వ్యక్తిగత సహాయం పొందండి",
+    "email_label": "ఇమెయిల్ చిరునామా",
+    "email_placeholder": "మీ ఇమెయిల్ నమోదు చేయండి",
+    "category_label": "సమస్య వర్గాన్ని ఎంచుకోండి",
+    "category_placeholder": "యాప్ సమస్య",
+    "description_label": "వివరణ",
+    "description_placeholder": "మీ సమస్యను వివరంగా వివరించండి..",
+    "screenshot_label": "స్క్రీన్‌షాట్‌లను అప్‌లోడ్ చేయండి (ఐచ్ఛికం)",
+    "submit_button": "టికెట్ సమర్పించండి",
+    "success_title": "ధన్యవాదాలు",
+    "success_message": "మీ ఫీడ్‌బ్యాక్ కోసం ధన్యవాదాలు, మేము వీలైనంత త్వరగా మిమ్మల్ని సంప్రదిస్తాము",
+    "success_button": "నిర్ధారించండి"
+  },
+  "image_uploader": {
+    "tap_to_upload": "అప్‌లోడ్ చేయడానికి నొక్కండి",
+    "file_format": "PNG, JPG {{maxSizeMB}}MB వరకు",
+    "add_image": "చిత్రం జోడించండి",
+    "permission_required": "అనుమతి అవసరం",
+    "permission_message": "చిత్రాలను అప్‌లోడ్ చేయడానికి కెమెరా రోల్ అనుమతులు ఇవ్వండి.",
+    "max_images_title": "గరిష్ట చిత్రాలు",
+    "max_images_message": "మీరు {{maxImages}} చిత్రాలను మాత్రమే అప్‌లోడ్ చేయగలరు.",
+    "error_title": "లోపం",
+    "error_message": "చిత్రాన్ని ఎంచుకోవడంలో విఫలమైంది. దయచేసి మళ్ళీ ప్రయత్నించండి."
+  },
   "app_language_screen": {
     "title": "యాప్ భాష",
     "description": "మీ ఇంటర్‌ఫేస్ భాషను ఎంచుకోండి (సబ్‌టైటిల్స్ & ఆడియో వేర్వేరుగా ఉంటాయి).",
