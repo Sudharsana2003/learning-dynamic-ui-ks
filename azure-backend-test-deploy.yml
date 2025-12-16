@@ -11,17 +11,17 @@ variables:
   azureServiceConnectionId: 'eb3ad51a-e3ec-4de2-a814-b771753f59be'
 
   # Web app name
-  webAppName: 'testkadhaishorts'
+  webAppName: 'kadhaishortstest'
 
   # Agent VM image name
   vmImageName: 'ubuntu-latest'
 
   # Environment name
-  environmentName: 'testkadhaishorts'
+  environmentName: 'kadhaishortstest'
 
   # Project root folder. Point to the folder containing manage.py file.
   projectRoot: $(System.DefaultWorkingDirectory)/backend
-
+  zipPath: '$(Build.ArtifactStagingDirectory)/build/$(Build.BuildId).zip'
   pythonVersion: '3.10'
 
 stages:
@@ -33,22 +33,52 @@ stages:
       displayName: 'Use Python 3.10'
       inputs:
         versionSpec: '$(pythonVersion)'
-
     - task: ArchiveFiles@2
       displayName: 'Archive backend folder only'
       inputs:
         rootFolderOrFile: '$(projectRoot)'
         includeRootFolder: false
         archiveType: 'zip'
-        archiveFile: '$(Build.ArtifactStagingDirectory)/build/$(Build.BuildId).zip'
+        archiveFile: '$(zipPath)'
         replaceExistingArchive: true
 
-    - task: AzureWebApp@1
-      displayName: 'Deploy to Azure Web App'
-      inputs:
-        azureSubscription: 'VictopiaLabsSubscription'
-        appName: $(webAppName)
-        package: '$(Build.ArtifactStagingDirectory)/build/*.zip'
-        runtimeStack: 'PYTHON|3.10'
-        startUpCommand: "./deploy.sh"
+    - bash: |
+        set -euo pipefail
+        echo "webAppName=$(webAppName)"
+        echo "Uploading: $(zipPath)"
+        ls -lh "$(zipPath)"
 
+        kudu="https://$(webAppName).scm.azurewebsites.net"
+        echo "Kudu base: $kudu"
+
+        # Start async zipdeploy and capture Location header to poll
+        hdr=$(mktemp)
+        curl -fSsS -D "$hdr" -o /dev/null -X POST \
+          -u '$(PUBLISH_USERNAME):$(PUBLISH_PASSWORD)' \
+          -H "Content-Type: application/zip" \
+          --data-binary @"$(zipPath)" \
+          "$kudu/api/zipdeploy?isAsync=true"
+
+        loc=$(grep -i '^Location:' "$hdr" | awk '{print $2}' | tr -d '\r\n')
+        echo "Poll URL: $loc"
+
+        for i in {1..60}; do
+          json=$(curl -fSsS -u '$(PUBLISH_USERNAME):$(PUBLISH_PASSWORD)' "$loc")
+          status=$(echo "$json" | python -c "import sys,json; print(json.load(sys.stdin).get('status'))")
+          echo "Deployment status: $status"
+          echo "$json" | head -c 1200; echo
+          if [ "$status" = "4" ]; then
+            echo "✅ Deployment succeeded"
+            break
+          fi
+          if [ "$status" = "3" ]; then
+            echo "❌ Deployment failed"
+            exit 1
+          fi
+          sleep 5
+        done
+
+        echo "Latest deployment record:"
+        curl -fSsS -u '$(PUBLISH_USERNAME):$(PUBLISH_PASSWORD)' \
+          "$kudu/api/deployments/latest" | head -c 2000
+      displayName: "Kudu ZipDeploy (poll)"

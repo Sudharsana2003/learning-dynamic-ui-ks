@@ -341,8 +341,7 @@ CLOUDFLARE_SIGNING_PRIVATE_KEY = os.environ.get("CLOUDFLARE_SIGNING_PRIVATE_KEY"
 POSTHOG_API_KEY = os.environ.get("POSTHOG_API_KEY", "")
 POSTHOG_HOST = os.environ.get("POSTHOG_HOST", "https://us.i.posthog.com")
 
-MSG_CENTRAL_PASSWORD = os.environ.get("MSG_CENTRAL_PASSWORD", "")
-MSG_CENTRAL_CUSTOMER_ID = os.environ.get("MSG_CENTRAL_CUSTOMER_ID", "")
+MSG_CENTRAL_AUTH_TOKEN = os.environ.get("MSG_CENTRAL_AUTH_TOKEN", "")
 
 # Google Service Account Configuration
 GOOGLE_SERVICE_ACCOUNT_CREDENTIALS_JSON = os.environ.get(

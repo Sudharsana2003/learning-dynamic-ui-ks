@@ -138,9 +138,11 @@ const ProfileScreen = () => {
   };
 
   const handleHelpAndFeedback = () => {
-    openExternalLink(
+     openExternalLink(
       "https://calm-forest-0dc84d200.1.azurestaticapps.net/help"
     );
+    // Disabled intentionally, Below route can be used to navigate to Help screen
+    // navigation.navigate("HelpAndFeedbackScreen");
   };
 
   const handleLogout = () => {

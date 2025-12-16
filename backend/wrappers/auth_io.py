@@ -26,24 +26,8 @@ def extract_message_central_error(response):
         # If not JSON, fallback to text or generic
         return response.text if response.text else "Failed to process request"
 
-def generate_token(customer_id):
-    password = getattr(settings, "MSG_CENTRAL_PASSWORD")
-    base64_string = base64.b64encode(password.encode("utf-8")).decode("utf-8")
-    url = f"{MESSAGE_CENTRAL_BASE_URL}/auth/v1/authentication/token?customerId={customer_id}&key={base64_string}&scope=NEW"
-    headers = {
-        "accept": "*/*",
-    }
-    response = requests.get(url, headers=headers)
-    print(f"Generated token response: {response.status_code}, {response.text}")
-    if response.status_code == 200:
-        return response.json().get("token")
-    else:
-        return None
-
-
 def get_otp_from_message_central(country_code, phone_number):
-    customer_id = getattr(settings, "MSG_CENTRAL_CUSTOMER_ID")
-    auth_token = generate_token(customer_id)
+    auth_token = getattr(settings, "MSG_CENTRAL_AUTH_TOKEN")
     url = f"{MESSAGE_CENTRAL_BASE_URL}/verification/v3/send"
     print(f"url: {url}")
 
@@ -65,8 +49,7 @@ def get_otp_from_message_central(country_code, phone_number):
 
 
 def validate_otp_by_message_central(verification_id, otp_code):
-    customer_id = getattr(settings, "MSG_CENTRAL_CUSTOMER_ID")
-    auth_token = generate_token(customer_id)
+    auth_token = getattr(settings, "MSG_CENTRAL_AUTH_TOKEN")
     url = f"{MESSAGE_CENTRAL_BASE_URL}/verification/v3/validateOtp"
 
     # Build the request parameters

@@ -302,5 +302,41 @@
   },
   "trending": {
     "most_trending_title": "Most Trending"
+  },
+  "help_feedback": {
+    "title": "Help and Feedback",
+    "subtitle": "We're here to assist you.",
+    "faqs_title": "FAQs",
+    "faqs_subtitle": "Quick answers to common questions",
+    "create_ticket_title": "Create Support Ticket",
+    "create_ticket_subtitle": "Get personalized help from our team",
+    "my_tickets_title": "My Tickets",
+    "my_tickets_subtitle": "View your support history"
+  },
+  "support_ticket": {
+    "title": "Create Support Ticket",
+    "subtitle": "Get personalized help from our team",
+    "email_label": "Email address",
+    "email_placeholder": "Enter your email",
+    "category_label": "Select Issue Category",
+    "category_placeholder": "App Issue",
+    "description_label": "Description",
+    "description_placeholder": "Describe your issue in detail..",
+    "screenshot_label": "Upload Screenshots (Optional)",
+    "submit_button": "Submit Ticket",
+    "success_title": "Thank you",
+    "success_message": "for your feedback and we will get back to you as soon as possible",
+    "success_button": "Confirm"
+  },
+  "image_uploader": {
+    "tap_to_upload": "Tap to upload",
+    "file_format": "PNG, JPG up to {{maxSizeMB}}MB",
+    "add_image": "Add image",
+    "permission_required": "Permission Required",
+    "permission_message": "Please grant camera roll permissions to upload images.",
+    "max_images_title": "Maximum Images",
+    "max_images_message": "You can only upload up to {{maxImages}} images.",
+    "error_title": "Error",
+    "error_message": "Failed to pick image. Please try again."
   }
 }

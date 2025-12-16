@@ -185,5 +185,41 @@
   },
   "trending": {
     "most_trending_title": "ഏറ്റവും ട്രെൻഡിംഗ്"
+  },
+  "help_feedback": {
+    "title": "സഹായവും ഫീഡ്ബാക്കും",
+    "subtitle": "നിങ്ങളെ സഹായിക്കാൻ ഞങ്ങൾ ഇവിടെയുണ്ട്.",
+    "faqs_title": "പതിവ് ചോദ്യങ്ങൾ",
+    "faqs_subtitle": "സാധാരണ ചോദ്യങ്ങൾക്കുള്ള ദ്രുത ഉത്തരങ്ങൾ",
+    "create_ticket_title": "സപ്പോർട്ട് ടിക്കറ്റ് സൃഷ്ടിക്കുക",
+    "create_ticket_subtitle": "ഞങ്ങളുടെ ടീമിൽ നിന്ന് വ്യക്തിഗത സഹായം നേടുക",
+    "my_tickets_title": "എന്റെ ടിക്കറ്റുകൾ",
+    "my_tickets_subtitle": "നിങ്ങളുടെ സപ്പോർട്ട് ചരിത്രം കാണുക"
+  },
+  "support_ticket": {
+    "title": "സപ്പോർട്ട് ടിക്കറ്റ് സൃഷ്ടിക്കുക",
+    "subtitle": "ഞങ്ങളുടെ ടീമിൽ നിന്ന് വ്യക്തിഗത സഹായം നേടുക",
+    "email_label": "ഇമെയിൽ വിലാസം",
+    "email_placeholder": "നിങ്ങളുടെ ഇമെയിൽ നൽകുക",
+    "category_label": "പ്രശ്ന വിഭാഗം തിരഞ്ഞെടുക്കുക",
+    "category_placeholder": "ആപ്പ് പ്രശ്നം",
+    "description_label": "വിവരണം",
+    "description_placeholder": "നിങ്ങളുടെ പ്രശ്നം വിശദമായി വിവരിക്കുക..",
+    "screenshot_label": "സ്ക്രീൻഷോട്ടുകൾ അപ്‌ലോഡ് ചെയ്യുക (ഓപ്ഷണൽ)",
+    "submit_button": "ടിക്കറ്റ് സമർപ്പിക്കുക",
+    "success_title": "നന്ദി",
+    "success_message": "നിങ്ങളുടെ ഫീഡ്‌ബാക്കിന് നന്ദി, ഞങ്ങൾ എത്രയും വേഗം നിങ്ങളെ ബന്ധപ്പെടും",
+    "success_button": "സ്ഥിരീകരിക്കുക"
+  },
+  "image_uploader": {
+    "tap_to_upload": "അപ്‌ലോഡ് ചെയ്യാൻ ടാപ്പ് ചെയ്യുക",
+    "file_format": "PNG, JPG {{maxSizeMB}}MB വരെ",
+    "add_image": "ചിത്രം ചേർക്കുക",
+    "permission_required": "അനുമതി ആവശ്യമാണ്",
+    "permission_message": "ചിത്രങ്ങൾ അപ്‌ലോഡ് ചെയ്യാൻ ക്യാമറ റോൾ അനുമതികൾ നൽകുക.",
+    "max_images_title": "പരമാവധി ചിത്രങ്ങൾ",
+    "max_images_message": "നിങ്ങൾക്ക് {{maxImages}} ചിത്രങ്ങൾ മാത്രമേ അപ്‌ലോഡ് ചെയ്യാൻ കഴിയൂ.",
+    "error_title": "പിശക്",
+    "error_message": "ചിത്രം തിരഞ്ഞെടുക്കുന്നതിൽ പരാജയപ്പെട്ടു. ദയവായി വീണ്ടും ശ്രമിക്കുക."
   }
 }
