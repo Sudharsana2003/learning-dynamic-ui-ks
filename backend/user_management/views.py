@@ -25,7 +25,7 @@ from wrappers.auth_io import (
 from wrappers.internal_otp import generate_and_store_otp, validate_internal_otp
 
 from .models import CustomUser as User
-from .serializers import LanguageUpdateSerializer, UserProfileSerializer
+from .serializers import LanguageUpdateSerializer, ThemeUpdateSerializer, UserProfileSerializer
 
 logger = logging.getLogger(__name__)
 
@@ -569,8 +569,41 @@ def update_language(request):
         if updated_fields:
             request.user.save(update_fields=updated_fields)
 
-        return JsonResponse(response_payload)
-    return JsonResponse(serializer.errors, status=400)
+        return Response(response_payload)
+
+    return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+
+@api_view(["PATCH"])
+@permission_classes([IsAuthenticated])
+def update_theme(request):
+    """Update user's theme preference (light/dark/system)."""
+    serializer = ThemeUpdateSerializer(data=request.data)
+    if serializer.is_valid():
+        previous = request.user.theme_preference
+        new_theme = serializer.validated_data['theme_preference']
+        request.user.theme_preference = new_theme
+        request.user.save(update_fields=['theme_preference'])
+
+        capture_event(
+            'theme_changed',
+            request.user.id,
+            {
+                'previous': previous,
+                'new': new_theme
+            }
+        )
+
+        return Response({
+            'success': True,
+            'message': 'Theme preference updated successfully.',
+            'data': {'theme_preference': new_theme}
+        })
+    return Response({
+        'success': False,
+        'message': 'Invalid theme preference.',
+        'data': serializer.errors
+    }, status=status.HTTP_400_BAD_REQUEST)
 
 
 @api_view(["GET"])

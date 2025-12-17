@@ -27,6 +27,7 @@ class CustomUserAdmin(UserAdmin):
         "allow_cms_login",
         "is_deleted",
         "notifications_enabled",
+        "theme_preference",
         "date_joined",
         "last_login",
     )
@@ -53,6 +54,7 @@ class CustomUserAdmin(UserAdmin):
             {
                 "fields": (
                     "notifications_enabled",
+                    "theme_preference",
                 )
             },
         ),

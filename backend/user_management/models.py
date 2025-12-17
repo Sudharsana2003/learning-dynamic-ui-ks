@@ -73,6 +73,14 @@ class CustomUser(AbstractUser):
         help_text="Allow this user to access the CMS admin dashboard"
     )
 
+    # Theme preference
+    theme_preference = models.CharField(
+        max_length=10,
+        choices=[('system', 'System'), ('light', 'Light'), ('dark', 'Dark')],
+        default='system',
+        help_text="User's preferred app theme (light/dark/system)"
+    )
+
     # Soft delete fields
     is_deleted = models.BooleanField(default=False)
     deleted_at = models.DateTimeField(null=True, blank=True)

@@ -1,0 +1,214 @@
+import React from "react";
+import { View, StyleSheet, Pressable, Dimensions } from "react-native";
+import GlobalText from "../common/GlobalText";
+import Modal from "react-native-modal";
+import { typography } from "../../theme/typography";
+import { LinearGradient } from "expo-linear-gradient";
+import { useTranslation } from "react-i18next";
+import { scaleSize } from "../../utils/responsiveUtils";
+import { ThemePreference } from "../../utils/themeUtils";
+
+// Theme icons
+import DarkModeIcon from "../../assets/settingsPage/dark-mode.svg";
+import LightModeIcon from "../../assets/settingsPage/light-mode.svg";
+
+interface ThemeSelectionModalProps {
+  visible: boolean;
+  onClose: () => void;
+  selectedTheme: ThemePreference;
+  onSelectTheme: (theme: ThemePreference) => void;
+}
+
+const ThemeSelectionModal: React.FC<ThemeSelectionModalProps> = ({
+  visible,
+  onClose,
+  selectedTheme,
+  onSelectTheme,
+}) => {
+  const { t } = useTranslation();
+  const [tempSelectedTheme, setTempSelectedTheme] =
+    React.useState<ThemePreference>(selectedTheme);
+
+  // Reset temp selection when modal opens
+  React.useEffect(() => {
+    if (visible) {
+      setTempSelectedTheme(selectedTheme);
+    }
+  }, [visible, selectedTheme]);
+
+  const handleConfirm = () => {
+    onSelectTheme(tempSelectedTheme);
+    onClose();
+  };
+
+  const themeOptions: {
+    value: ThemePreference;
+    label: string;
+    icon: React.ReactNode;
+  }[] = [
+    {
+      value: "dark",
+      label: t("settings_screen.theme_dark", "Dark"),
+      icon: <DarkModeIcon width={scaleSize(24)} height={scaleSize(24)} />,
+    },
+    {
+      value: "light",
+      label: t("settings_screen.theme_light", "Light"),
+      icon: <LightModeIcon width={scaleSize(24)} height={scaleSize(24)} />,
+    },
+  ];
+
+  return (
+    <Modal
+      isVisible={visible}
+      onBackdropPress={onClose}
+      onBackButtonPress={onClose}
+      backdropOpacity={0.8}
+      style={styles.modal}
+    >
+      <View style={styles.modalContainer}>
+        <View style={styles.modalContent}>
+          {/* Title */}
+          <GlobalText style={[typography.heading2, styles.title]}>
+            {t("theme_modal.title", "Choose Theme")}
+          </GlobalText>
+
+          {/* Theme Options */}
+          <View style={styles.optionsContainer}>
+            {themeOptions.map((option) => (
+              <Pressable
+                key={option.value}
+                style={styles.optionRow}
+                onPress={() => setTempSelectedTheme(option.value)}
+              >
+                <View style={styles.optionLeft}>
+                  {option.icon}
+                  <GlobalText style={[typography.bodyText, styles.optionLabel]}>
+                    {option.label}
+                  </GlobalText>
+                </View>
+                <View
+                  style={[
+                    styles.radioOuter,
+                    tempSelectedTheme === option.value &&
+                      styles.radioOuterSelected,
+                  ]}
+                >
+                  {tempSelectedTheme === option.value && (
+                    <View style={styles.radioInner} />
+                  )}
+                </View>
+              </Pressable>
+            ))}
+          </View>
+
+          {/* Buttons */}
+          <View style={styles.buttonContainer}>
+            <Pressable onPress={onClose} style={styles.cancelButton}>
+              <GlobalText style={typography.bodyText}>
+                {t("clear_cache_modal.cancel", "Cancel")}
+              </GlobalText>
+            </Pressable>
+            <Pressable onPress={handleConfirm}>
+              <LinearGradient
+                colors={["#CF2E4E", "#FF9500"]}
+                start={{ x: 0.5, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={styles.confirmButton}
+              >
+                <GlobalText style={[typography.bodyText]}>
+                  {t("common.ok", "OK")}
+                </GlobalText>
+              </LinearGradient>
+            </Pressable>
+          </View>
+        </View>
+      </View>
+    </Modal>
+  );
+};
+
+const styles = StyleSheet.create({
+  modal: {
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  modalContainer: {
+    width: Dimensions.get("window").width - 70,
+    maxWidth: 350,
+  },
+  modalContent: {
+    backgroundColor: "#212121",
+    borderRadius: scaleSize(8),
+    alignItems: "flex-start",
+    padding: scaleSize(24),
+  },
+  title: {
+    textAlign: "left",
+    marginBottom: scaleSize(24),
+    color: "#FFFFFF",
+  },
+  optionsContainer: {
+    width: "100%",
+    gap: scaleSize(16),
+    marginBottom: scaleSize(24),
+  },
+  optionRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingVertical: scaleSize(8),
+  },
+  optionLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: scaleSize(12),
+  },
+  optionLabel: {
+    color: "#FFFFFF",
+  },
+  radioOuter: {
+    width: scaleSize(22),
+    height: scaleSize(22),
+    borderRadius: scaleSize(11),
+    borderWidth: 2,
+    borderColor: "#666666",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  radioOuterSelected: {
+    borderColor: "rgba(255, 255, 255, 1)",
+  },
+  radioInner: {
+    width: scaleSize(12),
+    height: scaleSize(12),
+    borderRadius: scaleSize(6),
+    backgroundColor: "#ffffffff",
+  },
+  buttonContainer: {
+    flexDirection: "row",
+    gap: scaleSize(10),
+    width: "100%",
+    justifyContent: "flex-end",
+  },
+  cancelButton: {
+    paddingVertical: scaleSize(8),
+    paddingHorizontal: scaleSize(10),
+    borderWidth: 1,
+    borderColor: "#fff",
+    borderRadius: scaleSize(25),
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  confirmButton: {
+    paddingVertical: scaleSize(8),
+    paddingHorizontal: scaleSize(30),
+    borderWidth: 1,
+    borderColor: "#CF2E4E",
+    borderRadius: scaleSize(25),
+    alignItems: "center",
+    justifyContent: "center",
+  },
+});
+
+export default ThemeSelectionModal;

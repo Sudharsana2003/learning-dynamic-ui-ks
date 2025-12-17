@@ -68,10 +68,14 @@
     "notification": "അറിയിപ്പ്",
     "language": "ഭാഷ",
     "app_language": "ആപ്പ് ഭാഷ",
+    "theme": "തീം",
     "clear_cache": "കാഷ് മായ്ക്കുക",
     "terms_conditions": "നിബന്ധനകളും വ്യവസ്ഥകളും",
     "privacy_policy": "സ്വകാര്യതാ നയം",
-    "delete_account": "അക്കൗണ്ട് ഡിലീറ്റ് ചെയ്യുക"
+    "delete_account": "അക്കൗണ്ട് ഡിലീറ്റ് ചെയ്യുക",
+    "theme_system": "സിസ്റ്റം ഡിഫോൾട്ട്",
+    "theme_light": "ലൈറ്റ്",
+    "theme_dark": "ഡാർക്ക്"
   },
   "clear_cache_modal": {
     "confirmation": "എല്ലാ കാഷും ക്ലിയർ ചെയ്യാൻ ഉറപ്പാണോ?",

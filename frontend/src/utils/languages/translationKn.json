@@ -69,10 +69,17 @@
     "notification": "ಅಧಿಸೂಚನೆ",
     "language": "ಭಾಷೆ",
     "app_language": "ಆ್ಯಪ್ ಭಾಷೆ",
+    "theme": "ಥೀಮ್",
     "clear_cache": "ಕ್ಯಾಶ್ ತೆರವುಗೊಳಿಸಿ",
     "terms_conditions": "ನಿಯಮಗಳು ಮತ್ತು ಷರತ್ತುಗಳು",
     "privacy_policy": "ಗೌಪ್ಯತೆ ನೀತಿ",
-    "delete_account": "ಖಾತೆ ಅಳಿಸಿ"
+    "delete_account": "ಖಾತೆ ಅಳಿಸಿ",
+    "theme_system": "ಸಿಸ್ಟಮ್ ಡೀಫಾಲ್ಟ್",
+    "theme_light": "ಲೈಟ್",
+    "theme_dark": "ಡಾರ್ಕ್"
+  },
+  "theme_modal": {
+    "title": "ಥೀಮ್ ಆಯ್ಕೆಮಾಡಿ"
   },
   "clear_cache_modal": {
     "confirmation": "ಎಲ್ಲಾ ಕ್ಯಾಶೆ ಅನ್ನು ಕ್ಲಿಯರ್ ಮಾಡಲು ಖಚಿತವೇ?",
