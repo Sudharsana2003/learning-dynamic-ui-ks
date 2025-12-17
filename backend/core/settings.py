@@ -171,11 +171,8 @@ INSTALLED_APPS = [
     "user_management",
     "user_progress",
     "coin_management",
-    "bookmark",
     "notification.apps.NotificationConfig",
     "payment_integration",
-    "video_streaming",
-    "episodes",
 ]
 
 MIDDLEWARE = [

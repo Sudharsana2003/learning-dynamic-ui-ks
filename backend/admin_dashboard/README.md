@@ -170,12 +170,6 @@ Manage languages through Django admin at `/admin/language/language/`
 - `POST /dashboard/episodes/{id}/generate-upload-url/` - Generate Cloudflare upload URL
 - `POST /dashboard/episodes/{id}/refresh-status/` - Refresh video processing status
 
-### Enhanced Audio Track Management
-- `POST /dashboard/episodes/{id}/add-audio-track/` - Add audio track to episode
-- `POST /dashboard/episodes/{id}/audio-tracks/{track_id}/remove/` - Remove audio track
-- `POST /dashboard/episodes/{id}/audio-tracks/{track_id}/set-default/` - Set audio track as default
-- `POST /dashboard/episodes/{id}/refresh-audio-tracks/` - Refresh all audio track statuses
-
 ### API Response Format
 All API endpoints return JSON with standardized format:
 
