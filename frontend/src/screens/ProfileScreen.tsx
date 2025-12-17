@@ -15,7 +15,7 @@ import { typography } from "../theme/typography";
 import { useNavigation } from "@react-navigation/native";
 import { scaleSize, scaleFontSize } from "../utils/responsiveUtils";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import { RootStackParamList } from "../types/navigation";
+import { RootStackParamList, TabParamList } from "../types/navigation";
 import { AuthContext } from "../../App";
 import { usePurchaseToast } from "../hooks/usePurchaseToast";
 import { useUserBalance } from "../contexts/UserBalanceContext";
@@ -35,6 +35,7 @@ import RightArrow from "../assets/profilePage/RightArrow.svg";
 import LogoutIcon from "../assets/profilePage/logout.svg";
 import MyCoinsCardBG from "../assets/profilePage/MyCoinsCardBG.svg";
 import AudioLanguageIcon from "../assets/profilePage/AudioLanguageIcon.svg";
+import HistoryIcon from "../assets/profilePage/HistoryIcon.svg";
 import CoinPurchaseBottomSheet from "../components/home/CoinPurchaseBottomSheet";
 import { useLanguages } from "../contexts/LanguagesContext";
 import openExternalLink from "@/utils/externalLinking";
@@ -130,6 +131,10 @@ const ProfileScreen = () => {
 
   const handleAudioLanguagePress = () => {
     navigation.navigate("SelectLanguageScreen", { fromSettings: true });
+  };
+
+  const handleWatchHistory = () => {
+    (navigation as any).navigate("My List", { initialTab: "history" });
   };
 
   const handleSettings = () => {
@@ -329,6 +334,25 @@ const ProfileScreen = () => {
 
           {/* Menu Options */}
           <View style={styles.menuSection}>
+            <TouchableOpacity
+              style={styles.menuItem}
+              onPress={handleWatchHistory}
+            >
+              <View style={styles.menuItemLeft}>
+                <View style={styles.menuIcon}>
+                  <HistoryIcon width={scaleSize(24)} height={scaleSize(24)} />
+                </View>
+                <GlobalText style={[typography.bodyText, styles.menuText]}>
+                  {t("my_list_screen.watch_history_tab")}
+                </GlobalText>
+              </View>
+              <RightArrow
+                width={scaleSize(6)}
+                height={scaleSize(10)}
+                stroke="#FFFFFF"
+              />
+            </TouchableOpacity>
+
             <TouchableOpacity
               style={styles.menuItem}
               onPress={handleAudioLanguagePress}

@@ -39,10 +39,16 @@ import {
   deleteWatchHistory,
 } from "api/mylist";
 
-import { useNavigation } from "@react-navigation/native";
+import {
+  useNavigation,
+  useRoute,
+  RouteProp,
+  useFocusEffect,
+} from "@react-navigation/native";
 import { createMaterialTopTabNavigator } from "@react-navigation/material-top-tabs";
 import { useTranslation } from "react-i18next";
 import { useErrorHandling } from "../hooks/useErrorHandling";
+import { TabParamList } from "../types/navigation";
 
 import {
   scaleSize,
@@ -760,10 +766,14 @@ const ReservedTabContent = React.memo(
 
 export default function MyListScreen() {
   const navigation = useNavigation<any>();
+  const route = useRoute<RouteProp<TabParamList, "My List">>();
   const { t } = useTranslation();
   const { handleError } = useErrorHandling("MyListScreen");
 
-  const [tabKey, setTabKey] = useState<TabKey>("following");
+  // Get initial tab from route params (e.g., when navigating from Profile)
+  const initialTab = route.params?.initialTab || "following";
+
+  const [tabKey, setTabKey] = useState<TabKey>(initialTab);
   const [following, setFollowing] = useState<FollowingItem[]>([]);
   const [loadingFollowing, setLoadingFollowing] = useState(false);
   const [trending, setTrending] = useState<TrendingShow[]>([]);
@@ -790,6 +800,19 @@ export default function MyListScreen() {
   const activePress = useRef<{ id: number; ts: number } | null>(null);
   const lastToggleCall = useRef<{ id: number; timestamp: number } | null>(null);
   const frameProcessedIds = useRef<Set<number>>(new Set());
+  const tabNavigationRef = useRef<any>(null);
+
+  //For choosing the appropriate tab when navigated with params
+
+  useFocusEffect(
+    useCallback(() => {
+      const targetTab = route.params?.initialTab;
+      if (targetTab && tabNavigationRef.current) {
+        tabNavigationRef.current.navigate(targetTab);
+        navigation.setParams({ initialTab: undefined });
+      }
+    }, [route.params?.initialTab, navigation])
+  );
 
   useEffect(() => {
     let raf: number;
@@ -1076,7 +1099,7 @@ export default function MyListScreen() {
     <View style={styles.container}>
       {renderHeader()}
       <Tab.Navigator
-        initialRouteName="following"
+        initialRouteName={initialTab}
         screenOptions={{
           swipeEnabled: !isChoosing,
           tabBarStyle: {
@@ -1090,104 +1113,109 @@ export default function MyListScreen() {
           },
           tabBarItemStyle: { width: "auto" },
         }}
-        tabBar={(props) => (
-          <View
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              marginBottom: scaleSize(4),
-              display: isChoosing ? "none" : "flex",
-            }}
-          >
-            <View style={{ flex: 1 }}>
-              <View
-                style={{
-                  flexDirection: "row",
-                  flex: 1,
-                  justifyContent: "space-between",
-                }}
-              >
-                {props.state.routes.map((route, index) => {
-                  const isFocused = props.state.index === index;
-                  const onPress = () => {
-                    const event = props.navigation.emit({
-                      type: "tabPress",
-                      target: route.key,
-                      canPreventDefault: true,
-                    });
-                    if (!isFocused && !event.defaultPrevented)
-                      props.navigation.navigate(route.name);
-                  };
-                  let label;
-                  if (route.name === "following")
-                    label = t("my_list_screen.following_tab");
-                  else if (route.name === "history")
-                    label = t("my_list_screen.watch_history_tab");
-                  else label = t("my_list_screen.reserved_tab");
+        tabBar={(props) => {
+          if (!tabNavigationRef.current) {
+            tabNavigationRef.current = props.navigation;
+          }
+          return (
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                marginBottom: scaleSize(4),
+                display: isChoosing ? "none" : "flex",
+              }}
+            >
+              <View style={{ flex: 1 }}>
+                <View
+                  style={{
+                    flexDirection: "row",
+                    flex: 1,
+                    justifyContent: "space-between",
+                  }}
+                >
+                  {props.state.routes.map((route, index) => {
+                    const isFocused = props.state.index === index;
+                    const onPress = () => {
+                      const event = props.navigation.emit({
+                        type: "tabPress",
+                        target: route.key,
+                        canPreventDefault: true,
+                      });
+                      if (!isFocused && !event.defaultPrevented)
+                        props.navigation.navigate(route.name);
+                    };
+                    let label;
+                    if (route.name === "following")
+                      label = t("my_list_screen.following_tab");
+                    else if (route.name === "history")
+                      label = t("my_list_screen.watch_history_tab");
+                    else label = t("my_list_screen.reserved_tab");
 
-                  return (
-                    <TouchableOpacity
-                      key={route.key}
-                      onPress={onPress}
-                      style={{
-                        justifyContent: "center",
-                        paddingVertical: scaleSize(12),
-                        paddingHorizontal: scaleSize(16),
-                        maxWidth: scaleSize(130),
-                      }}
-                    >
-                      <GlobalText
+                    return (
+                      <TouchableOpacity
+                        key={route.key}
+                        onPress={onPress}
                         style={{
-                          fontSize: scaleFontSize(14),
-                          fontWeight: "600",
-                          color: isFocused ? "#fff" : "#929596",
-                          textTransform: "none",
-                          textAlign: "center",
-                        }}
-                        numberOfLines={1}
-                        ellipsizeMode="tail"
-                        onLayout={(e) => {
-                          const w = e.nativeEvent.layout.width;
-                          setTabLabelWidths((prev) =>
-                            prev[route.key] === w
-                              ? prev
-                              : { ...prev, [route.key]: w }
-                          );
+                          justifyContent: "center",
+                          paddingVertical: scaleSize(12),
+                          paddingHorizontal: scaleSize(16),
+                          maxWidth: scaleSize(130),
                         }}
                       >
-                        {label}
-                      </GlobalText>
-                      {isFocused && (
-                        <View
+                        <GlobalText
                           style={{
-                            position: "absolute",
-                            bottom: 0,
-                            height: 3,
-                            backgroundColor: "#CF2E4E",
-                            marginLeft: scaleSize(16),
-                            borderRadius: 1.5,
-                            width: tabLabelWidths[route.key] || 0,
+                            fontSize: scaleFontSize(14),
+                            fontWeight: "600",
+                            color: isFocused ? "#fff" : "#929596",
+                            textTransform: "none",
+                            textAlign: "center",
                           }}
-                        />
-                      )}
-                    </TouchableOpacity>
-                  );
-                })}
+                          numberOfLines={1}
+                          ellipsizeMode="tail"
+                          onLayout={(e) => {
+                            const w = e.nativeEvent.layout.width;
+                            setTabLabelWidths((prev) =>
+                              prev[route.key] === w
+                                ? prev
+                                : { ...prev, [route.key]: w }
+                            );
+                          }}
+                        >
+                          {label}
+                        </GlobalText>
+                        {isFocused && (
+                          <View
+                            style={{
+                              position: "absolute",
+                              bottom: 0,
+                              height: 3,
+                              backgroundColor: "#CF2E4E",
+                              marginLeft: scaleSize(16),
+                              borderRadius: 1.5,
+                              width: tabLabelWidths[route.key] || 0,
+                            }}
+                          />
+                        )}
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
               </View>
+              <TouchableOpacity
+                style={{
+                  padding: scaleSize(12),
+                  justifyContent: "center",
+                  alignItems: "center",
+                }}
+                onPress={enterChoose}
+                activeOpacity={0.7}
+              >
+                <MenuIcon height={scaleSize(22)} width={scaleSize(22)} />
+              </TouchableOpacity>
             </View>
-            <TouchableOpacity
-              style={{
-                padding: scaleSize(12),
-                justifyContent: "center",
-                alignItems: "center",
-              }}
-              onPress={enterChoose}
-              activeOpacity={0.7}
-            >
-              <MenuIcon height={scaleSize(22)} width={scaleSize(22)} />
-            </TouchableOpacity>
-          </View>
-        )}
+          );
+        }}
         screenListeners={{
           state: (e) => {
             const route = e.data.state.routes[e.data.state.index];
