@@ -20,6 +20,7 @@ export type RootStackParamList = {
   CoinPurchase: undefined;
 
   // Help & Support Screens
+  HelpAndFeedback: undefined;
   FAQScreen: undefined;
   SupportTicketScreen: undefined;
 };

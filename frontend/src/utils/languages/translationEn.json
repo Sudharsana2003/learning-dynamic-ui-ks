@@ -345,5 +345,12 @@
     "max_images_message": "You can only upload up to {{maxImages}} images.",
     "error_title": "Error",
     "error_message": "Failed to pick image. Please try again."
+  },
+  "faq": {
+    "title": "FAQs",
+    "subtitle": "Quick Answers to Common Questions",
+    "search_placeholder": "Search your question...",
+    "no_results": "No FAQs found matching your search",
+    "try_different_search": "Try a different search term or browse categories"
   }
 }
