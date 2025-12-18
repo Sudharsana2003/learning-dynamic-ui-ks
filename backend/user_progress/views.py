@@ -2206,7 +2206,7 @@ class SearchView(APIView):
                 )
                 .select_related('genre')
                 .annotate(
-                    total_views=Count('episodes__watch_history')
+                    total_views=Coalesce(Sum("episodes__total_views"),0)
                 )
                 .order_by('-total_views', 'title')
             )
@@ -2220,7 +2220,7 @@ class SearchView(APIView):
                 )
                 .select_related("genre")
                 .annotate(
-                    total_views=Sum("episodes__total_views")
+                    total_views=Coalesce(Sum("episodes__total_views"),0)
                 )
                 .order_by("-total_views", "-created_at")  # Most watched first, then newest
             )
