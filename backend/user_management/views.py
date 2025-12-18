@@ -26,6 +26,7 @@ from wrappers.internal_otp import generate_and_store_otp, validate_internal_otp
 
 from .models import CustomUser as User
 from .serializers import LanguageUpdateSerializer, ThemeUpdateSerializer, UserProfileSerializer
+from utils.request_utils import get_client_ip
 
 logger = logging.getLogger(__name__)
 
@@ -178,12 +179,8 @@ def track_api_login(request, user, device_info=None):
         logger.info(f"[Track Login] Device info received: {device_info}")
         logger.info(f"[Track Login] Device info type: {type(device_info)}")
         
-        # Get IP address
-        x_forwarded_for = request.META.get('HTTP_X_FORWARDED_FOR')
-        if x_forwarded_for:
-            ip_address = x_forwarded_for.split(',')[0]
-        else:
-            ip_address = request.META.get('REMOTE_ADDR', '')
+        # Get IP address using common utility
+        ip_address = get_client_ip(request) or ''
         
         # Get user agent
         user_agent = request.META.get('HTTP_USER_AGENT', '')
