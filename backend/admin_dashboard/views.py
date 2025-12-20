@@ -1905,7 +1905,9 @@ def get_analytics_chart_data(request):
 @login_required
 @requires_user_reader
 def user_list(request):
-    """User management dashboard with search and filtering - User Reader+ access"""
+    """User management dashboard with search and filtering - User Reader+ access
+    Shows only app users (user_type='app_user'). CMS users are managed in Access Management.
+    """
     # Get filter parameters
     search_query = request.GET.get('search', '')
     status_filter = request.GET.get('status', 'all')
@@ -1918,8 +1920,10 @@ def user_list(request):
     date_from_str = request.GET.get('date_from', '')
     date_to_str = request.GET.get('date_to', '')
 
-    # Base queryset
-    users = CustomUser.objects.all().select_related('audio_language').prefetch_related(
+    # Base queryset - only app users (not CMS users)
+    users = CustomUser.objects.filter(
+        user_type='app_user'
+    ).select_related('audio_language').prefetch_related(
         'coin_account', 'userepisodeunlock_set', 'coin_transactions'
     )
 
@@ -1938,7 +1942,8 @@ def user_list(request):
     elif status_filter == 'inactive':
         users = users.filter(is_active=False)
     elif status_filter == 'deleted':
-        users = CustomUser.all_objects.filter(is_deleted=True)
+        # Only show deleted app users (not CMS users)
+        users = CustomUser.all_objects.filter(is_deleted=True, user_type='app_user')
 
     if language_filter != 'all':
         users = users.filter(audio_language_id=language_filter)
@@ -2039,7 +2044,12 @@ def user_list(request):
 @requires_user_reader
 def user_detail(request, user_id):
     """Detailed user profile view with analytics and management options - User Reader+ access"""
+    from .permissions import user_permissions as get_user_permissions
+    
     user = get_object_or_404(CustomUser.all_objects, id=user_id)
+
+    # Get permissions context for access control in template
+    permissions_context = get_user_permissions(request)
 
     # Get user's coin account
     from coin_management.models import UserCoin, CoinTransaction
@@ -2181,6 +2191,8 @@ def user_detail(request, user_id):
         'total_episodes_watched': total_episodes_watched,
         'total_coins_spent': abs(total_coins_spent),
         'user_role': get_user_role(request.user),
+        'user_permissions': permissions_context.get('user_permissions', {}),
+        'is_super_admin': permissions_context.get('is_super_admin', False),
     }
 
     return render(request, 'admin_dashboard/user_detail.html', context)
@@ -2902,6 +2914,8 @@ def coin_package_management(request):
                     bonus_coins=int(request.POST.get('bonus_coins', 0)),
                     currency=request.POST.get('currency', 'INR'),
                     display_order=int(request.POST.get('display_order', 0)),
+                    revenuecat_product_id=request.POST.get('revenuecat_product_id') or None,
+                    platform_store_id=request.POST.get('platform_store_id', ''),
                     is_active=bool(request.POST.get('is_active'))
                 )
                 messages.success(
@@ -2925,6 +2939,8 @@ def coin_package_management(request):
                 package.bonus_coins = int(request.POST.get('bonus_coins', 0))
                 package.currency = request.POST.get('currency', 'INR')
                 package.display_order = int(request.POST.get('display_order', 0))
+                package.revenuecat_product_id = request.POST.get('revenuecat_product_id') or None
+                package.platform_store_id = request.POST.get('platform_store_id', '')
                 package.is_active = bool(request.POST.get('is_active'))
                 package.save()
 
@@ -3119,7 +3135,7 @@ def genre_create(request):
 
 
 @login_required
-@requires_content_manager
+@requires_content_reader
 def genre_edit(request, genre_id):
     """Edit existing genre - Content Manager+ access"""
     genre = get_object_or_404(Genre, id=genre_id)
@@ -3346,7 +3362,7 @@ def language_create(request):
 
 
 @login_required
-@requires_content_manager
+@requires_content_reader
 def language_edit(request, language_id):
     """Edit existing language - Content Manager+ access"""
     language = get_object_or_404(Language, id=language_id)

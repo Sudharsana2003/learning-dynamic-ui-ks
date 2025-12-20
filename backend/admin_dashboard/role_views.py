@@ -22,7 +22,7 @@ from .permissions import requires_cms_access, requires_super_admin
 @requires_super_admin
 def role_management_list(request):
     """
-    Display list of all users with their CMS roles.
+    Display list of all CMS users with their roles.
     Only accessible to Super Admin.
     """
     # Permission check handled by @requires_super_admin decorator
@@ -33,7 +33,10 @@ def role_management_list(request):
     role_filter = request.GET.get('role', '')
     access_filter = request.GET.get('access', '')
 
-    users = CustomUser.objects.all().select_related().prefetch_related(
+    # Only show CMS type users (not app users)
+    users = CustomUser.objects.filter(
+        user_type='cms_user'
+    ).select_related().prefetch_related(
         'cms_roles__role'
     ).order_by('-date_joined')
 

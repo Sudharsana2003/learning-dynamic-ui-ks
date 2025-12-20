@@ -287,7 +287,7 @@
                             <td>
                                 <div class="user-info">
                                     <div class="user-avatar">
-                                        {{ order.user.username|first|upper }}
+                                        {% firstof order.user.full_name order.user.email order.user.username as display_name %}{{ display_name|first|upper }}
                                     </div>
                                     <div>
                                         <div class="fw-medium">{{ order.user.full_name|default:order.user.username }}</div>

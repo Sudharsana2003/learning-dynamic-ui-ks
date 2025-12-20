@@ -129,11 +129,11 @@
                         </div>
                         <div class="col-auto">
                             <div class="user-avatar">
-                                {{ user.user__username|first|upper }}
+                                {% firstof user.user__full_name user.user__email user.user__username as display_name %}{{ display_name|first|upper }}
                             </div>
                         </div>
                         <div class="col-md-3">
-                            <div class="fw-bold">{{ user.user__username }}</div>
+                            <div class="fw-bold">{{ user.user__full_name|default:user.user__username }}</div>
                             <div class="text-muted small">
                                 <i class="fas fa-envelope"></i> {{ user.user__email }}
                             </div>

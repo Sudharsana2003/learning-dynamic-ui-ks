@@ -539,12 +539,12 @@
                             role="tab" 
                             aria-controls="lang-content-{{ track.language.code }}" 
                             aria-selected="{% if forloop.first %}true{% else %}false{% endif %}">
-                        {% if track.language.code == 'en' %}🇬🇧
-                        {% elif track.language.code == 'hi' %}🇮🇳
-                        {% elif track.language.code == 'ta' %}🇮🇳
-                        {% elif track.language.code == 'te' %}🇮🇳
-                        {% elif track.language.code == 'kn' %}🇮🇳
-                        {% elif track.language.code == 'ml' %}🇮🇳
+                        {% if track.language.code == 'en' %}
+                        {% elif track.language.code == 'hi' %}
+                        {% elif track.language.code == 'ta' %}
+                        {% elif track.language.code == 'te' %}
+                        {% elif track.language.code == 'kn' %}
+                        {% elif track.language.code == 'ml' %}
                         {% endif %}
                         {{ track.language.name }}
                         {% if track.is_default %}
@@ -589,12 +589,12 @@
                                 <div class="col-12">
                                     <div class="d-flex justify-content-between align-items-center mb-2">
                                         <h5 class="mb-0">
-                                            {% if track.language.code == 'en' %}🇬🇧
-                                            {% elif track.language.code == 'hi' %}🇮🇳
-                                            {% elif track.language.code == 'ta' %}🇮🇳
-                                            {% elif track.language.code == 'te' %}🇮🇳
-                                            {% elif track.language.code == 'kn' %}🇮🇳
-                                            {% elif track.language.code == 'ml' %}🇮🇳
+                                            {% if track.language.code == 'en' %}
+                                            {% elif track.language.code == 'hi' %}
+                                            {% elif track.language.code == 'ta' %}
+                                            {% elif track.language.code == 'te' %}
+                                            {% elif track.language.code == 'kn' %}
+                                            {% elif track.language.code == 'ml' %}
                                             {% endif %}
                                             {{ track.language.name }} <small class="text-muted">({{ track.language.code }})</small>
                                             {% if track.is_default %}
@@ -633,16 +633,32 @@
                                                         {% if track.cloudflare_processing_status == 'processing' %}disabled{% endif %}>
                                                     <i class="fas fa-play"></i> Preview
                                                 </button>
-                                                <button class="btn btn-outline-warning" 
-                                                        onclick="uploadTrackToCloudflare('{{ track.id }}', '{{ track.language.name }}')"
-                                                        {% if track.cloudflare_processing_status == 'processing' %}disabled{% endif %}>
-                                                    <i class="fas fa-sync"></i> Replace
-                                                </button>
-                                                <button class="btn btn-outline-danger" 
-                                                        onclick="removeTrackVideo('{{ track.id }}', 'cloudflare')"
-                                                        {% if track.cloudflare_processing_status == 'processing' %}disabled{% endif %}>
-                                                    <i class="fas fa-trash"></i> Remove
-                                                </button>
+                                                {% if user_permissions.content.can_delete %}
+                                                    <button class="btn btn-outline-warning" 
+                                                            onclick="uploadTrackToCloudflare('{{ track.id }}', '{{ track.language.name }}')"
+                                                            {% if track.cloudflare_processing_status == 'processing' %}disabled{% endif %}>
+                                                        <i class="fas fa-sync"></i> Replace
+                                                    </button>
+                                                {% else %}
+                                                    <span data-bs-toggle="tooltip" data-bs-placement="top" title="Only accessible by Content Admin or higher" style="display: inline-flex; flex: 1 1 auto;">
+                                                        <button class="btn btn-outline-warning w-100" disabled style="pointer-events: none;">
+                                                            <i class="fas fa-sync"></i> Replace
+                                                        </button>
+                                                    </span>
+                                                {% endif %}
+                                                {% if user_permissions.content.can_delete %}
+                                                    <button class="btn btn-outline-danger" 
+                                                            onclick="removeTrackVideo('{{ track.id }}', 'cloudflare')"
+                                                            {% if track.cloudflare_processing_status == 'processing' %}disabled{% endif %}>
+                                                        <i class="fas fa-trash"></i> Remove
+                                                    </button>
+                                                {% else %}
+                                                    <span data-bs-toggle="tooltip" data-bs-placement="top" title="Only accessible by Content Admin or higher" style="display: inline-flex; flex: 1 1 auto;">
+                                                        <button class="btn btn-outline-danger w-100" disabled style="pointer-events: none;">
+                                                            <i class="fas fa-trash"></i> Remove
+                                                        </button>
+                                                    </span>
+                                                {% endif %}
                                             </div>
                                         {% else %}
                                             <div class="upload-zone position-relative" id="track-{{ track.id }}-cloudflare-zone"
@@ -701,16 +717,32 @@
                                                         {% if track.bunny_processing_status == 'processing' %}disabled{% endif %}>
                                                     <i class="fas fa-play"></i> Preview
                                                 </button>
-                                                <button class="btn btn-outline-warning" 
-                                                        onclick="uploadTrackToBunny('{{ track.id }}', '{{ track.language.name }}')"
-                                                        {% if track.bunny_processing_status == 'processing' %}disabled{% endif %}>
-                                                    <i class="fas fa-sync"></i> Replace
-                                                </button>
-                                                <button class="btn btn-outline-danger" 
-                                                        onclick="removeTrackVideo('{{ track.id }}', 'bunny')"
-                                                        {% if track.bunny_processing_status == 'processing' %}disabled{% endif %}>
-                                                    <i class="fas fa-trash"></i> Remove
-                                                </button>
+                                                {% if user_permissions.content.can_delete %}
+                                                    <button class="btn btn-outline-warning" 
+                                                            onclick="uploadTrackToBunny('{{ track.id }}', '{{ track.language.name }}')"
+                                                            {% if track.bunny_processing_status == 'processing' %}disabled{% endif %}>
+                                                        <i class="fas fa-sync"></i> Replace
+                                                    </button>
+                                                {% else %}
+                                                    <span data-bs-toggle="tooltip" data-bs-placement="top" title="Only accessible by Content Admin or higher" style="display: inline-flex; flex: 1 1 auto;">
+                                                        <button class="btn btn-outline-warning w-100" disabled style="pointer-events: none;">
+                                                            <i class="fas fa-sync"></i> Replace
+                                                        </button>
+                                                    </span>
+                                                {% endif %}
+                                                {% if user_permissions.content.can_delete %}
+                                                    <button class="btn btn-outline-danger" 
+                                                            onclick="removeTrackVideo('{{ track.id }}', 'bunny')"
+                                                            {% if track.bunny_processing_status == 'processing' %}disabled{% endif %}>
+                                                        <i class="fas fa-trash"></i> Remove
+                                                    </button>
+                                                {% else %}
+                                                    <span data-bs-toggle="tooltip" data-bs-placement="top" title="Only accessible by Content Admin or higher" style="display: inline-flex; flex: 1 1 auto;">
+                                                        <button class="btn btn-outline-danger w-100" disabled style="pointer-events: none;">
+                                                            <i class="fas fa-trash"></i> Remove
+                                                        </button>
+                                                    </span>
+                                                {% endif %}
                                             </div>
                                         {% else %}
                                             <div class="upload-zone position-relative" id="track-{{ track.id }}-bunny-zone"
@@ -1682,6 +1714,12 @@ document.addEventListener('DOMContentLoaded', function() {
             console.log('Restored active tab:', savedTab);
         }
     }
+    
+    // Initialize Bootstrap tooltips
+    const tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
+    tooltipTriggerList.map(function (tooltipTriggerEl) {
+        return new bootstrap.Tooltip(tooltipTriggerEl);
+    });
     
     // Find all tracks with processing status
     const processingTracks = [];

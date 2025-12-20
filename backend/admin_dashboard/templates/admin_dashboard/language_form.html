@@ -33,7 +33,8 @@
                         <input type="text" class="form-control" id="code" name="code" 
                                value="{% if is_edit %}{{ language.code }}{% elif form_data %}{{ form_data.code }}{% endif %}" 
                                required maxlength="5" pattern="[a-z]{2,5}"
-                               style="text-transform: lowercase;" autofocus>
+                               style="text-transform: lowercase;" autofocus
+                               {% if not user_permissions.content.can_update %}disabled readonly{% endif %}>
                         <small class="form-text text-muted">
                             ISO 639 language code (2-5 lowercase letters, e.g., "en", "hi", "ta", "kn")
                         </small>
@@ -46,7 +47,8 @@
                         </label>
                         <input type="text" class="form-control" id="name" name="name" 
                                value="{% if is_edit %}{{ language.name }}{% elif form_data %}{{ form_data.name }}{% endif %}" 
-                               required maxlength="50">
+                               required maxlength="50"
+                               {% if not user_permissions.content.can_update %}disabled readonly{% endif %}>
                         <small class="form-text text-muted">
                             English name of the language (e.g., "Hindi", "Tamil", "Kannada")
                         </small>
@@ -59,7 +61,8 @@
                         </label>
                         <input type="text" class="form-control" id="native_name" name="native_name" 
                                value="{% if is_edit %}{{ language.native_name }}{% elif form_data %}{{ form_data.native_name }}{% endif %}" 
-                               maxlength="50">
+                               maxlength="50"
+                               {% if not user_permissions.content.can_update %}disabled readonly{% endif %}>
                         <small class="form-text text-muted">
                             Name in native script (e.g., "हिंदी", "தமிழ்", "ಕನ್ನಡ"). If left blank, English name will be used.
                         </small>
@@ -72,11 +75,12 @@
                         <div class="mb-2">
                             <img src="{{ language.image.url }}" alt="{{ language.name }}" 
                                  style="max-width: 200px; max-height: 200px; object-fit: cover; border-radius: 8px;">
-                            <p class="text-muted small mt-1">Current image (upload a new one to replace)</p>
+                            <p class="text-muted small mt-1">Current image{% if user_permissions.content.can_update %} (upload a new one to replace){% endif %}</p>
                         </div>
                         {% endif %}
                         <input type="file" class="form-control" id="image" name="image" 
-                               accept="image/*">
+                               accept="image/*"
+                               {% if not user_permissions.content.can_update %}disabled{% endif %}>
                         <small class="form-text text-muted">
                             Upload a flag or icon for this language (PNG, JPG, WebP - recommended size: 200x200px)
                         </small>
@@ -84,13 +88,19 @@
 
                     <!-- Actions -->
                     <div class="d-flex gap-2">
-                        <button type="submit" class="btn btn-primary">
+                        <button type="submit" class="btn btn-primary" 
+                                {% if not user_permissions.content.can_update %}disabled{% endif %}>
                             <i class="fas fa-save me-2"></i>
                             {% if is_edit %}Update Language{% else %}Create Language{% endif %}
                         </button>
                         <a href="{% url 'admin_dashboard:language_list' %}" class="btn btn-secondary">
                             <i class="fas fa-times me-2"></i>Cancel
                         </a>
+                        {% if not user_permissions.content.can_update %}
+                        <span class="text-muted ms-2 align-self-center">
+                            <i class="fas fa-info-circle me-1"></i>View-only mode (no edit permission)
+                        </span>
+                        {% endif %}
                     </div>
                 </form>
             </div>

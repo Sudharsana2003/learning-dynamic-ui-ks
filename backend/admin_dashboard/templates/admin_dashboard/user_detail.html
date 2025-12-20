@@ -169,7 +169,7 @@
                 <img src="{{ user_profile.image.url }}" alt="{{ user_profile.username }}" class="profile-avatar me-4">
                 {% else %}
                 <div class="avatar-placeholder me-4">
-                    {{ user_profile.username|first|upper }}
+                    {% firstof user_profile.full_name user_profile.email user_profile.username as display_name %}{{ display_name|first|upper }}
                 </div>
                 {% endif %}
                 <div>
@@ -261,51 +261,6 @@
                             <span class="tooltip-content">
                                 <strong>Permission Required</strong><br>
                                 Required: User Reader or higher
-                            </span>
-                        </span>
-                    </span>
-                {% endif %}
-                
-                {# Actions Dropdown - User Manager access #}
-                {% if is_super_admin or user_permissions.user.can_update %}
-                    <div class="dropdown">
-                        <button class="btn btn-outline-light dropdown-toggle" type="button" 
-                                data-bs-toggle="dropdown"
-                                title="User Actions">
-                            <i class="fas fa-cog"></i> Actions
-                        </button>
-                        <ul class="dropdown-menu">
-                            <li><a class="dropdown-item" href="#" onclick="toggleUserStatus()">
-                                {% if user_profile.is_active %}
-                                <i class="fas fa-user-times text-warning"></i> Deactivate Account
-                                {% else %}
-                                <i class="fas fa-user-check text-success"></i> Activate Account
-                                {% endif %}
-                            </a></li>
-                            {% if not user_profile.is_deleted %}
-                            <li><a class="dropdown-item text-danger" href="#" onclick="softDeleteUser()">
-                                <i class="fas fa-trash"></i> Soft Delete Account
-                            </a></li>
-                            {% else %}
-                            <li><a class="dropdown-item text-success" href="#" onclick="restoreUser()">
-                                <i class="fas fa-undo"></i> Restore Account
-                            </a></li>
-                            {% endif %}
-                            <li><hr class="dropdown-divider"></li>
-                            <li><a class="dropdown-item" href="#" onclick="sendNotification()">
-                                <i class="fas fa-bell"></i> Send Notification
-                            </a></li>
-                        </ul>
-                    </div>
-                {% else %}
-                    <span class="disabled-permission-btn">
-                        <span class="permission-tooltip">
-                            <button type="button" class="btn btn-outline-light quick-action" disabled>
-                                <i class="fas fa-cog"></i> Actions
-                            </button>
-                            <span class="tooltip-content">
-                                <strong>Permission Required</strong><br>
-                                Required: User Manager or higher
                             </span>
                         </span>
                     </span>
@@ -650,84 +605,6 @@ console.log('Grant Coins functions loaded');
 
 {% block extra_js %}
 <script>
-// Define functions in global scope
-window.showGrantCoinsModal = function() {
-    new bootstrap.Modal(document.getElementById('grantCoinsModal')).show();
-}
-
-window.executeGrantCoins = function() {
-    const amount = document.getElementById('coinAmount').value;
-    const description = document.getElementById('coinDescription').value;
-    
-    if (!amount || amount < 1) {
-        showAlert('warning', 'Please enter a valid coin amount.');
-        return;
-    }
-    
-    fetch('{% url "admin_dashboard:user_actions" %}', {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/x-www-form-urlencoded',
-            'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value
-        },
-        body: new URLSearchParams({
-            'action': 'grant_coins',
-            'user_id': {{ user_profile.id }},
-            'amount': amount,
-            'description': description
-        })
-    })
-    .then(response => response.json())
-    .then(data => {
-        if (data.success) {
-            showAlert('success', data.message);
-            bootstrap.Modal.getInstance(document.getElementById('grantCoinsModal')).hide();
-            setTimeout(() => location.reload(), 1000);
-        } else {
-            showAlert('error', data.error);
-        }
-    })
-    .catch(error => {
-        showAlert('error', 'An error occurred: ' + error.message);
-    });
-}
-
-window.toggleUserStatus = function() {
-    const action = {{ user_profile.is_active|yesno:"'deactivate','activate'" }};
-    const message = {{ user_profile.is_active|yesno:"'deactivate','activate'" }} + ' this user account?';
-    
-    if (!confirm('Are you sure you want to ' + message)) {
-        return;
-    }
-    
-    // This would be handled by the edit form
-    window.location.href = '{% url "admin_dashboard:user_edit" user_profile.id %}';
-}
-
-window.softDeleteUser = function() {
-    if (!confirm('Are you sure you want to soft delete this user account? This action can be reversed.')) {
-        return;
-    }
-    
-    // This would be handled by the edit form
-    window.location.href = '{% url "admin_dashboard:user_edit" user_profile.id %}';
-}
-
-window.restoreUser = function() {
-    if (!confirm('Are you sure you want to restore this user account?')) {
-        return;
-    }
-    
-    // This would be handled by the edit form
-    window.location.href = '{% url "admin_dashboard:user_edit" user_profile.id %}';
-}
-
-window.sendNotification = function() {
-    showAlert('info', 'Notification feature coming soon!');
-}
-
-// (Duplicate showAlert removed; unified toast implementation above)
-
 // Permission tooltip click handler
 document.addEventListener('DOMContentLoaded', function() {
     document.addEventListener('click', function(e) {

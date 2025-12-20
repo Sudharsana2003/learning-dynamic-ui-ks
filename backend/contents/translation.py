@@ -27,6 +27,7 @@ class GenreTranslationOptions(TranslationOptions):
     - name: Genre name in multiple languages (e.g., "Action" → "액션" in Korean)
     """
     fields = ('name',)
+    empty_values = {'name': ''}
 
 
 class ShowTranslationOptions(TranslationOptions):
@@ -37,6 +38,9 @@ class ShowTranslationOptions(TranslationOptions):
     - title: Show title in multiple languages
     - description: Show description in multiple languages
 
+    Note: title uses NULL for empty translations (not empty string) because
+    the field has unique=True and empty strings would conflict.
+
     Example:
     Show.title_en = "The Great Adventure"
     Show.title_ta = "பெரிய சாகசம்"
@@ -44,6 +48,7 @@ class ShowTranslationOptions(TranslationOptions):
     Show.description_ta = "ஒரு சுவாரசியமான சாகச தொடர்"
     """
     fields = ('title', 'description')
+    empty_values = {'description': ''}  # title uses NULL to avoid unique constraint conflicts
 
 
 class EpisodeTranslationOptions(TranslationOptions):
@@ -76,6 +81,13 @@ class EpisodeTranslationOptions(TranslationOptions):
         'bunny_processing_status',
         'is_default_lang',
     )
+    empty_values = {
+        'title': '',
+        'cloudflare_video_id': '',
+        'bunny_video_id': '',
+        'cloudflare_processing_status': '',
+        'bunny_processing_status': '',
+    }
 
 
 # Register models with modeltranslation

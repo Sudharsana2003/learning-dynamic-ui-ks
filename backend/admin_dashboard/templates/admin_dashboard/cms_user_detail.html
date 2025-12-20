@@ -37,7 +37,7 @@
             <div class="card">
                 <div class="card-body text-center">
                     <div class="user-avatar-large mb-3">
-                        {{ cms_user.email.0|upper }}
+                        {% firstof cms_user.full_name cms_user.email cms_user.username as display_name %}{{ display_name|first|upper }}
                     </div>
                     <h4>{{ cms_user.full_name|default:cms_user.username }}</h4>
                     <p class="text-muted mb-3">{{ cms_user.email }}</p>

@@ -1009,8 +1009,8 @@
                     </div>
                     {% endif %}
 
-                    <!-- 🔧 ADMINISTRATION SECTION (Super Admin Only) -->
-                    {% if is_super_admin %}
+                    <!-- 🔧 ADMINISTRATION SECTION (User Manager, User Admin, Super Admin) -->
+                    {% if is_super_admin or user_permissions.user.can_read %}
                     <div class="sidebar-section">
                         <div class="sidebar-section-header" data-bs-toggle="collapse" data-bs-target="#administrationSection" aria-expanded="true">
                             <span>

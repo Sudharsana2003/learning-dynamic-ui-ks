@@ -151,6 +151,13 @@
                         </td>
                         <td>
                             <div class="btn-group" role="group">
+                                <!-- View button - visible for all users with read permission (User Admin, User Manager, Content Reader+) -->
+                                <a href="{% url 'admin_dashboard:genre_edit' genre.id %}" 
+                                   class="btn btn-sm btn-outline-info" title="View Details">
+                                    <i class="fas fa-eye"></i>
+                                </a>
+                                
+                                <!-- Edit and Toggle buttons - only for Content Manager+ -->
                                 {% if user_permissions.content.can_update %}
                                 <a href="{% url 'admin_dashboard:genre_edit' genre.id %}" 
                                    class="btn btn-sm btn-outline-primary" title="Edit">
@@ -165,6 +172,8 @@
                                     </button>
                                 </form>
                                 {% endif %}
+                                
+                                <!-- Delete button - only for Content Manager+ -->
                                 {% if user_permissions.content.can_delete %}
                                 <button type="button" class="btn btn-sm btn-outline-danger" 
                                         data-bs-toggle="modal" data-bs-target="#deleteModal{{ genre.id }}" 

@@ -19,15 +19,18 @@ from .models import CMSRole, UserCMSRole
 from .permissions import (
     requires_user_reader,
     requires_user_manager,
+    requires_user_admin,
     requires_super_admin
 )
 
 
 @login_required
-@requires_super_admin
+@requires_user_manager
 def access_management(request):
     """
     Comprehensive CMS access management page with matrix view.
+    User Managers can view and add CMS users but cannot toggle or update roles.
+    User Admins and Super Admins can do everything.
     Requires Super Admin role only.
     """
     # Permission check handled by @requires_user_reader decorator
@@ -38,16 +41,19 @@ def access_management(request):
     access_filter = request.GET.get('access', 'enabled')  # Default to CMS enabled users
     category_filter = request.GET.get('category', 'all')
 
-    # Base queryset - only CMS users by default
-    users = CustomUser.objects.prefetch_related(
+    # Base queryset - CMS type users OR Django superusers (superusers always have access)
+    users = CustomUser.objects.filter(
+        Q(user_type='cms_user') | Q(is_superuser=True)
+    ).prefetch_related(
         Prefetch('cms_roles', queryset=UserCMSRole.objects.select_related('role'))
     ).order_by('-date_joined')
 
-    # Apply CMS access filter
+    # Apply CMS access filter (enabled/disabled within CMS users)
+    # Superusers are always considered "enabled" regardless of allow_cms_login flag
     if access_filter == 'enabled':
-        users = users.filter(allow_cms_login=True)
+        users = users.filter(Q(allow_cms_login=True) | Q(is_superuser=True))
     elif access_filter == 'disabled':
-        users = users.filter(allow_cms_login=False)
+        users = users.filter(allow_cms_login=False, is_superuser=False)
 
     # Apply search filter
     if search_query:
@@ -90,20 +96,29 @@ def access_management(request):
     page_number = request.GET.get('page')
     page_obj = paginator.get_page(page_number)
 
-    # Get statistics
-    total_cms_users = CustomUser.objects.filter(allow_cms_login=True).count()
-    # Count both Django superusers and CMS super_admin role holders
+    # Get statistics - CMS type users + superusers
+    total_cms_users = CustomUser.objects.filter(
+        Q(user_type='cms_user') | Q(is_superuser=True)
+    ).distinct().count()
+    # Superusers are always considered enabled
+    enabled_cms_users = CustomUser.objects.filter(
+        Q(user_type='cms_user', allow_cms_login=True) | Q(is_superuser=True)
+    ).distinct().count()
+    disabled_cms_users = CustomUser.objects.filter(
+        user_type='cms_user', allow_cms_login=False, is_superuser=False
+    ).count()
+    # Count Django superusers and CMS super_admin role holders
     super_admins_count = CustomUser.objects.filter(
         Q(is_superuser=True) | Q(cms_roles__role__name='super_admin')
     ).distinct().count()
     admin_count = CustomUser.objects.filter(
-        cms_roles__role__name__endswith='_admin',
-        allow_cms_login=True
+        Q(cms_roles__role__name__endswith='_admin') &
+        (Q(allow_cms_login=True) | Q(is_superuser=True))
     ).exclude(cms_roles__role__name='super_admin').distinct().count()
     active_users_count = CustomUser.objects.filter(
-        allow_cms_login=True,
-        is_active=True
-    ).count()
+        Q(user_type='cms_user', allow_cms_login=True, is_active=True) | 
+        Q(is_superuser=True, is_active=True)
+    ).distinct().count()
 
     context = {
         'users': page_obj,
@@ -112,6 +127,8 @@ def access_management(request):
         'access_filter': access_filter,
         'category_filter': category_filter,
         'total_cms_users': total_cms_users,
+        'enabled_cms_users': enabled_cms_users,
+        'disabled_cms_users': disabled_cms_users,
         'super_admins_count': super_admins_count,
         'admin_count': admin_count,
         'active_users_count': active_users_count,
@@ -121,12 +138,12 @@ def access_management(request):
 
 
 @login_required
-@requires_super_admin
+@requires_user_admin
 @require_http_methods(["POST"])
 def toggle_cms_access(request):
     """
     Toggle CMS access for a user.
-    Requires Super Admin role only.
+    Requires User Admin role or higher (User Managers cannot toggle).
     """
     try:
         data = json.loads(request.body)
@@ -135,7 +152,7 @@ def toggle_cms_access(request):
 
         user = get_object_or_404(CustomUser, id=user_id)
 
-        # Permission check handled by @requires_user_manager decorator
+        # Permission check handled by @requires_user_admin decorator
         # No need for manual role checking - decorator already validates
 
         user.allow_cms_login = enabled
@@ -158,12 +175,12 @@ def toggle_cms_access(request):
 
 
 @login_required
-@requires_super_admin
+@requires_user_admin
 @require_http_methods(["POST"])
 def assign_role(request):
     """
     Assign a role to a user in a specific category.
-    Requires Super Admin role only.
+    Requires User Admin role or higher (User Managers cannot assign roles).
     """
     try:
         data = json.loads(request.body)
@@ -200,12 +217,12 @@ def assign_role(request):
 
 
 @login_required
-@requires_super_admin
+@requires_user_admin
 @require_http_methods(["POST"])
 def remove_cms_access(request):
     """
     Remove all CMS access and roles for a user.
-    Requires Super Admin role only.
+    Requires User Admin role or higher.
     """
     try:
         data = json.loads(request.body)
@@ -243,7 +260,7 @@ def remove_cms_access(request):
 @requires_user_reader
 def search_non_cms_users(request):
     """
-    Search for users who don't have CMS access yet.
+    Search for app users who can be converted to CMS users.
     Requires User Reader role or higher.
     """
     query = request.GET.get('q', '')
@@ -251,12 +268,13 @@ def search_non_cms_users(request):
     if len(query) < 2:
         return JsonResponse({'users': []})
 
+    # Only search app_user type (never been CMS users)
     users = CustomUser.objects.filter(
         Q(email__icontains=query) |
         Q(phone_number__icontains=query) |
         Q(first_name__icontains=query) |
         Q(last_name__icontains=query)
-    ).filter(allow_cms_login=False)[:10]
+    ).filter(user_type='app_user')[:10]
 
     results = []
     for user in users:
@@ -275,7 +293,7 @@ def search_non_cms_users(request):
 @require_http_methods(["POST"])
 def add_user_to_cms(request):
     """
-    Add CMS access for a user.
+    Convert an app user to CMS user and grant access.
     Requires User Manager role or higher.
     """
     try:
@@ -287,6 +305,8 @@ def add_user_to_cms(request):
         # Permission check handled by @requires_user_manager decorator
         # No need for manual role checking - decorator already validates
 
+        # Convert to CMS user type and enable access
+        user.user_type = 'cms_user'
         user.allow_cms_login = True
         user.save()
 
@@ -303,20 +323,15 @@ def add_user_to_cms(request):
 
 
 @login_required
+@requires_user_manager
 @require_http_methods(["POST"])
 def create_cms_user(request):
     """
     Create new CMS user directly with email and password.
-    Requires Super Admin role only.
+    Requires User Manager role or higher.
     """
-    from .permissions import has_role
+    # Permission check handled by @requires_user_manager decorator
     
-    # Check if user is super admin
-    if not has_role(request.user, 'super_admin'):
-        return JsonResponse({
-            'success': False,
-            'message': 'Only Super Admins can create CMS users'
-        }, status=403)
     try:
         data = json.loads(request.body)
         email = data.get('email', '').strip()
@@ -327,6 +342,13 @@ def create_cms_user(request):
             return JsonResponse({
                 'success': False,
                 'message': 'Email is required'
+            })
+        
+        # Validate email format
+        if '@' not in email or '.' not in email.split('@')[-1]:
+            return JsonResponse({
+                'success': False,
+                'message': 'Please enter a valid email address'
             })
 
         if not password:
@@ -363,6 +385,7 @@ def create_cms_user(request):
             username=username,
             email=email,
             password=password,
+            user_type='cms_user',  # Mark as CMS user type
             allow_cms_login=True,
             is_active=True
         )
@@ -382,11 +405,11 @@ def create_cms_user(request):
 
 
 @login_required
-@requires_super_admin
+@requires_user_manager
 def cms_user_detail(request, user_id):
     """
     Detailed view of a CMS user with roles and permissions.
-    Requires Super Admin role only.
+    Requires User Manager role or higher.
     """
     user = get_object_or_404(CustomUser, id=user_id)
     
@@ -436,11 +459,11 @@ def cms_user_detail(request, user_id):
 
 
 @login_required
-@requires_super_admin
+@requires_user_admin
 def cms_user_edit(request, user_id):
     """
     Edit CMS user details (email, password, active status).
-    Requires Super Admin role only.
+    Requires User Admin role or higher.
     """
     user = get_object_or_404(CustomUser, id=user_id)
     
@@ -486,12 +509,12 @@ def cms_user_edit(request, user_id):
 
 
 @login_required
-@requires_super_admin
+@requires_user_admin
 @require_http_methods(["POST"])
 def cms_user_delete(request, user_id):
     """
     Delete/deactivate a CMS user.
-    Requires Super Admin role only.
+    Requires User Admin role or higher.
     Cannot delete super admins or Django superusers.
     """
     try:

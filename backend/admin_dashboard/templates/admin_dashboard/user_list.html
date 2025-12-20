@@ -308,7 +308,8 @@
                                          class="rounded-circle me-3" width="48" height="48">
                                     {% else %}
                                     <div class="avatar-placeholder me-3">
-                                        {{ user.username|first|upper }}
+                                        {% firstof user.full_name user.email user.username as display_name %}
+                                        {{ display_name|first|upper }}
                                     </div>
                                     {% endif %}
                                     <div>
