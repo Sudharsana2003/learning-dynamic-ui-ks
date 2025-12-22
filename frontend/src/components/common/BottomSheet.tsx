@@ -17,6 +17,7 @@ type Props = {
   children: ReactNode;
   height?: number;
   heightPercentage?: number; // 0-100, overrides height prop if provided
+  maxHeightPercentage?: number; // 0-100, uses content height up to this max (dynamic sizing)
   showDragHandle?: boolean;
   backgroundColor?: string;
   backdropColor?: string;
@@ -44,6 +45,7 @@ const BottomSheet: React.FC<Props> = ({
   children,
   height = DEFAULT_HEIGHT,
   heightPercentage,
+  maxHeightPercentage,
   showDragHandle = true,
   backgroundColor = "#0F0F0F",
   backdropColor = "rgba(0, 0, 0, 0.01)",
@@ -55,22 +57,31 @@ const BottomSheet: React.FC<Props> = ({
   const effectiveHeight = heightPercentage
     ? (heightPercentage / 100) * screenHeight
     : height;
+  
+  // Calculate max height for dynamic sizing
+  const maxHeight = maxHeightPercentage
+    ? (maxHeightPercentage / 100) * screenHeight
+    : undefined;
+  
+  // Use dynamic sizing when maxHeightPercentage is provided
+  const useDynamicHeight = !!maxHeightPercentage;
+  const animationHeight = useDynamicHeight ? (maxHeight ?? effectiveHeight) : effectiveHeight;
 
   // Internal visibility state to allow close animation before unmounting
   const [internalVisible, setInternalVisible] = useState(visible);
   
-  const slideAnim = useRef(new Animated.Value(effectiveHeight)).current;
+  const slideAnim = useRef(new Animated.Value(animationHeight)).current;
   const backdropAnim = useRef(new Animated.Value(0)).current;
   const bounceAnim = useRef(new Animated.Value(0)).current;
   const isClosing = useRef(false);
   
   // Store current values in refs for PanResponder callbacks
-  const effectiveHeightRef = useRef(effectiveHeight);
+  const animationHeightRef = useRef(animationHeight);
   const onCloseRef = useRef(onClose);
   const enableHapticsRef = useRef(enableHaptics);
   
   useEffect(() => {
-    effectiveHeightRef.current = effectiveHeight;
+    animationHeightRef.current = animationHeight;
     onCloseRef.current = onClose;
     enableHapticsRef.current = enableHaptics;
   });
@@ -84,7 +95,7 @@ const BottomSheet: React.FC<Props> = ({
     }
     Animated.parallel([
       Animated.timing(slideAnim, {
-        toValue: effectiveHeightRef.current,
+        toValue: animationHeightRef.current,
         duration: 200,
         useNativeDriver: true,
       }),
@@ -111,7 +122,7 @@ const BottomSheet: React.FC<Props> = ({
       isClosing.current = false;
       
       // Animate open
-      slideAnim.setValue(effectiveHeight);
+      slideAnim.setValue(animationHeight);
       backdropAnim.setValue(0);
       
       Animated.parallel([
@@ -259,8 +270,10 @@ const BottomSheet: React.FC<Props> = ({
             styles.container,
             {
               backgroundColor,
+              // Fixed height when heightPercentage is set
+              // Dynamic height (content-based) when maxHeightPercentage is set
               height: heightPercentage ? effectiveHeight : undefined,
-              maxHeight: heightPercentage ? effectiveHeight : undefined,
+              maxHeight: useDynamicHeight ? maxHeight : (heightPercentage ? effectiveHeight : undefined),
               transform: [
                 { translateY: slideAnim },
                 { translateY: bounceAnim },
