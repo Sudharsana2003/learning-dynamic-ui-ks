@@ -4,16 +4,7 @@ Signals for tracking user activities
 from django.contrib.auth.signals import user_logged_in
 from django.dispatch import receiver
 from .models import LoginHistory
-
-
-def get_client_ip(request):
-    """Extract client IP from request"""
-    x_forwarded_for = request.META.get('HTTP_X_FORWARDED_FOR')
-    if x_forwarded_for:
-        ip = x_forwarded_for.split(',')[0]
-    else:
-        ip = request.META.get('REMOTE_ADDR')
-    return ip
+from utils.request_utils import get_client_ip
 
 
 def parse_user_agent(user_agent_string):

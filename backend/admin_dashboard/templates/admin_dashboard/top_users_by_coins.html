@@ -132,16 +132,12 @@
                         </div>
                         <div class="col-auto">
                             <div class="user-avatar">
-                                {{ user.user__username|slice:":1"|upper }}
+                                {% firstof user.user__full_name user.user__email user.user__username as display_name %}{{ display_name|first|upper }}
                             </div>
                         </div>
                         <div class="col-md-3">
                             <div class="fw-bold">
-                                {% if user.user__email %}
-                                    {{ user.user__email }}
-                                {% else %}
-                                    {{ user.user__username }}
-                                {% endif %}
+                                {% firstof user.user__full_name user.user__email user.user__username %}
                             </div>
                             <div class="text-muted small">
                                 <i class="fas fa-phone"></i> {{ user.user__username }}

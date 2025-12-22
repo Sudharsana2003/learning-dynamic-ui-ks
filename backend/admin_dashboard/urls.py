@@ -71,16 +71,6 @@ urlpatterns = [
     path('episodes/<int:episode_id>/preview-url/',
          views.generate_preview_url, name='generate_preview_url'),
 
-    # Audio track management API endpoints
-    path('episodes/<int:episode_id>/add-audio-track/',
-         views.add_audio_track, name='add_audio_track'),
-    path('episodes/<int:episode_id>/audio-tracks/<str:track_id>/remove/',
-         views.remove_audio_track, name='remove_audio_track'),
-    path('episodes/<int:episode_id>/audio-tracks/<str:track_id>/set-default/',
-         views.set_default_audio_track, name='set_default_audio_track'),
-    path('episodes/<int:episode_id>/refresh-audio-tracks/',
-         views.refresh_audio_tracks, name='refresh_audio_tracks'),
-
     # Webhook endpoints for Cloudflare notifications
     path('episodes/<int:episode_id>/video-webhook/',
          views.video_upload_webhook, name='video_upload_webhook'),
@@ -158,7 +148,6 @@ urlpatterns = [
     path('api/audio-tracks/<str:track_id>/update-video-id/', 
          api_views.update_audio_track_video_id, name='api_update_track_video_id'),
     # path('api/episodes/<int:episode_id>/add-language/', api_views.add_episode_language, name='api_add_language'),  # Removed - languages auto-display
-    # path('api/audio-tracks/<int:track_id>/remove/', api_views.remove_episode_language, name='api_remove_language'),  # Removed - no manual removal
     path('api/audio-tracks/<str:track_id>/refresh-status/', 
          api_views.refresh_language_version_status, name='api_refresh_language_status'),
     path('api/episodes/<int:episode_id>/refresh-cloudflare-status/', 

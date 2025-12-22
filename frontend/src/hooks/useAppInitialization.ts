@@ -14,6 +14,9 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import * as SecureStore from 'expo-secure-store';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import i18n from '../i18n';
+import { getDeviceLanguage } from '../i18n';
 import {
   useFonts,
   Roboto_600SemiBold,
@@ -654,6 +657,12 @@ export const useAppInitialization = (
     await SecureStore.deleteItemAsync('accessToken');
     await SecureStore.deleteItemAsync('refreshToken');
     await SecureStore.deleteItemAsync('userId');
+    
+    // Clear UI language preference on logout and reset to device default
+    await AsyncStorage.removeItem('appUiLanguage');
+    const deviceLanguage = getDeviceLanguage();
+    await i18n.changeLanguage(deviceLanguage);
+    
     setState(prev => ({ ...prev, isAuthenticated: false }));
     
     if (!__DEV__) {

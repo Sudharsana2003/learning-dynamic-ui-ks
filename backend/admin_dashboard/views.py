@@ -1465,203 +1465,6 @@ def refresh_video_status(request, episode_id):
             'error': 'Failed to refresh status'
         }, status=500)
 
-# Audio Track Management - DEPRECATED
-# These functions are deprecated - language tracks are now managed via translation fields
-# See api_views.py for current implementation
-
-@login_required
-@requires_content_manager
-@csrf_exempt
-@require_http_methods(["POST"])
-def add_audio_track(request, episode_id):
-    """DEPRECATED: Add audio track to episode - Content Manager+ access"""
-    return JsonResponse({
-        'success': False,
-        'error': 'This function is deprecated. Language tracks are now managed automatically via translation fields.'
-    }, status=410)
-
-# Enhanced Audio Track Management
-
-
-@login_required
-@requires_content_admin
-@csrf_exempt
-@require_http_methods(["POST"])
-def remove_audio_track(request, episode_id, track_id):
-    """DEPRECATED: Remove audio track from episode and Cloudflare - Content Admin only (Delete operation)"""
-    return JsonResponse({
-        'success': False,
-        'error': 'This function is deprecated. Language tracks are now managed automatically via translation fields.'
-    }, status=410)
-
-
-@login_required
-@requires_content_admin
-@csrf_exempt
-@require_http_methods(["POST"])
-def set_default_audio_track(request, episode_id, track_id):
-    """DEPRECATED: Set audio track as default - Content Admin only (Update operation)"""
-    return JsonResponse({
-        'success': False,
-        'error': 'This function is deprecated. Use the new API to set default language.'
-    }, status=410)
-
-
-def parse_audio_tracks_from_hls_manifest(manifest_url):
-    """
-    Parse audio track UIDs from HLS manifest.
-    Returns list of dicts with 'uid_prefix', 'label', and 'is_default' keys.
-    """
-    try:
-        response = requests.get(manifest_url, timeout=10)
-        response.raise_for_status()
-        manifest_content = response.text
-
-        # Debug: Log manifest content
-        logger.debug(f"HLS manifest content:\n{manifest_content[:1000]}")
-
-        # Parse audio track entries from manifest
-        # Format: #EXT-X-MEDIA:TYPE=AUDIO,...,NAME="te",LANGUAGE="en-6fbba05c",...
-        audio_tracks = []
-
-        # Find all audio track lines
-        audio_lines = [line for line in manifest_content.split(
-            '\n') if 'TYPE=AUDIO' in line]
-        logger.info(f"Found {len(audio_lines)} audio track lines in manifest")
-        for line in audio_lines:
-            logger.debug(f"Audio line: {line[:200]}")
-
-        # Regex to match audio track lines
-        audio_pattern = re.compile(
-            r'#EXT-X-MEDIA:TYPE=AUDIO.*?NAME="([^"]+)".*?LANGUAGE="en-([0-9a-f]{8})".*?(?:DEFAULT=(YES|NO))?',
-            re.IGNORECASE
-        )
-
-        for match in audio_pattern.finditer(manifest_content):
-            label = match.group(1)  # e.g., "te", "ml", "ta", "original"
-            uid_prefix = match.group(2)  # e.g., "6fbba05c" (first 8 chars)
-            is_default = match.group(3) == 'YES' if match.group(3) else False
-
-            logger.debug(
-                f"Matched track: label={label}, uid_prefix={uid_prefix}, default={is_default}")
-
-            # Skip "original" track, focus on language tracks
-            if label != 'original':
-                audio_tracks.append({
-                    'uid_prefix': uid_prefix,
-                    'label': label,
-                    'is_default': is_default
-                })
-
-        logger.info(f"Parsed {len(audio_tracks)} audio tracks from HLS manifest")
-        return audio_tracks
-
-    except requests.RequestException as e:
-        logger.error(f"Failed to fetch HLS manifest: {str(e)}")
-        return None
-    except Exception as e:
-        logger.error(f"Failed to parse HLS manifest: {str(e)}")
-        return None
-
-
-@login_required
-@requires_content_reader
-@require_http_methods(["POST"])
-def refresh_audio_tracks(request, episode_id):
-    """
-    DEPRECATED: This function was for audio overlay approach (Approach 2).
-    Current architecture uses separate video files per language (Approach 1).
-    Language versions are now managed separately with individual video IDs.
-    """
-    return JsonResponse({
-        'success': False,
-        'error': 'This feature is deprecated. Use separate video uploads for each language version instead.',
-        'info': 'Language versions now use separate video files (cloudflare_video_id/bunny_video_id) instead of audio overlays.'
-    }, status=410)  # 410 Gone - resource no longer available
-
-# Utility Functions
-
-
-def upload_audio_to_cloudflare(audio_track, video_id):
-    """Upload audio track to Cloudflare Stream from Azure Storage
-
-    Transfers an audio file from Azure Storage to Cloudflare Stream as an additional
-    audio track for a video. Handles URL conversion and authentication automatically.
-    """
-    from contents.cloudflare_utils import CloudflareStreamClient
-
-    try:
-        if not audio_track.audio_file:
-            logger.error(f"Audio track {audio_track.id} has no audio file")
-            return {
-                'success': False,
-                'error': 'No audio file provided',
-                'status': 'failed'
-            }
-
-        # Get signed URL for the uploaded audio file from Azure Storage
-        audio_file_url = audio_track.audio_file.url
-
-        # Convert relative URLs to absolute URLs for external access
-        if audio_file_url.startswith('/'):
-            from django.conf import settings
-            media_url_base = getattr(settings, 'MEDIA_URL', '')
-            if media_url_base.startswith('http'):
-                audio_file_url = audio_file_url.lstrip('/')
-                if not media_url_base.endswith('/'):
-                    media_url_base += '/'
-                audio_file_url = media_url_base + audio_file_url
-            else:
-                logger.error(
-                    f"MEDIA_URL is not configured for external access: {media_url_base}")
-                return {
-                    'success': False,
-                    'error': 'Media URL not configured for external access',
-                    'status': 'failed'
-                }
-
-        logger.info(
-            f"Using audio file URL for Cloudflare upload: {audio_file_url[:100]}...")
-
-        # Upload audio track to Cloudflare Stream video using client
-        logger.info(f"Uploading audio track to Cloudflare Stream video {video_id}...")
-        cloudflare_client = CloudflareStreamClient()
-
-        track_response = cloudflare_client.upload_audio_track_from_url(
-            video_id=video_id,
-            audio_url=audio_file_url,
-            label=audio_track.cloudflare_label,
-            default=audio_track.is_default
-        )
-
-        if not track_response.success:
-            logger.error(
-                f"Failed to upload audio track to Cloudflare: {track_response.error}")
-            return {
-                'success': False,
-                'error': track_response.error,
-                'status': 'failed'
-            }
-
-        # Return success with Cloudflare track info
-        track_data = track_response.data
-        logger.info(
-            f"Audio track {audio_track.id} successfully uploaded to Cloudflare Stream: {track_data.get('uid')}")
-
-        return {
-            'success': True,
-            'track_id': track_data.get('uid'),
-            'status': 'ready'
-        }
-
-    except Exception as e:
-        logger.error(f"Error uploading audio track {audio_track.id} to Cloudflare: {e}")
-        return {
-            'success': False,
-            'error': str(e),
-            'status': 'failed'
-        }
-
 
 def get_user_role(user):
     """
@@ -2102,7 +1905,9 @@ def get_analytics_chart_data(request):
 @login_required
 @requires_user_reader
 def user_list(request):
-    """User management dashboard with search and filtering - User Reader+ access"""
+    """User management dashboard with search and filtering - User Reader+ access
+    Shows only app users (user_type='app_user'). CMS users are managed in Access Management.
+    """
     # Get filter parameters
     search_query = request.GET.get('search', '')
     status_filter = request.GET.get('status', 'all')
@@ -2115,8 +1920,10 @@ def user_list(request):
     date_from_str = request.GET.get('date_from', '')
     date_to_str = request.GET.get('date_to', '')
 
-    # Base queryset
-    users = CustomUser.objects.all().select_related('audio_language').prefetch_related(
+    # Base queryset - only app users (not CMS users)
+    users = CustomUser.objects.filter(
+        user_type='app_user'
+    ).select_related('audio_language').prefetch_related(
         'coin_account', 'userepisodeunlock_set', 'coin_transactions'
     )
 
@@ -2135,7 +1942,8 @@ def user_list(request):
     elif status_filter == 'inactive':
         users = users.filter(is_active=False)
     elif status_filter == 'deleted':
-        users = CustomUser.all_objects.filter(is_deleted=True)
+        # Only show deleted app users (not CMS users)
+        users = CustomUser.all_objects.filter(is_deleted=True, user_type='app_user')
 
     if language_filter != 'all':
         users = users.filter(audio_language_id=language_filter)
@@ -2236,7 +2044,12 @@ def user_list(request):
 @requires_user_reader
 def user_detail(request, user_id):
     """Detailed user profile view with analytics and management options - User Reader+ access"""
+    from .permissions import user_permissions as get_user_permissions
+    
     user = get_object_or_404(CustomUser.all_objects, id=user_id)
+
+    # Get permissions context for access control in template
+    permissions_context = get_user_permissions(request)
 
     # Get user's coin account
     from coin_management.models import UserCoin, CoinTransaction
@@ -2378,6 +2191,8 @@ def user_detail(request, user_id):
         'total_episodes_watched': total_episodes_watched,
         'total_coins_spent': abs(total_coins_spent),
         'user_role': get_user_role(request.user),
+        'user_permissions': permissions_context.get('user_permissions', {}),
+        'is_super_admin': permissions_context.get('is_super_admin', False),
     }
 
     return render(request, 'admin_dashboard/user_detail.html', context)
@@ -3099,6 +2914,8 @@ def coin_package_management(request):
                     bonus_coins=int(request.POST.get('bonus_coins', 0)),
                     currency=request.POST.get('currency', 'INR'),
                     display_order=int(request.POST.get('display_order', 0)),
+                    revenuecat_product_id=request.POST.get('revenuecat_product_id') or None,
+                    platform_store_id=request.POST.get('platform_store_id', ''),
                     is_active=bool(request.POST.get('is_active'))
                 )
                 messages.success(
@@ -3122,6 +2939,8 @@ def coin_package_management(request):
                 package.bonus_coins = int(request.POST.get('bonus_coins', 0))
                 package.currency = request.POST.get('currency', 'INR')
                 package.display_order = int(request.POST.get('display_order', 0))
+                package.revenuecat_product_id = request.POST.get('revenuecat_product_id') or None
+                package.platform_store_id = request.POST.get('platform_store_id', '')
                 package.is_active = bool(request.POST.get('is_active'))
                 package.save()
 
@@ -3316,7 +3135,7 @@ def genre_create(request):
 
 
 @login_required
-@requires_content_manager
+@requires_content_reader
 def genre_edit(request, genre_id):
     """Edit existing genre - Content Manager+ access"""
     genre = get_object_or_404(Genre, id=genre_id)
@@ -3543,7 +3362,7 @@ def language_create(request):
 
 
 @login_required
-@requires_content_manager
+@requires_content_reader
 def language_edit(request, language_id):
     """Edit existing language - Content Manager+ access"""
     language = get_object_or_404(Language, id=language_id)

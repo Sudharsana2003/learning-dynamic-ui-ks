@@ -180,7 +180,7 @@ const EpisodesModal: React.FC<Props> = ({
       <BottomSheet
         visible={visible}
         onClose={onClose}
-        heightPercentage={80}
+        maxHeightPercentage={80}
         containerStyle={{ padding: 16, paddingBottom: 30 }}
       >
         {/* Title + Category + Episode count */}

@@ -286,7 +286,7 @@
                             <th>User</th>
                             <th>Contact</th>
                             <th>Status</th>
-                            <th>Language</th>
+                            <th>Audio Language</th>
                             <th>Coins</th>
                             <th>Joined</th>
                             <th>Actions</th>
@@ -308,7 +308,8 @@
                                          class="rounded-circle me-3" width="48" height="48">
                                     {% else %}
                                     <div class="avatar-placeholder me-3">
-                                        {{ user.username|first|upper }}
+                                        {% firstof user.full_name user.email user.username as display_name %}
+                                        {{ display_name|first|upper }}
                                     </div>
                                     {% endif %}
                                     <div>
@@ -397,7 +398,7 @@
                                                 </button>
                                                 <span class="tooltip-content">
                                                     <strong>Permission Required</strong><br>
-                                                    Required: User Manager or higher
+                                                    admin or higher access is needed for edit permissions
                                                 </span>
                                             </span>
                                         </span>
@@ -418,7 +419,7 @@
                                                 </button>
                                                 <span class="tooltip-content">
                                                     <strong>Permission Required</strong><br>
-                                                    Required: User Manager or higher
+                                                    admin or higher
                                                 </span>
                                             </span>
                                         </span>
@@ -681,15 +682,78 @@ function executeBulkCoinGrant() {
     });
 }
 
-// Auto-submit search form on input
+// Auto-search with AJAX (no page reload)
+let searchTimeout;
 document.getElementById('search').addEventListener('input', function() {
-    clearTimeout(this.searchTimeout);
-    this.searchTimeout = setTimeout(() => {
-        if (this.value.length >= 2 || this.value.length === 0) {
-            this.form.submit();
+    clearTimeout(searchTimeout);
+    const searchValue = this.value;
+    
+    searchTimeout = setTimeout(() => {
+        if (searchValue.length >= 2 || searchValue.length === 0) {
+            performAjaxSearch();
         }
     }, 500);
 });
+
+function performAjaxSearch() {
+    const form = document.querySelector('.filter-section form');
+    const formData = new FormData(form);
+    const params = new URLSearchParams(formData);
+    
+    // Update URL without reload (for bookmarking/back button)
+    const newUrl = `${window.location.pathname}?${params.toString()}`;
+    window.history.pushState({}, '', newUrl);
+    
+    // Show loading indicator
+    const cardBody = document.querySelector('.card .card-body');
+    const originalContent = cardBody.innerHTML;
+    cardBody.innerHTML = `
+        <div class="text-center py-5">
+            <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">Loading...</span>
+            </div>
+            <p class="text-muted mt-2">Searching users...</p>
+        </div>
+    `;
+    
+    // Fetch filtered results
+    fetch(`${window.location.pathname}?${params.toString()}`, {
+        headers: {
+            'X-Requested-With': 'XMLHttpRequest'
+        }
+    })
+    .then(response => response.text())
+    .then(html => {
+        // Parse the response HTML
+        const parser = new DOMParser();
+        const doc = parser.parseFromString(html, 'text/html');
+        
+        // Extract the new card body content
+        const newCardBody = doc.querySelector('.card .card-body');
+        const newCardHeader = doc.querySelector('.card .card-header h5');
+        
+        if (newCardBody) {
+            cardBody.innerHTML = newCardBody.innerHTML;
+            
+            // Update result count in header
+            if (newCardHeader) {
+                document.querySelector('.card .card-header h5').textContent = newCardHeader.textContent;
+            }
+            
+            // Scroll to top of results
+            document.querySelector('.card').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        } else {
+            // Fallback to original content if parsing fails
+            cardBody.innerHTML = originalContent;
+            showAlert('error', 'Failed to load search results');
+        }
+    })
+    .catch(error => {
+        console.error('Search error:', error);
+        cardBody.innerHTML = originalContent;
+        showAlert('error', 'Search request failed. Please try again.');
+    });
+}
 
 function removeAllFilters() {
     try {

@@ -215,10 +215,17 @@
     "notification": "Notification",
     "language": "Language",
     "app_language": "App Language",
+    "theme": "Theme",
     "clear_cache": "Clear cache",
     "terms_conditions": "Terms & Conditions",
     "privacy_policy": "Privacy Policy",
-    "delete_account": "Delete Account"
+    "delete_account": "Delete Account",
+    "theme_system": "System Default",
+    "theme_light": "Light",
+    "theme_dark": "Dark"
+  },
+  "theme_modal": {
+    "title": "Choose Theme"
   },
   "clear_cache_modal": {
     "confirmation": "Are you sure you want to clear all cache?",
@@ -338,5 +345,12 @@
     "max_images_message": "You can only upload up to {{maxImages}} images.",
     "error_title": "Error",
     "error_message": "Failed to pick image. Please try again."
+  },
+  "faq": {
+    "title": "FAQs",
+    "subtitle": "Quick Answers to Common Questions",
+    "search_placeholder": "Search your question...",
+    "no_results": "No FAQs found matching your search",
+    "try_different_search": "Try a different search term or browse categories"
   }
 }

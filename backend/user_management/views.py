@@ -25,7 +25,8 @@ from wrappers.auth_io import (
 from wrappers.internal_otp import generate_and_store_otp, validate_internal_otp
 
 from .models import CustomUser as User
-from .serializers import LanguageUpdateSerializer, UserProfileSerializer
+from .serializers import LanguageUpdateSerializer, ThemeUpdateSerializer, UserProfileSerializer
+from utils.request_utils import get_client_ip
 
 logger = logging.getLogger(__name__)
 
@@ -178,12 +179,8 @@ def track_api_login(request, user, device_info=None):
         logger.info(f"[Track Login] Device info received: {device_info}")
         logger.info(f"[Track Login] Device info type: {type(device_info)}")
         
-        # Get IP address
-        x_forwarded_for = request.META.get('HTTP_X_FORWARDED_FOR')
-        if x_forwarded_for:
-            ip_address = x_forwarded_for.split(',')[0]
-        else:
-            ip_address = request.META.get('REMOTE_ADDR', '')
+        # Get IP address using common utility
+        ip_address = get_client_ip(request) or ''
         
         # Get user agent
         user_agent = request.META.get('HTTP_USER_AGENT', '')
@@ -569,8 +566,41 @@ def update_language(request):
         if updated_fields:
             request.user.save(update_fields=updated_fields)
 
-        return JsonResponse(response_payload)
-    return JsonResponse(serializer.errors, status=400)
+        return Response(response_payload)
+
+    return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+
+@api_view(["PATCH"])
+@permission_classes([IsAuthenticated])
+def update_theme(request):
+    """Update user's theme preference (light/dark/system)."""
+    serializer = ThemeUpdateSerializer(data=request.data)
+    if serializer.is_valid():
+        previous = request.user.theme_preference
+        new_theme = serializer.validated_data['theme_preference']
+        request.user.theme_preference = new_theme
+        request.user.save(update_fields=['theme_preference'])
+
+        capture_event(
+            'theme_changed',
+            request.user.id,
+            {
+                'previous': previous,
+                'new': new_theme
+            }
+        )
+
+        return Response({
+            'success': True,
+            'message': 'Theme preference updated successfully.',
+            'data': {'theme_preference': new_theme}
+        })
+    return Response({
+        'success': False,
+        'message': 'Invalid theme preference.',
+        'data': serializer.errors
+    }, status=status.HTTP_400_BAD_REQUEST)
 
 
 @api_view(["GET"])

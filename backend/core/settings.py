@@ -171,11 +171,8 @@ INSTALLED_APPS = [
     "user_management",
     "user_progress",
     "coin_management",
-    "bookmark",
     "notification.apps.NotificationConfig",
     "payment_integration",
-    "video_streaming",
-    "episodes",
 ]
 
 MIDDLEWARE = [
@@ -218,10 +215,6 @@ DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.sqlite3",
         "NAME": BASE_DIR / "db.sqlite3",
-        # Basic SQLite optimizations for better pagination performance
-        "OPTIONS": {
-            "init_command": "PRAGMA foreign_keys=1; PRAGMA journal_mode=WAL;",
-        },
     }
 }
 
@@ -276,7 +269,7 @@ MODELTRANSLATION_DEFAULT_LANGUAGE = 'en'
 MODELTRANSLATION_FALLBACK_LANGUAGES = ('en',)
 MODELTRANSLATION_PREPOPULATE_LANGUAGE = 'en'
 
-TIME_ZONE = "UTC"
+TIME_ZONE = "Asia/Kolkata"
 
 USE_I18N = True
 

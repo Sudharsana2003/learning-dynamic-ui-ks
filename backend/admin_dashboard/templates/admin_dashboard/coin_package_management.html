@@ -233,7 +233,12 @@
                     </div>
                     
                     <div class="package-price">₹{{ package.price }}</div>
-                    <div class="package-coins">{{ package.coins|floatformat:0 }} Coins</div>
+                    <div class="package-coins">
+                        {{ package.coins|floatformat:0 }} Coins
+                        {% if package.bonus_coins > 0 %}
+                        <span class="badge bg-success ms-1">+{{ package.bonus_coins }} Bonus</span>
+                        {% endif %}
+                    </div>
                     <h5 class="mb-0">{{ package.name }}</h5>
                     
                     {% if forloop.counter == 2 %}
@@ -274,7 +279,7 @@
                     <div class="d-flex gap-2">
                         {% if is_super_admin or user_permissions.coin.can_update %}
                             <button type="button" class="btn btn-outline-primary btn-sm flex-fill" 
-                                    onclick="editPackage({{ package.id }}, '{{ package.name }}', {{ package.coins }}, {{ package.price }}, '{{ package.description|default:'' }}', {{ package.is_active|yesno:'true,false' }})">
+                                    onclick="editPackage({{ package.id }}, '{{ package.name }}', {{ package.coins }}, {{ package.bonus_coins }}, {{ package.price }}, '{{ package.currency }}', {{ package.display_order }}, '{{ package.revenuecat_product_id|default:'' }}', '{{ package.platform_store_id|default:'' }}', '{{ package.description|default:'' }}', {{ package.is_active|yesno:'true,false' }})">
                                 <i class="fas fa-edit"></i> Edit
                             </button>
                             <form method="post" action="{% url 'admin_dashboard:coin_package_toggle_active' package.id %}" 
@@ -296,8 +301,8 @@
                                 </button>
                                 <span class="tooltip-content">
                                     <div class="tooltip-header"><i class="fas fa-lock"></i><span>Permission Required</span></div>
-                                    <div class="tooltip-body">Coin Update permission needed.
-                                        <div class="required-role"><i class="fas fa-user-shield"></i>Coin Manager or higher</div>
+                                    <div class="tooltip-body">admin or higher access is needed for edit permissions
+                                        <div class="required-role"><i class="fas fa-user-shield"></i>admin or higher</div>
                                     </div>
                                 </span>
                             </div>
@@ -306,11 +311,6 @@
                                 <i class="fas fa-pause"></i>
                             </button>
                         {% endif %}
-                        <button type="button" class="btn btn-outline-info btn-sm" 
-                                onclick="viewPackageAnalytics({{ package.id }})"
-                                title="View Package Analytics">
-                            <i class="fas fa-chart-bar"></i>
-                        </button>
                     </div>
                 </div>
             </div>
@@ -346,7 +346,7 @@
 
 <!-- Create Package Modal -->
 <div class="modal fade" id="createPackageModal" tabindex="-1">
-    <div class="modal-dialog">
+    <div class="modal-dialog modal-lg">
         <div class="modal-content">
             <div class="modal-header">
                 <h5 class="modal-title">Create Coin Package</h5>
@@ -356,50 +356,99 @@
                 {% csrf_token %}
                 <input type="hidden" name="action" value="create_package">
                 <div class="modal-body">
-                    <div class="mb-3">
-                        <label for="packageName" class="form-label">Package Name</label>
-                        <input type="text" class="form-control" id="packageName" name="name" required
-                               placeholder="e.g., Starter Pack, Premium Bundle" autofocus>
-                    </div>
-                    
                     <div class="row">
                         <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="packageName" class="form-label">Package Name</label>
+                                <input type="text" class="form-control" id="packageName" name="name" required
+                                       placeholder="e.g., Starter Pack, Premium Bundle" autofocus>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
                             <div class="mb-3">
                                 <label for="packageCoins" class="form-label">Number of Coins</label>
                                 <input type="number" class="form-control" id="packageCoins" name="coins" 
                                        min="1" max="10000" required>
                             </div>
                         </div>
-                        <div class="col-md-6">
+                        <div class="col-md-3">
                             <div class="mb-3">
-                                <label for="packagePrice" class="form-label">Price (INR)</label>
-                                <input type="number" class="form-control" id="packagePrice" name="price" 
-                                       min="0.01" step="0.01" max="999.99" required>
+                                <label for="packageBonusCoins" class="form-label">Bonus Coins</label>
+                                <input type="number" class="form-control" id="packageBonusCoins" name="bonus_coins" 
+                                       min="0" max="10000" value="0">
                             </div>
                         </div>
                     </div>
                     
-                    <div class="mb-3">
-                        <label for="packageDescription" class="form-label">Description (Optional)</label>
-                        <textarea class="form-control" id="packageDescription" name="description" rows="3"
-                                  placeholder="Brief description of the package benefits..."></textarea>
-                    </div>
-                    
-                    <div class="mb-3">
-                        <div class="form-check">
-                            <input class="form-check-input" type="checkbox" id="packageActive" name="is_active" checked>
-                            <label class="form-check-label" for="packageActive">
-                                Make package active immediately
-                            </label>
+                    <div class="row">
+                        <div class="col-md-3">
+                            <div class="mb-3">
+                                <label for="packagePrice" class="form-label">Price</label>
+                                <input type="number" class="form-control" id="packagePrice" name="price" 
+                                       min="0.01" step="0.01" max="999.99" required>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="mb-3">
+                                <label for="packageCurrency" class="form-label">Currency</label>
+                                <select class="form-control" id="packageCurrency" name="currency">
+                                    <option value="INR" selected>INR (₹)</option>
+                                    <option value="USD">USD ($)</option>
+                                    <option value="EUR">EUR (€)</option>
+                                    <option value="GBP">GBP (£)</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="mb-3">
+                                <label for="packageDisplayOrder" class="form-label">Display Order</label>
+                                <input type="number" class="form-control" id="packageDisplayOrder" name="display_order" 
+                                       min="0" max="100" value="0">
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="mb-3">
+                                <label class="form-label">&nbsp;</label>
+                                <div class="form-check mt-2">
+                                    <input class="form-check-input" type="checkbox" id="packageActive" name="is_active" checked>
+                                    <label class="form-check-label" for="packageActive">Active</label>
+                                </div>
+                            </div>
                         </div>
                     </div>
                     
-                    <div class="alert alert-info">
-                        <div class="d-flex align-items-center">
-                            <i class="fas fa-calculator me-2"></i>
-                            <div>
-                                <strong>Price per Coin:</strong> 
-                                <span id="pricePerCoin">₹0.00</span>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="packageRevenueCatId" class="form-label">RevenueCat Product ID</label>
+                                <input type="text" class="form-control" id="packageRevenueCatId" name="revenuecat_product_id"
+                                       placeholder="e.g., kadhai_100_coins">
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="packageStoreId" class="form-label">Platform Store ID</label>
+                                <input type="text" class="form-control" id="packageStoreId" name="platform_store_id"
+                                       placeholder="e.g., com.kadhai.coins.100">
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-8">
+                            <div class="mb-3">
+                                <label for="packageDescription" class="form-label">Description (Optional)</label>
+                                <input type="text" class="form-control" id="packageDescription" name="description"
+                                       placeholder="Brief description of the package benefits...">
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label class="form-label">Price per Coin</label>
+                                <div class="form-control bg-light">
+                                    <i class="fas fa-calculator me-1"></i>
+                                    <span id="pricePerCoin">₹0.00</span>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -415,7 +464,7 @@
 
 <!-- Edit Package Modal -->
 <div class="modal fade" id="editPackageModal" tabindex="-1">
-    <div class="modal-dialog">
+    <div class="modal-dialog modal-lg">
         <div class="modal-content">
             <div class="modal-header">
                 <h5 class="modal-title">Edit Coin Package</h5>
@@ -426,48 +475,97 @@
                 <input type="hidden" name="action" value="update_package">
                 <input type="hidden" name="package_id" id="editPackageId">
                 <div class="modal-body">
-                    <div class="mb-3">
-                        <label for="editPackageName" class="form-label">Package Name</label>
-                        <input type="text" class="form-control" id="editPackageName" name="name" required>
-                    </div>
-                    
                     <div class="row">
                         <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="editPackageName" class="form-label">Package Name</label>
+                                <input type="text" class="form-control" id="editPackageName" name="name" required>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
                             <div class="mb-3">
                                 <label for="editPackageCoins" class="form-label">Number of Coins</label>
                                 <input type="number" class="form-control" id="editPackageCoins" name="coins" 
                                        min="1" max="10000" required>
                             </div>
                         </div>
-                        <div class="col-md-6">
+                        <div class="col-md-3">
                             <div class="mb-3">
-                                <label for="editPackagePrice" class="form-label">Price (INR)</label>
-                                <input type="number" class="form-control" id="editPackagePrice" name="price" 
-                                       min="0.01" step="0.01" max="999.99" required>
+                                <label for="editPackageBonusCoins" class="form-label">Bonus Coins</label>
+                                <input type="number" class="form-control" id="editPackageBonusCoins" name="bonus_coins" 
+                                       min="0" max="10000">
                             </div>
                         </div>
                     </div>
                     
-                    <div class="mb-3">
-                        <label for="editPackageDescription" class="form-label">Description (Optional)</label>
-                        <textarea class="form-control" id="editPackageDescription" name="description" rows="3"></textarea>
-                    </div>
-                    
-                    <div class="mb-3">
-                        <div class="form-check">
-                            <input class="form-check-input" type="checkbox" id="editPackageActive" name="is_active">
-                            <label class="form-check-label" for="editPackageActive">
-                                Package is active
-                            </label>
+                    <div class="row">
+                        <div class="col-md-3">
+                            <div class="mb-3">
+                                <label for="editPackagePrice" class="form-label">Price</label>
+                                <input type="number" class="form-control" id="editPackagePrice" name="price" 
+                                       min="0.01" step="0.01" max="999.99" required>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="mb-3">
+                                <label for="editPackageCurrency" class="form-label">Currency</label>
+                                <select class="form-control" id="editPackageCurrency" name="currency">
+                                    <option value="INR">INR (₹)</option>
+                                    <option value="USD">USD ($)</option>
+                                    <option value="EUR">EUR (€)</option>
+                                    <option value="GBP">GBP (£)</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="mb-3">
+                                <label for="editPackageDisplayOrder" class="form-label">Display Order</label>
+                                <input type="number" class="form-control" id="editPackageDisplayOrder" name="display_order" 
+                                       min="0" max="100">
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="mb-3">
+                                <label class="form-label">&nbsp;</label>
+                                <div class="form-check mt-2">
+                                    <input class="form-check-input" type="checkbox" id="editPackageActive" name="is_active">
+                                    <label class="form-check-label" for="editPackageActive">Active</label>
+                                </div>
+                            </div>
                         </div>
                     </div>
                     
-                    <div class="alert alert-info">
-                        <div class="d-flex align-items-center">
-                            <i class="fas fa-calculator me-2"></i>
-                            <div>
-                                <strong>Price per Coin:</strong> 
-                                <span id="editPricePerCoin">₹0.00</span>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="editPackageRevenueCatId" class="form-label">RevenueCat Product ID</label>
+                                <input type="text" class="form-control" id="editPackageRevenueCatId" name="revenuecat_product_id"
+                                       placeholder="e.g., kadhai_100_coins">
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="editPackageStoreId" class="form-label">Platform Store ID</label>
+                                <input type="text" class="form-control" id="editPackageStoreId" name="platform_store_id"
+                                       placeholder="e.g., com.kadhai.coins.100">
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-8">
+                            <div class="mb-3">
+                                <label for="editPackageDescription" class="form-label">Description (Optional)</label>
+                                <input type="text" class="form-control" id="editPackageDescription" name="description">
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label class="form-label">Price per Coin</label>
+                                <div class="form-control bg-light">
+                                    <i class="fas fa-calculator me-1"></i>
+                                    <span id="editPricePerCoin">₹0.00</span>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -514,11 +612,16 @@ const editPricePerCoin = document.getElementById('editPricePerCoin');
     });
 });
 
-function editPackage(id, name, coins, price, description, isActive) {
+function editPackage(id, name, coins, bonusCoins, price, currency, displayOrder, revenuecatProductId, platformStoreId, description, isActive) {
     document.getElementById('editPackageId').value = id;
     document.getElementById('editPackageName').value = name;
     document.getElementById('editPackageCoins').value = coins;
+    document.getElementById('editPackageBonusCoins').value = bonusCoins;
     document.getElementById('editPackagePrice').value = price;
+    document.getElementById('editPackageCurrency').value = currency;
+    document.getElementById('editPackageDisplayOrder').value = displayOrder;
+    document.getElementById('editPackageRevenueCatId').value = revenuecatProductId;
+    document.getElementById('editPackageStoreId').value = platformStoreId;
     document.getElementById('editPackageDescription').value = description;
     document.getElementById('editPackageActive').checked = isActive;
     
@@ -526,11 +629,6 @@ function editPackage(id, name, coins, price, description, isActive) {
     updatePricePerCoin(editPackageCoins, editPackagePrice, editPricePerCoin);
     
     new bootstrap.Modal(document.getElementById('editPackageModal')).show();
-}
-
-function viewPackageAnalytics(packageId) {
-    // This would show detailed analytics for the package
-    showAlert('info', 'Package analytics feature coming soon!');
 }
 
 // Modal focus management

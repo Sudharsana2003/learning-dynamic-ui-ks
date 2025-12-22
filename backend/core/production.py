@@ -325,10 +325,8 @@ if not ADMIN_ENABLED:
     except NameError:
         pass
 
-MSG_CENTRAL_PASSWORD = os.environ.get("MSG_CENTRAL_PASSWORD")
-MSG_CENTRAL_CUSTOMER_ID = os.environ.get("MSG_CENTRAL_CUSTOMER_ID")
-
-if not all([MSG_CENTRAL_CUSTOMER_ID, MSG_CENTRAL_PASSWORD]):
+MSG_CENTRAL_AUTH_TOKEN = os.environ.get("MSG_CENTRAL_AUTH_TOKEN")
+if not MSG_CENTRAL_AUTH_TOKEN:  
     raise ValueError(
-        "Message Central configuration is incomplete. Check environment variables."
+        "Message Central configuration is incomplete. Check MSG_CENTRAL_AUTH_TOKEN environment variable."
     )

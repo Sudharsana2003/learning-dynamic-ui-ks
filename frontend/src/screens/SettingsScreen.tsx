@@ -11,6 +11,7 @@ import { scaleSize } from "../utils/responsiveUtils";
 import BackButton from "@/components/StyledBackButton";
 import NotificationIcon from "@/assets/settingsPage/notification.svg";
 import LanguageIcon from "@/assets/settingsPage/globe.svg";
+import ThemeIcon from "@/assets/settingsPage/theme.svg";
 import DocumentIcon from "@/assets/settingsPage/document.svg";
 import PrivacyIcon from "@/assets/settingsPage/privacyPolicy.svg";
 import DeleteIcon from "@/assets/settingsPage/delete.svg";
@@ -35,9 +36,11 @@ import { useErrorHandling } from "../hooks/useErrorHandling";
 import NetworkErrorFallback from "../components/NetworkErrorFallback";
 import ErrorBoundary from "../components/ErrorBoundary";
 import { trackEvent, trackScreenView } from "@/services/posthog";
+import { ThemePreference, updateThemePreference } from "@/utils/themeUtils";
 
 import ClearCacheModal from "@/components/settingsScreen/ClearCacheModal";
 import DeleteAccountModal from "@/components/settingsScreen/DeleteAccountModal";
+import ThemeSelectionModal from "@/components/settingsScreen/ThemeSelectionModal";
 type SettingsScreenNavigationProp =
   NativeStackNavigationProp<RootStackParamList>;
 
@@ -50,11 +53,13 @@ const SettingsScreen = () => {
   const [clearCacheModalVisible, setClearCacheModalVisible] = useState(false);
   const [deleteAccountModalVisible, setDeleteAccountModalVisible] =
     useState(false);
+  const [themeModalVisible, setThemeModalVisible] = useState(false);
+  const [selectedTheme, setSelectedTheme] = useState<ThemePreference>("dark");
   const [cacheSize, setCacheSize] = useState<string>("568 MB");
   const [appLanguageModalVisible, setAppLanguageModalVisible] = useState(false);
 
   // Get cached language data from contexts
-  const { appUiLanguage, setAppUiLanguage, translationLanguages } =
+  const { appUiLanguage, setAppUiLanguage, translationLanguages, userProfile } =
     useUserPreferences();
   const { languages } = useLanguages();
 
@@ -87,6 +92,35 @@ const SettingsScreen = () => {
   const handleAppLanguagePress = () => {
     setAppLanguageModalVisible(true);
   };
+  //function to open theme selection modal
+  const handleThemePress = () => {
+    setThemeModalVisible(true);
+  };
+  //function to get display name for selected theme
+  const getThemeDisplayName = () => {
+    const themeNames: Record<ThemePreference, string> = {
+      system: t("settings_screen.theme_system", "System Default"),
+      light: t("settings_screen.theme_light", "Light"),
+      dark: t("settings_screen.theme_dark", "Dark"),
+    };
+    return themeNames[selectedTheme];
+  };
+  //function to update user theme preference
+  const handleThemeSelect = async (theme: ThemePreference) => {
+    const previousTheme = selectedTheme;
+    setSelectedTheme(theme);
+    try {
+      await updateThemePreference(theme);
+      await trackEvent("theme_changed", {
+        previous_theme: previousTheme,
+        new_theme: theme,
+        platform: Platform.OS,
+      });
+    } catch (error) {
+      console.error("Error updating theme:", error);
+      setSelectedTheme(previousTheme);
+    }
+  };
 
   const handleAppLanguageSelect = async (languageCode: string | null) => {
     try {
@@ -114,6 +148,15 @@ const SettingsScreen = () => {
     loadNotificationPreference();
     performCacheCleanup().catch(() => {}); // Silent fail
   }, []);
+  // Load theme preference from cached user profile
+  useEffect(() => {
+    if (
+      userProfile?.theme_preference &&
+      ["system", "light", "dark"].includes(userProfile.theme_preference)
+    ) {
+      setSelectedTheme(userProfile.theme_preference);
+    }
+  }, [userProfile]);
 
   // Track screen view
   useEffect(() => {
@@ -313,6 +356,21 @@ const SettingsScreen = () => {
             </View>
           </Pressable>
 
+          {/* Theme Selection Disabled Until Logic is implemented*/}
+          {/* <Pressable style={styles.menuItem} onPress={handleThemePress}>
+            <View style={styles.menuItemText}>
+              <ThemeIcon />
+              <View style={styles.themeTextContainer}>
+                <GlobalText style={typography.bodyText}>
+                  {t("settings_screen.theme", "Theme")}
+                </GlobalText>
+                <GlobalText style={[typography.bodyText, styles.themeValue]}>
+                  {getThemeDisplayName()}
+                </GlobalText>
+              </View>
+            </View>
+          </Pressable> */}
+
           <Pressable style={styles.menuItem} onPress={handleClearCachePress}>
             <View style={styles.menuItemText}>
               <CacheIcon />
@@ -383,6 +441,13 @@ const SettingsScreen = () => {
           onSelectLanguage={handleAppLanguageSelect}
           systemDefaultDisplayName={systemDefaultModalDisplayName}
         />
+
+        <ThemeSelectionModal
+          visible={themeModalVisible}
+          onClose={() => setThemeModalVisible(false)}
+          selectedTheme={selectedTheme}
+          onSelectTheme={handleThemeSelect}
+        />
       </View>
     </ErrorBoundary>
   );
@@ -427,6 +492,14 @@ const styles = StyleSheet.create({
     color: "#929596",
     marginRight: scaleSize(15),
     flexShrink: 1,
+  },
+  themeTextContainer: {
+    flexDirection: "column",
+    marginLeft: scaleSize(10),
+  },
+  themeValue: {
+    color: "#929596",
+    marginTop: scaleSize(2),
   },
   switchContainer: {
     justifyContent: "center",

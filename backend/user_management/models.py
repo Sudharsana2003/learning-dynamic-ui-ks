@@ -67,10 +67,30 @@ class CustomUser(AbstractUser):
     date_of_birth = models.DateField(null=True, blank=True)
     notifications_enabled = models.BooleanField(default=True)
 
-    # CMS Access Control
+    # User Type - distinguishes app users from CMS users
+    USER_TYPE_CHOICES = [
+        ('app_user', 'App User'),
+        ('cms_user', 'CMS User'),
+    ]
+    user_type = models.CharField(
+        max_length=20,
+        choices=USER_TYPE_CHOICES,
+        default='app_user',
+        help_text="Type of user - App User for mobile app or CMS User for admin dashboard"
+    )
+
+    # CMS Access Control (only applies to cms_user type)
     allow_cms_login = models.BooleanField(
         default=False,
-        help_text="Allow this user to access the CMS admin dashboard"
+        help_text="Enable/disable CMS dashboard access for CMS users"
+    )
+
+    # Theme preference
+    theme_preference = models.CharField(
+        max_length=10,
+        choices=[('system', 'System'), ('light', 'Light'), ('dark', 'Dark')],
+        default='system',
+        help_text="User's preferred app theme (light/dark/system)"
     )
 
     # Soft delete fields
@@ -80,6 +100,23 @@ class CustomUser(AbstractUser):
     # Use custom manager
     objects = CustomUserManager()
     all_objects = models.Manager()  # Access all users including deleted
+
+    @property
+    def is_cms_user(self):
+        """Check if user is a CMS user type"""
+        return self.user_type == 'cms_user'
+
+    @property
+    def is_app_user(self):
+        """Check if user is an app user type"""
+        return self.user_type == 'app_user'
+
+    @property
+    def can_access_cms(self):
+        """Check if user can currently access CMS.
+        Superusers always have access, CMS users need allow_cms_login=True.
+        """
+        return self.is_superuser or (self.user_type == 'cms_user' and self.allow_cms_login)
 
     def __str__(self):
         return self.email or self.phone_number or self.username

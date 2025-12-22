@@ -215,10 +215,17 @@
     "notification": "నోటిఫికేషన్",
     "language": "భాష",
     "app_language": "యాప్ భాష",
+    "theme": "థీమ్",
     "clear_cache": "కాష్ క్లియర్ చేయండి",
     "terms_conditions": "నిబంధనలు & షరతులు",
     "privacy_policy": "గోప్యతా విధానం",
-    "delete_account": "ఖాతాను తొలగించండి"
+    "delete_account": "ఖాతాను తొలగించండి",
+    "theme_system": "సిస్టమ్ డిఫాల్ట్",
+    "theme_light": "లైట్",
+    "theme_dark": "డార్క్"
+  },
+  "theme_modal": {
+    "title": "థీమ్ ఎంచుకోండి"
   },
   "clear_cache_modal": {
     "confirmation": "అన్ని కాష్‌ను క్లియర్ చేయాలనుకుంటున్నారా?",
@@ -338,5 +345,12 @@
   },
   "trending": {
     "most_trending_title": "అత్యంత ట్రెండింగ్"
+  },
+  "faq": {
+    "title": "తరచుగా అడిగే ప్రశ్నలు",
+    "subtitle": "సాధారణ ప్రశ్నలకు త్వరిత సమాధానాలు",
+    "search_placeholder": "మీ ప్రశ్నను వెతకండి...",
+    "no_results": "మీ శోధనకు సరిపోలే ప్రశ్నలు కనుగొనబడలేదు",
+    "try_different_search": "వేరే శోధన పదాన్ని ప్రయత్నించండి లేదా వర్గాలను బ్రౌజ్ చేయండి"
   }
 }

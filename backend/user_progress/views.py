@@ -235,7 +235,6 @@ class EpisodeVideoStreamView(APIView):
 
             # Access logging with user context
             user_agent = request.META.get("HTTP_USER_AGENT", "")
-            client_ip = self._get_client_ip(request)
 
             # Determine preferred language for stream
             preferred_language = self._determine_preferred_language(request.user, episode, language_code)
@@ -481,15 +480,6 @@ class EpisodeVideoStreamView(APIView):
                 {"error": "Internal server error"},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
-
-    def _get_client_ip(self, request):
-        """Get the real client IP address"""
-        x_forwarded_for = request.META.get('HTTP_X_FORWARDED_FOR')
-        if x_forwarded_for:
-            ip = x_forwarded_for.split(',')[0]
-        else:
-            ip = request.META.get('REMOTE_ADDR')
-        return ip
 
     def _determine_preferred_language(self, user, episode, requested_language_code=None):
         """
@@ -2206,7 +2196,7 @@ class SearchView(APIView):
                 )
                 .select_related('genre')
                 .annotate(
-                    total_views=Count('episodes__watch_history')
+                    total_views=Coalesce(Sum("episodes__total_views"),0)
                 )
                 .order_by('-total_views', 'title')
             )
@@ -2220,7 +2210,7 @@ class SearchView(APIView):
                 )
                 .select_related("genre")
                 .annotate(
-                    total_views=Sum("episodes__total_views")
+                    total_views=Coalesce(Sum("episodes__total_views"),0)
                 )
                 .order_by("-total_views", "-created_at")  # Most watched first, then newest
             )

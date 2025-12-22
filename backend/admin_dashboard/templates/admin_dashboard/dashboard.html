@@ -182,7 +182,6 @@
                                 <tr>
                                     <th>Show</th>
                                     <th>Episode</th>
-                                    <th>Status</th>
                                     <th>Created</th>
                                     <th>Actions</th>
                                 </tr>
@@ -193,17 +192,6 @@
                                     <td>{{ episode.show.title }}</td>
                                     <td>
                                         Episode {{ episode.episode_number }}: {{ episode.title|truncatechars:30 }}
-                                    </td>
-                                    <td>
-                                        {% if episode.processing_status == 'ready' %}
-                                            <span class="badge bg-success status-badge">Ready</span>
-                                        {% elif episode.processing_status == 'processing' %}
-                                            <span class="badge bg-warning status-badge">Processing</span>
-                                        {% elif episode.processing_status == 'failed' %}
-                                            <span class="badge bg-danger status-badge">Failed</span>
-                                        {% else %}
-                                            <span class="badge bg-secondary status-badge">{{ episode.processing_status|title }}</span>
-                                        {% endif %}
                                     </td>
                                     <td>{{ episode.created_at|date:"M d, Y" }}</td>
                                     <td>
@@ -281,7 +269,7 @@
     </div>
 </div>
 
-{% if user_role != 'Read Only' %}
+{% if user_permissions.content.can_create %}
 <!-- Quick Actions -->
 <div class="row mt-4">
     <div class="col-12">

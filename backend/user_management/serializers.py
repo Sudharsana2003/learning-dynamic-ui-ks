@@ -4,6 +4,17 @@ from .models import CustomUser
 from language.serializers import LanguageSerializer
 
 
+class ThemeUpdateSerializer(serializers.Serializer):
+    """Serializer for updating user theme preference.
+
+    Validates theme value is one of: system, light, dark
+    """
+    theme_preference = serializers.ChoiceField(
+        choices=['system', 'light', 'dark'],
+        required=True
+    )
+
+
 class LanguageUpdateSerializer(serializers.Serializer):
     """Serializer for updating user language preferences.
 
@@ -51,7 +62,8 @@ class UserProfileSerializer(serializers.ModelSerializer):
             'image', 
             'coin_balance',
             'audio_language',
-            'app_language'
+            'app_language',
+            'theme_preference'
         ]
         read_only_fields = ['id', 'phone_number', 'coin_balance']
     

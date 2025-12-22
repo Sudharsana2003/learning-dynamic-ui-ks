@@ -20,6 +20,7 @@ from coin_management.services import CoinAccountService
 from .models import CoinPackage, PurchaseFailure, PurchaseOrder
 from .serializers import CoinPackageSerializer, PurchaseOrderSerializer
 from .services import PaymentService
+from utils.request_utils import get_client_ip
 
 logger = logging.getLogger(__name__)
 
@@ -59,7 +60,7 @@ class CreatePurchaseOrderView(APIView):
                 user=request.user,
                 package=package,
                 platform=platform,
-                ip_address=self.get_client_ip(request),
+                ip_address=get_client_ip(request),
                 user_agent=request.META.get("HTTP_USER_AGENT", ""),
             )
 
@@ -72,15 +73,6 @@ class CreatePurchaseOrderView(APIView):
                 {"error": "Failed to create purchase order"},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
-
-    def get_client_ip(self, request):
-        """Get client IP address"""
-        x_forwarded_for = request.META.get("HTTP_X_FORWARDED_FOR")
-        if x_forwarded_for:
-            ip = x_forwarded_for.split(",")[0]
-        else:
-            ip = request.META.get("REMOTE_ADDR")
-        return ip
 
 
 class VerifyPurchaseView(APIView):

@@ -71,7 +71,7 @@
                                  role="tabpanel">
                                 
                                 <h5 class="mb-3">
-                                    {% if lang_code == 'en' %}🇬🇧{% elif lang_code == 'ta' %}🇮🇳{% elif lang_code == 'te' %}🇮🇳{% elif lang_code == 'kn' %}🇮🇳{% elif lang_code == 'ml' %}🇮🇳{% endif %}
+                                    {% if lang_code == 'en' %}{% elif lang_code == 'ta' %}{% elif lang_code == 'te' %}{% elif lang_code == 'kn' %}{% elif lang_code == 'ml' %}{% endif %}
                                     {{ lang_name }} Version
                                 </h5>
                                 
@@ -289,6 +289,13 @@
 
 <script>
 document.addEventListener('DOMContentLoaded', function() {
+    // Move cursor to end of input value on autofocus (for edit mode)
+    const autofocusInput = document.querySelector('input[autofocus]');
+    if (autofocusInput && autofocusInput.value) {
+        const len = autofocusInput.value.length;
+        autofocusInput.setSelectionRange(len, len);
+    }
+    
     // Update translation indicators based on field content
     function updateTranslationIndicators() {
         // Check title fields

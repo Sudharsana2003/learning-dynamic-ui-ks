@@ -14,6 +14,7 @@ class CustomUserAdmin(UserAdmin):
         "first_name",
         "last_name",
         "phone_number",
+        "user_type",
         "is_active",
         "allow_cms_login",
         "is_deleted",
@@ -24,9 +25,11 @@ class CustomUserAdmin(UserAdmin):
         "is_active",
         "is_staff",
         "is_superuser",
+        "user_type",
         "allow_cms_login",
         "is_deleted",
         "notifications_enabled",
+        "theme_preference",
         "date_joined",
         "last_login",
     )
@@ -53,6 +56,7 @@ class CustomUserAdmin(UserAdmin):
             {
                 "fields": (
                     "notifications_enabled",
+                    "theme_preference",
                 )
             },
         ),
@@ -60,6 +64,7 @@ class CustomUserAdmin(UserAdmin):
             "CMS Access Control",
             {
                 "fields": (
+                    "user_type",
                     "allow_cms_login",
                 ),
                 "description": "Note: Use the CMS Role Management system to assign specific permissions. This flag only enables/disables basic CMS login access.",

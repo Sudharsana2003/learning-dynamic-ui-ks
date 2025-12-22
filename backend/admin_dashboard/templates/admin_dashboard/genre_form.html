@@ -32,7 +32,8 @@
                         </label>
                         <input type="text" class="form-control" id="name" name="name" 
                                value="{% if is_edit %}{{ genre.name }}{% elif form_data %}{{ form_data.name }}{% endif %}" 
-                               required maxlength="50" autofocus>
+                               required maxlength="50" autofocus
+                               {% if is_edit and not user_permissions.content.can_update %}disabled readonly{% elif not is_edit and not user_permissions.content.can_create %}disabled readonly{% endif %}>
                         <small class="form-text text-muted">
                             Enter a unique genre name (e.g., "Action", "Drama", "Comedy")
                         </small>
@@ -43,7 +44,8 @@
                         <label for="display_order" class="form-label">Display Order</label>
                         <input type="number" class="form-control" id="display_order" name="display_order" 
                                value="{% if is_edit %}{{ genre.display_order }}{% elif form_data %}{{ form_data.display_order }}{% else %}0{% endif %}" 
-                               min="0">
+                               min="0"
+                               {% if is_edit and not user_permissions.content.can_update %}disabled readonly{% elif not is_edit and not user_permissions.content.can_create %}disabled readonly{% endif %}>
                         <small class="form-text text-muted">
                             Lower numbers appear first in the list (0 = highest priority)
                         </small>
@@ -56,11 +58,12 @@
                         <div class="mb-2">
                             <img src="{{ genre.tag_image.url }}" alt="{{ genre.name }}" 
                                  style="max-width: 200px; max-height: 200px; object-fit: cover; border-radius: 8px;">
-                            <p class="text-muted small mt-1">Current image (upload a new one to replace)</p>
+                            <p class="text-muted small mt-1">Current image{% if user_permissions.content.can_update %} (upload a new one to replace){% endif %}</p>
                         </div>
                         {% endif %}
                         <input type="file" class="form-control" id="tag_image" name="tag_image" 
-                               accept="image/*">
+                               accept="image/*"
+                               {% if is_edit and not user_permissions.content.can_update %}disabled{% elif not is_edit and not user_permissions.content.can_create %}disabled{% endif %}>
                         <small class="form-text text-muted">
                             Upload an image for this genre (PNG, JPG, WebP - recommended size: 400x400px)
                         </small>
@@ -70,7 +73,8 @@
                     <div class="mb-3">
                         <div class="form-check">
                             <input type="checkbox" class="form-check-input" id="is_active" name="is_active" 
-                                   {% if is_edit %}{% if genre.is_active %}checked{% endif %}{% else %}checked{% endif %}>
+                                   {% if is_edit %}{% if genre.is_active %}checked{% endif %}{% else %}checked{% endif %}
+                                   {% if is_edit and not user_permissions.content.can_update %}disabled{% elif not is_edit and not user_permissions.content.can_create %}disabled{% endif %}>
                             <label class="form-check-label" for="is_active">
                                 Active
                             </label>
@@ -82,13 +86,23 @@
 
                     <!-- Actions -->
                     <div class="d-flex gap-2">
-                        <button type="submit" class="btn btn-primary">
+                        <button type="submit" class="btn btn-primary" 
+                                {% if is_edit and not user_permissions.content.can_update %}disabled{% elif not is_edit and not user_permissions.content.can_create %}disabled{% endif %}>
                             <i class="fas fa-save me-2"></i>
                             {% if is_edit %}Update Genre{% else %}Create Genre{% endif %}
                         </button>
                         <a href="{% url 'admin_dashboard:genre_list' %}" class="btn btn-secondary">
                             <i class="fas fa-times me-2"></i>Cancel
                         </a>
+                        {% if is_edit and not user_permissions.content.can_update %}
+                        <span class="text-muted ms-2 align-self-center">
+                            <i class="fas fa-info-circle me-1"></i>View-only mode (no edit permission)
+                        </span>
+                        {% elif not is_edit and not user_permissions.content.can_create %}
+                        <span class="text-muted ms-2 align-self-center">
+                            <i class="fas fa-info-circle me-1"></i>View-only mode (no create permission)
+                        </span>
+                        {% endif %}
                     </div>
                 </form>
             </div>

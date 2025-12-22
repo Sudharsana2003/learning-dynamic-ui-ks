@@ -16,6 +16,7 @@ import re
 from .models import AnalyticsEvent, ViewMetrics, UserEngagementMetrics, RetentionCohort
 from contents.models import Episode, Show
 from user_management.models import CustomUser
+from utils.request_utils import get_client_ip
 
 logger = logging.getLogger(__name__)
 
@@ -66,7 +67,7 @@ class AnalyticsService:
             if request:
                 user_agent_string = request.META.get('HTTP_USER_AGENT', '')
                 event_data['user_agent'] = user_agent_string
-                event_data['ip_address'] = AnalyticsService._get_client_ip(request)
+                event_data['ip_address'] = get_client_ip(request)
                 event_data['device_type'] = AnalyticsService._detect_device_type(
                     user_agent_string)
 
@@ -83,14 +84,6 @@ class AnalyticsService:
             logger.error(f"Failed to log analytics event: {e}")
             # Don't fail the main request if analytics logging fails
             return None
-
-    @staticmethod
-    def _get_client_ip(request) -> Optional[str]:
-        """Extract client IP from request headers"""
-        x_forwarded_for = request.META.get('HTTP_X_FORWARDED_FOR')
-        if x_forwarded_for:
-            return x_forwarded_for.split(',')[0].strip()
-        return request.META.get('REMOTE_ADDR')
 
     @staticmethod
     def _detect_device_type(user_agent_string: str) -> str:

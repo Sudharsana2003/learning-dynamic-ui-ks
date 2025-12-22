@@ -209,10 +209,14 @@
     "notification": "Notification",
     "language": "Language",
     "app_language": "App Language",
+    "theme": "Theme",
     "clear_cache": "Clear cache",
     "terms_conditions": "Terms & Conditions",
     "privacy_policy": "Privacy Policy",
-    "delete_account": "Delete Account"
+    "delete_account": "Delete Account",
+    "theme_system": "System Default",
+    "theme_light": "Light",
+    "theme_dark": "Dark"
   },
   "clear_cache_modal": {
     "confirmation": "Are you sure you want to clear all cache?",

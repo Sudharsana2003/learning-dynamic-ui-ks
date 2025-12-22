@@ -52,7 +52,7 @@
                                         data-bs-target="#lang-{{ lang_code }}" 
                                         type="button" 
                                         role="tab">
-                                    {% if lang_code == 'en' %}🇬🇧{% elif lang_code == 'ta' %}🇮🇳{% elif lang_code == 'te' %}🇮🇳{% elif lang_code == 'kn' %}🇮🇳{% elif lang_code == 'ml' %}🇮🇳{% endif %}
+                                    {% if lang_code == 'en' %}{% elif lang_code == 'ta' %}{% elif lang_code == 'te' %}{% elif lang_code == 'kn' %}{% elif lang_code == 'ml' %}{% endif %}
                                     {{ lang_name }}
                                     {% if lang_code == 'en' %}<span class="badge bg-danger ms-1">Required</span>{% endif %}
                                     <span class="badge bg-success ms-1 translation-indicator translation-{{ lang_code }}" style="display: none;">
@@ -70,7 +70,7 @@
                                  role="tabpanel">
                                 
                                 <h5 class="mb-3">
-                                    {% if lang_code == 'en' %}🇬🇧{% elif lang_code == 'ta' %}🇮🇳{% elif lang_code == 'te' %}🇮🇳{% elif lang_code == 'kn' %}🇮🇳{% elif lang_code == 'ml' %}🇮🇳{% endif %}
+                                    {% if lang_code == 'en' %}{% elif lang_code == 'ta' %}{% elif lang_code == 'te' %}{% elif lang_code == 'kn' %}{% elif lang_code == 'ml' %}{% endif %}
                                     {{ lang_name }} Version
                                 </h5>
                                 

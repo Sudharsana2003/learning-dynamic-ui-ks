@@ -15,7 +15,7 @@ from contents.models import Episode, VideoStreamingSettings
 from contents.cloudflare_utils import CloudflareStreamClient
 from contents.bunny_stream_utils import BunnyStreamClient
 from language.models import Language
-from admin_dashboard.permissions import requires_content_manager, requires_content_reader
+from admin_dashboard.permissions import requires_content_manager, requires_content_reader, requires_any_cms_role
 
 logger = logging.getLogger(__name__)
 
@@ -540,7 +540,7 @@ def remove_bunny_video(request, episode_id):
 
 
 @login_required
-@requires_content_manager
+@requires_any_cms_role
 @require_http_methods(["GET"])
 def get_cloudflare_preview_url(request, episode_id):
     """Generate signed preview URL for Cloudflare video"""
@@ -577,7 +577,7 @@ def get_cloudflare_preview_url(request, episode_id):
 
 
 @login_required
-@requires_content_manager
+@requires_any_cms_role
 @require_http_methods(["GET"])
 def get_bunny_preview_url(request, episode_id):
     """Generate preview URL for Bunny CDN video"""

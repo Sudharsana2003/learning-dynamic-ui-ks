@@ -33,7 +33,7 @@ const HelpAndFeedbackScreen = () => {
   };
 
   const handleFAQPress = () => {
-    console.log("FAQ Pressed");
+    navigation.navigate("FAQScreen");
   };
 
   const handleCreateTicketPress = () => {
