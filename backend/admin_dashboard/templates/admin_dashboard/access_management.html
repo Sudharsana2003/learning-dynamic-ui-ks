@@ -318,8 +318,21 @@ input:checked + .toggle-slider:before {
                     <h1 class="h2 mb-0">CMS Access Management</h1>
                     <p class="text-muted mb-0">Manage user access to CMS and assign roles</p>
                 </div>
+                {% include 'admin_dashboard/includes/permission_styles.html' %}
                 <div class="btn-group">
-                    {% if is_super_admin or user_permissions.user.can_create %}
+                    {% if is_read_only %}
+                        <div class="permission-tooltip">
+                            <button type="button" class="btn btn-primary disabled-permission-btn" disabled>
+                                <i class="fas fa-user-plus me-2"></i>Create New CMS User <i class="fas fa-lock ms-1" style="font-size:0.65rem"></i>
+                            </button>
+                            <span class="tooltip-content">
+                                <div class="tooltip-header"><i class="fas fa-lock"></i><span>Permission Required</span></div>
+                                <div class="tooltip-body">User Readers can only view information.
+                                    <div class="required-role"><i class="fas fa-user-tie"></i>User Manager or higher</div>
+                                </div>
+                            </span>
+                        </div>
+                    {% elif is_super_admin or user_permissions.user.can_create %}
                         <button class="btn btn-success" id="saveAllChanges" style="display: none;">
                             <i class="fas fa-save me-2"></i>Save All Changes
                         </button>
@@ -327,7 +340,6 @@ input:checked + .toggle-slider:before {
                             <i class="fas fa-user-plus me-2"></i>Create New CMS User
                         </button>
                     {% else %}
-                        {% include 'admin_dashboard/includes/permission_styles.html' %}
                         <div class="permission-tooltip">
                             <button type="button" class="btn btn-primary disabled-permission-btn" disabled>
                                 <i class="fas fa-user-plus me-2"></i>Create New CMS User <i class="fas fa-lock ms-1" style="font-size:0.65rem"></i>
@@ -347,6 +359,16 @@ input:checked + .toggle-slider:before {
 
     <!-- Main Content -->
     <div class="main-content">
+
+    <!-- Read-Only Mode Banner -->
+    {% if is_read_only %}
+    <div class="alert alert-info d-flex align-items-center mb-4" role="alert">
+        <i class="fas fa-info-circle me-2" style="font-size: 1.25rem;"></i>
+        <div>
+            <strong>View-Only Mode:</strong> You have read-only access to this page. All interactive elements (toggles, dropdowns, edit buttons) are disabled. You can view all information but cannot make changes.
+        </div>
+    </div>
+    {% endif %}
 
     <!-- Statistics -->
     <div class="row mb-4">
@@ -485,8 +507,8 @@ input:checked + .toggle-slider:before {
                                    class="cms-access-toggle" 
                                    data-user-id="{{ user.id }}"
                                    {% if user.allow_cms_login %}checked{% endif %}
-                                   {% if not is_super_admin and not user_permissions.user.can_update %}disabled{% endif %}>
-                            <span class="toggle-slider" {% if not is_super_admin and not user_permissions.user.can_update %}style="cursor:not-allowed; opacity:0.6;"{% endif %}></span>
+                                   {% if is_read_only %}disabled{% elif not is_super_admin and not user_permissions.user.can_update %}disabled{% endif %}>
+                            <span class="toggle-slider" {% if is_read_only %}style="cursor:not-allowed; opacity:0.6;"{% elif not is_super_admin and not user_permissions.user.can_update %}style="cursor:not-allowed; opacity:0.6;"{% endif %}></span>
                         </label>
                         <div class="mt-1">
                             <span class="status-badge {% if user.allow_cms_login %}status-enabled{% else %}status-disabled{% endif %}">
@@ -501,7 +523,7 @@ input:checked + .toggle-slider:before {
                     <select class="form-select form-select-sm role-dropdown" 
                             data-user-id="{{ user.id }}" 
                             data-category="content"
-                            {% if not user.allow_cms_login %}disabled{% elif not is_super_admin and not user_permissions.user.can_update %}disabled{% endif %}>
+                            {% if not user.allow_cms_login %}disabled{% elif is_read_only %}disabled{% elif not is_super_admin and not user_permissions.user.can_update %}disabled{% endif %}>
                         <option value="">None</option>
                         <option value="content_admin" {% if user.has_role.content_admin %}selected{% endif %}>Admin</option>
                         <option value="content_manager" {% if user.has_role.content_manager %}selected{% endif %}>Manager</option>
@@ -514,7 +536,7 @@ input:checked + .toggle-slider:before {
                     <select class="form-select form-select-sm role-dropdown" 
                             data-user-id="{{ user.id }}" 
                             data-category="user"
-                            {% if not user.allow_cms_login %}disabled{% elif not is_super_admin and not user_permissions.user.can_update %}disabled{% endif %}>
+                            {% if not user.allow_cms_login %}disabled{% elif is_read_only %}disabled{% elif not is_super_admin and not user_permissions.user.can_update %}disabled{% endif %}>
                         <option value="">None</option>
                         <option value="user_admin" {% if user.has_role.user_admin %}selected{% endif %}>Admin</option>
                         <option value="user_manager" {% if user.has_role.user_manager %}selected{% endif %}>Manager</option>
@@ -529,7 +551,7 @@ input:checked + .toggle-slider:before {
                         <select class="form-select form-select-sm role-dropdown" 
                                 data-user-id="{{ user.id }}" 
                                 data-category="coin"
-                                {% if not user.allow_cms_login %}disabled{% elif not is_super_admin and not user_permissions.user.can_update %}disabled{% endif %}>
+                                {% if not user.allow_cms_login %}disabled{% elif is_read_only %}disabled{% elif not is_super_admin and not user_permissions.user.can_update %}disabled{% endif %}>
                             <option value="">None</option>
                             <option value="coin_admin" {% if user.has_role.coin_admin %}selected{% endif %}>Admin</option>
                             <option value="coin_manager" {% if user.has_role.coin_manager %}selected{% endif %}>Manager</option>
@@ -541,7 +563,7 @@ input:checked + .toggle-slider:before {
                         <select class="form-select form-select-sm role-dropdown" 
                                 data-user-id="{{ user.id }}" 
                                 data-category="revenue"
-                                {% if not user.allow_cms_login %}disabled{% elif not is_super_admin and not user_permissions.user.can_update %}disabled{% endif %}>
+                                {% if not user.allow_cms_login %}disabled{% elif is_read_only %}disabled{% elif not is_super_admin and not user_permissions.user.can_update %}disabled{% endif %}>
                             <option value="">None</option>
                             <option value="revenue_admin" {% if user.has_role.revenue_admin %}selected{% endif %}>Admin</option>
                             <option value="revenue_manager" {% if user.has_role.revenue_manager %}selected{% endif %}>Manager</option>
@@ -559,12 +581,28 @@ input:checked + .toggle-slider:before {
                            style="font-size: 0.75rem;">
                             <i class="fas fa-eye"></i>
                         </a>
-                        <a href="{% url 'admin_dashboard:cms_user_edit' user.id %}" 
-                           class="btn btn-outline-secondary btn-sm py-1 px-2" 
-                           title="Edit User"
-                           style="font-size: 0.75rem;">
-                            <i class="fas fa-edit"></i>
-                        </a>
+                        {% if is_read_only %}
+                            <button class="btn btn-outline-secondary btn-sm py-1 px-2" 
+                                    title="Read-only: Cannot edit"
+                                    style="font-size: 0.75rem; cursor: not-allowed; opacity: 0.5;"
+                                    disabled>
+                                <i class="fas fa-edit"></i>
+                            </button>
+                        {% elif is_super_admin or user_permissions.user.can_update %}
+                            <a href="{% url 'admin_dashboard:cms_user_edit' user.id %}" 
+                               class="btn btn-outline-secondary btn-sm py-1 px-2" 
+                               title="Edit User"
+                               style="font-size: 0.75rem;">
+                                <i class="fas fa-edit"></i>
+                            </a>
+                        {% else %}
+                            <button class="btn btn-outline-secondary btn-sm py-1 px-2" 
+                                    title="Edit User - Permission Required"
+                                    style="font-size: 0.75rem; cursor: not-allowed; opacity: 0.5;"
+                                    disabled>
+                                <i class="fas fa-edit"></i>
+                            </button>
+                        {% endif %}
                     </div>
                 </div>
             </div>
@@ -631,9 +669,61 @@ input:checked + .toggle-slider:before {
                         </div>
                         <div class="form-text">Minimum 8 characters required</div>
                     </div>
+                    
+                    <hr class="my-3">
+                    
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">CMS Roles</label>
+                        <div class="form-text mb-3">Select role level for each category (optional - can be assigned later)</div>
+                        
+                        <!-- Content Role -->
+                        <div class="mb-3">
+                            <label class="form-label text-muted" style="font-size: 0.85rem;">Content</label>
+                            <select class="form-select" id="roleContent">
+                                <option value="">None</option>
+                                <option value="content_admin">Admin (CRUD)</option>
+                                <option value="content_manager">Manager (CR)</option>
+                                <option value="content_reader">Reader (R)</option>
+                            </select>
+                        </div>
+                        
+                        <!-- User Role -->
+                        <div class="mb-3">
+                            <label class="form-label text-muted" style="font-size: 0.85rem;">User Mgmt</label>
+                            <select class="form-select" id="roleUser">
+                                <option value="">None</option>
+                                <option value="user_admin">Admin (CRUD)</option>
+                                <option value="user_manager">Manager (CR)</option>
+                                <option value="user_reader">Reader (R)</option>
+                            </select>
+                        </div>
+                        
+                        <!-- Coin Role -->
+                        <div class="mb-3">
+                            <label class="form-label text-muted" style="font-size: 0.85rem;">Coin</label>
+                            <select class="form-select" id="roleCoin">
+                                <option value="">None</option>
+                                <option value="coin_admin">Admin (CRUD)</option>
+                                <option value="coin_manager">Manager (CR)</option>
+                                <option value="coin_reader">Reader (R)</option>
+                            </select>
+                        </div>
+                        
+                        <!-- Revenue Role -->
+                        <div class="mb-3">
+                            <label class="form-label text-muted" style="font-size: 0.85rem;">Revenue</label>
+                            <select class="form-select" id="roleRevenue">
+                                <option value="">None</option>
+                                <option value="revenue_admin">Admin (CRUD)</option>
+                                <option value="revenue_manager">Manager (CR)</option>
+                                <option value="revenue_reader">Reader (R)</option>
+                            </select>
+                        </div>
+                    </div>
+                    
                     <div class="alert alert-info mb-0">
                         <i class="fas fa-info-circle me-2"></i>
-                        <strong>Note:</strong> After creating the user, assign appropriate CMS roles on the main page.
+                        <strong>Note:</strong> Roles can be modified later from the Access Management page by users with Admin or higher permissions.
                     </div>
                 </form>
             </div>
@@ -897,6 +987,18 @@ if (HAS_USER_CREATE) {
         const email = document.getElementById('cmsUserEmail').value.trim();
         const password = document.getElementById('cmsUserPassword').value.trim();
         
+        // Collect selected roles from dropdowns
+        const roles = [];
+        const roleContent = document.getElementById('roleContent').value;
+        const roleUser = document.getElementById('roleUser').value;
+        const roleCoin = document.getElementById('roleCoin').value;
+        const roleRevenue = document.getElementById('roleRevenue').value;
+        
+        if (roleContent) roles.push(roleContent);
+        if (roleUser) roles.push(roleUser);
+        if (roleCoin) roles.push(roleCoin);
+        if (roleRevenue) roles.push(roleRevenue);
+        
         if (!email || !password) {
             showAlert('warning', 'Please fill in all required fields');
             return;
@@ -925,7 +1027,7 @@ if (HAS_USER_CREATE) {
                     'Content-Type': 'application/json',
                     'X-CSRFToken': '{{ csrf_token }}'
                 },
-                body: JSON.stringify({ email, password })
+                body: JSON.stringify({ email, password, roles })
             });
             
             const data = await safeJson(response);
@@ -939,7 +1041,8 @@ if (HAS_USER_CREATE) {
                 document.getElementById('createCmsUserForm').reset();
                 
                 // Show success message
-                showAlert('success', 'CMS user created successfully! Assign roles now.');
+                const roleMsg = roles.length > 0 ? ` with ${roles.length} role(s)` : '';
+                showAlert('success', `CMS user created successfully${roleMsg}!`);
                 
                 // Reload page to show new user
                 setTimeout(() => location.reload(), 1500);

@@ -25,16 +25,19 @@ from .permissions import (
 
 
 @login_required
-@requires_user_manager
+@requires_user_reader
 def access_management(request):
     """
     Comprehensive CMS access management page with matrix view.
+    User Readers can view all information but cannot perform any actions.
     User Managers can view and add CMS users but cannot toggle or update roles.
     User Admins and Super Admins can do everything.
-    Requires Super Admin role only.
     """
-    # Permission check handled by @requires_user_reader decorator
-    # No need for manual role checking - decorator already validates
+    # Check if user is read-only (user_reader without manager/admin permissions)
+    is_read_only = not (request.user.is_superuser or 
+                        request.user.cms_roles.filter(
+                            role__name__in=['super_admin', 'user_admin', 'user_manager']
+                        ).exists())
 
     # Get filter parameters
     search_query = request.GET.get('search', '')
@@ -132,6 +135,7 @@ def access_management(request):
         'super_admins_count': super_admins_count,
         'admin_count': admin_count,
         'active_users_count': active_users_count,
+        'is_read_only': is_read_only,
     }
 
     return render(request, 'admin_dashboard/access_management.html', context)
@@ -328,6 +332,7 @@ def add_user_to_cms(request):
 def create_cms_user(request):
     """
     Create new CMS user directly with email and password.
+    Optionally assign roles during creation.
     Requires User Manager role or higher.
     """
     # Permission check handled by @requires_user_manager decorator
@@ -336,6 +341,7 @@ def create_cms_user(request):
         data = json.loads(request.body)
         email = data.get('email', '').strip()
         password = data.get('password', '').strip()
+        roles = data.get('roles', [])  # List of role names from dropdowns
 
         # Validation
         if not email:
@@ -390,9 +396,32 @@ def create_cms_user(request):
             is_active=True
         )
 
+        # Assign roles if provided
+        roles_assigned = 0
+        if roles and isinstance(roles, list):
+            for role_name in roles:
+                if role_name:  # Skip empty strings
+                    try:
+                        cms_role = CMSRole.objects.get(name=role_name)
+                        UserCMSRole.objects.create(
+                            user=user,
+                            role=cms_role,
+                            assigned_by=request.user
+                        )
+                        roles_assigned += 1
+                    except CMSRole.DoesNotExist:
+                        pass  # Skip invalid role names
+                    except Exception:
+                        pass  # Skip errors, user is already created
+
+        message = f'CMS user {email} created successfully'
+        if roles_assigned > 0:
+            message += f' with {roles_assigned} role(s)'
+        message += '.'
+
         return JsonResponse({
             'success': True,
-            'message': f'CMS user {email} created successfully. Assign roles now.',
+            'message': message,
             'user_id': user.id,
             'redirect': True
         })

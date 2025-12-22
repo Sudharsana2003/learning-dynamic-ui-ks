@@ -34,7 +34,7 @@
                                value="{% if is_edit %}{{ language.code }}{% elif form_data %}{{ form_data.code }}{% endif %}" 
                                required maxlength="5" pattern="[a-z]{2,5}"
                                style="text-transform: lowercase;" autofocus
-                               {% if not user_permissions.content.can_update %}disabled readonly{% endif %}>
+                               {% if is_edit and not user_permissions.content.can_update %}disabled readonly{% elif not is_edit and not user_permissions.content.can_create %}disabled readonly{% endif %}>
                         <small class="form-text text-muted">
                             ISO 639 language code (2-5 lowercase letters, e.g., "en", "hi", "ta", "kn")
                         </small>
@@ -48,7 +48,7 @@
                         <input type="text" class="form-control" id="name" name="name" 
                                value="{% if is_edit %}{{ language.name }}{% elif form_data %}{{ form_data.name }}{% endif %}" 
                                required maxlength="50"
-                               {% if not user_permissions.content.can_update %}disabled readonly{% endif %}>
+                               {% if is_edit and not user_permissions.content.can_update %}disabled readonly{% elif not is_edit and not user_permissions.content.can_create %}disabled readonly{% endif %}>
                         <small class="form-text text-muted">
                             English name of the language (e.g., "Hindi", "Tamil", "Kannada")
                         </small>
@@ -62,7 +62,7 @@
                         <input type="text" class="form-control" id="native_name" name="native_name" 
                                value="{% if is_edit %}{{ language.native_name }}{% elif form_data %}{{ form_data.native_name }}{% endif %}" 
                                maxlength="50"
-                               {% if not user_permissions.content.can_update %}disabled readonly{% endif %}>
+                               {% if is_edit and not user_permissions.content.can_update %}disabled readonly{% elif not is_edit and not user_permissions.content.can_create %}disabled readonly{% endif %}>
                         <small class="form-text text-muted">
                             Name in native script (e.g., "हिंदी", "தமிழ்", "ಕನ್ನಡ"). If left blank, English name will be used.
                         </small>
@@ -80,7 +80,7 @@
                         {% endif %}
                         <input type="file" class="form-control" id="image" name="image" 
                                accept="image/*"
-                               {% if not user_permissions.content.can_update %}disabled{% endif %}>
+                               {% if is_edit and not user_permissions.content.can_update %}disabled{% elif not is_edit and not user_permissions.content.can_create %}disabled{% endif %}>
                         <small class="form-text text-muted">
                             Upload a flag or icon for this language (PNG, JPG, WebP - recommended size: 200x200px)
                         </small>
@@ -89,16 +89,20 @@
                     <!-- Actions -->
                     <div class="d-flex gap-2">
                         <button type="submit" class="btn btn-primary" 
-                                {% if not user_permissions.content.can_update %}disabled{% endif %}>
+                                {% if is_edit and not user_permissions.content.can_update %}disabled{% elif not is_edit and not user_permissions.content.can_create %}disabled{% endif %}>
                             <i class="fas fa-save me-2"></i>
                             {% if is_edit %}Update Language{% else %}Create Language{% endif %}
                         </button>
                         <a href="{% url 'admin_dashboard:language_list' %}" class="btn btn-secondary">
                             <i class="fas fa-times me-2"></i>Cancel
                         </a>
-                        {% if not user_permissions.content.can_update %}
+                        {% if is_edit and not user_permissions.content.can_update %}
                         <span class="text-muted ms-2 align-self-center">
                             <i class="fas fa-info-circle me-1"></i>View-only mode (no edit permission)
+                        </span>
+                        {% elif not is_edit and not user_permissions.content.can_create %}
+                        <span class="text-muted ms-2 align-self-center">
+                            <i class="fas fa-info-circle me-1"></i>View-only mode (no create permission)
                         </span>
                         {% endif %}
                     </div>

@@ -209,15 +209,14 @@
                 <table class="table table-striped">
                     <thead>
                         <tr>
-                            <th>Episode</th>
-                            <th>Title</th>
-                            <th>Provider</th>
-                            <th>Status</th>
-                            <th>Cost</th>
-                            <th>Views</th>
-                            <th>Audio Tracks</th>
-                            <th>Created</th>
-                            <th>Actions</th>
+                            <th width="8%">Episode</th>
+                            <th width="25%">Title</th>
+                            <th width="14%">Provider</th>
+                            <th width="18%">Status</th>
+                            <th width="8%">Cost</th>
+                            <th width="8%">Views</th>
+                            <th width="10%">Created</th>
+                            <th width="9%">Actions</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -301,23 +300,12 @@
                                 {% endif %}
                             </td>
                             <td>{{ episode.total_views|default:0 }}</td>
-                            <td>
-                                <span class="badge bg-info">{{ episode.audio_tracks.count }}</span>
-                            </td>
                             <td>{{ episode.created_at|date:"M d" }}</td>
                             <td>
-                                <div class="btn-group" role="group">
-                                    <a href="{% url 'admin_dashboard:episode_detail' episode.id %}" 
-                                       class="btn btn-sm btn-outline-primary" title="View Details">
-                                        <i class="fas fa-eye"></i>
-                                    </a>
-                                    {% if user_role != 'Read Only' %}
-                                        <a href="{% url 'admin_dashboard:episode_edit' episode.id %}" 
-                                           class="btn btn-sm btn-outline-success" title="Edit Episode">
-                                            <i class="fas fa-edit"></i>
-                                        </a>
-                                    {% endif %}
-                                </div>
+                                <a href="{% url 'admin_dashboard:episode_detail' episode.id %}" 
+                                   class="btn btn-sm btn-outline-primary" title="View Details">
+                                    <i class="fas fa-eye"></i>
+                                </a>
                             </td>
                         </tr>
                         {% endfor %}
