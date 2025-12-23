@@ -140,14 +140,6 @@
     "my_list": "My List",
     "profile": "Profile"
   },
-  "genres": {
-    "action": "Action",
-    "comedy": "Comedy",
-    "drama": "Drama",
-    "horror": "Horror",
-    "romance": "Romance",
-    "thriller": "Thriller"
-  },
   "my_list_screen": {
     "my_list_alert_title": "My List",
     "failed_to_load_saved_episodes": "Failed to load your saved episodes.",

@@ -22,7 +22,7 @@ export const useContinueWatching = (
   limit = 10,
   seriesLimit = 6,
   autoRefresh = true,
-  genreFilter?: string,
+  genreId?: number | null,
   isScreenFocused = true
 ): UseContinueWatchingResult => {
   const [episodes, setEpisodes] = useState<ContinueWatchingEpisode[]>([]);
@@ -36,9 +36,10 @@ export const useContinueWatching = (
       setError(null);
 
       // Fetch both episodes and series data in parallel
+      const genreIdParam = genreId ?? undefined;
       const [episodesData, seriesData] = await Promise.all([
-        continueWatchingAPI.getContinueWatchingEpisodes(limit, genreFilter),
-        continueWatchingAPI.getContinueWatchingSeries(seriesLimit, genreFilter)
+        continueWatchingAPI.getContinueWatchingEpisodes(limit, genreIdParam),
+        continueWatchingAPI.getContinueWatchingSeries(seriesLimit, genreIdParam)
       ]);
 
       setEpisodes(episodesData || []);
@@ -49,7 +50,7 @@ export const useContinueWatching = (
     } finally {
       setIsLoading(false);
     }
-  }, [limit, seriesLimit, genreFilter]);
+  }, [limit, seriesLimit, genreId]);
 
   const clearError = useCallback(() => {
     setError(null);

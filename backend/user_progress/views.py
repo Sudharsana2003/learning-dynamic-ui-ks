@@ -1780,18 +1780,21 @@ class HomeScreenView(APIView):
         language = get_request_language(request)
         activate_request_language(language)
         user = request.user
-        genre_name = request.query_params.get("genre")
+        genre_id = request.query_params.get("genre_id")
         page = int(request.query_params.get("page", 1))
         limit = int(request.query_params.get("limit", 10))
         section = request.query_params.get("section")  # Load specific section
 
         genre_filter = {}
-        if genre_name and genre_name.lower() != "new":
+        if genre_id:
             from contents.models import Genre
-            genre_obj = Genre.objects.filter(
-                name__iexact=genre_name, is_active=True).first()
-            if genre_obj:
-                genre_filter = {"genre": genre_obj}
+            try:
+                genre_obj = Genre.objects.filter(
+                    id=int(genre_id), is_active=True).first()
+                if genre_obj:
+                    genre_filter = {"genre": genre_obj}
+            except (ValueError, TypeError):
+                pass 
 
         # Calculate pagination offset
         offset = (page - 1) * limit
@@ -2464,19 +2467,19 @@ class MyListActionsViewSet(viewsets.ViewSet):
 def continue_watching_episodes(request):
     """Returns episodes for continue watching based on: most recent episode is NOT last OR is last but NOT completed"""
     limit = int(request.GET.get('limit', 10))
-    genre_name = request.GET.get('genre')
+    genre_id = request.GET.get('genre_id')
 
     from contents.models import Show
 
     # Build genre filter if specified
     genre_filter = {}
-    if genre_name and genre_name.lower() != 'new':
+    if genre_id:
         try:
             from contents.models import Genre
-            genre = Genre.objects.get(name=genre_name)
+            genre = Genre.objects.get(id=int(genre_id), is_active=True)
             genre_filter['genre'] = genre
-        except Genre.DoesNotExist:
-            pass  # If genre doesn't exist, ignore filter
+        except (Genre.DoesNotExist, ValueError, TypeError):
+            pass  # If genre doesn't exist or invalid id, ignore filter
 
     # Get all shows that have been watched, applying genre filter if specified
     watched_shows_qs = EpisodeResumeState.objects.filter(
@@ -2562,19 +2565,19 @@ def continue_watching_episodes(request):
 def continue_watching_series(request):
     """Returns series for continue watching based on: most recent episode is NOT last OR is last but NOT completed"""
     limit = int(request.GET.get('limit', 6))
-    genre_name = request.GET.get('genre')
+    genre_id = request.GET.get('genre_id')
 
     from contents.models import Show
 
     # Build genre filter if specified
     genre_filter = {}
-    if genre_name and genre_name.lower() != 'new':
+    if genre_id:
         try:
             from contents.models import Genre
-            genre = Genre.objects.get(name=genre_name)
+            genre = Genre.objects.get(id=int(genre_id), is_active=True)
             genre_filter['genre'] = genre
-        except Genre.DoesNotExist:
-            pass  # If genre doesn't exist, ignore filter
+        except (Genre.DoesNotExist, ValueError, TypeError):
+            pass  # If genre doesn't exist or invalid id, ignore filter
 
     # Get all shows that have been watched, applying genre filter if specified
     watched_shows_qs = EpisodeResumeState.objects.filter(
@@ -2728,19 +2731,19 @@ def next_episode_to_watch(request, show_id):
 def watch_again_series(request):
     """Returns series for watch again based on: last episode completed at least once"""
     limit = int(request.GET.get('limit', 6))
-    genre_name = request.GET.get('genre')
+    genre_id = request.GET.get('genre_id')
 
     from contents.models import Show
 
     # Build genre filter if specified
     genre_filter = {}
-    if genre_name and genre_name.lower() != 'new':
+    if genre_id:
         try:
             from contents.models import Genre
-            genre = Genre.objects.get(name=genre_name)
+            genre = Genre.objects.get(id=int(genre_id), is_active=True)
             genre_filter['genre'] = genre
-        except Genre.DoesNotExist:
-            pass  # If genre doesn't exist, ignore filter
+        except (Genre.DoesNotExist, ValueError, TypeError):
+            pass  # If genre doesn't exist or invalid id, ignore filter
 
     # Get all shows that have been watched, applying genre filter if specified
     watched_shows_qs = EpisodeResumeState.objects.filter(
@@ -2840,17 +2843,17 @@ def watch_again_series(request):
 def watch_again_episodes(request):
     """Returns completed episodes that can be watched again"""
     limit = int(request.GET.get('limit', 10))
-    genre_name = request.GET.get('genre')
+    genre_id = request.GET.get('genre_id')
 
     # Build genre filter if specified
     genre_filter = {}
-    if genre_name and genre_name.lower() != 'new':
+    if genre_id:
         try:
             from contents.models import Genre
-            genre = Genre.objects.get(name=genre_name)
+            genre = Genre.objects.get(id=int(genre_id), is_active=True)
             genre_filter['episode__show__genre'] = genre
-        except Genre.DoesNotExist:
-            pass  # If genre doesn't exist, ignore filter
+        except (Genre.DoesNotExist, ValueError, TypeError):
+            pass  # If genre doesn't exist or invalid id, ignore filter
 
     # Get completed episodes sorted by most recently completed, applying genre filter if specified
     completed_episodes_qs = EpisodeResumeState.objects.filter(

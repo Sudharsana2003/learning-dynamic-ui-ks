@@ -9,7 +9,7 @@ interface UseWatchAgainReturn {
   refetch: () => void;
 }
 
-export const useWatchAgain = (genreFilter?: string): UseWatchAgainReturn => {
+export const useWatchAgain = (genreId?: number | null): UseWatchAgainReturn => {
   const [series, setSeries] = useState<WatchAgainSeries[]>([]);
   const [episodes, setEpisodes] = useState<WatchAgainEpisode[]>([]);
   const [loading, setLoading] = useState(true);
@@ -20,9 +20,10 @@ export const useWatchAgain = (genreFilter?: string): UseWatchAgainReturn => {
       setLoading(true);
       setError(null);
 
+      const genreIdParam = genreId ?? undefined;
       const [seriesResponse, episodesResponse] = await Promise.all([
-        getWatchAgainSeries(6, genreFilter),
-        getWatchAgainEpisodes(6, genreFilter)
+        getWatchAgainSeries(6, genreIdParam),
+        getWatchAgainEpisodes(6, genreIdParam)
       ]);
 
       setSeries(seriesResponse);
@@ -35,7 +36,7 @@ export const useWatchAgain = (genreFilter?: string): UseWatchAgainReturn => {
     } finally {
       setLoading(false);
     }
-  }, [genreFilter]);
+  }, [genreId]);
 
   useEffect(() => {
     fetchWatchAgainData();

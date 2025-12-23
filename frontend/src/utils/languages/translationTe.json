@@ -140,14 +140,6 @@
     "my_list": "నా జాబితా",
     "profile": "ప్రొఫైల్"
   },
-  "genres": {
-    "action": "యాక్షన్",
-    "comedy": "కామెడీ",
-    "drama": "డ్రామా",
-    "horror": "భయం",
-    "romance": "రొమాన్స్",
-    "thriller": "థ్రిల్లర్"
-  },
   "my_list_screen": {
     "my_list_alert_title": "నా జాబితా",
     "failed_to_load_saved_episodes": "మీ సేవ్ చేసిన ఎపిసోడ్లను లోడ్ చేయడంలో విఫలమైంది.",

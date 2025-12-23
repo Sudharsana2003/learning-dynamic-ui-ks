@@ -4,18 +4,18 @@ import apiClient from "api/apiClient";
 export const getGenres = () => apiClient.get("/contents/genres/");
 
 // Get home data
-export const getHomeData = (genre?: string) =>
+export const getHomeData = (genreId?: number) =>
   apiClient.get("/user_progress/home/", {
-    params: genre ? { genre } : {},
+    params: genreId ? { genre_id: genreId } : {},
   });
 
 // Get paginated home data
-export const getPaginatedHomeData = (page: number = 1, limit: number = 10, genre?: string) =>
+export const getPaginatedHomeData = (page: number = 1, limit: number = 10, genreId?: number) =>
   apiClient.get("/user_progress/home/", {
     params: {
       page,
       limit,
-      ...(genre ? { genre } : {}),
+      ...(genreId ? { genre_id: genreId } : {}),
     },
   });
 
@@ -24,14 +24,14 @@ export const loadMoreSectionData = (
   section: string, 
   page: number, 
   limit: number = 10,
-  genre?: string
+  genreId?: number
 ) =>
   apiClient.get("/user_progress/home/", {
     params: { 
       page, 
       limit, 
       section,
-      ...(genre ? { genre } : {}),
+      ...(genreId ? { genre_id: genreId } : {}),
     },
   });
 

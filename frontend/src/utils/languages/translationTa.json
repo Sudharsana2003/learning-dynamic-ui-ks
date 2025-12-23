@@ -140,14 +140,6 @@
     "my_list": "எனது பட்டியல்",
     "profile": "சுயவிவரம்"
   },
-  "genres": {
-    "action": "அதிரடி",
-    "comedy": "நகைச்சுவை",
-    "drama": "நாடகம்",
-    "horror": "பயம்",
-    "romance": "காதல்",
-    "thriller": "த்ரில்லர்"
-  },
   "my_list_screen": {
     "my_list_alert_title": "எனது பட்டியல்",
     "failed_to_load_saved_episodes": "உங்கள் சேமிக்கப்பட்ட அத்தியாயங்களை ஏற்ற முடியவில்லை.",

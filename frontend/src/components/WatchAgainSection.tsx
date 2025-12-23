@@ -15,13 +15,13 @@ interface WatchAgainSectionProps {
   onEpisodePress?: (episodeId: number) => void;
   onSeriesPress: (showId: number, episodeId: number) => void;
   limit?: number;
-  genreFilter?: string;
+  genreId?: number | null;
 }
 
 export const WatchAgainSection: React.FC<WatchAgainSectionProps> = ({
   onEpisodePress,
   onSeriesPress,
-  genreFilter
+  genreId
 }) => {
   const { 
     episodes, 
@@ -29,7 +29,7 @@ export const WatchAgainSection: React.FC<WatchAgainSectionProps> = ({
     loading, 
     error, 
     refetch 
-  } = useWatchAgain(genreFilter);
+  } = useWatchAgain(genreId);
 
   // Don't render if no content and not loading
   if (!loading && !series.length && !episodes.length) {

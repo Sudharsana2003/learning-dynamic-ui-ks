@@ -20,7 +20,10 @@ from django.conf import settings
 
 def get_request_language(request):
     """
-    Resolve the active language from the user's app language preference.
+    Resolve the active language with priority:
+    1. User's app_language preference from database
+    2. Accept-Language header from request
+    3. Fallback to default language
 
     Args:
         request: Django HttpRequest object
@@ -32,6 +35,7 @@ def get_request_language(request):
     supported_languages = getattr(settings, 'LANGUAGES', [('en', 'English')])
     supported_codes = {code for code, _ in supported_languages}
 
+    # Priority 1: User's app_language from database
     if hasattr(request, 'user') and request.user.is_authenticated:
         try:
             app_language = getattr(request.user, 'app_language', None)
@@ -39,6 +43,14 @@ def get_request_language(request):
                 return app_language.code
         except Exception:
             pass
+
+    # Priority 2: Accept-Language header (for immediate language changes before DB sync)
+    accept_language = request.META.get('HTTP_ACCEPT_LANGUAGE', '')
+    if accept_language:
+        # Parse Accept-Language header (e.g., 'ta', 'ta-IN', 'ta,en;q=0.9')
+        lang_code = accept_language.split(',')[0].split('-')[0].strip().lower()
+        if lang_code in supported_codes:
+            return lang_code
 
     return fallback_language
 
