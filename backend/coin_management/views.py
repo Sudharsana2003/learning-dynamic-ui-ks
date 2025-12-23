@@ -14,6 +14,7 @@ from .serializers import (
     CoinSpendSerializer,
     CoinTransactionSerializer,
     UserCoinSerializer,
+    ConsumptionRecordSerializer,
 )
 
 
@@ -230,3 +231,19 @@ class UserCoinViewSet(viewsets.ModelViewSet):
             return Response(
                 {"error": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
+        
+    @action(detail=False, methods=["get"], url_path="consumption-records")
+    def consumption_records(self, request):
+        """
+        User endpoint to get user's paid episode consumption records
+        """
+        queryset = CoinTransaction.objects.filter(
+            user=request.user,
+            transaction_type="spent",
+            episode__isnull=False,
+            amount__lt=0,
+        ).order_by("-created_at")
+
+        serializer = ConsumptionRecordSerializer(queryset, many=True)
+        return Response(serializer.data)
+
