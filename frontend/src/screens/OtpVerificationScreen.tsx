@@ -310,7 +310,7 @@ const OtpVerificationScreen: React.FC = () => {
               color: timer === 0 ? "#CF2E4E" : "#999",
             }}
             onPress={handleResendOtp}
-          >
+          >{" "}
             {resending
               ? t("otp_verification_screen.sending_otp")
               : t("otp_verification_screen.resend_otp")}

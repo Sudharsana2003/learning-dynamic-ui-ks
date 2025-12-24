@@ -21,6 +21,8 @@ from wrappers.auth_io import (
     get_otp_from_message_central,
     get_tokens_for_user,
     validate_otp_by_message_central,
+    MessageCentralError,
+    classify_message_central_error,
 )
 from wrappers.internal_otp import generate_and_store_otp, validate_internal_otp
 
@@ -136,23 +138,31 @@ def send_otp_view(request):
         return JsonResponse(payload, status=status)
 
     # External provider path (Message Central)
-    from wrappers.auth_io import extract_message_central_error
-    response = get_otp_from_message_central(country_code, phone_number)
+    try:
+        response = get_otp_from_message_central(country_code, phone_number)
+    except MessageCentralError as e:
+        # Log internal details, return user-friendly message
+        logger.error(f"Message Central error: {e.internal_message}")
+        return JsonResponse(
+            {"status": "error", "message": e.message}, 
+            status=e.status_code
+        )
 
     if response.status_code == 200:
         return JsonResponse(response.json())
 
-    # Special case: REQUEST_ALREADY_EXISTS (still a 400, but not a hard error)
+    # Special case: REQUEST_ALREADY_EXISTS - pass through the response
     try:
         resp_json = response.json()
         if response.status_code == 400 and resp_json.get("message") == "REQUEST_ALREADY_EXISTS":
-            return JsonResponse(resp_json)
+            return JsonResponse(resp_json, status=400)
     except Exception:
         pass
 
-    # For all other errors, extract clean error message
-    error_message = extract_message_central_error(response)
-    return JsonResponse({"status": "error", "message": error_message}, status=response.status_code)
+    # Classify the error response
+    user_message, status_code, internal_message = classify_message_central_error(response)
+    logger.error(f"Message Central error: {internal_message}")
+    return JsonResponse({"status": "error", "message": user_message}, status=status_code)
 
 
 def track_api_login(request, user, device_info=None):
@@ -444,14 +454,26 @@ def verify_otp_view(request):
             status = 400 if code in (702, 705, 505) else 400
             return JsonResponse({"status": code, "message": message}, status=status)
 
-    # External provider path (existing behavior)
-    response = validate_otp_by_message_central(verification_id, otp_code)
-    from wrappers.auth_io import extract_message_central_error
+    # External provider path (Message Central)
+    try:
+        response = validate_otp_by_message_central(verification_id, otp_code)
+    except MessageCentralError as e:
+        # Log internal details, return user-friendly message
+        logger.error(f"Message Central validation error: {e.internal_message}")
+        return JsonResponse(
+            {"status": "error", "message": e.message}, 
+            status=e.status_code
+        )
+    
     try:
         response_data = response.json()
     except ValueError:
-        error_message = extract_message_central_error(response)
-        return JsonResponse({"error": error_message}, status=502)
+        # JSON parsing failed - internal server error
+        logger.error(f"Failed to parse Message Central response: {response.text[:200]}")
+        return JsonResponse(
+            {"status": "error", "message": "OTP verification service error. Please try again later."}, 
+            status=500
+        )
 
     if response_data.get("responseCode") == 200:
         # Check if this is a new user (just registered)
@@ -492,8 +514,10 @@ def verify_otp_view(request):
             }
         )
     else:
-        error_message = extract_message_central_error(response)
-        return JsonResponse({"error": error_message}, status=400)
+        # Classify the error response for proper status code and user message
+        user_message, status_code, internal_message = classify_message_central_error(response)
+        logger.error(f"Message Central OTP validation error: {internal_message}")
+        return JsonResponse({"status": "error", "message": user_message}, status=status_code)
 
 
 @api_view(["POST"])
