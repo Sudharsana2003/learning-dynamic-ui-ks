@@ -1,7 +1,11 @@
 {
   "common": {
     "ok": "சரி",
-    "close": "மூடு"
+    "close": "மூடு",
+    "coming_soon_popup": {
+      "title": "விரைவில்",
+      "message": "வெகுமதி காயின் அம்சம் விரைவில் வரும்."
+    }
   },
   "forced_update_screen": {
     "title": "புதுப்பிப்பு தேவை",

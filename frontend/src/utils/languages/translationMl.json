@@ -1,7 +1,11 @@
 {
   "common": {
     "ok": "ശരി",
-    "close": "അടയ്ക്കുക"
+    "close": "അടയ്ക്കുക",
+    "coming_soon_popup": {
+      "title": "ഉടൻ വരുന്നു",
+      "message": "റിവാർഡ് കോയിൻ ഫീച്ചർ ഉടൻ വരുന്നു."
+    }
   },
   "forced_update_screen": {
     "title": "അപ്ഡേറ്റ് ആവശ്യം",

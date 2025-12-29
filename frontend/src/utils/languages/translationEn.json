@@ -1,7 +1,11 @@
 {
   "common": {
     "ok": "OK",
-    "close": "Close"
+    "close": "Close",
+    "coming_soon_popup": {
+      "title": "Coming Soon",
+      "message": "Reward coin feature is coming soon."
+    }
   },
   "forced_update_screen": {
     "title": "Update Required",

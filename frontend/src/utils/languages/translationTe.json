@@ -1,7 +1,11 @@
 {
   "common": {
     "ok": "సరే",
-    "close": "మూసేయండి"
+    "close": "మూసేయండి",
+    "coming_soon_popup": {
+      "title": "త్వరలో",
+      "message": "రివార్డ్ కాయిన్ ఫీచర్ త్వరలో వస్తుంది."
+    }
   },
   "forced_update_screen": {
     "title": "అప్డేట్ అవసరం",
