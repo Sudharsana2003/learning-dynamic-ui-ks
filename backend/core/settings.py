@@ -38,11 +38,11 @@ LOGGING = {
     "disable_existing_loggers": False,
     "formatters": {
         "verbose": {
-            "format": "{levelname} {asctime} {module} {process:d} {thread:d} {message}",
+            "format": "[{levelname}] {asctime} {module} {process:d} {thread:d} {message}",
             "style": "{",
         },
         "simple": {
-            "format": "{levelname} {message}",
+            "format": "[{levelname}] {message}",
             "style": "{",
         },
     },
@@ -56,10 +56,6 @@ LOGGING = {
             "filename": os.path.join(BASE_DIR, "logs", "django.log"),
             "formatter": "verbose",
         },
-    },
-    "root": {
-        "handlers": ["console"],
-        "level": "INFO",
     },
     "loggers": {
         "django": {
@@ -77,7 +73,7 @@ LOGGING = {
             "level": "INFO",
             "propagate": False,
         },
-        "video_access": {
+        "video_metadata": {
             "handlers": ["console", "file"],
             "level": "INFO",
             "propagate": False,
@@ -87,16 +83,15 @@ LOGGING = {
             "level": "INFO",
             "propagate": False,
         },
-        "video_metadata": {
-            "handlers": ["console", "file"],
+        "video_access": {
+            "handlers": ["console"],
             "level": "INFO",
-            "propagate": False,
+            "propagate": True,  # Allow Sentry to capture these logs
         },
-        "StreamToken": {
-            "handlers": ["console", "file"],
-            "level": "INFO",
-            "propagate": False,
-        },
+    },
+    "root": {
+        "level": "INFO",
+        "handlers": ["console"],
     },
 }
 
