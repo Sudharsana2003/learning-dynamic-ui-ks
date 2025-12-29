@@ -190,7 +190,6 @@ const VideoScreen = ({
 
   // --- My List state (server-backed) ---
   const [isInList, setIsInList] = useState(false);
-  const [listBusy, setListBusy] = useState(false);
 
   const [streamData, setStreamData] = useState<any>(
     episodePlayback?.stream_data ?? null
@@ -407,47 +406,46 @@ const VideoScreen = ({
   }, [playerInitialized, pendingPlaybackResumption, userPaused, isLocked]);
 
   const addToList = async () => {
-    setListBusy(true);
+    // Optimistic update: change UI immediately
+    setIsInList(true);
+    MyListStatusManager.getInstance().updateCache(episodeId.toString(), true);
+    
+    // Call API in background
     try {
       await addEpisodeToMyList(episodeId);
-      setIsInList(true);
-      // Update cache for instant feedback on subsequent loads
-      MyListStatusManager.getInstance().updateCache(episodeId.toString(), true);
     } catch (e) {
+      // Revert on failure
+      setIsInList(false);
+      MyListStatusManager.getInstance().updateCache(episodeId.toString(), false);
       handleError(e, "VideoScreen.addToList", {
         showAlert: true,
         fallbackMessage: "Failed to add episode to My List. Please try again.",
         retryCallback: addToList,
       });
-    } finally {
-      setListBusy(false);
     }
   };
 
   const removeFromList = async () => {
-    setListBusy(true);
+    setIsInList(false);
+    MyListStatusManager.getInstance().updateCache(episodeId.toString(), false);
+    
+    // Call API in background
     try {
       await removeEpisodesFromMyList([episodeId]);
-      setIsInList(false);
-      // Update cache for instant feedback on subsequent loads
-      MyListStatusManager.getInstance().updateCache(
-        episodeId.toString(),
-        false
-      );
     } catch (e) {
+      // Revert on failure
+      setIsInList(true);
+      MyListStatusManager.getInstance().updateCache(episodeId.toString(), true);
       handleError(e, "VideoScreen.removeFromList", {
         showAlert: true,
         fallbackMessage:
           "Failed to remove episode from My List. Please try again.",
         retryCallback: removeFromList,
       });
-    } finally {
-      setListBusy(false);
     }
   };
 
   const handleAddToList = () => {
-    if (listBusy) return;
     if (isInList) removeFromList();
     else addToList();
   };
