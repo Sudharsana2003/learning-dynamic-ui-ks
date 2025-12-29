@@ -78,7 +78,6 @@ class Show(models.Model):
         default=True, help_text="Show is visible to users when active")
     created_at = models.DateTimeField(default=timezone.now)
     tags = models.CharField(max_length=255, blank=True)
-    trailer_url = models.URLField(blank=True, null=True)
     
     # Language availability - ManyToMany for proper relational design
     disabled_languages = models.ManyToManyField(
