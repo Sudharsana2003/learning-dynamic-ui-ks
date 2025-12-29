@@ -1,7 +1,11 @@
 {
   "common": {
     "ok": "సరే",
-    "close": "మూసేయండి"
+    "close": "మూసేయండి",
+    "coming_soon_popup": {
+      "title": "త్వరలో",
+      "message": "రివార్డ్ కాయిన్ ఫీచర్ త్వరలో వస్తుంది."
+    }
   },
   "forced_update_screen": {
     "title": "అప్డేట్ అవసరం",
@@ -139,14 +143,6 @@
     "home": "హోమ్",
     "my_list": "నా జాబితా",
     "profile": "ప్రొఫైల్"
-  },
-  "genres": {
-    "action": "యాక్షన్",
-    "comedy": "కామెడీ",
-    "drama": "డ్రామా",
-    "horror": "భయం",
-    "romance": "రొమాన్స్",
-    "thriller": "థ్రిల్లర్"
   },
   "my_list_screen": {
     "my_list_alert_title": "నా జాబితా",

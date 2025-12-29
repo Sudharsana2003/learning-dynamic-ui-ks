@@ -1,5 +1,4 @@
 import React, { useEffect, useRef } from "react";
-import { useTranslation } from "react-i18next";
 import { View, StyleSheet, Pressable, ScrollView } from "react-native";
 import GlobalText from '../common/GlobalText';
 import * as Haptics from "expo-haptics";
@@ -13,7 +12,6 @@ type Props = {
 };
 
 const GenreTabs = React.memo(({ genres, active, onChange }: Props) => {
-  const { t } = useTranslation();
   const scrollViewRef = useRef<ScrollView>(null);
 
   // Auto-scroll to active tab when it changes (e.g., from swipe)
@@ -59,7 +57,7 @@ const GenreTabs = React.memo(({ genres, active, onChange }: Props) => {
                   isActive && styles.tabLabelActive
                 ]}
               >
-                {t(`genres.${g.toLowerCase()}`, { defaultValue: g })}
+                {g}
               </GlobalText>
 
               <View

@@ -124,6 +124,89 @@ class CloudflareStreamClient:
                 error_code="UPLOAD_URL_CREATION_FAILED"
             )
 
+    def create_tus_upload(self, file_size: int, **kwargs) -> CloudflareResponse:
+        """
+        Creates a TUS-compatible resumable upload endpoint for large video files.
+        
+        Uses Cloudflare's TUS protocol support for resumable uploads.
+        Recommended for files >200MB or when resume capability is needed.
+        
+        Parameters:
+        - file_size: int - Size of the file in bytes (required for TUS)
+        - max_duration_seconds: int - Maximum video duration (default from config)
+        - require_signed_urls: bool - Whether viewing requires signed URLs (default: True)
+        
+        Returns:
+            CloudflareResponse containing 'uid' (video ID) and 'tusEndpoint' (TUS upload URL)
+        """
+        import requests
+        import base64
+        
+        try:
+            upload_config = self.config.get_upload_config()
+            max_duration = kwargs.get("max_duration_seconds", upload_config["max_duration_seconds"])
+            require_signed = kwargs.get("require_signed_urls", True)
+            
+            # Build Upload-Metadata header (base64 encoded values)
+            metadata_parts = [
+                f"maxDurationSeconds {base64.b64encode(str(max_duration).encode()).decode()}"
+            ]
+            if require_signed:
+                metadata_parts.append("requiresignedurls")
+            
+            upload_metadata = ",".join(metadata_parts)
+            
+            # Call Cloudflare TUS endpoint
+            url = f"https://api.cloudflare.com/client/v4/accounts/{self.account_id}/stream?direct_user=true"
+            headers = {
+                "Authorization": f"Bearer {self.api_token}",
+                "Tus-Resumable": "1.0.0",
+                "Upload-Length": str(file_size),
+                "Upload-Metadata": upload_metadata,
+            }
+            
+            logger.info(f"Creating TUS upload endpoint for file size: {file_size} bytes")
+            
+            response = requests.post(url, headers=headers, timeout=30)
+            
+            if response.status_code in [200, 201]:
+                # TUS endpoint is in Location header
+                tus_endpoint = response.headers.get("Location")
+                
+                if not tus_endpoint:
+                    return CloudflareResponse.error_response(
+                        error="TUS endpoint not returned in Location header",
+                        error_code="TUS_ENDPOINT_MISSING"
+                    )
+                
+                # Extract video ID from the TUS endpoint URL
+                # Format: https://api.cloudflare.com/.../stream/{video_id}?tusv2=true
+                # Must strip query parameters to get clean video ID
+                video_id_with_params = tus_endpoint.rstrip('/').split('/')[-1]
+                video_id = video_id_with_params.split('?')[0]  # Remove query params like ?tusv2=true
+                
+                logger.info(f"Successfully created TUS upload endpoint for video ID: {video_id}")
+                
+                return CloudflareResponse.success_response({
+                    "uid": video_id,
+                    "tusEndpoint": tus_endpoint,
+                    "uploadURL": tus_endpoint,  # For compatibility with existing frontend
+                })
+            else:
+                error_msg = f"TUS endpoint creation failed: {response.status_code} - {response.text}"
+                logger.error(error_msg)
+                return CloudflareResponse.error_response(
+                    error=error_msg,
+                    error_code="TUS_ENDPOINT_CREATION_FAILED"
+                )
+                
+        except Exception as e:
+            logger.error(f"Failed to create TUS upload endpoint: {e}")
+            return CloudflareResponse.error_response(
+                error=f"Failed to create TUS endpoint: {str(e)}",
+                error_code="TUS_ENDPOINT_EXCEPTION"
+            )
+
     def _convert_google_drive_url(self, url: str) -> str:
         """
         Convert Google Drive share URLs to direct download URLs.

@@ -78,10 +78,10 @@ export const continueWatchingAPI = {
   /**
    * Get episodes with partial progress for continue watching section
    */
-  getContinueWatchingEpisodes: async (limit = 10, genreFilter?: string): Promise<ContinueWatchingEpisode[]> => {
+  getContinueWatchingEpisodes: async (limit = 10, genreId?: number): Promise<ContinueWatchingEpisode[]> => {
     const params = new URLSearchParams({ limit: limit.toString() });
-    if (genreFilter && genreFilter !== 'New') {
-      params.append('genre', genreFilter);
+    if (genreId) {
+      params.append('genre_id', genreId.toString());
     }
     const response = await apiClient.get(`/user_progress/continue-watching/episodes/?${params}`);
     return response.data.continue_watching;
@@ -90,10 +90,10 @@ export const continueWatchingAPI = {
   /**
    * Get series with their resume episode for carousel display
    */
-  getContinueWatchingSeries: async (limit = 6, genreFilter?: string): Promise<ContinueWatchingSeries[]> => {
+  getContinueWatchingSeries: async (limit = 6, genreId?: number): Promise<ContinueWatchingSeries[]> => {
     const params = new URLSearchParams({ limit: limit.toString() });
-    if (genreFilter && genreFilter !== 'New') {
-      params.append('genre', genreFilter);
+    if (genreId) {
+      params.append('genre_id', genreId.toString());
     }
     const response = await apiClient.get(`/user_progress/continue-watching/series/?${params}`);
     return response.data.continue_watching_series;
@@ -124,10 +124,10 @@ export const continueWatchingAPI = {
   /**
    * Get completed series that can be watched again
    */
-  getWatchAgainSeries: async (limit: number = 6, genreFilter?: string): Promise<WatchAgainSeries[]> => {
+  getWatchAgainSeries: async (limit: number = 6, genreId?: number): Promise<WatchAgainSeries[]> => {
     const params = new URLSearchParams({ limit: limit.toString() });
-    if (genreFilter && genreFilter !== 'New') {
-      params.append('genre', genreFilter);
+    if (genreId) {
+      params.append('genre_id', genreId.toString());
     }
     const response = await apiClient.get(`/user_progress/watch-again/series/?${params}`);
     return response.data.watch_again_series || [];
@@ -136,10 +136,10 @@ export const continueWatchingAPI = {
   /**
    * Get completed episodes that can be watched again  
    */
-  getWatchAgainEpisodes: async (limit: number = 10, genreFilter?: string): Promise<WatchAgainEpisode[]> => {
+  getWatchAgainEpisodes: async (limit: number = 10, genreId?: number): Promise<WatchAgainEpisode[]> => {
     const params = new URLSearchParams({ limit: limit.toString() });
-    if (genreFilter && genreFilter !== 'New') {
-      params.append('genre', genreFilter);
+    if (genreId) {
+      params.append('genre_id', genreId.toString());
     }
     const response = await apiClient.get(`/user_progress/watch-again/episodes/?${params}`);
     return response.data.watch_again_episodes || [];

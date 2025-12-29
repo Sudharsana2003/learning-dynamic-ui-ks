@@ -56,7 +56,6 @@ class ShowListSerializer(serializers.ModelSerializer):
             "created_at",
             "tags",
             "episode_count",
-            "trailer_url",
             "reserved_count",
             "total_views",
         ]

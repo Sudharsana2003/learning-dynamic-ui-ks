@@ -919,9 +919,20 @@
 {% endblock %}
 
 {% block extra_js %}
+<!-- TUS Resumable Upload Client for Cloudflare Stream -->
+<script src="https://cdn.jsdelivr.net/npm/tus-js-client@4.1.0/dist/tus.min.js"></script>
 <script>
 const EPISODE_ID = {{ episode.id }};
 const CSRF_TOKEN = '{{ csrf_token }}';
+
+// Helper function for displaying file sizes
+function formatBytes(bytes) {
+    if (bytes === 0) return '0 Bytes';
+    const k = 1024;
+    const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
+}
 
 // Update preferred provider
 function updatePreferredProvider(provider) {
@@ -948,7 +959,11 @@ function updatePreferredProvider(provider) {
     .catch(error => console.error('Error:', error));
 }
 
-// Cloudflare upload functions
+// Cloudflare upload functions - Hybrid approach:
+// - Files <= 200 MB: Use basic direct upload (faster, simpler)
+// - Files > 200 MB: Use TUS resumable upload (required for large files)
+const CLOUDFLARE_BASIC_UPLOAD_LIMIT = 200 * 1024 * 1024; // 200 MB
+
 function uploadToCloudflare(file) {
     {% if not user_permissions.content.can_create %}
         showNotification('Manager or higher permission required to upload', 'error');
@@ -962,13 +977,29 @@ function uploadToCloudflare(file) {
     
     progressDiv.style.display = 'block';
     progressText.textContent = 'Preparing upload...';
+    progressBar.style.width = '0%';
+    progressBar.textContent = '0%';
     
-    // Step 1: Get upload URL from backend
+    // Choose upload method based on file size
+    if (file.size <= CLOUDFLARE_BASIC_UPLOAD_LIMIT) {
+        // Use basic direct upload for smaller files (faster, no chunk alignment issues)
+        uploadToCloudflareBasic(file, progressDiv, progressBar, progressText);
+    } else {
+        // Use TUS resumable upload for large files
+        uploadToCloudfareTUS(file, progressDiv, progressBar, progressText);
+    }
+}
+
+// Basic direct upload for files <= 200 MB
+function uploadToCloudflareBasic(file, progressDiv, progressBar, progressText) {
+    // Step 1: Get basic upload URL from backend
     fetch(`/dashboard/api/episodes/${EPISODE_ID}/upload-cloudflare/`, {
         method: 'POST',
         headers: {
-            'X-CSRFToken': CSRF_TOKEN
-        }
+            'X-CSRFToken': CSRF_TOKEN,
+            'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ file_size: file.size, use_basic: true })
     })
     .then(response => response.json())
     .then(data => {
@@ -976,53 +1007,112 @@ function uploadToCloudflare(file) {
             throw new Error(data.error || 'Failed to get upload URL');
         }
         
-        // Step 2: Upload directly to Cloudflare using simple PUT
-        // Cloudflare's direct_upload endpoint accepts PUT with raw file
-        const xhr = new XMLHttpRequest();
+        progressText.textContent = 'Starting upload...';
+        console.log('Starting basic upload to:', data.upload_url);
         
-        xhr.upload.addEventListener('progress', (e) => {
-            if (e.lengthComputable) {
-                const percentComplete = (e.loaded / e.total) * 100;
-                progressBar.style.width = percentComplete + '%';
-                progressBar.textContent = Math.round(percentComplete) + '%';
-                progressText.textContent = `Uploading... ${Math.round(percentComplete)}%`;
-            }
-        });
-        
-        xhr.addEventListener('load', () => {
-            console.log('Upload response status:', xhr.status);
-            console.log('Upload response text:', xhr.responseText);
-            
-            if (xhr.status === 200 || xhr.status === 201) {
-                progressText.textContent = 'Upload complete! Processing video...';
-                showNotification('Upload successful! Video is being processed.', 'success');
-                
-                // Start polling for status updates
-                pollCloudflareStatus();
-            } else {
-                console.error('Upload failed with status:', xhr.status, xhr.statusText);
-                console.error('Response:', xhr.responseText);
-                showNotification(`Upload failed: ${xhr.status} - ${xhr.statusText}`, 'error');
-                progressDiv.style.display = 'none';
-            }
-        });
-        
-        xhr.addEventListener('error', (e) => {
-            console.error('XHR error event:', e);
-            console.error('XHR status:', xhr.status);
-            console.error('XHR response:', xhr.responseText);
-            showNotification('Network error during upload', 'error');
-            progressDiv.style.display = 'none';
-        });
-        
-        // Cloudflare direct upload accepts multipart/form-data
+        // Step 2: Upload using XHR for progress tracking
         const formData = new FormData();
         formData.append('file', file);
         
-        xhr.open('POST', data.upload_url);
+        const xhr = new XMLHttpRequest();
+        xhr.open('POST', data.upload_url, true);
+        
+        xhr.upload.onprogress = function(e) {
+            if (e.lengthComputable) {
+                const percentage = ((e.loaded / e.total) * 100).toFixed(1);
+                progressBar.style.width = percentage + '%';
+                progressBar.textContent = Math.round(percentage) + '%';
+                progressText.textContent = `Uploading... ${percentage}% (${formatBytes(e.loaded)} / ${formatBytes(e.total)})`;
+            }
+        };
+        
+        xhr.onload = function() {
+            if (xhr.status >= 200 && xhr.status < 300) {
+                console.log('Basic upload completed successfully');
+                progressText.textContent = 'Upload complete! Processing video...';
+                progressBar.style.width = '100%';
+                progressBar.textContent = '100%';
+                showNotification('Upload successful! Video is being processed.', 'success');
+                pollCloudflareStatus();
+            } else {
+                console.error('Upload failed:', xhr.status, xhr.responseText);
+                showNotification('Upload failed: ' + xhr.statusText, 'error');
+                progressDiv.style.display = 'none';
+            }
+        };
+        
+        xhr.onerror = function() {
+            console.error('Upload error');
+            showNotification('Upload failed due to network error', 'error');
+            progressDiv.style.display = 'none';
+        };
+        
         xhr.send(formData);
     })
     .catch(error => {
+        console.error('Upload preparation error:', error);
+        showNotification('Error: ' + error.message, 'error');
+        progressDiv.style.display = 'none';
+    });
+}
+
+// TUS resumable upload for files > 200 MB
+function uploadToCloudfareTUS(file, progressDiv, progressBar, progressText) {
+    // Step 1: Get TUS upload URL from backend
+    fetch(`/dashboard/api/episodes/${EPISODE_ID}/upload-cloudflare/`, {
+        method: 'POST',
+        headers: {
+            'X-CSRFToken': CSRF_TOKEN,
+            'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ file_size: file.size })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (!data.success) {
+            throw new Error(data.error || 'Failed to get upload URL');
+        }
+        
+        progressText.textContent = 'Starting upload...';
+        console.log('Starting TUS upload to:', data.upload_url);
+        
+        // Step 2: Upload using TUS protocol for resumable chunked uploads
+        const upload = new tus.Upload(file, {
+            endpoint: data.upload_url,
+            chunkSize: 50 * 1024 * 1024,  // 50 MB chunks (Cloudflare minimum 5MB, must be 256 KiB multiple)
+            retryDelays: [0, 3000, 5000, 10000, 20000],  // Retry on failure
+            metadata: {
+                filename: file.name,
+                filetype: file.type || 'video/mp4'
+            },
+            onError: function(error) {
+                console.error('TUS upload failed:', error);
+                showNotification('Upload failed: ' + error.message, 'error');
+                progressDiv.style.display = 'none';
+            },
+            onProgress: function(bytesUploaded, bytesTotal) {
+                const percentage = ((bytesUploaded / bytesTotal) * 100).toFixed(1);
+                progressBar.style.width = percentage + '%';
+                progressBar.textContent = Math.round(percentage) + '%';
+                progressText.textContent = `Uploading... ${percentage}% (${formatBytes(bytesUploaded)} / ${formatBytes(bytesTotal)})`;
+            },
+            onSuccess: function() {
+                console.log('TUS upload completed successfully');
+                progressText.textContent = 'Upload complete! Processing video...';
+                progressBar.style.width = '100%';
+                progressBar.textContent = '100%';
+                showNotification('Upload successful! Video is being processed.', 'success');
+                
+                // Start polling for status updates (video ID already saved by backend)
+                pollCloudflareStatus();
+            }
+        });
+        
+        // Start the upload
+        upload.start();
+    })
+    .catch(error => {
+        console.error('Upload preparation error:', error);
         showNotification('Error: ' + error.message, 'error');
         progressDiv.style.display = 'none';
     });
@@ -1318,7 +1408,7 @@ document.getElementById('bunny-upload-zone')?.addEventListener('drop', (e) => {
     }
 });
 
-// Audio Track Upload Functions
+// Audio Track Upload Functions using TUS resumable upload protocol
 function uploadTrackToCloudflare(trackId, languageName) {
     {% if not user_permissions.content.can_create %}
         showNotification('Manager or higher permission required to upload', 'error');
@@ -1338,7 +1428,7 @@ function uploadTrackToCloudflare(trackId, languageName) {
             
             // Show initializing state
             progressDiv.style.display = 'block';
-            progressBar.style.width = '100%';
+            progressBar.style.width = '0%';
             progressBar.classList.add('progress-bar-striped', 'progress-bar-animated');
             progressBar.textContent = 'Initializing upload...';
             showNotification(`Preparing to upload ${languageName} video...`, 'info');
@@ -1349,87 +1439,209 @@ function uploadTrackToCloudflare(trackId, languageName) {
                 uploadZone.style.opacity = '0.6';
             }
             
-            // Step 1: Get upload URL for THIS LANGUAGE TRACK (not main episode)
-            fetch(`/dashboard/api/audio-tracks/${trackId}/upload-cloudflare/`, {
-                method: 'POST',
-                headers: { 'X-CSRFToken': CSRF_TOKEN }
-            })
-            .then(response => response.json())
-            .then(data => {
-                if (!data.success) {
-                    showNotification('Failed: ' + (data.error || 'Unknown error'), 'error');
-                    progressDiv.style.display = 'none';
-                    if (uploadZone) {
-                        uploadZone.style.pointerEvents = 'auto';
-                        uploadZone.style.opacity = '1';
-                    }
-                    return;
-                }
-                
-                // Step 2: Upload directly to Cloudflare
-                progressBar.textContent = 'Uploading to Cloudflare...';
-                progressBar.style.width = '0%';
-                progressBar.classList.remove('progress-bar-striped', 'progress-bar-animated');
-                
-                const xhr = new XMLHttpRequest();
-                
-                xhr.upload.addEventListener('progress', (e) => {
-                    if (e.lengthComputable) {
-                        const percent = Math.round((e.loaded / e.total) * 100);
-                        progressBar.style.width = percent + '%';
-                        progressBar.textContent = `Uploading: ${percent}%`;
-                    }
-                });
-                
-                xhr.addEventListener('load', () => {
-                    if (xhr.status === 200 || xhr.status === 201) {
-                        // Video ID already saved by backend - no need to update again
-                        progressBar.style.width = '100%';
-                        progressBar.classList.add('progress-bar-striped', 'progress-bar-animated', 'bg-warning');
-                        progressBar.textContent = 'Upload complete - Processing...';
-                        
-                        // Update status badge to show processing
-                        if (statusBadge) {
-                            statusBadge.className = 'badge bg-warning processing-badge';
-                            statusBadge.innerHTML = '<i class="fas fa-spinner fa-spin"></i> processing';
-                        }
-                        
-                        showNotification(`${languageName} uploaded successfully! Video is now processing...`, 'success');
-                        
-                        // Show processing overlay on empty upload zone only
-                        const processingOverlay = document.getElementById(`track-${trackId}-cloudflare-processing-overlay`);
-                        
-                        // Keep progress bar visible with processing animation
-                        setTimeout(() => {
-                            progressDiv.style.display = 'none';
-                            
-                            // Show processing overlay only for empty upload zones
-                            if (processingOverlay) {
-                                processingOverlay.style.display = 'flex';
-                            }
-                            
-                            // Start polling for status updates
-                            pollLanguageVersionStatus(trackId, languageName);
-                        }, 2000);
-                    } else {
-                        showNotification('Upload failed', 'error');
-                        progressDiv.style.display = 'none';
-                        if (uploadZone) {
-                            uploadZone.style.pointerEvents = 'auto';
-                            uploadZone.style.opacity = '1';
-                        }
-                    }
-                });
-                
-                // Cloudflare direct upload accepts multipart/form-data
-                const formData = new FormData();
-                formData.append('file', file);
-                
-                xhr.open('POST', data.upload_url);
-                xhr.send(formData);
-            });
+            // Choose upload method based on file size
+            if (file.size <= CLOUDFLARE_BASIC_UPLOAD_LIMIT) {
+                // Use basic direct upload for smaller files (faster, no chunk alignment issues)
+                uploadTrackToCloudflareBasic(file, trackId, languageName, progressDiv, progressBar, statusBadge, uploadZone);
+            } else {
+                // Use TUS resumable upload for large files
+                uploadTrackToCloudfareTUS(file, trackId, languageName, progressDiv, progressBar, statusBadge, uploadZone);
+            }
         }
     };
+    
+    // Trigger file picker dialog
+    fileInput.click();
+}
+
+// Basic direct upload for language track files <= 200 MB
+function uploadTrackToCloudflareBasic(file, trackId, languageName, progressDiv, progressBar, statusBadge, uploadZone) {
+    // Step 1: Get basic upload URL for THIS LANGUAGE TRACK
+    fetch(`/dashboard/api/audio-tracks/${trackId}/upload-cloudflare/`, {
+        method: 'POST',
+        headers: {
+            'X-CSRFToken': CSRF_TOKEN,
+            'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ file_size: file.size, use_basic: true })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (!data.success) {
+            showNotification('Failed: ' + (data.error || 'Unknown error'), 'error');
+            progressDiv.style.display = 'none';
+            if (uploadZone) {
+                uploadZone.style.pointerEvents = 'auto';
+                uploadZone.style.opacity = '1';
+            }
+            return;
+        }
+        
+        progressBar.textContent = 'Starting upload...';
+        progressBar.style.width = '0%';
+        progressBar.classList.remove('progress-bar-striped', 'progress-bar-animated');
+        
+        console.log(`Starting basic upload for ${languageName} track to:`, data.upload_url);
+        
+        // Step 2: Upload using XHR for progress tracking
+        const formData = new FormData();
+        formData.append('file', file);
+        
+        const xhr = new XMLHttpRequest();
+        xhr.open('POST', data.upload_url, true);
+        
+        xhr.upload.onprogress = function(e) {
+            if (e.lengthComputable) {
+                const percentage = ((e.loaded / e.total) * 100).toFixed(1);
+                progressBar.style.width = percentage + '%';
+                progressBar.textContent = `Uploading: ${Math.round(percentage)}% (${formatBytes(e.loaded)} / ${formatBytes(e.total)})`;
+            }
+        };
+        
+        xhr.onload = function() {
+            if (xhr.status >= 200 && xhr.status < 300) {
+                console.log(`Basic upload completed for ${languageName} track`);
+                progressBar.style.width = '100%';
+                progressBar.classList.add('progress-bar-striped', 'progress-bar-animated', 'bg-warning');
+                progressBar.textContent = 'Upload complete - Processing...';
+                
+                if (statusBadge) {
+                    statusBadge.className = 'badge bg-warning processing-badge';
+                    statusBadge.innerHTML = '<i class="fas fa-spinner fa-spin"></i> processing';
+                }
+                
+                showNotification(`${languageName} uploaded successfully! Video is now processing...`, 'success');
+                
+                const processingOverlay = document.getElementById(`track-${trackId}-cloudflare-processing-overlay`);
+                
+                setTimeout(() => {
+                    progressDiv.style.display = 'none';
+                    if (processingOverlay) {
+                        processingOverlay.style.display = 'flex';
+                    }
+                    pollLanguageVersionStatus(trackId, languageName);
+                }, 2000);
+            } else {
+                console.error('Upload failed:', xhr.status, xhr.responseText);
+                showNotification(`Upload failed for ${languageName}: ` + xhr.statusText, 'error');
+                progressDiv.style.display = 'none';
+                if (uploadZone) {
+                    uploadZone.style.pointerEvents = 'auto';
+                    uploadZone.style.opacity = '1';
+                }
+            }
+        };
+        
+        xhr.onerror = function() {
+            console.error('Upload error');
+            showNotification(`Upload failed for ${languageName} due to network error`, 'error');
+            progressDiv.style.display = 'none';
+            if (uploadZone) {
+                uploadZone.style.pointerEvents = 'auto';
+                uploadZone.style.opacity = '1';
+            }
+        };
+        
+        xhr.send(formData);
+    })
+    .catch(error => {
+        console.error('Upload preparation error:', error);
+        showNotification('Error: ' + error.message, 'error');
+        progressDiv.style.display = 'none';
+        if (uploadZone) {
+            uploadZone.style.pointerEvents = 'auto';
+            uploadZone.style.opacity = '1';
+        }
+    });
+}
+
+// TUS resumable upload for language track files > 200 MB
+function uploadTrackToCloudfareTUS(file, trackId, languageName, progressDiv, progressBar, statusBadge, uploadZone) {
+    // Step 1: Get TUS upload URL for THIS LANGUAGE TRACK
+    fetch(`/dashboard/api/audio-tracks/${trackId}/upload-cloudflare/`, {
+        method: 'POST',
+        headers: {
+            'X-CSRFToken': CSRF_TOKEN,
+            'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ file_size: file.size })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (!data.success) {
+            showNotification('Failed: ' + (data.error || 'Unknown error'), 'error');
+            progressDiv.style.display = 'none';
+            if (uploadZone) {
+                uploadZone.style.pointerEvents = 'auto';
+                uploadZone.style.opacity = '1';
+            }
+            return;
+        }
+        
+        progressBar.textContent = 'Starting upload...';
+        progressBar.style.width = '0%';
+        progressBar.classList.remove('progress-bar-striped', 'progress-bar-animated');
+        
+        console.log(`Starting TUS upload for ${languageName} track to:`, data.upload_url);
+        
+        const upload = new tus.Upload(file, {
+            endpoint: data.upload_url,
+            chunkSize: 50 * 1024 * 1024,  // 50 MB chunks (Cloudflare minimum 5MB, must be 256 KiB multiple)
+            retryDelays: [0, 3000, 5000, 10000, 20000],
+            metadata: {
+                filename: file.name,
+                filetype: file.type || 'video/mp4'
+            },
+            onError: function(error) {
+                console.error('TUS upload failed for track:', error);
+                showNotification(`Upload failed for ${languageName}: ` + error.message, 'error');
+                progressDiv.style.display = 'none';
+                if (uploadZone) {
+                    uploadZone.style.pointerEvents = 'auto';
+                    uploadZone.style.opacity = '1';
+                }
+            },
+            onProgress: function(bytesUploaded, bytesTotal) {
+                const percentage = ((bytesUploaded / bytesTotal) * 100).toFixed(1);
+                progressBar.style.width = percentage + '%';
+                progressBar.textContent = `Uploading: ${Math.round(percentage)}% (${formatBytes(bytesUploaded)} / ${formatBytes(bytesTotal)})`;
+            },
+            onSuccess: function() {
+                console.log(`TUS upload completed for ${languageName} track`);
+                progressBar.style.width = '100%';
+                progressBar.classList.add('progress-bar-striped', 'progress-bar-animated', 'bg-warning');
+                progressBar.textContent = 'Upload complete - Processing...';
+                
+                if (statusBadge) {
+                    statusBadge.className = 'badge bg-warning processing-badge';
+                    statusBadge.innerHTML = '<i class="fas fa-spinner fa-spin"></i> processing';
+                }
+                
+                showNotification(`${languageName} uploaded successfully! Video is now processing...`, 'success');
+                
+                const processingOverlay = document.getElementById(`track-${trackId}-cloudflare-processing-overlay`);
+                
+                setTimeout(() => {
+                    progressDiv.style.display = 'none';
+                    if (processingOverlay) {
+                        processingOverlay.style.display = 'flex';
+                    }
+                    pollLanguageVersionStatus(trackId, languageName);
+                }, 2000);
+            }
+        });
+        
+        upload.start();
+    })
+    .catch(error => {
+        console.error('Upload preparation error:', error);
+        showNotification('Error: ' + error.message, 'error');
+        progressDiv.style.display = 'none';
+        if (uploadZone) {
+            uploadZone.style.pointerEvents = 'auto';
+            uploadZone.style.opacity = '1';
+        }
+    });
     
     fileInput.click();
 }

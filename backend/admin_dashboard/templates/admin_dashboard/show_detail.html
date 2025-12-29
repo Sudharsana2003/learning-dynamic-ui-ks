@@ -53,14 +53,6 @@
                     <p><strong>Tags:</strong> {{ show.tags }}</p>
                 {% endif %}
                 
-                {% if show.trailer_url %}
-                    <p><strong>Trailer:</strong> 
-                        <a href="{{ show.trailer_url }}" target="_blank" class="btn btn-sm btn-outline-primary">
-                            <i class="fas fa-play"></i> View Trailer
-                        </a>
-                    </p>
-                {% endif %}
-                
                 <p><strong>Status:</strong>
                     {% if show.is_coming_soon %}
                         <span class="badge bg-warning">Coming Soon</span>

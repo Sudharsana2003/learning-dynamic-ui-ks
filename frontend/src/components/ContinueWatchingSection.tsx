@@ -14,21 +14,21 @@ import { useContinueWatching } from '../hooks/useContinueWatching';
 interface ContinueWatchingSectionProps {
   onSeriesPress: (showId: number, episodeId: number) => void;
   limit?: number;
-  genreFilter?: string;
+  genreId?: number | null;
   isScreenFocused?: boolean;
 }
 
 export const ContinueWatchingSection: React.FC<ContinueWatchingSectionProps> = ({
   onSeriesPress,
   limit = 6,
-  genreFilter,
+  genreId,
   isScreenFocused = true
 }) => {
   const { 
     series, 
     isLoading, 
     error
-  } = useContinueWatching(limit, limit, true, genreFilter, isScreenFocused);
+  } = useContinueWatching(limit, limit, true, genreId, isScreenFocused);
 
   // Don't render if no content and not loading
   if (!isLoading && !series.length) {

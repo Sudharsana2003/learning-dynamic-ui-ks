@@ -426,11 +426,8 @@ class BunnyStreamClient:
                 stream_url = f"https://{pull_zone_hostname}/{path_string}/{video_id}/playlist.m3u8"
 
                 logger.info(f"Generated path-based signed URL for video {video_id}")
-                logger.info(f"Bunny signed URL: {stream_url[:100]}...")
 
             logger.debug(f"Token expires in {expires_in}s")
-            logger.info(
-                "Generated signed URL using official Bunny CDN token authentication algorithm")
 
             # Log token details for debugging (first 10 chars only for security)
             logger.debug(

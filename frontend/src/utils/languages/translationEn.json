@@ -1,7 +1,11 @@
 {
   "common": {
     "ok": "OK",
-    "close": "Close"
+    "close": "Close",
+    "coming_soon_popup": {
+      "title": "Coming Soon",
+      "message": "Reward coin feature is coming soon."
+    }
   },
   "forced_update_screen": {
     "title": "Update Required",
@@ -139,14 +143,6 @@
     "home": "Home",
     "my_list": "My List",
     "profile": "Profile"
-  },
-  "genres": {
-    "action": "Action",
-    "comedy": "Comedy",
-    "drama": "Drama",
-    "horror": "Horror",
-    "romance": "Romance",
-    "thriller": "Thriller"
   },
   "my_list_screen": {
     "my_list_alert_title": "My List",

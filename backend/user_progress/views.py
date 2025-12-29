@@ -1,4 +1,5 @@
 import logging
+import time
 
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
@@ -209,6 +210,7 @@ class EpisodeVideoStreamView(APIView):
         6. Log access attempt
         7. Return streaming data
         """
+        start_time = time.time()
         try:
             serializer = VideoAccessRequestSerializer(data=request.data)
             if not serializer.is_valid():
@@ -218,11 +220,16 @@ class EpisodeVideoStreamView(APIView):
             language_code = serializer.validated_data.get("language_code")
 
             result = self._handle_stream_request(request, episode_id, language_code)
+            
+            # Log execution time
+            duration = time.time() - start_time
+            logger.info(f"Video stream request completed: {duration:.3f}s")
 
             return result
 
         except Exception as e:
-            logger.error(f"Error in video stream request: {str(e)}")
+            duration = time.time() - start_time
+            logger.error(f"Video stream request failed: {duration:.3f}s")
             return Response(
                 {"error": "Internal server error"},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR
@@ -230,15 +237,20 @@ class EpisodeVideoStreamView(APIView):
 
     def _handle_stream_request(self, request, episode_id, language_code=None):
         """Handle the actual stream request with user language preference support"""
+        stream_start_time = time.time()
         try:
+            # Step 1: Fetch episode from database
+            step_start = time.time()
             episode = get_object_or_404(Episode, id=episode_id, is_active=True)
+            logger.info(f"Episode fetched from database: {time.time() - step_start:.3f}s")
 
             # Access logging with user context
             user_agent = request.META.get("HTTP_USER_AGENT", "")
 
-            # Determine preferred language for stream
+            # Step 2: Determine preferred language for stream
+            step_start = time.time()
             preferred_language = self._determine_preferred_language(request.user, episode, language_code)
-            logger.info(f"Stream request for episode {episode_id}: user preferred language = {preferred_language}")
+            logger.info(f"Language determined for stream: {time.time() - step_start:.3f}s")
 
             # Check if episode is streamable
             if not episode.is_streamable:
@@ -273,16 +285,15 @@ class EpisodeVideoStreamView(APIView):
 
             # Duration determination for debugging
 
-            # Perform entitlement check
+            # Step 3: Perform entitlement check
+            step_start = time.time()
             unlock_service = EpisodeUnlockService()
             try:
                 access_check = unlock_service.check_episode_access(
                     request.user, episode_id)
+                logger.info(f"Access check completed: {time.time() - step_start:.3f}s")
             except Exception as e:
-                logger.error(
-                    f"Failed to check episode access: user={request.user.id}, "
-                    f"episode={episode_id}, error={str(e)}"
-                )
+                logger.error(f"Access check failed: {time.time() - step_start:.3f}s")
                 return Response(
                     {"error": "Access verification failed",
                         "detail": "Please try again later"},
@@ -332,18 +343,17 @@ class EpisodeVideoStreamView(APIView):
                         f"user={request.user.id}, episode={episode_id}, error={str(e)}"
                     )
 
-            # Generate authenticated streaming URL with validated duration and language support
+            # Step 4: Generate authenticated streaming URL with validated duration and language support
+            step_start = time.time()
             try:
                 stream_url, active_provider = self._create_provider_stream_url(
                     episode=episode,
                     expires_in=safe_duration,
                     language_code=preferred_language
                 )
+                logger.info(f"Signed URL generated: {time.time() - step_start:.3f}s")
             except Exception as e:
-                logger.error(
-                    f"Failed to create stream URL: user={request.user.id}, "
-                    f"episode={episode_id}, language={language_code}, error={str(e)}"
-                )
+                logger.error(f"Signed URL generation failed: {time.time() - step_start:.3f}s")
                 return Response(
                     {"error": "Failed to generate streaming URL", "detail": str(e)},
                     status=status.HTTP_500_INTERNAL_SERVER_ERROR,
@@ -441,6 +451,10 @@ class EpisodeVideoStreamView(APIView):
                         "token_expires_in": safe_duration,
                     }
                 }
+                
+                # Log successful stream request with timing
+                stream_duration = time.time() - stream_start_time
+                logger.info(f"Stream URL response ready: {stream_duration:.3f}s")
 
                 return Response(response_data, status=status.HTTP_200_OK)
             except Exception as e:
@@ -454,6 +468,11 @@ class EpisodeVideoStreamView(APIView):
                 )
 
         except Episode.DoesNotExist:
+            stream_duration = time.time() - stream_start_time
+            logger.error(
+                f"Episode not found after {stream_duration:.3f}s: "
+                f"user={request.user.id}, episode_id={episode_id}"
+            )
             logger.error(
                 f"Episode not found: user={request.user.id}, "
                 f"episode_id={episode_id}"
@@ -463,18 +482,20 @@ class EpisodeVideoStreamView(APIView):
                 status=status.HTTP_404_NOT_FOUND,
             )
         except ValidationError as e:
+            stream_duration = time.time() - stream_start_time
             logger.error(
-                f"Validation error: user={request.user.id}, "
-                f"episode={episode_id}, error={str(e)}"
+                f"Validation error after {stream_duration:.3f}s: "
+                f"user={request.user.id}, episode={episode_id}, error={str(e)}"
             )
             return Response(
                 {"error": "Invalid request data", "detail": str(e)},
                 status=status.HTTP_400_BAD_REQUEST,
             )
         except Exception as e:
+            stream_duration = time.time() - stream_start_time
             logger.error(
-                f"Video streaming error: user={request.user.id}, "
-                f"episode={episode_id}, error={str(e)}"
+                f"Video streaming error after {stream_duration:.3f}s: "
+                f"user={request.user.id}, episode={episode_id}, error={str(e)}"
             )
             return Response(
                 {"error": "Internal server error"},
@@ -1780,18 +1801,21 @@ class HomeScreenView(APIView):
         language = get_request_language(request)
         activate_request_language(language)
         user = request.user
-        genre_name = request.query_params.get("genre")
+        genre_id = request.query_params.get("genre_id")
         page = int(request.query_params.get("page", 1))
         limit = int(request.query_params.get("limit", 10))
         section = request.query_params.get("section")  # Load specific section
 
         genre_filter = {}
-        if genre_name and genre_name.lower() != "new":
+        if genre_id:
             from contents.models import Genre
-            genre_obj = Genre.objects.filter(
-                name__iexact=genre_name, is_active=True).first()
-            if genre_obj:
-                genre_filter = {"genre": genre_obj}
+            try:
+                genre_obj = Genre.objects.filter(
+                    id=int(genre_id), is_active=True).first()
+                if genre_obj:
+                    genre_filter = {"genre": genre_obj}
+            except (ValueError, TypeError):
+                pass 
 
         # Calculate pagination offset
         offset = (page - 1) * limit
@@ -2464,19 +2488,19 @@ class MyListActionsViewSet(viewsets.ViewSet):
 def continue_watching_episodes(request):
     """Returns episodes for continue watching based on: most recent episode is NOT last OR is last but NOT completed"""
     limit = int(request.GET.get('limit', 10))
-    genre_name = request.GET.get('genre')
+    genre_id = request.GET.get('genre_id')
 
     from contents.models import Show
 
     # Build genre filter if specified
     genre_filter = {}
-    if genre_name and genre_name.lower() != 'new':
+    if genre_id:
         try:
             from contents.models import Genre
-            genre = Genre.objects.get(name=genre_name)
+            genre = Genre.objects.get(id=int(genre_id), is_active=True)
             genre_filter['genre'] = genre
-        except Genre.DoesNotExist:
-            pass  # If genre doesn't exist, ignore filter
+        except (Genre.DoesNotExist, ValueError, TypeError):
+            pass  # If genre doesn't exist or invalid id, ignore filter
 
     # Get all shows that have been watched, applying genre filter if specified
     watched_shows_qs = EpisodeResumeState.objects.filter(
@@ -2562,19 +2586,19 @@ def continue_watching_episodes(request):
 def continue_watching_series(request):
     """Returns series for continue watching based on: most recent episode is NOT last OR is last but NOT completed"""
     limit = int(request.GET.get('limit', 6))
-    genre_name = request.GET.get('genre')
+    genre_id = request.GET.get('genre_id')
 
     from contents.models import Show
 
     # Build genre filter if specified
     genre_filter = {}
-    if genre_name and genre_name.lower() != 'new':
+    if genre_id:
         try:
             from contents.models import Genre
-            genre = Genre.objects.get(name=genre_name)
+            genre = Genre.objects.get(id=int(genre_id), is_active=True)
             genre_filter['genre'] = genre
-        except Genre.DoesNotExist:
-            pass  # If genre doesn't exist, ignore filter
+        except (Genre.DoesNotExist, ValueError, TypeError):
+            pass  # If genre doesn't exist or invalid id, ignore filter
 
     # Get all shows that have been watched, applying genre filter if specified
     watched_shows_qs = EpisodeResumeState.objects.filter(
@@ -2728,19 +2752,19 @@ def next_episode_to_watch(request, show_id):
 def watch_again_series(request):
     """Returns series for watch again based on: last episode completed at least once"""
     limit = int(request.GET.get('limit', 6))
-    genre_name = request.GET.get('genre')
+    genre_id = request.GET.get('genre_id')
 
     from contents.models import Show
 
     # Build genre filter if specified
     genre_filter = {}
-    if genre_name and genre_name.lower() != 'new':
+    if genre_id:
         try:
             from contents.models import Genre
-            genre = Genre.objects.get(name=genre_name)
+            genre = Genre.objects.get(id=int(genre_id), is_active=True)
             genre_filter['genre'] = genre
-        except Genre.DoesNotExist:
-            pass  # If genre doesn't exist, ignore filter
+        except (Genre.DoesNotExist, ValueError, TypeError):
+            pass  # If genre doesn't exist or invalid id, ignore filter
 
     # Get all shows that have been watched, applying genre filter if specified
     watched_shows_qs = EpisodeResumeState.objects.filter(
@@ -2840,17 +2864,17 @@ def watch_again_series(request):
 def watch_again_episodes(request):
     """Returns completed episodes that can be watched again"""
     limit = int(request.GET.get('limit', 10))
-    genre_name = request.GET.get('genre')
+    genre_id = request.GET.get('genre_id')
 
     # Build genre filter if specified
     genre_filter = {}
-    if genre_name and genre_name.lower() != 'new':
+    if genre_id:
         try:
             from contents.models import Genre
-            genre = Genre.objects.get(name=genre_name)
+            genre = Genre.objects.get(id=int(genre_id), is_active=True)
             genre_filter['episode__show__genre'] = genre
-        except Genre.DoesNotExist:
-            pass  # If genre doesn't exist, ignore filter
+        except (Genre.DoesNotExist, ValueError, TypeError):
+            pass  # If genre doesn't exist or invalid id, ignore filter
 
     # Get completed episodes sorted by most recently completed, applying genre filter if specified
     completed_episodes_qs = EpisodeResumeState.objects.filter(

@@ -1,7 +1,11 @@
 {
   "common": {
     "ok": "சரி",
-    "close": "மூடு"
+    "close": "மூடு",
+    "coming_soon_popup": {
+      "title": "விரைவில்",
+      "message": "வெகுமதி காயின் அம்சம் விரைவில் வரும்."
+    }
   },
   "forced_update_screen": {
     "title": "புதுப்பிப்பு தேவை",
@@ -139,14 +143,6 @@
     "home": "முகப்பு",
     "my_list": "எனது பட்டியல்",
     "profile": "சுயவிவரம்"
-  },
-  "genres": {
-    "action": "அதிரடி",
-    "comedy": "நகைச்சுவை",
-    "drama": "நாடகம்",
-    "horror": "பயம்",
-    "romance": "காதல்",
-    "thriller": "த்ரில்லர்"
   },
   "my_list_screen": {
     "my_list_alert_title": "எனது பட்டியல்",

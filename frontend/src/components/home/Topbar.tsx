@@ -1,12 +1,12 @@
-import React from "react";
+import React, { useState, useCallback } from "react";
 import { View, StyleSheet, TouchableOpacity } from "react-native";
-import GlobalText from '../common/GlobalText';
-import CoinsPurchaseIcon from "../../assets/topBar/CoinsPurchaseIcon.svg";
+import GlobalText from "../common/GlobalText";
 import SearchIcon from "../../assets/topBar/Search.svg";
-import Logo from "../../assets/topBar/Logo.svg";
-import { typography } from "theme/typography";
-import { useTranslation } from "react-i18next";
+import CoinsPurchaseIcon from "../../assets/topBar/CoinsPurchaseIcon.svg";
+import GiftIcon from "../../assets/searchScreen/gift.svg";
+import ComingSoonPopup from "../common/ComingSoonPopup";
 import { scaleSize, getResponsiveSpacing } from "../../utils/responsiveUtils";
+import { useTranslation } from "react-i18next";
 
 type Props = {
   onPressSearch: () => void;
@@ -15,22 +15,48 @@ type Props = {
 
 const Topbar = React.memo(({ onPressSearch, onPressCoinPurchase }: Props) => {
   const { t } = useTranslation();
+  const [showComingSoon, setShowComingSoon] = useState(false);
+
+  const handleGiftPress = useCallback(() => {
+    setShowComingSoon(true);
+  }, []);
+
+  const handleCloseComingSoon = useCallback(() => {
+    setShowComingSoon(false);
+  }, []);
+
   return (
     <View style={styles.header}>
-      <Logo width={26} height={36} />
-      <View style={styles.headerActions}>
-        <TouchableOpacity
-          style={styles.headerIconBtn}
-          onPress={onPressSearch}
-          hitSlop={8}
-        >
-          <SearchIcon width={16} height={16} fill="#fff" />
-          <GlobalText style={typography.smallText}>{t("topbar.search")} </GlobalText>
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.coinBtn} onPress={onPressCoinPurchase}>
-          <CoinsPurchaseIcon width={32} height={32} />
-        </TouchableOpacity>
-      </View>
+      <TouchableOpacity
+        style={styles.searchBar}
+        onPress={onPressSearch}
+        activeOpacity={0.7}
+      >
+        <SearchIcon width={16} height={16} fill="#929596" />
+        <GlobalText style={styles.searchPlaceholder}>
+          {t("topbar.search")}
+        </GlobalText>
+      </TouchableOpacity>
+      <TouchableOpacity
+        style={styles.coinContainer}
+        onPress={onPressCoinPurchase}
+        activeOpacity={0.7}
+      >
+        <CoinsPurchaseIcon width={30} height={30} />
+      </TouchableOpacity>
+      <TouchableOpacity 
+        style={styles.coinContainer} 
+        activeOpacity={0.7}
+        onPress={handleGiftPress}
+      >
+        <GiftIcon width={30} height={30} />
+      </TouchableOpacity>
+
+      <ComingSoonPopup
+        visible={showComingSoon}
+        message={t("common.coming_soon_popup.message")}
+        onClose={handleCloseComingSoon}
+      />
     </View>
   );
 });
@@ -42,24 +68,32 @@ const styles = StyleSheet.create({
     paddingBottom: scaleSize(8),
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
+    gap: getResponsiveSpacing(12),
   },
-  headerActions: { 
-    flexDirection: "row", 
-    alignItems: "center", 
-    gap: getResponsiveSpacing(16) 
-  },
-  headerIconBtn: { 
-    flexDirection: "row", 
-    alignItems: "center", 
-    gap: scaleSize(6) 
-  },
-  coinBtn: {
-    width: scaleSize(32),
-    height: scaleSize(32),
-    borderRadius: scaleSize(14),
+  searchBar: {
+    flex: 1,
+    flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
+    backgroundColor: "#212121",
+    borderRadius: scaleSize(8),
+    paddingHorizontal: scaleSize(12),
+    paddingVertical: scaleSize(10),
+    borderColor: "#5C5C5C",
+    gap: scaleSize(8),
+  },
+  searchPlaceholder: {
+    color: "#929596",
+    fontSize: scaleSize(14),
+  },
+  coinContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: scaleSize(4),
+  },
+  coinBalance: {
+    color: "#FFFFFF",
+    fontSize: scaleSize(14),
+    fontWeight: "600",
   },
 });
 

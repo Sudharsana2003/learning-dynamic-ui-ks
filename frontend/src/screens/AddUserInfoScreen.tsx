@@ -26,6 +26,7 @@ const AddUserInfoScreen: React.FC = () => {
 
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState<{ fullName?: string; dob?: string }>({});
+  const [apiError, setApiError] = useState<string | null>(null);
 
   // Initialize analytics
   useScreenAnalytics("AddUserInfoScreen", { from_phone_verification: true });
@@ -37,6 +38,7 @@ const AddUserInfoScreen: React.FC = () => {
 
   const handleContinue = async () => {
     setErrors({});
+    setApiError(null);
     try {
       // Frontend validation
       await addUserInfoSchema.validate(
@@ -77,13 +79,11 @@ const AddUserInfoScreen: React.FC = () => {
         countryCode,
       });
     } catch (err) {
-      // Backend error message displayed under the relevant field (dob here)
-      setErrors((prev) => ({
-        ...prev,
-        dob:
-          getErrorMessage(err) ||
-          t("add_user_info_screen.something_went_wrong"),
-      }));
+      // API error displayed above the button
+      setApiError(
+        getErrorMessage(err) ||
+          t("add_user_info_screen.something_went_wrong")
+      );
     } finally {
       setLoading(false);
     }
@@ -105,6 +105,20 @@ const AddUserInfoScreen: React.FC = () => {
       lockToBottomOnKeyboard
       footer={
         <View style={{ marginBottom: scaleSize(54) }}>
+          {apiError && (
+            <GlobalText
+              style={[
+                typography.smallText,
+                {
+                  color: "#FF2D55",
+                  textAlign: "center",
+                  marginBottom: 12,
+                },
+              ]}
+            >
+              {apiError}
+            </GlobalText>
+          )}
           <StyledSolidButton
             title={t("add_user_info_screen.continue_button")}
             onPress={handleContinue}

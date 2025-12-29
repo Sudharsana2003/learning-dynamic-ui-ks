@@ -322,7 +322,6 @@ def show_create(request):
                         'genre') if request.POST.get('genre') else None,
                     thumbnail=request.POST.get('thumbnail', ''),
                     tags=request.POST.get('tags', ''),
-                    trailer_url=request.POST.get('trailer_url', ''),
                     is_coming_soon=request.POST.get('is_coming_soon') == 'on'
                 )
 
@@ -402,7 +401,6 @@ def show_edit(request, show_id):
                 show.genre_id = int(genre_id) if genre_id else None
                 show.thumbnail = request.POST.get('thumbnail', '')
                 show.tags = request.POST.get('tags', '')
-                show.trailer_url = request.POST.get('trailer_url', '')
                 show.is_coming_soon = request.POST.get('is_coming_soon') == 'on'
 
                 show.save()

@@ -3,6 +3,7 @@ API views for episode video management in admin dashboard.
 Supports dual-provider (Cloudflare + Bunny) uploads and multi-language tracks.
 """
 
+import json
 import logging
 from django.http import JsonResponse
 from django.views.decorators.http import require_http_methods
@@ -52,25 +53,45 @@ def update_episode_provider(request, episode_id):
 @require_http_methods(["POST"])
 def upload_cloudflare_video(request, episode_id):
     """
-    Generate Cloudflare direct upload URL for client-side upload.
+    Generate Cloudflare upload URL for client-side upload.
     
-    **DEPRECATED for language-specific videos**: This endpoint updates Episode's main video ID.
-    For language-specific videos, use upload_cloudflare_language_video() instead.
+    Hybrid approach based on file size:
+    - use_basic=True (files <= 200MB): Basic direct upload URL
+    - use_basic=False (files > 200MB): TUS resumable upload URL
+    
+    Frontend sends file_size and use_basic in request body.
     """
     try:
         episode = get_object_or_404(Episode, id=episode_id)
         
+        # Parse request body
+        try:
+            data = json.loads(request.body) if request.body else {}
+            file_size = data.get('file_size', 200 * 1024 * 1024)  # Default 200MB
+            use_basic = data.get('use_basic', False)
+        except json.JSONDecodeError:
+            file_size = 200 * 1024 * 1024
+            use_basic = False
+        
         # Create Cloudflare client
         client = CloudflareStreamClient()
         
-        # Generate upload URL for client-side upload
-        # Keep require_signed_urls=True for security (default)
-        response = client.create_direct_upload()
-        if not response.success:
-            return JsonResponse({'error': response.error}, status=500)
-        
-        upload_url = response.data['uploadURL']
-        video_id = response.data['uid']
+        if use_basic:
+            # Basic direct upload for files <= 200 MB (faster, no chunk alignment issues)
+            response = client.create_direct_upload()
+            if not response.success:
+                return JsonResponse({'error': response.error}, status=500)
+            
+            upload_url = response.data['uploadURL']
+            video_id = response.data['uid']
+        else:
+            # TUS resumable upload for files > 200 MB
+            response = client.create_tus_upload(file_size=file_size)
+            if not response.success:
+                return JsonResponse({'error': response.error}, status=500)
+            
+            upload_url = response.data['uploadURL']
+            video_id = response.data['uid']
         
         # Save video ID immediately (status will be 'pending' until upload completes)
         episode.cloudflare_video_id = video_id
@@ -93,9 +114,13 @@ def upload_cloudflare_video(request, episode_id):
 @require_http_methods(["POST"])
 def upload_cloudflare_language_video(request, track_id):
     """
-    Generate Cloudflare direct upload URL for language-specific video.
+    Generate Cloudflare upload URL for language-specific video.
     Updates Episode translation fields for cloudflare_lang_video_id.
     track_id format: "{episode_id}_{language_code}"
+    
+    Hybrid approach based on file size:
+    - use_basic=True (files <= 200MB): Basic direct upload URL
+    - use_basic=False (files > 200MB): TUS resumable upload URL
     """
     try:
         # Parse track_id to get episode_id and language_code
@@ -109,23 +134,41 @@ def upload_cloudflare_language_video(request, track_id):
         episode = get_object_or_404(Episode, id=episode_id)
         language = get_object_or_404(Language, code=language_code)
         
+        # Parse request body
+        try:
+            body = json.loads(request.body) if request.body else {}
+            file_size = body.get('file_size', 200 * 1024 * 1024)  # Default 200MB
+            use_basic = body.get('use_basic', False)
+        except json.JSONDecodeError:
+            file_size = 200 * 1024 * 1024
+            use_basic = False
+        
         # Create Cloudflare client
         client = CloudflareStreamClient()
         
-        # Generate upload URL for client-side upload
-        response = client.create_direct_upload()
-        if not response.success:
-            return JsonResponse({'error': response.error}, status=500)
-        
-        upload_url = response.data['uploadURL']
-        video_id = response.data['uid']
+        if use_basic:
+            # Basic direct upload for files <= 200 MB
+            response = client.create_direct_upload()
+            if not response.success:
+                return JsonResponse({'error': response.error}, status=500)
+            
+            upload_url = response.data['uploadURL']
+            video_id = response.data['uid']
+            logger.info(f"Generated Cloudflare basic upload for language '{language.name}' (episode={episode_id}, lang={language_code}), video_id={video_id}")
+        else:
+            # TUS resumable upload for files > 200 MB
+            response = client.create_tus_upload(file_size=file_size)
+            if not response.success:
+                return JsonResponse({'error': response.error}, status=500)
+            
+            upload_url = response.data['uploadURL']
+            video_id = response.data['uid']
+            logger.info(f"Generated Cloudflare TUS upload for language '{language.name}' (episode={episode_id}, lang={language_code}), video_id={video_id}")
         
         # Save video ID and set status to uploading using translation fields
         episode.set_language_video_id(language_code, video_id, 'cloudflare')
         episode.set_language_status(language_code, 'uploading', 'cloudflare')
         episode.save()
-        
-        logger.info(f"Generated Cloudflare upload for language '{language.name}' (episode={episode_id}, lang={language_code}), video_id={video_id}")
         
         return JsonResponse({
             'success': True,

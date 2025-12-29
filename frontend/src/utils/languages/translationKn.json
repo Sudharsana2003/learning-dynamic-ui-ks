@@ -1,7 +1,11 @@
 {
   "common": {
     "ok": "ಸರಿ",
-    "close": "ಮುಚ್ಚಿ"
+    "close": "ಮುಚ್ಚಿ",
+    "coming_soon_popup": {
+      "title": "ಶೀಘ್ರದಲ್ಲೇ",
+      "message": "ರಿವಾರ್ಡ್ ಕಾಯಿನ್ ವೈಶಿಷ್ಟ್ಯ ಶೀಘ್ರದಲ್ಲಿ ಬರುತ್ತದೆ."
+    }
   },
   "forced_update_screen": {
     "title": "ಅಪ್ಡೇಟ್ ಅಗತ್ಯ",

@@ -12,7 +12,7 @@ import {
 import GlobalText from "../components/common/GlobalText";
 import BackButton from "../assets/homeScreen/BackButton.svg";
 import SearchIcon from "../assets/topBar/Search.svg";
-import { useNavigation } from "@react-navigation/native";
+import { useNavigation, useFocusEffect } from "@react-navigation/native";
 import { typography } from "theme/typography";
 import { searchUserProgress, SearchPaginationInfo } from "api/search";
 import { useTranslation } from "react-i18next";
@@ -50,6 +50,7 @@ const SearchScreen = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const searchTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const inputRef = useRef<TextInput>(null);
 
   const navigation = useNavigation<any>();
   const { t } = useTranslation();
@@ -65,6 +66,13 @@ const SearchScreen = () => {
     hasError,
     clearError,
   } = useErrorHandling("SearchScreen");
+
+  // Auto-focus search input when screen comes into focus
+  useFocusEffect(
+    useCallback(() => {
+      inputRef.current?.focus();
+    }, [])
+  );
 
   // Cleanup timeout on component unmount
   useEffect(() => {
@@ -422,6 +430,7 @@ const SearchScreen = () => {
       <View style={styles.searchWrap}>
         <SearchIcon width={scaleSize(20)} height={scaleSize(20)} />
         <TextInput
+          ref={inputRef}
           style={[typography.smallText, styles.searchInput]}
           placeholder={t("search_screen.search_placeholder")}
           placeholderTextColor="#929596"
@@ -429,6 +438,7 @@ const SearchScreen = () => {
           onChangeText={handleSearch}
           autoCorrect={false}
           autoCapitalize="none"
+          autoFocus={true}
           selectionColor="#CF2E4E"
         />
       </View>
