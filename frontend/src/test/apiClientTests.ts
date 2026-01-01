@@ -1,11 +1,15 @@
 /**
  * API Client Enhancement Tests
- * 
+ *
  * Tests for the enhanced apiClient with retry logic and error handling
  * Run these tests to verify the new functionality works correctly
  */
 
-import apiClient, { getApiErrorMessage, isNetworkError, shouldRetryRequest } from '../api/apiClient';
+import apiClient, {
+  getApiErrorMessage,
+  isNetworkError,
+  shouldRetryRequest,
+} from '../api/apiClient';
 import ApiErrorManager, { ErrorCategory } from '../utils/ApiErrorManager';
 
 /**
@@ -45,7 +49,7 @@ export const testErrorCategorization = () => {
   testCases.forEach((testCase, index) => {
     const apiError = ApiErrorManager.categorizeError(testCase.error);
     const passed = apiError.category === testCase.expectedCategory;
-    
+
     console.log(`Test ${index + 1}: ${passed ? '✓' : '✗'} ${testCase.description}`);
     console.log(`  Category: ${apiError.category}`);
     console.log(`  Message: ${apiError.message}`);
@@ -193,7 +197,7 @@ export const testErrorTracking = () => {
   ApiErrorManager.categorizeError({ response: { status: 401 } });
 
   const recentErrors = ApiErrorManager.getRecentErrors(3);
-  
+
   console.log(`Recent errors count: ${recentErrors.length}`);
   recentErrors.forEach((error, index) => {
     console.log(`\nError ${index + 1}:`);

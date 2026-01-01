@@ -1,9 +1,9 @@
-import React, { useEffect, useRef, useState } from "react";
-import { View, StyleSheet, Animated } from "react-native";
+import React, { useEffect, useRef, useState } from 'react';
+import { View, StyleSheet, Animated } from 'react-native';
 import GlobalText from '../common/GlobalText';
-import Modal from "react-native-modal";
-import { typography } from "theme/typography";
-import InfoIcon from "@assets/videoPlayer/episodeDrawerIcons/InfoIcon";
+import Modal from 'react-native-modal';
+import { typography } from 'theme/typography';
+import InfoIcon from '@assets/videoPlayer/episodeDrawerIcons/InfoIcon';
 
 interface UnlockTooltipProps {
   visible: boolean;
@@ -84,10 +84,8 @@ const UnlockTooltip: React.FC<UnlockTooltipProps> = ({ visible, onClose }) => {
           <View style={styles.contentRow}>
             <InfoIcon size={24} color="#FFFFFF" />
             <View style={{ marginLeft: 10 }}>
-              <GlobalText style={typography.bodyText}>
-                Unlock previous episodes first
-              </GlobalText>
-              <GlobalText style={[typography.smallText, { marginTop: 4 }]}> 
+              <GlobalText style={typography.bodyText}>Unlock previous episodes first</GlobalText>
+              <GlobalText style={[typography.smallText, { marginTop: 4 }]}>
                 The stories in between are also so interesting, Don’t miss out!
               </GlobalText>
             </View>
@@ -99,18 +97,18 @@ const UnlockTooltip: React.FC<UnlockTooltipProps> = ({ visible, onClose }) => {
 };
 
 const styles = StyleSheet.create({
-  modal: { justifyContent: "center", alignItems: "center" },
+  modal: { justifyContent: 'center', alignItems: 'center' },
   container: {
-    backgroundColor: "#5C5C5C",
+    backgroundColor: '#5C5C5C',
     borderRadius: 8,
-    maxWidth: "100%",
-    flexDirection: "column",
+    maxWidth: '100%',
+    flexDirection: 'column',
     paddingHorizontal: 10,
     paddingVertical: 14,
   },
   contentRow: {
-    flexDirection: "row",
-    alignItems: "flex-start",
+    flexDirection: 'row',
+    alignItems: 'flex-start',
   },
 });
 

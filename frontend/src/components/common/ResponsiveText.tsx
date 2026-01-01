@@ -4,24 +4,24 @@ import { FONT_SCALING_PROPS } from '../../utils/responsiveUtils';
 
 /**
  * Responsive Text Component
- * 
+ *
  * Wraps React Native's Text component with consistent font scaling behavior.
  * Automatically applies accessibility font scaling with reasonable limits.
  */
 
 export interface ResponsiveTextProps extends RNTextProps {
-  /** 
+  /**
    * Override allowFontScaling (default: true)
    * Set to false for UI elements that shouldn't scale with system font size
    */
   allowFontScaling?: boolean;
-  
-  /** 
+
+  /**
    * Override maxFontSizeMultiplier (default: 1.3)
    * Maximum scale factor for font size accessibility
    */
   maxFontSizeMultiplier?: number;
-  
+
   /**
    * Typography variant - applies predefined responsive styles
    */
@@ -30,7 +30,7 @@ export interface ResponsiveTextProps extends RNTextProps {
 
 /**
  * ResponsiveText component that handles font scaling properly
- * 
+ *
  * Usage:
  * <ResponsiveText variant="heading1">Main Title</ResponsiveText>
  * <ResponsiveText style={{fontSize: 16}} allowFontScaling={false}>Fixed Size</ResponsiveText>

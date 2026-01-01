@@ -1,0 +1,97 @@
+# Kadhai Shorts - Cursor Rules
+# For comprehensive instructions, see .github/copilot-instructions.md
+
+## Project Overview
+Cross-platform video streaming platform with Django REST API backend and React Native Expo frontend.
+
+**Stack:** Django 5.2 + DRF, React Native Expo + TypeScript, Cloudflare Stream + Bunny CDN, PostgreSQL, Azure
+
+## Critical Patterns
+
+### 1. Service Layer Pattern
+Business logic in services, not views:
+- `user_progress/services.py` - episode unlocking
+- `coin_management/services.py` - coin transactions (always use CoinAccountService)
+
+### 2. Multi-Language Video System
+Videos stored using django-modeltranslation fields on Episode model:
+```python
+video_id = episode.get_language_video_id('ta', 'cloudflare')
+episode.set_language_video_id('ta', 'abc123', 'cloudflare')
+# NOT a separate model - translation fields: cloudflare_video_id_en, cloudflare_video_id_ta, etc.
+```
+
+### 3. CloudflareResponse Pattern
+All Cloudflare operations return standardized response:
+```python
+response = client.get_video_details(video_id)
+if response.success:
+    video_data = response.data  # Guaranteed if success=True
+else:
+    error_msg = response.error  # Guaranteed if success=False
+# Never check both data and error - use success boolean
+```
+
+### 4. Video Streaming Flow (2-API Pattern)
+```
+GET /user_progress/video/playback/{episode_id}/  # metadata + access check
+POST /user_progress/video/stream/                 # signed URL with 30-min TTL
+```
+
+### 5. Admin Dashboard RBAC
+```python
+@requires_content_admin     # Full CRUD
+@requires_content_manager   # Create + Read + Update
+@requires_any_cms_role      # Any CMS user
+```
+
+### 6. PostHog Analytics
+All tracking functions are async - use await:
+```typescript
+await trackEvent('event_name', { prop: 'value' });
+// In useEffect, use async IIFE
+useEffect(() => { (async () => { await trackScreenView('Screen'); })(); }, []);
+```
+
+### 7. Quality Selection (Client-Side)
+Quality changes on frontend without API call:
+- Cloudflare: `?clientBandwidthHint=<Mbps>` query param
+- Bunny: Filename pattern (`playlist.m3u8` ↔ `play_720p.mp4`)
+
+## Environment Setup
+
+Virtual environment at project root, Django commands from backend/:
+```bash
+source .venv/bin/activate
+cd backend
+python manage.py runserver
+```
+
+For standalone scripts: `DJANGO_SETTINGS_MODULE=core.settings`
+
+## Key Gotchas
+
+1. Video duration: Single field shared across all languages
+2. Signed URLs: 30-min TTL, always `downloadable=False`
+3. Provider status: Use `episode.primary_provider` property
+4. Language switching: Generates new signed URL via POST `/user_progress/video/stream/`
+5. Push notifications: Both FCM and Expo Push API - use Expo for bulk
+
+## File Structure Priorities
+
+Backend:
+- `user_progress/` - Core streaming and access logic
+- `contents/` - Content management, multi-provider video
+- `coin_management/` - Virtual economy
+- `admin_dashboard/` - Django templates CMS with RBAC
+
+Frontend:
+- `src/api/` - API integration
+- `src/screens/` - Feature screens
+- `src/hooks/` - Custom hooks (navigation, analytics, caching)
+- `src/services/` - Business logic (PostHog, notifications)
+
+## Documentation Philosophy
+Document the present, not the past. Git tracks history; comments explain current functionality.
+- Good: "Authenticates user with email and OTP verification"
+- Avoid: "Removed password field, now uses OTP"

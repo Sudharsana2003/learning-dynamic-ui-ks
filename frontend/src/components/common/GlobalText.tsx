@@ -24,14 +24,12 @@ const GlobalText: React.FC<GlobalTextProps> = ({
   const finalAllow = allowFontScaling !== undefined ? allowFontScaling : scalable;
   const finalMaxMultiplier = finalAllow
     ? maxFontSizeMultiplier
-    : (maxFontSizeMultiplier !== undefined ? maxFontSizeMultiplier : 1);
+    : maxFontSizeMultiplier !== undefined
+      ? maxFontSizeMultiplier
+      : 1;
 
   return (
-    <RNText
-      allowFontScaling={finalAllow}
-      maxFontSizeMultiplier={finalMaxMultiplier}
-      {...props}
-    />
+    <RNText allowFontScaling={finalAllow} maxFontSizeMultiplier={finalMaxMultiplier} {...props} />
   );
 };
 

@@ -13,7 +13,7 @@ import { trackEvent } from '@/services/posthog';
  * the main feed screen and ensures navigation always supplies showId.
  */
 
- type RouteParams = {
+type RouteParams = {
   episodeId?: number;
   showId?: number; // If provided internally, we bypass fetch
 };
@@ -36,7 +36,7 @@ const EpisodeEntryScreen: React.FC = () => {
       if (!episodeId) {
         if (!cancelled) {
           // Missing episode id entirely – send user to Root
-            navigation.reset({ index: 0, routes: [{ name: 'Root' }] });
+          navigation.reset({ index: 0, routes: [{ name: 'Root' }] });
         }
         return;
       }
@@ -52,7 +52,7 @@ const EpisodeEntryScreen: React.FC = () => {
             entry_point: 'deep_link',
             platform: Platform.OS,
           });
-          
+
           forward(sid);
         } else {
           console.warn('Episode detail returned no show id for episode', episodeId);
@@ -72,11 +72,15 @@ const EpisodeEntryScreen: React.FC = () => {
       navigation.reset({ index: 0, routes: [{ name: 'Root' }] });
     }
 
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [episodeId, showId, navigation]);
 
   return (
-    <View style={{ flex: 1, backgroundColor: 'black', alignItems: 'center', justifyContent: 'center' }}>
+    <View
+      style={{ flex: 1, backgroundColor: 'black', alignItems: 'center', justifyContent: 'center' }}
+    >
       <ActivityIndicator color="#fff" />
       {!episodeId && <Text style={{ color: 'black', marginTop: 12 }}>Redirecting…</Text>}
     </View>

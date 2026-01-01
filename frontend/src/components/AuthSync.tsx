@@ -1,9 +1,9 @@
 /**
  * Auth Sync Component
- * 
+ *
  * Handles synchronization of user preferences, profile data, and available languages from backend after authentication.
  * Runs once per session after user logs in.
- * 
+ *
  * Syncs:
  * 1. User language preference (audio_language)
  * 2. User profile data (stored in UserPreferencesContext for reuse)
@@ -26,13 +26,12 @@ export const AuthSync: React.FC<AuthSyncProps> = ({ isAuthenticated }) => {
   useEffect(() => {
     // Sync user preferences, profile, and languages from backend once after authentication
     if (isAuthenticated && !hasSynced.current) {
-      console.log('[AuthSync] User authenticated, syncing preferences, profile, and languages from backend...');
-      
+      console.log(
+        '[AuthSync] User authenticated, syncing preferences, profile, and languages from backend...'
+      );
+
       // Sync both user preferences and languages in parallel
-      Promise.all([
-        syncFromBackend(),
-        fetchIfAuthenticated()
-      ])
+      Promise.all([syncFromBackend(), fetchIfAuthenticated()])
         .then(() => {
           hasSynced.current = true;
           console.log('[AuthSync] Preferences, profile, and languages synced successfully');

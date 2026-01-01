@@ -1,5 +1,5 @@
-import * as SecureStore from "expo-secure-store";
-import { showConfirmationPopup, ShowPopupOptions } from "./popupUtils";
+import * as SecureStore from 'expo-secure-store';
+import { showConfirmationPopup, ShowPopupOptions } from './popupUtils';
 
 /**
  * Session management utilities for handling authentication state
@@ -37,7 +37,7 @@ export const handleSessionExpired = async (customMessage?: string) => {
     // Prevent duplicate alerts - check both flags
     if (sessionExpiredAlertShown || isHandlingSessionExpiry) {
       console.log(
-        "[SessionUtils] Session expired alert already shown or being processed, skipping duplicate"
+        '[SessionUtils] Session expired alert already shown or being processed, skipping duplicate'
       );
       return;
     }
@@ -46,13 +46,13 @@ export const handleSessionExpired = async (customMessage?: string) => {
     isHandlingSessionExpiry = true;
 
     // Check if there were actually tokens before showing the alert
-    const hadAccessToken = await SecureStore.getItemAsync("accessToken");
-    const hadRefreshToken = await SecureStore.getItemAsync("refreshToken");
+    const hadAccessToken = await SecureStore.getItemAsync('accessToken');
+    const hadRefreshToken = await SecureStore.getItemAsync('refreshToken');
 
     // Clear stored tokens
-    await SecureStore.deleteItemAsync("accessToken");
-    await SecureStore.deleteItemAsync("refreshToken");
-    await SecureStore.deleteItemAsync("userId");
+    await SecureStore.deleteItemAsync('accessToken');
+    await SecureStore.deleteItemAsync('refreshToken');
+    await SecureStore.deleteItemAsync('userId');
 
     // Call sign out function to update auth context
     if (signOutFunction) {
@@ -62,21 +62,18 @@ export const handleSessionExpired = async (customMessage?: string) => {
     // Only show alert if user actually had an active session that expired
     // Don't show alert on fresh install or if tokens never existed
     // Don't show alert for deactivated accounts
-    if (
-      (hadAccessToken || hadRefreshToken) &&
-      !customMessage?.includes("deactivated")
-    ) {
+    if ((hadAccessToken || hadRefreshToken) && !customMessage?.includes('deactivated')) {
       sessionExpiredAlertShown = true;
 
       // Show alert with professional OTT messaging for session timeouts only
       if (popupContextRef?.showPopupWithAutoClose) {
         const popupOptions: ShowPopupOptions = {
-          title: "Session Timed Out",
+          title: 'Session Timed Out',
           message:
-            "For your security, your session has timed out. Please sign in again to continue watching.",
-          type: "warning",
+            'For your security, your session has timed out. Please sign in again to continue watching.',
+          type: 'warning',
           primaryAction: {
-            text: "Sign In",
+            text: 'Sign In',
             onPress: () => {
               // Navigation will be handled by the auth context change
               // The app will automatically navigate to login screen
@@ -86,7 +83,7 @@ export const handleSessionExpired = async (customMessage?: string) => {
             },
           },
           secondaryAction: {
-            text: "Cancel",
+            text: 'Cancel',
             onPress: () => {
               // Reset flags when user cancels
               sessionExpiredAlertShown = false;
@@ -98,7 +95,7 @@ export const handleSessionExpired = async (customMessage?: string) => {
       } else {
         // Fallback to console if no popup callback available
         console.warn(
-          "Session Timed Out: For your security, your session has timed out. Please sign in again to continue watching."
+          'Session Timed Out: For your security, your session has timed out. Please sign in again to continue watching.'
         );
         setTimeout(() => {
           sessionExpiredAlertShown = false;
@@ -107,20 +104,20 @@ export const handleSessionExpired = async (customMessage?: string) => {
       }
     } else {
       console.log(
-        "[SessionUtils] No previous session found or account deactivated - silently proceeding to login"
+        '[SessionUtils] No previous session found or account deactivated - silently proceeding to login'
       );
       // Reset flags if no alert was shown
       isHandlingSessionExpiry = false;
     }
   } catch (error) {
-    console.error("Error handling session expiry:", error);
+    console.error('Error handling session expiry:', error);
     sessionExpiredAlertShown = false; // Reset on error
     isHandlingSessionExpiry = false;
   }
 };
 
 // Import token utilities
-import { shouldRefreshToken, refreshAccessToken } from "./tokenRefresh";
+import { shouldRefreshToken, refreshAccessToken } from './tokenRefresh';
 
 // Global flag to prevent multiple concurrent refresh attempts
 let isRefreshing = false;
@@ -129,8 +126,8 @@ let refreshPromise: Promise<string | null> | null = null;
 // Proactively refresh token if it's close to expiry
 export const refreshTokenIfNeeded = async (): Promise<string | null> => {
   try {
-    const accessToken = await SecureStore.getItemAsync("accessToken");
-    const refreshTokenValue = await SecureStore.getItemAsync("refreshToken");
+    const accessToken = await SecureStore.getItemAsync('accessToken');
+    const refreshTokenValue = await SecureStore.getItemAsync('refreshToken');
 
     if (!accessToken || !refreshTokenValue) {
       return null;
@@ -158,8 +155,8 @@ export const refreshTokenIfNeeded = async (): Promise<string | null> => {
       refreshPromise = null;
     }
   } catch (error) {
-    console.error("Error in refreshTokenIfNeeded:", error);
+    console.error('Error in refreshTokenIfNeeded:', error);
     // Return stored token as fallback
-    return await SecureStore.getItemAsync("accessToken");
+    return await SecureStore.getItemAsync('accessToken');
   }
 };

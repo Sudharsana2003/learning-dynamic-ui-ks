@@ -1,6 +1,6 @@
 /**
  * Continue Watching Section Component
- * 
+ *
  * Main section component that combines carousel and list views.
  * Handles data fetching and provides consistent interface for home screen.
  */
@@ -22,13 +22,15 @@ export const ContinueWatchingSection: React.FC<ContinueWatchingSectionProps> = (
   onSeriesPress,
   limit = 6,
   genreId,
-  isScreenFocused = true
+  isScreenFocused = true,
 }) => {
-  const { 
-    series, 
-    isLoading, 
-    error
-  } = useContinueWatching(limit, limit, true, genreId, isScreenFocused);
+  const { series, isLoading, error } = useContinueWatching(
+    limit,
+    limit,
+    true,
+    genreId,
+    isScreenFocused
+  );
 
   // Don't render if no content and not loading
   if (!isLoading && !series.length) {
@@ -39,7 +41,6 @@ export const ContinueWatchingSection: React.FC<ContinueWatchingSectionProps> = (
     onSeriesPress(seriesId, episodeId);
   };
 
-
   return (
     <View style={styles.container}>
       <ContinueWatchingCarousel
@@ -47,7 +48,7 @@ export const ContinueWatchingSection: React.FC<ContinueWatchingSectionProps> = (
         onSeriesPress={handleSeriesPress}
         isLoading={isLoading}
       />
-      
+
       {error && (
         <View style={styles.errorContainer}>
           <GlobalText style={styles.errorText}>Failed to load continue watching data</GlobalText>

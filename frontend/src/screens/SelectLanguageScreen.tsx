@@ -1,31 +1,31 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect } from 'react';
 import {
   View,
   ImageBackground,
   TouchableOpacity,
   ActivityIndicator,
   ScrollView,
-} from "react-native";
-import GlobalText from "../components/common/GlobalText";
-import StyledSolidButton from "../components/StyledSolidButton";
-import { useNavigation, useRoute } from "@react-navigation/native";
-import { CommonActions } from "@react-navigation/native";
-import { updateUserLanguage, getLanguages } from "../api/auth";
-import { useUserPreferences } from "../contexts/UserPreferencesContext";
-import { usePopup } from "../contexts/PopupContext";
-import { showErrorPopup } from "../utils/popupUtils";
-import { Language } from "../types/language";
-import { typography } from "theme/typography";
-import { getUserProfile } from "../api/user";
-import GlobeIcon from "@assets/audioSelection/globe-icon.svg";
-import TickIcon from "@assets/audioSelection/tick icon.svg";
-import InfoIcon from "@assets/audioSelection/info-icon.svg";
-import { useTranslation } from "react-i18next";
+} from 'react-native';
+import GlobalText from '../components/common/GlobalText';
+import StyledSolidButton from '../components/StyledSolidButton';
+import { useNavigation, useRoute } from '@react-navigation/native';
+import { CommonActions } from '@react-navigation/native';
+import { updateUserLanguage, getLanguages } from '../api/auth';
+import { useUserPreferences } from '../contexts/UserPreferencesContext';
+import { usePopup } from '../contexts/PopupContext';
+import { showErrorPopup } from '../utils/popupUtils';
+import { Language } from '../types/language';
+import { typography } from 'theme/typography';
+import { getUserProfile } from '../api/user';
+import GlobeIcon from '@assets/audioSelection/globe-icon.svg';
+import TickIcon from '@assets/audioSelection/tick icon.svg';
+import InfoIcon from '@assets/audioSelection/info-icon.svg';
+import { useTranslation } from 'react-i18next';
 
 export default function SelectLanguageScreen() {
   const { t } = useTranslation();
   const { showPopupWithAutoClose } = usePopup();
-  const [selectedLanguage, setSelectedLanguage] = useState<string>("ta");
+  const [selectedLanguage, setSelectedLanguage] = useState<string>('ta');
   const [loading, setLoading] = useState(false);
   const [languages, setLanguages] = useState<Language[]>([]);
   const [fetchingLanguages, setFetchingLanguages] = useState(true);
@@ -35,10 +35,8 @@ export default function SelectLanguageScreen() {
   const fromSettings = route.params?.fromSettings || false;
 
   // Use preferences context for consistent language management
-  const {
-    selectedLanguage: currentLanguage,
-    setSelectedLanguage: setUserLanguage,
-  } = useUserPreferences();
+  const { selectedLanguage: currentLanguage, setSelectedLanguage: setUserLanguage } =
+    useUserPreferences();
 
   useEffect(() => {
     const fetchLanguagesAndCurrentSelection = async () => {
@@ -56,18 +54,18 @@ export default function SelectLanguageScreen() {
             if (currentAudioLanguage?.code) {
               setSelectedLanguage(currentAudioLanguage.code);
             } else {
-              setSelectedLanguage(currentLanguage || "ta");
+              setSelectedLanguage(currentLanguage || 'ta');
             }
           } catch (profileError) {
-            console.error("Failed to fetch user profile:", profileError);
-            setSelectedLanguage(currentLanguage || "ta");
+            console.error('Failed to fetch user profile:', profileError);
+            setSelectedLanguage(currentLanguage || 'ta');
           }
         }
       } catch (error) {
-        console.error("Failed to fetch languages:", error);
+        console.error('Failed to fetch languages:', error);
         const options = showErrorPopup(
-          t("select_language_screen.error_title"),
-          t("select_language_screen.load_error")
+          t('select_language_screen.error_title'),
+          t('select_language_screen.load_error')
         );
         showPopupWithAutoClose(options);
       } finally {
@@ -85,8 +83,8 @@ export default function SelectLanguageScreen() {
   const handleContinue = async () => {
     if (!selectedLanguage) {
       const options = showErrorPopup(
-        t("select_language_screen.selection_required"),
-        t("select_language_screen.selection_message")
+        t('select_language_screen.selection_required'),
+        t('select_language_screen.selection_message')
       );
       showPopupWithAutoClose(options);
       return;
@@ -106,15 +104,15 @@ export default function SelectLanguageScreen() {
         navigation.dispatch(
           CommonActions.reset({
             index: 0,
-            routes: [{ name: "Root" }],
+            routes: [{ name: 'Root' }],
           })
         );
       }
     } catch (error) {
       console.error(error);
       const options = showErrorPopup(
-        t("select_language_screen.error_title"),
-        t("select_language_screen.update_error")
+        t('select_language_screen.error_title'),
+        t('select_language_screen.update_error')
       );
       showPopupWithAutoClose(options);
     } finally {
@@ -127,62 +125,50 @@ export default function SelectLanguageScreen() {
       <View
         style={{
           flex: 1,
-          backgroundColor: "#1C1C1E",
-          justifyContent: "center",
-          alignItems: "center",
+          backgroundColor: '#1C1C1E',
+          justifyContent: 'center',
+          alignItems: 'center',
         }}
       >
         <ActivityIndicator size="large" color="#007AFF" />
-        <GlobalText
-          style={[typography.bodyText, { marginTop: 16, color: "#aaa" }]}
-        >
-          {t("select_language_screen.loading")}
+        <GlobalText style={[typography.bodyText, { marginTop: 16, color: '#aaa' }]}>
+          {t('select_language_screen.loading')}
         </GlobalText>
       </View>
     );
   }
 
   return (
-    <View
-      style={{ flex: 1, backgroundColor: "#212121", paddingHorizontal: 34 }}
-    >
+    <View style={{ flex: 1, backgroundColor: '#212121', paddingHorizontal: 34 }}>
       {/* Top scrollable content */}
-      <ScrollView
-        style={{ marginTop: 30 }}
-        showsVerticalScrollIndicator={false}
-      >
+      <ScrollView style={{ marginTop: 30 }} showsVerticalScrollIndicator={false}>
         {/* Header */}
-        <View style={{ alignItems: "center", marginBottom: 32 }}>
+        <View style={{ alignItems: 'center', marginBottom: 32 }}>
           <GlobeIcon width={59} height={59} />
-          <GlobalText
-            style={[
-              typography.heading1,
-              { marginTop: 16, textAlign: "center" },
-            ]}
-          >
-            {t("select_language_screen.title")}
+          <GlobalText style={[typography.heading1, { marginTop: 16, textAlign: 'center' }]}>
+            {t('select_language_screen.title')}
           </GlobalText>
 
           <GlobalText
             style={[
               typography.bodyText,
               {
-                textAlign: "center",
+                textAlign: 'center',
                 marginTop: 18,
                 paddingHorizontal: 16,
               },
             ]}
           >
-            {t("select_language_screen.description")}
+            {t('select_language_screen.description')}
           </GlobalText>
         </View>
 
         {/* Language Grid */}
         <View
           style={{
-            flexDirection: "row",
-            flexWrap: "wrap",
-            justifyContent: "space-between",
+            flexDirection: 'row',
+            flexWrap: 'wrap',
+            justifyContent: 'space-between',
             marginTop: 50,
           }}
         >
@@ -193,12 +179,12 @@ export default function SelectLanguageScreen() {
                 key={lang.code}
                 onPress={() => toggleLanguageSelection(lang.code)}
                 style={{
-                  width: "48%",
+                  width: '48%',
                   height: 140,
                   borderRadius: 12,
-                  overflow: "hidden",
+                  overflow: 'hidden',
                   marginBottom: 16,
-                  position: "relative",
+                  position: 'relative',
                 }}
               >
                 {lang.image ? (
@@ -207,18 +193,14 @@ export default function SelectLanguageScreen() {
                     resizeMode="cover"
                     style={{
                       flex: 1,
-                      justifyContent: "flex-end",
+                      justifyContent: 'flex-end',
                       padding: 10,
                     }}
                     imageStyle={{ borderRadius: 12 }}
                   >
                     <View>
-                      <GlobalText style={typography.bodyText}>
-                        {lang.name}
-                      </GlobalText>
-                      <GlobalText
-                        style={[typography.smallText, { color: "#ddd" }]}
-                      >
+                      <GlobalText style={typography.bodyText}>{lang.name}</GlobalText>
+                      <GlobalText style={[typography.smallText, { color: '#ddd' }]}>
                         {lang.native_name}
                       </GlobalText>
                     </View>
@@ -227,19 +209,15 @@ export default function SelectLanguageScreen() {
                   <View
                     style={{
                       flex: 1,
-                      justifyContent: "flex-end",
+                      justifyContent: 'flex-end',
                       padding: 10,
-                      backgroundColor: "#2C2C2E",
+                      backgroundColor: '#2C2C2E',
                       borderRadius: 12,
                     }}
                   >
                     <View>
-                      <GlobalText style={typography.bodyText}>
-                        {lang.name}
-                      </GlobalText>
-                      <GlobalText
-                        style={[typography.smallText, { color: "#ddd" }]}
-                      >
+                      <GlobalText style={typography.bodyText}>{lang.name}</GlobalText>
+                      <GlobalText style={[typography.smallText, { color: '#ddd' }]}>
                         {lang.native_name}
                       </GlobalText>
                     </View>
@@ -249,10 +227,10 @@ export default function SelectLanguageScreen() {
                 {isSelected && (
                   <View
                     style={{
-                      position: "absolute",
+                      position: 'absolute',
                       top: 8,
                       right: 8,
-                      backgroundColor: "white",
+                      backgroundColor: 'white',
                       borderRadius: 20,
                       padding: 2,
                     }}
@@ -270,15 +248,13 @@ export default function SelectLanguageScreen() {
       <View
         style={{
           paddingBottom: 24,
-          backgroundColor: "#212121",
+          backgroundColor: '#212121',
           marginBottom: 50,
         }}
       >
         <StyledSolidButton
           title={
-            fromSettings
-              ? t("select_language_screen.save")
-              : t("select_language_screen.continue")
+            fromSettings ? t('select_language_screen.save') : t('select_language_screen.continue')
           }
           onPress={handleContinue}
           loading={loading}
@@ -287,9 +263,9 @@ export default function SelectLanguageScreen() {
 
         <View
           style={{
-            flexDirection: "row",
-            alignItems: "center",
-            justifyContent: "center",
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'center',
             marginTop: 12,
           }}
         >
@@ -298,12 +274,12 @@ export default function SelectLanguageScreen() {
             style={[
               typography.smallText,
               {
-                color: "#5C5C5C",
+                color: '#5C5C5C',
                 fontSize: 12,
               },
             ]}
           >
-            {t("select_language_screen.info_note")}
+            {t('select_language_screen.info_note')}
           </GlobalText>
         </View>
       </View>

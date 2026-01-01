@@ -1,4 +1,4 @@
-import React, { ReactNode, useMemo, useState, useEffect, useRef } from "react";
+import React, { ReactNode, useMemo, useState, useEffect, useRef } from 'react';
 import {
   View,
   ScrollView,
@@ -9,9 +9,9 @@ import {
   ScrollViewProps,
   LayoutChangeEvent,
   Keyboard,
-} from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { TextInput, UIManager, findNodeHandle, Dimensions } from "react-native";
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { TextInput, UIManager, findNodeHandle, Dimensions } from 'react-native';
 
 type KeyboardAwareContainerProps = {
   // Main content that should scroll when space is tight
@@ -41,10 +41,7 @@ type KeyboardAwareContainerProps = {
   // Pass-through ScrollView props when needed
   scrollProps?: Omit<
     ScrollViewProps,
-    | "contentContainerStyle"
-    | "keyboardShouldPersistTaps"
-    | "keyboardDismissMode"
-    | "style"
+    'contentContainerStyle' | 'keyboardShouldPersistTaps' | 'keyboardDismissMode' | 'style'
   >;
 
   // Auto-scroll to bottom after mount/content load
@@ -92,7 +89,7 @@ const KeyboardAwareContainer: React.FC<KeyboardAwareContainerProps> = ({
   extraScrollHeight = 16,
   scrollEnabled = true,
   scrollProps,
-  backgroundColor = "#121212",
+  backgroundColor = '#121212',
   initialScrollToBottom = true,
   stickToBottomOnKeyboard = true,
   enableFocusScroll = false,
@@ -112,45 +109,39 @@ const KeyboardAwareContainer: React.FC<KeyboardAwareContainerProps> = ({
   const [kbVisible, setKbVisible] = useState(false);
 
   // On Android, rely on KeyboardAvoidingView height behavior; on iOS we handle offsets manually
-  const behavior = Platform.OS === "android" ? "padding" : undefined;
+  const behavior = Platform.OS === 'android' ? 'padding' : undefined;
 
   // Platform-aware sticky/lock controls
-  const isAndroid = Platform.OS === "android";
+  const isAndroid = Platform.OS === 'android';
   const effectiveStick = !isAndroid && stickToBottomOnKeyboard;
   const effectiveLock = !isAndroid && lockToBottomOnKeyboard;
-  const effectiveInitial = Platform.OS === "ios" && initialScrollToBottom;
+  const effectiveInitial = Platform.OS === 'ios' && initialScrollToBottom;
 
   // Listen to keyboard show/hide to compute exact bottom offset on iOS and Android
   // Make the currently focused input visible above the keyboard and sticky footer
   const ensureFocusVisible = () => {
     try {
-      const input: any =
-        // RN >= 0.63
+      const input: any = // RN >= 0.63
         (TextInput as any)?.State?.currentlyFocusedInput?.();
 
-      const handle =
-        input && typeof input !== "number" ? findNodeHandle(input) : input;
+      const handle = input && typeof input !== 'number' ? findNodeHandle(input) : input;
       if (!handle) return;
 
-      UIManager.measureInWindow(
-        handle,
-        (_x: number, y: number, _w: number, h: number) => {
-          const windowH = Dimensions.get("window").height;
-          const covered =
-            (kbVisible ? kbHeight : 0) + footerHeight + insets.bottom + 12; // 12px comfort
-          const visibleBottom = windowH - covered;
-          const inputBottom = y + h;
+      UIManager.measureInWindow(handle, (_x: number, y: number, _w: number, h: number) => {
+        const windowH = Dimensions.get('window').height;
+        const covered = (kbVisible ? kbHeight : 0) + footerHeight + insets.bottom + 12; // 12px comfort
+        const visibleBottom = windowH - covered;
+        const inputBottom = y + h;
 
-          if (inputBottom > visibleBottom) {
-            const delta = inputBottom - visibleBottom;
-            scrollRef.current?.scrollTo({ y: scrollY + delta, animated: true });
-          } else if (y < 12) {
-            const delta = y - 12; // negative means scroll up
-            const nextY = Math.max(0, scrollY + delta);
-            scrollRef.current?.scrollTo({ y: nextY, animated: true });
-          }
-        },
-      );
+        if (inputBottom > visibleBottom) {
+          const delta = inputBottom - visibleBottom;
+          scrollRef.current?.scrollTo({ y: scrollY + delta, animated: true });
+        } else if (y < 12) {
+          const delta = y - 12; // negative means scroll up
+          const nextY = Math.max(0, scrollY + delta);
+          scrollRef.current?.scrollTo({ y: nextY, animated: true });
+        }
+      });
     } catch {
       // noop
     }
@@ -185,22 +176,17 @@ const KeyboardAwareContainer: React.FC<KeyboardAwareContainerProps> = ({
   };
 
   useEffect(() => {
-    const showEvt =
-      Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";
-    const hideEvt =
-      Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide";
-    const changeEvt =
-      Platform.OS === "ios"
-        ? "keyboardWillChangeFrame"
-        : "keyboardDidChangeFrame";
+    const showEvt = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvt = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const changeEvt = Platform.OS === 'ios' ? 'keyboardWillChangeFrame' : 'keyboardDidChangeFrame';
 
     const showSub = Keyboard.addListener(showEvt, (e: any) => {
       setKbVisible(true);
       setKbHeight(e?.endCoordinates?.height ?? 0);
       if (effectiveStick) {
         setTimeout(scrollToBottom, 0);
-      } else if (enableFocusScroll || Platform.OS === "android") {
-        setTimeout(ensureFocusVisible, Platform.OS === "android" ? 120 : 50);
+      } else if (enableFocusScroll || Platform.OS === 'android') {
+        setTimeout(ensureFocusVisible, Platform.OS === 'android' ? 120 : 50);
       }
     });
     const hideSub = Keyboard.addListener(hideEvt, () => {
@@ -210,8 +196,8 @@ const KeyboardAwareContainer: React.FC<KeyboardAwareContainerProps> = ({
     const changeSub = Keyboard.addListener(changeEvt, (_e: any) => {
       if (kbVisible) {
         if (effectiveStick) setTimeout(scrollToBottom, 0);
-        else if (enableFocusScroll || Platform.OS === "android")
-          setTimeout(ensureFocusVisible, Platform.OS === "android" ? 120 : 0);
+        else if (enableFocusScroll || Platform.OS === 'android')
+          setTimeout(ensureFocusVisible, Platform.OS === 'android' ? 120 : 0);
       }
     });
 
@@ -224,11 +210,10 @@ const KeyboardAwareContainer: React.FC<KeyboardAwareContainerProps> = ({
 
   // Also re-check after layout/height updates
   useEffect(() => {
-    if (kbVisible && Platform.OS === "ios") {
+    if (kbVisible && Platform.OS === 'ios') {
       const id = setTimeout(() => {
         if (effectiveStick) scrollToBottom();
-        else if (enableFocusScroll || Platform.OS === "android")
-          ensureFocusVisible();
+        else if (enableFocusScroll || Platform.OS === 'android') ensureFocusVisible();
       }, 50);
       return () => clearTimeout(id);
     }
@@ -243,9 +228,7 @@ const KeyboardAwareContainer: React.FC<KeyboardAwareContainerProps> = ({
   ]);
 
   const footerElement =
-    typeof footer === "function"
-      ? footer({ keyboardShown: kbVisible })
-      : footer;
+    typeof footer === 'function' ? footer({ keyboardShown: kbVisible }) : footer;
 
   const onFooterLayout = (e: LayoutChangeEvent) => {
     const h = Math.round(e.nativeEvent.layout.height);
@@ -255,7 +238,7 @@ const KeyboardAwareContainer: React.FC<KeyboardAwareContainerProps> = ({
 
   // The bottom padding for content so it isn't hidden behind the sticky footer.
   // We include safe-area bottom and a small extra gap for a comfortable scroll.
-  const isIOS = Platform.OS === "ios";
+  const isIOS = Platform.OS === 'ios';
   const contentBottomPadding =
     (footer ? footerHeight : 0) +
     (isIOS ? (kbVisible ? kbHeight : insets.bottom) : insets.bottom) +
@@ -282,13 +265,8 @@ const KeyboardAwareContainer: React.FC<KeyboardAwareContainerProps> = ({
       >
         <ScrollView
           keyboardShouldPersistTaps="handled"
-          keyboardDismissMode={
-            Platform.OS === "ios" ? "interactive" : "on-drag"
-          }
-          contentContainerStyle={[
-            { paddingBottom: contentBottomPadding },
-            contentContainerStyle,
-          ]}
+          keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
+          contentContainerStyle={[{ paddingBottom: contentBottomPadding }, contentContainerStyle]}
           ref={scrollRef}
           onScroll={(e: any) => {
             setScrollY(e?.nativeEvent?.contentOffset?.y ?? 0);
@@ -301,7 +279,7 @@ const KeyboardAwareContainer: React.FC<KeyboardAwareContainerProps> = ({
             setContentHeight(h ?? 0);
             if (kbVisible) {
               if (effectiveStick) setTimeout(scrollToBottom, 0);
-              else if (enableFocusScroll || Platform.OS === "android")
+              else if (enableFocusScroll || Platform.OS === 'android')
                 setTimeout(ensureFocusVisible, 0);
             }
           }}
@@ -315,13 +293,13 @@ const KeyboardAwareContainer: React.FC<KeyboardAwareContainerProps> = ({
           <View
             onLayout={onFooterLayout}
             style={{
-              position: "absolute",
+              position: 'absolute',
               left: 0,
               right: 0,
               // Manually lift the footer above the keyboard when visible; otherwise sit on safe-area bottom
-              bottom: Platform.OS === "ios" ? (kbVisible ? kbHeight : 0) : 0,
+              bottom: Platform.OS === 'ios' ? (kbVisible ? kbHeight : 0) : 0,
               paddingBottom:
-                Platform.OS === "ios"
+                Platform.OS === 'ios'
                   ? kbVisible
                     ? 0
                     : insets.bottom
@@ -329,9 +307,9 @@ const KeyboardAwareContainer: React.FC<KeyboardAwareContainerProps> = ({
                     ? insets.bottom + 12
                     : insets.bottom,
               paddingHorizontal: 20,
-              width: "100%",
-              alignSelf: "stretch",
-              backgroundColor: "transparent",
+              width: '100%',
+              alignSelf: 'stretch',
+              backgroundColor: 'transparent',
             }}
             pointerEvents="box-none"
           >
@@ -339,10 +317,10 @@ const KeyboardAwareContainer: React.FC<KeyboardAwareContainerProps> = ({
               style={{
                 // A small top spacer so the footer isn't glued to the content
                 marginTop: 8,
-                width: "100%",
-                alignSelf: "stretch",
+                width: '100%',
+                alignSelf: 'stretch',
                 // Optional shadow/elevation to float above content
-                shadowColor: "#000",
+                shadowColor: '#000',
                 shadowOpacity: 0.15,
                 shadowRadius: 8,
                 shadowOffset: { width: 0, height: 4 },

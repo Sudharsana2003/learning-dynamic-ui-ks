@@ -1,4 +1,4 @@
-import React, { useRef, useState } from "react";
+import React, { useRef, useState } from 'react';
 import {
   View,
   FlatList,
@@ -8,13 +8,13 @@ import {
   NativeSyntheticEvent,
   Dimensions,
   Pressable,
-} from "react-native";
-import GlobalText from "../common/GlobalText";
-import ComingSoonLock from "@assets/homeScreen/ComingSoonLock.svg";
-import { typography, cardTypography } from "../../theme/typography";
-import { useTranslation } from "react-i18next";
+} from 'react-native';
+import GlobalText from '../common/GlobalText';
+import ComingSoonLock from '@assets/homeScreen/ComingSoonLock.svg';
+import { typography, cardTypography } from '../../theme/typography';
+import { useTranslation } from 'react-i18next';
 
-const { width: screenWidth } = Dimensions.get("window");
+const { width: screenWidth } = Dimensions.get('window');
 const CARD_WIDTH = screenWidth - 24;
 const CARD_HEIGHT = 191;
 const MAX_INDICATORS = 4;
@@ -79,11 +79,7 @@ const ComingSoonCarousel: React.FC<Props> = ({ data, onReservePress }) => {
             }
           >
             {/* Thumbnail from coming soon PNG/URL */}
-            <Image
-              source={{ uri: item.thumbnail_url }}
-              style={styles.image}
-              resizeMode="cover"
-            />
+            <Image source={{ uri: item.thumbnail_url }} style={styles.image} resizeMode="cover" />
             {/* Top-left genre tag (dynamic PNG/URL from backend) */}
             {item.genre.tag_image && (
               <View style={styles.genreTag}>
@@ -99,7 +95,7 @@ const ComingSoonCarousel: React.FC<Props> = ({ data, onReservePress }) => {
               <View style={styles.lockRow}>
                 <ComingSoonLock width={16} height={16} />
                 <GlobalText style={typography.smallText}>
-                  {t("coming_soon_carousel.coming_soon")}
+                  {t('coming_soon_carousel.coming_soon')}
                 </GlobalText>
               </View>
             </View>
@@ -123,8 +119,7 @@ const ComingSoonCarousel: React.FC<Props> = ({ data, onReservePress }) => {
             key={idx}
             style={[
               styles.indicator,
-              idx === Math.min(activeIndex, indicatorsCount - 1) &&
-                styles.indicatorActive,
+              idx === Math.min(activeIndex, indicatorsCount - 1) && styles.indicatorActive,
             ]}
           />
         ))}
@@ -138,68 +133,68 @@ const styles = StyleSheet.create({
     width: CARD_WIDTH,
     height: CARD_HEIGHT,
     borderRadius: 8,
-    backgroundColor: "#000000ff",
-    overflow: "hidden",
-    position: "relative",
+    backgroundColor: '#000000ff',
+    overflow: 'hidden',
+    position: 'relative',
     marginRight: 24, // Right margin same as left padding for symmetry
   },
   image: {
-    width: "100%",
-    height: "100%",
+    width: '100%',
+    height: '100%',
     borderRadius: 8,
   },
   genreTag: {
-    position: "absolute",
+    position: 'absolute',
     top: 0,
     left: 0,
     zIndex: 10,
-    overflow: "hidden",
+    overflow: 'hidden',
   },
   genreImage: {
     width: 90,
     height: 90,
   },
   lockRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
     gap: 4,
   },
   comingSoonBadge: {
-    position: "absolute",
+    position: 'absolute',
     top: 12,
     right: 12,
-    backgroundColor: "#4A4A4A",
+    backgroundColor: '#4A4A4A',
     borderRadius: 6,
     paddingHorizontal: 8,
     paddingVertical: 4,
     zIndex: 10,
   },
   gradientBar: {
-    position: "absolute",
+    position: 'absolute',
     left: 0,
     right: 0,
     bottom: 0,
     zIndex: 10,
-    backgroundColor: "#4A4A4A90",
+    backgroundColor: '#4A4A4A90',
     borderBottomLeftRadius: 8,
     borderBottomRightRadius: 8,
     paddingVertical: 10,
     paddingHorizontal: 10,
-    width: "100%",
+    width: '100%',
   },
   genrePill: {
-    backgroundColor: "#D32F2F",
+    backgroundColor: '#D32F2F',
     borderRadius: 6,
     paddingHorizontal: 8,
     paddingVertical: 4,
-    alignSelf: "flex-start",
+    alignSelf: 'flex-start',
     marginTop: 8,
   },
   indicatorRow: {
-    flexDirection: "row",
-    justifyContent: "center",
-    alignItems: "center",
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
     marginTop: 16,
     marginBottom: 8,
     gap: 6,
@@ -208,24 +203,24 @@ const styles = StyleSheet.create({
     width: 21,
     height: 5,
     borderRadius: 16,
-    backgroundColor: "#D9D9D9",
+    backgroundColor: '#D9D9D9',
   },
   indicatorActive: {
-    backgroundColor: "#CF2E4E",
+    backgroundColor: '#CF2E4E',
     width: 21,
     height: 5,
     borderRadius: 16,
   },
   nextEpisodeText: {
     ...cardTypography.showTitle,
-    textShadowColor: "rgba(0,0,0,0.5)",
+    textShadowColor: 'rgba(0,0,0,0.5)',
     textShadowOffset: { width: 1, height: 1 },
     textShadowRadius: 2,
   },
   seriesTitle: {
     ...cardTypography.showTitle,
     fontSize: 16,
-    fontWeight: "700" as const,
+    fontWeight: '700' as const,
     marginBottom: 4,
   },
   genrePillText: {

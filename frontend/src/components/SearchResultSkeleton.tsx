@@ -1,15 +1,13 @@
-import React, { useEffect, useRef, useMemo } from "react";
-import { View, StyleSheet, Animated, AccessibilityInfo } from "react-native";
-import { scaleSize } from "../utils/responsiveUtils";
+import React, { useEffect, useRef, useMemo } from 'react';
+import { View, StyleSheet, Animated, AccessibilityInfo } from 'react-native';
+import { scaleSize } from '../utils/responsiveUtils';
 
 interface SearchResultSkeletonProps {
   /** Number of skeleton items to show */
   count?: number;
 }
 
-const SearchResultSkeleton: React.FC<SearchResultSkeletonProps> = ({
-  count = 6,
-}) => {
+const SearchResultSkeleton: React.FC<SearchResultSkeletonProps> = ({ count = 6 }) => {
   const shimmerAnim = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
@@ -83,20 +81,10 @@ const SearchResultSkeleton: React.FC<SearchResultSkeletonProps> = ({
 
           {/* Content placeholder */}
           <View style={styles.contentPlaceholder}>
-            <View
-              style={[
-                styles.titlePlaceholder,
-                { width: `${titleWidths[index]}%` },
-              ]}
-            >
+            <View style={[styles.titlePlaceholder, { width: `${titleWidths[index]}%` }]}>
               <Animated.View style={[styles.shimmerOverlay, shimmerStyle]} />
             </View>
-            <View
-              style={[
-                styles.subtitlePlaceholder,
-                { width: `${subtitleWidths[index]}%` },
-              ]}
-            >
+            <View style={[styles.subtitlePlaceholder, { width: `${subtitleWidths[index]}%` }]}>
               <Animated.View style={[styles.shimmerOverlay, shimmerStyle]} />
             </View>
           </View>
@@ -111,16 +99,16 @@ const SearchResultSkeleton: React.FC<SearchResultSkeletonProps> = ({
   );
 };
 
-const CARD_BG = "#1B1B1B";
-const SKELETON_BG = "#2A2A2A";
+const CARD_BG = '#1B1B1B';
+const SKELETON_BG = '#2A2A2A';
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
   skeletonCard: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     backgroundColor: CARD_BG,
     borderRadius: 8,
     paddingTop: scaleSize(8),
@@ -135,7 +123,7 @@ const styles = StyleSheet.create({
     backgroundColor: SKELETON_BG,
     borderRadius: 4,
     marginRight: 10,
-    overflow: "hidden", // Important for shimmer effect
+    overflow: 'hidden', // Important for shimmer effect
   },
   posterPlaceholder: {
     width: 49,
@@ -143,24 +131,24 @@ const styles = StyleSheet.create({
     backgroundColor: SKELETON_BG,
     borderRadius: 6,
     marginRight: 10,
-    overflow: "hidden", // Important for shimmer effect
+    overflow: 'hidden', // Important for shimmer effect
   },
   contentPlaceholder: {
     flex: 1,
-    justifyContent: "center",
+    justifyContent: 'center',
   },
   titlePlaceholder: {
     height: 16,
     backgroundColor: SKELETON_BG,
     borderRadius: 4,
     marginBottom: 6,
-    overflow: "hidden", // Important for shimmer effect
+    overflow: 'hidden', // Important for shimmer effect
   },
   subtitlePlaceholder: {
     height: 12,
     backgroundColor: SKELETON_BG,
     borderRadius: 4,
-    overflow: "hidden", // Important for shimmer effect
+    overflow: 'hidden', // Important for shimmer effect
   },
   viewsPillPlaceholder: {
     width: 60,
@@ -168,12 +156,12 @@ const styles = StyleSheet.create({
     backgroundColor: SKELETON_BG,
     borderRadius: 5,
     marginLeft: scaleSize(8),
-    overflow: "hidden", // Important for shimmer effect
+    overflow: 'hidden', // Important for shimmer effect
   },
   // Industry standard shimmer overlay
   shimmerOverlay: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: "rgba(255, 255, 255, 0.1)",
+    backgroundColor: 'rgba(255, 255, 255, 0.1)',
     width: 200, // Width of the shimmer sweep
   },
 });

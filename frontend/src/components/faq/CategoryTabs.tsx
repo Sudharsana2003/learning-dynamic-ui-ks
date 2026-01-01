@@ -1,7 +1,7 @@
-import React from "react";
-import { View, StyleSheet, ScrollView, Pressable } from "react-native";
-import GlobalText from "../common/GlobalText";
-import { scaleSize } from "../../utils/responsiveUtils";
+import React from 'react';
+import { View, StyleSheet, ScrollView, Pressable } from 'react-native';
+import GlobalText from '../common/GlobalText';
+import { scaleSize } from '../../utils/responsiveUtils';
 
 interface Category {
   id: number;
@@ -34,9 +34,7 @@ const CategoryTabs: React.FC<CategoryTabsProps> = ({
               style={styles.tab}
               onPress={() => onSelectCategory(category.id)}
             >
-              <GlobalText
-                style={[styles.tabText, isSelected && styles.tabTextActive]}
-              >
+              <GlobalText style={[styles.tabText, isSelected && styles.tabTextActive]}>
                 {category.name}
               </GlobalText>
               {isSelected && <View style={styles.underline} />}
@@ -57,23 +55,23 @@ const styles = StyleSheet.create({
   },
   tab: {
     paddingBottom: scaleSize(12),
-    position: "relative",
+    position: 'relative',
   },
   tabText: {
-    color: "#929596",
+    color: '#929596',
     fontSize: scaleSize(14),
-    fontFamily: "Roboto_500Medium",
+    fontFamily: 'Roboto_500Medium',
   },
   tabTextActive: {
-    color: "#FFFFFF",
+    color: '#FFFFFF',
   },
   underline: {
-    position: "absolute",
+    position: 'absolute',
     bottom: 0,
     left: 0,
     right: 0,
     height: scaleSize(2),
-    backgroundColor: "#FFFFFF",
+    backgroundColor: '#FFFFFF',
     borderRadius: scaleSize(1),
   },
 });

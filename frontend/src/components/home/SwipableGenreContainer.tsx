@@ -29,23 +29,24 @@ const SwipableGenreContainer: React.FC<SwipableGenreContainerProps> = ({
   const [currentIndex, setCurrentIndex] = useState(validActiveIndex);
   const [isAnimating, setIsAnimating] = useState(false);
 
+  const animateToIndex = useCallback(
+    (index: number, velocity: number = 0) => {
+      const targetValue = -index * screenWidth;
+      setIsAnimating(true);
 
-
-  const animateToIndex = useCallback((index: number, velocity: number = 0) => {
-    const targetValue = -index * screenWidth;
-    setIsAnimating(true);
-    
-    // Use spring animation with reduced bounce for smoother feel
-    Animated.spring(translateX, {
-      toValue: targetValue,
-      velocity: velocity * 500, // Reduced velocity multiplier
-      tension: 80, // Reduced tension for less bounce
-      friction: 12, // Increased friction for more damping
-      useNativeDriver: true,
-    }).start(() => {
-      setIsAnimating(false);
-    });
-  }, [translateX]);
+      // Use spring animation with reduced bounce for smoother feel
+      Animated.spring(translateX, {
+        toValue: targetValue,
+        velocity: velocity * 500, // Reduced velocity multiplier
+        tension: 80, // Reduced tension for less bounce
+        friction: 12, // Increased friction for more damping
+        useNativeDriver: true,
+      }).start(() => {
+        setIsAnimating(false);
+      });
+    },
+    [translateX]
+  );
 
   // Handle external genre changes (from tab clicks)
   useEffect(() => {
@@ -56,22 +57,26 @@ const SwipableGenreContainer: React.FC<SwipableGenreContainerProps> = ({
     }
   }, [activeGenreIndex, currentIndex, animateToIndex, genres.length]);
 
-  const handleSwipe = useCallback((direction: 'left' | 'right', velocity: number = 0) => {
-    if (isAnimating) return;
+  const handleSwipe = useCallback(
+    (direction: 'left' | 'right', velocity: number = 0) => {
+      if (isAnimating) return;
 
-    const newIndex = direction === 'left' 
-      ? Math.min(currentIndex + 1, genres.length - 1)
-      : Math.max(currentIndex - 1, 0);
+      const newIndex =
+        direction === 'left'
+          ? Math.min(currentIndex + 1, genres.length - 1)
+          : Math.max(currentIndex - 1, 0);
 
-    if (newIndex !== currentIndex) {
-      setCurrentIndex(newIndex);
-      animateToIndex(newIndex, velocity);
-      // Call onGenreChange after a short delay to ensure state is updated
-      setTimeout(() => {
-        onGenreChange(newIndex);
-      }, 50);
-    }
-  }, [currentIndex, genres.length, isAnimating, animateToIndex, onGenreChange]);
+      if (newIndex !== currentIndex) {
+        setCurrentIndex(newIndex);
+        animateToIndex(newIndex, velocity);
+        // Call onGenreChange after a short delay to ensure state is updated
+        setTimeout(() => {
+          onGenreChange(newIndex);
+        }, 50);
+      }
+    },
+    [currentIndex, genres.length, isAnimating, animateToIndex, onGenreChange]
+  );
 
   const panResponder: PanResponderInstance = PanResponder.create({
     onStartShouldSetPanResponder: () => false,
@@ -87,15 +92,15 @@ const SwipableGenreContainer: React.FC<SwipableGenreContainerProps> = ({
     },
     onPanResponderMove: (_, gestureState) => {
       if (isAnimating) return;
-      
+
       let dx = gestureState.dx;
       const basePosition = -currentIndex * screenWidth;
-      
+
       // Add gentle resistance at boundaries for better UX
       const maxLeft = -(genres.length - 1) * screenWidth;
       const maxRight = 0;
       const targetPosition = basePosition + dx;
-      
+
       if (targetPosition > maxRight) {
         // Gentle resistance when trying to go past first page
         dx = dx * 0.6; // Increased from 0.4 for less resistance
@@ -103,7 +108,7 @@ const SwipableGenreContainer: React.FC<SwipableGenreContainerProps> = ({
         // Gentle resistance when trying to go past last page
         dx = dx * 0.6; // Increased from 0.4 for less resistance
       }
-      
+
       const newValue = basePosition + dx;
       translateX.setValue(newValue);
     },
@@ -111,10 +116,10 @@ const SwipableGenreContainer: React.FC<SwipableGenreContainerProps> = ({
       const threshold = screenWidth * 0.25; // 25% of screen width
       const velocity = gestureState.vx;
       const distance = gestureState.dx;
-      
+
       // Determine if we should change pages based on distance or velocity
       const shouldChangePage = Math.abs(distance) > threshold || Math.abs(velocity) > 0.6;
-      
+
       if (shouldChangePage) {
         if ((distance > 0 || velocity > 0.6) && currentIndex > 0) {
           // Swipe right (go to previous genre)

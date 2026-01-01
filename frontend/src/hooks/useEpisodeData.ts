@@ -25,18 +25,18 @@ export const useEpisodeData = (showId: number, selectedEpisodeId?: number) => {
   const [playbackData, setPlaybackData] = useState<PlaybackData>({});
   const [isLoading, setIsLoading] = useState(false);
   const [isLoadingPlayback, setIsLoadingPlayback] = useState(false);
-  
+
   const { handleError } = useErrorHandling('EpisodeData');
 
   const fetchEpisodes = useCallback(async () => {
     if (!showId) return;
-    
+
     try {
       setIsLoading(true);
       const res = await getEpisodesForShow(showId);
       const episodesList = res.data || [];
       setEpisodes(episodesList);
-      
+
       console.log(`📚 Loaded ${episodesList.length} episodes for show ${showId}`);
     } catch (error) {
       console.error('Failed to load episodes:', error);
@@ -46,21 +46,24 @@ export const useEpisodeData = (showId: number, selectedEpisodeId?: number) => {
     }
   }, [showId, handleError]);
 
-  const refreshPlaybackData = useCallback(async (episodeId: number) => {
-    try {
-      setIsLoadingPlayback(true);
-      const res = await getVideoPlayback(episodeId);
-      setPlaybackData((prev) => ({
-        ...prev,
-        [episodeId]: res.data,
-      }));
-    } catch (error) {
-      console.error("Failed to refresh playback data:", error);
-      handleError(error, 'refreshPlaybackData', { showAlert: false });
-    } finally {
-      setIsLoadingPlayback(false);
-    }
-  }, [handleError]);
+  const refreshPlaybackData = useCallback(
+    async (episodeId: number) => {
+      try {
+        setIsLoadingPlayback(true);
+        const res = await getVideoPlayback(episodeId);
+        setPlaybackData((prev) => ({
+          ...prev,
+          [episodeId]: res.data,
+        }));
+      } catch (error) {
+        console.error('Failed to refresh playback data:', error);
+        handleError(error, 'refreshPlaybackData', { showAlert: false });
+      } finally {
+        setIsLoadingPlayback(false);
+      }
+    },
+    [handleError]
+  );
 
   const refreshEpisodes = useCallback(async () => {
     await fetchEpisodes();

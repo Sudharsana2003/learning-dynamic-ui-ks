@@ -27,36 +27,12 @@ export interface CacheStats {
  * Cache categories and their associated keys
  */
 const CACHE_CATEGORIES = {
-  videoCache: [
-    'video_qualities_cache',
-    'stream_cache_',
-    'episode_metadata_',
-    'playback_data_',
-  ],
-  userPreferences: [
-    'userBalance',
-    'selectedLanguage',
-    'notificationSettings',
-    'videoQuality',
-  ],
-  analytics: [
-    'analytics_queued_events',
-    'user_activity_',
-    'performance_metrics',
-  ],
-  episodeData: [
-    'episode_',
-    'series_',
-    'mylist_status_',
-    'watch_history_',
-  ],
-  authentication: [
-    'authToken',
-    'refreshToken',
-    'userCredentials',
-    'isNewUser',
-  ],
-  other: []
+  videoCache: ['video_qualities_cache', 'stream_cache_', 'episode_metadata_', 'playback_data_'],
+  userPreferences: ['userBalance', 'selectedLanguage', 'notificationSettings', 'videoQuality'],
+  analytics: ['analytics_queued_events', 'user_activity_', 'performance_metrics'],
+  episodeData: ['episode_', 'series_', 'mylist_status_', 'watch_history_'],
+  authentication: ['authToken', 'refreshToken', 'userCredentials', 'isNewUser'],
+  other: [],
 };
 
 /**
@@ -64,12 +40,12 @@ const CACHE_CATEGORIES = {
  */
 export const formatBytes = (bytes: number): string => {
   if (bytes === 0) return '0 B';
-  
+
   const k = 1024;
   const sizes = ['B', 'KB', 'MB', 'GB'];
   const i = Math.floor(Math.log(bytes) / Math.log(k));
-  
-  return `${Math.round(bytes / Math.pow(k, i) * 100) / 100} ${sizes[i]}`;
+
+  return `${Math.round((bytes / Math.pow(k, i)) * 100) / 100} ${sizes[i]}`;
 };
 
 /**
@@ -86,7 +62,7 @@ const estimateSize = (value: string): number => {
  */
 const categorizeKey = (key: string): keyof typeof CACHE_CATEGORIES => {
   for (const [category, patterns] of Object.entries(CACHE_CATEGORIES)) {
-    if (patterns.some(pattern => key.includes(pattern) || key.startsWith(pattern))) {
+    if (patterns.some((pattern) => key.includes(pattern) || key.startsWith(pattern))) {
       return category as keyof typeof CACHE_CATEGORIES;
     }
   }
@@ -101,7 +77,7 @@ export const getCacheStats = async (): Promise<CacheStats> => {
     const keys = await AsyncStorage.getAllKeys();
     let totalSize = 0;
     let itemCount = 0;
-    
+
     const categoryStats = {
       videoCache: 0,
       userPreferences: 0,
@@ -116,13 +92,13 @@ export const getCacheStats = async (): Promise<CacheStats> => {
     for (let i = 0; i < keys.length; i += batchSize) {
       const batch = keys.slice(i, i + batchSize);
       const values = await AsyncStorage.multiGet(batch);
-      
+
       for (const [key, value] of values) {
         if (value !== null) {
           const size = estimateSize(value);
           totalSize += size;
           itemCount++;
-          
+
           const category = categorizeKey(key);
           categoryStats[category] += size;
         }
@@ -159,32 +135,32 @@ export const getCacheStats = async (): Promise<CacheStats> => {
 export const clearAllCache = async (): Promise<void> => {
   try {
     console.log('[CacheManager] Starting cache clear operation...');
-    
+
     const keys = await AsyncStorage.getAllKeys();
     const keysToRemove: string[] = [];
-    
+
     // Preserve essential keys that should not be cleared
     const preserveKeys = [
       'authToken',
-      'refreshToken', 
+      'refreshToken',
       'userCredentials',
       'selectedLanguage', // Keep user's language preference
     ];
-    
+
     for (const key of keys) {
-      if (!preserveKeys.some(preserve => key.includes(preserve))) {
+      if (!preserveKeys.some((preserve) => key.includes(preserve))) {
         keysToRemove.push(key);
       }
     }
-    
+
     if (keysToRemove.length > 0) {
       await AsyncStorage.multiRemove(keysToRemove);
       console.log(`[CacheManager] Removed ${keysToRemove.length} cache entries`);
     }
-    
+
     // Clear in-memory caches
     MyListStatusManager.getInstance().clearCache();
-    
+
     console.log('[CacheManager] Cache clear operation completed successfully');
   } catch (error) {
     console.error('[CacheManager] Error clearing cache:', error);
@@ -195,14 +171,16 @@ export const clearAllCache = async (): Promise<void> => {
 /**
  * Clears cache for a specific category
  */
-export const clearCacheCategory = async (category: keyof typeof CACHE_CATEGORIES): Promise<void> => {
+export const clearCacheCategory = async (
+  category: keyof typeof CACHE_CATEGORIES
+): Promise<void> => {
   try {
     const keys = await AsyncStorage.getAllKeys();
     const patterns = CACHE_CATEGORIES[category];
-    const keysToRemove = keys.filter(key => 
-      patterns.some(pattern => key.includes(pattern) || key.startsWith(pattern))
+    const keysToRemove = keys.filter((key) =>
+      patterns.some((pattern) => key.includes(pattern) || key.startsWith(pattern))
     );
-    
+
     if (keysToRemove.length > 0) {
       await AsyncStorage.multiRemove(keysToRemove);
       console.log(`[CacheManager] Cleared ${keysToRemove.length} items from ${category} cache`);
@@ -232,21 +210,21 @@ export const getCacheSize = async (): Promise<string> => {
 export const performCacheCleanup = async (): Promise<void> => {
   try {
     console.log('[CacheManager] Starting cache cleanup...');
-    
+
     const keys = await AsyncStorage.getAllKeys();
-    const keysToCheck = keys.filter(key => 
-      key.includes('_cache') || key.includes('cached_at') || key.includes('expires_at')
+    const keysToCheck = keys.filter(
+      (key) => key.includes('_cache') || key.includes('cached_at') || key.includes('expires_at')
     );
-    
+
     const expiredKeys: string[] = [];
     const now = Date.now();
-    
+
     for (const key of keysToCheck) {
       try {
         const value = await AsyncStorage.getItem(key);
         if (value) {
           const parsed = JSON.parse(value);
-          
+
           // Check for expiration patterns
           if (parsed.expires_at && parsed.expires_at < now) {
             expiredKeys.push(key);
@@ -263,15 +241,14 @@ export const performCacheCleanup = async (): Promise<void> => {
         expiredKeys.push(key);
       }
     }
-    
+
     if (expiredKeys.length > 0) {
       await AsyncStorage.multiRemove(expiredKeys);
       console.log(`[CacheManager] Cleaned up ${expiredKeys.length} expired cache entries`);
     }
-    
+
     // Clean up in-memory caches
     MyListStatusManager.getInstance().cleanupOldEntries();
-    
   } catch (error) {
     console.error('[CacheManager] Error during cache cleanup:', error);
   }

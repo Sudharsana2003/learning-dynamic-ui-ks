@@ -4,7 +4,7 @@
 
 This guide walks you through creating 7 production-ready dashboards in PostHog to monitor your Kadhai Shorts app.
 
-**Time Required**: ~30 minutes  
+**Time Required**: ~30 minutes
 **PostHog Dashboard**: https://us.posthog.com/project/YOUR_PROJECT_ID/dashboard
 
 ---
@@ -588,7 +588,7 @@ Pin your critical dashboards for quick access.
 
 ---
 
-**Created**: October 28, 2025  
-**For**: Kadhai Shorts PostHog Analytics  
-**Total Dashboards**: 7  
+**Created**: October 28, 2025
+**For**: Kadhai Shorts PostHog Analytics
+**Total Dashboards**: 7
 **Total Insights**: ~35

@@ -1,9 +1,9 @@
-import React from "react";
-import { Pressable } from "react-native";
+import React from 'react';
+import { Pressable } from 'react-native';
 import GlobalText from './common/GlobalText';
-import { BackButtonProps } from "@/types/components";
-import BackIcon from "@/components/common/BackIcon";
-import { typography } from "theme/typography";
+import { BackButtonProps } from '@/types/components';
+import BackIcon from '@/components/common/BackIcon';
+import { typography } from 'theme/typography';
 
 const BackButton = ({ onPress, label, labelStyle, color }: BackButtonProps) => {
   return (
@@ -12,24 +12,24 @@ const BackButton = ({ onPress, label, labelStyle, color }: BackButtonProps) => {
       onPress={onPress}
       style={[
         {
-          flexDirection: "row",
-          alignItems: "center",
+          flexDirection: 'row',
+          alignItems: 'center',
           columnGap: 8,
         },
       ]}
     >
-      <BackIcon color={color || "#ffffff"} size={24} />
+      <BackIcon color={color || '#ffffff'} size={24} />
       {label && (
-  <GlobalText
+        <GlobalText
           style={{
             ...labelStyle,
             ...typography.bodyText,
             includeFontPadding: false,
-            color: color || "#ffffff",
+            color: color || '#ffffff',
           }}
         >
           {label}
-  </GlobalText>
+        </GlobalText>
       )}
     </Pressable>
   );

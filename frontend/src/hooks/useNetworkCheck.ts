@@ -1,5 +1,5 @@
-import { useState, useCallback } from "react";
-import { checkNetworkConnectivity, NetworkCheckResult } from "../services/networkService";
+import { useState, useCallback } from 'react';
+import { checkNetworkConnectivity, NetworkCheckResult } from '../services/networkService';
 
 export interface UseNetworkCheckResult {
   isChecking: boolean;
@@ -23,18 +23,18 @@ export const useNetworkCheck = (): UseNetworkCheckResult => {
 
     try {
       const result: NetworkCheckResult = await checkNetworkConnectivity(timeout);
-      
+
       setIsConnected(result.isConnected);
-      
+
       if (!result.isConnected) {
-        setNetworkError(result.error || "Network connection failed");
+        setNetworkError(result.error || 'Network connection failed');
       }
-      
+
       return result.isConnected;
     } catch (error: any) {
-      console.error("Network check error:", error);
+      console.error('Network check error:', error);
       setIsConnected(false);
-      setNetworkError("Unexpected error occurred");
+      setNetworkError('Unexpected error occurred');
       return false;
     } finally {
       setIsChecking(false);

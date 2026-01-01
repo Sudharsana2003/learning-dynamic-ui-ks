@@ -1,9 +1,6 @@
-﻿import { safePurchases } from "../utils/nativeModuleGuards";
-import { sanitizeForLogging } from "../utils/secureLogging";
-import {
-  createPurchaseOrder,
-  checkPurchaseStatus,
-} from "../api/payment";
+﻿import { safePurchases } from '../utils/nativeModuleGuards';
+import { sanitizeForLogging } from '../utils/secureLogging';
+import { createPurchaseOrder, checkPurchaseStatus } from '../api/payment';
 
 export interface CoinPackage {
   id: number;
@@ -35,44 +32,44 @@ export class PurchaseService {
     try {
       callbacks?.onLoading?.(true);
 
-      console.log("Creating pending purchase order for package:", pkg.id);
-      const orderResponse = await createPurchaseOrder(pkg.id, "android");
+      console.log('Creating pending purchase order for package:', pkg.id);
+      const orderResponse = await createPurchaseOrder(pkg.id, 'android');
       const orderId = orderResponse?.data?.id || orderResponse?.data?.order_id;
 
       if (!orderId) {
-        console.error("No order ID received from backend");
-        const error = "Failed to create purchase order. Please try again.";
+        console.error('No order ID received from backend');
+        const error = 'Failed to create purchase order. Please try again.';
         callbacks?.onError?.(error);
         return { success: false, error };
       }
 
-      console.log("Created pending order:", orderId);
+      console.log('Created pending order:', orderId);
 
       if (__DEV__) {
-        console.log("RevenueCat purchase skipped in development mode");
-        const error = "Purchases not available in development mode.";
+        console.log('RevenueCat purchase skipped in development mode');
+        const error = 'Purchases not available in development mode.';
         callbacks?.onError?.(error);
         return { success: false, error };
       }
 
-      console.log("Looking for RevenueCat package:", pkg.platform_store_id);
+      console.log('Looking for RevenueCat package:', pkg.platform_store_id);
       const offerings = await safePurchases.getOfferings();
-      
+
       const targetPackage = offerings.current?.availablePackages?.find(
         (p: any) => p.product.identifier === pkg.platform_store_id
       );
 
       if (!targetPackage) {
-        console.error("Package not found in RevenueCat offerings");
-        const error = "Selected coin package is not available.";
+        console.error('Package not found in RevenueCat offerings');
+        const error = 'Selected coin package is not available.';
         callbacks?.onError?.(error);
         return { success: false, error };
       }
 
-      console.log("Initiating RevenueCat purchase...");
+      console.log('Initiating RevenueCat purchase...');
       await safePurchases.purchasePackage(targetPackage);
 
-      console.log("Waiting for webhook verification...");
+      console.log('Waiting for webhook verification...');
       const verificationResult = await this._waitForWebhookCompletion(orderId);
 
       if (verificationResult.success) {
@@ -80,21 +77,20 @@ export class PurchaseService {
         callbacks?.onSuccess?.(totalCoins, pkg.price, pkg.currency);
         return { success: true, totalCoins };
       } else {
-        const errorMsg = verificationResult.error || "Verification failed";
+        const errorMsg = verificationResult.error || 'Verification failed';
         callbacks?.onError?.(errorMsg);
         return { success: false, error: errorMsg };
       }
-
     } catch (error) {
-      let errorMessage = "Purchase failed. Please try again.";
+      let errorMessage = 'Purchase failed. Please try again.';
 
       if (error instanceof Error) {
-        if (error.message.includes("cancelled")) {
-          errorMessage = "Purchase was cancelled.";
-        } else if (error.message.includes("network")) {
-          errorMessage = "Network error. Please check your connection.";
-        } else if (error.message.includes("billing")) {
-          errorMessage = "Billing error. Please check your payment method.";
+        if (error.message.includes('cancelled')) {
+          errorMessage = 'Purchase was cancelled.';
+        } else if (error.message.includes('network')) {
+          errorMessage = 'Network error. Please check your connection.';
+        } else if (error.message.includes('billing')) {
+          errorMessage = 'Billing error. Please check your payment method.';
         }
       }
 
@@ -115,30 +111,29 @@ export class PurchaseService {
         const statusResponse = await checkPurchaseStatus(orderId);
         const orderStatus = statusResponse?.data?.status;
 
-        if (orderStatus === "completed") {
+        if (orderStatus === 'completed') {
           return { success: true };
         }
 
-        if (orderStatus === "failed") {
-          const error = statusResponse?.data?.error_message || "Purchase verification failed.";
+        if (orderStatus === 'failed') {
+          const error = statusResponse?.data?.error_message || 'Purchase verification failed.';
           return { success: false, error };
         }
 
         if (attempt < maxAttempts) {
           const delay = Math.min(initialDelay * Math.pow(2, attempt - 1), 8000);
-          await new Promise(resolve => setTimeout(resolve, delay));
+          await new Promise((resolve) => setTimeout(resolve, delay));
         }
-
       } catch (error) {
         if (attempt < maxAttempts) {
-          await new Promise(resolve => setTimeout(resolve, initialDelay * 2));
+          await new Promise((resolve) => setTimeout(resolve, initialDelay * 2));
         }
       }
     }
 
     return {
       success: false,
-      error: "Purchase is taking longer than expected. Your coins will be credited shortly."
+      error: 'Purchase is taking longer than expected. Your coins will be credited shortly.',
     };
   }
 }

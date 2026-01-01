@@ -1,5 +1,5 @@
 import GlobalText from './common/GlobalText';
-import React from "react";
+import React from 'react';
 import {
   TouchableOpacity,
   Text,
@@ -8,7 +8,7 @@ import {
   TouchableOpacityProps,
   StyleProp,
   ViewStyle,
-} from "react-native";
+} from 'react-native';
 
 interface StyledSolidButtonProps extends TouchableOpacityProps {
   title: string;
@@ -36,7 +36,7 @@ const StyledSolidButton: React.FC<StyledSolidButtonProps> = ({
       {loading ? (
         <ActivityIndicator color="#fff" />
       ) : (
-  <GlobalText style={styles.buttonText}>{title}</GlobalText>
+        <GlobalText style={styles.buttonText}>{title}</GlobalText>
       )}
     </TouchableOpacity>
   );
@@ -44,18 +44,18 @@ const StyledSolidButton: React.FC<StyledSolidButtonProps> = ({
 
 const styles = StyleSheet.create({
   button: {
-    backgroundColor: "#FF2D55",
+    backgroundColor: '#FF2D55',
     paddingVertical: 12,
     borderRadius: 6,
-    alignItems: "center",
+    alignItems: 'center',
   },
   disabledButton: {
-    backgroundColor: "#999",
+    backgroundColor: '#999',
   },
   buttonText: {
-    color: "#fff",
+    color: '#fff',
     fontSize: 15,
-    fontWeight: "500",
+    fontWeight: '500',
   },
 });
 

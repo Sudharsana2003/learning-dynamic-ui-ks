@@ -57,43 +57,43 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         batch_size = options['batch_size']
         delay = options['delay']
-        
+
         # Get episodes needing metadata sync
         episodes = Episode.objects.filter(
             is_active=True,
             metadata_synced=False,
             cloudflare_video_id__isnull=False
         ).order_by('created_at')
-        
+
         total_episodes = episodes.count()
         self.stdout.write(f'Found {total_episodes} episodes needing metadata sync')
-        
+
         processed = 0
         for episode in episodes:
             try:
                 self.stdout.write(f'Syncing episode {episode.id}: {episode.title}')
-                
+
                 # Sync metadata with rate limiting
                 episode.sync_metadata_from_cloudflare()
-                
+
                 processed += 1
                 self.stdout.write(
                     self.style.SUCCESS(
                         f'✅ Synced {episode.id} ({processed}/{total_episodes})'
                     )
                 )
-                
+
                 # Rate limiting
                 if processed % batch_size == 0:
                     self.stdout.write(f'Processed {processed} episodes, sleeping {delay}s...')
                     time.sleep(delay)
-                    
+
             except Exception as e:
                 self.stdout.write(
                     self.style.ERROR(f'❌ Failed to sync episode {episode.id}: {str(e)}')
                 )
                 continue
-        
+
         self.stdout.write(
             self.style.SUCCESS(f'✅ Completed! Processed {processed}/{total_episodes} episodes')
         )
@@ -125,7 +125,7 @@ Add to `backend/contents/models.py`:
 ```python
 class Episode(models.Model):
     # ... existing fields ...
-    
+
     def ensure_metadata_synced(self):
         """Ensure metadata is synced, with fallback"""
         if not self.metadata_synced and self.cloudflare_video_id:
@@ -136,7 +136,7 @@ class Episode(models.Model):
                 logger.warning(f"Failed to sync metadata for episode {self.id}: {e}")
                 return False
         return self.metadata_synced
-    
+
     class Meta:
         # Add index for metadata sync queries
         indexes = [
@@ -175,18 +175,18 @@ Add to `backend/user_progress/serializers.py`:
 ```python
 class EpisodeDataSerializer(serializers.Serializer):
     """Combined episode data for efficient frontend loading"""
-    
+
     episode_id = serializers.IntegerField()
     playback_data = serializers.SerializerMethodField()
     bookmark_status = serializers.SerializerMethodField()
     access_status = serializers.SerializerMethodField()
     cached_stream_url = serializers.SerializerMethodField()
-    
+
     def get_playback_data(self, obj):
         """Get playback data if user has access"""
         episode = obj
         user = self.context['request'].user
-        
+
         # Use existing playback logic
         from .views import EpisodePlaybackView
         view = EpisodePlaybackView()
@@ -195,26 +195,26 @@ class EpisodeDataSerializer(serializers.Serializer):
             return view._get_episode_playback_data(user, episode)
         except Exception:
             return None
-    
+
     def get_bookmark_status(self, obj):
         """Check if episode is bookmarked"""
         episode = obj
         user = self.context['request'].user
-        
+
         try:
             from bookmark.models import UserBookmark
             return UserBookmark.objects.filter(
-                user=user, 
+                user=user,
                 episode=episode
             ).exists()
         except Exception:
             return False
-    
+
     def get_access_status(self, obj):
         """Check episode access status"""
         episode = obj
         user = self.context['request'].user
-        
+
         try:
             from coin_management.services import EpisodeUnlockService
             unlock_service = EpisodeUnlockService()
@@ -226,12 +226,12 @@ class EpisodeDataSerializer(serializers.Serializer):
             }
         except Exception:
             return {'has_access': False, 'reason': 'unknown', 'unlock_cost': 0}
-    
+
     def get_cached_stream_url(self, obj):
         """Return cached stream URL if available and valid"""
         episode = obj
         user = self.context['request'].user
-        
+
         # Only return URL if user has access and episode has cached metadata
         access_status = self.get_access_status(obj)
         if access_status.get('has_access') and episode.metadata_synced:
@@ -245,7 +245,7 @@ class EpisodeDataSerializer(serializers.Serializer):
                 }
             except Exception:
                 pass
-        
+
         return {'available': False}
 ```
 
@@ -255,29 +255,29 @@ Add to `backend/user_progress/views.py`:
 ```python
 class EpisodeDataView(APIView):
     """Combined endpoint for episode data - reduces API calls"""
-    
+
     permission_classes = [IsAuthenticated]
     throttle_classes = [UserRateThrottle]
-    
+
     def get(self, request, episode_id):
         """Get all episode data in single API call"""
         try:
             episode = get_object_or_404(Episode, id=episode_id, is_active=True)
-            
+
             # Ensure metadata is available
             episode.ensure_metadata_synced()
-            
+
             serializer = EpisodeDataSerializer(
-                episode, 
+                episode,
                 context={'request': request}
             )
-            
+
             return Response({
                 'episode_id': episode_id,
                 'data': serializer.data,
                 'cached_at': timezone.now().isoformat()
             })
-            
+
         except Episode.DoesNotExist:
             return Response(
                 {'error': 'Episode not found'},
@@ -292,37 +292,37 @@ class EpisodeDataView(APIView):
 
 class BatchEpisodeDataView(APIView):
     """Batch endpoint for multiple episodes"""
-    
+
     permission_classes = [IsAuthenticated]
     throttle_classes = [UserRateThrottle]
-    
+
     def post(self, request):
         """Get data for multiple episodes in single call"""
         episode_ids = request.data.get('episode_ids', [])
-        
+
         if not episode_ids or len(episode_ids) > 20:  # Limit batch size
             return Response(
                 {'error': 'Invalid episode_ids (max 20)'},
                 status=status.HTTP_400_BAD_REQUEST
             )
-        
+
         try:
             episodes = Episode.objects.filter(
-                id__in=episode_ids, 
+                id__in=episode_ids,
                 is_active=True
             )
-            
+
             serializer = EpisodeDataSerializer(
-                episodes, 
+                episodes,
                 many=True,
                 context={'request': request}
             )
-            
+
             return Response({
                 'episodes': serializer.data,
                 'cached_at': timezone.now().isoformat()
             })
-            
+
         except Exception as e:
             logger.error(f"Batch episode data fetch error: {str(e)}")
             return Response(
@@ -387,21 +387,21 @@ useEffect(() => {
   if (!isActive || !episodeId) return;
 
   let cancelled = false;
-  
+
   const fetchEpisodeData = async () => {
     try {
       setLoadingStream(true);
-      
+
       // Single API call instead of 3 separate calls
       const response = await getEpisodeData(episodeId);
       const episodeData = response.data.data;
-      
+
       if (cancelled) return;
-      
+
       // Update all state from single response
       setStreamData(episodeData.playback_data?.stream_data || null);
       setIsInList(episodeData.bookmark_status);
-      
+
       // Handle access status
       const accessStatus = episodeData.access_status;
       if (!accessStatus.has_access && accessStatus.reason === 'locked') {
@@ -411,12 +411,12 @@ useEffect(() => {
         });
         setUnlockModalVisible(true);
       }
-      
+
       // Cache stream data if available
       if (episodeData.cached_stream_url.available) {
         onCacheStream?.(episodeId, episodeData.playback_data?.stream_data);
       }
-      
+
     } catch (error) {
       console.error('Failed to fetch episode data:', error);
       if (!cancelled) {
@@ -427,9 +427,9 @@ useEffect(() => {
       if (!cancelled) setLoadingStream(false);
     }
   };
-  
+
   fetchEpisodeData();
-  
+
   return () => {
     cancelled = true;
   };
@@ -437,7 +437,7 @@ useEffect(() => {
 
 // Remove the separate useEffect calls for:
 // - addToList/removeFromList checks
-// - Stream data fetching  
+// - Stream data fetching
 // - Access status checking
 ```
 
@@ -474,28 +474,28 @@ export const UserBalanceProvider: React.FC<{ children: React.ReactNode }> = ({ c
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [lastFetch, setLastFetch] = useState<number>(0);
-  
+
   // Cache duration: 5 minutes
   const CACHE_DURATION = 5 * 60 * 1000;
-  
+
   const refreshBalance = useCallback(async (forceRefresh = false) => {
     const now = Date.now();
-    
+
     // Use cached balance if recent and not forced
     if (!forceRefresh && balance !== null && (now - lastFetch) < CACHE_DURATION) {
       return;
     }
-    
+
     setIsLoading(true);
     setError(null);
-    
+
     try {
       const response = await getUserPaymentDashboard();
       const newBalance = response.data.current_coins || 0;
-      
+
       setBalance(newBalance);
       setLastFetch(now);
-      
+
       // Store in AsyncStorage for persistence
       try {
         const AsyncStorage = require('@react-native-async-storage/async-storage').default;
@@ -506,11 +506,11 @@ export const UserBalanceProvider: React.FC<{ children: React.ReactNode }> = ({ c
       } catch (storageError) {
         console.warn('Failed to cache balance:', storageError);
       }
-      
+
     } catch (err) {
       setError('Failed to fetch balance');
       console.error('Balance fetch error:', err);
-      
+
       // Try to load from cache on error
       try {
         const AsyncStorage = require('@react-native-async-storage/async-storage').default;
@@ -529,18 +529,18 @@ export const UserBalanceProvider: React.FC<{ children: React.ReactNode }> = ({ c
       setIsLoading(false);
     }
   }, [balance, lastFetch]);
-  
+
   const updateBalance = useCallback((newBalance: number) => {
     setBalance(newBalance);
     setLastFetch(Date.now());
   }, []);
-  
+
   const spendCoins = useCallback((amount: number) => {
     if (balance !== null) {
       setBalance(prev => Math.max(0, (prev || 0) - amount));
     }
   }, [balance]);
-  
+
   // Load cached balance on mount
   useEffect(() => {
     const loadCachedBalance = async () => {
@@ -550,7 +550,7 @@ export const UserBalanceProvider: React.FC<{ children: React.ReactNode }> = ({ c
         if (cached) {
           const { balance: cachedBalance, timestamp } = JSON.parse(cached);
           const now = Date.now();
-          
+
           if ((now - timestamp) < CACHE_DURATION) {
             setBalance(cachedBalance);
             setLastFetch(timestamp);
@@ -560,14 +560,14 @@ export const UserBalanceProvider: React.FC<{ children: React.ReactNode }> = ({ c
       } catch (error) {
         console.warn('Failed to load cached balance:', error);
       }
-      
+
       // Fetch fresh balance
       refreshBalance(true);
     };
-    
+
     loadCachedBalance();
   }, []);
-  
+
   return (
     <UserBalanceContext.Provider value={{
       balance,
@@ -618,10 +618,10 @@ import { useUserBalance } from '../contexts/UserBalanceContext';
 const VideoScreen: React.FC<VideoScreenProps> = ({...props}) => {
   // Replace useState for userBalance with context
   const { balance: userBalance, refreshBalance, spendCoins } = useUserBalance();
-  
+
   // Remove the userBalance state and fetchUserBalance function
   // const [userBalance, setUserBalance] = useState(0);
-  
+
   // Update unlock modal useEffect
   useEffect(() => {
     if (!isActive) return;
@@ -630,7 +630,7 @@ const VideoScreen: React.FC<VideoScreenProps> = ({...props}) => {
     if (!currentEp) return;
 
     const isLocked = currentEp.locked === true;
-    
+
     if (isLocked) {
       setCurrentEpisode(currentEp);
       setUnlockModalVisible(true);
@@ -640,17 +640,17 @@ const VideoScreen: React.FC<VideoScreenProps> = ({...props}) => {
       setUnlockModalVisible(false);
     }
   }, [isActive, episodeId, episodePlayback, episodes]);
-  
+
   // Update unlock handler
   const handleUnlock = async () => {
     if (!currentEpisode) return;
 
     try {
       await spendCoins(currentEpisode.id, currentEpisode.coin_cost || 0);
-      
+
       // Update local balance immediately for UI responsiveness
       spendCoins(currentEpisode.coin_cost || 0);
-      
+
       setUnlockModalVisible(false);
       onRefreshEpisodes?.();
     } catch (error) {
@@ -659,7 +659,7 @@ const VideoScreen: React.FC<VideoScreenProps> = ({...props}) => {
       await refreshBalance(true);
     }
   };
-  
+
   // Update purchase success handler
   const handlePurchaseSuccess = async () => {
     // Force refresh balance after coin purchase
@@ -667,7 +667,7 @@ const VideoScreen: React.FC<VideoScreenProps> = ({...props}) => {
     setShowBuyCoinsModal(false);
     setUnlockModalVisible(true);
   };
-  
+
   // ... rest of component
 };
 ```
@@ -688,18 +688,18 @@ Add to `backend/user_progress/views.py`:
 ```python
 class EpisodeStatusUpdateView(APIView):
     """Get updated status for a single episode after unlock"""
-    
+
     permission_classes = [IsAuthenticated]
-    
+
     def get(self, request, episode_id):
         """Get current episode status and access info"""
         try:
             episode = get_object_or_404(Episode, id=episode_id, is_active=True)
-            
+
             # Check current access status
             unlock_service = EpisodeUnlockService()
             access_check = unlock_service.check_episode_access(request.user, episode_id)
-            
+
             # Get updated episode data
             episode_data = {
                 'id': episode.id,
@@ -709,12 +709,12 @@ class EpisodeStatusUpdateView(APIView):
                 'has_access': access_check.has_access,
                 'access_reason': access_check.reason
             }
-            
+
             return Response({
                 'episode': episode_data,
                 'updated_at': timezone.now().isoformat()
             })
-            
+
         except Episode.DoesNotExist:
             return Response(
                 {'error': 'Episode not found'},
@@ -754,25 +754,25 @@ const VideoFeedScreen: React.FC = () => {
       // Get updated episode status
       const statusResponse = await getEpisodeStatus(episodeId);
       const updatedEpisode = statusResponse.data.episode;
-      
+
       // Update episodes array
-      setEpisodes(prevEpisodes => 
-        prevEpisodes.map(ep => 
-          ep.id === episodeId 
+      setEpisodes(prevEpisodes =>
+        prevEpisodes.map(ep =>
+          ep.id === episodeId
             ? { ...ep, locked: updatedEpisode.locked, coin_cost: updatedEpisode.coin_cost }
             : ep
         )
       );
-      
+
       // Update playback data for the episode
       const playbackResponse = await getVideoPlayback(episodeId);
       setPlaybackData(prev => ({
         ...prev,
         [episodeId]: playbackResponse.data
       }));
-      
+
       console.log(`Updated episode ${episodeId} status: locked=${updatedEpisode.locked}`);
-      
+
     } catch (error) {
       console.error(`Failed to refresh episode ${episodeId}:`, error);
       // Fallback to full refresh only on error
@@ -841,7 +841,7 @@ const VideoScreen: React.FC<VideoScreenProps> = ({
     try {
       await spendCoins(currentEpisode.id, currentEpisode.coin_cost || 0);
       spendCoins(currentEpisode.coin_cost || 0); // Update balance context
-      
+
       setUnlockModalVisible(false);
 
       // Use selective refresh instead of full refresh
@@ -855,7 +855,7 @@ const VideoScreen: React.FC<VideoScreenProps> = ({
       console.error("Failed to unlock episode:", error);
     }
   };
-  
+
   // ... rest of component
 };
 ```
@@ -900,11 +900,11 @@ export const useEpisodePreloader = (
     try {
       console.log(`🔄 Preloading episode ${episodeId}`);
       const response = await getEpisodeData(episodeId);
-      
+
       // Cache the preloaded data
       onCacheEpisode(episodeId, response.data.data);
       console.log(`✅ Preloaded episode ${episodeId}`);
-      
+
     } catch (error) {
       console.warn(`❌ Failed to preload episode ${episodeId}:`, error);
     } finally {
@@ -943,7 +943,7 @@ export const useEpisodePreloader = (
     // Also preload immediate neighbors
     const prevIndex = activeIndex - 1;
     const nextIndex = activeIndex + 1;
-    
+
     if (prevIndex >= 0) {
       episodesToPreload.push(episodes[prevIndex].id);
     }
@@ -1014,19 +1014,19 @@ const VideoFeedScreen: React.FC = () => {
   // Enhanced cache cleanup with preload awareness
   useEffect(() => {
     if (episodes.length === 0) return;
-    
+
     const currentEpisodeIds = new Set(episodes.map(ep => ep.id));
-    
+
     // Keep active episode and nearby episodes in cache
     const keepInCache = new Set<number>();
     const keepDistance = 3; // Keep 3 episodes on each side
-    
-    for (let i = Math.max(0, activeIndex - keepDistance); 
-         i <= Math.min(episodes.length - 1, activeIndex + keepDistance); 
+
+    for (let i = Math.max(0, activeIndex - keepDistance);
+         i <= Math.min(episodes.length - 1, activeIndex + keepDistance);
          i++) {
       keepInCache.add(episodes[i].id);
     }
-    
+
     // Clean up stream cache
     setStreamCache(prevCache => {
       const newCache: StreamCache = {};
@@ -1038,7 +1038,7 @@ const VideoFeedScreen: React.FC = () => {
       });
       return newCache;
     });
-    
+
     // Clean up playback data cache
     setPlaybackData(prevData => {
       const newData: PlaybackData = {};
@@ -1050,7 +1050,7 @@ const VideoFeedScreen: React.FC = () => {
       });
       return newData;
     });
-    
+
   }, [episodes, activeIndex]);
 
   // ... rest of component
@@ -1111,16 +1111,16 @@ def track_performance(view_name, func):
         start_time = time.time()
         result = func(*args, **kwargs)
         end_time = time.time()
-        
+
         duration = (end_time - start_time) * 1000  # Convert to ms
-        
+
         # Log slow requests
         if duration > 1000:  # Slower than 1 second
             logger.warning(f"Slow request: {view_name} took {duration:.2f}ms")
-        
+
         # Store performance metrics
         cache.set(f"perf:{view_name}:last", duration, 300)  # 5 min cache
-        
+
         return result
     return wrapper
 ```

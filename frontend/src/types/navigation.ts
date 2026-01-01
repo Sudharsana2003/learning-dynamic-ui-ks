@@ -27,7 +27,7 @@ export type RootStackParamList = {
 
 export type TabParamList = {
   Home: undefined;
-  "My List": { initialTab?: "following" | "history" | "reserved" } | undefined;
+  'My List': { initialTab?: 'following' | 'history' | 'reserved' } | undefined;
   Profile: undefined;
 };
 

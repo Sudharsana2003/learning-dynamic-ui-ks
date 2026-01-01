@@ -1,6 +1,6 @@
 /**
  * PostHog Analytics Client for React Native
- * 
+ *
  * Provides centralized analytics tracking for the mobile app.
  * Tracks user behavior, screen views, and custom events.
  */
@@ -9,9 +9,9 @@ import PostHog from 'posthog-react-native';
 import Constants from 'expo-constants';
 import * as Application from 'expo-application';
 import * as Device from 'expo-device';
-import { 
-  getDeviceInfo, 
-  getNetworkInfo, 
+import {
+  getDeviceInfo,
+  getNetworkInfo,
   getDeviceNetworkContext,
   getNetworkQualityCategory,
   isLowEndDevice,
@@ -41,14 +41,25 @@ export const initializePostHog = async (): Promise<void> => {
 
     // Cache device info for performance (now async)
     cachedDeviceInfo = await getDeviceInfo();
-    
+
     console.log('[PostHog] Client initialized successfully');
     console.log('[PostHog] Device:', cachedDeviceInfo.device_make, cachedDeviceInfo.device_model);
     console.log('[PostHog] OS:', cachedDeviceInfo.os_name, cachedDeviceInfo.os_version);
-    console.log('[PostHog] Screen:', `${cachedDeviceInfo.screen_width}x${cachedDeviceInfo.screen_height} @ ${cachedDeviceInfo.screen_ppi}ppi (${cachedDeviceInfo.screen_density_bucket})`);
+    console.log(
+      '[PostHog] Screen:',
+      `${cachedDeviceInfo.screen_width}x${cachedDeviceInfo.screen_height} @ ${cachedDeviceInfo.screen_ppi}ppi (${cachedDeviceInfo.screen_density_bucket})`
+    );
     console.log('[PostHog] Font scale:', cachedDeviceInfo.screen_font_scale);
-    console.log('[PostHog] Notifications:', cachedDeviceInfo.notifications_enabled ? 'Enabled' : 'Disabled');
-    console.log('[PostHog] Locale:', cachedDeviceInfo.user_locale, '|', cachedDeviceInfo.user_timezone);
+    console.log(
+      '[PostHog] Notifications:',
+      cachedDeviceInfo.notifications_enabled ? 'Enabled' : 'Disabled'
+    );
+    console.log(
+      '[PostHog] Locale:',
+      cachedDeviceInfo.user_locale,
+      '|',
+      cachedDeviceInfo.user_timezone
+    );
     console.log('[PostHog] Low-end device:', isLowEndDevice());
   } catch (error) {
     console.error('[PostHog] Failed to initialize:', error);
@@ -68,21 +79,24 @@ export const getPostHog = (): PostHog | null => {
 /**
  * Identify a user with their properties
  * Automatically includes device information
- * 
+ *
  * @param userId - Unique user identifier
  * @param properties - User properties (email, name, etc.)
  */
-export const identifyUser = async (userId: string | number, properties?: Record<string, any>): Promise<void> => {
+export const identifyUser = async (
+  userId: string | number,
+  properties?: Record<string, any>
+): Promise<void> => {
   const client = getPostHog();
   if (!client) return;
 
   try {
     // Get device info from cache or fetch fresh
-    const deviceInfo = cachedDeviceInfo || await getDeviceInfo();
-    
+    const deviceInfo = cachedDeviceInfo || (await getDeviceInfo());
+
     // Get current network info
     const networkInfo = await getNetworkInfo();
-    
+
     client.identify(String(userId), {
       ...properties,
       // Device Hardware
@@ -90,11 +104,11 @@ export const identifyUser = async (userId: string | number, properties?: Record<
       $device_model: deviceInfo.device_model,
       $device_year: deviceInfo.device_year,
       $is_low_end_device: isLowEndDevice(),
-      
+
       // Operating System
       $os_name: deviceInfo.os_name,
       $os_version: deviceInfo.os_version,
-      
+
       // Screen
       $screen_width: deviceInfo.screen_width,
       $screen_height: deviceInfo.screen_height,
@@ -102,22 +116,22 @@ export const identifyUser = async (userId: string | number, properties?: Record<
       $screen_ppi: deviceInfo.screen_ppi,
       $screen_density_bucket: deviceInfo.screen_density_bucket,
       $screen_font_scale: deviceInfo.screen_font_scale,
-      
+
       // App
       $app_version: deviceInfo.app_version,
       $app_build_number: deviceInfo.app_build_number,
       $platform: deviceInfo.platform,
-      
+
       // User Preferences
       $notifications_enabled: deviceInfo.notifications_enabled,
       $user_locale: deviceInfo.user_locale,
       $user_timezone: deviceInfo.user_timezone,
-      
+
       // Network (current state at identification time)
       initial_connection_type: networkInfo.connection_type,
       initial_network_quality: getNetworkQualityCategory(networkInfo),
     });
-    
+
     console.log('[PostHog] User identified:', userId);
   } catch (error) {
     console.error('[PostHog] Failed to identify user:', error);
@@ -126,13 +140,13 @@ export const identifyUser = async (userId: string | number, properties?: Record<
 
 /**
  * Track a custom event with automatic device and network context
- * 
+ *
  * @param eventName - Name of the event (use [object]_[verb] format)
  * @param properties - Event properties
  * @param includeNetworkInfo - Whether to include real-time network info (default: true)
  */
 export const trackEvent = async (
-  eventName: string, 
+  eventName: string,
   properties?: Record<string, any>,
   includeNetworkInfo: boolean = true
 ): Promise<void> => {
@@ -141,17 +155,17 @@ export const trackEvent = async (
 
   try {
     // Get device info from cache
-    const deviceInfo = cachedDeviceInfo || await getDeviceInfo();
-    
+    const deviceInfo = cachedDeviceInfo || (await getDeviceInfo());
+
     // Conditionally fetch network info (async operation)
     let networkInfo: NetworkInfo | null = null;
     if (includeNetworkInfo) {
       networkInfo = await getNetworkInfo();
     }
-    
+
     const eventProperties: Record<string, any> = {
       ...properties,
-      
+
       // Device Context (cached, fast) - Use $ prefix for PostHog person properties
       $device_make: deviceInfo.device_make,
       $device_model: deviceInfo.device_model,
@@ -170,34 +184,35 @@ export const trackEvent = async (
       $user_locale: deviceInfo.user_locale,
       $user_timezone: deviceInfo.user_timezone,
     };
-    
+
     // Add network info if requested
     if (networkInfo) {
       eventProperties.$network_connection_type = networkInfo.connection_type;
       eventProperties.$network_is_connected = networkInfo.is_connected;
       eventProperties.$network_quality = getNetworkQualityCategory(networkInfo);
-      
+
       // Add cellular details if on mobile network
       if (networkInfo.cellular_generation) {
         eventProperties.$network_cellular_generation = networkInfo.cellular_generation;
       }
-      
+
       // Add speed metrics if available
       if (networkInfo.downlink_speed !== null) {
-        eventProperties.$network_downlink_speed_mbps = Math.round(networkInfo.downlink_speed * 10) / 10;
+        eventProperties.$network_downlink_speed_mbps =
+          Math.round(networkInfo.downlink_speed * 10) / 10;
       }
-      
+
       if (networkInfo.effective_type) {
         eventProperties.$network_effective_type = networkInfo.effective_type;
       }
-      
+
       if (networkInfo.is_connection_expensive !== null) {
         eventProperties.$network_is_expensive = networkInfo.is_connection_expensive;
       }
     }
-    
+
     client.capture(eventName, eventProperties);
-    
+
     console.log('[PostHog] Event tracked:', eventName, properties);
   } catch (error) {
     console.error('[PostHog] Failed to track event:', error);
@@ -206,11 +221,14 @@ export const trackEvent = async (
 
 /**
  * Track screen view
- * 
+ *
  * @param screenName - Name of the screen
  * @param properties - Additional properties
  */
-export const trackScreenView = async (screenName: string, properties?: Record<string, any>): Promise<void> => {
+export const trackScreenView = async (
+  screenName: string,
+  properties?: Record<string, any>
+): Promise<void> => {
   await trackEvent('$screen', {
     ...properties,
     $screen_name: screenName,
@@ -220,7 +238,7 @@ export const trackScreenView = async (screenName: string, properties?: Record<st
 /**
  * Fast event tracking without network info (for performance-critical events)
  * Use this for video loading, screen transitions, and other time-sensitive events
- * 
+ *
  * @param eventName - Name of the event
  * @param properties - Event properties
  */
@@ -228,18 +246,18 @@ export const trackEventFast = async (
   eventName: string,
   properties?: Record<string, any>
 ): Promise<void> => {
-  return trackEvent(eventName, properties, false);  // Skip network info
+  return trackEvent(eventName, properties, false); // Skip network info
 };
 
 /**
  * Fast screen view tracking without network info
  * Use this for video screens and other performance-critical screen transitions
- * 
+ *
  * @param screenName - Name of the screen
  * @param properties - Additional properties
  */
 export const trackScreenViewFast = async (
-  screenName: string, 
+  screenName: string,
   properties?: Record<string, any>
 ): Promise<void> => {
   return trackEventFast('$screen', {
@@ -251,7 +269,7 @@ export const trackScreenViewFast = async (
 /**
  * Track network quality change during critical operations (e.g., video streaming)
  * Use this to understand how network changes affect user experience
- * 
+ *
  * @param context - What the user was doing (e.g., 'video_playback', 'coin_purchase')
  * @param previousQuality - Previous network quality category
  * @param newQuality - New network quality category
@@ -262,21 +280,27 @@ export const trackNetworkQualityChange = async (
   newQuality: string
 ): Promise<void> => {
   const networkInfo = await getNetworkInfo();
-  
-  await trackEvent('network_quality_changed', {
-    context,
-    previous_quality: previousQuality,
-    new_quality: newQuality,
-    connection_type: networkInfo.connection_type,
-    cellular_generation: networkInfo.cellular_generation,
-    downlink_speed_mbps: networkInfo.downlink_speed ? Math.round(networkInfo.downlink_speed * 10) / 10 : null,
-    is_connected: networkInfo.is_connected,
-  }, false); // Don't fetch network info again, we just did
+
+  await trackEvent(
+    'network_quality_changed',
+    {
+      context,
+      previous_quality: previousQuality,
+      new_quality: newQuality,
+      connection_type: networkInfo.connection_type,
+      cellular_generation: networkInfo.cellular_generation,
+      downlink_speed_mbps: networkInfo.downlink_speed
+        ? Math.round(networkInfo.downlink_speed * 10) / 10
+        : null,
+      is_connected: networkInfo.is_connected,
+    },
+    false
+  ); // Don't fetch network info again, we just did
 };
 
 /**
  * Check if a feature flag is enabled
- * 
+ *
  * @param flagKey - Feature flag key
  * @returns Boolean indicating if flag is enabled
  */
@@ -295,7 +319,7 @@ export const isFeatureEnabled = async (flagKey: string): Promise<boolean> => {
 
 /**
  * Get feature flag value
- * 
+ *
  * @param flagKey - Feature flag key
  * @returns Flag value (string, boolean, or undefined)
  */
@@ -347,9 +371,9 @@ export const flushEvents = async (): Promise<void> => {
 export { PostHog };
 
 // Export device/network utilities for direct use
-export { 
-  getDeviceInfo, 
-  getNetworkInfo, 
+export {
+  getDeviceInfo,
+  getNetworkInfo,
   getDeviceNetworkContext,
   getNetworkQualityCategory,
   isLowEndDevice,

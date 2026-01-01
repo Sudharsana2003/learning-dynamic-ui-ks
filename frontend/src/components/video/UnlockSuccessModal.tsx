@@ -1,11 +1,11 @@
-import React, { useEffect, useMemo, useRef } from "react";
-import { View, StyleSheet } from "react-native";
-import GlobalText from "../common/GlobalText";
-import Modal from "react-native-modal";
-import LottieView from "lottie-react-native";
-import CoinIcon from "@assets/videoPlayer/episodeDrawerIcons/CoinIcon.svg";
-import { typography } from "../../theme/typography";
-import RightFullArrowIcon from "@assets/videoPlayer/RightFullArrowIcon.svg";
+import React, { useEffect, useMemo, useRef } from 'react';
+import { View, StyleSheet } from 'react-native';
+import GlobalText from '../common/GlobalText';
+import Modal from 'react-native-modal';
+import LottieView from 'lottie-react-native';
+import CoinIcon from '@assets/videoPlayer/episodeDrawerIcons/CoinIcon.svg';
+import { typography } from '../../theme/typography';
+import RightFullArrowIcon from '@assets/videoPlayer/RightFullArrowIcon.svg';
 interface UnlockSuccessModalProps {
   visible: boolean;
   episode?: { name?: string; title?: string } | null;
@@ -55,26 +55,21 @@ const UnlockSuccessModal: React.FC<UnlockSuccessModalProps> = ({
       <View style={styles.squareContainer}>
         {/* Lottie Animation */}
         <LottieView
-          source={require("@assets/animations/Unlock.json")}
+          source={require('@assets/animations/Unlock.json')}
           autoPlay
           loop={false}
           style={styles.animation}
         />
 
-        <GlobalText style={[typography.heading2, styles.title]}>
-          Episode Unlocked!
-        </GlobalText>
+        <GlobalText style={[typography.heading2, styles.title]}>Episode Unlocked!</GlobalText>
 
         {/* Balance Row */}
         <View style={styles.balanceRow}>
           <GlobalText style={[typography.smallText, styles.balanceLabel]}>
-            Your Balance:{" "}
+            Your Balance:{' '}
           </GlobalText>
           <CoinIcon width={16} height={16} />
-          <GlobalText style={typography.bodyText}>
-            {" "}
-            {previousBalance}
-          </GlobalText>
+          <GlobalText style={typography.bodyText}> {previousBalance}</GlobalText>
           <RightFullArrowIcon width={16} height={16} color="#929596" />
           <CoinIcon width={16} height={16} />
           <GlobalText style={typography.bodyText}> {newBalance}</GlobalText>
@@ -86,15 +81,15 @@ const UnlockSuccessModal: React.FC<UnlockSuccessModalProps> = ({
 
 const styles = StyleSheet.create({
   modal: {
-    justifyContent: "center",
-    alignItems: "center",
+    justifyContent: 'center',
+    alignItems: 'center',
     margin: 0,
   },
   squareContainer: {
-    backgroundColor: "#00000080",
+    backgroundColor: '#00000080',
     borderRadius: 24,
     padding: 24,
-    alignItems: "center",
+    alignItems: 'center',
   },
 
   animation: {
@@ -104,19 +99,19 @@ const styles = StyleSheet.create({
   },
   title: {
     marginBottom: 12,
-    textAlign: "center",
+    textAlign: 'center',
   },
   balanceRow: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
   },
   balanceLabel: {
     marginRight: 4,
-    color: "#929596",
+    color: '#929596',
   },
   arrow: {
     marginHorizontal: 6,
-    color: "#929596",
+    color: '#929596',
   },
 });
 

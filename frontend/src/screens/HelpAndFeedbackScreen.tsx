@@ -1,31 +1,30 @@
-import React, { useEffect } from "react";
-import { View, StyleSheet, ScrollView, Pressable } from "react-native";
-import GlobalText from "../components/common/GlobalText";
-import { useNavigation } from "@react-navigation/native";
-import { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import { RootStackParamList } from "../types/navigation";
-import { useTranslation } from "react-i18next";
-import { typography } from "../theme/typography";
-import { scaleSize } from "../utils/responsiveUtils";
-import HelpCard from "@/components/helpScreen/HelpCard";
-import { trackScreenView } from "@/services/posthog";
+import React, { useEffect } from 'react';
+import { View, StyleSheet, ScrollView, Pressable } from 'react-native';
+import GlobalText from '../components/common/GlobalText';
+import { useNavigation } from '@react-navigation/native';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { RootStackParamList } from '../types/navigation';
+import { useTranslation } from 'react-i18next';
+import { typography } from '../theme/typography';
+import { scaleSize } from '../utils/responsiveUtils';
+import HelpCard from '@/components/helpScreen/HelpCard';
+import { trackScreenView } from '@/services/posthog';
 
 // Icons
-import FaqIcon from "@/assets/helpPage/faq.svg";
-import SupportTicketIcon from "@/assets/helpPage/support-ticket.svg";
-import MyTicketsIcon from "@/assets/helpPage/my-tickets.svg";
-import LeftArrow from "@/assets/profilePage/LeftArrow.svg";
-import Logo from "@/assets/topBar/Logo.svg";
+import FaqIcon from '@/assets/helpPage/faq.svg';
+import SupportTicketIcon from '@/assets/helpPage/support-ticket.svg';
+import MyTicketsIcon from '@/assets/helpPage/my-tickets.svg';
+import LeftArrow from '@/assets/profilePage/LeftArrow.svg';
+import Logo from '@/assets/topBar/Logo.svg';
 
-type HelpAndFeedbackScreenNavigationProp =
-  NativeStackNavigationProp<RootStackParamList>;
+type HelpAndFeedbackScreenNavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
 const HelpAndFeedbackScreen = () => {
   const { t } = useTranslation();
   const navigation = useNavigation<HelpAndFeedbackScreenNavigationProp>();
 
   useEffect(() => {
-    trackScreenView("Help and Feedback");
+    trackScreenView('Help and Feedback');
   }, []);
 
   const handleGoBack = () => {
@@ -33,15 +32,15 @@ const HelpAndFeedbackScreen = () => {
   };
 
   const handleFAQPress = () => {
-    navigation.navigate("FAQScreen");
+    navigation.navigate('FAQScreen');
   };
 
   const handleCreateTicketPress = () => {
-    navigation.navigate("SupportTicketScreen");
+    navigation.navigate('SupportTicketScreen');
   };
 
   const handleMyTicketsPress = () => {
-    console.log("My Ticket Pressed");
+    console.log('My Ticket Pressed');
   };
 
   return (
@@ -54,11 +53,11 @@ const HelpAndFeedbackScreen = () => {
         <View style={styles.headerRow}>
           <LeftArrow width={scaleSize(8)} height={scaleSize(14)} />
           <GlobalText style={[typography.heading1, styles.title]}>
-            {t("help_feedback.title", "Help and Feedback")}
+            {t('help_feedback.title', 'Help and Feedback')}
           </GlobalText>
         </View>
         <GlobalText style={styles.subtitle}>
-          {t("help_feedback.subtitle", "We're here to assist you.")}
+          {t('help_feedback.subtitle', "We're here to assist you.")}
         </GlobalText>
       </Pressable>
 
@@ -70,38 +69,25 @@ const HelpAndFeedbackScreen = () => {
         <View style={styles.cardsColumn}>
           <HelpCard
             icon={<FaqIcon width={scaleSize(24)} height={scaleSize(24)} />}
-            title={t("help_feedback.faqs_title", "FAQs")}
-            subtitle={t(
-              "help_feedback.faqs_subtitle",
-              "Quick answers to common questions"
-            )}
+            title={t('help_feedback.faqs_title', 'FAQs')}
+            subtitle={t('help_feedback.faqs_subtitle', 'Quick answers to common questions')}
             onPress={handleFAQPress}
           />
 
           <HelpCard
-            icon={
-              <SupportTicketIcon width={scaleSize(24)} height={scaleSize(24)} />
-            }
-            title={t(
-              "help_feedback.create_ticket_title",
-              "Create Support Ticket"
-            )}
+            icon={<SupportTicketIcon width={scaleSize(24)} height={scaleSize(24)} />}
+            title={t('help_feedback.create_ticket_title', 'Create Support Ticket')}
             subtitle={t(
-              "help_feedback.create_ticket_subtitle",
-              "Get personalized help from our team"
+              'help_feedback.create_ticket_subtitle',
+              'Get personalized help from our team'
             )}
             onPress={handleCreateTicketPress}
           />
 
           <HelpCard
-            icon={
-              <MyTicketsIcon width={scaleSize(24)} height={scaleSize(24)} />
-            }
-            title={t("help_feedback.my_tickets_title", "My Tickets")}
-            subtitle={t(
-              "help_feedback.my_tickets_subtitle",
-              "View your support history"
-            )}
+            icon={<MyTicketsIcon width={scaleSize(24)} height={scaleSize(24)} />}
+            title={t('help_feedback.my_tickets_title', 'My Tickets')}
+            subtitle={t('help_feedback.my_tickets_subtitle', 'View your support history')}
             onPress={handleMyTicketsPress}
           />
         </View>
@@ -113,27 +99,27 @@ const HelpAndFeedbackScreen = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#0f0f0f",
+    backgroundColor: '#0f0f0f',
     paddingVertical: scaleSize(30),
     paddingHorizontal: scaleSize(20),
   },
   logoContainer: {
-    alignSelf: "flex-start",
+    alignSelf: 'flex-start',
     marginBottom: scaleSize(16),
   },
   header: {
     marginBottom: scaleSize(30),
   },
   headerRow: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: scaleSize(8),
   },
   title: {
-    color: "#FFFFFF",
+    color: '#FFFFFF',
   },
   subtitle: {
-    color: "#929596",
+    color: '#929596',
     fontSize: scaleSize(14),
     marginTop: scaleSize(8),
     marginLeft: scaleSize(16),
@@ -145,7 +131,7 @@ const styles = StyleSheet.create({
     paddingTop: scaleSize(10),
   },
   cardsColumn: {
-    flexDirection: "column",
+    flexDirection: 'column',
     gap: scaleSize(16),
   },
 });

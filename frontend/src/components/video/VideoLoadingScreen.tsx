@@ -1,15 +1,15 @@
 /**
  * Video Loading Screen Component - PREMIUM OTT VERSION
- * 
+ *
  * Netflix/Disney+ style loading experience with:
  * - Episode thumbnail background (blurred + tinted)
  * - Animated top progress bar (shows buffering progress)
  * - Pulsing dot animation (subtle, modern)
  * - Episode info (number + title)
  * - Smooth transitions
- * 
+ *
  * Reduces perceived wait time by 30-40% through visual continuity.
- * 
+ *
  * @version 2.0.0
  * @updated 2025-10-13
  */
@@ -44,7 +44,7 @@ const VideoLoadingScreen: React.FC<VideoLoadingScreenProps> = ({
 }) => {
   // Animated values for progress bar
   const progressAnim = useRef(new Animated.Value(0)).current;
-  
+
   // Animated values for pulsing dots
   const dot1Opacity = useRef(new Animated.Value(0.3)).current;
   const dot2Opacity = useRef(new Animated.Value(0.3)).current;
@@ -54,7 +54,7 @@ const VideoLoadingScreen: React.FC<VideoLoadingScreenProps> = ({
   useEffect(() => {
     // Reset progress
     progressAnim.setValue(0);
-    
+
     // Animate progress bar from 0% to 100% over estimated load time
     Animated.timing(progressAnim, {
       toValue: 100,
@@ -126,12 +126,7 @@ const VideoLoadingScreen: React.FC<VideoLoadingScreenProps> = ({
 
       {/* Top Progress Bar */}
       <View style={styles.progressBarContainer}>
-        <Animated.View 
-          style={[
-            styles.progressBar, 
-            { width: progressWidth }
-          ]} 
-        />
+        <Animated.View style={[styles.progressBar, { width: progressWidth }]} />
       </View>
 
       {/* Loading Content - Centered */}
@@ -140,9 +135,7 @@ const VideoLoadingScreen: React.FC<VideoLoadingScreenProps> = ({
         {showEpisodeInfo && (
           <View style={styles.episodeInfo}>
             {episodeNumber && (
-              <GlobalText style={styles.episodeNumber}>
-                Episode {episodeNumber}
-              </GlobalText>
+              <GlobalText style={styles.episodeNumber}>Episode {episodeNumber}</GlobalText>
             )}
             {episodeTitle && (
               <GlobalText style={styles.episodeTitle} numberOfLines={2}>
@@ -154,21 +147,13 @@ const VideoLoadingScreen: React.FC<VideoLoadingScreenProps> = ({
 
         {/* Pulsing Dots Animation */}
         <View style={styles.dotsContainer}>
-          <Animated.View 
-            style={[styles.dot, { opacity: dot1Opacity }]} 
-          />
-          <Animated.View 
-            style={[styles.dot, { opacity: dot2Opacity }]} 
-          />
-          <Animated.View 
-            style={[styles.dot, { opacity: dot3Opacity }]} 
-          />
+          <Animated.View style={[styles.dot, { opacity: dot1Opacity }]} />
+          <Animated.View style={[styles.dot, { opacity: dot2Opacity }]} />
+          <Animated.View style={[styles.dot, { opacity: dot3Opacity }]} />
         </View>
 
         {/* Optional Loading Message (subtle) */}
-        {message && (
-          <GlobalText style={styles.message}>{message}</GlobalText>
-        )}
+        {message && <GlobalText style={styles.message}>{message}</GlobalText>}
       </View>
     </View>
   );

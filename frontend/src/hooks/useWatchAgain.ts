@@ -1,5 +1,10 @@
 import { useState, useEffect, useCallback } from 'react';
-import { getWatchAgainSeries, getWatchAgainEpisodes, WatchAgainSeries, WatchAgainEpisode } from '../api/continueWatching';
+import {
+  getWatchAgainSeries,
+  getWatchAgainEpisodes,
+  WatchAgainSeries,
+  WatchAgainEpisode,
+} from '../api/continueWatching';
 
 interface UseWatchAgainReturn {
   series: WatchAgainSeries[];
@@ -23,7 +28,7 @@ export const useWatchAgain = (genreId?: number | null): UseWatchAgainReturn => {
       const genreIdParam = genreId ?? undefined;
       const [seriesResponse, episodesResponse] = await Promise.all([
         getWatchAgainSeries(6, genreIdParam),
-        getWatchAgainEpisodes(6, genreIdParam)
+        getWatchAgainEpisodes(6, genreIdParam),
       ]);
 
       setSeries(seriesResponse);
@@ -51,6 +56,6 @@ export const useWatchAgain = (genreId?: number | null): UseWatchAgainReturn => {
     episodes,
     loading,
     error,
-    refetch
+    refetch,
   };
 };

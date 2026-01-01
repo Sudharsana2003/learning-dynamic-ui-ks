@@ -1,8 +1,8 @@
-import React from "react";
-import { View, StyleSheet, Animated } from "react-native";
+import React from 'react';
+import { View, StyleSheet, Animated } from 'react-native';
 import GlobalText from './GlobalText';
-import { typography } from "../../theme/typography";
-import CelebrationIcon from "../../assets/profilePage/Celebration.svg";
+import { typography } from '../../theme/typography';
+import CelebrationIcon from '../../assets/profilePage/Celebration.svg';
 
 interface StyledPurchaseSuccessfulToastProps {
   opacity: Animated.Value;
@@ -10,9 +10,11 @@ interface StyledPurchaseSuccessfulToastProps {
   subMessage: string;
 }
 
-const StyledPurchaseSuccessfulToast: React.FC<
-  StyledPurchaseSuccessfulToastProps
-> = ({ opacity, message, subMessage }) => {
+const StyledPurchaseSuccessfulToast: React.FC<StyledPurchaseSuccessfulToastProps> = ({
+  opacity,
+  message,
+  subMessage,
+}) => {
   return (
     <Animated.View
       style={[
@@ -30,26 +32,26 @@ const StyledPurchaseSuccessfulToast: React.FC<
         },
       ]}
     >
-  <GlobalText style={[typography.smallText, styles.successToastText]}>
+      <GlobalText style={[typography.smallText, styles.successToastText]}>
         {message} <CelebrationIcon />
-  </GlobalText>
-  <GlobalText style={[typography.smallText, styles.successToastSubtext]}>
+      </GlobalText>
+      <GlobalText style={[typography.smallText, styles.successToastSubtext]}>
         {subMessage}
-  </GlobalText>
+      </GlobalText>
     </Animated.View>
   );
 };
 
 const styles = StyleSheet.create({
   successToast: {
-    position: "absolute",
+    position: 'absolute',
     bottom: 10,
     left: 20,
     right: 20,
-    backgroundColor: "#fff",
+    backgroundColor: '#fff',
     borderRadius: 12,
     padding: 16,
-    shadowColor: "#000",
+    shadowColor: '#000',
     shadowOffset: {
       width: 0,
       height: 2,
@@ -62,12 +64,12 @@ const styles = StyleSheet.create({
   successToastText: {
     fontSize: 16,
     marginBottom: 4,
-    color: "#0D8C3E",
+    color: '#0D8C3E',
   },
   successToastSubtext: {
     fontSize: 14,
     opacity: 0.9,
-    color: "#000",
+    color: '#000',
   },
 });
 

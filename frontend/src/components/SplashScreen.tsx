@@ -1,5 +1,5 @@
-import React, { useEffect } from "react";
-import { View, Image, StyleSheet } from "react-native";
+import React, { useEffect } from 'react';
+import { View, Image, StyleSheet } from 'react-native';
 
 type Props = {
   onAnimationFinish: () => void;
@@ -16,12 +16,8 @@ const SplashScreen = ({ onAnimationFinish }: Props) => {
 
   return (
     <View style={styles.container}>
-      <View style={[StyleSheet.absoluteFill, { backgroundColor: "#0F0F0F" }]} />
-      <Image
-        source={require("../assets/kLogo.png")}
-        style={styles.logo}
-        resizeMode="contain"
-      />
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: '#0F0F0F' }]} />
+      <Image source={require('../assets/kLogo.png')} style={styles.logo} resizeMode="contain" />
     </View>
   );
 };
@@ -29,12 +25,12 @@ const SplashScreen = ({ onAnimationFinish }: Props) => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   logo: {
-    width: "60%",
-    height: "60%",
+    width: '60%',
+    height: '60%',
   },
 });
 

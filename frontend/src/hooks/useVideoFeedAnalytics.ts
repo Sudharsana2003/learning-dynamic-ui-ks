@@ -1,52 +1,53 @@
 import { useCallback, useEffect } from 'react';
-import {
-  useContentAnalytics,
-  useEngagementAnalytics,
-} from './useAnalytics';
+import { useContentAnalytics, useEngagementAnalytics } from './useAnalytics';
 import type { Episode } from './useEpisodeData';
 
 export const useVideoFeedAnalytics = (showId: number, episodes: Episode[]) => {
   const { logShowView, logEpisodeView } = useContentAnalytics();
   const { logUserInteraction, logEngagementMetric } = useEngagementAnalytics();
 
-  const trackEpisodeView = useCallback((episode: Episode, index: number, source: string = 'video_feed') => {
-    const episodeTitle = episode.title || episode.name || `Episode ${episode.id}`;
-    
-    logEpisodeView(String(episode.id), String(showId), episodeTitle, source);
-    
-    logUserInteraction("swipe", `episode_${episode.id}`, "card", {
-      episode_id: episode.id,
-      show_id: showId,
-      new_index: index,
-      episode_title: episodeTitle,
-    });
+  const trackEpisodeView = useCallback(
+    (episode: Episode, index: number, source: string = 'video_feed') => {
+      const episodeTitle = episode.title || episode.name || `Episode ${episode.id}`;
 
-    logEngagementMetric("scroll_depth", index + 1, "video_feed", {
-      total_episodes: episodes.length,
-      show_id: showId,
-    });
-  }, [logEpisodeView, logUserInteraction, logEngagementMetric, showId, episodes.length]);
+      logEpisodeView(String(episode.id), String(showId), episodeTitle, source);
 
-  const trackShowView = useCallback((episodeCount: number) => {
-    if (episodeCount > 0) {
-      logShowView(String(showId), `Show ${showId}`);
-    }
-  }, [logShowView, showId]);
+      logUserInteraction('swipe', `episode_${episode.id}`, 'card', {
+        episode_id: episode.id,
+        show_id: showId,
+        new_index: index,
+        episode_title: episodeTitle,
+      });
 
-  const trackManualSelection = useCallback((episode: Episode) => {
-    const episodeTitle = episode.title || episode.name || `Episode ${episode.id}`;
-    
-    logEpisodeView(
-      String(episode.id), 
-      String(showId), 
-      episodeTitle, 
-      'manual_selection'
-    );
-  }, [logEpisodeView, showId]);
+      logEngagementMetric('scroll_depth', index + 1, 'video_feed', {
+        total_episodes: episodes.length,
+        show_id: showId,
+      });
+    },
+    [logEpisodeView, logUserInteraction, logEngagementMetric, showId, episodes.length]
+  );
 
-  return { 
-    trackEpisodeView, 
-    trackShowView, 
-    trackManualSelection 
+  const trackShowView = useCallback(
+    (episodeCount: number) => {
+      if (episodeCount > 0) {
+        logShowView(String(showId), `Show ${showId}`);
+      }
+    },
+    [logShowView, showId]
+  );
+
+  const trackManualSelection = useCallback(
+    (episode: Episode) => {
+      const episodeTitle = episode.title || episode.name || `Episode ${episode.id}`;
+
+      logEpisodeView(String(episode.id), String(showId), episodeTitle, 'manual_selection');
+    },
+    [logEpisodeView, showId]
+  );
+
+  return {
+    trackEpisodeView,
+    trackShowView,
+    trackManualSelection,
   };
 };

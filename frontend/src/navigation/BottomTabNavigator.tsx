@@ -1,19 +1,19 @@
-import React from "react";
-import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
-import HomeScreen from "../screens/HomeScreen";
-import ProfileScreen from "../screens/ProfileScreen";
-import HomeFilled from "../assets/Navbar/HomeFilled.svg";
-import HomeOutlined from "../assets/Navbar/HomeOutlined.svg";
-import MyListFilled from "../assets/Navbar/MyListFilled.svg";
-import MyListOutlined from "../assets/Navbar/MyListOutlined.svg";
-import ProfileFilled from "../assets/Navbar/ProfileFilled.svg";
-import ProfileOutlined from "../assets/Navbar/ProfileOutlined.svg";
-import { StyleSheet, View } from "react-native";
-import GlobalText from "../components/common/GlobalText";
-import MyListScreen from "@screens/MyListScreen";
-import { useTranslation } from "react-i18next";
-import { typography } from "theme/typography";
-import { scaleSize, getResponsiveSpacing } from "../utils/responsiveUtils";
+import React from 'react';
+import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import HomeScreen from '../screens/HomeScreen';
+import ProfileScreen from '../screens/ProfileScreen';
+import HomeFilled from '../assets/Navbar/HomeFilled.svg';
+import HomeOutlined from '../assets/Navbar/HomeOutlined.svg';
+import MyListFilled from '../assets/Navbar/MyListFilled.svg';
+import MyListOutlined from '../assets/Navbar/MyListOutlined.svg';
+import ProfileFilled from '../assets/Navbar/ProfileFilled.svg';
+import ProfileOutlined from '../assets/Navbar/ProfileOutlined.svg';
+import { StyleSheet, View } from 'react-native';
+import GlobalText from '../components/common/GlobalText';
+import MyListScreen from '@screens/MyListScreen';
+import { useTranslation } from 'react-i18next';
+import { typography } from 'theme/typography';
+import { scaleSize, getResponsiveSpacing } from '../utils/responsiveUtils';
 
 const Tab = createBottomTabNavigator();
 
@@ -21,15 +21,11 @@ const iconSize = scaleSize(22); // Reduced to leave more space for text labels
 
 const makeLabel =
   (text: string) =>
-  ({ color }: { focused: boolean; color: string }) =>
-    (
-      <GlobalText
-        style={[typography.bodyText, styles.tabLabel, { color }]}
-        adjustsFontSizeToFit
-      >
-        {text}
-      </GlobalText>
-    );
+  ({ color }: { focused: boolean; color: string }) => (
+    <GlobalText style={[typography.bodyText, styles.tabLabel, { color }]} adjustsFontSizeToFit>
+      {text}
+    </GlobalText>
+  );
 
 export default function BottomTabNavigator() {
   const { t } = useTranslation();
@@ -37,23 +33,23 @@ export default function BottomTabNavigator() {
     <Tab.Navigator
       screenOptions={({ route }) => ({
         headerShown: false,
-        tabBarActiveTintColor: "#CF2E4E",
-        tabBarInactiveTintColor: "#5C5C5C",
+        tabBarActiveTintColor: '#CF2E4E',
+        tabBarInactiveTintColor: '#5C5C5C',
         tabBarLabelStyle: styles.tabLabel,
         tabBarStyle: {
           height: scaleSize(70), // Increased height to accommodate responsive text
           paddingBottom: getResponsiveSpacing(8), // Increased bottom padding
           paddingTop: getResponsiveSpacing(4), // Reduced top padding to give more space for text
-          backgroundColor: "#0f0f0f",
-          borderBlockStartColor: "#0f0f0f",
+          backgroundColor: '#0f0f0f',
+          borderBlockStartColor: '#0f0f0f',
         },
         tabBarIcon: ({ focused }) => {
           let Icon;
-          if (route.name === "Home") {
+          if (route.name === 'Home') {
             Icon = focused ? HomeFilled : HomeOutlined;
-          } else if (route.name === "My List") {
+          } else if (route.name === 'My List') {
             Icon = focused ? MyListFilled : MyListOutlined;
-          } else if (route.name === "Profile") {
+          } else if (route.name === 'Profile') {
             Icon = focused ? ProfileFilled : ProfileOutlined;
           }
 
@@ -69,21 +65,21 @@ export default function BottomTabNavigator() {
         name="Home"
         component={HomeScreen}
         options={{
-          tabBarLabel: makeLabel(t("bottom_tabs.home")),
+          tabBarLabel: makeLabel(t('bottom_tabs.home')),
         }}
       />
       <Tab.Screen
         name="My List"
         component={MyListScreen}
         options={{
-          tabBarLabel: makeLabel(t("bottom_tabs.my_list")),
+          tabBarLabel: makeLabel(t('bottom_tabs.my_list')),
         }}
       />
       <Tab.Screen
         name="Profile"
         component={ProfileScreen}
         options={{
-          tabBarLabel: makeLabel(t("bottom_tabs.profile")),
+          tabBarLabel: makeLabel(t('bottom_tabs.profile')),
         }}
       />
     </Tab.Navigator>

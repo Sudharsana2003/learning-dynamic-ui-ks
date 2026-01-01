@@ -1,29 +1,27 @@
-import React, { useEffect } from "react";
-import { FlatList, Dimensions, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useRoute } from "@react-navigation/native";
-import {
-  useScreenAnalytics,
-} from "../hooks/useAnalytics";
-import { useErrorHandling } from "../hooks/useErrorHandling";
-import NetworkErrorFallback from "../components/NetworkErrorFallback";
-import ErrorBoundary from "../components/ErrorBoundary";
+import React, { useEffect } from 'react';
+import { FlatList, Dimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useRoute } from '@react-navigation/native';
+import { useScreenAnalytics } from '../hooks/useAnalytics';
+import { useErrorHandling } from '../hooks/useErrorHandling';
+import NetworkErrorFallback from '../components/NetworkErrorFallback';
+import ErrorBoundary from '../components/ErrorBoundary';
 
 // Custom hooks for separation of concerns
-import { useEpisodeData } from "../hooks/useEpisodeData";
-import { useVideoCache } from "../hooks/useVideoCache";
-import { useVideoFeedNavigation } from "../hooks/useVideoFeedNavigation";
-import { useVideoFeedAnalytics } from "../hooks/useVideoFeedAnalytics";
+import { useEpisodeData } from '../hooks/useEpisodeData';
+import { useVideoCache } from '../hooks/useVideoCache';
+import { useVideoFeedNavigation } from '../hooks/useVideoFeedNavigation';
+import { useVideoFeedAnalytics } from '../hooks/useVideoFeedAnalytics';
 
 // Memoized components
-import VideoFeedItem from "../components/VideoFeedItem";
+import VideoFeedItem from '../components/VideoFeedItem';
 
-const { height } = Dimensions.get("window");
+const { height } = Dimensions.get('window');
 
 // Define episode type (minimal fields used by this screen)
 type RouteParams = {
   showId: number;
-  episodeId?: number; 
+  episodeId?: number;
 };
 
 const VideoFeedScreen: React.FC = () => {
@@ -33,20 +31,24 @@ const VideoFeedScreen: React.FC = () => {
   const safeHeight = height - insets.top - insets.bottom;
 
   // Initialize analytics
-  useScreenAnalytics("VideoFeedScreen", { showId, selectedEpisodeId });
+  useScreenAnalytics('VideoFeedScreen', { showId, selectedEpisodeId });
 
   // Error handling
-  const { error: feedError, hasError: hasFeedError, clearError } = useErrorHandling('VideoFeedScreen');
+  const {
+    error: feedError,
+    hasError: hasFeedError,
+    clearError,
+  } = useErrorHandling('VideoFeedScreen');
 
   // Data management hooks
-  const { 
-    episodes, 
-    playbackData, 
-    isLoading, 
+  const {
+    episodes,
+    playbackData,
+    isLoading,
     isLoadingPlayback,
-    refreshEpisodes, 
+    refreshEpisodes,
     refreshPlaybackData,
-    setPlaybackData 
+    setPlaybackData,
   } = useEpisodeData(showId, selectedEpisodeId);
 
   // Video caching hook for streams and metadata management
@@ -64,7 +66,7 @@ const VideoFeedScreen: React.FC = () => {
   const [earlyPlaybackData, setEarlyPlaybackData] = React.useState<any>(null);
   React.useEffect(() => {
     if (!selectedEpisodeId || earlyPlaybackData) return;
-    
+
     // Check cache first
     const cachedMetadata = getCachedMetadata(selectedEpisodeId);
     if (cachedMetadata) {
@@ -75,7 +77,7 @@ const VideoFeedScreen: React.FC = () => {
       }));
       return;
     }
-    
+
     // Fetch using cache (prevents duplicate calls across components)
     getMetadata(selectedEpisodeId)
       .then((data) => {
@@ -89,14 +91,14 @@ const VideoFeedScreen: React.FC = () => {
         // Silent fail - will retry when episodes load
       });
   }, [selectedEpisodeId, earlyPlaybackData, getCachedMetadata, getMetadata, setPlaybackData]);
-  
+
   // Navigation & UI state hook
   // Includes scroll restriction to prevent swiping to next episode when current is locked
-  const { 
-    activeIndex, 
-    hasOpenModal, 
-    setHasOpenModal, 
-    flatListRef, 
+  const {
+    activeIndex,
+    hasOpenModal,
+    setHasOpenModal,
+    flatListRef,
     handleSelectEpisode,
     onViewableItemsChanged,
     viewabilityConfig,
@@ -106,10 +108,12 @@ const VideoFeedScreen: React.FC = () => {
     onScrollEndDrag,
     onMomentumScrollEnd,
   } = useVideoFeedNavigation(episodes, selectedEpisodeId);
-  
+
   // Analytics hook
-  const { trackEpisodeView, trackShowView, trackManualSelection } = 
-    useVideoFeedAnalytics(showId, episodes);
+  const { trackEpisodeView, trackShowView, trackManualSelection } = useVideoFeedAnalytics(
+    showId,
+    episodes
+  );
 
   // Handle analytics when episodes change
   useEffect(() => {
@@ -128,18 +132,18 @@ const VideoFeedScreen: React.FC = () => {
   // Uses cache to prevent duplicate API calls
   useEffect(() => {
     if (episodes.length === 0) return;
-    
+
     // Skip during initialization to prevent loading wrong episode (index 0)
     if (isInitializing && selectedEpisodeId) {
       return;
     }
-    
+
     const episodeId = episodes[activeIndex]?.id;
     if (!episodeId) return;
-    
+
     // Skip if we already have playback data for this episode
     if (playbackData[episodeId]) return;
-    
+
     // Check cache first, then fetch if not cached
     const cachedMetadata = getCachedMetadata(episodeId);
     if (cachedMetadata) {
@@ -150,21 +154,32 @@ const VideoFeedScreen: React.FC = () => {
       }));
       return;
     }
-    
+
     // Fetch and cache (also populates playbackData via cache)
-    getMetadata(episodeId).then((metadata) => {
-      setPlaybackData((prev) => ({
-        ...prev,
-        [episodeId]: metadata,
-      }));
-    }).catch((error) => {
-      console.error(`Failed to fetch metadata for episode ${episodeId}:`, error);
-    });
-  }, [episodes, activeIndex, playbackData, getCachedMetadata, getMetadata, setPlaybackData, isInitializing, selectedEpisodeId]);
+    getMetadata(episodeId)
+      .then((metadata) => {
+        setPlaybackData((prev) => ({
+          ...prev,
+          [episodeId]: metadata,
+        }));
+      })
+      .catch((error) => {
+        console.error(`Failed to fetch metadata for episode ${episodeId}:`, error);
+      });
+  }, [
+    episodes,
+    activeIndex,
+    playbackData,
+    getCachedMetadata,
+    getMetadata,
+    setPlaybackData,
+    isInitializing,
+    selectedEpisodeId,
+  ]);
 
   // Enhanced select episode handler with analytics
   const handleSelectEpisodeWithAnalytics = (episodeId: number) => {
-    const episode = episodes.find(e => e.id === episodeId);
+    const episode = episodes.find((e) => e.id === episodeId);
     if (episode) {
       trackManualSelection(episode);
     }
@@ -182,29 +197,29 @@ const VideoFeedScreen: React.FC = () => {
     // If episodes loaded and we have selected episode, show full list
     if (episodes.length > 0 && selectedEpisodeId) {
       // Check if selected episode exists in the list
-      const hasSelectedEpisode = episodes.some(ep => ep.id === selectedEpisodeId);
+      const hasSelectedEpisode = episodes.some((ep) => ep.id === selectedEpisodeId);
       if (hasSelectedEpisode) {
         return episodes; // Show full list for navigation
       }
     }
-    
+
     // Show all episodes if no specific episode selected
     if (episodes.length > 0) return episodes;
-    
+
     // Show placeholder only if we have a selected episode
     if (selectedEpisodeId) {
       return [{ id: selectedEpisodeId, name: 'Loading...', isPlaceholder: true }];
     }
-    
+
     return [];
   }, [episodes, selectedEpisodeId]);
 
   // Render item function using memoized component
-  const renderItem = ({ item, index }: { item: any, index: number }) => {
+  const renderItem = ({ item, index }: { item: any; index: number }) => {
     // Use early playback data if available for the selected episode
-    const episodePlaybackData = playbackData[item.id] || 
-                                 (item.id === selectedEpisodeId ? earlyPlaybackData : null);
-    
+    const episodePlaybackData =
+      playbackData[item.id] || (item.id === selectedEpisodeId ? earlyPlaybackData : null);
+
     return (
       <VideoFeedItem
         episode={item}
@@ -267,20 +282,18 @@ const VideoFeedScreen: React.FC = () => {
             index: i,
           })}
           initialScrollIndex={initialScrollIndex}
-          
           // FIXED VIRTUALIZATION SETTINGS:
-          initialNumToRender={3}        // Render 3 episodes initially (current + adjacent)
-          maxToRenderPerBatch={2}       // Render 2 episodes per batch
-          windowSize={5}                // Keep 5 screens worth in memory
+          initialNumToRender={3} // Render 3 episodes initially (current + adjacent)
+          maxToRenderPerBatch={2} // Render 2 episodes per batch
+          windowSize={5} // Keep 5 screens worth in memory
           removeClippedSubviews={false} // Don't aggressively remove items
           updateCellsBatchingPeriod={100} // Small delay for batching
-          
           // Add error handling:
           onScrollToIndexFailed={(info) => {
             setTimeout(() => {
-              flatListRef.current?.scrollToOffset({ 
-                offset: safeHeight * info.index, 
-                animated: false 
+              flatListRef.current?.scrollToOffset({
+                offset: safeHeight * info.index,
+                animated: false,
               });
             }, 100);
           }}

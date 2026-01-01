@@ -1,7 +1,7 @@
 # TUS Resumable Upload Implementation Plan
 
-> **Date**: December 26, 2025  
-> **Status**: ✅ IMPLEMENTED  
+> **Date**: December 26, 2025
+> **Status**: ✅ IMPLEMENTED
 > **Priority**: High - Fixes upload blocking issues
 
 ---
@@ -80,7 +80,7 @@ TUS (Tus Upload Server) is a resumable upload protocol that:
 ### Phase 1: Backend Changes (Low Effort)
 
 #### Task 1.1: Keep Existing Direct Upload Endpoint
-**File**: `backend/admin_dashboard/api_views.py`  
+**File**: `backend/admin_dashboard/api_views.py`
 **Change**: None needed - existing `upload_cloudflare_video()` already returns one-time upload URL
 
 The current endpoint already:
@@ -96,7 +96,7 @@ The current endpoint already:
 ### Phase 2: Frontend Changes (Medium Effort)
 
 #### Task 2.1: Add tus-js-client Library
-**File**: `backend/admin_dashboard/templates/admin_dashboard/base.html` or inline  
+**File**: `backend/admin_dashboard/templates/admin_dashboard/base.html` or inline
 **Change**: Add CDN script
 
 ```html
@@ -104,7 +104,7 @@ The current endpoint already:
 ```
 
 #### Task 2.2: Update Upload Function
-**File**: `backend/admin_dashboard/templates/admin_dashboard/episode_video_management.html`  
+**File**: `backend/admin_dashboard/templates/admin_dashboard/episode_video_management.html`
 **Change**: Replace XHR upload with TUS client
 
 **Current Code (Lines 950-1025):**
@@ -123,14 +123,14 @@ function uploadToCloudflare(file) {
 ```javascript
 function uploadToCloudflare(file) {
     if (!file) return;
-    
+
     const progressDiv = document.getElementById('cloudflare-upload-progress');
     const progressBar = document.getElementById('cloudflare-progress-bar');
     const progressText = document.getElementById('cloudflare-progress-text');
-    
+
     progressDiv.style.display = 'block';
     progressText.textContent = 'Preparing upload...';
-    
+
     // Step 1: Get upload URL from backend (same endpoint, returns TUS-compatible URL)
     fetch(`/dashboard/api/episodes/${EPISODE_ID}/upload-cloudflare/`, {
         method: 'POST',
@@ -141,9 +141,9 @@ function uploadToCloudflare(file) {
         if (!data.success) {
             throw new Error(data.error || 'Failed to get upload URL');
         }
-        
+
         progressText.textContent = 'Starting upload...';
-        
+
         // Step 2: Upload using TUS protocol
         const upload = new tus.Upload(file, {
             endpoint: data.upload_url,  // One-time URL from Direct Creator Upload
@@ -169,12 +169,12 @@ function uploadToCloudflare(file) {
                 progressBar.style.width = '100%';
                 progressBar.textContent = '100%';
                 showNotification('Upload successful! Video is being processed.', 'success');
-                
+
                 // Start polling for status (video ID already saved by backend)
                 pollCloudflareStatus();
             }
         });
-        
+
         // Start upload
         upload.start();
     })
@@ -196,7 +196,7 @@ function formatBytes(bytes) {
 ```
 
 #### Task 2.3: Update Language-Specific Upload Function
-**File**: `backend/admin_dashboard/templates/admin_dashboard/episode_video_management.html`  
+**File**: `backend/admin_dashboard/templates/admin_dashboard/episode_video_management.html`
 **Change**: Similar TUS update for `uploadCloudflareLanguageTrack()` function
 
 ---

@@ -1,21 +1,21 @@
 /**
  * Enhanced Show Card Component
- * 
+ *
  * Inspired by Continue Watching card design with gradient overlay,
  * play icon, and polished visual treatment for Latest Releases section.
  */
 
-import React from "react";
-import { View, StyleSheet, Image, Pressable, Dimensions } from "react-native";
+import React from 'react';
+import { View, StyleSheet, Image, Pressable, Dimensions } from 'react-native';
 import GlobalText from '../common/GlobalText';
-import { LinearGradient } from "expo-linear-gradient";
-import * as Haptics from "expo-haptics";
-import { Show } from "../../types/types";
-import { scaleSize } from "../../utils/responsiveUtils";
-import ReserveIcon from "@assets/homeScreen/ReserveButton.svg";
-import { cardTypography } from "../../theme/typography";
+import { LinearGradient } from 'expo-linear-gradient';
+import * as Haptics from 'expo-haptics';
+import { Show } from '../../types/types';
+import { scaleSize } from '../../utils/responsiveUtils';
+import ReserveIcon from '@assets/homeScreen/ReserveButton.svg';
+import { cardTypography } from '../../theme/typography';
 
-type Variant = "default" | "comingSoon" | "wide" | "enhanced";
+type Variant = 'default' | 'comingSoon' | 'wide' | 'enhanced';
 
 type Props = {
   show: Show | null | undefined;
@@ -40,7 +40,7 @@ export const enhancedCardMetrics = () => {
 const EnhancedShowCard = React.memo(function EnhancedShowCard({
   show,
   onPress,
-  variant = "enhanced",
+  variant = 'enhanced',
   onReservePress,
 }: Props) {
   const { W, H, IMAGE_H } = enhancedCardMetrics();
@@ -55,23 +55,19 @@ const EnhancedShowCard = React.memo(function EnhancedShowCard({
       style={[styles.card, { width: W, height: H }]}
       onPress={() => {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-        const handler = variant === "comingSoon" ? onReservePress : onPress;
+        const handler = variant === 'comingSoon' ? onReservePress : onPress;
         handler?.();
       }}
     >
       <View style={[styles.imageWrap, { height: IMAGE_H }]}>
-        <Image
-          source={{ uri: show?.thumbnail || '' }}
-          style={styles.image}
-          resizeMode="cover"
-        />
-        
+        <Image source={{ uri: show?.thumbnail || '' }} style={styles.image} resizeMode="cover" />
+
         {/* Gradient Overlay - Creates depth and ensures text visibility */}
         <LinearGradient
           colors={['transparent', 'rgba(0,0,0,0.7)']}
           style={styles.gradientOverlay}
         />
-        
+
         {/* Top-left genre tag */}
         {show.genre?.tag_image && (
           <View style={styles.genreTag}>
@@ -83,9 +79,9 @@ const EnhancedShowCard = React.memo(function EnhancedShowCard({
             />
           </View>
         )}
-        
+
         {/* Coming Soon Reserve Button */}
-        {variant === "comingSoon" && (
+        {variant === 'comingSoon' && (
           <Pressable
             onPress={() => {
               Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -93,10 +89,7 @@ const EnhancedShowCard = React.memo(function EnhancedShowCard({
             }}
             style={styles.reservePillContainer}
           >
-            <LinearGradient
-              colors={["#C2C2C2", "#8C8C8CE5"]}
-              style={styles.reservePill}
-            >
+            <LinearGradient colors={['#C2C2C2', '#8C8C8CE5']} style={styles.reservePill}>
               <ReserveIcon width={scaleSize(14)} height={scaleSize(14)} />
               <GlobalText
                 style={{
@@ -110,7 +103,7 @@ const EnhancedShowCard = React.memo(function EnhancedShowCard({
             </LinearGradient>
           </Pressable>
         )}
-        
+
         {/* Episode count badge on image (subtle) */}
         {show.episode_count && show.episode_count > 0 && (
           <View style={styles.episodeBadge}>
@@ -123,32 +116,29 @@ const EnhancedShowCard = React.memo(function EnhancedShowCard({
 
       {/* Title and Genre Info */}
       <View style={styles.infoContainer}>
-  <GlobalText style={styles.title} numberOfLines={2}>
+        <GlobalText style={styles.title} numberOfLines={2}>
           {show?.title}
-  </GlobalText>
-  <GlobalText 
-          style={styles.genre} 
-          numberOfLines={1}
-        >
+        </GlobalText>
+        <GlobalText style={styles.genre} numberOfLines={1}>
           {show?.genre?.name}
-  </GlobalText>
+        </GlobalText>
       </View>
     </Pressable>
   );
 });
 
 const styles = StyleSheet.create({
-  card: { 
+  card: {
     marginRight: scaleSize(12),
   },
-  imageWrap: { 
-    borderRadius: scaleSize(12), 
-    overflow: "hidden",
-    position: "relative",
+  imageWrap: {
+    borderRadius: scaleSize(12),
+    overflow: 'hidden',
+    position: 'relative',
   },
-  image: { 
-    width: "100%", 
-    height: "100%",
+  image: {
+    width: '100%',
+    height: '100%',
   },
   gradientOverlay: {
     position: 'absolute',
@@ -157,16 +147,16 @@ const styles = StyleSheet.create({
     right: 0,
     height: '40%',
   },
-  
+
   // Genre Tag
   genreTag: {
-    position: "absolute",
+    position: 'absolute',
     top: 0,
     left: 0,
     zIndex: 10,
-    overflow: "hidden",
+    overflow: 'hidden',
   },
-  
+
   // Episode Count Badge
   episodeBadge: {
     position: 'absolute',
@@ -181,32 +171,32 @@ const styles = StyleSheet.create({
   episodeBadgeText: {
     ...cardTypography.badgeText,
   },
-  
+
   // Coming Soon Reserve Button
   reservePillContainer: {
-    position: "absolute",
+    position: 'absolute',
     bottom: scaleSize(8),
-    left: "50%",
+    left: '50%',
     transform: [{ translateX: -50 }],
     zIndex: 10,
   },
   reservePill: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     paddingHorizontal: scaleSize(10),
     paddingVertical: scaleSize(4),
     borderRadius: scaleSize(12),
   },
-  
+
   // Info Section - Match Continue Watching font styles
   infoContainer: {
     paddingTop: scaleSize(8),
   },
-  title: { 
+  title: {
     ...cardTypography.showTitle,
     marginBottom: scaleSize(2),
   },
-  genre: { 
+  genre: {
     ...cardTypography.genreText,
     marginTop: scaleSize(2),
   },

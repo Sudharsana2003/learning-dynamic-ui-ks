@@ -1,21 +1,14 @@
-import React from "react";
-import { View, StyleSheet, Image, Pressable } from "react-native";
-import GlobalText from "../common/GlobalText";
-import { LinearGradient } from "expo-linear-gradient";
-import * as Haptics from "expo-haptics";
-import { Show } from "../../types/types";
-import {
-  typography,
-  createResponsiveTextStyle,
-  cardTypography,
-} from "theme/typography";
-import {
-  getResponsiveCardDimensions,
-  scaleSize,
-} from "../../utils/responsiveUtils";
-import ReserveIcon from "@assets/homeScreen/ReserveButton.svg";
+import React from 'react';
+import { View, StyleSheet, Image, Pressable } from 'react-native';
+import GlobalText from '../common/GlobalText';
+import { LinearGradient } from 'expo-linear-gradient';
+import * as Haptics from 'expo-haptics';
+import { Show } from '../../types/types';
+import { typography, createResponsiveTextStyle, cardTypography } from 'theme/typography';
+import { getResponsiveCardDimensions, scaleSize } from '../../utils/responsiveUtils';
+import ReserveIcon from '@assets/homeScreen/ReserveButton.svg';
 
-type Variant = "default" | "comingSoon" | "wide" | "small";
+type Variant = 'default' | 'comingSoon' | 'wide' | 'small';
 
 type Props = {
   show: Show;
@@ -33,13 +26,12 @@ const LEGACY_SIZES = {
 } as const;
 
 // New responsive card metrics - automatically scales with screen size
-export const cardMetrics = (variant: Variant = "default") =>
-  getResponsiveCardDimensions(variant);
+export const cardMetrics = (variant: Variant = 'default') => getResponsiveCardDimensions(variant);
 
 const ShowCard = React.memo(function ShowCard({
   show,
   onPress,
-  variant = "default",
+  variant = 'default',
   onReservePress,
 }: Props) {
   const { W, H, IMAGE_H } = cardMetrics(variant);
@@ -49,16 +41,12 @@ const ShowCard = React.memo(function ShowCard({
       style={[styles.card, { width: W, height: H }]}
       onPress={() => {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-        const handler = variant === "comingSoon" ? onReservePress : onPress;
+        const handler = variant === 'comingSoon' ? onReservePress : onPress;
         handler?.();
       }}
     >
       <View style={[styles.imageWrap, { height: IMAGE_H }]}>
-        <Image
-          source={{ uri: show.thumbnail }}
-          style={styles.image}
-          resizeMode="cover"
-        />
+        <Image source={{ uri: show.thumbnail }} style={styles.image} resizeMode="cover" />
         {/* Top-left genre tag*/}
         {show.genre.tag_image && (
           <View style={styles.genreTag}>
@@ -70,7 +58,7 @@ const ShowCard = React.memo(function ShowCard({
             />
           </View>
         )}
-        {variant === "comingSoon" && (
+        {variant === 'comingSoon' && (
           <Pressable
             onPress={() => {
               Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -78,17 +66,9 @@ const ShowCard = React.memo(function ShowCard({
             }}
             style={[styles.reservePillContainer]}
           >
-            <LinearGradient
-              colors={["#C2C2C2", "#8C8C8CE5"]}
-              style={styles.reservePill}
-            >
+            <LinearGradient colors={['#C2C2C2', '#8C8C8CE5']} style={styles.reservePill}>
               <ReserveIcon width={scaleSize(14)} height={scaleSize(14)} />
-              <GlobalText
-                style={[
-                  createResponsiveTextStyle(12),
-                  { marginLeft: scaleSize(6) },
-                ]}
-              >
+              <GlobalText style={[createResponsiveTextStyle(12), { marginLeft: scaleSize(6) }]}>
                 Reserve
               </GlobalText>
             </LinearGradient>
@@ -102,7 +82,7 @@ const ShowCard = React.memo(function ShowCard({
       <GlobalText
         style={[
           createResponsiveTextStyle(14, {
-            fontFamily: "Roboto_400Regular",
+            fontFamily: 'Roboto_400Regular',
           }),
           styles.genre,
         ]}
@@ -116,8 +96,8 @@ const ShowCard = React.memo(function ShowCard({
 
 const styles = StyleSheet.create({
   card: { marginRight: scaleSize(12) },
-  imageWrap: { borderRadius: scaleSize(8), overflow: "hidden" },
-  image: { width: "100%", height: "100%" },
+  imageWrap: { borderRadius: scaleSize(8), overflow: 'hidden' },
+  image: { width: '100%', height: '100%' },
   title: {
     marginTop: scaleSize(6),
     ...cardTypography.showTitle,
@@ -126,28 +106,28 @@ const styles = StyleSheet.create({
   genre: {
     ...cardTypography.genreText,
     marginTop: scaleSize(2),
-    color: "#929596",
+    color: '#929596',
   },
 
   reservePillContainer: {
-    position: "absolute",
+    position: 'absolute',
     bottom: scaleSize(8),
-    left: "50%",
+    left: '50%',
     transform: [{ translateX: -50 }], // Center the button properly
   },
   reservePill: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     paddingHorizontal: scaleSize(10),
     paddingVertical: scaleSize(4),
     borderRadius: scaleSize(12),
   },
   genreTag: {
-    position: "absolute",
+    position: 'absolute',
     top: 0,
     left: 0,
     zIndex: 10,
-    overflow: "hidden",
+    overflow: 'hidden',
   },
 });
 

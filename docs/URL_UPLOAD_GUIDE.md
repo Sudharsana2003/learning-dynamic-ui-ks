@@ -273,7 +273,7 @@ Potential improvements:
 ```javascript
 function uploadFromUrl() {
     const videoUrl = document.getElementById('video-url-input').value.trim();
-    
+
     fetch(`/dashboard/episodes/${episodeId}/upload-from-url/`, {
         method: 'POST',
         headers: {
@@ -301,10 +301,10 @@ def upload_from_url(request, episode_id):
     episode = get_object_or_404(Episode, id=episode_id)
     request_data = json.loads(request.body)
     video_url = request_data.get('video_url', '').strip()
-    
+
     client = CloudflareStreamClient()
     response = client.upload_from_url(video_url=video_url)
-    
+
     if response.success:
         episode.cloudflare_video_id = response.data['video_id']
         episode.processing_status = 'queued'
@@ -321,10 +321,10 @@ def upload_from_url(self, video_url: str, **kwargs) -> CloudflareResponse:
         "meta": kwargs.get("metadata", {}),
         "requireSignedURLs": kwargs.get("require_signed_urls", True)
     }
-    
+
     url = f"https://api.cloudflare.com/client/v4/accounts/{self.account_id}/stream/copy"
     response = requests.post(url, json=payload, headers=headers)
-    
+
     return CloudflareResponse(
         success=True,
         data={'video_id': result['uid'], 'status': result['status']['state']}

@@ -1,4 +1,4 @@
-import React, { useRef, useEffect, ReactNode, useState } from "react";
+import React, { useRef, useEffect, ReactNode, useState } from 'react';
 import {
   View,
   Animated,
@@ -8,8 +8,8 @@ import {
   StyleSheet,
   ViewStyle,
   Dimensions,
-} from "react-native";
-import * as Haptics from "expo-haptics";
+} from 'react-native';
+import * as Haptics from 'expo-haptics';
 
 type Props = {
   visible: boolean;
@@ -47,39 +47,35 @@ const BottomSheet: React.FC<Props> = ({
   heightPercentage,
   maxHeightPercentage,
   showDragHandle = true,
-  backgroundColor = "#0F0F0F",
-  backdropColor = "rgba(0, 0, 0, 0.01)",
+  backgroundColor = '#0F0F0F',
+  backdropColor = 'rgba(0, 0, 0, 0.01)',
   containerStyle,
   enableHaptics = true,
 }) => {
   // Calculate effective height - percentage takes precedence
-  const screenHeight = Dimensions.get("window").height;
-  const effectiveHeight = heightPercentage
-    ? (heightPercentage / 100) * screenHeight
-    : height;
-  
+  const screenHeight = Dimensions.get('window').height;
+  const effectiveHeight = heightPercentage ? (heightPercentage / 100) * screenHeight : height;
+
   // Calculate max height for dynamic sizing
-  const maxHeight = maxHeightPercentage
-    ? (maxHeightPercentage / 100) * screenHeight
-    : undefined;
-  
+  const maxHeight = maxHeightPercentage ? (maxHeightPercentage / 100) * screenHeight : undefined;
+
   // Use dynamic sizing when maxHeightPercentage is provided
   const useDynamicHeight = !!maxHeightPercentage;
   const animationHeight = useDynamicHeight ? (maxHeight ?? effectiveHeight) : effectiveHeight;
 
   // Internal visibility state to allow close animation before unmounting
   const [internalVisible, setInternalVisible] = useState(visible);
-  
+
   const slideAnim = useRef(new Animated.Value(animationHeight)).current;
   const backdropAnim = useRef(new Animated.Value(0)).current;
   const bounceAnim = useRef(new Animated.Value(0)).current;
   const isClosing = useRef(false);
-  
+
   // Store current values in refs for PanResponder callbacks
   const animationHeightRef = useRef(animationHeight);
   const onCloseRef = useRef(onClose);
   const enableHapticsRef = useRef(enableHaptics);
-  
+
   useEffect(() => {
     animationHeightRef.current = animationHeight;
     onCloseRef.current = onClose;
@@ -120,11 +116,11 @@ const BottomSheet: React.FC<Props> = ({
       // Opening: show modal immediately, then animate
       setInternalVisible(true);
       isClosing.current = false;
-      
+
       // Animate open
       slideAnim.setValue(animationHeight);
       backdropAnim.setValue(0);
-      
+
       Animated.parallel([
         Animated.spring(slideAnim, {
           toValue: 0,
@@ -138,7 +134,7 @@ const BottomSheet: React.FC<Props> = ({
           useNativeDriver: true,
         }),
       ]).start();
-      
+
       if (enableHapticsRef.current) {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
       }
@@ -273,21 +269,19 @@ const BottomSheet: React.FC<Props> = ({
               // Fixed height when heightPercentage is set
               // Dynamic height (content-based) when maxHeightPercentage is set
               height: heightPercentage ? effectiveHeight : undefined,
-              maxHeight: useDynamicHeight ? maxHeight : (heightPercentage ? effectiveHeight : undefined),
-              transform: [
-                { translateY: slideAnim },
-                { translateY: bounceAnim },
-              ],
+              maxHeight: useDynamicHeight
+                ? maxHeight
+                : heightPercentage
+                  ? effectiveHeight
+                  : undefined,
+              transform: [{ translateY: slideAnim }, { translateY: bounceAnim }],
             },
             containerStyle,
           ]}
         >
           {/* Drag handle with dedicated pan responder for reliable swiping */}
           {showDragHandle && (
-            <Animated.View
-              {...handlePanResponder.panHandlers}
-              style={styles.dragHandleArea}
-            >
+            <Animated.View {...handlePanResponder.panHandlers} style={styles.dragHandleArea}>
               <View style={styles.dragHandle} />
             </Animated.View>
           )}
@@ -301,10 +295,10 @@ const BottomSheet: React.FC<Props> = ({
 const styles = StyleSheet.create({
   modalContainer: {
     flex: 1,
-    justifyContent: "flex-end",
+    justifyContent: 'flex-end',
   },
   backdrop: {
-    position: "absolute",
+    position: 'absolute',
     top: 0,
     left: 0,
     right: 0,
@@ -317,11 +311,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingTop: 12,
     paddingBottom: 35,
-    width: "100%",
+    width: '100%',
   },
   dragHandleArea: {
-    width: "100%",
-    alignItems: "center",
+    width: '100%',
+    alignItems: 'center',
     paddingVertical: 8,
     marginBottom: 4,
   },
@@ -329,7 +323,7 @@ const styles = StyleSheet.create({
     width: 40,
     height: 4,
     borderRadius: 2,
-    backgroundColor: "#666",
+    backgroundColor: '#666',
   },
 });
 

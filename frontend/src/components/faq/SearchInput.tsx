@@ -1,8 +1,8 @@
-import React from "react";
-import { View, TextInput, StyleSheet, Pressable } from "react-native";
-import { scaleSize } from "../../utils/responsiveUtils";
-import { typography } from "../../theme/typography";
-import SearchIcon from "../../assets/topBar/Search.svg";
+import React from 'react';
+import { View, TextInput, StyleSheet, Pressable } from 'react-native';
+import { scaleSize } from '../../utils/responsiveUtils';
+import { typography } from '../../theme/typography';
+import SearchIcon from '../../assets/topBar/Search.svg';
 
 interface SearchInputProps {
   value: string;
@@ -15,7 +15,7 @@ interface SearchInputProps {
 const SearchInput: React.FC<SearchInputProps> = ({
   value,
   onChangeText,
-  placeholder = "Search FAQs...",
+  placeholder = 'Search FAQs...',
   autoFocus = false,
   onSubmitEditing,
 }) => {
@@ -41,21 +41,21 @@ const SearchInput: React.FC<SearchInputProps> = ({
 
 const styles = StyleSheet.create({
   container: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "#212121",
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#212121',
     borderRadius: scaleSize(8),
     paddingHorizontal: scaleSize(8),
     paddingVertical: scaleSize(8),
     borderWidth: scaleSize(1),
-    borderColor: "#5C5C5C",
+    borderColor: '#5C5C5C',
     gap: scaleSize(8),
     marginBottom: scaleSize(20),
   },
   input: {
     flex: 1,
     paddingVertical: 0,
-    color: "#FFFFFF",
+    color: '#FFFFFF',
   },
 });
 

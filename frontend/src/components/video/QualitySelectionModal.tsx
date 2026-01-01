@@ -1,12 +1,12 @@
-import React from "react";
-import { View, Text, TouchableOpacity, FlatList } from "react-native";
-import * as Haptics from "expo-haptics";
-import HDVideoIconWhite from "@assets/videoPlayer/SettingsDrawerIcons/hd-video-icon-white.svg";
-import TickIcon from "@assets/videoPlayer/SettingsDrawerIcons/Selected tick-icon.svg";
-import BottomSheet from "../common/BottomSheet";
-import { typography } from "theme/typography";
-import { useTranslation } from "react-i18next";
-import { getQualityDisplayLabel } from "../../utils/qualityBandwidthUtils";
+import React from 'react';
+import { View, Text, TouchableOpacity, FlatList } from 'react-native';
+import * as Haptics from 'expo-haptics';
+import HDVideoIconWhite from '@assets/videoPlayer/SettingsDrawerIcons/hd-video-icon-white.svg';
+import TickIcon from '@assets/videoPlayer/SettingsDrawerIcons/Selected tick-icon.svg';
+import BottomSheet from '../common/BottomSheet';
+import { typography } from 'theme/typography';
+import { useTranslation } from 'react-i18next';
+import { getQualityDisplayLabel } from '../../utils/qualityBandwidthUtils';
 
 type Props = {
   visible: boolean;
@@ -35,8 +35,8 @@ const QualitySelectionModal: React.FC<Props> = ({
       {/* Header */}
       <View
         style={{
-          flexDirection: "row",
-          alignItems: "center",
+          flexDirection: 'row',
+          alignItems: 'center',
           marginBottom: 20,
         }}
       >
@@ -44,12 +44,12 @@ const QualitySelectionModal: React.FC<Props> = ({
         <Text
           style={{
             ...typography.heading2,
-            color: "#fff",
+            color: '#fff',
             marginLeft: 12,
             flex: 1,
           }}
         >
-          {t("quality_selection_modal.title")}
+          {t('quality_selection_modal.title')}
         </Text>
       </View>
 
@@ -66,9 +66,9 @@ const QualitySelectionModal: React.FC<Props> = ({
                 onSelectQuality(item);
               }}
               style={{
-                flexDirection: "row",
-                alignItems: "center",
-                justifyContent: "space-between",
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
                 paddingVertical: 16,
                 paddingHorizontal: 8,
               }}
@@ -76,8 +76,8 @@ const QualitySelectionModal: React.FC<Props> = ({
               <Text
                 style={{
                   ...typography.bodyText,
-                  color: isSelected ? "#fff" : "#999",
-                  fontWeight: isSelected ? "600" : "400",
+                  color: isSelected ? '#fff' : '#999',
+                  fontWeight: isSelected ? '600' : '400',
                 }}
               >
                 {getQualityDisplayLabel(item)}

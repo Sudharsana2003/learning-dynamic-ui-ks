@@ -75,12 +75,12 @@ Creates a TUS-compatible resumable upload endpoint for large video files.
 def create_tus_upload(self, file_size: int, **kwargs) -> CloudflareResponse:
     """
     Creates a TUS-compatible resumable upload endpoint for large video files.
-    
+
     Parameters:
     - file_size: int - Size of the file in bytes (required for TUS)
     - max_duration_seconds: int - Maximum video duration (default from config)
     - require_signed_urls: bool - Whether viewing requires signed URLs (default: True)
-    
+
     Returns:
         CloudflareResponse containing 'uid' (video ID) and 'tusEndpoint' (TUS upload URL)
     """
@@ -300,10 +300,10 @@ TUS_UPLOAD_IMPLEMENTATION_PLAN.md                  +291 lines (planning document
 
 1. **Automatic Retry on 256 KiB Alignment Failure**
    - Detect alignment error and fall back to URL Import
-   
+
 2. **Upload Queue**
    - Allow queuing multiple files for sequential upload
-   
+
 3. **Resume from Page Reload**
    - Store upload state in localStorage for true resume capability
 

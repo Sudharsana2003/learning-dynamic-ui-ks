@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef } from 'react';
 import {
   View,
   StyleSheet,
@@ -6,12 +6,12 @@ import {
   Modal,
   Animated,
   TouchableWithoutFeedback,
-} from "react-native";
-import GlobalText from "./GlobalText";
-import { LinearGradient } from "expo-linear-gradient";
-import { typography } from "../../theme/typography";
-import { scaleSize } from "../../utils/responsiveUtils";
-import { useTranslation } from "react-i18next";
+} from 'react-native';
+import GlobalText from './GlobalText';
+import { LinearGradient } from 'expo-linear-gradient';
+import { typography } from '../../theme/typography';
+import { scaleSize } from '../../utils/responsiveUtils';
+import { useTranslation } from 'react-i18next';
 
 interface ComingSoonPopupProps {
   visible: boolean;
@@ -19,11 +19,7 @@ interface ComingSoonPopupProps {
   onClose: () => void;
 }
 
-const ComingSoonPopup: React.FC<ComingSoonPopupProps> = ({
-  visible,
-  message,
-  onClose,
-}) => {
+const ComingSoonPopup: React.FC<ComingSoonPopupProps> = ({ visible, message, onClose }) => {
   const { t } = useTranslation();
   const scaleAnim = useRef(new Animated.Value(0)).current;
   const opacityAnim = useRef(new Animated.Value(0)).current;
@@ -83,13 +79,11 @@ const ComingSoonPopup: React.FC<ComingSoonPopupProps> = ({
             >
               {/* Title */}
               <GlobalText style={[typography.heading2, styles.title]}>
-                {t("common.coming_soon_popup.title")}
+                {t('common.coming_soon_popup.title')}
               </GlobalText>
 
               {/* Message */}
-              <GlobalText style={[typography.bodyText, styles.message]}>
-                {message}
-              </GlobalText>
+              <GlobalText style={[typography.bodyText, styles.message]}>{message}</GlobalText>
 
               {/* OK Button */}
               <TouchableOpacity
@@ -98,13 +92,13 @@ const ComingSoonPopup: React.FC<ComingSoonPopupProps> = ({
                 activeOpacity={0.8}
               >
                 <LinearGradient
-                  colors={["#CF2E4E", "#FF6B35"]}
+                  colors={['#CF2E4E', '#FF6B35']}
                   start={{ x: 0, y: 0 }}
                   end={{ x: 1, y: 0 }}
                   style={styles.button}
                 >
                   <GlobalText style={[typography.bodyText, styles.buttonText]}>
-                    {t("common.ok")}
+                    {t('common.ok')}
                   </GlobalText>
                 </LinearGradient>
               </TouchableOpacity>
@@ -119,18 +113,18 @@ const ComingSoonPopup: React.FC<ComingSoonPopupProps> = ({
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-    backgroundColor: "transparent",
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: 'transparent',
   },
   container: {
-    backgroundColor: "#2A2A2A",
+    backgroundColor: '#2A2A2A',
     borderRadius: scaleSize(10),
     padding: scaleSize(24),
     gap: scaleSize(24),
-    width: "85%",
+    width: '85%',
     maxWidth: scaleSize(320),
-    shadowColor: "#000",
+    shadowColor: '#000',
     shadowOffset: {
       width: 0,
       height: 4,
@@ -140,27 +134,27 @@ const styles = StyleSheet.create({
     elevation: 10,
   },
   title: {
-    color: "#FFFFFF",
-    textAlign: "center",
+    color: '#FFFFFF',
+    textAlign: 'center',
   },
   message: {
-    color: "#CCCCCC",
-    textAlign: "center",
+    color: '#CCCCCC',
+    textAlign: 'center',
     lineHeight: 22,
   },
   buttonContainer: {
-    alignItems: "center",
+    alignItems: 'center',
   },
   button: {
     borderRadius: scaleSize(25),
     paddingVertical: scaleSize(10),
     paddingHorizontal: scaleSize(50),
-    alignItems: "center",
-    justifyContent: "center",
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   buttonText: {
-    color: "#FFFFFF",
-    fontWeight: "600",
+    color: '#FFFFFF',
+    fontWeight: '600',
   },
 });
 

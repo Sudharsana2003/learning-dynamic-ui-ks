@@ -1,8 +1,8 @@
 /**
  * Episode Audio Tracks Hook
- * 
+ *
  * Fetches and manages available audio tracks for episodes.
- * 
+ *
  * Features:
  * - Episode-specific audio track fetching with intelligent caching
  * - Integrates with shared video cache to prevent redundant API calls
@@ -80,15 +80,16 @@ export function useEpisodeAudioTracks(
 
     try {
       currentFetchRef.current = episodeId;
-      
+
       if (getCachedMetadata) {
         const cachedMetadata = getCachedMetadata(episodeId);
         if (cachedMetadata) {
           if (!isMountedRef.current) return;
-          
+
           const tracks = cachedMetadata.audio_tracks || [];
           const languages = cachedMetadata.available_languages || [];
-          const defaultLang = cachedMetadata.default_language || (languages.length > 0 ? languages[0] : null);
+          const defaultLang =
+            cachedMetadata.default_language || (languages.length > 0 ? languages[0] : null);
 
           setAudioTracks(tracks);
           setAvailableLanguages(languages);
@@ -99,7 +100,7 @@ export function useEpisodeAudioTracks(
           return;
         }
       }
-      
+
       setIsLoading(true);
       setError(null);
 
@@ -124,7 +125,6 @@ export function useEpisodeAudioTracks(
       setDefaultLanguage(defaultLang);
       setMetadata(metadata); // Store full metadata for resume position, etc.
       setIsLoading(false);
-
     } catch (err: any) {
       if (!isMountedRef.current) return;
 

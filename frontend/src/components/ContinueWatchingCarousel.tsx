@@ -5,21 +5,14 @@
  * Shows thumbnail, progress bar, and series title for quick resume access.
  */
 
-import React from "react";
-import {
-  View,
-  ScrollView,
-  TouchableOpacity,
-  Image,
-  StyleSheet,
-  Dimensions,
-} from "react-native";
-import GlobalText from "./common/GlobalText";
-import { LinearGradient } from "expo-linear-gradient";
-import * as Haptics from "expo-haptics";
-import { useTranslation } from "react-i18next";
-import { ContinueWatchingSeries } from "../api/continueWatching";
-import { cardTypography } from "../theme/typography";
+import React from 'react';
+import { View, ScrollView, TouchableOpacity, Image, StyleSheet, Dimensions } from 'react-native';
+import GlobalText from './common/GlobalText';
+import { LinearGradient } from 'expo-linear-gradient';
+import * as Haptics from 'expo-haptics';
+import { useTranslation } from 'react-i18next';
+import { ContinueWatchingSeries } from '../api/continueWatching';
+import { cardTypography } from '../theme/typography';
 
 interface ContinueWatchingCarouselProps {
   series: ContinueWatchingSeries[];
@@ -27,20 +20,20 @@ interface ContinueWatchingCarouselProps {
   isLoading?: boolean;
 }
 
-const { width: screenWidth } = Dimensions.get("window");
+const { width: screenWidth } = Dimensions.get('window');
 const ITEM_WIDTH = screenWidth * 0.4;
 const ITEM_HEIGHT = ITEM_WIDTH * 1.2;
 
-export const ContinueWatchingCarousel: React.FC<
-  ContinueWatchingCarouselProps
-> = ({ series, onSeriesPress, isLoading = false }) => {
+export const ContinueWatchingCarousel: React.FC<ContinueWatchingCarouselProps> = ({
+  series,
+  onSeriesPress,
+  isLoading = false,
+}) => {
   const { t } = useTranslation();
   if (isLoading) {
     return (
       <View style={styles.container}>
-        <GlobalText style={styles.sectionTitle}>
-          {t("home_screen.continue_watching")}
-        </GlobalText>
+        <GlobalText style={styles.sectionTitle}>{t('home_screen.continue_watching')}</GlobalText>
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
@@ -58,9 +51,7 @@ export const ContinueWatchingCarousel: React.FC<
 
   return (
     <View style={styles.container}>
-      <GlobalText style={styles.sectionTitle}>
-        {t("home_screen.continue_watching")}
-      </GlobalText>
+      <GlobalText style={styles.sectionTitle}>{t('home_screen.continue_watching')}</GlobalText>
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
@@ -79,9 +70,7 @@ export const ContinueWatchingCarousel: React.FC<
             <View style={styles.thumbnailContainer}>
               <Image
                 source={{
-                  uri:
-                    item.show_thumbnail ||
-                    "https://via.placeholder.com/300x400?text=No+Image",
+                  uri: item.show_thumbnail || 'https://via.placeholder.com/300x400?text=No+Image',
                 }}
                 style={styles.thumbnail}
                 resizeMode="cover"
@@ -89,7 +78,7 @@ export const ContinueWatchingCarousel: React.FC<
 
               {/* Gradient Overlay */}
               <LinearGradient
-                colors={["transparent", "rgba(0,0,0,0.8)"]}
+                colors={['transparent', 'rgba(0,0,0,0.8)']}
                 style={styles.gradientOverlay}
               />
 
@@ -134,35 +123,35 @@ const styles = StyleSheet.create({
   },
   loadingCard: {
     height: ITEM_HEIGHT + 60,
-    backgroundColor: "#2A2A2A",
+    backgroundColor: '#2A2A2A',
     borderRadius: 8,
   },
   thumbnailContainer: {
-    position: "relative",
+    position: 'relative',
     height: ITEM_HEIGHT,
     borderRadius: 8,
-    overflow: "hidden",
+    overflow: 'hidden',
   },
   thumbnail: {
-    width: "100%",
-    height: "100%",
+    width: '100%',
+    height: '100%',
   },
   gradientOverlay: {
-    position: "absolute",
+    position: 'absolute',
     bottom: 0,
     left: 0,
     right: 0,
-    height: "50%",
+    height: '50%',
   },
   episodeOverlay: {
-    position: "absolute",
+    position: 'absolute',
     bottom: 12,
     left: 12,
     right: 12,
   },
   nextEpisodeText: {
     ...cardTypography.overlayText,
-    textShadowColor: "rgba(0,0,0,0.5)",
+    textShadowColor: 'rgba(0,0,0,0.5)',
     textShadowOffset: { width: 1, height: 1 },
     textShadowRadius: 2,
   },

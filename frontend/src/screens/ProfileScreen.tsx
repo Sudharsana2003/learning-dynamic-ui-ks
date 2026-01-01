@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useContext } from "react";
+import React, { useState, useEffect, useContext } from 'react';
 import {
   View,
   StyleSheet,
@@ -8,62 +8,56 @@ import {
   Clipboard,
   ActivityIndicator,
   Platform,
-} from "react-native";
-import GlobalText from "../components/common/GlobalText";
-import { useTranslation } from "react-i18next";
-import { typography } from "../theme/typography";
-import { useNavigation } from "@react-navigation/native";
-import { scaleSize, scaleFontSize } from "../utils/responsiveUtils";
-import { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import { RootStackParamList, TabParamList } from "../types/navigation";
-import { AuthContext } from "../../App";
-import { usePurchaseToast } from "../hooks/usePurchaseToast";
-import { useUserBalance } from "../contexts/UserBalanceContext";
-import { useUserPreferences } from "../contexts/UserPreferencesContext";
-import { usePopup } from "../contexts/PopupContext";
-import { showErrorPopup, showSuccessPopup } from "../utils/popupUtils";
-import StyledPurchaseSuccessfulToast from "../components/common/StyledPurchaseSuccessfulToast";
-import StyledLogoutPopup from "../components/StyledLogoutPopup";
-import StyledAuthCheckPopup from "../components/StyledAuthCheckPopup";
-import Logo from "../assets/topBar/Logo.svg";
-import CoinIcon from "../assets/videoPlayer/episodeDrawerIcons/CoinIcon.svg";
-import DualCoinIcon from "../assets/profilePage/DualCoinIcon.svg";
-import CopyIcon from "../assets/profilePage/CopyIcon.svg";
-import SettingsIcon from "../assets/profilePage/Settings.svg";
-import QuestionMark from "../assets/profilePage/QuestionMark.svg";
-import RightArrow from "../assets/profilePage/RightArrow.svg";
-import LogoutIcon from "../assets/profilePage/logout.svg";
-import MyCoinsCardBG from "../assets/profilePage/MyCoinsCardBG.svg";
-import AudioLanguageIcon from "../assets/profilePage/AudioLanguageIcon.svg";
-import HistoryIcon from "../assets/profilePage/HistoryIcon.svg";
-import CoinPurchaseBottomSheet from "../components/home/CoinPurchaseBottomSheet";
-import { useLanguages } from "../contexts/LanguagesContext";
-import openExternalLink from "@/utils/externalLinking";
-import { useErrorHandling } from "../hooks/useErrorHandling";
-import NetworkErrorFallback from "../components/NetworkErrorFallback";
-import ErrorBoundary from "../components/ErrorBoundary";
-import {
-  useScreenAnalytics,
-  useEngagementAnalytics,
-} from "../hooks/useAnalytics";
-import { trackEvent, trackScreenView } from "@/services/posthog";
+} from 'react-native';
+import GlobalText from '../components/common/GlobalText';
+import { useTranslation } from 'react-i18next';
+import { typography } from '../theme/typography';
+import { useNavigation } from '@react-navigation/native';
+import { scaleSize, scaleFontSize } from '../utils/responsiveUtils';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { RootStackParamList, TabParamList } from '../types/navigation';
+import { AuthContext } from '../../App';
+import { usePurchaseToast } from '../hooks/usePurchaseToast';
+import { useUserBalance } from '../contexts/UserBalanceContext';
+import { useUserPreferences } from '../contexts/UserPreferencesContext';
+import { usePopup } from '../contexts/PopupContext';
+import { showErrorPopup, showSuccessPopup } from '../utils/popupUtils';
+import StyledPurchaseSuccessfulToast from '../components/common/StyledPurchaseSuccessfulToast';
+import StyledLogoutPopup from '../components/StyledLogoutPopup';
+import StyledAuthCheckPopup from '../components/StyledAuthCheckPopup';
+import Logo from '../assets/topBar/Logo.svg';
+import CoinIcon from '../assets/videoPlayer/episodeDrawerIcons/CoinIcon.svg';
+import DualCoinIcon from '../assets/profilePage/DualCoinIcon.svg';
+import CopyIcon from '../assets/profilePage/CopyIcon.svg';
+import SettingsIcon from '../assets/profilePage/Settings.svg';
+import QuestionMark from '../assets/profilePage/QuestionMark.svg';
+import RightArrow from '../assets/profilePage/RightArrow.svg';
+import LogoutIcon from '../assets/profilePage/logout.svg';
+import MyCoinsCardBG from '../assets/profilePage/MyCoinsCardBG.svg';
+import AudioLanguageIcon from '../assets/profilePage/AudioLanguageIcon.svg';
+import HistoryIcon from '../assets/profilePage/HistoryIcon.svg';
+import CoinPurchaseBottomSheet from '../components/home/CoinPurchaseBottomSheet';
+import { useLanguages } from '../contexts/LanguagesContext';
+import openExternalLink from '@/utils/externalLinking';
+import { useErrorHandling } from '../hooks/useErrorHandling';
+import NetworkErrorFallback from '../components/NetworkErrorFallback';
+import ErrorBoundary from '../components/ErrorBoundary';
+import { useScreenAnalytics, useEngagementAnalytics } from '../hooks/useAnalytics';
+import { trackEvent, trackScreenView } from '@/services/posthog';
 
-type ProfileScreenNavigationProp =
-  NativeStackNavigationProp<RootStackParamList>;
+type ProfileScreenNavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
 const ProfileScreen = () => {
   const { t } = useTranslation();
   const navigation = useNavigation<ProfileScreenNavigationProp>();
   const { signOut } = useContext(AuthContext);
   const { showPopupWithAutoClose } = usePopup();
-  const [isCoinPurchaseModalVisible, setIsCoinPurchaseModalVisible] =
-    useState(false);
+  const [isCoinPurchaseModalVisible, setIsCoinPurchaseModalVisible] = useState(false);
   const [isLogoutPopupVisible, setIsLogoutPopupVisible] = useState(false);
   const [isAuthCheckPopupVisible, setIsAuthCheckPopupVisible] = useState(false);
 
   // Get cached profile data from UserPreferencesContext (no API call needed)
-  const { userProfile, isProfileLoading, selectedLanguage } =
-    useUserPreferences();
+  const { userProfile, isProfileLoading, selectedLanguage } = useUserPreferences();
   // Get available languages
   const { languages } = useLanguages();
 
@@ -71,17 +65,16 @@ const ProfileScreen = () => {
   const { balance: coinBalance, refreshBalance } = useUserBalance();
 
   // Toast hook for purchase success
-  const { toastOpacity, toastMessage, toastSubMessage, showToast } =
-    usePurchaseToast();
+  const { toastOpacity, toastMessage, toastSubMessage, showToast } = usePurchaseToast();
 
   // Initialize analytics
-  useScreenAnalytics("ProfileScreen");
+  useScreenAnalytics('ProfileScreen');
 
   // Track screen view
   useEffect(() => {
     const trackScreen = async () => {
       if (userProfile) {
-        await trackScreenView("Profile", {
+        await trackScreenView('Profile', {
           user_id: userProfile.id,
           coin_balance: coinBalance,
           platform: Platform.OS,
@@ -92,11 +85,7 @@ const ProfileScreen = () => {
   }, [userProfile, coinBalance]);
 
   // Error handling
-  const {
-    handleError,
-    error: profileError,
-    hasError,
-  } = useErrorHandling("ProfileScreen");
+  const { handleError, error: profileError, hasError } = useErrorHandling('ProfileScreen');
 
   const handleGetMoreCoins = () => {
     setIsCoinPurchaseModalVisible(true);
@@ -106,16 +95,12 @@ const ProfileScreen = () => {
     setIsCoinPurchaseModalVisible(false);
   };
 
-  const handlePurchaseSuccess = (
-    coinAmount: number,
-    price: number,
-    currency: string
-  ) => {
+  const handlePurchaseSuccess = (coinAmount: number, price: number, currency: string) => {
     // Show success toast with purchase details
-    const currencySymbol = currency === "INR" ? "₹" : "$";
+    const currencySymbol = currency === 'INR' ? '₹' : '$';
     showToast(
-      t("profile_screen.purchase_successful"),
-      t("profile_screen.purchase_successful_message", {
+      t('profile_screen.purchase_successful'),
+      t('profile_screen.purchase_successful_message', {
         coinAmount,
         currencySymbol,
         price,
@@ -130,22 +115,20 @@ const ProfileScreen = () => {
   };
 
   const handleAudioLanguagePress = () => {
-    navigation.navigate("SelectLanguageScreen", { fromSettings: true });
+    navigation.navigate('SelectLanguageScreen', { fromSettings: true });
   };
 
   const handleWatchHistory = () => {
-    (navigation as any).navigate("My List", { initialTab: "history" });
+    (navigation as any).navigate('My List', { initialTab: 'history' });
   };
 
   const handleSettings = () => {
     // Navigate to settings screen
-    navigation.navigate("SettingsScreen");
+    navigation.navigate('SettingsScreen');
   };
 
   const handleHelpAndFeedback = () => {
-     openExternalLink(
-      "https://calm-forest-0dc84d200.1.azurestaticapps.net/help"
-    );
+    openExternalLink('https://calm-forest-0dc84d200.1.azurestaticapps.net/help');
     // Disabled intentionally, Below route can be used to navigate to Help screen
     // navigation.navigate("HelpAndFeedbackScreen");
   };
@@ -162,16 +145,13 @@ const ProfileScreen = () => {
     setIsLogoutPopupVisible(false);
     try {
       // Track logout
-      await trackEvent("user_logged_out", {
+      await trackEvent('user_logged_out', {
         platform: Platform.OS,
       });
 
       await signOut();
     } catch (error) {
-      const options = showErrorPopup(
-        t("profile_screen.error"),
-        t("profile_screen.logout_error")
-      );
+      const options = showErrorPopup(t('profile_screen.error'), t('profile_screen.logout_error'));
       showPopupWithAutoClose(options);
     }
   };
@@ -182,10 +162,7 @@ const ProfileScreen = () => {
         await Clipboard.setString(userProfile.id.toString());
       }
     } catch (error) {
-      const options = showErrorPopup(
-        t("profile_screen.error"),
-        t("profile_screen.copy_error")
-      );
+      const options = showErrorPopup(t('profile_screen.error'), t('profile_screen.copy_error'));
       showPopupWithAutoClose(options);
     }
   };
@@ -238,15 +215,10 @@ const ProfileScreen = () => {
             <View style={styles.userInfo}>
               <View style={styles.avatarContainer}>
                 {userProfile?.image ? (
-                  <Image
-                    source={{ uri: userProfile.image }}
-                    style={styles.avatarImage}
-                  />
+                  <Image source={{ uri: userProfile.image }} style={styles.avatarImage} />
                 ) : (
                   <View style={styles.avatarPlaceholder}>
-                    <GlobalText
-                      style={[typography.heading2, { color: "#000000" }]}
-                    >
+                    <GlobalText style={[typography.heading2, { color: '#000000' }]}>
                       {userProfile?.full_name?.charAt(0).toUpperCase()}
                     </GlobalText>
                   </View>
@@ -254,14 +226,13 @@ const ProfileScreen = () => {
               </View>
               <View style={styles.userDetails}>
                 <GlobalText style={[typography.heading2, styles.userName]}>
-                  {userProfile?.full_name ||
-                    t("profile_screen.default_user_name")}
+                  {userProfile?.full_name || t('profile_screen.default_user_name')}
                 </GlobalText>
                 <View>
                   <GlobalText style={[typography.smallText, styles.userId]}>
-                    {t("profile_screen.id_label")}{" "}
+                    {t('profile_screen.id_label')}{' '}
                     <GlobalText onPress={handleCopyId}>
-                      {userProfile?.id || "000000"}{" "}
+                      {userProfile?.id || '000000'}{' '}
                       <CopyIcon width={scaleSize(12)} height={scaleSize(12)} />
                     </GlobalText>
                   </GlobalText>
@@ -273,60 +244,43 @@ const ProfileScreen = () => {
           {/* My Coins Section */}
           <View style={styles.coinsSection}>
             <View style={styles.coinsContainer}>
-              <MyCoinsCardBG
-                width="100%"
-                height={scaleSize(150)}
-                style={styles.coinsBg}
-              />
+              <MyCoinsCardBG width="100%" height={scaleSize(150)} style={styles.coinsBg} />
               <View style={styles.coinsContent}>
                 <View style={styles.coinsHeader}>
-                  <GlobalText
-                    style={[typography.heading2, { color: "#5D3208" }]}
-                  >
-                    {t("profile_screen.my_coins")}
+                  <GlobalText style={[typography.heading2, { color: '#5D3208' }]}>
+                    {t('profile_screen.my_coins')}
                   </GlobalText>
                 </View>
                 <View style={styles.coinsBalance}>
                   <View style={styles.coinsBalanceRow}>
-                    <DualCoinIcon
-                      width={scaleSize(30)}
-                      height={scaleSize(30)}
-                    />
+                    <DualCoinIcon width={scaleSize(30)} height={scaleSize(30)} />
                     <GlobalText
                       style={[
                         typography.heading2,
-                        { color: "#5D3208", marginHorizontal: scaleSize(5) },
+                        { color: '#5D3208', marginHorizontal: scaleSize(5) },
                       ]}
                     >
                       {coinBalance ?? 0}
                     </GlobalText>
-                    <GlobalText
-                      style={[typography.smallText, { color: "#5D3208" }]}
-                    >
-                      {t("profile_screen.coins")}
+                    <GlobalText style={[typography.smallText, { color: '#5D3208' }]}>
+                      {t('profile_screen.coins')}
                     </GlobalText>
                   </View>
-                  <TouchableOpacity
-                    style={styles.getMoreCoinsButton}
-                    onPress={handleGetMoreCoins}
-                  >
+                  <TouchableOpacity style={styles.getMoreCoinsButton} onPress={handleGetMoreCoins}>
                     <CoinIcon width={scaleSize(20)} height={scaleSize(20)} />
                     <GlobalText
                       style={[typography.heading2, styles.getMoreCoinsText]}
                       adjustsFontSizeToFit
                       numberOfLines={1}
                     >
-                      {t("profile_screen.get_more_coins")}
+                      {t('profile_screen.get_more_coins')}
                     </GlobalText>
                   </TouchableOpacity>
                 </View>
                 <GlobalText
-                  style={[
-                    typography.smallText,
-                    { color: "#5D3208", marginBottom: scaleSize(10) },
-                  ]}
+                  style={[typography.smallText, { color: '#5D3208', marginBottom: scaleSize(10) }]}
                 >
-                  {t("profile_screen.current_coin_balance")}
+                  {t('profile_screen.current_coin_balance')}
                 </GlobalText>
               </View>
             </View>
@@ -334,56 +288,39 @@ const ProfileScreen = () => {
 
           {/* Menu Options */}
           <View style={styles.menuSection}>
-            <TouchableOpacity
-              style={styles.menuItem}
-              onPress={handleWatchHistory}
-            >
+            <TouchableOpacity style={styles.menuItem} onPress={handleWatchHistory}>
               <View style={styles.menuItemLeft}>
                 <View style={styles.menuIcon}>
                   <HistoryIcon width={scaleSize(24)} height={scaleSize(24)} />
                 </View>
                 <GlobalText style={[typography.bodyText, styles.menuText]}>
-                  {t("my_list_screen.watch_history_tab")}
+                  {t('my_list_screen.watch_history_tab')}
                 </GlobalText>
               </View>
-              <RightArrow
-                width={scaleSize(6)}
-                height={scaleSize(10)}
-                stroke="#FFFFFF"
-              />
+              <RightArrow width={scaleSize(6)} height={scaleSize(10)} stroke="#FFFFFF" />
             </TouchableOpacity>
 
-            <TouchableOpacity
-              style={styles.menuItem}
-              onPress={handleAudioLanguagePress}
-            >
+            <TouchableOpacity style={styles.menuItem} onPress={handleAudioLanguagePress}>
               <View style={styles.menuItemLeft}>
                 <View style={styles.menuIcon}>
-                  <AudioLanguageIcon
-                    width={scaleSize(24)}
-                    height={scaleSize(24)}
-                  />
+                  <AudioLanguageIcon width={scaleSize(24)} height={scaleSize(24)} />
                 </View>
                 <GlobalText style={[typography.bodyText, styles.menuText]}>
-                  {t("settings_modal.audio_language")}
+                  {t('settings_modal.audio_language')}
                 </GlobalText>
               </View>
               <View
                 style={{
-                  flexDirection: "row",
-                  alignItems: "center",
+                  flexDirection: 'row',
+                  alignItems: 'center',
                   gap: scaleSize(8),
                 }}
               >
-                <GlobalText style={[typography.bodyText, { color: "#666" }]}>
+                <GlobalText style={[typography.bodyText, { color: '#666' }]}>
                   {languages.find((l) => l.code === selectedLanguage)?.name ||
                     selectedLanguage.toUpperCase()}
                 </GlobalText>
-                <RightArrow
-                  width={scaleSize(6)}
-                  height={scaleSize(10)}
-                  stroke="#FFFFFF"
-                />
+                <RightArrow width={scaleSize(6)} height={scaleSize(10)} stroke="#FFFFFF" />
               </View>
             </TouchableOpacity>
 
@@ -393,33 +330,22 @@ const ProfileScreen = () => {
                   <SettingsIcon width={scaleSize(24)} height={scaleSize(24)} />
                 </View>
                 <GlobalText style={[typography.bodyText, styles.menuText]}>
-                  {t("profile_screen.settings")}
+                  {t('profile_screen.settings')}
                 </GlobalText>
               </View>
-              <RightArrow
-                width={scaleSize(6)}
-                height={scaleSize(10)}
-                stroke="#FFFFFF"
-              />
+              <RightArrow width={scaleSize(6)} height={scaleSize(10)} stroke="#FFFFFF" />
             </TouchableOpacity>
 
-            <TouchableOpacity
-              style={styles.menuItem}
-              onPress={handleHelpAndFeedback}
-            >
+            <TouchableOpacity style={styles.menuItem} onPress={handleHelpAndFeedback}>
               <View style={styles.menuItemLeft}>
                 <View style={styles.menuIcon}>
                   <QuestionMark width={scaleSize(24)} height={scaleSize(24)} />
                 </View>
                 <GlobalText style={[typography.bodyText, styles.menuText]}>
-                  {t("profile_screen.help_feedback")}
+                  {t('profile_screen.help_feedback')}
                 </GlobalText>
               </View>
-              <RightArrow
-                width={scaleSize(6)}
-                height={scaleSize(10)}
-                stroke="#FFFFFF"
-              />
+              <RightArrow width={scaleSize(6)} height={scaleSize(10)} stroke="#FFFFFF" />
             </TouchableOpacity>
 
             <TouchableOpacity style={styles.menuItem} onPress={handleLogout}>
@@ -428,7 +354,7 @@ const ProfileScreen = () => {
                   <LogoutIcon width={scaleSize(18)} height={scaleSize(18)} />
                 </View>
                 <GlobalText style={[typography.bodyText, styles.logoutText]}>
-                  {t("profile_screen.logout")}
+                  {t('profile_screen.logout')}
                 </GlobalText>
               </View>
             </TouchableOpacity>
@@ -452,9 +378,9 @@ const ProfileScreen = () => {
         {/* Styled Auth Check Popup */}
         <StyledAuthCheckPopup
           isVisible={isAuthCheckPopupVisible}
-          title={t("profile_screen.profile_error")}
-          message={t("profile_screen.profile_error_message")}
-          confirmButtonText={t("common.ok")}
+          title={t('profile_screen.profile_error')}
+          message={t('profile_screen.profile_error_message')}
+          confirmButtonText={t('common.ok')}
           cancelButtonText=""
           onConfirm={handleAuthCheckPopupConfirm}
           onCancel={handleAuthCheckPopupCancel}
@@ -476,12 +402,12 @@ const ProfileScreen = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#0f0f0f",
+    backgroundColor: '#0f0f0f',
   },
   loadingContainer: {
     flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   content: {
     flex: 1,
@@ -490,35 +416,35 @@ const styles = StyleSheet.create({
     gap: scaleSize(32),
   },
   logoContainer: {
-    alignSelf: "flex-start",
+    alignSelf: 'flex-start',
     paddingRight: scaleSize(24),
     paddingLeft: scaleSize(24),
     paddingTop: scaleSize(24),
   },
   userInfo: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
   },
   avatarContainer: {
     width: scaleSize(50),
     height: scaleSize(50),
     borderRadius: scaleSize(25),
-    overflow: "hidden",
+    overflow: 'hidden',
     marginRight: scaleSize(15),
   },
   avatarImage: {
-    width: "100%",
-    height: "100%",
-    backgroundColor: "#666",
+    width: '100%',
+    height: '100%',
+    backgroundColor: '#666',
   },
   avatarPlaceholder: {
-    width: "100%",
-    height: "100%",
-    backgroundColor: "#F5F5F5",
-    justifyContent: "center",
-    alignItems: "center",
+    width: '100%',
+    height: '100%',
+    backgroundColor: '#F5F5F5',
+    justifyContent: 'center',
+    alignItems: 'center',
     borderWidth: scaleSize(2),
-    borderColor: "#FFFFFF",
+    borderColor: '#FFFFFF',
   },
   userDetails: {
     flex: 1,
@@ -527,93 +453,93 @@ const styles = StyleSheet.create({
     marginBottom: scaleSize(4),
   },
   userId: {
-    color: "#929596",
+    color: '#929596',
   },
   chevronButton: {
     padding: scaleSize(5),
-    color: "#FFFFFF",
+    color: '#FFFFFF',
   },
   coinsSection: {
     height: scaleSize(150),
   },
   coinsContainer: {
     borderRadius: scaleSize(12),
-    position: "relative",
-    overflow: "hidden",
+    position: 'relative',
+    overflow: 'hidden',
   },
   coinsBg: {
-    position: "absolute",
+    position: 'absolute',
   },
   coinsContent: {
     padding: scaleSize(20),
     zIndex: 1,
   },
   coinsHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
     marginBottom: scaleSize(5),
   },
   coinsBalance: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
     marginBottom: scaleSize(8),
   },
   coinsBalanceRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   coinsAmount: {
     marginHorizontal: scaleSize(8),
   },
   getMoreCoinsButton: {
-    backgroundColor: "#5D3208",
+    backgroundColor: '#5D3208',
     borderRadius: scaleSize(10),
     paddingHorizontal: scaleSize(16),
     paddingVertical: scaleSize(8),
     minWidth: scaleSize(140),
     maxWidth: scaleSize(180),
     minHeight: scaleSize(40),
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
     flexShrink: 0,
     gap: scaleSize(8),
   },
   getMoreCoinsText: {
-    color: "#fff",
+    color: '#fff',
     fontSize: scaleFontSize(15),
-    textAlign: "center",
+    textAlign: 'center',
     flexShrink: 1,
   },
   menuSection: {
     gap: scaleSize(32),
   },
   menuItem: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
   },
   menuItemLeft: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
   },
   menuIcon: {
     width: scaleSize(23),
     height: scaleSize(23),
     borderRadius: scaleSize(12),
-    justifyContent: "center",
-    alignItems: "center",
+    justifyContent: 'center',
+    alignItems: 'center',
     marginRight: scaleSize(15),
-    color: "#FFFFFF",
+    color: '#FFFFFF',
   },
   menuText: {
-    color: "#FFFFFF",
+    color: '#FFFFFF',
   },
   logoutText: {
-    color: "#F55555", // Match the red color from logout.svg
+    color: '#F55555', // Match the red color from logout.svg
   },
 });
 

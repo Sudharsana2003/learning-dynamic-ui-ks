@@ -1,37 +1,23 @@
-import React, { use, useEffect, useState } from "react";
-import {
-  View,
-  Pressable,
-  StyleSheet,
-  ScrollView,
-  Platform,
-} from "react-native";
-import GlobalText from "./GlobalText";
-import { LinearGradient } from "expo-linear-gradient";
-import CoinIcon from "../../assets/homeScreen/SingleCoin.svg";
-import SecurePaymentBg from "../../assets/profilePage/SecurePaymentBg.svg";
-import BuyCoinsError from "../../assets/profilePage/Buycoinserror.svg";
-import LottieView from "lottie-react-native";
-import { getCoinPackages } from "../../api/payment";
-import { PurchaseService, CoinPackage } from "../../services/PurchaseService";
-import { typography } from "../../theme/typography";
-import { useCommerceAnalytics } from "../../hooks/useAnalytics";
-import AnalyticsService from "../../services/AnalyticsService";
-import { useTranslation } from "react-i18next";
-import { trackEvent } from "../../services/posthog";
-import {
-  scaleSize,
-  scaleFontSize,
-  getResponsiveSpacing,
-} from "../../utils/responsiveUtils";
+import React, { use, useEffect, useState } from 'react';
+import { View, Pressable, StyleSheet, ScrollView, Platform } from 'react-native';
+import GlobalText from './GlobalText';
+import { LinearGradient } from 'expo-linear-gradient';
+import CoinIcon from '../../assets/homeScreen/SingleCoin.svg';
+import SecurePaymentBg from '../../assets/profilePage/SecurePaymentBg.svg';
+import BuyCoinsError from '../../assets/profilePage/Buycoinserror.svg';
+import LottieView from 'lottie-react-native';
+import { getCoinPackages } from '../../api/payment';
+import { PurchaseService, CoinPackage } from '../../services/PurchaseService';
+import { typography } from '../../theme/typography';
+import { useCommerceAnalytics } from '../../hooks/useAnalytics';
+import AnalyticsService from '../../services/AnalyticsService';
+import { useTranslation } from 'react-i18next';
+import { trackEvent } from '../../services/posthog';
+import { scaleSize, scaleFontSize, getResponsiveSpacing } from '../../utils/responsiveUtils';
 
 interface CoinPurchaseComponentProps {
   fetchCallback: () => void;
-  onPurchaseSuccess?: (
-    coinAmount: number,
-    price: number,
-    currency: string
-  ) => void;
+  onPurchaseSuccess?: (coinAmount: number, price: number, currency: string) => void;
   onLoadingChange?: (loading: boolean) => void;
   onErrorChange?: (hasError: boolean) => void;
 }
@@ -50,8 +36,7 @@ const CoinPurchaseComponent: React.FC<CoinPurchaseComponentProps> = ({
   const [fetchError, setFetchError] = useState<string | null>(null);
 
   // Initialize commerce analytics
-  const { logPurchaseStart, logPurchaseComplete, logPurchaseFailed } =
-    useCommerceAnalytics();
+  const { logPurchaseStart, logPurchaseComplete, logPurchaseFailed } = useCommerceAnalytics();
   const fetchCoinPackages = async () => {
     try {
       setFetchLoading(true);
@@ -62,7 +47,7 @@ const CoinPurchaseComponent: React.FC<CoinPurchaseComponentProps> = ({
       setCoinPackages(response.data);
 
       // Track that user viewed the coin purchase options
-      await trackEvent("coin_packages_viewed", {
+      await trackEvent('coin_packages_viewed', {
         packages_count: response.data.length,
         packages_available: response.data.map((pkg: CoinPackage) => ({
           package_id: pkg.id,
@@ -73,8 +58,8 @@ const CoinPurchaseComponent: React.FC<CoinPurchaseComponentProps> = ({
         platform: Platform.OS,
       });
     } catch (error) {
-      console.error("Failed to fetch coin packages:", error);
-      setFetchError(t("coin_purchase_component.load_error"));
+      console.error('Failed to fetch coin packages:', error);
+      setFetchError(t('coin_purchase_component.load_error'));
       onErrorChange?.(true);
     } finally {
       setFetchLoading(false);
@@ -89,17 +74,14 @@ const CoinPurchaseComponent: React.FC<CoinPurchaseComponentProps> = ({
     setError(null);
     onErrorChange?.(false);
 
-    await trackEvent("coin_purchase_initiated", {
+    await trackEvent('coin_purchase_initiated', {
       package_id: pkg.id,
       coins: pkg.coins,
       bonus_coins: pkg.bonus_coins || 0,
       total_coins: pkg.coins + (pkg.bonus_coins || 0),
       price: pkg.price,
       currency: pkg.currency,
-      price_per_coin: (
-        pkg.price /
-        (pkg.coins + (pkg.bonus_coins || 0))
-      ).toFixed(4),
+      price_per_coin: (pkg.price / (pkg.coins + (pkg.bonus_coins || 0))).toFixed(4),
       platform: Platform.OS,
     });
 
@@ -107,7 +89,7 @@ const CoinPurchaseComponent: React.FC<CoinPurchaseComponentProps> = ({
     logPurchaseStart(pkg.id.toString(), pkg.coins, pkg.price);
 
     // Track additional purchase metadata
-    AnalyticsService.logEvent("coin_purchase_initiated", {
+    AnalyticsService.logEvent('coin_purchase_initiated', {
       package_id: pkg.id,
       coin_amount: pkg.coins,
       price: pkg.price,
@@ -127,31 +109,31 @@ const CoinPurchaseComponent: React.FC<CoinPurchaseComponentProps> = ({
         onErrorChange?.(true);
 
         // Track PostHog: Purchase failed
-        await trackEvent("coin_purchase_failed", {
+        await trackEvent('coin_purchase_failed', {
           package_id: pkg.id,
           coins: pkg.coins,
           price: pkg.price,
           currency: pkg.currency,
-          error_message: error || "Unknown error",
-          error_category: error?.includes("cancelled")
-            ? "user_cancelled"
-            : error?.includes("billing")
-            ? "billing_error"
-            : error?.includes("network")
-            ? "network_error"
-            : "unknown",
+          error_message: error || 'Unknown error',
+          error_category: error?.includes('cancelled')
+            ? 'user_cancelled'
+            : error?.includes('billing')
+              ? 'billing_error'
+              : error?.includes('network')
+                ? 'network_error'
+                : 'unknown',
           platform: Platform.OS,
         });
 
         // Track purchase failure (existing analytics)
-        logPurchaseFailed(pkg.id.toString(), error || "Unknown error");
+        logPurchaseFailed(pkg.id.toString(), error || 'Unknown error');
 
-        AnalyticsService.logEvent("coin_purchase_failed", {
+        AnalyticsService.logEvent('coin_purchase_failed', {
           package_id: pkg.id,
           coin_amount: pkg.coins,
           price: pkg.price,
           currency: pkg.currency,
-          error_reason: error || "Unknown error",
+          error_reason: error || 'Unknown error',
           failure_timestamp: new Date().toISOString(),
         });
       },
@@ -160,7 +142,7 @@ const CoinPurchaseComponent: React.FC<CoinPurchaseComponentProps> = ({
         onErrorChange?.(false);
 
         // Track PostHog: Purchase successful - critical for revenue tracking
-        await trackEvent("coin_purchase_completed", {
+        await trackEvent('coin_purchase_completed', {
           package_id: pkg.id,
           coins_purchased: pkg.coins,
           bonus_coins: pkg.bonus_coins || 0,
@@ -173,14 +155,9 @@ const CoinPurchaseComponent: React.FC<CoinPurchaseComponentProps> = ({
         });
 
         // Track successful purchase (existing analytics)
-        logPurchaseComplete(
-          pkg.id.toString(),
-          pkg.coins,
-          pkg.price,
-          "in_app_purchase"
-        );
+        logPurchaseComplete(pkg.id.toString(), pkg.coins, pkg.price, 'in_app_purchase');
 
-        AnalyticsService.logEvent("coin_purchase_completed", {
+        AnalyticsService.logEvent('coin_purchase_completed', {
           package_id: pkg.id,
           coin_amount: pkg.coins,
           price: pkg.price,
@@ -203,11 +180,7 @@ const CoinPurchaseComponent: React.FC<CoinPurchaseComponentProps> = ({
     <View style={styles.container}>
       {fetchError ? (
         <View style={styles.errorContainer}>
-          <BuyCoinsError
-            width={scaleSize(60)}
-            height={scaleSize(60)}
-            style={styles.errorIcon}
-          />
+          <BuyCoinsError width={scaleSize(60)} height={scaleSize(60)} style={styles.errorIcon} />
           <GlobalText style={[typography.bodyText, styles.errorText]}>
             Loading Failed Please. Try again in a moment
           </GlobalText>
@@ -215,14 +188,12 @@ const CoinPurchaseComponent: React.FC<CoinPurchaseComponentProps> = ({
       ) : fetchLoading ? (
         <View style={styles.loadingContainer}>
           <LottieView
-            source={require("../../assets/animations/coin_loading.json")}
+            source={require('../../assets/animations/coin_loading.json')}
             autoPlay
             loop
             style={styles.lottieAnimation}
           />
-          <GlobalText style={styles.loadingText}>
-            Loading packages...
-          </GlobalText>
+          <GlobalText style={styles.loadingText}>Loading packages...</GlobalText>
         </View>
       ) : null}
 
@@ -236,59 +207,40 @@ const CoinPurchaseComponent: React.FC<CoinPurchaseComponentProps> = ({
 
       {loading && (
         <View style={styles.errorContainer}>
-          <GlobalText style={[typography.bodyText, styles.errorText]}>
-            Loading...
-          </GlobalText>
+          <GlobalText style={[typography.bodyText, styles.errorText]}>Loading...</GlobalText>
         </View>
       )}
 
       {!fetchLoading && coinPackages.length > 0 && (
         <ScrollView showsVerticalScrollIndicator={false}>
           {coinPackages.map((pkg) => (
-            <Pressable
-              key={pkg.id}
-              onPress={() => handlePurchase(pkg)}
-              disabled={loading}
-            >
-              <LinearGradient
-                colors={["#FFE99E", "#FED974"]}
-                style={styles.packageItem}
-              >
+            <Pressable key={pkg.id} onPress={() => handlePurchase(pkg)} disabled={loading}>
+              <LinearGradient colors={['#FFE99E', '#FED974']} style={styles.packageItem}>
                 <View style={styles.coinIcon}>
                   <CoinIcon width={scaleSize(40)} height={scaleSize(40)} />
                 </View>
 
                 <View style={styles.packageContent}>
                   <View style={styles.packageHeader}>
-                    <GlobalText
-                      style={[typography.bodyText, styles.coinAmount]}
-                    >
-                      {pkg.coins} {t("coin_purchase_component.coins")}
+                    <GlobalText style={[typography.bodyText, styles.coinAmount]}>
+                      {pkg.coins} {t('coin_purchase_component.coins')}
                     </GlobalText>
                     <GlobalText style={[typography.bodyText, styles.price]}>
-                      {pkg.currency === "INR" ? "₹" : "$"}
+                      {pkg.currency === 'INR' ? '₹' : '$'}
                       {pkg.price}
                     </GlobalText>
                   </View>
 
                   <View style={styles.packageDetails}>
                     {pkg.bonus_coins && (
-                      <GlobalText
-                        style={[typography.bodyText, styles.bonusText]}
-                      >
-                        + {pkg.bonus_coins}{" "}
-                        {t("coin_purchase_component.bonus_coins")}
+                      <GlobalText style={[typography.bodyText, styles.bonusText]}>
+                        + {pkg.bonus_coins} {t('coin_purchase_component.bonus_coins')}
                       </GlobalText>
                     )}
-                    <GlobalText
-                      style={[typography.bodyText, styles.pricePerCoin]}
-                    >
-                      {pkg.currency === "INR" ? "₹" : "$"}
-                      {(
-                        pkg.price /
-                        (pkg.coins + (pkg.bonus_coins || 0))
-                      ).toFixed(2)}
-                      /{t("coin_purchase_component.per_coin")}
+                    <GlobalText style={[typography.bodyText, styles.pricePerCoin]}>
+                      {pkg.currency === 'INR' ? '₹' : '$'}
+                      {(pkg.price / (pkg.coins + (pkg.bonus_coins || 0))).toFixed(2)}/
+                      {t('coin_purchase_component.per_coin')}
                     </GlobalText>
                   </View>
                 </View>
@@ -308,13 +260,13 @@ const CoinPurchaseComponent: React.FC<CoinPurchaseComponentProps> = ({
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: "#212121",
-    height: "100%",
-    width: "100%",
+    backgroundColor: '#212121',
+    height: '100%',
+    width: '100%',
   },
   loadingContainer: {
     padding: getResponsiveSpacing(20),
-    alignItems: "center",
+    alignItems: 'center',
   },
   lottieAnimation: {
     width: scaleSize(100),
@@ -323,85 +275,85 @@ const styles = StyleSheet.create({
   },
   loadingText: {
     ...typography.bodyText,
-    color: "#FFFFFF",
-    textAlign: "center",
+    color: '#FFFFFF',
+    textAlign: 'center',
     fontSize: scaleFontSize(16),
-    fontWeight: "500",
+    fontWeight: '500',
   },
   errorContainer: {
     padding: getResponsiveSpacing(20),
     marginBottom: getResponsiveSpacing(10),
-    alignItems: "center",
+    alignItems: 'center',
   },
   errorIcon: {
     marginBottom: getResponsiveSpacing(10),
   },
   errorText: {
-    color: "#FFFFFF",
-    textAlign: "center",
+    color: '#FFFFFF',
+    textAlign: 'center',
     fontSize: scaleFontSize(14),
   },
   errorTextRed: {
-    color: "#FF0000",
-    textAlign: "center",
+    color: '#FF0000',
+    textAlign: 'center',
     fontSize: scaleFontSize(14),
   },
 
   packageItem: {
-    width: "100%",
+    width: '100%',
     borderRadius: scaleSize(10),
     borderWidth: 1,
-    borderColor: "#929596",
+    borderColor: '#929596',
     padding: getResponsiveSpacing(14),
-    flexDirection: "row",
+    flexDirection: 'row',
     marginBottom: getResponsiveSpacing(12),
   },
   coinIcon: {
     marginRight: getResponsiveSpacing(8),
-    justifyContent: "center",
-    alignItems: "center",
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   packageContent: {
     flex: 1,
   },
   packageHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
     marginBottom: getResponsiveSpacing(5),
   },
   coinAmount: {
-    color: "#5D3208",
+    color: '#5D3208',
     fontSize: scaleFontSize(16),
   },
   price: {
-    color: "#5D3208",
+    color: '#5D3208',
     fontSize: scaleFontSize(16),
   },
   packageDetails: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    flexWrap: "wrap",
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
     gap: getResponsiveSpacing(4),
   },
   bonusText: {
-    color: "#8B4513",
+    color: '#8B4513',
     fontSize: scaleFontSize(14),
     flex: 0,
   },
   pricePerCoin: {
-    color: "#5D3208",
+    color: '#5D3208',
     fontSize: scaleFontSize(14),
   },
   securePaymentContainer: {
-    alignItems: "center",
-    overflow: "hidden",
+    alignItems: 'center',
+    overflow: 'hidden',
     marginBottom: getResponsiveSpacing(16),
   },
   purchaseButtonText: {
-    color: "#fff",
+    color: '#fff',
     fontSize: scaleFontSize(16),
-    fontWeight: "bold",
+    fontWeight: 'bold',
   },
 });
 

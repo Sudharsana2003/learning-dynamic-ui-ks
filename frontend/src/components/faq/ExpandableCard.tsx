@@ -1,4 +1,4 @@
-import React, { useState, useRef } from "react";
+import React, { useState, useRef } from 'react';
 import {
   View,
   StyleSheet,
@@ -7,15 +7,12 @@ import {
   LayoutAnimation,
   Platform,
   UIManager,
-} from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
-import GlobalText from "../common/GlobalText";
-import { scaleSize } from "../../utils/responsiveUtils";
+} from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import GlobalText from '../common/GlobalText';
+import { scaleSize } from '../../utils/responsiveUtils';
 
-if (
-  Platform.OS === "android" &&
-  UIManager.setLayoutAnimationEnabledExperimental
-) {
+if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
   UIManager.setLayoutAnimationEnabledExperimental(true);
 }
 
@@ -55,10 +52,10 @@ const ExpandableCard: React.FC<ExpandableCardProps> = ({
 
   const rotateInterpolate = rotateAnim.interpolate({
     inputRange: [0, 1],
-    outputRange: ["0deg", "180deg"],
+    outputRange: ['0deg', '180deg'],
   });
 
-  const gradientColors: [string, string] = ["#0F0F0F", "#3D1A1A"];
+  const gradientColors: [string, string] = ['#0F0F0F', '#3D1A1A'];
 
   if (isExpanded) {
     return (
@@ -73,10 +70,7 @@ const ExpandableCard: React.FC<ExpandableCardProps> = ({
             <View style={styles.header}>
               <GlobalText style={styles.question}>{question}</GlobalText>
               <Animated.View
-                style={[
-                  styles.iconContainer,
-                  { transform: [{ rotate: rotateInterpolate }] },
-                ]}
+                style={[styles.iconContainer, { transform: [{ rotate: rotateInterpolate }] }]}
               >
                 <ChevronDownIcon />
               </Animated.View>
@@ -103,10 +97,7 @@ const ExpandableCard: React.FC<ExpandableCardProps> = ({
           {question}
         </GlobalText>
         <Animated.View
-          style={[
-            styles.iconContainer,
-            { transform: [{ rotate: rotateInterpolate }] },
-          ]}
+          style={[styles.iconContainer, { transform: [{ rotate: rotateInterpolate }] }]}
         >
           <ChevronDownIcon />
         </Animated.View>
@@ -130,67 +121,67 @@ const styles = StyleSheet.create({
   container: {
     borderRadius: scaleSize(8),
     borderWidth: 2,
-    borderColor: "#3A3A3A",
+    borderColor: '#3A3A3A',
     paddingHorizontal: scaleSize(16),
     paddingVertical: scaleSize(14),
     marginBottom: scaleSize(12),
-    overflow: "hidden",
+    overflow: 'hidden',
   },
   header: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
   },
   question: {
     flex: 1,
-    color: "#929596",
+    color: '#929596',
     fontSize: scaleSize(14),
-    fontFamily: "Roboto_400Regular",
+    fontFamily: 'Roboto_400Regular',
     lineHeight: scaleSize(20),
     marginRight: scaleSize(12),
   },
   iconContainer: {
     width: scaleSize(24),
     height: scaleSize(24),
-    justifyContent: "center",
-    alignItems: "center",
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   answerBox: {
     borderRadius: scaleSize(8),
     borderWidth: 2,
-    borderColor: "#3A3A3A",
+    borderColor: '#3A3A3A',
     paddingHorizontal: scaleSize(16),
     paddingVertical: scaleSize(14),
-    overflow: "hidden",
+    overflow: 'hidden',
   },
   answer: {
-    color: "#929596",
+    color: '#929596',
     fontSize: scaleSize(14),
-    fontFamily: "Roboto_400Regular",
+    fontFamily: 'Roboto_400Regular',
     lineHeight: scaleSize(21),
   },
   chevron: {
     width: scaleSize(12),
     height: scaleSize(8),
-    position: "relative",
+    position: 'relative',
   },
   chevronLeft: {
-    position: "absolute",
+    position: 'absolute',
     width: scaleSize(8),
     height: scaleSize(2),
-    backgroundColor: "#929596",
+    backgroundColor: '#929596',
     borderRadius: 1,
-    transform: [{ rotate: "45deg" }],
+    transform: [{ rotate: '45deg' }],
     left: 0,
     top: scaleSize(3),
   },
   chevronRight: {
-    position: "absolute",
+    position: 'absolute',
     width: scaleSize(8),
     height: scaleSize(2),
-    backgroundColor: "#929596",
+    backgroundColor: '#929596',
     borderRadius: 1,
-    transform: [{ rotate: "-45deg" }],
+    transform: [{ rotate: '-45deg' }],
     right: 0,
     top: scaleSize(3),
   },

@@ -27,14 +27,14 @@ const ITEM_HEIGHT = ITEM_WIDTH * 1.2;
 export const WatchAgainCarousel: React.FC<WatchAgainCarouselProps> = ({
   series,
   onSeriesPress,
-  isLoading = false
+  isLoading = false,
 }) => {
   if (isLoading) {
     return (
       <View style={styles.container}>
-  <GlobalText style={styles.sectionTitle}>Watch it Again</GlobalText>
-        <ScrollView 
-          horizontal 
+        <GlobalText style={styles.sectionTitle}>Watch it Again</GlobalText>
+        <ScrollView
+          horizontal
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.scrollContainer}
         >
@@ -50,61 +50,61 @@ export const WatchAgainCarousel: React.FC<WatchAgainCarouselProps> = ({
 
   return (
     <View style={styles.container}>
-  <GlobalText style={styles.sectionTitle}>Watch it Again</GlobalText>
-      <ScrollView 
-        horizontal 
+      <GlobalText style={styles.sectionTitle}>Watch it Again</GlobalText>
+      <ScrollView
+        horizontal
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.scrollContainer}
       >
-      {series.map((item, index) => (
-        <TouchableOpacity
-          key={`watch-again-${item.show_id}-${index}`}
-          style={styles.seriesCard}
-          onPress={() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-            onSeriesPress(item.show_id, item.first_episode.episode_id);
-          }}
-          activeOpacity={0.8}
-        >
-          <View style={styles.thumbnailContainer}>
-            <Image
-              source={{ 
-                uri: item.show_thumbnail || 'https://via.placeholder.com/300x400?text=No+Image' 
-              }}
-              style={styles.thumbnail}
-              resizeMode="cover"
-            />
-            
-            {/* Gradient Overlay */}
-            <LinearGradient
-              colors={['transparent', 'rgba(0,0,0,0.8)']}
-              style={styles.gradientOverlay}
-            />
-            
-            {/* Watch Again Badge */}
-            <View style={styles.watchAgainBadge}>
-              <GlobalText style={styles.watchAgainText}>COMPLETED</GlobalText>
+        {series.map((item, index) => (
+          <TouchableOpacity
+            key={`watch-again-${item.show_id}-${index}`}
+            style={styles.seriesCard}
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+              onSeriesPress(item.show_id, item.first_episode.episode_id);
+            }}
+            activeOpacity={0.8}
+          >
+            <View style={styles.thumbnailContainer}>
+              <Image
+                source={{
+                  uri: item.show_thumbnail || 'https://via.placeholder.com/300x400?text=No+Image',
+                }}
+                style={styles.thumbnail}
+                resizeMode="cover"
+              />
+
+              {/* Gradient Overlay */}
+              <LinearGradient
+                colors={['transparent', 'rgba(0,0,0,0.8)']}
+                style={styles.gradientOverlay}
+              />
+
+              {/* Watch Again Badge */}
+              <View style={styles.watchAgainBadge}>
+                <GlobalText style={styles.watchAgainText}>COMPLETED</GlobalText>
+              </View>
+
+              {/* Episode Info */}
+              <View style={styles.episodeOverlay}>
+                <GlobalText style={styles.restartEpisodeText}>
+                  Restart: Episode {item.first_episode.episode_number}
+                </GlobalText>
+              </View>
             </View>
-            
-            {/* Episode Info */}
-            <View style={styles.episodeOverlay}>
-              <GlobalText style={styles.restartEpisodeText}>
-                Restart: Episode {item.first_episode.episode_number}
+
+            <View style={styles.seriesInfo}>
+              <GlobalText style={styles.seriesTitle} numberOfLines={2}>
+                {item.show_title}
+              </GlobalText>
+              <GlobalText style={styles.episodeInfo} numberOfLines={1}>
+                {item.first_episode.episode_title}
               </GlobalText>
             </View>
-          </View>
-          
-          <View style={styles.seriesInfo}>
-            <GlobalText style={styles.seriesTitle} numberOfLines={2}>
-              {item.show_title}
-            </GlobalText>
-            <GlobalText style={styles.episodeInfo} numberOfLines={1}>
-              {item.first_episode.episode_title}
-            </GlobalText>
-          </View>
-        </TouchableOpacity>
-      ))}
-    </ScrollView>
+          </TouchableOpacity>
+        ))}
+      </ScrollView>
     </View>
   );
 };

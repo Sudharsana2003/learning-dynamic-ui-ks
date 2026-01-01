@@ -1,12 +1,12 @@
-import React, { useMemo } from "react";
-import { View, StyleSheet, Pressable, Image } from "react-native";
-import GlobalText from "../common/GlobalText";
-import Modal from "react-native-modal";
-import CoinIcon from "@assets/videoPlayer/episodeDrawerIcons/CoinIcon.svg";
-import { typography } from "theme/typography";
-import CloseIcon from "@assets/CloseIcon";
-import { useTranslation } from "react-i18next";
-import { scaleSize } from "@/utils/responsiveUtils";
+import React, { useMemo } from 'react';
+import { View, StyleSheet, Pressable, Image } from 'react-native';
+import GlobalText from '../common/GlobalText';
+import Modal from 'react-native-modal';
+import CoinIcon from '@assets/videoPlayer/episodeDrawerIcons/CoinIcon.svg';
+import { typography } from 'theme/typography';
+import CloseIcon from '@assets/CloseIcon';
+import { useTranslation } from 'react-i18next';
+import { scaleSize } from '@/utils/responsiveUtils';
 interface UnlockEpisodeModalProps {
   visible: boolean;
   episode: any;
@@ -37,8 +37,8 @@ const UnlockEpisodeModal: React.FC<UnlockEpisodeModalProps> = ({
   const { t } = useTranslation();
   const cost = episode?.coin_cost ?? 0;
   const epNum = episode?.episode_number ?? 1;
-  const epTitle = episode?.name || "Episode";
-  const poster = episode?.show?.thumbnail || "";
+  const epTitle = episode?.name || 'Episode';
+  const poster = episode?.show?.thumbnail || '';
 
   const canUnlock = useMemo(() => {
     return userBalance >= cost || Math.abs(userBalance - cost) < 0.01;
@@ -62,9 +62,7 @@ const UnlockEpisodeModal: React.FC<UnlockEpisodeModalProps> = ({
 
     const currentEpisodeNumber = episode.episode_number;
     const blockers = allEpisodes
-      .filter(
-        (ep) => ep.episode_number < currentEpisodeNumber && ep.locked === true
-      )
+      .filter((ep) => ep.episode_number < currentEpisodeNumber && ep.locked === true)
       .sort((a, b) => a.episode_number - b.episode_number);
 
     return blockers.length > 0 ? blockers[0] : null;
@@ -97,13 +95,13 @@ const UnlockEpisodeModal: React.FC<UnlockEpisodeModalProps> = ({
         {/* Title row */}
         <View
           style={{
-            flexDirection: "row",
-            alignItems: "center",
+            flexDirection: 'row',
+            alignItems: 'center',
           }}
         >
           <View style={{ flex: 1 }}>
-            <GlobalText style={[typography.heading2, { textAlign: "center" }]}>
-              {t("unlock_episode_modal.title")}
+            <GlobalText style={[typography.heading2, { textAlign: 'center' }]}>
+              {t('unlock_episode_modal.title')}
             </GlobalText>
           </View>
           <Pressable onPress={handleClose} style={{ marginLeft: 8 }}>
@@ -121,8 +119,8 @@ const UnlockEpisodeModal: React.FC<UnlockEpisodeModalProps> = ({
         {/* Cost & Balance */}
         <View style={styles.metaRow}>
           <View style={styles.metaBlock}>
-            <GlobalText style={[typography.bodyText, { color: "#929596" }]}>
-              {t("unlock_episode_modal.this_episode")}{" "}
+            <GlobalText style={[typography.bodyText, { color: '#929596' }]}>
+              {t('unlock_episode_modal.this_episode')}{' '}
             </GlobalText>
             <View style={styles.coinRow}>
               <CoinIcon width={14} height={15} />
@@ -131,8 +129,8 @@ const UnlockEpisodeModal: React.FC<UnlockEpisodeModalProps> = ({
           </View>
 
           <View style={styles.metaBlock}>
-            <GlobalText style={[typography.bodyText, { color: "#929596" }]}>
-              {t("unlock_episode_modal.your_balance")}{" "}
+            <GlobalText style={[typography.bodyText, { color: '#929596' }]}>
+              {t('unlock_episode_modal.your_balance')}{' '}
             </GlobalText>
             <View style={styles.coinRow}>
               <CoinIcon width={14} height={15} />
@@ -145,19 +143,16 @@ const UnlockEpisodeModal: React.FC<UnlockEpisodeModalProps> = ({
         <View style={styles.actions}>
           <Pressable onPress={handleClose} style={styles.cancelTap}>
             <GlobalText style={[typography.bodyText]}>
-              {t("my_list_screen.cancel_button")}
+              {t('my_list_screen.cancel_button')}
             </GlobalText>
           </Pressable>
 
           {/* Check if this is the earliest locked episode (sequential unlock enforcement) */}
           {!isEarliestLocked ? (
             // Must unlock previous episodes first
-            <Pressable
-              style={[styles.primaryBtn, styles.primaryBtnDisabled]}
-              disabled
-            >
+            <Pressable style={[styles.primaryBtn, styles.primaryBtnDisabled]} disabled>
               <GlobalText style={[typography.bodyText, styles.disabledBtnText]}>
-                {t("unlock_episode_modal.unlock_previous_first")}
+                {t('unlock_episode_modal.unlock_previous_first')}
               </GlobalText>
             </Pressable>
           ) : // Primary action: Unlock or Buy Coins
@@ -166,7 +161,7 @@ const UnlockEpisodeModal: React.FC<UnlockEpisodeModalProps> = ({
               <View style={styles.primaryInner}>
                 <CoinIcon width={15} height={15} />
                 <GlobalText style={typography.bodyText}>
-                  {t("unlock_episode_modal.unlock_now")}
+                  {t('unlock_episode_modal.unlock_now')}
                 </GlobalText>
               </View>
             </Pressable>
@@ -175,7 +170,7 @@ const UnlockEpisodeModal: React.FC<UnlockEpisodeModalProps> = ({
               <View style={styles.primaryInner}>
                 <CoinIcon width={14} height={14} />
                 <GlobalText style={typography.bodyText}>
-                  {t("unlock_episode_modal.buy_more_coins")}
+                  {t('unlock_episode_modal.buy_more_coins')}
                 </GlobalText>
               </View>
             </Pressable>
@@ -185,15 +180,13 @@ const UnlockEpisodeModal: React.FC<UnlockEpisodeModalProps> = ({
         {/* Helper messages */}
         {!isEarliestLocked && blockingEpisode && (
           <GlobalText style={styles.helper}>
-            {t("unlock_episode_modal.sequential_unlock_message", {
+            {t('unlock_episode_modal.sequential_unlock_message', {
               episodeNumber: blockingEpisode.episode_number,
             })}
           </GlobalText>
         )}
         {isEarliestLocked && showInsufficientMessage && (
-          <GlobalText style={styles.helper}>
-            {t("unlock_episode_modal.need_more_coins")}
-          </GlobalText>
+          <GlobalText style={styles.helper}>{t('unlock_episode_modal.need_more_coins')}</GlobalText>
         )}
       </View>
     </Modal>
@@ -202,57 +195,57 @@ const UnlockEpisodeModal: React.FC<UnlockEpisodeModalProps> = ({
 
 const styles = StyleSheet.create({
   modal: {
-    justifyContent: "center",
-    alignItems: "center",
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   card: {
-    backgroundColor: "#212121",
+    backgroundColor: '#212121',
     borderRadius: 16,
     paddingTop: scaleSize(18),
     paddingHorizontal: scaleSize(18),
     paddingBottom: scaleSize(24),
-    flexDirection: "column",
+    flexDirection: 'column',
     rowGap: scaleSize(16),
   },
   closeBtn: {
-    position: "absolute",
+    position: 'absolute',
     right: 10,
     top: 10,
     width: 32,
     height: 32,
     borderRadius: 16,
-    alignItems: "center",
-    justifyContent: "center",
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 
   epRow: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     paddingHorizontal: 24,
     columnGap: 8,
   },
   epImage: { width: 32, height: 47, borderRadius: 4 },
 
   metaRow: {
-    flexDirection: "row",
+    flexDirection: 'row',
     paddingVertical: 8,
     gap: 10,
   },
-  metaBlock: { flexDirection: "row", alignItems: "center", gap: 4 },
-  coinRow: { flexDirection: "row", alignItems: "center", gap: 2 },
+  metaBlock: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  coinRow: { flexDirection: 'row', alignItems: 'center', gap: 2 },
 
   actions: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
 
   cancelTap: {
     paddingVertical: scaleSize(12),
     borderRadius: 6,
     paddingHorizontal: scaleSize(14),
-    alignItems: "center",
-    flexWrap: "wrap",
+    alignItems: 'center',
+    flexWrap: 'wrap',
     flex: 1,
   },
 
@@ -260,29 +253,29 @@ const styles = StyleSheet.create({
     paddingVertical: scaleSize(12),
     paddingHorizontal: scaleSize(14),
     borderRadius: 6,
-    backgroundColor: "#CF2E4E",
+    backgroundColor: '#CF2E4E',
   },
 
   primaryBtnDisabled: {
-    backgroundColor: "#3A3A3A",
+    backgroundColor: '#3A3A3A',
     opacity: 0.6,
   },
 
   disabledBtnText: {
-    color: "#929596",
+    color: '#929596',
   },
   primaryInner: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
     gap: 8,
   },
   helper: {
-    color: "#CF2E4E",
-    textAlign: "center",
+    color: '#CF2E4E',
+    textAlign: 'center',
     marginTop: 10,
     fontSize: 12.5,
-    fontWeight: "500",
+    fontWeight: '500',
   },
 });
 

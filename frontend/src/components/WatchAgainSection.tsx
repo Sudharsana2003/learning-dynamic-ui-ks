@@ -1,6 +1,6 @@
 /**
  * Watch Again Section Component
- * 
+ *
  * Main section component that combines carousel and list views.
  * Handles data fetching and provides consistent interface for home screen.
  */
@@ -21,15 +21,9 @@ interface WatchAgainSectionProps {
 export const WatchAgainSection: React.FC<WatchAgainSectionProps> = ({
   onEpisodePress,
   onSeriesPress,
-  genreId
+  genreId,
 }) => {
-  const { 
-    episodes, 
-    series, 
-    loading, 
-    error, 
-    refetch 
-  } = useWatchAgain(genreId);
+  const { episodes, series, loading, error, refetch } = useWatchAgain(genreId);
 
   // Don't render if no content and not loading
   if (!loading && !series.length && !episodes.length) {
@@ -46,12 +40,8 @@ export const WatchAgainSection: React.FC<WatchAgainSectionProps> = ({
 
   return (
     <View style={styles.container}>
-      <WatchAgainCarousel
-        series={series}
-        onSeriesPress={handleSeriesPress}
-        isLoading={loading}
-      />
-      
+      <WatchAgainCarousel series={series} onSeriesPress={handleSeriesPress} isLoading={loading} />
+
       {error && (
         <View style={styles.errorContainer}>
           <GlobalText style={styles.errorText}>Failed to load watch again data</GlobalText>

@@ -15,21 +15,21 @@
  * 4. On network error, continues with bundled/cached translations
  */
 
-import i18n from "i18next";
-import { initReactI18next } from "react-i18next";
-import { AppState } from "react-native";
-import * as Localization from "expo-localization";
-import AsyncStorage from "@react-native-async-storage/async-storage";
+import i18n from 'i18next';
+import { initReactI18next } from 'react-i18next';
+import { AppState } from 'react-native';
+import * as Localization from 'expo-localization';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 // Import bundled translations as fallback (always available)
-import translationEn from "@/utils/languages/translationEn.json";
-import translationTa from "@/utils/languages/translationTa.json";
-import translationTe from "@/utils/languages/translationTe.json";
-import translationKn from "@/utils/languages/translationKn.json";
-import translationMl from "@/utils/languages/translationMl.json";
+import translationEn from '@/utils/languages/translationEn.json';
+import translationTa from '@/utils/languages/translationTa.json';
+import translationTe from '@/utils/languages/translationTe.json';
+import translationKn from '@/utils/languages/translationKn.json';
+import translationMl from '@/utils/languages/translationMl.json';
 
 // Import translation service for dynamic loading
-import { translationService } from "@/services/translations";
+import { translationService } from '@/services/translations';
 
 // Bundled translations object
 const bundledTranslations: Record<string, any> = {
@@ -50,27 +50,27 @@ export const getDeviceLanguage = (): string => {
     const locales = Localization.getLocales();
 
     if (!locales || locales.length === 0) {
-      return "en";
+      return 'en';
     }
 
     const primaryLocale = locales[0];
-    const deviceLanguage = primaryLocale.languageCode?.toLowerCase() || "en";
+    const deviceLanguage = primaryLocale.languageCode?.toLowerCase() || 'en';
 
     // Map device locales to our supported languages
     switch (deviceLanguage) {
-      case "ta":
-        return "ta";
-      case "te":
-        return "te";
-      case "kn":
-        return "kn";
-      case "ml":
-        return "ml";
+      case 'ta':
+        return 'ta';
+      case 'te':
+        return 'te';
+      case 'kn':
+        return 'kn';
+      case 'ml':
+        return 'ml';
       default:
-        return "en";
+        return 'en';
     }
   } catch (error) {
-    return "en";
+    return 'en';
   }
 };
 
@@ -91,10 +91,14 @@ export const initI18n = async (): Promise<void> => {
   try {
     // Get saved UI language preference (app interface) or detect device language
     // We now store UI preference under 'appUiLanguage' to distinguish from audio playback language
-    let preferredLanguage = await AsyncStorage.getItem("appUiLanguage");
-    
+    let preferredLanguage = await AsyncStorage.getItem('appUiLanguage');
+
     // If system default is selected (null, 'system_default', or 'null'), use device language
-    if (!preferredLanguage || preferredLanguage === 'system_default' || preferredLanguage === 'null') {
+    if (
+      !preferredLanguage ||
+      preferredLanguage === 'system_default' ||
+      preferredLanguage === 'null'
+    ) {
       preferredLanguage = getDeviceLanguage();
     }
 
@@ -105,9 +109,9 @@ export const initI18n = async (): Promise<void> => {
     });
 
     await i18n.use(initReactI18next).init({
-      compatibilityJSON: "v4",
+      compatibilityJSON: 'v4',
       lng: preferredLanguage,
-      fallbackLng: "en",
+      fallbackLng: 'en',
       resources: initialResources,
       interpolation: {
         escapeValue: false,
@@ -123,7 +127,7 @@ export const initI18n = async (): Promise<void> => {
 
     isInitialized = true;
   } catch (error) {
-    console.error("Failed to initialize i18n:", error);
+    console.error('Failed to initialize i18n:', error);
     throw error;
   }
 };
@@ -137,31 +141,18 @@ export const initI18n = async (): Promise<void> => {
  * 3. Bundled translation (already loaded)
  * 4. English fallback
  */
-const loadTranslationWithFallback = async (
-  languageCode: string
-): Promise<void> => {
+const loadTranslationWithFallback = async (languageCode: string): Promise<void> => {
   try {
     // 1. Try backend API first (with cache check via ETag)
-    const translationData = await translationService.fetchTranslation(
-      languageCode
-    );
+    const translationData = await translationService.fetchTranslation(languageCode);
 
     if (translationData && Object.keys(translationData).length > 0) {
       // Update i18n with fresh data (deep merge, override existing)
-      i18n.addResourceBundle(
-        languageCode,
-        "translation",
-        translationData,
-        true,
-        true
-      );
+      i18n.addResourceBundle(languageCode, 'translation', translationData, true, true);
       return;
     }
   } catch (error) {
-    console.warn(
-      `⚠️ Backend translation fetch failed for ${languageCode}:`,
-      error
-    );
+    console.warn(`⚠️ Backend translation fetch failed for ${languageCode}:`, error);
   }
 
   // 2. Bundled translation is already loaded in init, so we're good
@@ -171,15 +162,9 @@ const loadTranslationWithFallback = async (
   }
 
   // 3. Final fallback: English
-  if (languageCode !== "en" && bundledTranslations.en) {
-    i18n.addResourceBundle(
-      "en",
-      "translation",
-      bundledTranslations.en,
-      true,
-      true
-    );
-    await i18n.changeLanguage("en");
+  if (languageCode !== 'en' && bundledTranslations.en) {
+    i18n.addResourceBundle('en', 'translation', bundledTranslations.en, true, true);
+    await i18n.changeLanguage('en');
   }
 };
 
@@ -191,7 +176,7 @@ const loadTranslationWithFallback = async (
 export const changeLanguage = async (languageCode: string): Promise<void> => {
   try {
     // Save UI preference under appUiLanguage
-    await AsyncStorage.setItem("appUiLanguage", languageCode);
+    await AsyncStorage.setItem('appUiLanguage', languageCode);
 
     // Load fresh translations
     await loadTranslationWithFallback(languageCode);
@@ -209,9 +194,7 @@ export const changeLanguage = async (languageCode: string): Promise<void> => {
  *
  * @param languageCode - Optional language to clear (all if not provided)
  */
-export const refreshTranslations = async (
-  languageCode?: string
-): Promise<void> => {
+export const refreshTranslations = async (languageCode?: string): Promise<void> => {
   try {
     await translationService.clearCache(languageCode);
 
@@ -222,10 +205,9 @@ export const refreshTranslations = async (
       await loadTranslationWithFallback(i18n.language);
     }
   } catch (error) {
-    console.error("❌ Failed to refresh translations:", error);
+    console.error('❌ Failed to refresh translations:', error);
   }
 };
-
 
 // Initialize on module load
 initI18n();

@@ -1,9 +1,9 @@
-import React, { useEffect, useRef } from "react";
-import { View, StyleSheet, Pressable, ScrollView } from "react-native";
+import React, { useEffect, useRef } from 'react';
+import { View, StyleSheet, Pressable, ScrollView } from 'react-native';
 import GlobalText from '../common/GlobalText';
-import * as Haptics from "expo-haptics";
-import { typography } from "theme/typography";
-import { scaleSize, getResponsiveSpacing } from "../../utils/responsiveUtils";
+import * as Haptics from 'expo-haptics';
+import { typography } from 'theme/typography';
+import { scaleSize, getResponsiveSpacing } from '../../utils/responsiveUtils';
 
 type Props = {
   genres: string[];
@@ -21,8 +21,8 @@ const GenreTabs = React.memo(({ genres, active, onChange }: Props) => {
       // Calculate scroll position to center the active tab
       const tabWidth = 80; // Approximate tab width
       const screenWidth = 350; // Approximate screen width
-      const scrollToX = Math.max(0, (activeIndex * (tabWidth + 24)) - screenWidth / 2 + tabWidth / 2);
-      
+      const scrollToX = Math.max(0, activeIndex * (tabWidth + 24) - screenWidth / 2 + tabWidth / 2);
+
       setTimeout(() => {
         scrollViewRef.current?.scrollTo({ x: scrollToX, animated: true });
       }, 100);
@@ -51,21 +51,12 @@ const GenreTabs = React.memo(({ genres, active, onChange }: Props) => {
             >
               <GlobalText
                 numberOfLines={1}
-                style={[
-                  typography.bodyText, 
-                  styles.tabLabel,
-                  isActive && styles.tabLabelActive
-                ]}
+                style={[typography.bodyText, styles.tabLabel, isActive && styles.tabLabelActive]}
               >
                 {g}
               </GlobalText>
 
-              <View
-                style={[
-                  styles.tabUnderline,
-                  isActive && styles.tabUnderlineActive,
-                ]}
-              />
+              <View style={[styles.tabUnderline, isActive && styles.tabUnderlineActive]} />
             </Pressable>
           );
         })}
@@ -82,27 +73,27 @@ const styles = StyleSheet.create({
   },
   tabsContent: {
     gap: getResponsiveSpacing(24),
-    alignItems: "flex-end",
+    alignItems: 'flex-end',
   },
   tabItem: {
     paddingVertical: scaleSize(6),
-    alignItems: "flex-start",
+    alignItems: 'flex-start',
   },
   tabLabel: {
-    color: "#929596",
+    color: '#929596',
   },
   tabLabelActive: {
-    color: "#FFFFFF",
+    color: '#FFFFFF',
   },
   tabUnderline: {
     height: scaleSize(3),
     borderRadius: scaleSize(2),
     marginTop: scaleSize(6),
-    width: "100%",
-    backgroundColor: "transparent",
+    width: '100%',
+    backgroundColor: 'transparent',
   },
   tabUnderlineActive: {
-    backgroundColor: "#CF2E4E",
+    backgroundColor: '#CF2E4E',
   },
 });
 

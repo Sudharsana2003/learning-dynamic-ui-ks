@@ -1,6 +1,6 @@
 /**
  * App Initialization Hook
- * 
+ *
  * Centralized application initialization logic handling:
  * - Authentication validation
  * - Cache management and cleanup
@@ -8,7 +8,7 @@
  * - Third-party service initialization (Sentry, Clarity, RevenueCat)
  * - Font loading
  * - Performance monitoring
- * 
+ *
  * Replaces scattered initialization logic with a single source of truth.
  */
 
@@ -25,15 +25,8 @@ import {
 } from '@expo-google-fonts/roboto';
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
-import {
-  safeSentry,
-  safeClarity,
-  safePurchases,
-} from '../utils/nativeModuleGuards';
-import {
-  setClarityAuthStatus,
-  initializeClarity,
-} from '../utils/clarityUtils';
+import { safeSentry, safeClarity, safePurchases } from '../utils/nativeModuleGuards';
+import { setClarityAuthStatus, initializeClarity } from '../utils/clarityUtils';
 import { validateToken } from '../api/auth';
 import { authManager } from '../utils/AuthManager';
 import { performCacheCleanup, getCacheStats } from '../utils/cacheManager';
@@ -77,24 +70,24 @@ export interface InitializationState {
   isInitialized: boolean;
   isAuthenticated: boolean;
   showSplash: boolean;
-  
+
   // Progress tracking
   currentPhase: InitializationPhase;
   progress: number; // 0-100
-  
+
   // Error handling
   error: InitializationError | null;
-  
+
   // Cache info
   cacheSize: number;
   cacheCleared: boolean;
-  
+
   // Network status
   networkConnected: boolean;
-  
+
   // Font loading
   fontsLoaded: boolean;
-  
+
   // Third-party services
   servicesInitialized: {
     sentry: boolean;
@@ -125,15 +118,13 @@ const DEFAULT_OPTIONS: UseAppInitializationOptions = {
 
 /**
  * Main app initialization hook
- * 
+ *
  * Handles all initialization tasks with proper error handling and retry logic.
  * Returns current state and utility functions for manual control.
  */
-export const useAppInitialization = (
-  options: UseAppInitializationOptions = {}
-) => {
+export const useAppInitialization = (options: UseAppInitializationOptions = {}) => {
   const opts = { ...DEFAULT_OPTIONS, ...options };
-  
+
   const [state, setState] = useState<InitializationState>({
     isInitialized: false,
     isAuthenticated: false,
@@ -158,7 +149,7 @@ export const useAppInitialization = (
   const splashDismissedRef = useRef(false); // Track if splash has been dismissed
   const isInitialLoadRef = useRef(true); // Track if this is the initial app load
   const [retryTrigger, setRetryTrigger] = useState(0); // Trigger for retries
-  
+
   // Load fonts
   const [fontsLoaded] = useFonts({
     Roboto_600SemiBold,
@@ -173,7 +164,7 @@ export const useAppInitialization = (
    * Update initialization phase and progress
    */
   const updatePhase = useCallback((phase: InitializationPhase, progress: number) => {
-    setState(prev => ({
+    setState((prev) => ({
       ...prev,
       currentPhase: phase,
       progress: Math.min(100, Math.max(0, progress)),
@@ -185,7 +176,7 @@ export const useAppInitialization = (
    */
   const setError = useCallback((error: InitializationError) => {
     console.error(`[Init Error] ${error.type}: ${error.message}`, error.error);
-    setState(prev => ({
+    setState((prev) => ({
       ...prev,
       error,
     }));
@@ -195,7 +186,7 @@ export const useAppInitialization = (
    * Clear error state
    */
   const clearError = useCallback(() => {
-    setState(prev => ({ ...prev, error: null }));
+    setState((prev) => ({ ...prev, error: null }));
   }, []);
 
   /**
@@ -217,43 +208,44 @@ export const useAppInitialization = (
   useEffect(() => {
     // If splash already dismissed (e.g., during error/retry), keep it hidden
     if (splashDismissedRef.current && state.showSplash) {
-      setState(prev => ({ ...prev, showSplash: false }));
+      setState((prev) => ({ ...prev, showSplash: false }));
       return;
     }
-    
+
     if (!state.showSplash) return;
 
     const elapsedTime = Date.now() - splashStartTimeRef.current;
     const minDurationMet = elapsedTime >= opts.minSplashDuration!;
-    
+
     // Hide splash on error immediately (don't wait for min duration)
     if (state.error !== null) {
       splashDismissedRef.current = true;
-      setState(prev => ({ ...prev, showSplash: false }));
+      setState((prev) => ({ ...prev, showSplash: false }));
       return;
     }
-    
+
     // Check if we've reached a phase where splash should hide
-    const phaseReached = state.currentPhase === InitializationPhase.AUTH || 
-                         state.currentPhase === InitializationPhase.SERVICES ||
-                         state.currentPhase === InitializationPhase.READY;
-    
+    const phaseReached =
+      state.currentPhase === InitializationPhase.AUTH ||
+      state.currentPhase === InitializationPhase.SERVICES ||
+      state.currentPhase === InitializationPhase.READY;
+
     if (!phaseReached) return; // Not ready to hide yet
-    
+
     // If minimum duration already met, hide immediately
     if (minDurationMet) {
       splashDismissedRef.current = true;
-      setState(prev => ({ ...prev, showSplash: false }));
+      setState((prev) => ({ ...prev, showSplash: false }));
       return;
     }
-    
+
     // If phase reached but minimum duration NOT met yet, schedule hide for when it will be met
     const remainingTime = opts.minSplashDuration! - elapsedTime;
     const timeout = setTimeout(() => {
       splashDismissedRef.current = true;
-      setState(prev => ({ ...prev, showSplash: false }));
+      setState((prev) => ({ ...prev, showSplash: false }));
     }, remainingTime);
-    
+
     return () => clearTimeout(timeout);
   }, [state.currentPhase, state.error, state.showSplash, opts.minSplashDuration]);
 
@@ -266,7 +258,7 @@ export const useAppInitialization = (
       if (state.showSplash) {
         console.warn('[Init] Max splash duration reached, forcing hide');
         splashDismissedRef.current = true;
-        setState(prev => ({ ...prev, showSplash: false }));
+        setState((prev) => ({ ...prev, showSplash: false }));
       }
     }, opts.maxSplashDuration!);
 
@@ -279,7 +271,7 @@ export const useAppInitialization = (
   useEffect(() => {
     if (state.currentPhase === InitializationPhase.FONTS) {
       if (fontsLoaded) {
-        setState(prev => ({ ...prev, fontsLoaded: true }));
+        setState((prev) => ({ ...prev, fontsLoaded: true }));
         updatePhase(InitializationPhase.NETWORK, 35);
       }
     }
@@ -295,27 +287,29 @@ export const useAppInitialization = (
       const performNetworkCheck = async () => {
         try {
           let isConnected = false;
-          
+
           // Initial load: Try 3 times with progressive timeouts (1s, 2s, 3s)
           if (isInitialLoadRef.current) {
             const maxAttempts = 3;
             const timeouts = [1000, 2000, 3000]; // Progressive timeouts: 1s, 2s, 3s
-            
+
             for (let attempt = 0; attempt < maxAttempts; attempt++) {
               const attemptTimeout = timeouts[attempt];
-              console.log(`[Init] Network check attempt ${attempt + 1}/${maxAttempts} (timeout: ${attemptTimeout}ms)`);
+              console.log(
+                `[Init] Network check attempt ${attempt + 1}/${maxAttempts} (timeout: ${attemptTimeout}ms)`
+              );
               isConnected = await checkNetwork(attemptTimeout);
-              
+
               if (isConnected) {
                 console.log(`[Init] Network connected on attempt ${attempt + 1}`);
                 break;
               }
-              
+
               // If not the last attempt, wait before retrying
               if (attempt < maxAttempts - 1) {
                 const delay = 1000 * Math.pow(2, attempt); // 1s, 2s
                 console.log(`[Init] Network check failed, retrying in ${delay}ms...`);
-                await new Promise(resolve => setTimeout(resolve, delay));
+                await new Promise((resolve) => setTimeout(resolve, delay));
               }
             }
             // Mark initial load as complete after first network check phase
@@ -325,13 +319,13 @@ export const useAppInitialization = (
             console.log('[Init] Manual retry - single network check (5s timeout)');
             isConnected = await checkNetwork(5000);
           }
-          
+
           if (isConnected) {
             // Clear any previous errors on success
-            setState(prev => ({ 
-              ...prev, 
+            setState((prev) => ({
+              ...prev,
               error: null,
-              networkConnected: true 
+              networkConnected: true,
             }));
             updatePhase(InitializationPhase.CACHE, 50);
           } else {
@@ -366,14 +360,14 @@ export const useAppInitialization = (
         try {
           // Get cache stats
           const stats = await getCacheStats();
-          setState(prev => ({ ...prev, cacheSize: stats.totalSize }));
-          
+          setState((prev) => ({ ...prev, cacheSize: stats.totalSize }));
+
           // Clean old cache if enabled
           if (opts.enableCacheCleanup) {
             await performCacheCleanup();
-            setState(prev => ({ ...prev, cacheCleared: true }));
+            setState((prev) => ({ ...prev, cacheCleared: true }));
           }
-          
+
           updatePhase(InitializationPhase.AUTH, 65);
         } catch (error) {
           console.warn('[Cache] Cache management failed, continuing:', error);
@@ -396,52 +390,52 @@ export const useAppInitialization = (
           // First check if we have any tokens at all (distinguishes fresh install from expired session)
           const accessToken = await SecureStore.getItemAsync('accessToken');
           const refreshToken = await SecureStore.getItemAsync('refreshToken');
-          
+
           // Fresh install - no tokens exist, proceed silently to login
           if (!accessToken && !refreshToken) {
             console.log('[Auth] Fresh install - no tokens found, proceeding to login');
-            setState(prev => ({ ...prev, isAuthenticated: false }));
-            
+            setState((prev) => ({ ...prev, isAuthenticated: false }));
+
             if (!__DEV__) {
               setClarityAuthStatus(false);
             }
-            
+
             updatePhase(InitializationPhase.SERVICES, 80);
             return;
           }
-          
+
           // Tokens exist - use AuthManager to get a valid token (handles refresh automatically)
           const validToken = await authManager.getValidToken();
-          
+
           if (validToken) {
             // We have a valid token (either existing or refreshed)
             try {
               // Validate token with backend to ensure it's still accepted
               const response = await validateToken();
-              
+
               if (response.data?.is_valid) {
                 console.log('[Auth] Token validated successfully');
-                setState(prev => ({ ...prev, isAuthenticated: true }));
-                
+                setState((prev) => ({ ...prev, isAuthenticated: true }));
+
                 if (!__DEV__) {
                   setClarityAuthStatus(true);
                 }
               } else {
                 console.log('[Auth] Token validation failed - will require re-login');
                 await authManager.clearAuth();
-                setState(prev => ({ ...prev, isAuthenticated: false }));
-                
+                setState((prev) => ({ ...prev, isAuthenticated: false }));
+
                 if (!__DEV__) {
                   setClarityAuthStatus(false);
                 }
               }
             } catch (error: any) {
               console.log('[Auth] Token validation error:', error?.message || error);
-              
+
               // Don't treat validation errors as critical - just proceed to login
               await authManager.clearAuth();
-              setState(prev => ({ ...prev, isAuthenticated: false }));
-              
+              setState((prev) => ({ ...prev, isAuthenticated: false }));
+
               if (!__DEV__) {
                 setClarityAuthStatus(false);
               }
@@ -450,38 +444,38 @@ export const useAppInitialization = (
             // Token refresh failed - clear auth and proceed to login
             console.log('[Auth] Token refresh failed - clearing auth');
             await authManager.clearAuth();
-            setState(prev => ({ ...prev, isAuthenticated: false }));
-            
+            setState((prev) => ({ ...prev, isAuthenticated: false }));
+
             if (!__DEV__) {
               setClarityAuthStatus(false);
             }
           }
-          
+
           // Clear any previous errors on success
-          setState(prev => ({ ...prev, error: null }));
-          
+          setState((prev) => ({ ...prev, error: null }));
+
           updatePhase(InitializationPhase.SERVICES, 80);
         } catch (error) {
           // Only set error for critical failures that prevent initialization
           console.error('[Auth] Critical authentication check error:', error);
-          
+
           // Clear auth and proceed - don't block app initialization
           try {
             await authManager.clearAuth();
           } catch (clearError) {
             console.warn('[Auth] Failed to clear auth during error recovery:', clearError);
           }
-          
-          setState(prev => ({ 
-            ...prev, 
+
+          setState((prev) => ({
+            ...prev,
             isAuthenticated: false,
-            error: null // Don't show error for auth issues
+            error: null, // Don't show error for auth issues
           }));
-          
+
           if (!__DEV__) {
             setClarityAuthStatus(false);
           }
-          
+
           // Continue to next phase
           updatePhase(InitializationPhase.SERVICES, 80);
         }
@@ -560,24 +554,23 @@ export const useAppInitialization = (
             console.log('[Services] Development mode - skipping production services');
           }
 
-          setState(prev => ({
+          setState((prev) => ({
             ...prev,
             servicesInitialized: servicesStatus,
           }));
-          
+
           updatePhase(InitializationPhase.READY, 100);
-          
+
           // Mark as initialized
-          setState(prev => ({ ...prev, isInitialized: true }));
-          
+          setState((prev) => ({ ...prev, isInitialized: true }));
+
           // Log initialization time
           const initTime = Date.now() - initStartTimeRef.current;
           console.log(`[Init] Completed in ${initTime}ms`);
-          
         } catch (error) {
           console.error('[Services] Service initialization error:', error);
           // Non-critical, continue anyway
-          setState(prev => ({ ...prev, isInitialized: true }));
+          setState((prev) => ({ ...prev, isInitialized: true }));
           updatePhase(InitializationPhase.READY, 100);
         }
       };
@@ -594,10 +587,10 @@ export const useAppInitialization = (
   const retry = useCallback(() => {
     // Reset retry counter for manual retries
     retryCountRef.current = 0;
-    
+
     // DON'T clear error yet - let it clear when retry succeeds/fails
     // This keeps the error screen visible with loading state
-    
+
     // Reset to appropriate phase based on error type
     if (state.error) {
       switch (state.error.type) {
@@ -611,7 +604,7 @@ export const useAppInitialization = (
           updatePhase(InitializationPhase.FONTS, 20);
       }
       // Increment trigger to force effect re-run even if phase is the same
-      setRetryTrigger(prev => prev + 1);
+      setRetryTrigger((prev) => prev + 1);
     }
   }, [state.error, updatePhase]);
 
@@ -625,16 +618,16 @@ export const useAppInitialization = (
         console.log('[Init] Network error detected - waiting for manual retry');
         return;
       }
-      
+
       if (retryCountRef.current < opts.maxRetries!) {
         retryCountRef.current += 1;
         console.log(`[Init] Auto-retry attempt ${retryCountRef.current}/${opts.maxRetries}`);
-        
+
         const retryDelay = Math.min(1000 * Math.pow(2, retryCountRef.current - 1), 5000);
         const timeout = setTimeout(() => {
           retry();
         }, retryDelay);
-        
+
         return () => clearTimeout(timeout);
       } else {
         console.error('[Init] Max retries reached, giving up');
@@ -647,7 +640,7 @@ export const useAppInitialization = (
    */
   const onSplashFinish = useCallback(() => {
     splashDismissedRef.current = true;
-    setState(prev => ({ ...prev, showSplash: false }));
+    setState((prev) => ({ ...prev, showSplash: false }));
   }, []);
 
   /**
@@ -657,14 +650,14 @@ export const useAppInitialization = (
     await SecureStore.deleteItemAsync('accessToken');
     await SecureStore.deleteItemAsync('refreshToken');
     await SecureStore.deleteItemAsync('userId');
-    
+
     // Clear UI language preference on logout and reset to device default
     await AsyncStorage.removeItem('appUiLanguage');
     const deviceLanguage = getDeviceLanguage();
     await i18n.changeLanguage(deviceLanguage);
-    
-    setState(prev => ({ ...prev, isAuthenticated: false }));
-    
+
+    setState((prev) => ({ ...prev, isAuthenticated: false }));
+
     if (!__DEV__) {
       setClarityAuthStatus(false);
     }
@@ -675,8 +668,8 @@ export const useAppInitialization = (
    */
   const signIn = useCallback(async (token: string) => {
     await SecureStore.setItemAsync('accessToken', token);
-    setState(prev => ({ ...prev, isAuthenticated: true }));
-    
+    setState((prev) => ({ ...prev, isAuthenticated: true }));
+
     if (!__DEV__) {
       setClarityAuthStatus(true);
     }
@@ -685,17 +678,17 @@ export const useAppInitialization = (
   return {
     // State
     ...state,
-    
+
     // Network status
     isCheckingNetwork,
-    
+
     // Actions
     retry,
     clearError,
     signIn,
     signOut,
     onSplashFinish,
-    
+
     // Utilities
     getPhaseDescription: (phase: InitializationPhase) => {
       const descriptions: Record<InitializationPhase, string> = {
