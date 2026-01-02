@@ -34,6 +34,10 @@ stages:
     displayName: 'Lint, Format & Type Check'
 
     steps:
+    - checkout: self
+      fetchDepth: 0  # Fetch full history for git diff
+      displayName: 'Checkout with full history'
+
     - script: |
         # Calculate week number for cache key (refreshes weekly)
         WEEK_NUM=$(date +%Y-W%V)
@@ -62,7 +66,6 @@ stages:
 
     # === Code Quality Checks (run first, fail fast) ===
     - script: |
-        git fetch origin main --depth=1
         CHANGED_FILES=$(git diff --name-only origin/main...HEAD -- '*.ts' '*.tsx' '*.js' '*.jsx' | grep '^frontend/src/' | sed 's|^frontend/||' | tr '\n' ' ')
         echo "Changed files: $CHANGED_FILES"
         if [ -n "$CHANGED_FILES" ]; then
