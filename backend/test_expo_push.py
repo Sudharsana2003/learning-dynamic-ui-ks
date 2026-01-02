@@ -3,16 +3,18 @@ Test script for Expo Push Notifications
 Run this to test the Expo Push Service implementation
 """
 
-from notification.expo_service import ExpoPushService
 import os
 import sys
+
 import django
 
+from notification.expo_service import ExpoPushService
+
 # Add the project root to Python path
-sys.path.append('/Users/nishalsingh/Documents/sources/kadhaishorts/backend')
+sys.path.append("/Users/nishalsingh/Documents/sources/kadhaishorts/backend")
 
 # Setup Django
-os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'core.settings')
+os.environ.setdefault("DJANGO_SETTINGS_MODULE", "core.settings")
 django.setup()
 
 
@@ -26,14 +28,15 @@ def test_expo_push_service():
 
     print(f"✅ Valid token test: {ExpoPushService._is_valid_expo_token(valid_token)}")
     print(
-        f"❌ Invalid token test: {ExpoPushService._is_valid_expo_token(invalid_token)}")
+        f"❌ Invalid token test: {ExpoPushService._is_valid_expo_token(invalid_token)}"
+    )
 
     # Test notification sending (will fail without real token, but tests the logic)
     print("\n📱 Testing notification sending logic...")
     result = ExpoPushService.send_notification(
         to=["ExponentPushToken[test_token_that_will_fail]"],
         title="Test Notification",
-        body="This is a test notification from Django!"
+        body="This is a test notification from Django!",
     )
 
     print(f"Result: {result}")
@@ -41,8 +44,7 @@ def test_expo_push_service():
     # Test bulk sending to all users
     print("\n📢 Testing bulk notification logic...")
     bulk_result = ExpoPushService.send_to_all_users(
-        title="Bulk Test",
-        body="Testing bulk notifications"
+        title="Bulk Test", body="Testing bulk notifications"
     )
 
     print(f"Bulk result: {bulk_result}")

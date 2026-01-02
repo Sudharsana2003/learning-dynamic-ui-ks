@@ -2,7 +2,7 @@
 # Add these to your Django settings.py
 
 import os
-from typing import Dict, List, Optional
+from typing import Dict, Optional
 
 
 class CloudflareConfig:
@@ -19,38 +19,43 @@ class CloudflareConfig:
     def _load_environment_settings(self):
         """Load settings from environment variables with defaults."""
         # Security settings
-        self.default_ttl = int(os.environ.get(
-            "CLOUDFLARE_DEFAULT_TTL", "1800"))  # 30 minutes
+        self.default_ttl = int(
+            os.environ.get("CLOUDFLARE_DEFAULT_TTL", "1800")
+        )  # 30 minutes
         self.max_ttl = int(os.environ.get("CLOUDFLARE_MAX_TTL", "3600"))  # 1 hour
 
         # Geographic restrictions
         self.allowed_countries = os.environ.get(
-            "CLOUDFLARE_ALLOWED_COUNTRIES",
-            "US,CA,GB,AU,IN"
+            "CLOUDFLARE_ALLOWED_COUNTRIES", "US,CA,GB,AU,IN"
         ).split(",")
 
         # Domain restrictions
         self.allowed_referers = os.environ.get(
             "CLOUDFLARE_ALLOWED_REFERERS",
-            "https://yourdomain.com,https://www.yourdomain.com"
+            "https://yourdomain.com,https://www.yourdomain.com",
         ).split(",")
 
         # Upload settings
-        self.max_file_size = int(os.environ.get(
-            "CLOUDFLARE_MAX_FILE_SIZE", str(2 * 1024 * 1024 * 1024)))  # 2GB
-        self.max_video_duration = int(os.environ.get(
-            "CLOUDFLARE_MAX_VIDEO_DURATION", "3600"))  # 1 hour
+        self.max_file_size = int(
+            os.environ.get("CLOUDFLARE_MAX_FILE_SIZE", str(2 * 1024 * 1024 * 1024))
+        )  # 2GB
+        self.max_video_duration = int(
+            os.environ.get("CLOUDFLARE_MAX_VIDEO_DURATION", "3600")
+        )  # 1 hour
 
         # Quality settings
         self.max_resolution = os.environ.get("CLOUDFLARE_MAX_RESOLUTION", "1080p")
         self.concurrent_stream_limit = int(
-            os.environ.get("CLOUDFLARE_CONCURRENT_STREAMS", "3"))
+            os.environ.get("CLOUDFLARE_CONCURRENT_STREAMS", "3")
+        )
 
         # Monitoring settings
-        self.failed_requests_threshold = int(os.environ.get(
-            "CLOUDFLARE_FAILED_REQUESTS_THRESHOLD", "100"))
+        self.failed_requests_threshold = int(
+            os.environ.get("CLOUDFLARE_FAILED_REQUESTS_THRESHOLD", "100")
+        )
         self.unusual_traffic_multiplier = int(
-            os.environ.get("CLOUDFLARE_TRAFFIC_MULTIPLIER", "3"))
+            os.environ.get("CLOUDFLARE_TRAFFIC_MULTIPLIER", "3")
+        )
 
     def get_security_config(self) -> Dict:
         """Get security configuration dictionary."""
@@ -130,8 +135,13 @@ class CloudflareResponse:
     all Cloudflare utility functions.
     """
 
-    def __init__(self, success: bool, data: Optional[Dict] = None,
-                 error: Optional[str] = None, error_code: Optional[str] = None):
+    def __init__(
+        self,
+        success: bool,
+        data: Optional[Dict] = None,
+        error: Optional[str] = None,
+        error_code: Optional[str] = None,
+    ):
         self.success = success
         self.data = data or {}
         self.error = error
@@ -139,10 +149,7 @@ class CloudflareResponse:
 
     def to_dict(self) -> Dict:
         """Convert response to dictionary format."""
-        result = {
-            "success": self.success,
-            "data": self.data
-        }
+        result = {"success": self.success, "data": self.data}
 
         if not self.success:
             result["error"] = self.error
@@ -152,11 +159,13 @@ class CloudflareResponse:
         return result
 
     @classmethod
-    def success_response(cls, data: Dict) -> 'CloudflareResponse':
+    def success_response(cls, data: Dict) -> "CloudflareResponse":
         """Create a success response."""
         return cls(success=True, data=data)
 
     @classmethod
-    def error_response(cls, error: str, error_code: Optional[str] = None) -> 'CloudflareResponse':
+    def error_response(
+        cls, error: str, error_code: Optional[str] = None
+    ) -> "CloudflareResponse":
         """Create an error response."""
         return cls(success=False, error=error, error_code=error_code)

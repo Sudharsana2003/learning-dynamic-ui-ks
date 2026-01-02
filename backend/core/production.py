@@ -29,13 +29,15 @@ ALLOWED_HOSTS = [
     "testkadhaishorts.azurewebsites.net",
     "169.254.137.2",
     "169.254.137.3",
-    "169.254.137.5"
+    "169.254.137.5",
 ]
 
 CSRF_TRUSTED_ORIGINS = [
-    f"https://{os.environ.get('WEBSITE_DEFAULT_HOSTNAME')}"
-    if os.environ.get("WEBSITE_DEFAULT_HOSTNAME")
-    else "https://testkadhaishorts.azurewebsites.net"
+    (
+        f"https://{os.environ.get('WEBSITE_DEFAULT_HOSTNAME')}"
+        if os.environ.get("WEBSITE_DEFAULT_HOSTNAME")
+        else "https://testkadhaishorts.azurewebsites.net"
+    )
 ]
 CSRF_TRUSTED_ORIGINS = [o for o in CSRF_TRUSTED_ORIGINS if o]
 
@@ -88,7 +90,6 @@ elif "AZURE_SQL_CONNECTIONSTRING" in os.environ:
     # Parse Azure SQL connection string
     conn_str = os.environ["AZURE_SQL_CONNECTIONSTRING"]
     # Azure SQL connection string parsing would go here
-    pass
 else:
     # Default SQLite for development/testing
     DATABASES = {
@@ -109,7 +110,8 @@ if "AZURE_STATIC_STORAGE_ACCOUNT_NAME" in os.environ:
     AZURE_STATIC_ACCOUNT_NAME = os.environ.get("AZURE_STATIC_STORAGE_ACCOUNT_NAME")
     AZURE_STATIC_ACCOUNT_KEY = os.environ.get("AZURE_STATIC_STORAGE_ACCOUNT_KEY")
     AZURE_STATIC_CONTAINER = os.environ.get(
-        "AZURE_STATIC_STORAGE_CONTAINER", "kadhaishortsstatic")
+        "AZURE_STATIC_STORAGE_CONTAINER", "kadhaishortsstatic"
+    )
     STATIC_URL = f"https://{AZURE_STATIC_ACCOUNT_NAME}.blob.core.windows.net/{AZURE_STATIC_CONTAINER}/"
 else:
     STATICFILES_STORAGE = "whitenoise.storage.CompressedManifestStaticFilesStorage"
@@ -136,8 +138,11 @@ if "AZURE_STORAGE_ACCOUNT_NAME" in os.environ:
             "BACKEND": "core.custom_storages.MediaStorage",
         },
         "staticfiles": {
-            "BACKEND": "core.custom_storages.StaticStorage" if "AZURE_STATIC_STORAGE_ACCOUNT_NAME" in os.environ
-                       else "whitenoise.storage.CompressedManifestStaticFilesStorage",
+            "BACKEND": (
+                "core.custom_storages.StaticStorage"
+                if "AZURE_STATIC_STORAGE_ACCOUNT_NAME" in os.environ
+                else "whitenoise.storage.CompressedManifestStaticFilesStorage"
+            ),
         },
     }
 
@@ -149,6 +154,7 @@ else:
     MEDIA_ROOT = os.path.join(BASE_DIR, "media")
 
     import logging
+
     logger = logging.getLogger(__name__)
     logger.warning(
         "Production environment detected but Azure Blob Storage not configured. "
@@ -300,7 +306,9 @@ REVENUECAT_PUBLIC_KEY = os.environ.get("REVENUECAT_PUBLIC_KEY")
 # Webhook Security (Authorization Header)
 REVENUECAT_AUTHORIZATION_SECRET = os.environ.get("REVENUECAT_AUTHORIZATION_SECRET")
 
-if not all([REVENUECAT_API_KEY, REVENUECAT_PUBLIC_KEY, REVENUECAT_AUTHORIZATION_SECRET]):
+if not all(
+    [REVENUECAT_API_KEY, REVENUECAT_PUBLIC_KEY, REVENUECAT_AUTHORIZATION_SECRET]
+):
     raise ValueError(
         "RevenueCat configuration is incomplete. Check environment variables: "
         "REVENUECAT_API_KEY, REVENUECAT_PUBLIC_KEY, REVENUECAT_AUTHORIZATION_SECRET"
@@ -326,7 +334,7 @@ if not ADMIN_ENABLED:
         pass
 
 MSG_CENTRAL_AUTH_TOKEN = os.environ.get("MSG_CENTRAL_AUTH_TOKEN")
-if not MSG_CENTRAL_AUTH_TOKEN:  
+if not MSG_CENTRAL_AUTH_TOKEN:
     raise ValueError(
         "Message Central configuration is incomplete. Check MSG_CENTRAL_AUTH_TOKEN environment variable."
     )

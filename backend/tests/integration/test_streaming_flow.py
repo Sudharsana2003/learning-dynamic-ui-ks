@@ -2,15 +2,13 @@
 """
 Test script to verify the streaming flow and metadata sync optimization
 """
-from django.contrib.auth import get_user_model
-from django.test import TestCase
-from user_progress.models import UserEpisodeUnlock
-from django.contrib.auth.models import User
-from contents.models import Episode
-import os
-import sys
-import django
 import time
+
+from django.contrib.auth import get_user_model
+from django.contrib.auth.models import User
+from django.test import TestCase
+
+from contents.models import Episode
 
 """
 Django integration tests for streaming flow and metadata sync optimization
@@ -27,27 +25,24 @@ class StreamingFlowTestCase(TestCase):
         from contents.models import Show
 
         self.user = User.objects.create_user(
-            username='testuser',
-            email='test@example.com',
-            password='testpass123'
+            username="testuser", email="test@example.com", password="testpass123"
         )
 
         # Create test show
         self.show = Show.objects.create(
-            title='Test Show',
-            description='A test show for streaming flow tests'
+            title="Test Show", description="A test show for streaming flow tests"
         )
 
         # Create test episode
         self.episode = Episode.objects.create(
             show=self.show,
-            title='Test Episode',
+            title="Test Episode",
             episode_number=1,
-            cloudflare_video_id='2509db5b4ae75e28667fdf7094933604',
-            processing_status='ready',
+            cloudflare_video_id="2509db5b4ae75e28667fdf7094933604",
+            processing_status="ready",
             video_duration=120.5,
             metadata_synced=False,
-            is_active=True
+            is_active=True,
         )
 
     def test_metadata_sync_flow(self):
@@ -123,7 +118,7 @@ class StreamingFlowTestCase(TestCase):
         if video_duration > 0:
             safe_duration = min(
                 int(video_duration + 600),  # Video length + 10 minutes buffer
-                3600  # Maximum 1 hour regardless
+                3600,  # Maximum 1 hour regardless
             )
         else:
             safe_duration = 1800  # 30 minutes default
@@ -217,7 +212,7 @@ class StreamingFlowTestCase(TestCase):
         if video_duration > 0:
             safe_duration = min(
                 int(video_duration + 600),  # Video length + 10 minutes buffer
-                3600  # Maximum 1 hour regardless
+                3600,  # Maximum 1 hour regardless
             )
         else:
             safe_duration = 1800  # 30 minutes default

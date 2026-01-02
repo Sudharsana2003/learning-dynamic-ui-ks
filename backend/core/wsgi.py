@@ -7,8 +7,9 @@ For more information on this file, see
 https://docs.djangoproject.com/en/5.2/howto/deployment/wsgi/
 """
 
-import os
 import logging
+import os
+
 import sentry_sdk
 from sentry_sdk.integrations.django import DjangoIntegration
 from sentry_sdk.integrations.logging import LoggingIntegration
@@ -20,19 +21,17 @@ os.environ.setdefault("DJANGO_SETTINGS_MODULE", "core.auto_settings")
 sentry_sdk.init(
     dsn=os.environ.get(
         "SENTRY_DSN",
-        "https://e60315f8bc28a5496f224859c09d5bcf@o450844936241521.ingest.de.sentry.io/4509921481457744"
+        "https://e60315f8bc28a5496f224859c09d5bcf@o450844936241521.ingest.de.sentry.io/4509921481457744",
     ),
     environment=os.environ.get("DJANGO_ENVIRONMENT", "development").lower(),
     traces_sample_rate=1.0,
     send_default_pii=True,
-
-    enable_logs=True,   
-
+    enable_logs=True,
     integrations=[
         DjangoIntegration(),
         LoggingIntegration(
-            level=logging.INFO,        # breadcrumbs
-            event_level=logging.ERROR, # issues
+            level=logging.INFO,  # breadcrumbs
+            event_level=logging.ERROR,  # issues
         ),
     ],
 )

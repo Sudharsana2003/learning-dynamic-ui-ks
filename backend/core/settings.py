@@ -20,7 +20,7 @@ load_dotenv()
 
 # Import Cloudflare Stream security settings
 try:
-    from .cloudflare_settings import *
+    pass
 except ImportError:
     # Fallback settings if cloudflare_settings.py doesn't exist
     CLOUDFLARE_STREAM_SECURITY = {
@@ -116,9 +116,7 @@ REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": (
         "user_management.authentication.CustomJWTAuthentication",
     ),
-    "DEFAULT_PERMISSION_CLASSES": (
-        "user_management.authentication.IsActiveUser",
-    ),
+    "DEFAULT_PERMISSION_CLASSES": ("user_management.authentication.IsActiveUser",),
     "EXCEPTION_HANDLER": "user_management.exceptions.custom_exception_handler",
     "DEFAULT_THROTTLE_CLASSES": [
         "rest_framework.throttling.AnonRateThrottle",
@@ -252,17 +250,17 @@ LANGUAGE_CODE = "en"  # Default language
 
 # Supported languages for modeltranslation
 LANGUAGES = (
-    ('en', 'English'),
-    ('ta', 'Tamil'),
-    ('te', 'Telugu'),
-    ('kn', 'Kannada'),
-    ('ml', 'Malayalam'),
+    ("en", "English"),
+    ("ta", "Tamil"),
+    ("te", "Telugu"),
+    ("kn", "Kannada"),
+    ("ml", "Malayalam"),
 )
 
 # Modeltranslation settings
-MODELTRANSLATION_DEFAULT_LANGUAGE = 'en'
-MODELTRANSLATION_FALLBACK_LANGUAGES = ('en',)
-MODELTRANSLATION_PREPOPULATE_LANGUAGE = 'en'
+MODELTRANSLATION_DEFAULT_LANGUAGE = "en"
+MODELTRANSLATION_FALLBACK_LANGUAGES = ("en",)
+MODELTRANSLATION_PREPOPULATE_LANGUAGE = "en"
 
 TIME_ZONE = "Asia/Kolkata"
 
@@ -271,9 +269,9 @@ USE_I18N = True
 USE_TZ = True
 
 # Authentication settings for admin dashboard
-LOGIN_URL = '/dashboard/login/'
-LOGIN_REDIRECT_URL = '/dashboard/'
-LOGOUT_REDIRECT_URL = '/dashboard/login/'
+LOGIN_URL = "/dashboard/login/"
+LOGIN_REDIRECT_URL = "/dashboard/"
+LOGOUT_REDIRECT_URL = "/dashboard/login/"
 
 
 # Static files (CSS, JavaScript, Images)
@@ -350,7 +348,7 @@ FRONTEND_BASE_URL = os.environ.get(
 )
 
 AUTHENTICATION_BACKENDS = [
-    'django.contrib.auth.backends.ModelBackend',  # Default Django auth
+    "django.contrib.auth.backends.ModelBackend",  # Default Django auth
 ]
 
 # Django Easy Audit Configuration

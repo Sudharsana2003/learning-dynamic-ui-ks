@@ -10,7 +10,7 @@ from language.models import Language
 
 
 class Command(BaseCommand):
-    help = "Load test media data including shows, episodes, and audio tracks"
+    help = "Load test media data including shows, episodes, and languages"
 
     def add_arguments(self, parser):
         parser.add_argument(
@@ -23,7 +23,6 @@ class Command(BaseCommand):
         if options["reset"]:
             self.stdout.write("Resetting existing data...")
             EpisodeMetadata.objects.all().delete()
-            EpisodeAudioTrack.objects.all().delete()
             Episode.objects.all().delete()
             Show.objects.all().delete()
             Genre.objects.all().delete()
@@ -43,7 +42,6 @@ class Command(BaseCommand):
         self.stdout.write(f"  Genres: {Genre.objects.count()}")
         self.stdout.write(f"  Shows: {Show.objects.count()}")
         self.stdout.write(f"  Episodes: {Episode.objects.count()}")
-        self.stdout.write(f"  Audio Tracks: {EpisodeAudioTrack.objects.count()}")
         self.stdout.write(f"  Episode Metadata: {EpisodeMetadata.objects.count()}")
 
         # Display test episode info
@@ -52,4 +50,3 @@ class Command(BaseCommand):
             self.stdout.write(f"\nTest Episode: {episode.title}")
             self.stdout.write(f"  Cloudflare ID: {episode.cloudflare_video_id}")
             self.stdout.write(f"  Status: {episode.processing_status}")
-            self.stdout.write(f"  Audio Tracks: {episode.audio_tracks.count()}")

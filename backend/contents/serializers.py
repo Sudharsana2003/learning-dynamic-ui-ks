@@ -1,38 +1,39 @@
 from rest_framework import serializers
-from django.utils import translation
+
 from utils.translation_utils import get_translated_field_value
 
-from .models import Episode, Genre, Show, Season
+from .models import Episode, Genre, Season, Show
 
 
 class GenreSerializer(serializers.ModelSerializer):
     name = serializers.SerializerMethodField()
-    
+
     class Meta:
         model = Genre
         fields = ["id", "name", "tag_image"]
-    
+
     def get_name(self, obj):
         """Return translated genre name based on current language"""
-        return get_translated_field_value(obj, 'name')
+        return get_translated_field_value(obj, "name")
 
 
 class ShowSerializer(serializers.ModelSerializer):
     genre = GenreSerializer(read_only=True)
     title = serializers.SerializerMethodField()
     description = serializers.SerializerMethodField()
-    
+
     class Meta:
         model = Show
         fields = "__all__"
-    
+
     def get_title(self, obj):
         """Return translated show title based on current language"""
-        return get_translated_field_value(obj, 'title')
-    
+        return get_translated_field_value(obj, "title")
+
     def get_description(self, obj):
         """Return translated show description based on current language"""
-        return get_translated_field_value(obj, 'description')
+        return get_translated_field_value(obj, "description")
+
 
 class ShowListSerializer(serializers.ModelSerializer):
     """Optimized serializer for show lists with translation support"""
@@ -61,33 +62,36 @@ class ShowListSerializer(serializers.ModelSerializer):
         ]
 
     def to_representation(self, obj):
-        representation = super().to_representation(obj)  
+        representation = super().to_representation(obj)
         if obj.is_coming_soon:
             from user_progress.models import Reservation
-            user = self.context['request'].user
+
+            user = self.context["request"].user
             is_reserved = Reservation.objects.filter(user=user, show=obj).exists()
-            representation['is_reserved'] = is_reserved
+            representation["is_reserved"] = is_reserved
         return representation
-    
+
     def get_reserved_count(self, obj):
         from user_progress.models import Reservation
+
         return Reservation.objects.filter(show=obj).count()
-    
+
     def get_episode_count(self, obj):
         return obj.episodes.filter(is_active=True).count()
-    
+
     def get_title(self, obj):
         """Return translated show title based on current language"""
-        return get_translated_field_value(obj, 'title')
-    
+        return get_translated_field_value(obj, "title")
+
     def get_description(self, obj):
         """Return translated show description based on current language"""
-        return get_translated_field_value(obj, 'description')
-    
+        return get_translated_field_value(obj, "description")
+
     def get_total_views(self, obj):
         """Calculate total views from all episodes of this show"""
         from django.db.models import Sum
-        total = obj.episodes.aggregate(total_views=Sum('total_views'))['total_views']
+
+        total = obj.episodes.aggregate(total_views=Sum("total_views"))["total_views"]
         return total or 0
 
 
@@ -99,14 +103,14 @@ class EpisodeSerializer(serializers.ModelSerializer):
     class Meta:
         model = Episode
         fields = "__all__"
-    
+
     def get_show_title(self, obj):
         """Return translated show title based on current language"""
-        return get_translated_field_value(obj.show, 'title')
-    
+        return get_translated_field_value(obj.show, "title")
+
     def get_title(self, obj):
         """Return translated episode title based on current language"""
-        return get_translated_field_value(obj, 'title')
+        return get_translated_field_value(obj, "title")
 
 
 class EpisodeListSerializer(serializers.ModelSerializer):
@@ -129,14 +133,14 @@ class EpisodeListSerializer(serializers.ModelSerializer):
             "release_date",
             "show_title",
         ]
-    
+
     def get_show_title(self, obj):
         """Return translated show title based on current language"""
-        return get_translated_field_value(obj.show, 'title')
-    
+        return get_translated_field_value(obj.show, "title")
+
     def get_title(self, obj):
         """Return translated episode title based on current language"""
-        return get_translated_field_value(obj, 'title')
+        return get_translated_field_value(obj, "title")
 
 
 class EpisodeDetailSerializer(serializers.ModelSerializer):
@@ -151,10 +155,11 @@ class EpisodeDetailSerializer(serializers.ModelSerializer):
             "title",
             "episode_number",
         ]
-    
+
     def get_title(self, obj):
         """Return translated episode title based on current language"""
-        return get_translated_field_value(obj, 'title')
+        return get_translated_field_value(obj, "title")
+
 
 class SeasonSerializer(serializers.ModelSerializer):
     title = serializers.SerializerMethodField()

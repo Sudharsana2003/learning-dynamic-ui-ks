@@ -9,8 +9,8 @@ Or interactively:
     >>> exec(open('scripts/create_super_admin.py').read())
 """
 
-from user_management.models import CustomUser
 from admin_dashboard.models import CMSRole, UserCMSRole
+from user_management.models import CustomUser
 
 
 def create_super_admin():
@@ -27,7 +27,7 @@ def create_super_admin():
         print(f"❌ User with email {email} not found.")
         create_new = input("Create new user? (yes/no): ").strip().lower()
 
-        if create_new == 'yes':
+        if create_new == "yes":
             first_name = input("First name: ").strip()
             last_name = input("Last name: ").strip()
             password = input("Password: ").strip()
@@ -36,7 +36,7 @@ def create_super_admin():
                 email=email,
                 password=password,
                 first_name=first_name,
-                last_name=last_name
+                last_name=last_name,
             )
             print(f"✅ Created new user: {user.email}")
         else:
@@ -52,10 +52,9 @@ def create_super_admin():
         print("ℹ️  CMS access already enabled")
 
     # Assign Super Admin role
-    super_admin_role = CMSRole.objects.get(slug='super_admin')
+    super_admin_role = CMSRole.objects.get(slug="super_admin")
     user_role, created = UserCMSRole.objects.get_or_create(
-        user=user,
-        role=super_admin_role
+        user=user, role=super_admin_role
     )
 
     if created:
@@ -77,4 +76,5 @@ if __name__ == "__main__":
     except Exception as e:
         print(f"\n❌ Error: {e}")
         import traceback
+
         traceback.print_exc()

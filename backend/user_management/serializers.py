@@ -1,7 +1,9 @@
 from rest_framework import serializers
+
 from language.models import Language
-from .models import CustomUser
 from language.serializers import LanguageSerializer
+
+from .models import CustomUser
 
 
 class ThemeUpdateSerializer(serializers.Serializer):
@@ -9,9 +11,9 @@ class ThemeUpdateSerializer(serializers.Serializer):
 
     Validates theme value is one of: system, light, dark
     """
+
     theme_preference = serializers.ChoiceField(
-        choices=['system', 'light', 'dark'],
-        required=True
+        choices=["system", "light", "dark"], required=True
     )
 
 
@@ -22,28 +24,41 @@ class LanguageUpdateSerializer(serializers.Serializer):
     - language_code:    Audio playback language
     - app_language_code: UI / interface language (use 'system_default' or empty for system default)
     """
-    language_code = serializers.CharField(max_length=5, required=False, allow_null=True, allow_blank=True)
-    app_language_code = serializers.CharField(max_length=20, required=False, allow_null=True, allow_blank=True)
+
+    language_code = serializers.CharField(
+        max_length=5, required=False, allow_null=True, allow_blank=True
+    )
+    app_language_code = serializers.CharField(
+        max_length=20, required=False, allow_null=True, allow_blank=True
+    )
 
     def validate(self, attrs):
         # Ensure at least one field provided
-        if not attrs.get('language_code') and 'app_language_code' not in attrs:
-            raise serializers.ValidationError("Provide at least one of language_code or app_language_code")
+        if not attrs.get("language_code") and "app_language_code" not in attrs:
+            raise serializers.ValidationError(
+                "Provide at least one of language_code or app_language_code"
+            )
 
         # Validate language_code existence
-        lang_code = attrs.get('language_code')
+        lang_code = attrs.get("language_code")
         if lang_code and lang_code.strip():
             if not Language.objects.filter(code=lang_code).exists():
-                raise serializers.ValidationError({'language_code': f"Invalid language code: {lang_code}"})
-        
+                raise serializers.ValidationError(
+                    {"language_code": f"Invalid language code: {lang_code}"}
+                )
+
         # Validate app_language_code (allow 'system_default' or empty string for null)
-        app_code = attrs.get('app_language_code')
-        if app_code and app_code not in ['system_default', '']:
-            if not Language.objects.filter(code=app_code, is_translation_supported=True).exists():
-                raise serializers.ValidationError({
-                    'app_language_code': f"Invalid or unsupported translation language code: {app_code}"
-                })
-        
+        app_code = attrs.get("app_language_code")
+        if app_code and app_code not in ["system_default", ""]:
+            if not Language.objects.filter(
+                code=app_code, is_translation_supported=True
+            ).exists():
+                raise serializers.ValidationError(
+                    {
+                        "app_language_code": f"Invalid or unsupported translation language code: {app_code}"
+                    }
+                )
+
         return attrs
 
 
@@ -52,24 +67,24 @@ class UserProfileSerializer(serializers.ModelSerializer):
     image = serializers.ImageField()
     audio_language = LanguageSerializer(read_only=True)
     app_language = LanguageSerializer(read_only=True)
-    
+
     class Meta:
         model = CustomUser
         fields = [
-            'id', 
-            'full_name', 
-            'phone_number', 
-            'image', 
-            'coin_balance',
-            'audio_language',
-            'app_language',
-            'theme_preference'
+            "id",
+            "full_name",
+            "phone_number",
+            "image",
+            "coin_balance",
+            "audio_language",
+            "app_language",
+            "theme_preference",
         ]
-        read_only_fields = ['id', 'phone_number', 'coin_balance']
-    
+        read_only_fields = ["id", "phone_number", "coin_balance"]
+
     def get_coin_balance(self, obj):
         """Get user's current coin balance"""
         try:
             return obj.coin_account.balance
-        except:
+        except Exception:
             return 0

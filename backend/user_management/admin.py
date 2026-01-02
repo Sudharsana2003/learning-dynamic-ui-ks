@@ -1,7 +1,7 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
 
-from .models import CustomUser, LoginHistory, UserTicket, UserSupportTicketImage
+from .models import CustomUser, LoginHistory, UserSupportTicketImage, UserTicket
 
 
 @admin.register(CustomUser)
@@ -19,7 +19,7 @@ class CustomUserAdmin(UserAdmin):
         "allow_cms_login",
         "is_deleted",
         "date_joined",
-        "app_language"
+        "app_language",
     )
     list_filter = (
         "is_active",
@@ -47,7 +47,7 @@ class CustomUserAdmin(UserAdmin):
                     "full_name",
                     "audio_language",
                     "date_of_birth",
-                    "app_language"
+                    "app_language",
                 )
             },
         ),
@@ -67,7 +67,10 @@ class CustomUserAdmin(UserAdmin):
                     "user_type",
                     "allow_cms_login",
                 ),
-                "description": "Note: Use the CMS Role Management system to assign specific permissions. This flag only enables/disables basic CMS login access.",
+                "description": (
+                    "Note: Use the CMS Role Management system to assign specific "
+                    "permissions. This flag only enables/disables basic CMS login access."
+                ),
             },
         ),
         (
@@ -97,7 +100,8 @@ class CustomUserAdmin(UserAdmin):
 
         self.message_user(
             request,
-            f"Successfully restored {restored_count} user(s). Note: You'll need to manually update their personal information.",
+            f"Successfully restored {restored_count} user(s). "
+            "Note: You'll need to manually update their personal information.",
         )
 
     @admin.action(description="Soft delete selected users")
@@ -189,43 +193,86 @@ class LoginHistoryAdmin(admin.ModelAdmin):
         "cellular_generation",
         "is_connection_expensive",
     )
-    
+
     fieldsets = (
-        ("User & Time", {
-            "fields": ("user", "login_time_ist_display", "login_time", "success", "failure_reason")
-        }),
-        ("Network Information", {
-            "fields": ("ip_address", "location", "network_type", "cellular_generation", "is_connection_expensive")
-        }),
-        ("Device Hardware", {
-            "fields": ("device_make", "device_model", "device_model_id", "device_year", "is_device", "total_memory")
-        }),
-        ("Operating System", {
-            "fields": ("os", "os_version", "os_build_id")
-        }),
-        ("Screen Properties", {
-            "fields": ("screen_width", "screen_height", "screen_scale", "screen_ppi", "screen_density_bucket")
-        }),
-        ("App Context", {
-            "fields": ("platform", "app_version", "app_build_number", "device_type", "browser")
-        }),
-        ("User Preferences", {
-            "fields": ("notifications_enabled", "user_locale", "user_timezone")
-        }),
-        ("Raw Data", {
-            "fields": ("user_agent",),
-            "classes": ("collapse",)
-        }),
+        (
+            "User & Time",
+            {
+                "fields": (
+                    "user",
+                    "login_time_ist_display",
+                    "login_time",
+                    "success",
+                    "failure_reason",
+                )
+            },
+        ),
+        (
+            "Network Information",
+            {
+                "fields": (
+                    "ip_address",
+                    "location",
+                    "network_type",
+                    "cellular_generation",
+                    "is_connection_expensive",
+                )
+            },
+        ),
+        (
+            "Device Hardware",
+            {
+                "fields": (
+                    "device_make",
+                    "device_model",
+                    "device_model_id",
+                    "device_year",
+                    "is_device",
+                    "total_memory",
+                )
+            },
+        ),
+        ("Operating System", {"fields": ("os", "os_version", "os_build_id")}),
+        (
+            "Screen Properties",
+            {
+                "fields": (
+                    "screen_width",
+                    "screen_height",
+                    "screen_scale",
+                    "screen_ppi",
+                    "screen_density_bucket",
+                )
+            },
+        ),
+        (
+            "App Context",
+            {
+                "fields": (
+                    "platform",
+                    "app_version",
+                    "app_build_number",
+                    "device_type",
+                    "browser",
+                )
+            },
+        ),
+        (
+            "User Preferences",
+            {"fields": ("notifications_enabled", "user_locale", "user_timezone")},
+        ),
+        ("Raw Data", {"fields": ("user_agent",), "classes": ("collapse",)}),
     )
-    
+
     date_hierarchy = "login_time"
     ordering = ("-login_time",)
 
     def login_time_ist_display(self, obj):
         """Display login time in IST"""
-        return obj.login_time_ist.strftime('%b %d, %Y %I:%M %p IST')
-    login_time_ist_display.short_description = 'Login Time (IST)'
-    login_time_ist_display.admin_order_field = 'login_time'
+        return obj.login_time_ist.strftime("%b %d, %Y %I:%M %p IST")
+
+    login_time_ist_display.short_description = "Login Time (IST)"
+    login_time_ist_display.admin_order_field = "login_time"
 
     def has_add_permission(self, request):
         """Disable manual addition - records are created automatically"""
@@ -242,55 +289,53 @@ class LoginHistoryAdmin(admin.ModelAdmin):
 
 class UserSupportTicketImageInline(admin.TabularInline):
     """Inline admin for ticket images"""
+
     model = UserSupportTicketImage
     extra = 0
-    readonly_fields = ('id', 'created_at')
-    fields = ('image', 'created_at')
+    readonly_fields = ("id", "created_at")
+    fields = ("image", "created_at")
 
 
 @admin.register(UserTicket)
 class UserTicketAdmin(admin.ModelAdmin):
     """Admin interface for user support tickets"""
-    
+
     list_display = (
-        'id',
-        'user',
-        'email',
-        'status',
-        'issue_category',
-        'created_at',
-        'resolved_at',
+        "id",
+        "user",
+        "email",
+        "status",
+        "issue_category",
+        "created_at",
+        "resolved_at",
     )
     list_filter = (
-        'status',
-        'issue_category',
-        'created_at',
-        'resolved_at',
+        "status",
+        "issue_category",
+        "created_at",
+        "resolved_at",
     )
     search_fields = (
-        'id',
-        'user__username',
-        'user__email',
-        'email',
-        'ticket_description',
+        "id",
+        "user__username",
+        "user__email",
+        "email",
+        "ticket_description",
     )
-    readonly_fields = ('id', 'created_at')
-    date_hierarchy = 'created_at'
-    ordering = ('-created_at',)
+    readonly_fields = ("id", "created_at")
+    date_hierarchy = "created_at"
+    ordering = ("-created_at",)
     inlines = [UserSupportTicketImageInline]
-    
+
     fieldsets = (
-        ('Ticket Information', {
-            'fields': ('id', 'user', 'email')
-        }),
-        ('Issue Details', {
-            'fields': ('ticket_description', 'issue_category', 'status')
-        }),
-        ('Timeline', {
-            'fields': ('created_at', 'resolved_at')
-        }),
+        ("Ticket Information", {"fields": ("id", "user", "email")}),
+        (
+            "Issue Details",
+            {"fields": ("ticket_description", "issue_category", "status")},
+        ),
+        ("Timeline", {"fields": ("created_at", "resolved_at")}),
     )
-    
+
     def has_add_permission(self, request):
         """Allow manual ticket creation"""
         return True
@@ -299,27 +344,19 @@ class UserTicketAdmin(admin.ModelAdmin):
 @admin.register(UserSupportTicketImage)
 class UserSupportTicketImageAdmin(admin.ModelAdmin):
     """Admin interface for ticket images"""
-    
+
     list_display = (
-        'id',
-        'ticket',
-        'created_at',
+        "id",
+        "ticket",
+        "created_at",
     )
-    list_filter = (
-        'created_at',
-    )
-    search_fields = (
-        'ticket__id',
-    )
-    readonly_fields = ('id', 'created_at')
-    date_hierarchy = 'created_at'
-    ordering = ('-created_at',)
-    
+    list_filter = ("created_at",)
+    search_fields = ("ticket__id",)
+    readonly_fields = ("id", "created_at")
+    date_hierarchy = "created_at"
+    ordering = ("-created_at",)
+
     fieldsets = (
-        ('Ticket Association', {
-            'fields': ('ticket',)
-        }),
-        ('Image Details', {
-            'fields': ('image', 'created_at')
-        }),
+        ("Ticket Association", {"fields": ("ticket",)}),
+        ("Image Details", {"fields": ("image", "created_at")}),
     )

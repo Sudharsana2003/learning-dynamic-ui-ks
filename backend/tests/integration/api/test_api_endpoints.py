@@ -4,7 +4,7 @@ API endpoint tests for payment integration - focused on improving coverage
 
 import json
 from decimal import Decimal
-from unittest.mock import Mock, patch
+from unittest.mock import patch
 
 from rest_framework import status
 from rest_framework.test import APIClient

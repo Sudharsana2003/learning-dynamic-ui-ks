@@ -1,16 +1,17 @@
-from django.urls import path
 from rest_framework_simplejwt.views import TokenRefreshView
+
+from django.urls import path
 
 from .views import (
     check_user_exists_view,
+    delete_account_view,
+    get_user_profile,
     send_otp_view,
     update_language,
     update_theme,
-    verify_otp_view,
-    get_user_profile,
     update_user_profile,
     validate_token_view,
-    delete_account_view,
+    verify_otp_view,
 )
 
 urlpatterns = [

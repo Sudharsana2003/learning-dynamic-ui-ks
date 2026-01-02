@@ -1,4 +1,5 @@
 import random
+
 from django.core.management.base import BaseCommand
 from django.utils import timezone
 
@@ -79,9 +80,8 @@ class Command(BaseCommand):
                     video_upload_url=None,
                     processing_status="ready",
                     coin_cost=random.randint(0, 100),
-                    unlock_time=timezone.now() + timezone.timedelta(
-                        days=random.randint(0, 10)
-                    ),
+                    unlock_time=timezone.now()
+                    + timezone.timedelta(days=random.randint(0, 10)),
                     genre=show.genre,
                     is_active=True,
                     created_at=timezone.now(),

@@ -1,6 +1,4 @@
-from rest_framework.routers import DefaultRouter
-
-from django.urls import include, path
+from django.urls import path
 
 from . import views
 
@@ -31,7 +29,11 @@ urlpatterns = [
         name="revenuecat-verify-purchase",
     ),
     # RevenueCat webhook (industry standard - automated verification with signature)
-    path("webhooks/revenuecat/", views.RevenueCatWebhookView.as_view(), name="revenuecat-webhook"),
+    path(
+        "webhooks/revenuecat/",
+        views.RevenueCatWebhookView.as_view(),
+        name="revenuecat-webhook",
+    ),
     # Order status check (for webhook completion polling)
     path(
         "orders/<uuid:order_id>/status/",

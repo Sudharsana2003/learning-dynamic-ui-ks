@@ -3,14 +3,21 @@
 # Note: Admin endpoints are accessible via Django admin panel at /admin/
 from django.urls import path
 
-from .views import GenreListAPIView, EpisodeDetailAPIView, ShowSeasonsAPIView
+from .views import EpisodeDetailAPIView, GenreListAPIView, ShowSeasonsAPIView
 
 urlpatterns = [
     # Basic content APIs
-    path('genres/', GenreListAPIView.as_view(), name='genre-list'),
+    path("genres/", GenreListAPIView.as_view(), name="genre-list"),
     # Episode detail (episodeId -> showId resolution)
-    path('episodes/<int:episode_id>/detail/',
-         EpisodeDetailAPIView.as_view(), name='episode-detail'),
+    path(
+        "episodes/<int:episode_id>/detail/",
+        EpisodeDetailAPIView.as_view(),
+        name="episode-detail",
+    ),
     # Show seasons and episodes
-    path('shows/<int:show_id>/seasons/', ShowSeasonsAPIView.as_view(), name='show-seasons'),
+    path(
+        "shows/<int:show_id>/seasons/",
+        ShowSeasonsAPIView.as_view(),
+        name="show-seasons",
+    ),
 ]

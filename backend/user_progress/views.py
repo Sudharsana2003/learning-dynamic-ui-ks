@@ -1,51 +1,51 @@
 import logging
 import time
+from datetime import timedelta
 
 from rest_framework import status, viewsets
-from rest_framework.decorators import action
+from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.throttling import UserRateThrottle
 from rest_framework.views import APIView
-from rest_framework.decorators import api_view, permission_classes
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import transaction
-from django.db.models import F, Sum, Count, Q, Avg, Case, When, FloatField
-from django.db.models.functions import Extract, Coalesce
+from django.db.models import Avg, Case, Count, F, FloatField, Q, Sum, When
+from django.db.models.functions import Coalesce
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
-from datetime import timedelta
 
 from coin_management.services import CoinAccountService
-from contents.cloudflare_utils import CloudflareStreamClient, create_authenticated_stream_url
 from contents.bunny_stream_utils import BunnyStreamClient
 from contents.models import Episode, Show
 from contents.serializers import ShowListSerializer
 from core.posthog_client import capture_event
 
-from .models import Reservation, UserEpisodeUnlock, SavedEpisode, VideoWatchHistory, EpisodeResumeState
-from .services import ContinueWatchingService
+from .models import (
+    EpisodeResumeState,
+    Reservation,
+    SavedEpisode,
+    UserEpisodeUnlock,
+    VideoWatchHistory,
+)
 from .serializers import (
     EpisodeAccessStatusSerializer,
+    EpisodeInListStatusSerializer,
+    EpisodeListFollowRequestSerializer,
+    EpisodeListSerializer,
     EpisodePlaybackSerializer,
     EpisodeUnlockRequestSerializer,
+    LanguageSwitchRequestSerializer,
     ReservationSerializer,
+    UserEpisodeListItemSerializer,
     UserEpisodeUnlockSerializer,
     UserProgressStatsSerializer,
     VideoAccessRequestSerializer,
-    EpisodeListSerializer,
-    EpisodeInListStatusSerializer,
-    UserEpisodeListItemSerializer,
-    EpisodeListFollowRequestSerializer,
-    VideoStreamSerializer,
     VideoWatchHistorySerializer,
-    LanguageSwitchRequestSerializer,
-    VideoStreamResponseSerializer
 )
-from .services import EpisodeUnlockService
-
+from .services import ContinueWatchingService, EpisodeUnlockService
 
 # Set up logging for video access tracking
 logger = logging.getLogger("video_access")
@@ -54,7 +54,6 @@ logger = logging.getLogger("video_access")
 # ============================================================================
 # Shared Helper Functions for Multi-Provider Video Metadata
 # ============================================================================
-
 
 
 class EpisodeUnlockThrottle(UserRateThrottle):
@@ -220,7 +219,7 @@ class EpisodeVideoStreamView(APIView):
             language_code = serializer.validated_data.get("language_code")
 
             result = self._handle_stream_request(request, episode_id, language_code)
-            
+
             # Log execution time
             duration = time.time() - start_time
             logger.info(f"Video stream request completed: {duration:.3f}s")
@@ -232,7 +231,7 @@ class EpisodeVideoStreamView(APIView):
             logger.error(f"Video stream request failed: {duration:.3f}s")
             return Response(
                 {"error": "Internal server error"},
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
 
     def _handle_stream_request(self, request, episode_id, language_code=None):
@@ -242,15 +241,21 @@ class EpisodeVideoStreamView(APIView):
             # Step 1: Fetch episode from database
             step_start = time.time()
             episode = get_object_or_404(Episode, id=episode_id, is_active=True)
-            logger.info(f"Episode fetched from database: {time.time() - step_start:.3f}s")
+            logger.info(
+                f"Episode fetched from database: {time.time() - step_start:.3f}s"
+            )
 
             # Access logging with user context
             user_agent = request.META.get("HTTP_USER_AGENT", "")
 
             # Step 2: Determine preferred language for stream
             step_start = time.time()
-            preferred_language = self._determine_preferred_language(request.user, episode, language_code)
-            logger.info(f"Language determined for stream: {time.time() - step_start:.3f}s")
+            preferred_language = self._determine_preferred_language(
+                request.user, episode, language_code
+            )
+            logger.info(
+                f"Language determined for stream: {time.time() - step_start:.3f}s"
+            )
 
             # Check if episode is streamable
             if not episode.is_streamable:
@@ -275,13 +280,14 @@ class EpisodeVideoStreamView(APIView):
                 # Token expires after video length plus reasonable buffer (10 minutes)
                 safe_duration = min(
                     int(video_duration + 600),  # Video length + 10 minutes buffer
-                    3600  # Maximum 1 hour regardless
+                    3600,  # Maximum 1 hour regardless
                 )
             else:
                 # Conservative duration when video length is unknown
                 safe_duration = 1800  # 30 minutes default
                 logger.warning(
-                    f"Using fallback duration for episode {episode_id} - video length unknown")
+                    f"Using fallback duration for episode {episode_id} - video length unknown"
+                )
 
             # Duration determination for debugging
 
@@ -290,13 +296,16 @@ class EpisodeVideoStreamView(APIView):
             unlock_service = EpisodeUnlockService()
             try:
                 access_check = unlock_service.check_episode_access(
-                    request.user, episode_id)
+                    request.user, episode_id
+                )
                 logger.info(f"Access check completed: {time.time() - step_start:.3f}s")
             except Exception as e:
                 logger.error(f"Access check failed: {time.time() - step_start:.3f}s")
                 return Response(
-                    {"error": "Access verification failed",
-                        "detail": "Please try again later"},
+                    {
+                        "error": "Access verification failed",
+                        "detail": "Please try again later",
+                    },
                     status=status.HTTP_503_SERVICE_UNAVAILABLE,
                 )
 
@@ -322,15 +331,14 @@ class EpisodeVideoStreamView(APIView):
 
             # Auto-create unlock record for free episodes when first streamed
             # This ensures free episodes show as unlocked in episode lists
-            if episode.coin_cost == 0 and not access_check.get("already_unlocked", False):
+            if episode.coin_cost == 0 and not access_check.get(
+                "already_unlocked", False
+            ):
                 try:
                     UserEpisodeUnlock.objects.get_or_create(
                         user=request.user,
                         episode=episode,
-                        defaults={
-                            'coins_spent': 0,
-                            'unlock_method': 'free'
-                        }
+                        defaults={"coins_spent": 0, "unlock_method": "free"},
                     )
                     logger.info(
                         f"Auto-created unlock record for free episode: "
@@ -349,11 +357,13 @@ class EpisodeVideoStreamView(APIView):
                 stream_url, active_provider = self._create_provider_stream_url(
                     episode=episode,
                     expires_in=safe_duration,
-                    language_code=preferred_language
+                    language_code=preferred_language,
                 )
                 logger.info(f"Signed URL generated: {time.time() - step_start:.3f}s")
             except Exception as e:
-                logger.error(f"Signed URL generation failed: {time.time() - step_start:.3f}s")
+                logger.error(
+                    f"Signed URL generation failed: {time.time() - step_start:.3f}s"
+                )
                 return Response(
                     {"error": "Failed to generate streaming URL", "detail": str(e)},
                     status=status.HTTP_500_INTERNAL_SERVER_ERROR,
@@ -381,11 +391,10 @@ class EpisodeVideoStreamView(APIView):
             # Prepare response data
             try:
                 from django.utils import timezone
+
                 expires_at = timezone.now() + timezone.timedelta(seconds=safe_duration)
             except Exception as e:
-                logger.error(
-                    f"Failed to calculate expiration time: {str(e)}"
-                )
+                logger.error(f"Failed to calculate expiration time: {str(e)}")
                 expires_at = None
 
             response_stream_data = {
@@ -401,36 +410,42 @@ class EpisodeVideoStreamView(APIView):
                 "provider": active_provider,
                 "language": {
                     "code": preferred_language,
-                    "is_user_preference": language_code is None,  # True if using user's default preference
-                    "is_explicit_request": language_code is not None  # True if language explicitly requested
+                    "is_user_preference": language_code
+                    is None,  # True if using user's default preference
+                    "is_explicit_request": language_code
+                    is not None,  # True if language explicitly requested
                 },
                 "language_code": language_code,
                 # url_type helps frontend differentiate manifest formats
-                "url_type": "bunny_playlist" if active_provider == "bunny" else "cloudflare_manifest",
+                "url_type": (
+                    "bunny_playlist"
+                    if active_provider == "bunny"
+                    else "cloudflare_manifest"
+                ),
             }
 
             # Successful access with security details
 
             # Track video stream request in PostHog
             capture_event(
-                'video_stream_requested',
+                "video_stream_requested",
                 request.user.id,
                 {
-                    'episode_id': episode.id,
-                    'episode_title': episode.title,
-                    'show_name': episode.show.title if episode.show else 'Unknown',
-                    'platform': request.data.get('platform', 'unknown'),
-                    'user_agent': user_agent[:100],
-                    'video_duration_seconds': video_duration,
-                    'token_duration_seconds': safe_duration,
-                }
+                    "episode_id": episode.id,
+                    "episode_title": episode.title,
+                    "show_name": episode.show.title if episode.show else "Unknown",
+                    "platform": request.data.get("platform", "unknown"),
+                    "user_agent": user_agent[:100],
+                    "video_duration_seconds": video_duration,
+                    "token_duration_seconds": safe_duration,
+                },
             )
 
             # Increment view count atomically only after successful stream URL generation
             try:
                 with transaction.atomic():
                     Episode.objects.filter(id=episode_id).update(
-                        total_views=F('total_views') + 1
+                        total_views=F("total_views") + 1
                     )
             except Exception as e:
                 logger.warning(
@@ -447,11 +462,13 @@ class EpisodeVideoStreamView(APIView):
                     "message": "Streaming URL generated successfully",
                     "security_notes": {
                         "duration_validated": True,
-                        "duration_source": "database" if episode.video_duration else "provider_api",
+                        "duration_source": (
+                            "database" if episode.video_duration else "provider_api"
+                        ),
                         "token_expires_in": safe_duration,
-                    }
+                    },
                 }
-                
+
                 # Log successful stream request with timing
                 stream_duration = time.time() - stream_start_time
                 logger.info(f"Stream URL response ready: {stream_duration:.3f}s")
@@ -502,57 +519,66 @@ class EpisodeVideoStreamView(APIView):
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
 
-    def _determine_preferred_language(self, user, episode, requested_language_code=None):
+    def _determine_preferred_language(
+        self, user, episode, requested_language_code=None
+    ):
         """
         Determine the preferred language for streaming based on:
         1. Explicit language request (highest priority)
-        2. User's audio language preference 
+        2. User's audio language preference
         3. Episode's default language
         4. First available language (fallback)
-        
+
         Returns: language_code string or None
         """
         # Priority 1: Explicit language request
         if requested_language_code:
             # Validate that requested language is available for this episode
             available_track = episode.audio_tracks.filter(
-                language__code=requested_language_code,
-                is_active=True
+                language__code=requested_language_code, is_active=True
             ).first()
             if available_track:
-                logger.info(f"Using explicitly requested language: {requested_language_code}")
+                logger.info(
+                    f"Using explicitly requested language: {requested_language_code}"
+                )
                 return requested_language_code
             else:
-                logger.warning(f"Requested language {requested_language_code} not available for episode {episode.id}")
-        
+                logger.warning(
+                    f"Requested language {requested_language_code} not available for episode {episode.id}"
+                )
+
         # Priority 2: User's audio language preference
         if user.audio_language:
             user_preferred_code = user.audio_language.code
             available_track = episode.audio_tracks.filter(
-                language__code=user_preferred_code,
-                is_active=True
+                language__code=user_preferred_code, is_active=True
             ).first()
             if available_track:
                 logger.info(f"Using user's preferred language: {user_preferred_code}")
                 return user_preferred_code
             else:
-                logger.info(f"User's preferred language {user_preferred_code} not available for episode {episode.id}")
-        
+                logger.info(
+                    f"User's preferred language {user_preferred_code} not available for episode {episode.id}"
+                )
+
         # Priority 3: Episode's default language
         default_track = episode.audio_tracks.filter(
-            is_default=True,
-            is_active=True
+            is_default=True, is_active=True
         ).first()
         if default_track:
-            logger.info(f"Using episode's default language: {default_track['language'].code}")
-            return default_track['language'].code
-        
+            logger.info(
+                f"Using episode's default language: {default_track['language'].code}"
+            )
+            return default_track["language"].code
+
         # Priority 4: First available language (fallback)
         first_track = episode.audio_tracks.filter(is_active=True).first()
         if first_track:
-            logger.info(f"Using first available language: {first_track['language'].code}")
-            return first_track['language'].code
-        
+            logger.info(
+                f"Using first available language: {first_track['language'].code}"
+            )
+            return first_track["language"].code
+
         # No language tracks available
         logger.warning(f"No language tracks available for episode {episode.id}")
         return None
@@ -560,27 +586,27 @@ class EpisodeVideoStreamView(APIView):
     def _create_provider_stream_url(self, episode, expires_in=1800, language_code=None):
         """
         Create streaming URL based on episode's preferred provider and language.
-        
+
         Returns:
             tuple: (stream_url, active_provider)
         """
         from contents.provider_service import ProviderSelectionService
-        
+
         # Validate streaming capability with language support
         validation = ProviderSelectionService.validate_episode_streaming_capability(
             episode, language_code
         )
-        
+
         if not validation["can_stream"]:
             raise ValueError(validation["error"])
-        
+
         # Get streaming configuration
         config = ProviderSelectionService.get_streaming_config(episode, language_code)
         active_provider = config["provider"]
         video_id = config["video_id"]
-        
+
         # Generate stream URL based on provider
-        if active_provider == 'bunny':
+        if active_provider == "bunny":
             stream_url = self._create_bunny_stream_url_with_video_id(
                 video_id, expires_in
             )
@@ -588,7 +614,7 @@ class EpisodeVideoStreamView(APIView):
             stream_url = self._create_cloudflare_stream_url_with_video_id(
                 video_id, expires_in
             )
-        
+
         return stream_url, active_provider
 
     def _create_bunny_stream_url(self, episode, expires_in=1800):
@@ -598,7 +624,9 @@ class EpisodeVideoStreamView(APIView):
         """
         if not episode.bunny_video_id:
             raise ValueError("Episode has no Bunny video ID")
-        return self._create_bunny_stream_url_with_video_id(episode.bunny_video_id, expires_in)
+        return self._create_bunny_stream_url_with_video_id(
+            episode.bunny_video_id, expires_in
+        )
 
     def _create_bunny_stream_url_with_video_id(self, video_id, expires_in=1800):
         """Create authenticated Bunny CDN streaming URL using official token algorithm"""
@@ -610,7 +638,7 @@ class EpisodeVideoStreamView(APIView):
         stream_url = client.create_signed_url(
             video_id=video_id,
             expires_in=expires_in,
-            downloadable=False
+            downloadable=False,
             # Default to path-based tokens which work better with frontend quality replacement regex
         )
 
@@ -620,25 +648,24 @@ class EpisodeVideoStreamView(APIView):
         """Create authenticated Cloudflare Stream URL"""
         if not video_id:
             raise ValueError("No Cloudflare video ID provided")
-        
+
         from contents.stream_key_manager import create_signed_token
-        
+
         # Generate signed token for Cloudflare Stream
         signed_token = create_signed_token(
-            video_id=video_id,
-            expires_in=expires_in,
-            downloadable=False
+            video_id=video_id, expires_in=expires_in, downloadable=False
         )
-        
+
         # Return manifest URL with signed token
         return f"https://videodelivery.net/{signed_token}/manifest/video.m3u8"
 
     def _get_episode_metadata(self, episode):
         """Get comprehensive episode metadata from appropriate provider"""
-        if episode.primary_provider == 'bunny':
+        if episode.primary_provider == "bunny":
             return self._get_bunny_episode_metadata(episode)
         else:  # Default to Cloudflare
             from contents.cloudflare_utils import get_episode_metadata
+
             return get_episode_metadata(episode)
 
     def _get_bunny_episode_metadata(self, episode):
@@ -660,19 +687,20 @@ class EpisodeVideoStreamView(APIView):
                 default_language = None
 
                 for track in episode.audio_tracks.filter(
-                    is_active=True,
-                    bunny_video_id__isnull=False
+                    is_active=True, bunny_video_id__isnull=False
                 ):
-                    audio_tracks.append({
-                        "language_code": track.language.code,
-                        "language_name": track.language.name,
-                        "track_label": track.display_label,
-                        "is_default": track.is_default,
-                        "is_ready": track.is_ready,
-                        "processing_status": track.processing_status,
-                        "cloudflare_video_id": track.cloudflare_video_id,  # Cloudflare video ID
-                        "bunny_video_id": track.bunny_video_id,  # Bunny video ID
-                    })
+                    audio_tracks.append(
+                        {
+                            "language_code": track.language.code,
+                            "language_name": track.language.name,
+                            "track_label": track.display_label,
+                            "is_default": track.is_default,
+                            "is_ready": track.is_ready,
+                            "processing_status": track.processing_status,
+                            "cloudflare_video_id": track.cloudflare_video_id,  # Cloudflare video ID
+                            "bunny_video_id": track.bunny_video_id,  # Bunny video ID
+                        }
+                    )
 
                     # Build available languages list
                     available_languages.append(track.language.code)
@@ -695,34 +723,37 @@ class EpisodeVideoStreamView(APIView):
                     "episode_number": episode.episode_number,
                     "duration": video_data.get("length", 0),
                     "thumbnail_url": episode.get_thumbnail_url(),
-                    "processing_status": self._map_bunny_status(video_data.get("status", 0)),
+                    "processing_status": self._map_bunny_status(
+                        video_data.get("status", 0)
+                    ),
                     "created": video_data.get("dateUploaded"),
                     "size": video_data.get("storageSize", 0),
                     "provider": "bunny",
                     "coin_cost": episode.coin_cost or 0,
-
                     # Audio track information from database
                     "audio_tracks": audio_tracks,
                     "available_languages": available_languages,
                     "default_language": default_language,
-
                     # Additional Bunny-specific metadata
                     "bunny_metadata": {
                         "views": video_data.get("views", 0),
                         "framerate": video_data.get("framerate", 0),
                         "width": video_data.get("width", 0),
                         "height": video_data.get("height", 0),
-                        "available_resolutions": video_data.get("availableResolutions", ""),
+                        "available_resolutions": video_data.get(
+                            "availableResolutions", ""
+                        ),
                         "encode_progress": video_data.get("encodeProgress", 0),
                         "has_mp4_fallback": video_data.get("hasMP4Fallback", False),
-                        "bunny_status_code": video_data.get("status", 0)
-                    }
+                        "bunny_status_code": video_data.get("status", 0),
+                    },
                 }
 
                 return metadata
             else:
                 logger.warning(
-                    f"Failed to get Bunny metadata for episode {episode.id}: {response.error}")
+                    f"Failed to get Bunny metadata for episode {episode.id}: {response.error}"
+                )
                 return None
 
         except Exception as e:
@@ -732,12 +763,12 @@ class EpisodeVideoStreamView(APIView):
     def _map_bunny_status(self, bunny_status):
         """Map Bunny CDN status codes to our processing status"""
         status_map = {
-            0: "failed",      # Failed
-            1: "pending",     # Created
+            0: "failed",  # Failed
+            1: "pending",  # Created
             2: "processing",  # Uploaded
             3: "processing",  # Processing
-            4: "ready",       # Finished
-            5: "ready",       # Resolution finished
+            4: "ready",  # Finished
+            5: "ready",  # Resolution finished
         }
         return status_map.get(bunny_status, "failed")
 
@@ -745,7 +776,7 @@ class EpisodeVideoStreamView(APIView):
 class EpisodeLanguageSwitchView(APIView):
     """
     Switch language for an episode and get new stream URL
-    
+
     This endpoint allows users to change their preferred audio language
     for a specific episode and receive a new authenticated stream URL.
     """
@@ -756,13 +787,13 @@ class EpisodeLanguageSwitchView(APIView):
     def post(self, request):
         """
         Switch to a different language and return new stream URL
-        
+
         Request Body:
         {
             "episode_id": 123,
             "language_code": "hi"
         }
-        
+
         Response:
         - New authenticated stream URL for the requested language
         - Language information (code, availability)
@@ -784,28 +815,28 @@ class EpisodeLanguageSwitchView(APIView):
 
             # Reuse the main stream request logic with explicit language
             result = self._handle_stream_request(request, episode_id, language_code)
-            
+
             # If the stream request was successful, add preference update info to response
-            if result.status_code == 200 and hasattr(result, 'data'):
+            if result.status_code == 200 and hasattr(result, "data"):
                 result.data["language_preference"] = {
                     "updated": preference_updated,
                     "previous_language": old_preference,
                     "current_language": language_code,
-                    "user_preference_source": "language_switch"
+                    "user_preference_source": "language_switch",
                 }
-                
+
                 # Track language preference change in PostHog
                 if preference_updated:
                     capture_event(
-                        'user_language_preference_changed',
+                        "user_language_preference_changed",
                         request.user.id,
                         {
-                            'previous_language': old_preference,
-                            'new_language': language_code,
-                            'episode_id': episode_id,
-                            'change_source': 'video_language_switch',
-                            'update_method': 'automatic'
-                        }
+                            "previous_language": old_preference,
+                            "new_language": language_code,
+                            "episode_id": episode_id,
+                            "change_source": "video_language_switch",
+                            "update_method": "automatic",
+                        },
                     )
 
             return result
@@ -814,7 +845,7 @@ class EpisodeLanguageSwitchView(APIView):
             logger.error(f"Error in language switch request: {str(e)}")
             return Response(
                 {"error": "Internal server error"},
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
 
     def _handle_stream_request(self, request, episode_id, language_code):
@@ -827,42 +858,44 @@ class EpisodeLanguageSwitchView(APIView):
     def _update_user_language_preference(self, user, language_code):
         """
         Update user's audio language preference
-        
+
         Args:
             user: User instance
             language_code: New language code to set as preference
-            
+
         Returns:
             tuple: (preference_updated: bool, old_preference: str|None)
         """
         try:
             from language.models import Language
-            
+
             # Get current preference
             old_preference = user.audio_language.code if user.audio_language else None
-            
+
             # Don't update if it's already the same
             if old_preference == language_code:
-                logger.info(f"User {user.id} already has {language_code} as preferred language")
+                logger.info(
+                    f"User {user.id} already has {language_code} as preferred language"
+                )
                 return False, old_preference
-            
+
             # Get the new language object
             try:
                 new_language = Language.objects.get(code=language_code)
             except Language.DoesNotExist:
                 logger.warning(f"Language {language_code} not found in database")
                 return False, old_preference
-            
+
             # Update user's preference
             user.audio_language = new_language
-            user.save(update_fields=['audio_language'])
-            
+            user.save(update_fields=["audio_language"])
+
             logger.info(
                 f"Updated user {user.id} language preference: {old_preference} → {language_code}"
             )
-            
+
             return True, old_preference
-            
+
         except Exception as e:
             logger.error(f"Error updating user language preference: {str(e)}")
             return False, user.audio_language.code if user.audio_language else None
@@ -881,7 +914,7 @@ class EpisodePlaybackView(APIView):
     - User progress (resume position, watch percentage)
     - Streaming data (if accessible)
     - User unlock information
-    
+
     Design: Provides all data needed for video player initialization in a single request.
     The stream URL requires a separate authenticated request due to 30-minute expiration.
     """
@@ -892,7 +925,7 @@ class EpisodePlaybackView(APIView):
     def _get_audio_tracks_for_provider(self, episode, provider):
         """Get audio tracks from translation fields for specific provider"""
         from language.models import Language
-        
+
         audio_tracks = []
         available_languages = []
         default_language = None
@@ -901,19 +934,19 @@ class EpisodePlaybackView(APIView):
         for language in Language.objects.all():
             lang_code = language.code
             video_id = episode.get_language_video_id(lang_code, provider)
-            
+
             # Only include languages that have video IDs for this provider
             if not video_id:
                 continue
-            
+
             status = episode.get_language_status(lang_code, provider)
             is_default = episode.is_language_default(lang_code)
-            is_ready = status == 'ready'
-            
+            is_ready = status == "ready"
+
             # Get the other provider's video ID for reference
-            other_provider = 'bunny' if provider == 'cloudflare' else 'cloudflare'
+            other_provider = "bunny" if provider == "cloudflare" else "cloudflare"
             other_video_id = episode.get_language_video_id(lang_code, other_provider)
-            
+
             track_data = {
                 "language_code": lang_code,
                 "language_name": language.name,
@@ -922,15 +955,15 @@ class EpisodePlaybackView(APIView):
                 "is_ready": is_ready,
                 "processing_status": status,
             }
-            
+
             # Add provider-specific IDs
-            if provider == 'cloudflare':
+            if provider == "cloudflare":
                 track_data["cloudflare_track_id"] = video_id
                 track_data["bunny_video_id"] = other_video_id
             else:  # bunny
                 track_data["bunny_video_id"] = video_id
                 track_data["cloudflare_video_id"] = other_video_id
-            
+
             audio_tracks.append(track_data)
             available_languages.append(lang_code)
 
@@ -976,7 +1009,8 @@ class EpisodePlaybackView(APIView):
                 # Use cached metadata if available, otherwise sync from provider
                 if not episode.metadata_synced:
                     logger.info(
-                        f"Syncing metadata for playback view - episode {episode_id}")
+                        f"Syncing metadata for playback view - episode {episode_id}"
+                    )
                     episode.sync_metadata()
                     episode.refresh_from_db()
 
@@ -1000,12 +1034,16 @@ class EpisodePlaybackView(APIView):
                     "requires_entitlement": True,
                     "ip_restricted": True,
                     "provider": episode.primary_provider,
-                    "url_type": "bunny_playlist" if episode.primary_provider == "bunny" else "cloudflare_manifest",
+                    "url_type": (
+                        "bunny_playlist"
+                        if episode.primary_provider == "bunny"
+                        else "cloudflare_manifest"
+                    ),
                 }
 
             # Get audio tracks for the episode's primary provider (same logic as metadata API)
-            audio_tracks, available_languages, default_language = self._get_audio_tracks_for_provider(
-                episode, episode.primary_provider
+            audio_tracks, available_languages, default_language = (
+                self._get_audio_tracks_for_provider(episode, episode.primary_provider)
             )
 
             # Get user's resume position and watch percentage
@@ -1015,12 +1053,14 @@ class EpisodePlaybackView(APIView):
                 resume_state = EpisodeResumeState.objects.filter(
                     user=request.user, episode=episode
                 ).first()
-                
+
                 if resume_state:
                     resume_position = resume_state.resume_position_seconds
                     watch_percentage = resume_state.watch_percentage
             except Exception as e:
-                logger.warning(f"Failed to get resume state for episode {episode_id}: {e}")
+                logger.warning(
+                    f"Failed to get resume state for episode {episode_id}: {e}"
+                )
 
             # Get unlock information if exists
             unlock_info = UserEpisodeUnlock.objects.filter(
@@ -1066,14 +1106,14 @@ class EpisodePlaybackView(APIView):
         except Exception as e:
             logger.error(
                 f"Error retrieving playback data for episode {episode_id}: {str(e)}",
-                exc_info=True
+                exc_info=True,
             )
             return Response(
                 {
                     "error": "Failed to retrieve playback data",
-                    "detail": str(e) if settings.DEBUG else "Internal server error"
+                    "detail": str(e) if settings.DEBUG else "Internal server error",
                 },
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
 
 
@@ -1130,13 +1170,15 @@ class VideoProgressTrackingView(APIView):
 
             # Check if the last watch history entry (any episode) was for the same episode
             # to prevent duplicate entries
-            last_watch_any_episode = VideoWatchHistory.objects.filter(
-                user=request.user
-            ).order_by('-session_start').first()
+            last_watch_any_episode = (
+                VideoWatchHistory.objects.filter(user=request.user)
+                .order_by("-session_start")
+                .first()
+            )
 
             is_duplicate = (
-                last_watch_any_episode and
-                last_watch_any_episode.episode_id == episode.id
+                last_watch_any_episode
+                and last_watch_any_episode.episode_id == episode.id
             )
 
             if is_duplicate:
@@ -1145,7 +1187,8 @@ class VideoProgressTrackingView(APIView):
                 watch_history.position_reached = current_time
                 watch_history.total_video_duration = total_duration
                 current_percentage = max(
-                    watch_history.completion_percentage, percentage_watched)
+                    watch_history.completion_percentage, percentage_watched
+                )
                 watch_history.completion_percentage = current_percentage
                 # Set session_start to now (though auto_now_add would normally handle this)
                 watch_history.save()
@@ -1156,7 +1199,7 @@ class VideoProgressTrackingView(APIView):
                     episode=episode,
                     position_reached=current_time,
                     total_video_duration=total_duration,
-                    completion_percentage=percentage_watched
+                    completion_percentage=percentage_watched,
                 )
 
             return Response(
@@ -1190,10 +1233,10 @@ class VideoProgressBatchTrackingView(APIView):
         Track video viewing progress in batch
 
         Expected data:
-        - session_id: Unique session identifier  
+        - session_id: Unique session identifier
         - progress_data: Array of progress data points with:
           - current_time: Current playback position in seconds
-          - total_duration: Total video duration in seconds  
+          - total_duration: Total video duration in seconds
           - percentage_watched: Percentage of video watched
           - completed: Boolean indicating if episode was completed
           - timestamp: When this data point was captured
@@ -1224,7 +1267,7 @@ class VideoProgressBatchTrackingView(APIView):
             if not progress_data:
                 return Response(
                     {"error": "No progress data provided"},
-                    status=status.HTTP_400_BAD_REQUEST
+                    status=status.HTTP_400_BAD_REQUEST,
                 )
 
             # Process batch data points to find the latest/most complete state
@@ -1249,7 +1292,7 @@ class VideoProgressBatchTrackingView(APIView):
             if not latest_progress:
                 return Response(
                     {"error": "Invalid progress data"},
-                    status=status.HTTP_400_BAD_REQUEST
+                    status=status.HTTP_400_BAD_REQUEST,
                 )
 
             # Extract final values from latest progress
@@ -1269,13 +1312,15 @@ class VideoProgressBatchTrackingView(APIView):
             # Update or create watch history with final batch state
             try:
                 watch_history = VideoWatchHistory.objects.filter(
-                    user=request.user,
-                    episode=episode
-                ).latest('session_start')
+                    user=request.user, episode=episode
+                ).latest("session_start")
 
                 # Check if this is a fresh restart of completed content
-                if (watch_history.completion_percentage >= 90.0 and final_time < 10 and
-                        final_percentage < 10):
+                if (
+                    watch_history.completion_percentage >= 90.0
+                    and final_time < 10
+                    and final_percentage < 10
+                ):
                     logger.info(
                         f"Creating new watch history for repeat watch: "
                         f"user={request.user.id}, episode={episode_id}"
@@ -1285,7 +1330,7 @@ class VideoProgressBatchTrackingView(APIView):
                         episode=episode,
                         position_reached=final_time,
                         total_video_duration=final_duration,
-                        completion_percentage=final_percentage
+                        completion_percentage=final_percentage,
                     )
                 else:
                     # Update existing record (never decrease percentage)
@@ -1294,7 +1339,8 @@ class VideoProgressBatchTrackingView(APIView):
 
                     current_percentage = watch_history.completion_percentage
                     watch_history.completion_percentage = max(
-                        current_percentage, final_percentage)
+                        current_percentage, final_percentage
+                    )
 
                     # completed is derived from completion_percentage
                     watch_history.save()
@@ -1306,7 +1352,7 @@ class VideoProgressBatchTrackingView(APIView):
                     episode=episode,
                     position_reached=final_time,
                     total_video_duration=final_duration,
-                    completion_percentage=final_percentage
+                    completion_percentage=final_percentage,
                 )
 
             # Also update/create EpisodeResumeState for continue watching functionality
@@ -1314,11 +1360,11 @@ class VideoProgressBatchTrackingView(APIView):
                 user=request.user,
                 episode=episode,
                 defaults={
-                    'resume_position_seconds': final_time,
-                    'total_duration_seconds': final_duration,
-                    'watch_percentage': final_percentage,
-                    'is_completed': final_percentage >= 90.0,
-                }
+                    "resume_position_seconds": final_time,
+                    "total_duration_seconds": final_duration,
+                    "watch_percentage": final_percentage,
+                    "is_completed": final_percentage >= 90.0,
+                },
             )
 
             if not created:
@@ -1326,7 +1372,8 @@ class VideoProgressBatchTrackingView(APIView):
                 resume_state.resume_position_seconds = final_time
                 resume_state.total_duration_seconds = final_duration
                 resume_state.watch_percentage = max(
-                    resume_state.watch_percentage, final_percentage)
+                    resume_state.watch_percentage, final_percentage
+                )
                 resume_state.is_completed = resume_state.watch_percentage >= 90.0
                 resume_state.last_watched_at = timezone.now()
                 resume_state.save()
@@ -1356,7 +1403,7 @@ class VideoProgressBatchTrackingView(APIView):
             logger.error(f"Error processing batch progress: {str(e)}")
             return Response(
                 {"error": "Internal server error"},
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
 
 
@@ -1386,7 +1433,7 @@ class UserVideoHistoryView(APIView):
         # This is the most efficient way to do sequential deduplication with pagination
         sql = """
         WITH watch_with_prev AS (
-            SELECT 
+            SELECT
                 w.id,
                 w.episode_id,
                 w.session_start,
@@ -1408,6 +1455,7 @@ class UserVideoHistoryView(APIView):
 
         # Get total count for pagination
         from django.db import connection
+
         with connection.cursor() as cursor:
             cursor.execute(sql, [request.user.id])
             total_count = cursor.fetchone()[0]
@@ -1415,7 +1463,7 @@ class UserVideoHistoryView(APIView):
         # Fetch paginated deduplicated records
         sql_paginated = """
         WITH watch_with_prev AS (
-            SELECT 
+            SELECT
                 w.id,
                 w.episode_id,
                 LAG(w.episode_id) OVER (ORDER BY w.session_start DESC) as prev_episode
@@ -1440,7 +1488,7 @@ class UserVideoHistoryView(APIView):
         watch_history = (
             VideoWatchHistory.objects.filter(id__in=deduplicated_ids)
             .select_related("episode", "episode__show")
-            .order_by('-session_start')
+            .order_by("-session_start")
         )
 
         # Convert to list to preserve ordering
@@ -1474,7 +1522,7 @@ class UserVideoHistoryView(APIView):
         if not watch_history_ids or not isinstance(watch_history_ids, list):
             return Response(
                 {"error": "watch_history_ids array is required"},
-                status=status.HTTP_400_BAD_REQUEST
+                status=status.HTTP_400_BAD_REQUEST,
             )
 
         try:
@@ -1483,30 +1531,26 @@ class UserVideoHistoryView(APIView):
         except (ValueError, TypeError):
             return Response(
                 {"error": "watch_history_ids must be an array of integers"},
-                status=status.HTTP_400_BAD_REQUEST
+                status=status.HTTP_400_BAD_REQUEST,
             )
 
         # Find existing history entries before deletion
         existing = set(
             VideoWatchHistory.objects.filter(
-                user=request.user,
-                id__in=watch_history_ids
+                user=request.user, id__in=watch_history_ids
             ).values_list("id", flat=True)
         )
 
         # Perform bulk deletion
         deleted_count, _ = VideoWatchHistory.objects.filter(
-            user=request.user,
-            id__in=watch_history_ids
+            user=request.user, id__in=watch_history_ids
         ).delete()
 
         removed_ids = sorted(existing)
 
         return Response(
-            {
-                "message": f"Removed {len(removed_ids)} watch history entries"
-            },
-            status=status.HTTP_200_OK
+            {"message": f"Removed {len(removed_ids)} watch history entries"},
+            status=status.HTTP_200_OK,
         )
 
 
@@ -1519,21 +1563,17 @@ class VideoQualitiesView(APIView):
         """Get list of available video quality levels"""
         try:
             from contents.quality_utils import VideoQualityManager
+
             qualities = VideoQualityManager.get_available_qualities()
 
-            return Response({
-                "qualities": qualities,
-                "default": "auto"
-            })
+            return Response({"qualities": qualities, "default": "auto"})
 
         except Exception as e:
             logger.error(f"Failed to get video qualities: {str(e)}")
             return Response(
                 {"error": "Failed to get video qualities"},
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
-
-
 
     def _get_episode_metadata(self, episode):
         """
@@ -1541,66 +1581,84 @@ class VideoQualitiesView(APIView):
         Uses provider selection service to determine active provider.
         Falls back to alternative provider if primary fails.
         """
-        from contents.provider_service import ProviderSelectionService
         import logging
-        
+
+        from contents.provider_service import ProviderSelectionService
+
         logger = logging.getLogger(__name__)
-        
+
         # Get active provider based on episode preference and availability
         active_provider = ProviderSelectionService.get_active_provider(episode)
-        
+
         # Try primary provider first
         metadata = None
-        if active_provider == 'bunny':
-            logger.info(f"Attempting to get metadata for episode {episode.id} from Bunny CDN")
+        if active_provider == "bunny":
+            logger.info(
+                f"Attempting to get metadata for episode {episode.id} from Bunny CDN"
+            )
             metadata = self._get_bunny_episode_metadata(episode)
         else:  # Cloudflare
-            logger.info(f"Attempting to get metadata for episode {episode.id} from Cloudflare")
+            logger.info(
+                f"Attempting to get metadata for episode {episode.id} from Cloudflare"
+            )
             from contents.cloudflare_utils import get_episode_metadata
+
             metadata = get_episode_metadata(episode)
-        
+
         # If primary provider fails, try fallback
         if not metadata:
-            logger.warning(f"Primary provider ({active_provider}) failed for episode {episode.id}, trying fallback")
-            
-            if active_provider == 'bunny':
+            logger.warning(
+                f"Primary provider ({active_provider}) failed for episode {episode.id}, trying fallback"
+            )
+
+            if active_provider == "bunny":
                 # Fallback to Cloudflare if it has any content (video or audio tracks)
                 has_cloudflare_content = (
-                    episode.cloudflare_video_id or 
-                    episode.audio_tracks.filter(cloudflare_video_id__isnull=False).exists()
+                    episode.cloudflare_video_id
+                    or episode.audio_tracks.filter(
+                        cloudflare_video_id__isnull=False
+                    ).exists()
                 )
-                
+
                 if has_cloudflare_content:
                     logger.info(f"Falling back to Cloudflare for episode {episode.id}")
                     from contents.cloudflare_utils import get_episode_metadata
+
                     metadata = get_episode_metadata(episode)
-                    
-            elif active_provider == 'cloudflare':
+
+            elif active_provider == "cloudflare":
                 # Fallback to Bunny if it has any content (video or audio tracks)
                 has_bunny_content = (
-                    episode.bunny_video_id or 
-                    episode.audio_tracks.filter(bunny_video_id__isnull=False).exists()
+                    episode.bunny_video_id
+                    or episode.audio_tracks.filter(
+                        bunny_video_id__isnull=False
+                    ).exists()
                 )
-                
+
                 if has_bunny_content:
                     logger.info(f"Falling back to Bunny CDN for episode {episode.id}")
                     metadata = self._get_bunny_episode_metadata(episode)
-        
+
         if metadata:
-            logger.info(f"Successfully retrieved metadata for episode {episode.id} from {metadata.get('provider', 'unknown')} provider")
+            logger.info(
+                f"Successfully retrieved metadata for episode {episode.id} from {metadata.get('provider', 'unknown')} provider"
+            )
         else:
-            logger.error(f"Failed to retrieve metadata for episode {episode.id} from any provider")
-            
+            logger.error(
+                f"Failed to retrieve metadata for episode {episode.id} from any provider"
+            )
+
         return metadata
 
     def _get_bunny_episode_metadata(self, episode):
         """Get comprehensive Bunny CDN episode metadata with audio track information"""
         # Supports audio-only episodes by gracefully handling missing video IDs
-        
+
         video_data = {}
         if episode.bunny_video_id:
             try:
                 from contents.bunny_stream_utils import BunnyStreamClient
+
                 client = BunnyStreamClient()
                 response = client.get_video_details(episode.bunny_video_id)
 
@@ -1608,13 +1666,18 @@ class VideoQualitiesView(APIView):
                     video_data = response.data
                 else:
                     logger.warning(
-                        f"Failed to get Bunny metadata for episode {episode.id}: {response.error}")
+                        f"Failed to get Bunny metadata for episode {episode.id}: {response.error}"
+                    )
             except Exception as e:
-                logger.error(f"Error getting Bunny metadata for episode {episode.id}: {e}", exc_info=True)
+                logger.error(
+                    f"Error getting Bunny metadata for episode {episode.id}: {e}",
+                    exc_info=True,
+                )
 
         try:
             # Get audio tracks from translation fields for Bunny provider only
             from language.models import Language
+
             audio_tracks = []
             available_languages = []
             default_language = None
@@ -1622,27 +1685,31 @@ class VideoQualitiesView(APIView):
             # Loop through all languages to build audio tracks
             for language in Language.objects.all():
                 lang_code = language.code
-                bunny_video_id = episode.get_language_video_id(lang_code, 'bunny')
-                
+                bunny_video_id = episode.get_language_video_id(lang_code, "bunny")
+
                 # Only include languages that have Bunny video IDs
                 if not bunny_video_id:
                     continue
-                
-                bunny_status = episode.get_language_status(lang_code, 'bunny')
-                cloudflare_video_id = episode.get_language_video_id(lang_code, 'cloudflare')
+
+                bunny_status = episode.get_language_status(lang_code, "bunny")
+                cloudflare_video_id = episode.get_language_video_id(
+                    lang_code, "cloudflare"
+                )
                 is_default = episode.is_language_default(lang_code)
-                is_ready = bunny_status == 'ready'
-                
-                audio_tracks.append({
-                    "language_code": lang_code,
-                    "language_name": language.name,
-                    "track_label": language.native_name or language.name,
-                    "is_default": is_default,
-                    "is_ready": is_ready,
-                    "processing_status": bunny_status,
-                    "cloudflare_video_id": cloudflare_video_id,  # For reference only
-                    "bunny_video_id": bunny_video_id,  # Bunny video ID
-                })
+                is_ready = bunny_status == "ready"
+
+                audio_tracks.append(
+                    {
+                        "language_code": lang_code,
+                        "language_name": language.name,
+                        "track_label": language.native_name or language.name,
+                        "is_default": is_default,
+                        "is_ready": is_ready,
+                        "processing_status": bunny_status,
+                        "cloudflare_video_id": cloudflare_video_id,  # For reference only
+                        "bunny_video_id": bunny_video_id,  # Bunny video ID
+                    }
+                )
 
                 # Build available languages list
                 available_languages.append(lang_code)
@@ -1687,40 +1754,45 @@ class VideoQualitiesView(APIView):
                 "duration": duration,
                 "thumbnail_url": episode.get_thumbnail_url(),
                 "processing_status": processing_status,
-                "created": video_data.get("created"),  # Fixed: use 'created' not 'dateUploaded'
-                "size": video_data.get("size", 0),  # Fixed: use 'size' not 'storageSize'
+                "created": video_data.get(
+                    "created"
+                ),  # Fixed: use 'created' not 'dateUploaded'
+                "size": video_data.get(
+                    "size", 0
+                ),  # Fixed: use 'size' not 'storageSize'
                 "provider": "bunny",
                 "coin_cost": episode.coin_cost or 0,
-
                 # Audio track information from database
                 "audio_tracks": audio_tracks,
                 "available_languages": available_languages,
                 "default_language": default_language,
-
                 # Additional Bunny-specific metadata
                 "bunny_metadata": {
                     "views": video_data.get("views", 0),
                     "thumbnail_file": video_data.get("thumbnailFileName", ""),
                     "guid": video_data.get("guid", ""),
                     "uid": video_data.get("uid", ""),
-                }
+                },
             }
 
             return metadata
 
         except Exception as e:
-            logger.error(f"Error getting Bunny metadata for episode {episode.id}: {e}", exc_info=True)
+            logger.error(
+                f"Error getting Bunny metadata for episode {episode.id}: {e}",
+                exc_info=True,
+            )
             return None
 
     def _map_bunny_status(self, bunny_status):
         """Map Bunny CDN status codes to our processing status"""
         status_map = {
-            0: "failed",      # Failed
-            1: "pending",     # Created
+            0: "failed",  # Failed
+            1: "pending",  # Created
             2: "processing",  # Uploaded
             3: "processing",  # Processing
-            4: "ready",       # Finished
-            5: "ready",       # Resolution finished
+            4: "ready",  # Finished
+            5: "ready",  # Resolution finished
         }
         return status_map.get(bunny_status, "failed")
 
@@ -1797,7 +1869,11 @@ class HomeScreenView(APIView):
 
     def get(self, request):
         # Activate translation based on request language
-        from utils.translation_utils import get_request_language, activate_request_language
+        from utils.translation_utils import (
+            activate_request_language,
+            get_request_language,
+        )
+
         language = get_request_language(request)
         activate_request_language(language)
         user = request.user
@@ -1809,78 +1885,92 @@ class HomeScreenView(APIView):
         genre_filter = {}
         if genre_id:
             from contents.models import Genre
+
             try:
                 genre_obj = Genre.objects.filter(
-                    id=int(genre_id), is_active=True).first()
+                    id=int(genre_id), is_active=True
+                ).first()
                 if genre_obj:
                     genre_filter = {"genre": genre_obj}
             except (ValueError, TypeError):
-                pass 
+                pass
 
         # Calculate pagination offset
         offset = (page - 1) * limit
 
         # If loading specific section
         if section:
-            return self._get_section_data(user, section, genre_filter, offset, limit, request)
+            return self._get_section_data(
+                user, section, genre_filter, offset, limit, request
+            )
 
         # Latest Releases (enhanced algorithm with popularity scoring)
         latest_releases_qs = (
             Show.objects.filter(is_active=True, is_coming_soon=False, **genre_filter)
-            .select_related('genre')
+            .select_related("genre")
             .annotate(
                 # Popularity metrics
-                total_views=Count('episodes__watch_history'),
-                unique_viewers=Count('episodes__watch_history__user', distinct=True),
+                total_views=Count("episodes__watch_history"),
+                unique_viewers=Count("episodes__watch_history__user", distinct=True),
                 avg_completion_rate=Avg(
-                    'episodes__watch_history__completion_percentage'),
-                recent_activity=Count(
-                    'episodes__watch_history',
-                    filter=Q(
-                        episodes__watch_history__session_start__gte=timezone.now() - timedelta(days=7))
+                    "episodes__watch_history__completion_percentage"
                 ),
-
+                recent_activity=Count(
+                    "episodes__watch_history",
+                    filter=Q(
+                        episodes__watch_history__session_start__gte=timezone.now()
+                        - timedelta(days=7)
+                    ),
+                ),
                 # Combined popularity score
                 popularity_score=Case(
-                    When(total_views__gt=0, then=(
-                        F('total_views') * 0.3 +
-                        F('unique_viewers') * 0.4 +
-                        Coalesce(F('avg_completion_rate'), 0.0) * 0.2 +
-                        F('recent_activity') * 0.1
-                    )),
+                    When(
+                        total_views__gt=0,
+                        then=(
+                            F("total_views") * 0.3
+                            + F("unique_viewers") * 0.4
+                            + Coalesce(F("avg_completion_rate"), 0.0) * 0.2
+                            + F("recent_activity") * 0.1
+                        ),
+                    ),
                     default=0.0,
-                    output_field=FloatField()
-                )
+                    output_field=FloatField(),
+                ),
             )
-            .order_by('-popularity_score', '-created_at')
+            .order_by("-popularity_score", "-created_at")
         )
         latest_releases_paginated = self._paginate_queryset(
-            latest_releases_qs, offset, limit)
+            latest_releases_qs, offset, limit
+        )
 
         # Coming Soon (enhanced with reservation popularity and release date priority)
         coming_soon_qs = (
             Show.objects.filter(is_active=True, is_coming_soon=True, **genre_filter)
-            .select_related('genre')
+            .select_related("genre")
             .annotate(
                 # Reservation-based popularity
-                reservation_count=Count('reservations'),
+                reservation_count=Count("reservations"),
                 recent_reservations=Count(
-                    'reservations',
-                    filter=Q(reservations__created_at__gte=timezone.now() -
-                             timedelta(days=7))
+                    "reservations",
+                    filter=Q(
+                        reservations__created_at__gte=timezone.now() - timedelta(days=7)
+                    ),
                 ),
                 # Calculate anticipation score based on reservations and recency
                 anticipation_score=Case(
-                    When(reservation_count__gt=0, then=(
-                        F('reservation_count') * 2.0 +
-                        F('recent_reservations') * 5.0
-                    )),
+                    When(
+                        reservation_count__gt=0,
+                        then=(
+                            F("reservation_count") * 2.0
+                            + F("recent_reservations") * 5.0
+                        ),
+                    ),
                     default=0,
-                    output_field=FloatField()
-                )
+                    output_field=FloatField(),
+                ),
             )
             # Most anticipated first, then by release order
-            .order_by('-anticipation_score', 'created_at')
+            .order_by("-anticipation_score", "created_at")
         )
         coming_soon_paginated = self._paginate_queryset(coming_soon_qs, offset, limit)
 
@@ -1888,70 +1978,75 @@ class HomeScreenView(APIView):
         # Get genres from user's recently watched shows
         recent_watch_history = (
             VideoWatchHistory.objects.filter(user=user)
-            .select_related('episode', 'episode__show', 'episode__show__genre')
-            .order_by('-session_start')
-            .values('episode__show_id', 'episode__show__genre_id')
+            .select_related("episode", "episode__show", "episode__show__genre")
+            .order_by("-session_start")
+            .values("episode__show_id", "episode__show__genre_id")
             .distinct()[:20]  # Limit to recent activity
         )
 
-        watched_show_ids = [history['episode__show_id']
-                            for history in recent_watch_history]
-        watched_genre_ids = [history['episode__show__genre_id']
-                             for history in recent_watch_history if history['episode__show__genre_id']]
+        watched_show_ids = [
+            history["episode__show_id"] for history in recent_watch_history
+        ]
+        watched_genre_ids = [
+            history["episode__show__genre_id"]
+            for history in recent_watch_history
+            if history["episode__show__genre_id"]
+        ]
 
         you_might_like_qs = (
             Show.objects.filter(
                 is_active=True,
                 genre_id__in=watched_genre_ids,
                 is_coming_soon=False,
-                **genre_filter
+                **genre_filter,
             )
             .exclude(id__in=watched_show_ids)
-            .select_related('genre')
+            .select_related("genre")
             .distinct()
         )
         you_might_like_paginated = self._paginate_queryset(
-            you_might_like_qs, offset, limit)
+            you_might_like_qs, offset, limit
+        )
 
         data = {
             "latest_releases": {
                 "items": ShowListSerializer(
-                    latest_releases_paginated['items'],
+                    latest_releases_paginated["items"],
                     many=True,
-                    context={"request": request}
+                    context={"request": request},
                 ).data,
                 "pagination": {
-                    "has_next_page": latest_releases_paginated['has_next_page'],
-                    "total_count": latest_releases_paginated['total_count'],
+                    "has_next_page": latest_releases_paginated["has_next_page"],
+                    "total_count": latest_releases_paginated["total_count"],
                     "current_page": page,
-                    "items_per_page": limit
-                }
+                    "items_per_page": limit,
+                },
             },
             "coming_soon": {
                 "items": ShowListSerializer(
-                    coming_soon_paginated['items'],
+                    coming_soon_paginated["items"],
                     many=True,
-                    context={"request": request}
+                    context={"request": request},
                 ).data,
                 "pagination": {
-                    "has_next_page": coming_soon_paginated['has_next_page'],
-                    "total_count": coming_soon_paginated['total_count'],
+                    "has_next_page": coming_soon_paginated["has_next_page"],
+                    "total_count": coming_soon_paginated["total_count"],
                     "current_page": page,
-                    "items_per_page": limit
-                }
+                    "items_per_page": limit,
+                },
             },
             "you_might_like": {
                 "items": ShowListSerializer(
-                    you_might_like_paginated['items'],
+                    you_might_like_paginated["items"],
                     many=True,
-                    context={"request": request}
+                    context={"request": request},
                 ).data,
                 "pagination": {
-                    "has_next_page": you_might_like_paginated['has_next_page'],
-                    "total_count": you_might_like_paginated['total_count'],
+                    "has_next_page": you_might_like_paginated["has_next_page"],
+                    "total_count": you_might_like_paginated["total_count"],
                     "current_page": page,
-                    "items_per_page": limit
-                }
+                    "items_per_page": limit,
+                },
             },
         }
 
@@ -1960,59 +2055,65 @@ class HomeScreenView(APIView):
     def _paginate_list(self, items_list, offset, limit):
         """Helper to paginate a Python list"""
         total_count = len(items_list)
-        paginated_items = items_list[offset:offset + limit]
+        paginated_items = items_list[offset : offset + limit]
         has_next = offset + limit < total_count
 
         return {
-            'items': paginated_items,
-            'has_next_page': has_next,
-            'total_count': total_count
+            "items": paginated_items,
+            "has_next_page": has_next,
+            "total_count": total_count,
         }
 
     def _paginate_queryset(self, queryset, offset, limit):
         """Helper to paginate Django queryset"""
         total_count = queryset.count()
-        items = list(queryset[offset:offset + limit])
+        items = list(queryset[offset : offset + limit])
         has_next = offset + limit < total_count
 
-        return {
-            'items': items,
-            'has_next_page': has_next,
-            'total_count': total_count
-        }
+        return {"items": items, "has_next_page": has_next, "total_count": total_count}
 
-    def _get_section_data(self, user, section_name, genre_filter, offset, limit, request):
+    def _get_section_data(
+        self, user, section_name, genre_filter, offset, limit, request
+    ):
         """Load more data for a specific section"""
 
         if section_name == "latest_releases":
             # Enhanced Latest Releases with popularity scoring
             queryset = (
                 Show.objects.filter(
-                    is_active=True, is_coming_soon=False, **genre_filter)
-                .select_related('genre')
+                    is_active=True, is_coming_soon=False, **genre_filter
+                )
+                .select_related("genre")
                 .annotate(
-                    total_views=Count('episodes__watch_history'),
+                    total_views=Count("episodes__watch_history"),
                     unique_viewers=Count(
-                        'episodes__watch_history__user', distinct=True),
+                        "episodes__watch_history__user", distinct=True
+                    ),
                     avg_completion_rate=Avg(
-                        'episodes__watch_history__completion_percentage'),
+                        "episodes__watch_history__completion_percentage"
+                    ),
                     recent_activity=Count(
-                        'episodes__watch_history',
+                        "episodes__watch_history",
                         filter=Q(
-                            episodes__watch_history__session_start__gte=timezone.now() - timedelta(days=7))
+                            episodes__watch_history__session_start__gte=timezone.now()
+                            - timedelta(days=7)
+                        ),
                     ),
                     popularity_score=Case(
-                        When(total_views__gt=0, then=(
-                            F('total_views') * 0.3 +
-                            F('unique_viewers') * 0.4 +
-                            Coalesce(F('avg_completion_rate'), 0.0) * 0.2 +
-                            F('recent_activity') * 0.1
-                        )),
+                        When(
+                            total_views__gt=0,
+                            then=(
+                                F("total_views") * 0.3
+                                + F("unique_viewers") * 0.4
+                                + Coalesce(F("avg_completion_rate"), 0.0) * 0.2
+                                + F("recent_activity") * 0.1
+                            ),
+                        ),
                         default=0.0,
-                        output_field=FloatField()
-                    )
+                        output_field=FloatField(),
+                    ),
                 )
-                .order_by('-popularity_score', '-created_at')
+                .order_by("-popularity_score", "-created_at")
             )
             paginated = self._paginate_queryset(queryset, offset, limit)
 
@@ -2020,24 +2121,29 @@ class HomeScreenView(APIView):
             # Enhanced Coming Soon with reservation popularity
             queryset = (
                 Show.objects.filter(is_active=True, is_coming_soon=True, **genre_filter)
-                .select_related('genre')
+                .select_related("genre")
                 .annotate(
-                    reservation_count=Count('reservations'),
+                    reservation_count=Count("reservations"),
                     recent_reservations=Count(
-                        'reservations',
-                        filter=Q(reservations__created_at__gte=timezone.now() -
-                                 timedelta(days=7))
+                        "reservations",
+                        filter=Q(
+                            reservations__created_at__gte=timezone.now()
+                            - timedelta(days=7)
+                        ),
                     ),
                     anticipation_score=Case(
-                        When(reservation_count__gt=0, then=(
-                            F('reservation_count') * 2.0 +
-                            F('recent_reservations') * 5.0
-                        )),
+                        When(
+                            reservation_count__gt=0,
+                            then=(
+                                F("reservation_count") * 2.0
+                                + F("recent_reservations") * 5.0
+                            ),
+                        ),
                         default=0,
-                        output_field=FloatField()
-                    )
+                        output_field=FloatField(),
+                    ),
                 )
-                .order_by('-anticipation_score', 'created_at')
+                .order_by("-anticipation_score", "created_at")
             )
             paginated = self._paginate_queryset(queryset, offset, limit)
 
@@ -2045,29 +2151,28 @@ class HomeScreenView(APIView):
             # Get user's watch history for recommendations
             recent_watch_history = (
                 VideoWatchHistory.objects.filter(user=user)
-                .select_related('episode', 'episode__show')
-                .order_by('-session_start')
-                .values('episode__show_id', 'episode__show')
+                .select_related("episode", "episode__show")
+                .order_by("-session_start")
+                .values("episode__show_id", "episode__show")
                 .distinct()
             )
 
-            recent_show_ids = [history['episode__show_id']
-                               for history in recent_watch_history]
-            watched_genre_ids = (
-                Show.objects.filter(id__in=recent_show_ids,
-                                    is_active=True, is_coming_soon=False)
-                .values_list("genre_id", flat=True)
-            )
+            recent_show_ids = [
+                history["episode__show_id"] for history in recent_watch_history
+            ]
+            watched_genre_ids = Show.objects.filter(
+                id__in=recent_show_ids, is_active=True, is_coming_soon=False
+            ).values_list("genre_id", flat=True)
 
             queryset = (
                 Show.objects.filter(
                     is_active=True,
                     genre_id__in=watched_genre_ids,
                     is_coming_soon=False,
-                    **genre_filter
+                    **genre_filter,
                 )
                 .exclude(id__in=recent_show_ids)
-                .select_related('genre')
+                .select_related("genre")
                 .distinct()
             )
             paginated = self._paginate_queryset(queryset, offset, limit)
@@ -2075,23 +2180,23 @@ class HomeScreenView(APIView):
         else:
             return Response(
                 {"error": f"Unknown section: {section_name}"},
-                status=status.HTTP_400_BAD_REQUEST
+                status=status.HTTP_400_BAD_REQUEST,
             )
 
-        return Response({
-            "section": section_name,
-            "items": ShowListSerializer(
-                paginated['items'],
-                many=True,
-                context={"request": request}
-            ).data,
-            "pagination": {
-                "has_next_page": paginated['has_next_page'],
-                "total_count": paginated['total_count'],
-                "current_page": (offset // limit) + 1,
-                "items_per_page": limit
+        return Response(
+            {
+                "section": section_name,
+                "items": ShowListSerializer(
+                    paginated["items"], many=True, context={"request": request}
+                ).data,
+                "pagination": {
+                    "has_next_page": paginated["has_next_page"],
+                    "total_count": paginated["total_count"],
+                    "current_page": (offset // limit) + 1,
+                    "items_per_page": limit,
+                },
             }
-        })
+        )
 
 
 class ReserveShowView(APIView):
@@ -2110,22 +2215,29 @@ class ReserveShowView(APIView):
                     user=request.user, show_id=show_id
                 )
                 data = ReservationSerializer(reservation).data
-                return Response({"reserved": True, "reservation": data}, status=status.HTTP_200_OK)
+                return Response(
+                    {"reserved": True, "reservation": data}, status=status.HTTP_200_OK
+                )
             except Reservation.DoesNotExist:
-                return Response({"reserved": False, "reservation": None}, status=status.HTTP_200_OK)
+                return Response(
+                    {"reserved": False, "reservation": None}, status=status.HTTP_200_OK
+                )
 
         # No show_id => list user's reservations
-        qs = (Reservation.objects
-              .filter(user=request.user)
-              .select_related("show")
-              .order_by("-created_at"))
+        qs = (
+            Reservation.objects.filter(user=request.user)
+            .select_related("show")
+            .order_by("-created_at")
+        )
         ser = ReservationSerializer(qs, many=True)
         return Response(ser.data, status=status.HTTP_200_OK)
 
     def post(self, request):
         show_id = request.data.get("show_id")
         if not show_id:
-            return Response({"error": "Show ID is required"}, status=status.HTTP_400_BAD_REQUEST)
+            return Response(
+                {"error": "Show ID is required"}, status=status.HTTP_400_BAD_REQUEST
+            )
 
         try:
             show = Show.objects.get(id=show_id, is_coming_soon=True)
@@ -2139,7 +2251,10 @@ class ReserveShowView(APIView):
             user=request.user, show=show
         )
         serializer = ReservationSerializer(reservation)
-        return Response(serializer.data, status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)
+        return Response(
+            serializer.data,
+            status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
+        )
 
     def delete(self, request):
         """
@@ -2151,7 +2266,7 @@ class ReserveShowView(APIView):
         if not show_ids or not isinstance(show_ids, list):
             return Response(
                 {"error": "show_ids array is required"},
-                status=status.HTTP_400_BAD_REQUEST
+                status=status.HTTP_400_BAD_REQUEST,
             )
 
         # de-duplicate and validate ints
@@ -2160,18 +2275,21 @@ class ReserveShowView(APIView):
         except (ValueError, TypeError):
             return Response(
                 {"error": "show_ids must be an array of integers"},
-                status=status.HTTP_400_BAD_REQUEST
+                status=status.HTTP_400_BAD_REQUEST,
             )
 
         # find which exist before deleting (for per-id statuses)
         from .models import Reservation
+
         existing = set(
-            Reservation.objects.filter(
-                user=request.user, id__in=ids).values_list("id", flat=True)
+            Reservation.objects.filter(user=request.user, id__in=ids).values_list(
+                "id", flat=True
+            )
         )
 
         deleted_count, _ = Reservation.objects.filter(
-            user=request.user, id__in=ids).delete()
+            user=request.user, id__in=ids
+        ).delete()
 
         removed_ids = sorted(existing)
         not_found_ids = [i for i in ids if i not in existing]
@@ -2194,12 +2312,17 @@ class SearchView(APIView):
     Returns search results when query is provided, or trending shows when browsing.
     Results include pagination metadata and view count statistics.
     """
+
     permission_classes = [IsAuthenticated]
     throttle_classes = [UserRateThrottle]
 
     def get(self, request):
         # Activate translation based on request language
-        from utils.translation_utils import get_request_language, activate_request_language
+        from utils.translation_utils import (
+            activate_request_language,
+            get_request_language,
+        )
+
         language = get_request_language(request)
         activate_request_language(language)
 
@@ -2214,36 +2337,33 @@ class SearchView(APIView):
             # Filter shows by title/description and rank by popularity
             shows_qs = (
                 Show.objects.filter(
-                    Q(title__icontains=query) | Q(description__icontains=query)| Q(genre__name__icontains=query),
+                    Q(title__icontains=query)
+                    | Q(description__icontains=query)
+                    | Q(genre__name__icontains=query),
                     is_active=True,
-                    is_coming_soon=False
+                    is_coming_soon=False,
                 )
-                .select_related('genre')
-                .annotate(
-                    total_views=Coalesce(Sum("episodes__total_views"),0)
-                )
-                .order_by('-total_views', 'title')
+                .select_related("genre")
+                .annotate(total_views=Coalesce(Sum("episodes__total_views"), 0))
+                .order_by("-total_views", "title")
             )
         else:
             # Return the most-watched shows when no search is provided
             # Exclude coming soon titles to keep discovery focused on available content
             shows_qs = (
-                Show.objects.filter(
-                    is_active=True,
-                    is_coming_soon=False
-                )
+                Show.objects.filter(is_active=True, is_coming_soon=False)
                 .select_related("genre")
-                .annotate(
-                    total_views=Coalesce(Sum("episodes__total_views"),0)
-                )
-                .order_by("-total_views", "-created_at")  # Most watched first, then newest
+                .annotate(total_views=Coalesce(Sum("episodes__total_views"), 0))
+                .order_by(
+                    "-total_views", "-created_at"
+                )  # Most watched first, then newest
             )
 
         # Count total results for pagination metadata
         total_count = shows_qs.count()
 
         # Apply pagination slice
-        shows = list(shows_qs[offset:offset + limit])
+        shows = list(shows_qs[offset : offset + limit])
 
         # Determine if more results exist beyond current page
         has_next_page = offset + limit < total_count
@@ -2251,102 +2371,117 @@ class SearchView(APIView):
         # Transform queryset results into API response format
         serialized_shows = []
         for show in shows:
-            serialized_shows.append({
-                'id': show.id,
-                'title': show.title,
-                'thumbnail': show.thumbnail if show.thumbnail else None,
-                'description': show.description,
-                'genre': {
-                    'id': show.genre.id if show.genre else None,
-                    'name': show.genre.name if show.genre else None,
-                } if show.genre else None,
-                'total_views': show.total_views,
-                'is_coming_soon': show.is_coming_soon,
-            })
+            serialized_shows.append(
+                {
+                    "id": show.id,
+                    "title": show.title,
+                    "thumbnail": show.thumbnail if show.thumbnail else None,
+                    "description": show.description,
+                    "genre": (
+                        {
+                            "id": show.genre.id if show.genre else None,
+                            "name": show.genre.name if show.genre else None,
+                        }
+                        if show.genre
+                        else None
+                    ),
+                    "total_views": show.total_views,
+                    "is_coming_soon": show.is_coming_soon,
+                }
+            )
 
-        # You might like section  
-        serialized_recommendations = [] 
-        if len(shows) == 0:  
+        # You might like section
+        serialized_recommendations = []
+        if len(shows) == 0:
             recent_watch_history = (
                 VideoWatchHistory.objects.filter(user=request.user)
-                .select_related('episode', 'episode__show', 'episode__show__genre')
-                .order_by('-session_start')
-                .values('episode__show_id', 'episode__show__genre_id')
+                .select_related("episode", "episode__show", "episode__show__genre")
+                .order_by("-session_start")
+                .values("episode__show_id", "episode__show__genre_id")
                 .distinct()[:10]
-                )
-            
-            watched_show_ids = [history['episode__show_id']
-                               for history in  recent_watch_history]
-            watched_genre_ids = [history['episode__show__genre_id']
-                                 for history in  recent_watch_history if history['episode__show__genre_id']]
+            )
+
+            watched_show_ids = [
+                history["episode__show_id"] for history in recent_watch_history
+            ]
+            watched_genre_ids = [
+                history["episode__show__genre_id"]
+                for history in recent_watch_history
+                if history["episode__show__genre_id"]
+            ]
 
             recommendations_qs = (
                 Show.objects.filter(
-                    is_active=True,
-                    is_coming_soon=False,
-                    genre_id__in=watched_genre_ids
+                    is_active=True, is_coming_soon=False, genre_id__in=watched_genre_ids
                 )
                 .exclude(id__in=watched_show_ids)
-                .select_related('genre')
-                .annotate(total_views=Count('episodes'))
+                .select_related("genre")
+                .annotate(total_views=Count("episodes"))
                 .distinct()
-                .order_by('-created_at')[:10]
+                .order_by("-created_at")[:10]
             )
 
             if not watched_genre_ids:
                 recommendations_qs = (
                     Show.objects.filter(is_active=True, is_coming_soon=False)
-                    .select_related('genre')
-                    .annotate(total_views=Count('episodes'))
-                    .order_by('-created_at')[:10]
+                    .select_related("genre")
+                    .annotate(total_views=Count("episodes"))
+                    .order_by("-created_at")[:10]
                 )
 
             for rec in recommendations_qs:
-                serialized_recommendations.append({
-                    'id': rec.id,
-                    'title': rec.title,
-                    'thumbnail': rec.thumbnail or None,
-                    'description': rec.description,
-                    'genre': {
-                        'id': rec.genre.id if rec.genre else None,
-                        'name': rec.genre.name if rec.genre else None,
-                    } if rec.genre else None,
-                    'total_views': getattr(rec, 'total_views', 0),
-                    'is_coming_soon': rec.is_coming_soon,
-                })
+                serialized_recommendations.append(
+                    {
+                        "id": rec.id,
+                        "title": rec.title,
+                        "thumbnail": rec.thumbnail or None,
+                        "description": rec.description,
+                        "genre": (
+                            {
+                                "id": rec.genre.id if rec.genre else None,
+                                "name": rec.genre.name if rec.genre else None,
+                            }
+                            if rec.genre
+                            else None
+                        ),
+                        "total_views": getattr(rec, "total_views", 0),
+                        "is_coming_soon": rec.is_coming_soon,
+                    }
+                )
 
-        
         response_data = {
-            'results': serialized_shows,
-            'pagination': {
-                'has_next_page': has_next_page,
-                'total_count': total_count,
-                'current_page': page,
-                'items_per_page': limit,
-                'total_pages': (total_count + limit - 1) // limit
+            "results": serialized_shows,
+            "pagination": {
+                "has_next_page": has_next_page,
+                "total_count": total_count,
+                "current_page": page,
+                "items_per_page": limit,
+                "total_pages": (total_count + limit - 1) // limit,
             },
-            'query': query
+            "query": query,
         }
 
         if len(shows) == 0:
-            response_data['you_might_like'] = serialized_recommendations
+            response_data["you_might_like"] = serialized_recommendations
 
         return Response(response_data)
 
 
-@api_view(['GET'])
+@api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def get_episodes_list(request, show_id):
     """
     Get minimal episode list for a show with locked status for current user
     """
     # Filter for active episodes, check is_streamable via Python since it's a property
-    all_episodes = Episode.objects.filter(
-        show_id=show_id, is_active=True).order_by("episode_number")
+    all_episodes = Episode.objects.filter(show_id=show_id, is_active=True).order_by(
+        "episode_number"
+    )
     # Filter to only streamable episodes
     episodes = [ep for ep in all_episodes if ep.is_streamable]
     serializer = EpisodeListSerializer(
-        episodes, many=True, context={"request": request})
+        episodes, many=True, context={"request": request}
+    )
     return Response(serializer.data)
 
 
@@ -2355,13 +2490,13 @@ class MyListView(APIView):
     Manage 'My List' entries for EPISODES.
     Base URL suggestion: /api/user_progress/mylist/episodes/
     """
+
     permission_classes = [IsAuthenticated]
 
     # GET /mylist/episodes/
     def get(self, request):
         saved_qs = (
-            SavedEpisode.objects
-            .filter(user=request.user)
+            SavedEpisode.objects.filter(user=request.user)
             .select_related("episode", "episode__show")
             .order_by("-created_at")
         )
@@ -2370,24 +2505,30 @@ class MyListView(APIView):
             following_serializer = UserEpisodeListItemSerializer(
                 saved_qs, many=True, context={"request": request}
             )
-            return Response({
-                "following": following_serializer.data,
-                "trending": []  # Empty when user has following content
-            }, status=status.HTTP_200_OK)
-        
+            return Response(
+                {
+                    "following": following_serializer.data,
+                    "trending": [],  # Empty when user has following content
+                },
+                status=status.HTTP_200_OK,
+            )
+
         trending_qs = (
             Show.objects.filter(is_active=True)
             .annotate(saved_count=Count("episodes__saved_by_users"))
-            .order_by("-saved_count")[:9] 
+            .order_by("-saved_count")[:9]
         )
         trending_serializer = ShowListSerializer(
             trending_qs, many=True, context={"request": request}
         )
-        
-        return Response({
-            "following": [],  # Empty when no following content
-            "trending": trending_serializer.data
-        }, status=status.HTTP_200_OK)
+
+        return Response(
+            {
+                "following": [],  # Empty when no following content
+                "trending": trending_serializer.data,
+            },
+            status=status.HTTP_200_OK,
+        )
 
     # DELETE /mylist/episodes/ (bulk removal)
     def delete(self, request):
@@ -2400,7 +2541,7 @@ class MyListView(APIView):
         if not episode_ids or not isinstance(episode_ids, list):
             return Response(
                 {"error": "episode_ids array is required"},
-                status=status.HTTP_400_BAD_REQUEST
+                status=status.HTTP_400_BAD_REQUEST,
             )
 
         try:
@@ -2409,36 +2550,34 @@ class MyListView(APIView):
         except (ValueError, TypeError):
             return Response(
                 {"error": "episode_ids must be an array of integers"},
-                status=status.HTTP_400_BAD_REQUEST
+                status=status.HTTP_400_BAD_REQUEST,
             )
 
         # Find existing saved episodes before deletion
         existing = set(
             SavedEpisode.objects.filter(
-                user=request.user,
-                episode_id__in=episode_ids
+                user=request.user, episode_id__in=episode_ids
             ).values_list("episode_id", flat=True)
         )
 
         # Perform bulk deletion
         deleted_count, _ = SavedEpisode.objects.filter(
-            user=request.user,
-            episode_id__in=episode_ids
+            user=request.user, episode_id__in=episode_ids
         ).delete()
 
         removed_ids = sorted(existing)
 
         return Response(
-            {
-                "message": f"Removed {len(removed_ids)} episodes from My List"
-            },
-            status=status.HTTP_200_OK
+            {"message": f"Removed {len(removed_ids)} episodes from My List"},
+            status=status.HTTP_200_OK,
         )
+
 
 class MyListActionsViewSet(viewsets.ViewSet):
     """
     Action-based endpoints for MyList operations (add, remove, status)
     """
+
     permission_classes = [IsAuthenticated]
 
     # POST /mylist/episodes/add/
@@ -2456,13 +2595,13 @@ class MyListActionsViewSet(viewsets.ViewSet):
         # Track episode saved/bookmarked
         if created:
             capture_event(
-                'episode_saved',
+                "episode_saved",
                 request.user.id,
                 {
-                    'episode_id': episode.id,
-                    'episode_title': episode.title,
-                    'show_name': episode.show.title if episode.show else 'Unknown',
-                }
+                    "episode_id": episode.id,
+                    "episode_title": episode.title,
+                    "show_name": episode.show.title if episode.show else "Unknown",
+                },
             )
 
         return Response(
@@ -2477,18 +2616,20 @@ class MyListActionsViewSet(viewsets.ViewSet):
             user=request.user, episode_id=episode_id
         ).exists()
         ser = EpisodeInListStatusSerializer(
-            {"episode_id": int(episode_id), "in_list": in_list})
+            {"episode_id": int(episode_id), "in_list": in_list}
+        )
         return Response(ser.data)
 
 
 # Continue Watching API Views
 
-@api_view(['GET'])
+
+@api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def continue_watching_episodes(request):
     """Returns episodes for continue watching based on: most recent episode is NOT last OR is last but NOT completed"""
-    limit = int(request.GET.get('limit', 10))
-    genre_id = request.GET.get('genre_id')
+    limit = int(request.GET.get("limit", 10))
+    genre_id = request.GET.get("genre_id")
 
     from contents.models import Show
 
@@ -2497,20 +2638,23 @@ def continue_watching_episodes(request):
     if genre_id:
         try:
             from contents.models import Genre
+
             genre = Genre.objects.get(id=int(genre_id), is_active=True)
-            genre_filter['genre'] = genre
+            genre_filter["genre"] = genre
         except (Genre.DoesNotExist, ValueError, TypeError):
             pass  # If genre doesn't exist or invalid id, ignore filter
 
     # Get all shows that have been watched, applying genre filter if specified
-    watched_shows_qs = EpisodeResumeState.objects.filter(
-        user=request.user,
-        watch_percentage__gt=0
-    ).values_list('episode__show', flat=True).distinct()
+    watched_shows_qs = (
+        EpisodeResumeState.objects.filter(user=request.user, watch_percentage__gt=0)
+        .values_list("episode__show", flat=True)
+        .distinct()
+    )
 
     if genre_filter:
         watched_shows_qs = watched_shows_qs.filter(
-            episode__show__genre=genre_filter['genre'])
+            episode__show__genre=genre_filter["genre"]
+        )
 
     watched_shows = list(watched_shows_qs)
 
@@ -2523,8 +2667,9 @@ def continue_watching_episodes(request):
             continue
 
         # Get the last episode in the series
-        last_episode = show.episodes.filter(
-            is_active=True).order_by('-episode_number').first()
+        last_episode = (
+            show.episodes.filter(is_active=True).order_by("-episode_number").first()
+        )
         if not last_episode:
             continue
 
@@ -2532,19 +2677,20 @@ def continue_watching_episodes(request):
         last_episode_completed = False
         try:
             last_episode_state = EpisodeResumeState.objects.get(
-                user=request.user,
-                episode=last_episode
+                user=request.user, episode=last_episode
             )
             last_episode_completed = last_episode_state.is_completed
         except EpisodeResumeState.DoesNotExist:
             pass
 
         # Get the most recently watched episode for this show
-        most_recent_state = EpisodeResumeState.objects.filter(
-            user=request.user,
-            episode__show=show,
-            watch_percentage__gt=0
-        ).order_by('-last_watched_at').first()
+        most_recent_state = (
+            EpisodeResumeState.objects.filter(
+                user=request.user, episode__show=show, watch_percentage__gt=0
+            )
+            .order_by("-last_watched_at")
+            .first()
+        )
 
         if not most_recent_state:
             continue
@@ -2555,38 +2701,43 @@ def continue_watching_episodes(request):
         # 1. Most recent episode is NOT the last episode, OR
         # 2. Most recent episode IS the last episode but NOT completed
         should_show_in_continue = (
-            most_recent_episode.id != last_episode.id or  # Not the last episode
+            most_recent_episode.id != last_episode.id  # Not the last episode
+            or
             # Last episode but not completed
             (most_recent_episode.id == last_episode.id and not last_episode_completed)
         )
 
         if should_show_in_continue:
             episode_data = {
-                'episode_id': most_recent_episode.id,
-                'show_id': show.id,
-                'show_title': show.title,
-                'episode_title': most_recent_episode.title,
-                'episode_number': most_recent_episode.episode_number,
+                "episode_id": most_recent_episode.id,
+                "show_id": show.id,
+                "show_title": show.title,
+                "episode_title": most_recent_episode.title,
+                "episode_number": most_recent_episode.episode_number,
                 # Use show's thumbnail, fallback to None if empty
-                'thumbnail_url': show.thumbnail or None,
+                "thumbnail_url": show.thumbnail or None,
             }
             data.append(episode_data)
 
     # Sort by most recently watched
-    data.sort(key=lambda x: EpisodeResumeState.objects.filter(
-        user=request.user,
-        episode_id=x['episode_id']
-    ).first().last_watched_at, reverse=True)
+    data.sort(
+        key=lambda x: EpisodeResumeState.objects.filter(
+            user=request.user, episode_id=x["episode_id"]
+        )
+        .first()
+        .last_watched_at,
+        reverse=True,
+    )
 
-    return Response({'continue_watching': data[:limit]})
+    return Response({"continue_watching": data[:limit]})
 
 
-@api_view(['GET'])
+@api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def continue_watching_series(request):
     """Returns series for continue watching based on: most recent episode is NOT last OR is last but NOT completed"""
-    limit = int(request.GET.get('limit', 6))
-    genre_id = request.GET.get('genre_id')
+    limit = int(request.GET.get("limit", 6))
+    genre_id = request.GET.get("genre_id")
 
     from contents.models import Show
 
@@ -2595,20 +2746,23 @@ def continue_watching_series(request):
     if genre_id:
         try:
             from contents.models import Genre
+
             genre = Genre.objects.get(id=int(genre_id), is_active=True)
-            genre_filter['genre'] = genre
+            genre_filter["genre"] = genre
         except (Genre.DoesNotExist, ValueError, TypeError):
             pass  # If genre doesn't exist or invalid id, ignore filter
 
     # Get all shows that have been watched, applying genre filter if specified
-    watched_shows_qs = EpisodeResumeState.objects.filter(
-        user=request.user,
-        watch_percentage__gt=0
-    ).values_list('episode__show', flat=True).distinct()
+    watched_shows_qs = (
+        EpisodeResumeState.objects.filter(user=request.user, watch_percentage__gt=0)
+        .values_list("episode__show", flat=True)
+        .distinct()
+    )
 
     if genre_filter:
         watched_shows_qs = watched_shows_qs.filter(
-            episode__show__genre=genre_filter['genre'])
+            episode__show__genre=genre_filter["genre"]
+        )
 
     watched_shows = list(watched_shows_qs)
 
@@ -2628,8 +2782,9 @@ def continue_watching_series(request):
             continue
 
         # Get the last episode in the series
-        last_episode = show.episodes.filter(
-            is_active=True).order_by('-episode_number').first()
+        last_episode = (
+            show.episodes.filter(is_active=True).order_by("-episode_number").first()
+        )
         if not last_episode:
             continue
 
@@ -2637,19 +2792,20 @@ def continue_watching_series(request):
         last_episode_completed = False
         try:
             last_episode_state = EpisodeResumeState.objects.get(
-                user=request.user,
-                episode=last_episode
+                user=request.user, episode=last_episode
             )
             last_episode_completed = last_episode_state.is_completed
         except EpisodeResumeState.DoesNotExist:
             pass
 
         # Get the most recently watched episode for this show
-        most_recent_state = EpisodeResumeState.objects.filter(
-            user=request.user,
-            episode__show=show,
-            watch_percentage__gt=0
-        ).order_by('-last_watched_at').first()
+        most_recent_state = (
+            EpisodeResumeState.objects.filter(
+                user=request.user, episode__show=show, watch_percentage__gt=0
+            )
+            .order_by("-last_watched_at")
+            .first()
+        )
 
         if not most_recent_state:
             continue
@@ -2660,7 +2816,8 @@ def continue_watching_series(request):
         # 1. Most recent episode is NOT the last episode, OR
         # 2. Most recent episode IS the last episode but NOT completed
         should_show_in_continue = (
-            most_recent_episode.id != last_episode.id or  # Not the last episode
+            most_recent_episode.id != last_episode.id  # Not the last episode
+            or
             # Last episode but not completed
             (most_recent_episode.id == last_episode.id and not last_episode_completed)
         )
@@ -2670,43 +2827,47 @@ def continue_watching_series(request):
             next_episode = most_recent_episode
 
             series_data = {
-                'show_id': show.id,
-                'show_title': show.title,
+                "show_id": show.id,
+                "show_title": show.title,
                 # Use thumbnail field, fallback to None if empty
-                'show_thumbnail': show.thumbnail or None,
-                'next_episode': {
-                    'episode_id': next_episode.id,
-                    'episode_number': next_episode.episode_number,
-                    'episode_title': next_episode.title,
-                }
+                "show_thumbnail": show.thumbnail or None,
+                "next_episode": {
+                    "episode_id": next_episode.id,
+                    "episode_number": next_episode.episode_number,
+                    "episode_title": next_episode.title,
+                },
             }
             data.append(series_data)
 
     # Sort by most recently watched
-    data.sort(key=lambda x: EpisodeResumeState.objects.filter(
-        user=request.user,
-        episode_id=x['next_episode']['episode_id']
-    ).first().last_watched_at, reverse=True)
+    data.sort(
+        key=lambda x: EpisodeResumeState.objects.filter(
+            user=request.user, episode_id=x["next_episode"]["episode_id"]
+        )
+        .first()
+        .last_watched_at,
+        reverse=True,
+    )
 
     # Final deduplication by show_id (in case of any edge cases)
     seen_show_ids = set()
     deduplicated_data = []
     for item in data:
-        if item['show_id'] not in seen_show_ids:
-            seen_show_ids.add(item['show_id'])
+        if item["show_id"] not in seen_show_ids:
+            seen_show_ids.add(item["show_id"])
             deduplicated_data.append(item)
 
-    return Response({'continue_watching_series': deduplicated_data[:limit]})
+    return Response({"continue_watching_series": deduplicated_data[:limit]})
 
 
-@api_view(['POST'])
+@api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def update_watch_progress(request):
     """Updates watch progress for an episode"""
-    episode_id = request.data.get('episode_id')
-    position_seconds = float(request.data.get('position_seconds', 0))
-    duration_seconds = request.data.get('duration_seconds')
-    device_type = request.data.get('device_type', 'mobile')
+    episode_id = request.data.get("episode_id")
+    position_seconds = float(request.data.get("position_seconds", 0))
+    duration_seconds = request.data.get("duration_seconds")
+    device_type = request.data.get("device_type", "mobile")
 
     if duration_seconds:
         duration_seconds = float(duration_seconds)
@@ -2716,43 +2877,42 @@ def update_watch_progress(request):
         episode_id=episode_id,
         position_seconds=position_seconds,
         duration_seconds=duration_seconds,
-        device_type=device_type
+        device_type=device_type,
     )
 
-    if result['success']:
+    if result["success"]:
         return Response(result)
     else:
-        return Response({'error': result['error']}, status=400)
+        return Response({"error": result["error"]}, status=400)
 
 
-@api_view(['GET'])
+@api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def next_episode_to_watch(request, show_id):
     """Returns the next episode to watch in a series"""
     next_episode = ContinueWatchingService.get_next_episode_to_watch(
-        user=request.user,
-        show_id=show_id
+        user=request.user, show_id=show_id
     )
 
     if next_episode:
         episode_data = {
-            'episode_id': next_episode.id,
-            'episode_number': next_episode.episode_number,
-            'episode_title': next_episode.title,
-            'show_id': next_episode.show.id,
-            'show_title': next_episode.show.title,
+            "episode_id": next_episode.id,
+            "episode_number": next_episode.episode_number,
+            "episode_title": next_episode.title,
+            "show_id": next_episode.show.id,
+            "show_title": next_episode.show.title,
         }
-        return Response({'next_episode': episode_data})
+        return Response({"next_episode": episode_data})
     else:
-        return Response({'next_episode': None})
+        return Response({"next_episode": None})
 
 
-@api_view(['GET'])
+@api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def watch_again_series(request):
     """Returns series for watch again based on: last episode completed at least once"""
-    limit = int(request.GET.get('limit', 6))
-    genre_id = request.GET.get('genre_id')
+    limit = int(request.GET.get("limit", 6))
+    genre_id = request.GET.get("genre_id")
 
     from contents.models import Show
 
@@ -2761,20 +2921,23 @@ def watch_again_series(request):
     if genre_id:
         try:
             from contents.models import Genre
+
             genre = Genre.objects.get(id=int(genre_id), is_active=True)
-            genre_filter['genre'] = genre
+            genre_filter["genre"] = genre
         except (Genre.DoesNotExist, ValueError, TypeError):
             pass  # If genre doesn't exist or invalid id, ignore filter
 
     # Get all shows that have been watched, applying genre filter if specified
-    watched_shows_qs = EpisodeResumeState.objects.filter(
-        user=request.user,
-        watch_percentage__gt=0
-    ).values_list('episode__show', flat=True).distinct()
+    watched_shows_qs = (
+        EpisodeResumeState.objects.filter(user=request.user, watch_percentage__gt=0)
+        .values_list("episode__show", flat=True)
+        .distinct()
+    )
 
     if genre_filter:
         watched_shows_qs = watched_shows_qs.filter(
-            episode__show__genre=genre_filter['genre'])
+            episode__show__genre=genre_filter["genre"]
+        )
 
     watched_shows = list(watched_shows_qs)
 
@@ -2795,37 +2958,39 @@ def watch_again_series(request):
             continue
 
         # Get the last episode (highest episode number) in the series
-        last_episode = show.episodes.filter(
-            is_active=True).order_by('-episode_number').first()
+        last_episode = (
+            show.episodes.filter(is_active=True).order_by("-episode_number").first()
+        )
 
         if last_episode:
             # Check if the last episode is completed
             try:
                 last_episode_state = EpisodeResumeState.objects.get(
-                    user=request.user,
-                    episode=last_episode
+                    user=request.user, episode=last_episode
                 )
 
                 # If the last episode is completed, add to watch again
                 if last_episode_state.is_completed:
-                    completed_series.append({
-                        'show': show,
-                        'last_watched': last_episode_state.last_watched_at
-                    })
+                    completed_series.append(
+                        {
+                            "show": show,
+                            "last_watched": last_episode_state.last_watched_at,
+                        }
+                    )
 
             except EpisodeResumeState.DoesNotExist:
                 # Last episode not watched yet, series not completed
                 continue
 
     # Sort by most recently completed
-    completed_series.sort(key=lambda x: x['last_watched'], reverse=True)
+    completed_series.sort(key=lambda x: x["last_watched"], reverse=True)
 
     # Apply limit and format response
     shows_data = []
     seen_show_ids = set()  # Final deduplication by show_id
 
     for item in completed_series:
-        show = item['show']
+        show = item["show"]
 
         # Skip if we've already added this show
         if show.id in seen_show_ids:
@@ -2833,22 +2998,23 @@ def watch_again_series(request):
         seen_show_ids.add(show.id)
 
         # Get the first episode for restart
-        first_episode = show.episodes.filter(
-            is_active=True).order_by('episode_number').first()
+        first_episode = (
+            show.episodes.filter(is_active=True).order_by("episode_number").first()
+        )
 
         if first_episode:
             series_data = {
-                'show_id': show.id,
-                'show_title': show.title,
+                "show_id": show.id,
+                "show_title": show.title,
                 # Use thumbnail field, fallback to None if empty
-                'show_thumbnail': show.thumbnail or None,
-                'first_episode': {
-                    'episode_id': first_episode.id,
-                    'episode_number': first_episode.episode_number,
-                    'episode_title': first_episode.title,
+                "show_thumbnail": show.thumbnail or None,
+                "first_episode": {
+                    "episode_id": first_episode.id,
+                    "episode_number": first_episode.episode_number,
+                    "episode_title": first_episode.title,
                 },
-                'total_episodes': show.episodes.filter(is_active=True).count(),
-                'completion_status': 'completed'
+                "total_episodes": show.episodes.filter(is_active=True).count(),
+                "completion_status": "completed",
             }
             shows_data.append(series_data)
 
@@ -2856,82 +3022,83 @@ def watch_again_series(request):
             if len(shows_data) >= limit:
                 break
 
-    return Response({'watch_again_series': shows_data})
+    return Response({"watch_again_series": shows_data})
 
 
-@api_view(['GET'])
+@api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def watch_again_episodes(request):
     """Returns completed episodes that can be watched again"""
-    limit = int(request.GET.get('limit', 10))
-    genre_id = request.GET.get('genre_id')
+    limit = int(request.GET.get("limit", 10))
+    genre_id = request.GET.get("genre_id")
 
     # Build genre filter if specified
     genre_filter = {}
     if genre_id:
         try:
             from contents.models import Genre
+
             genre = Genre.objects.get(id=int(genre_id), is_active=True)
-            genre_filter['episode__show__genre'] = genre
+            genre_filter["episode__show__genre"] = genre
         except (Genre.DoesNotExist, ValueError, TypeError):
             pass  # If genre doesn't exist or invalid id, ignore filter
 
     # Get completed episodes sorted by most recently completed, applying genre filter if specified
     completed_episodes_qs = EpisodeResumeState.objects.filter(
-        user=request.user,
-        is_completed=True
-    ).select_related('episode', 'episode__show')
+        user=request.user, is_completed=True
+    ).select_related("episode", "episode__show")
 
     if genre_filter:
         completed_episodes_qs = completed_episodes_qs.filter(**genre_filter)
 
-    completed_episodes = completed_episodes_qs.order_by('-last_watched_at')[:limit]
+    completed_episodes = completed_episodes_qs.order_by("-last_watched_at")[:limit]
 
     data = []
     for resume_state in completed_episodes:
         episode = resume_state.episode
         episode_data = {
-            'episode_id': episode.id,
-            'show_id': episode.show.id,
-            'show_title': episode.show.title,
-            'episode_title': episode.title,
-            'episode_number': episode.episode_number,
+            "episode_id": episode.id,
+            "show_id": episode.show.id,
+            "show_title": episode.show.title,
+            "episode_title": episode.title,
+            "episode_number": episode.episode_number,
             # Use show's thumbnail, fallback to None if empty
-            'thumbnail_url': episode.show.thumbnail or None,
-            'completed_at': resume_state.last_watched_at,
-            'watch_percentage': resume_state.watch_percentage,
+            "thumbnail_url": episode.show.thumbnail or None,
+            "completed_at": resume_state.last_watched_at,
+            "watch_percentage": resume_state.watch_percentage,
         }
         data.append(episode_data)
 
-    return Response({'watch_again_episodes': data})
+    return Response({"watch_again_episodes": data})
 
 
 def get_provider_metadata(episode):
     """
     Get video metadata based on episode's video provider.
-    
+
     Returns thumbnail and poster URLs for the appropriate provider.
     Used across multiple views for consistent metadata retrieval.
     """
-    if episode.primary_provider == 'bunny':
+    if episode.primary_provider == "bunny":
         return get_bunny_metadata(episode)
     else:  # Default to Cloudflare
         from contents.cloudflare_utils import get_stream_urls
+
         return get_stream_urls(episode) or {}
 
 
 def get_bunny_metadata(episode):
     """
     Get Bunny CDN metadata including thumbnail URLs.
-    
+
     Returns standardized metadata structure with thumbnail and poster URLs.
     """
     if not episode.bunny_video_id:
         return {}
-    
+
     # Use episode's built-in thumbnail method which handles provider detection
     thumbnail_url = episode.get_thumbnail_url()
-    
+
     return {
         "thumbnail": thumbnail_url,
         "poster": thumbnail_url,  # Use same URL for poster

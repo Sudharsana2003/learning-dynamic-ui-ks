@@ -3,20 +3,21 @@ Analytics service layer for tracking user interactions and calculating metrics.
 Provides a clean interface for logging events and retrieving analytics data.
 """
 
-from datetime import datetime, timedelta
-from django.utils import timezone
-from django.db.models import Sum, Avg, Count, F, Q, Max, Min
-from django.contrib.auth import get_user_model
-from typing import Dict, List, Optional, Union
 import logging
-import json
-# from user_agent import parse  # Optional: pip install user-agents for better detection
-import re
 
-from .models import AnalyticsEvent, ViewMetrics, UserEngagementMetrics, RetentionCohort
+# from user_agent import parse  # Optional: pip install user-agents for better detection
+from datetime import timedelta
+from typing import Dict, Optional
+
+from django.contrib.auth import get_user_model
+from django.db.models import Count, Max, Min
+from django.utils import timezone
+
 from contents.models import Episode, Show
 from user_management.models import CustomUser
 from utils.request_utils import get_client_ip
+
+from .models import AnalyticsEvent, RetentionCohort, UserEngagementMetrics, ViewMetrics
 
 logger = logging.getLogger(__name__)
 
@@ -36,7 +37,7 @@ class AnalyticsService:
         episode: Optional[Episode] = None,
         show: Optional[Show] = None,
         request=None,
-        metadata: Optional[Dict] = None
+        metadata: Optional[Dict] = None,
     ) -> AnalyticsEvent:
         """
         Log an analytics event with context information
@@ -46,7 +47,7 @@ class AnalyticsService:
             user: User performing the action (optional for anonymous events)
             session_id: Session identifier for grouping events
             episode: Related episode (if applicable)
-            show: Related show (if applicable) 
+            show: Related show (if applicable)
             request: HTTP request object for extracting context
             metadata: Additional event-specific data
 
@@ -55,26 +56,27 @@ class AnalyticsService:
         """
         try:
             event_data = {
-                'event_type': event_type,
-                'user': user,
-                'session_id': session_id or 'anonymous',
-                'episode': episode,
-                'show': show,
-                'metadata': metadata or {}
+                "event_type": event_type,
+                "user": user,
+                "session_id": session_id or "anonymous",
+                "episode": episode,
+                "show": show,
+                "metadata": metadata or {},
             }
 
             # Extract device and location context from request
             if request:
-                user_agent_string = request.META.get('HTTP_USER_AGENT', '')
-                event_data['user_agent'] = user_agent_string
-                event_data['ip_address'] = get_client_ip(request)
-                event_data['device_type'] = AnalyticsService._detect_device_type(
-                    user_agent_string)
+                user_agent_string = request.META.get("HTTP_USER_AGENT", "")
+                event_data["user_agent"] = user_agent_string
+                event_data["ip_address"] = get_client_ip(request)
+                event_data["device_type"] = AnalyticsService._detect_device_type(
+                    user_agent_string
+                )
 
             event = AnalyticsEvent.objects.create(**event_data)
 
             # Update real-time metrics if this is a view event
-            if event_type == 'episode_view' and episode:
+            if event_type == "episode_view" and episode:
                 AnalyticsService._update_view_metrics(episode)
 
             logger.info(f"Analytics event logged: {event_type} by {user}")
@@ -92,25 +94,25 @@ class AnalyticsService:
             user_agent_lower = user_agent_string.lower()
 
             # Basic mobile detection
-            mobile_patterns = ['mobile', 'android', 'iphone', 'ipod']
+            mobile_patterns = ["mobile", "android", "iphone", "ipod"]
             if any(pattern in user_agent_lower for pattern in mobile_patterns):
-                return 'mobile'
+                return "mobile"
 
             # Basic tablet detection
-            tablet_patterns = ['ipad', 'tablet']
+            tablet_patterns = ["ipad", "tablet"]
             if any(pattern in user_agent_lower for pattern in tablet_patterns):
-                return 'tablet'
+                return "tablet"
 
             # Basic TV detection
-            tv_patterns = ['smart-tv', 'smarttv', 'television']
+            tv_patterns = ["smart-tv", "smarttv", "television"]
             if any(pattern in user_agent_lower for pattern in tv_patterns):
-                return 'tv'
+                return "tv"
 
             # Assume desktop for everything else
-            return 'desktop'
+            return "desktop"
 
         except Exception:
-            return 'unknown'
+            return "unknown"
 
     @staticmethod
     def _update_view_metrics(episode: Episode):
@@ -137,32 +139,36 @@ class AnalyticsService:
 
         # Base queryset for the period
         events_qs = AnalyticsEvent.objects.filter(
-            timestamp__gte=start_date,
-            timestamp__lte=end_date
+            timestamp__gte=start_date, timestamp__lte=end_date
         )
 
         # User metrics
         total_users = User.objects.count()
         new_users = User.objects.filter(date_joined__gte=start_date).count()
-        active_users = events_qs.values('user').distinct().count()
+        active_users = events_qs.values("user").distinct().count()
 
         # Content metrics
-        total_views = events_qs.filter(event_type='episode_view').count()
-        unique_views = events_qs.filter(event_type='episode_view').values(
-            'episode', 'user').distinct().count()
+        total_views = events_qs.filter(event_type="episode_view").count()
+        unique_views = (
+            events_qs.filter(event_type="episode_view")
+            .values("episode", "user")
+            .distinct()
+            .count()
+        )
         total_episodes = Episode.objects.filter(is_active=True).count()
 
         # Engagement metrics
-        completion_events = events_qs.filter(event_type='episode_complete').count()
-        completion_rate = (completion_events / total_views *
-                           100) if total_views > 0 else 0
+        completion_events = events_qs.filter(event_type="episode_complete").count()
+        completion_rate = (
+            (completion_events / total_views * 100) if total_views > 0 else 0
+        )
 
         # Top content
         top_episodes = (
-            events_qs.filter(event_type='episode_view')
-            .values('episode__title', 'episode__id')
-            .annotate(view_count=Count('id'))
-            .order_by('-view_count')[:10]
+            events_qs.filter(event_type="episode_view")
+            .values("episode__title", "episode__id")
+            .annotate(view_count=Count("id"))
+            .order_by("-view_count")[:10]
         )
 
         # Daily trends (last 7 days)
@@ -170,35 +176,35 @@ class AnalyticsService:
         for i in range(7):
             date = (timezone.now() - timedelta(days=i)).date()
             views = events_qs.filter(
-                event_type='episode_view',
-                timestamp__date=date
+                event_type="episode_view", timestamp__date=date
             ).count()
-            daily_views.append({
-                'date': date.strftime('%Y-%m-%d'),
-                'views': views
-            })
+            daily_views.append({"date": date.strftime("%Y-%m-%d"), "views": views})
         daily_views.reverse()
 
         return {
-            'period_days': days,
-            'users': {
-                'total': total_users,
-                'new': new_users,
-                'active': active_users,
-                'retention_rate': (active_users / total_users * 100) if total_users > 0 else 0
+            "period_days": days,
+            "users": {
+                "total": total_users,
+                "new": new_users,
+                "active": active_users,
+                "retention_rate": (
+                    (active_users / total_users * 100) if total_users > 0 else 0
+                ),
             },
-            'content': {
-                'total_views': total_views,
-                'unique_views': unique_views,
-                'total_episodes': total_episodes,
-                'completion_rate': completion_rate
+            "content": {
+                "total_views": total_views,
+                "unique_views": unique_views,
+                "total_episodes": total_episodes,
+                "completion_rate": completion_rate,
             },
-            'engagement': {
-                'completion_rate': completion_rate,
-                'avg_session_duration': AnalyticsService._calculate_avg_session_duration(events_qs)
+            "engagement": {
+                "completion_rate": completion_rate,
+                "avg_session_duration": AnalyticsService._calculate_avg_session_duration(
+                    events_qs
+                ),
             },
-            'top_episodes': list(top_episodes),
-            'daily_views': daily_views
+            "top_episodes": list(top_episodes),
+            "daily_views": daily_views,
         }
 
     @staticmethod
@@ -206,18 +212,23 @@ class AnalyticsService:
         """Calculate average session duration from events"""
         try:
             # Group events by session and calculate duration
-            sessions = events_qs.values('session_id').annotate(
-                first_event=Min('timestamp'),
-                last_event=Max('timestamp'),
-                event_count=Count('id')
-            ).filter(event_count__gt=1)
+            sessions = (
+                events_qs.values("session_id")
+                .annotate(
+                    first_event=Min("timestamp"),
+                    last_event=Max("timestamp"),
+                    event_count=Count("id"),
+                )
+                .filter(event_count__gt=1)
+            )
 
             total_duration = 0
             session_count = 0
 
             for session in sessions:
-                duration = (session['last_event'] -
-                            session['first_event']).total_seconds()
+                duration = (
+                    session["last_event"] - session["first_event"]
+                ).total_seconds()
                 if duration > 0:  # Only count sessions with actual duration
                     total_duration += duration
                     session_count += 1
@@ -243,56 +254,59 @@ class AnalyticsService:
         try:
             episode = Episode.objects.get(id=episode_id)
         except Episode.DoesNotExist:
-            return {'error': 'Episode not found'}
+            return {"error": "Episode not found"}
 
         end_date = timezone.now()
         start_date = end_date - timedelta(days=days)
 
         events_qs = AnalyticsEvent.objects.filter(
-            episode=episode,
-            timestamp__gte=start_date,
-            timestamp__lte=end_date
+            episode=episode, timestamp__gte=start_date, timestamp__lte=end_date
         )
 
         # Basic metrics
-        total_views = events_qs.filter(event_type='episode_view').count()
-        unique_viewers = events_qs.filter(
-            event_type='episode_view').values('user').distinct().count()
-        completions = events_qs.filter(event_type='episode_complete').count()
+        total_views = events_qs.filter(event_type="episode_view").count()
+        unique_viewers = (
+            events_qs.filter(event_type="episode_view")
+            .values("user")
+            .distinct()
+            .count()
+        )
+        completions = events_qs.filter(event_type="episode_complete").count()
 
         # Engagement patterns
         hourly_views = []
         for hour in range(24):
             views = events_qs.filter(
-                event_type='episode_view',
-                timestamp__hour=hour
+                event_type="episode_view", timestamp__hour=hour
             ).count()
-            hourly_views.append({'hour': hour, 'views': views})
+            hourly_views.append({"hour": hour, "views": views})
 
         # Device breakdown
         device_breakdown = (
-            events_qs.filter(event_type='episode_view')
-            .values('device_type')
-            .annotate(count=Count('id'))
-            .order_by('-count')
+            events_qs.filter(event_type="episode_view")
+            .values("device_type")
+            .annotate(count=Count("id"))
+            .order_by("-count")
         )
 
         return {
-            'episode': {
-                'id': episode.id,
-                'title': episode.title,
-                'duration': getattr(episode, 'duration', 0)
+            "episode": {
+                "id": episode.id,
+                "title": episode.title,
+                "duration": getattr(episode, "duration", 0),
             },
-            'metrics': {
-                'total_views': total_views,
-                'unique_viewers': unique_viewers,
-                'completions': completions,
-                'completion_rate': (completions / total_views * 100) if total_views > 0 else 0
+            "metrics": {
+                "total_views": total_views,
+                "unique_viewers": unique_viewers,
+                "completions": completions,
+                "completion_rate": (
+                    (completions / total_views * 100) if total_views > 0 else 0
+                ),
             },
-            'patterns': {
-                'hourly_views': hourly_views,
-                'device_breakdown': list(device_breakdown)
-            }
+            "patterns": {
+                "hourly_views": hourly_views,
+                "device_breakdown": list(device_breakdown),
+            },
         }
 
     @staticmethod
@@ -309,58 +323,58 @@ class AnalyticsService:
         try:
             user = User.objects.get(id=user_id)
         except User.DoesNotExist:
-            return {'error': 'User not found'}
+            return {"error": "User not found"}
 
         # Get or create user engagement metrics
         metrics, created = UserEngagementMetrics.objects.get_or_create(user=user)
-        if created or not metrics.last_calculated or \
-           (timezone.now() - metrics.last_calculated).days >= 1:
+        if (
+            created
+            or not metrics.last_calculated
+            or (timezone.now() - metrics.last_calculated).days >= 1
+        ):
             metrics.update_metrics()
 
         # Recent activity
-        recent_events = AnalyticsEvent.objects.filter(
-            user=user
-        ).order_by('-timestamp')[:20]
+        recent_events = AnalyticsEvent.objects.filter(user=user).order_by("-timestamp")[
+            :20
+        ]
 
         # Viewing history
         viewed_episodes = (
-            AnalyticsEvent.objects.filter(
-                user=user,
-                event_type='episode_view'
-            )
-            .values('episode__title', 'episode__id', 'episode__show__title')
+            AnalyticsEvent.objects.filter(user=user, event_type="episode_view")
+            .values("episode__title", "episode__id", "episode__show__title")
             .annotate(
-                first_viewed=Min('timestamp'),
-                last_viewed=Max('timestamp'),
-                view_count=Count('id')
+                first_viewed=Min("timestamp"),
+                last_viewed=Max("timestamp"),
+                view_count=Count("id"),
             )
-            .order_by('-last_viewed')
+            .order_by("-last_viewed")
         )
 
         return {
-            'user': {
-                'id': user.id,
-                'username': user.username,
-                'date_joined': user.date_joined
+            "user": {
+                "id": user.id,
+                "username": user.username,
+                "date_joined": user.date_joined,
             },
-            'engagement': {
-                'score': metrics.engagement_score,
-                'total_sessions': metrics.total_sessions,
-                'episodes_watched': metrics.episodes_watched,
-                'episodes_completed': metrics.episodes_completed,
-                'total_watch_time': metrics.total_watch_time,
-                'days_active': metrics.days_active,
-                'last_active': metrics.last_active_date
+            "engagement": {
+                "score": metrics.engagement_score,
+                "total_sessions": metrics.total_sessions,
+                "episodes_watched": metrics.episodes_watched,
+                "episodes_completed": metrics.episodes_completed,
+                "total_watch_time": metrics.total_watch_time,
+                "days_active": metrics.days_active,
+                "last_active": metrics.last_active_date,
             },
-            'recent_activity': [
+            "recent_activity": [
                 {
-                    'event_type': event.event_type,
-                    'timestamp': event.timestamp,
-                    'episode_title': event.episode.title if event.episode else None
+                    "event_type": event.event_type,
+                    "timestamp": event.timestamp,
+                    "episode_title": event.episode.title if event.episode else None,
                 }
                 for event in recent_events
             ],
-            'viewed_episodes': list(viewed_episodes)
+            "viewed_episodes": list(viewed_episodes),
         }
 
     @staticmethod
@@ -371,7 +385,7 @@ class AnalyticsService:
         """
         try:
             # Get first user registration date
-            first_user = User.objects.order_by('date_joined').first()
+            first_user = User.objects.order_by("date_joined").first()
             if not first_user:
                 return
 
@@ -389,7 +403,8 @@ class AnalyticsService:
                 # Move to next month
                 if current_month.month == 12:
                     current_month = current_month.replace(
-                        year=current_month.year + 1, month=1)
+                        year=current_month.year + 1, month=1
+                    )
                 else:
                     current_month = current_month.replace(month=current_month.month + 1)
 
@@ -428,23 +443,23 @@ class AnalyticsMiddleware:
 
             # Determine event type based on URL
             path = request.path
-            event_type = 'app_open'  # default
+            event_type = "app_open"  # default
             episode = None
             show = None
 
             # Parse URL to determine content context
-            if '/episodes/' in path:
+            if "/episodes/" in path:
                 try:
-                    episode_id = path.split('/episodes/')[-1].split('/')[0]
+                    episode_id = path.split("/episodes/")[-1].split("/")[0]
                     episode = Episode.objects.get(id=episode_id)
-                    event_type = 'episode_view'
+                    event_type = "episode_view"
                 except (ValueError, Episode.DoesNotExist):
                     pass
-            elif '/shows/' in path:
+            elif "/shows/" in path:
                 try:
-                    show_id = path.split('/shows/')[-1].split('/')[0]
+                    show_id = path.split("/shows/")[-1].split("/")[0]
                     show = Show.objects.get(id=show_id)
-                    event_type = 'show_viewed'
+                    event_type = "show_viewed"
                 except (ValueError, Show.DoesNotExist):
                     pass
 
@@ -455,10 +470,9 @@ class AnalyticsMiddleware:
                 session_id=session_id,
                 episode=episode,
                 show=show,
-                request=request
+                request=request,
             )
 
         except Exception as e:
             logger.error(f"Analytics middleware error: {e}")
             # Don't fail the request if analytics tracking fails
-            pass

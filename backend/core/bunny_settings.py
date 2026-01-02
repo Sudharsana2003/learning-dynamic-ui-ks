@@ -4,7 +4,8 @@ Configuration management for Bunny.net Stream integration
 """
 
 import os
-from typing import Dict, List, Optional
+from typing import Dict, Optional
+
 from django.conf import settings
 
 
@@ -23,50 +24,66 @@ class BunnyConfig:
         """Load settings from Django settings first, then environment variables with defaults."""
         # Core API settings - check Django settings first, then environment, then fallback defaults
         self.api_key = getattr(
-            settings, 'BUNNY_API_KEY',
-            os.environ.get("BUNNY_API_KEY", "51249186-13d4-4d5e-ba1ddbe0e20b-bcc9-4af9")
+            settings,
+            "BUNNY_API_KEY",
+            os.environ.get(
+                "BUNNY_API_KEY", "51249186-13d4-4d5e-ba1ddbe0e20b-bcc9-4af9"
+            ),
         )
-        
+
         stream_library_id_str = getattr(
-            settings, 'BUNNY_STREAM_LIBRARY_ID',
-            os.environ.get("BUNNY_STREAM_LIBRARY_ID", "521002")
+            settings,
+            "BUNNY_STREAM_LIBRARY_ID",
+            os.environ.get("BUNNY_STREAM_LIBRARY_ID", "521002"),
         )
-        self.stream_library_id = int(
-            stream_library_id_str) if stream_library_id_str else None
-        
+        self.stream_library_id = (
+            int(stream_library_id_str) if stream_library_id_str else None
+        )
+
         self.pull_zone_hostname = getattr(
-            settings, 'BUNNY_PULL_ZONE_HOSTNAME',
-            os.environ.get("BUNNY_PULL_ZONE_HOSTNAME", "vz-7844a7c8-bb5.b-cdn.net")
+            settings,
+            "BUNNY_PULL_ZONE_HOSTNAME",
+            os.environ.get("BUNNY_PULL_ZONE_HOSTNAME", "vz-7844a7c8-bb5.b-cdn.net"),
         )
-        
+
         self.security_key = getattr(
-            settings, 'BUNNY_SECURITY_KEY',
-            os.environ.get("BUNNY_SECURITY_KEY", "c56e2c89-a88e-43c8-9af2-61fcf0d384f2")
+            settings,
+            "BUNNY_SECURITY_KEY",
+            os.environ.get(
+                "BUNNY_SECURITY_KEY", "c56e2c89-a88e-43c8-9af2-61fcf0d384f2"
+            ),
         )
 
         # Only validate if we're not in a test environment (check for test-specific env var)
-        is_testing = os.environ.get('DJANGO_TESTING', 'false').lower() == 'true'
+        is_testing = os.environ.get("DJANGO_TESTING", "false").lower() == "true"
         if not is_testing and not self.api_key or not self.stream_library_id:
             raise ValueError(
                 "BUNNY_API_KEY and BUNNY_STREAM_LIBRARY_ID must be set in environment"
             )
 
         # Security settings
-        self.default_ttl = int(os.environ.get(
-            "BUNNY_DEFAULT_TTL", "1800"))  # 30 minutes
+        self.default_ttl = int(
+            os.environ.get("BUNNY_DEFAULT_TTL", "1800")
+        )  # 30 minutes
         self.max_ttl = int(os.environ.get("BUNNY_MAX_TTL", "3600"))  # 1 hour
 
         # Upload settings
-        self.max_file_size = int(os.environ.get(
-            # 5GB (Bunny supports larger files)
-            "BUNNY_MAX_FILE_SIZE", str(5 * 1024 * 1024 * 1024)))
-        self.max_video_duration = int(os.environ.get(
-            "BUNNY_MAX_VIDEO_DURATION", "7200"))  # 2 hours
+        self.max_file_size = int(
+            os.environ.get(
+                # 5GB (Bunny supports larger files)
+                "BUNNY_MAX_FILE_SIZE",
+                str(5 * 1024 * 1024 * 1024),
+            )
+        )
+        self.max_video_duration = int(
+            os.environ.get("BUNNY_MAX_VIDEO_DURATION", "7200")
+        )  # 2 hours
 
         # Quality settings
         self.max_resolution = os.environ.get("BUNNY_MAX_RESOLUTION", "1080p")
         self.concurrent_stream_limit = int(
-            os.environ.get("BUNNY_CONCURRENT_STREAMS", "3"))
+            os.environ.get("BUNNY_CONCURRENT_STREAMS", "3")
+        )
 
         # Geographic settings
         self.allowed_countries = os.environ.get(
@@ -74,10 +91,12 @@ class BunnyConfig:
         ).split(",")
 
         # Monitoring settings
-        self.failed_requests_threshold = int(os.environ.get(
-            "BUNNY_FAILED_REQUESTS_THRESHOLD", "100"))
+        self.failed_requests_threshold = int(
+            os.environ.get("BUNNY_FAILED_REQUESTS_THRESHOLD", "100")
+        )
         self.unusual_traffic_multiplier = int(
-            os.environ.get("BUNNY_TRAFFIC_MULTIPLIER", "3"))
+            os.environ.get("BUNNY_TRAFFIC_MULTIPLIER", "3")
+        )
 
     def get_security_config(self) -> Dict:
         """Get security configuration dictionary."""
@@ -142,8 +161,13 @@ class BunnyResponse:
     for seamless integration with existing error handling patterns.
     """
 
-    def __init__(self, success: bool, data: Optional[Dict] = None,
-                 error: Optional[str] = None, error_code: Optional[str] = None):
+    def __init__(
+        self,
+        success: bool,
+        data: Optional[Dict] = None,
+        error: Optional[str] = None,
+        error_code: Optional[str] = None,
+    ):
         self.success = success
         self.data = data if success else None
         self.error = error
@@ -166,12 +190,14 @@ class BunnyResponse:
         return result
 
     @classmethod
-    def success_response(cls, data: Dict) -> 'BunnyResponse':
+    def success_response(cls, data: Dict) -> "BunnyResponse":
         """Create a success response."""
         return cls(success=True, data=data)
 
     @classmethod
-    def error_response(cls, error: str, error_code: Optional[str] = None) -> 'BunnyResponse':
+    def error_response(
+        cls, error: str, error_code: Optional[str] = None
+    ) -> "BunnyResponse":
         """Create an error response."""
         return cls(success=False, error=error, error_code=error_code)
 

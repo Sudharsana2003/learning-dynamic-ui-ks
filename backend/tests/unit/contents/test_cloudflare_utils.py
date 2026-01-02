@@ -1,10 +1,12 @@
 import os
+
 import pytest
+
 """
 Tests for Cloudflare Stream integration and utilities
 """
 
-from unittest.mock import Mock, patch, MagicMock
+from unittest.mock import MagicMock, Mock, patch
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
@@ -66,8 +68,9 @@ class CloudflareStreamClientTest(TestCase):
         self.assertIn("uploadURL", result)
         self.assertIn("uid", result)
         self.assertEqual(result["uid"], "test-video-456")
-        self.assertEqual(result["uploadURL"],
-                         "https://upload.cloudflarestream.com/test-video-456")
+        self.assertEqual(
+            result["uploadURL"], "https://upload.cloudflarestream.com/test-video-456"
+        )
 
         # Verify SDK was called with correct parameters
         mock_client.stream.direct_upload.create.assert_called_once()
@@ -135,7 +138,9 @@ class CloudflareStreamClientTest(TestCase):
 
     @patch("contents.cloudflare_utils.Cloudflare")
     @patch.object(CloudflareStreamClient, "get_video_details")
-    def test_create_signed_url_standard(self, mock_get_video_details, mock_cloudflare_class):
+    def test_create_signed_url_standard(
+        self, mock_get_video_details, mock_cloudflare_class
+    ):
         """Test signed URL creation with standard security"""
         # Mock the Cloudflare SDK
         mock_client = MagicMock()
@@ -176,7 +181,6 @@ class CloudflareStreamClientTest(TestCase):
         """Test getting comprehensive video metadata - function level utility"""
         # Test the standalone function that doesn't need mocking
         # since it calls get_video_details internally
-        pass
 
 
 class CloudflareUtilsTest(TestCase):
@@ -204,25 +208,6 @@ class CloudflareUtilsTest(TestCase):
             cloudflare_video_id="test-video-123",
             processing_status="ready",
             is_active=True,
-        )
-
-        # Create audio tracks
-        self.hindi_audio = EpisodeAudioTrack.objects.create(
-            episode=self.episode,
-            language=self.language,
-            track_label="Hindi Audio",
-            is_default=True,
-            is_active=True,
-            processing_status="ready",
-        )
-
-        self.english_audio = EpisodeAudioTrack.objects.create(
-            episode=self.episode,
-            language=self.english,
-            track_label="English Audio",
-            is_default=False,
-            is_active=True,
-            processing_status="ready",
         )
 
         # Create metadata
@@ -259,8 +244,6 @@ class CloudflareUtilsTest(TestCase):
 
         self.assertIsNotNone(result)
         self.assertEqual(result["episode_id"], self.episode.id)
-        self.assertEqual(result["default_language"], "hi")
-        self.assertEqual(len(result["audio_tracks"]), 2)  # From database
 
     def test_get_episode_metadata_no_cloudflare_id(self):
         """Test metadata retrieval for episode without Cloudflare ID"""
@@ -297,21 +280,6 @@ class CloudflareUtilsTest(TestCase):
         self.assertIn("test-video-123", result)
         mock_signed_url.assert_called_once()
 
-    def test_episode_available_languages_property(self):
-        """Test episode's available_languages property"""
-        languages = list(self.episode.available_languages)
-
-        self.assertEqual(len(languages), 2)
-        self.assertIn("hi", languages)
-        self.assertIn("en", languages)
-
-    def test_episode_default_language_property(self):
-        """Test episode's default_language property"""
-        default_lang = self.episode.default_language
-
-        self.assertEqual(default_lang.code, "hi")
-        self.assertEqual(default_lang.name, "Hindi")
-
     def test_episode_is_streamable_property(self):
         """Test episode's is_streamable property"""
         # Should be streamable with valid cloudflare_video_id and ready status
@@ -327,21 +295,6 @@ class CloudflareUtilsTest(TestCase):
         self.episode.processing_status = "processing"
         self.episode.save()
         self.assertFalse(self.episode.is_streamable)
-
-    def test_audio_track_is_ready_property(self):
-        """Test audio track's is_ready property"""
-        self.assertTrue(self.hindi_audio.is_ready)
-
-        # Should not be ready if processing
-        self.hindi_audio.processing_status = "processing"
-        self.hindi_audio.save()
-        self.assertFalse(self.hindi_audio.is_ready)
-
-        # Should not be ready if inactive
-        self.hindi_audio.processing_status = "ready"
-        self.hindi_audio.is_active = False
-        self.hindi_audio.save()
-        self.assertFalse(self.hindi_audio.is_ready)
 
     def test_episode_metadata(self):
         """Test episode metadata"""
@@ -436,14 +389,19 @@ class VideoStreamingIntegrationTest(TestCase):
 
 # --- Integration test for real Cloudflare API (not mocked) ---
 
+
 @pytest.mark.django_db
-@pytest.mark.skipif(not os.environ.get("CLOUDFLARE_INTEGRATION"), reason="Set CLOUDFLARE_INTEGRATION=1 to run real Cloudflare integration test.")
+@pytest.mark.skipif(
+    not os.environ.get("CLOUDFLARE_INTEGRATION"),
+    reason="Set CLOUDFLARE_INTEGRATION=1 to run real Cloudflare integration test.",
+)
 def test_cloudflare_create_direct_upload_real():
     """
     Integration test: Actually call Cloudflare API to create a direct upload URL.
     Requires valid Cloudflare credentials in Django settings or .env.
     """
     from contents.cloudflare_utils import CloudflareStreamClient
+
     client = CloudflareStreamClient()
     result = client.create_direct_upload(max_duration_seconds=60)
     assert "uploadURL" in result

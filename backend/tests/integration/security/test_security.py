@@ -3,22 +3,25 @@
 Test the improved EpisodeVideoStreamView security features
 """
 import json
-from rest_framework.test import force_authenticate
-from user_progress.views import EpisodeVideoStreamView
-from django.test import RequestFactory
-from user_management.models import CustomUser
-from contents.models import Episode, Show, Genre
 import os
 import sys
-import django
 from pathlib import Path
+
+from rest_framework.test import force_authenticate
+
+import django
+from django.test import RequestFactory
+
+from contents.models import Episode, Genre, Show
+from user_management.models import CustomUser
+from user_progress.views import EpisodeVideoStreamView
 
 # Add the backend directory to Python path
 backend_dir = Path(__file__).resolve().parent
 sys.path.append(str(backend_dir))
 
 # Set Django settings module
-os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'core.settings')
+os.environ.setdefault("DJANGO_SETTINGS_MODULE", "core.settings")
 
 # Setup Django
 django.setup()
@@ -34,10 +37,7 @@ def create_test_data():
     # Create test show
     show, _ = Show.objects.get_or_create(
         title="Test Show",
-        defaults={
-            'genre': genre,
-            'description': 'Test show for security validation'
-        }
+        defaults={"genre": genre, "description": "Test show for security validation"},
     )
 
     # Create test episode with real Cloudflare video ID
@@ -45,13 +45,13 @@ def create_test_data():
         show=show,
         episode_number=1,
         defaults={
-            'title': 'Test Episode 1',
-            'cloudflare_video_id': 'c55ccf52b57f3d0da43d41f189285351',  # Real video from your account
-            'processing_status': 'ready',
-            'is_active': True,
-            'coin_cost': 0,  # Free episode for testing
-            'video_duration': 10.7,  # Actual duration from Cloudflare
-        }
+            "title": "Test Episode 1",
+            "cloudflare_video_id": "c55ccf52b57f3d0da43d41f189285351",  # Real video from your account
+            "processing_status": "ready",
+            "is_active": True,
+            "coin_cost": 0,  # Free episode for testing
+            "video_duration": 10.7,  # Actual duration from Cloudflare
+        },
     )
 
     if created:
@@ -61,12 +61,12 @@ def create_test_data():
 
     # Create test user
     user, created = CustomUser.objects.get_or_create(
-        username='testuser',
+        username="testuser",
         defaults={
-            'email': 'test@example.com',
-            'first_name': 'Test',
-            'last_name': 'User'
-        }
+            "email": "test@example.com",
+            "first_name": "Test",
+            "last_name": "User",
+        },
     )
 
     if created:
@@ -89,35 +89,35 @@ def test_duration_validation():
 
     test_cases = [
         {
-            'name': 'Normal request (30 min)',
-            'data': {
-                'episode_id': episode.id,
-                'quality': 'hls',
-                'duration_seconds': 1800,  # 30 minutes
+            "name": "Normal request (30 min)",
+            "data": {
+                "episode_id": episode.id,
+                "quality": "hls",
+                "duration_seconds": 1800,  # 30 minutes
             },
             # Should be capped
-            'expected_duration': min(1800, int(episode.video_duration + 600))
+            "expected_duration": min(1800, int(episode.video_duration + 600)),
         },
         {
-            'name': 'Excessive duration request (2 hours)',
-            'data': {
-                'episode_id': episode.id,
-                'quality': 'hls',
-                'duration_seconds': 7200,  # 2 hours
+            "name": "Excessive duration request (2 hours)",
+            "data": {
+                "episode_id": episode.id,
+                "quality": "hls",
+                "duration_seconds": 7200,  # 2 hours
             },
             # Should be capped to 1 hour max
-            'expected_duration': min(3600, int(episode.video_duration + 600))
+            "expected_duration": min(3600, int(episode.video_duration + 600)),
         },
         {
-            'name': 'Duration longer than video',
-            'data': {
-                'episode_id': episode.id,
-                'quality': 'hls',
-                'duration_seconds': 3600,  # 1 hour for 10-second video
+            "name": "Duration longer than video",
+            "data": {
+                "episode_id": episode.id,
+                "quality": "hls",
+                "duration_seconds": 3600,  # 1 hour for 10-second video
             },
             # Should be video length + 10 min buffer
-            'expected_duration': int(episode.video_duration + 600)
-        }
+            "expected_duration": int(episode.video_duration + 600),
+        },
     ]
 
     for test_case in test_cases:
@@ -128,21 +128,21 @@ def test_duration_validation():
 
         # Create POST request
         request = factory.post(
-            '/api/user_progress/video/stream/',
-            data=json.dumps(test_case['data']),
-            content_type='application/json'
+            "/api/user_progress/video/stream/",
+            data=json.dumps(test_case["data"]),
+            content_type="application/json",
         )
         force_authenticate(request, user=user)
 
         # Simulate the duration validation logic (without actual API call)
-        requested_duration = test_case['data']['duration_seconds']
+        requested_duration = test_case["data"]["duration_seconds"]
         video_duration = episode.video_duration or 0
 
         if video_duration > 0:
             safe_duration = min(
                 requested_duration,
                 int(video_duration + 600),  # Video length + 10 minutes buffer
-                3600  # Maximum 1 hour
+                3600,  # Maximum 1 hour
             )
         else:
             safe_duration = min(requested_duration, 1800)
@@ -152,9 +152,10 @@ def test_duration_validation():
         print(f"   ✅ Calculated safe duration: {safe_duration}s")
         if duration_adjusted:
             print(
-                f"   🔒 Security: Duration was adjusted from {requested_duration}s to {safe_duration}s")
+                f"   🔒 Security: Duration was adjusted from {requested_duration}s to {safe_duration}s"
+            )
         else:
-            print(f"   ✅ Security: Duration approved as requested")
+            print("   ✅ Security: Duration approved as requested")
 
 
 def test_security_improvements():
@@ -169,7 +170,7 @@ def test_security_improvements():
         "✅ Database duration caching for performance",
         "✅ Enhanced logging with security context",
         "✅ Duration adjustment transparency in response",
-        "✅ Fallback to conservative duration if video length unknown"
+        "✅ Fallback to conservative duration if video length unknown",
     ]
 
     print("New security features implemented:")
@@ -190,21 +191,21 @@ def show_usage_examples():
 
     commands = [
         {
-            'command': 'python manage.py sync_video_durations --dry-run',
-            'description': 'Show what would be updated without making changes'
+            "command": "python manage.py sync_video_durations --dry-run",
+            "description": "Show what would be updated without making changes",
         },
         {
-            'command': 'python manage.py sync_video_durations',
-            'description': 'Sync all episodes missing video duration'
+            "command": "python manage.py sync_video_durations",
+            "description": "Sync all episodes missing video duration",
         },
         {
-            'command': 'python manage.py sync_video_durations --force',
-            'description': 'Update all episodes, even if duration already exists'
+            "command": "python manage.py sync_video_durations --force",
+            "description": "Update all episodes, even if duration already exists",
         },
         {
-            'command': 'python manage.py sync_video_durations --episode-id 123',
-            'description': 'Sync duration for specific episode only'
-        }
+            "command": "python manage.py sync_video_durations --episode-id 123",
+            "description": "Sync duration for specific episode only",
+        },
     ]
 
     print("Available management commands:")
@@ -227,9 +228,12 @@ if __name__ == "__main__":
         print("   1. Test the updated EpisodeVideoStreamView with real episodes")
         print("   2. Run sync_video_durations command when you add episodes to DB")
         print("   3. Monitor logs for duration adjustments")
-        print("   4. Consider adding episodes with real Cloudflare video IDs for testing")
+        print(
+            "   4. Consider adding episodes with real Cloudflare video IDs for testing"
+        )
 
     except Exception as e:
         print(f"❌ Error during testing: {e}")
         import traceback
+
         traceback.print_exc()

@@ -1,5 +1,6 @@
 import logging
 
+from rest_framework import status
 from rest_framework.decorators import (
     api_view,
     authentication_classes,
@@ -7,28 +8,31 @@ from rest_framework.decorators import (
 )
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
-from rest_framework import status
-from django.db import transaction
 
 from django.conf import settings
-from django.http import JsonResponse
 from django.contrib.auth.signals import user_logged_in
+from django.db import transaction
+from django.http import JsonResponse
 
 from core.posthog_client import capture_event, identify_user
 from language.models import Language
-from .models import LoginHistory
+from utils.request_utils import get_client_ip
 from wrappers.auth_io import (
+    MessageCentralError,
+    classify_message_central_error,
     get_otp_from_message_central,
     get_tokens_for_user,
     validate_otp_by_message_central,
-    MessageCentralError,
-    classify_message_central_error,
 )
 from wrappers.internal_otp import generate_and_store_otp, validate_internal_otp
 
 from .models import CustomUser as User
-from .serializers import LanguageUpdateSerializer, ThemeUpdateSerializer, UserProfileSerializer
-from utils.request_utils import get_client_ip
+from .models import LoginHistory
+from .serializers import (
+    LanguageUpdateSerializer,
+    ThemeUpdateSerializer,
+    UserProfileSerializer,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -44,16 +48,19 @@ def check_user_exists_view(request):
 
     try:
         user = User.objects.get(phone_number=phone_number)
-        
+
         # Check if user account is deactivated
         if not user.is_active:
-            return JsonResponse({
-                "exists": True,
-                "is_active": False,
-                "error": "Your account has been deactivated. Please contact support for assistance.",
-                "code": "account_deactivated"
-            }, status=403)
-        
+            return JsonResponse(
+                {
+                    "exists": True,
+                    "is_active": False,
+                    "error": "Your account has been deactivated. Please contact support for assistance.",
+                    "code": "account_deactivated",
+                },
+                status=403,
+            )
+
         return JsonResponse({"exists": True, "is_active": True})
     except User.DoesNotExist:
         return JsonResponse({"exists": False})
@@ -75,7 +82,9 @@ def send_otp_view(request):
 
     phone_number_str = country_code + phone_number
 
-    demo_full_number = country_code + phone_number if country_code and phone_number else None
+    demo_full_number = (
+        country_code + phone_number if country_code and phone_number else None
+    )
 
     # Demo phone shortcut: create user if missing and immediately return mock success
     if demo_full_number and demo_full_number == settings.DEMO_PHONE_NUMBER:
@@ -84,7 +93,9 @@ def send_otp_view(request):
             defaults={
                 "username": demo_full_number,
                 # Provide a safe default DOB 18 years ago if not supplied
-                "date_of_birth": __import__("datetime").date.today().replace(year=__import__("datetime").date.today().year - 18),
+                "date_of_birth": __import__("datetime")
+                .date.today()
+                .replace(year=__import__("datetime").date.today().year - 18),
                 "full_name": full_name or "Demo User",
             },
         )
@@ -92,12 +103,14 @@ def send_otp_view(request):
             user.full_name = full_name
             user.save(update_fields=["full_name"])
         # Return shape consistent with external provider success
-        return JsonResponse({
-            "status": "success",
-            "message": "Demo OTP bypass successful",
-            "verificationId": "demo-verification-id",
-            "demo": True,
-        })
+        return JsonResponse(
+            {
+                "status": "success",
+                "message": "Demo OTP bypass successful",
+                "verificationId": "demo-verification-id",
+                "demo": True,
+            }
+        )
     # If user is new, validate DOB & full name
     if not User.objects.filter(phone_number=phone_number_str).exists():
         if not date_of_birth or not full_name:
@@ -144,8 +157,7 @@ def send_otp_view(request):
         # Log internal details, return user-friendly message
         logger.error(f"Message Central error: {e.internal_message}")
         return JsonResponse(
-            {"status": "error", "message": e.message}, 
-            status=e.status_code
+            {"status": "error", "message": e.message}, status=e.status_code
         )
 
     if response.status_code == 200:
@@ -154,21 +166,28 @@ def send_otp_view(request):
     # Special case: REQUEST_ALREADY_EXISTS - pass through the response
     try:
         resp_json = response.json()
-        if response.status_code == 400 and resp_json.get("message") == "REQUEST_ALREADY_EXISTS":
+        if (
+            response.status_code == 400
+            and resp_json.get("message") == "REQUEST_ALREADY_EXISTS"
+        ):
             return JsonResponse(resp_json, status=400)
     except Exception:
         pass
 
     # Classify the error response
-    user_message, status_code, internal_message = classify_message_central_error(response)
+    user_message, status_code, internal_message = classify_message_central_error(
+        response
+    )
     logger.error(f"Message Central error: {internal_message}")
-    return JsonResponse({"status": "error", "message": user_message}, status=status_code)
+    return JsonResponse(
+        {"status": "error", "message": user_message}, status=status_code
+    )
 
 
 def track_api_login(request, user, device_info=None):
     """
     Track API-based login in LoginHistory with comprehensive device information
-    
+
     Args:
         request: Django request object
         user: User object
@@ -176,152 +195,170 @@ def track_api_login(request, user, device_info=None):
     """
     try:
         import logging
+
         logger = logging.getLogger(__name__)
-        
+
         print(f"\n{'='*80}")
-        print(f"[TRACK LOGIN DEBUG] Starting login tracking")
+        print("[TRACK LOGIN DEBUG] Starting login tracking")
         print(f"[TRACK LOGIN DEBUG] User: {user.username}")
         print(f"[TRACK LOGIN DEBUG] Device info received: {device_info}")
         print(f"[TRACK LOGIN DEBUG] Device info type: {type(device_info)}")
         print(f"{'='*80}\n")
-        
+
         logger.info(f"[Track Login] Tracking login for user {user.username}")
         logger.info(f"[Track Login] Device info received: {device_info}")
         logger.info(f"[Track Login] Device info type: {type(device_info)}")
-        
+
         # Get IP address using common utility
-        ip_address = get_client_ip(request) or ''
-        
+        ip_address = get_client_ip(request) or ""
+
         # Get user agent
-        user_agent = request.META.get('HTTP_USER_AGENT', '')
+        user_agent = request.META.get("HTTP_USER_AGENT", "")
         user_agent_lower = user_agent.lower()
-        
+
         # Parse device type
-        device_type = 'desktop'
-        if 'mobile' in user_agent_lower or 'android' in user_agent_lower:
-            device_type = 'mobile'
-        elif 'tablet' in user_agent_lower or 'ipad' in user_agent_lower:
-            device_type = 'tablet'
-        
+        device_type = "desktop"
+        if "mobile" in user_agent_lower or "android" in user_agent_lower:
+            device_type = "mobile"
+        elif "tablet" in user_agent_lower or "ipad" in user_agent_lower:
+            device_type = "tablet"
+
         # Parse browser
-        browser = 'Unknown'
+        browser = "Unknown"
         # Check if it's a mobile app (not a browser)
-        if device_info and isinstance(device_info, dict) and device_info.get('platform') in ['ios', 'android']:
-            browser = 'Mobile App'
-        elif 'chrome' in user_agent_lower and 'edg' not in user_agent_lower:
-            browser = 'Chrome'
-        elif 'safari' in user_agent_lower and 'chrome' not in user_agent_lower:
-            browser = 'Safari'
-        elif 'firefox' in user_agent_lower:
-            browser = 'Firefox'
-        elif 'edg' in user_agent_lower:
-            browser = 'Edge'
-        
+        if (
+            device_info
+            and isinstance(device_info, dict)
+            and device_info.get("platform") in ["ios", "android"]
+        ):
+            browser = "Mobile App"
+        elif "chrome" in user_agent_lower and "edg" not in user_agent_lower:
+            browser = "Chrome"
+        elif "safari" in user_agent_lower and "chrome" not in user_agent_lower:
+            browser = "Safari"
+        elif "firefox" in user_agent_lower:
+            browser = "Firefox"
+        elif "edg" in user_agent_lower:
+            browser = "Edge"
+
         # Parse OS
-        os = 'Unknown'
-        if 'windows' in user_agent_lower:
-            os = 'Windows'
-        elif 'mac' in user_agent_lower and 'iphone' not in user_agent_lower:
-            os = 'macOS'
-        elif 'android' in user_agent_lower:
-            os = 'Android'
-        elif 'iphone' in user_agent_lower or 'ipad' in user_agent_lower:
-            os = 'iOS'
-        elif 'linux' in user_agent_lower:
-            os = 'Linux'
-        
+        os = "Unknown"
+        if "windows" in user_agent_lower:
+            os = "Windows"
+        elif "mac" in user_agent_lower and "iphone" not in user_agent_lower:
+            os = "macOS"
+        elif "android" in user_agent_lower:
+            os = "Android"
+        elif "iphone" in user_agent_lower or "ipad" in user_agent_lower:
+            os = "iOS"
+        elif "linux" in user_agent_lower:
+            os = "Linux"
+
         # Prepare login history data
         login_data = {
-            'user': user,
-            'ip_address': ip_address,
-            'user_agent': user_agent,
-            'device_type': device_type,
-            'browser': browser,
-            'os': os,
-            'success': True
+            "user": user,
+            "ip_address": ip_address,
+            "user_agent": user_agent,
+            "device_type": device_type,
+            "browser": browser,
+            "os": os,
+            "success": True,
         }
-        
+
         # Add device info from frontend if provided
         if device_info and isinstance(device_info, dict):
             # Device Hardware
-            if 'device_make' in device_info:
-                login_data['device_make'] = device_info['device_make']
-            if 'device_model' in device_info:
-                login_data['device_model'] = device_info['device_model']
-            if 'device_model_id' in device_info:
-                login_data['device_model_id'] = device_info['device_model_id']
-            if 'device_year' in device_info:
-                login_data['device_year'] = device_info['device_year']
-            
+            if "device_make" in device_info:
+                login_data["device_make"] = device_info["device_make"]
+            if "device_model" in device_info:
+                login_data["device_model"] = device_info["device_model"]
+            if "device_model_id" in device_info:
+                login_data["device_model_id"] = device_info["device_model_id"]
+            if "device_year" in device_info:
+                login_data["device_year"] = device_info["device_year"]
+
             # Operating System
-            if 'os_name' in device_info:
-                login_data['os'] = device_info['os_name']
-            if 'os_version' in device_info:
-                login_data['os_version'] = device_info['os_version']
-            if 'os_build_id' in device_info:
-                login_data['os_build_id'] = device_info['os_build_id']
-            
+            if "os_name" in device_info:
+                login_data["os"] = device_info["os_name"]
+            if "os_version" in device_info:
+                login_data["os_version"] = device_info["os_version"]
+            if "os_build_id" in device_info:
+                login_data["os_build_id"] = device_info["os_build_id"]
+
             # Screen Properties
-            if 'screen_width' in device_info:
-                login_data['screen_width'] = device_info['screen_width']
-            if 'screen_height' in device_info:
-                login_data['screen_height'] = device_info['screen_height']
-            if 'screen_scale' in device_info:
-                login_data['screen_scale'] = device_info['screen_scale']
-            if 'screen_ppi' in device_info:
-                login_data['screen_ppi'] = device_info['screen_ppi']
-            if 'screen_density_bucket' in device_info:
-                login_data['screen_density_bucket'] = device_info['screen_density_bucket']
-            
+            if "screen_width" in device_info:
+                login_data["screen_width"] = device_info["screen_width"]
+            if "screen_height" in device_info:
+                login_data["screen_height"] = device_info["screen_height"]
+            if "screen_scale" in device_info:
+                login_data["screen_scale"] = device_info["screen_scale"]
+            if "screen_ppi" in device_info:
+                login_data["screen_ppi"] = device_info["screen_ppi"]
+            if "screen_density_bucket" in device_info:
+                login_data["screen_density_bucket"] = device_info[
+                    "screen_density_bucket"
+                ]
+
             # App Context
-            if 'app_version' in device_info:
-                login_data['app_version'] = device_info['app_version']
-            if 'app_build_number' in device_info:
-                login_data['app_build_number'] = device_info['app_build_number']
-            if 'platform' in device_info:
-                login_data['platform'] = device_info['platform']
-            
+            if "app_version" in device_info:
+                login_data["app_version"] = device_info["app_version"]
+            if "app_build_number" in device_info:
+                login_data["app_build_number"] = device_info["app_build_number"]
+            if "platform" in device_info:
+                login_data["platform"] = device_info["platform"]
+
             # Device Capabilities
-            if 'is_device' in device_info:
-                login_data['is_device'] = device_info['is_device']
-            if 'total_memory' in device_info:
-                login_data['total_memory'] = device_info['total_memory']
-            
+            if "is_device" in device_info:
+                login_data["is_device"] = device_info["is_device"]
+            if "total_memory" in device_info:
+                login_data["total_memory"] = device_info["total_memory"]
+
             # User Preferences
-            if 'notifications_enabled' in device_info:
-                login_data['notifications_enabled'] = device_info['notifications_enabled']
-            if 'user_locale' in device_info:
-                login_data['user_locale'] = device_info['user_locale']
-            if 'user_timezone' in device_info:
-                login_data['user_timezone'] = device_info['user_timezone']
-            
+            if "notifications_enabled" in device_info:
+                login_data["notifications_enabled"] = device_info[
+                    "notifications_enabled"
+                ]
+            if "user_locale" in device_info:
+                login_data["user_locale"] = device_info["user_locale"]
+            if "user_timezone" in device_info:
+                login_data["user_timezone"] = device_info["user_timezone"]
+
             # Network Information
             # Frontend sends 'connection_type', map it to 'network_type'
-            if 'connection_type' in device_info:
-                login_data['network_type'] = device_info['connection_type']
-            elif 'network_type' in device_info:
-                login_data['network_type'] = device_info['network_type']
-            
+            if "connection_type" in device_info:
+                login_data["network_type"] = device_info["connection_type"]
+            elif "network_type" in device_info:
+                login_data["network_type"] = device_info["network_type"]
+
             # cellular_generation can be None, convert to empty string for CharField
-            if 'cellular_generation' in device_info:
-                cellular_gen = device_info['cellular_generation']
-                login_data['cellular_generation'] = cellular_gen if cellular_gen is not None else ''
-            
-            if 'is_connection_expensive' in device_info:
-                login_data['is_connection_expensive'] = device_info['is_connection_expensive']
-            
+            if "cellular_generation" in device_info:
+                cellular_gen = device_info["cellular_generation"]
+                login_data["cellular_generation"] = (
+                    cellular_gen if cellular_gen is not None else ""
+                )
+
+            if "is_connection_expensive" in device_info:
+                login_data["is_connection_expensive"] = device_info[
+                    "is_connection_expensive"
+                ]
+
             logger.info(f"[Track Login] Final login_data keys: {login_data.keys()}")
-            logger.info(f"[Track Login] Device fields being saved: device_make={login_data.get('device_make')}, device_model={login_data.get('device_model')}")
-        
+            logger.info(
+                f"[Track Login] Device fields being saved: device_make={login_data.get('device_make')}, device_model={login_data.get('device_model')}"
+            )
+
         # Create login history record
         login_record = LoginHistory.objects.create(**login_data)
         logger.info(f"[Track Login] Login record created with ID: {login_record.id}")
-        logger.info(f"[Track Login] Saved device_make: {login_record.device_make}, device_model: {login_record.device_model}")
+        logger.info(
+            f"[Track Login] Saved device_make: {login_record.device_make}, device_model: {login_record.device_model}"
+        )
     except Exception as e:
         # Don't let tracking failure break the login
         logger = logging.getLogger(__name__)
         logger.error(f"Failed to track API login: {str(e)}")
         import traceback
+
         logger.error(f"Traceback: {traceback.format_exc()}")
 
 
@@ -333,9 +370,10 @@ def verify_otp_view(request):
     otp_code = request.data.get("otp_code")
     phone_number = request.data.get("phoneNumber")
     device_info = request.data.get("device_info")  # Get device info from request
-    
+
     # Debug logging
     import logging
+
     logger = logging.getLogger(__name__)
     print(f"\n{'='*80}")
     print(f"[OTP VERIFY DEBUG] Received device_info: {device_info}")
@@ -343,7 +381,9 @@ def verify_otp_view(request):
     logger.info(f"[OTP Verify] Received device_info: {device_info}")
     if device_info:
         logger.info(f"[OTP Verify] Device info type: {type(device_info)}")
-        logger.info(f"[OTP Verify] Device info keys: {device_info.keys() if isinstance(device_info, dict) else 'Not a dict'}")
+        logger.info(
+            f"[OTP Verify] Device info keys: {device_info.keys() if isinstance(device_info, dict) else 'Not a dict'}"
+        )
 
     if not verification_id or not otp_code or not phone_number:
         return JsonResponse(
@@ -357,7 +397,9 @@ def verify_otp_view(request):
             phone_number=phone_number,
             defaults={
                 "username": phone_number,
-                "date_of_birth": __import__("datetime").date.today().replace(year=__import__("datetime").date.today().year - 18),
+                "date_of_birth": __import__("datetime")
+                .date.today()
+                .replace(year=__import__("datetime").date.today().year - 18),
                 "full_name": "Demo User",
             },
         )
@@ -369,22 +411,25 @@ def verify_otp_view(request):
         user_logged_in.send(sender=user.__class__, request=request, user=user)
 
         # Identify user in PostHog
-        identify_user(user.id, {
-            'phone': user.phone_number,
-            'full_name': user.full_name,
-            'signup_date': user.date_joined.isoformat(),
-            'is_demo': True,
-        })
+        identify_user(
+            user.id,
+            {
+                "phone": user.phone_number,
+                "full_name": user.full_name,
+                "signup_date": user.date_joined.isoformat(),
+                "is_demo": True,
+            },
+        )
 
         # Track login/registration event
         capture_event(
-            'user_registered' if created else 'user_logged_in',
+            "user_registered" if created else "user_logged_in",
             user.id,
             {
-                'login_method': 'phone_otp',
-                'platform': 'demo',
-                'is_demo': True,
-            }
+                "login_method": "phone_otp",
+                "platform": "demo",
+                "is_demo": True,
+            },
         )
 
         tokens = get_tokens_for_user(user)
@@ -402,7 +447,9 @@ def verify_otp_view(request):
     try:
         user = User.objects.get(phone_number=phone_number)
     except User.DoesNotExist:
-        return JsonResponse({"error": "User with this phone number does not exist."}, status=404)
+        return JsonResponse(
+            {"error": "User with this phone number does not exist."}, status=404
+        )
 
     # Internal verification path
     if getattr(settings, "AUTH_USE_INTERNAL_OTP", False):
@@ -418,21 +465,26 @@ def verify_otp_view(request):
             user_logged_in.send(sender=user.__class__, request=request, user=user)
 
             # Identify user in PostHog
-            identify_user(user.id, {
-                'phone': user.phone_number,
-                'full_name': user.full_name,
-                'date_of_birth': user.date_of_birth.isoformat() if user.date_of_birth else None,
-                'signup_date': user.date_joined.isoformat(),
-            })
+            identify_user(
+                user.id,
+                {
+                    "phone": user.phone_number,
+                    "full_name": user.full_name,
+                    "date_of_birth": (
+                        user.date_of_birth.isoformat() if user.date_of_birth else None
+                    ),
+                    "signup_date": user.date_joined.isoformat(),
+                },
+            )
 
             # Track login or registration event
             capture_event(
-                'user_registered' if is_new_user else 'user_logged_in',
+                "user_registered" if is_new_user else "user_logged_in",
                 user.id,
                 {
-                    'login_method': 'phone_otp',
-                    'platform': 'internal_otp',
-                }
+                    "login_method": "phone_otp",
+                    "platform": "internal_otp",
+                },
             )
 
             tokens = get_tokens_for_user(user)
@@ -461,18 +513,20 @@ def verify_otp_view(request):
         # Log internal details, return user-friendly message
         logger.error(f"Message Central validation error: {e.internal_message}")
         return JsonResponse(
-            {"status": "error", "message": e.message}, 
-            status=e.status_code
+            {"status": "error", "message": e.message}, status=e.status_code
         )
-    
+
     try:
         response_data = response.json()
     except ValueError:
         # JSON parsing failed - internal server error
         logger.error(f"Failed to parse Message Central response: {response.text[:200]}")
         return JsonResponse(
-            {"status": "error", "message": "OTP verification service error. Please try again later."}, 
-            status=500
+            {
+                "status": "error",
+                "message": "OTP verification service error. Please try again later.",
+            },
+            status=500,
         )
 
     if response_data.get("responseCode") == 200:
@@ -486,21 +540,26 @@ def verify_otp_view(request):
         user_logged_in.send(sender=user.__class__, request=request, user=user)
 
         # Identify user in PostHog
-        identify_user(user.id, {
-            'phone': user.phone_number,
-            'full_name': user.full_name,
-            'date_of_birth': user.date_of_birth.isoformat() if user.date_of_birth else None,
-            'signup_date': user.date_joined.isoformat(),
-        })
+        identify_user(
+            user.id,
+            {
+                "phone": user.phone_number,
+                "full_name": user.full_name,
+                "date_of_birth": (
+                    user.date_of_birth.isoformat() if user.date_of_birth else None
+                ),
+                "signup_date": user.date_joined.isoformat(),
+            },
+        )
 
         # Track login or registration event
         capture_event(
-            'user_registered' if is_new_user else 'user_logged_in',
+            "user_registered" if is_new_user else "user_logged_in",
             user.id,
             {
-                'login_method': 'phone_otp',
-                'platform': 'message_central',
-            }
+                "login_method": "phone_otp",
+                "platform": "message_central",
+            },
         )
 
         tokens = get_tokens_for_user(user)
@@ -515,9 +574,13 @@ def verify_otp_view(request):
         )
     else:
         # Classify the error response for proper status code and user message
-        user_message, status_code, internal_message = classify_message_central_error(response)
+        user_message, status_code, internal_message = classify_message_central_error(
+            response
+        )
         logger.error(f"Message Central OTP validation error: {internal_message}")
-        return JsonResponse({"status": "error", "message": user_message}, status=status_code)
+        return JsonResponse(
+            {"status": "error", "message": user_message}, status=status_code
+        )
 
 
 @api_view(["POST"])
@@ -533,42 +596,48 @@ def update_language(request):
 
         # Update audio (playback) language if provided
         if audio_code:
-            previous_audio = request.user.audio_language.code if request.user.audio_language else None
+            previous_audio = (
+                request.user.audio_language.code
+                if request.user.audio_language
+                else None
+            )
             audio_lang = Language.objects.get(code=audio_code)
             request.user.audio_language = audio_lang
             updated_fields.append("audio_language")
             response_payload["audio_language"] = audio_code
 
             capture_event(
-                'language_changed',
+                "language_changed",
                 request.user.id,
                 {
-                    'new_language': audio_code,
-                    'previous_language': previous_audio,
-                    'language_name': audio_lang.name,
-                    'type': 'audio'
-                }
+                    "new_language": audio_code,
+                    "previous_language": previous_audio,
+                    "language_name": audio_lang.name,
+                    "type": "audio",
+                },
             )
 
         # Update app (UI) language if provided
         if app_code:
-            previous_app = request.user.app_language.code if request.user.app_language else None
-            
+            previous_app = (
+                request.user.app_language.code if request.user.app_language else None
+            )
+
             # Handle "system_default" or empty string as null (system default)
             if app_code == "system_default" or app_code == "":
                 request.user.app_language = None
                 updated_fields.append("app_language")
                 response_payload["app_language"] = None
-                
+
                 capture_event(
-                    'app_language_changed',
+                    "app_language_changed",
                     request.user.id,
                     {
-                        'new_app_language': 'system_default',
-                        'previous_app_language': previous_app,
-                        'language_name': 'System Default',
-                        'type': 'ui'
-                    }
+                        "new_app_language": "system_default",
+                        "previous_app_language": previous_app,
+                        "language_name": "System Default",
+                        "type": "ui",
+                    },
                 )
             else:
                 app_lang = Language.objects.get(code=app_code)
@@ -577,14 +646,14 @@ def update_language(request):
                 response_payload["app_language"] = app_code
 
                 capture_event(
-                    'app_language_changed',
+                    "app_language_changed",
                     request.user.id,
                     {
-                        'new_app_language': app_code,
-                        'previous_app_language': previous_app,
-                        'language_name': app_lang.name,
-                        'type': 'ui'
-                    }
+                        "new_app_language": app_code,
+                        "previous_app_language": previous_app,
+                        "language_name": app_lang.name,
+                        "type": "ui",
+                    },
                 )
 
         if updated_fields:
@@ -602,36 +671,36 @@ def update_theme(request):
     serializer = ThemeUpdateSerializer(data=request.data)
     if serializer.is_valid():
         previous = request.user.theme_preference
-        new_theme = serializer.validated_data['theme_preference']
+        new_theme = serializer.validated_data["theme_preference"]
         request.user.theme_preference = new_theme
-        request.user.save(update_fields=['theme_preference'])
+        request.user.save(update_fields=["theme_preference"])
 
         capture_event(
-            'theme_changed',
-            request.user.id,
-            {
-                'previous': previous,
-                'new': new_theme
-            }
+            "theme_changed", request.user.id, {"previous": previous, "new": new_theme}
         )
 
-        return Response({
-            'success': True,
-            'message': 'Theme preference updated successfully.',
-            'data': {'theme_preference': new_theme}
-        })
-    return Response({
-        'success': False,
-        'message': 'Invalid theme preference.',
-        'data': serializer.errors
-    }, status=status.HTTP_400_BAD_REQUEST)
+        return Response(
+            {
+                "success": True,
+                "message": "Theme preference updated successfully.",
+                "data": {"theme_preference": new_theme},
+            }
+        )
+    return Response(
+        {
+            "success": False,
+            "message": "Invalid theme preference.",
+            "data": serializer.errors,
+        },
+        status=status.HTTP_400_BAD_REQUEST,
+    )
 
 
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def get_user_profile(request):
     """Get current user's profile information"""
-    serializer = UserProfileSerializer(request.user, context={'request': request})
+    serializer = UserProfileSerializer(request.user, context={"request": request})
     return Response(serializer.data, status=status.HTTP_200_OK)
 
 
@@ -642,8 +711,8 @@ def update_user_profile(request):
     serializer = UserProfileSerializer(
         request.user,
         data=request.data,
-        partial=request.method == 'PATCH',
-        context={'request': request}
+        partial=request.method == "PATCH",
+        context={"request": request},
     )
     if serializer.is_valid():
         serializer.save()
@@ -662,14 +731,14 @@ def validate_token_view(request):
             "id": request.user.id,
             "phone_number": request.user.phone_number,
             "full_name": request.user.full_name,
-            "is_valid": True
+            "is_valid": True,
         }
         return Response(user_data, status=status.HTTP_200_OK)
     except Exception as e:
         logger.error(f"Token validation error: {str(e)}")
         return Response(
             {"error": "Token validation failed", "is_valid": False},
-            status=status.HTTP_401_UNAUTHORIZED
+            status=status.HTTP_401_UNAUTHORIZED,
         )
 
 

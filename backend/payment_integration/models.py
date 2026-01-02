@@ -15,7 +15,7 @@ class CoinPackage(models.Model):
     name = models.CharField(max_length=100)
     coins = models.PositiveIntegerField(validators=[MinValueValidator(1)])
     price = models.DecimalField(
-        max_digits=10, decimal_places=2, validators=[MinValueValidator(Decimal('0.01'))]
+        max_digits=10, decimal_places=2, validators=[MinValueValidator(Decimal("0.01"))]
     )
     currency = models.CharField(max_length=3, default="INR")
     bonus_coins = models.PositiveIntegerField(default=0)

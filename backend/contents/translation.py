@@ -15,8 +15,9 @@ Usage:
 3. Sync existing data: python manage.py sync_translation_fields --noinput
 """
 
-from modeltranslation.translator import translator, TranslationOptions
-from .models import Genre, Show, Episode
+from modeltranslation.translator import TranslationOptions, translator
+
+from .models import Episode, Genre, Show
 
 
 class GenreTranslationOptions(TranslationOptions):
@@ -26,8 +27,9 @@ class GenreTranslationOptions(TranslationOptions):
     Translates:
     - name: Genre name in multiple languages (e.g., "Action" → "액션" in Korean)
     """
-    fields = ('name',)
-    empty_values = {'name': ''}
+
+    fields = ("name",)
+    empty_values = {"name": ""}
 
 
 class ShowTranslationOptions(TranslationOptions):
@@ -47,8 +49,11 @@ class ShowTranslationOptions(TranslationOptions):
     Show.description_en = "An exciting adventure series"
     Show.description_ta = "ஒரு சுவாரசியமான சாகச தொடர்"
     """
-    fields = ('title', 'description')
-    empty_values = {'description': ''}  # title uses NULL to avoid unique constraint conflicts
+
+    fields = ("title", "description")
+    empty_values = {
+        "description": ""
+    }  # title uses NULL to avoid unique constraint conflicts
 
 
 class EpisodeTranslationOptions(TranslationOptions):
@@ -73,20 +78,21 @@ class EpisodeTranslationOptions(TranslationOptions):
     Episode.cloudflare_processing_status_ta = "ready"
     Episode.is_default_lang_en = True
     """
+
     fields = (
-        'title',
-        'cloudflare_video_id',
-        'bunny_video_id',
-        'cloudflare_processing_status',
-        'bunny_processing_status',
-        'is_default_lang',
+        "title",
+        "cloudflare_video_id",
+        "bunny_video_id",
+        "cloudflare_processing_status",
+        "bunny_processing_status",
+        "is_default_lang",
     )
     empty_values = {
-        'title': '',
-        'cloudflare_video_id': '',
-        'bunny_video_id': '',
-        'cloudflare_processing_status': '',
-        'bunny_processing_status': '',
+        "title": "",
+        "cloudflare_video_id": "",
+        "bunny_video_id": "",
+        "cloudflare_processing_status": "",
+        "bunny_processing_status": "",
     }
 
 

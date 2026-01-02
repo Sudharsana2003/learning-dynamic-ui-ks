@@ -48,10 +48,12 @@ class PaymentService:
         logger.info(f"Created purchase order {order.id} for {user.email}")
         return order
 
-    def verify_and_complete_purchase(self, order_id, store_transaction_id, revenuecat_transaction_id):
+    def verify_and_complete_purchase(
+        self, order_id, store_transaction_id, revenuecat_transaction_id
+    ):
         """
         Complete purchase order by granting coins with full transaction audit trail.
-        
+
         Validates order exists, prevents duplicate purchases using store transaction ID,
         grants coins to user, and records all transaction identifiers for audit trail.
 
@@ -89,11 +91,14 @@ class PaymentService:
             }
 
         # Prevent duplicate coin grants using store transaction ID
-        existing_order = PurchaseOrder.objects.filter(
-            store_transaction_id=store_transaction_id,
-            status="completed"
-        ).exclude(id=order_id).first()
-        
+        existing_order = (
+            PurchaseOrder.objects.filter(
+                store_transaction_id=store_transaction_id, status="completed"
+            )
+            .exclude(id=order_id)
+            .first()
+        )
+
         if existing_order:
             logger.warning(
                 f"Duplicate transaction prevented: Store transaction {store_transaction_id} "
@@ -138,7 +143,9 @@ class PaymentService:
             }
 
         except Exception as e:
-            logger.error(f"Failed to grant coins for order {order.id}: {e}", exc_info=True)
+            logger.error(
+                f"Failed to grant coins for order {order.id}: {e}", exc_info=True
+            )
             order.mark_failed(str(e))
             return {"success": False, "error": "Failed to grant coins"}
 
@@ -223,7 +230,6 @@ class PaymentService:
         )
 
         return latest_transaction.get("store_transaction_id")
-
 
     def get_purchase_history(self, user, limit=10):
         """

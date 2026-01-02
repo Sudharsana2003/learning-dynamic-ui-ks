@@ -2,27 +2,26 @@ from rest_framework.routers import DefaultRouter
 
 from django.urls import include, path
 
-from . import views
 from .views import (
+    EpisodeLanguageSwitchView,
     EpisodePlaybackView,
     EpisodeUnlockViewSet,
     EpisodeVideoStreamView,
-    EpisodeLanguageSwitchView,
     HomeScreenView,
+    MyListActionsViewSet,
+    MyListView,
     ReserveShowView,
     SearchView,
     UserProgressStatsView,
     UserVideoHistoryView,
-    VideoProgressTrackingView,
     VideoProgressBatchTrackingView,
+    VideoProgressTrackingView,
     VideoQualitiesView,
-    get_episodes_list,
-    MyListView,
-    MyListActionsViewSet,
     continue_watching_episodes,
     continue_watching_series,
-    update_watch_progress,
+    get_episodes_list,
     next_episode_to_watch,
+    update_watch_progress,
     watch_again_episodes,
     watch_again_series,
 )
@@ -51,7 +50,9 @@ urlpatterns = [
     ),
     # Language switching for episodes (POST: new stream URL with different language)
     path(
-        "video/switch-language/", EpisodeLanguageSwitchView.as_view(), name="episode_language_switch"
+        "video/switch-language/",
+        EpisodeLanguageSwitchView.as_view(),
+        name="episode_language_switch",
     ),
     # Episode playback data (GET: metadata + access control)
     path(
@@ -75,21 +76,25 @@ urlpatterns = [
     path("video/history/", UserVideoHistoryView.as_view(), name="user_video_history"),
     # Video quality options (GET: available qualities)
     path("video/qualities/", VideoQualitiesView.as_view(), name="video_qualities"),
-    path('show/<int:show_id>/episodes/', get_episodes_list, name='show-episodes'),
-
+    path("show/<int:show_id>/episodes/", get_episodes_list, name="show-episodes"),
     # Continue Watching API endpoints
-    path('continue-watching/episodes/', continue_watching_episodes,
-         name='continue-watching-episodes'),
-    path('continue-watching/series/', continue_watching_series,
-         name='continue-watching-series'),
-    path('watch-progress/update/', update_watch_progress, name='update-watch-progress'),
-    path('show/<int:show_id>/next-episode/',
-         next_episode_to_watch, name='next-episode-to-watch'),
-
+    path(
+        "continue-watching/episodes/",
+        continue_watching_episodes,
+        name="continue-watching-episodes",
+    ),
+    path(
+        "continue-watching/series/",
+        continue_watching_series,
+        name="continue-watching-series",
+    ),
+    path("watch-progress/update/", update_watch_progress, name="update-watch-progress"),
+    path(
+        "show/<int:show_id>/next-episode/",
+        next_episode_to_watch,
+        name="next-episode-to-watch",
+    ),
     # Watch Again API endpoints
-    path('watch-again/episodes/', watch_again_episodes,
-         name='watch-again-episodes'),
-    path('watch-again/series/', watch_again_series,
-         name='watch-again-series'),
-
+    path("watch-again/episodes/", watch_again_episodes, name="watch-again-episodes"),
+    path("watch-again/series/", watch_again_series, name="watch-again-series"),
 ]

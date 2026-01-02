@@ -3,9 +3,9 @@ from rest_framework import serializers
 from django.contrib.auth import get_user_model
 
 from contents.models import Episode
-from contents.serializers import EpisodeSerializer, GenreSerializer, ShowSerializer
+from contents.serializers import EpisodeSerializer, ShowSerializer
 
-from .models import Reservation, UserEpisodeUnlock, SavedEpisode, VideoWatchHistory
+from .models import Reservation, SavedEpisode, UserEpisodeUnlock, VideoWatchHistory
 
 User = get_user_model()
 
@@ -80,6 +80,7 @@ class EpisodeAccessStatusSerializer(serializers.Serializer):
 
 class ReservationSerializer(serializers.ModelSerializer):
     """Serializer for show reservations"""
+
     show = ShowSerializer()
 
     class Meta:
@@ -156,7 +157,9 @@ class EpisodePlaybackSerializer(serializers.Serializer):
     season_number = serializers.IntegerField(allow_null=True)
 
     # Multi-language support
-    available_languages = serializers.ListField(child=serializers.CharField(), required=False)
+    available_languages = serializers.ListField(
+        child=serializers.CharField(), required=False
+    )
     default_language = serializers.CharField(allow_null=True, required=False)
     audio_tracks = AudioTrackSerializer(many=True, required=False)
     processing_status = serializers.CharField(required=False)
@@ -182,7 +185,7 @@ class VideoAccessRequestSerializer(serializers.Serializer):
         max_length=10,
         required=False,
         allow_blank=True,
-        help_text="Language code for audio track (e.g., 'hi', 'ta', 'en')"
+        help_text="Language code for audio track (e.g., 'hi', 'ta', 'en')",
     )
 
     def validate_episode_id(self, value):
@@ -192,13 +195,16 @@ class VideoAccessRequestSerializer(serializers.Serializer):
             return value
         except Episode.DoesNotExist:
             raise serializers.ValidationError("Episode not found or not available")
-    
+
     def validate_language_code(self, value):
         """Validate language code if provided"""
         if value:
             from language.models import Language
+
             if not Language.objects.filter(code=value, is_active=True).exists():
-                raise serializers.ValidationError(f"Language '{value}' is not available")
+                raise serializers.ValidationError(
+                    f"Language '{value}' is not available"
+                )
         return value
 
 
@@ -209,8 +215,16 @@ class EpisodeListSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Episode
-        fields = ["id", "name", "show", "unlock_time",
-                  "episode_number", "coin_cost", "video_duration", "locked"]
+        fields = [
+            "id",
+            "name",
+            "show",
+            "unlock_time",
+            "episode_number",
+            "coin_cost",
+            "video_duration",
+            "locked",
+        ]
 
     def get_locked(self, obj):
         """
@@ -224,13 +238,12 @@ class EpisodeListSerializer(serializers.ModelSerializer):
             return False
 
         # Check if user has unlocked this episode
-        request = self.context.get('request')
-        if request and hasattr(request, 'user') and request.user.is_authenticated:
+        request = self.context.get("request")
+        if request and hasattr(request, "user") and request.user.is_authenticated:
             from .models import UserEpisodeUnlock
-            
+
             return not UserEpisodeUnlock.objects.filter(
-                user=request.user,
-                episode=obj
+                user=request.user, episode=obj
             ).exists()
 
         # If no authenticated user context, assume locked if coin_cost > 0
@@ -256,6 +269,7 @@ class UserEpisodeListItemSerializer(serializers.ModelSerializer):
 
 class VideoWatchHistorySerializer(serializers.ModelSerializer):
     """Serializer for video watch history records"""
+
     episode = EpisodeListSerializer(read_only=True)
 
     class Meta:
@@ -267,7 +281,7 @@ class VideoWatchHistorySerializer(serializers.ModelSerializer):
             "position_reached",  # Last playback position in seconds
             "total_video_duration",  # Total episode duration in seconds
             "completion_percentage",  # Calculated percentage of video watched
-            "completed"  # Boolean property indicating full completion
+            "completed",  # Boolean property indicating full completion
         ]
         read_only_fields = ["session_start"]
 
@@ -278,7 +292,7 @@ class LanguageSwitchRequestSerializer(serializers.Serializer):
     episode_id = serializers.IntegerField(min_value=1)
     language_code = serializers.CharField(
         max_length=10,
-        help_text="New language code for audio track (e.g., 'hi', 'ta', 'en')"
+        help_text="New language code for audio track (e.g., 'hi', 'ta', 'en')",
     )
 
     def validate_episode_id(self, value):
@@ -288,10 +302,11 @@ class LanguageSwitchRequestSerializer(serializers.Serializer):
             return value
         except Episode.DoesNotExist:
             raise serializers.ValidationError("Episode not found or not available")
-    
+
     def validate_language_code(self, value):
         """Validate language code"""
         from language.models import Language
+
         if not Language.objects.filter(code=value).exists():
             raise serializers.ValidationError(f"Invalid language code: {value}")
         return value
@@ -299,7 +314,7 @@ class LanguageSwitchRequestSerializer(serializers.Serializer):
 
 class VideoStreamResponseSerializer(serializers.Serializer):
     """Serializer for video stream response data"""
-    
+
     stream_url = serializers.URLField()
     thumbnail_url = serializers.URLField(allow_null=True)
     poster_url = serializers.URLField(allow_null=True)

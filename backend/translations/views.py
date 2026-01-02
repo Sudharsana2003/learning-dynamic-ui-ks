@@ -5,21 +5,22 @@ Serves translation files with HTTP caching headers (ETag, Last-Modified)
 to minimize bandwidth usage and enable offline-first mobile experience.
 """
 
-import os
 import hashlib
 import json
-from django.http import JsonResponse, HttpResponse, Http404
-from django.views import View
-from django.views.decorators.cache import cache_control
-from django.utils.decorators import method_decorator
-from django.conf import settings
+import os
 from datetime import datetime, timezone
 
+from django.conf import settings
+from django.http import Http404, HttpResponse, JsonResponse
+from django.utils.decorators import method_decorator
+from django.views import View
+from django.views.decorators.cache import cache_control
+
 # Supported languages - matches Language model and frontend
-SUPPORTED_LANGUAGES = ['en', 'ta', 'te', 'kn', 'ml']
+SUPPORTED_LANGUAGES = ["en", "ta", "te", "kn", "ml"]
 
 
-@method_decorator(cache_control(no_cache=True, must_revalidate=True), name='get')
+@method_decorator(cache_control(no_cache=True, must_revalidate=True), name="get")
 class TranslationAPIView(View):
     """
     Serves translation files with HTTP caching headers.
@@ -45,17 +46,15 @@ class TranslationAPIView(View):
         if language_code not in SUPPORTED_LANGUAGES:
             return JsonResponse(
                 {
-                    'error': f'Language "{language_code}" not supported',
-                    'supported_languages': SUPPORTED_LANGUAGES
+                    "error": f'Language "{language_code}" not supported',
+                    "supported_languages": SUPPORTED_LANGUAGES,
                 },
-                status=404
+                status=404,
             )
 
         # Get translation file path
         file_path = os.path.join(
-            settings.BASE_DIR,
-            'translations',
-            f'{language_code}.json'
+            settings.BASE_DIR, "translations", f"{language_code}.json"
         )
 
         if not os.path.exists(file_path):
@@ -66,38 +65,33 @@ class TranslationAPIView(View):
 
         # Generate ETag from file content hash + modification time
         # This ensures cache is invalidated when file changes
-        with open(file_path, 'rb') as f:
+        with open(file_path, "rb") as f:
             content_hash = hashlib.md5(f.read()).hexdigest()
 
         etag = f'"{content_hash}-{int(file_stats.st_mtime)}"'
-        last_modified = datetime.fromtimestamp(
-            file_stats.st_mtime,
-            tz=timezone.utc
-        )
+        last_modified = datetime.fromtimestamp(file_stats.st_mtime, tz=timezone.utc)
 
         # Check if client has current version (conditional request)
-        client_etag = request.META.get('HTTP_IF_NONE_MATCH')
+        client_etag = request.META.get("HTTP_IF_NONE_MATCH")
         if client_etag == etag:
             # Client cache is valid - return 304 Not Modified
             # This saves bandwidth by not sending the data again
             response = HttpResponse(status=304)
-            response['ETag'] = etag
-            response['Last-Modified'] = last_modified.strftime(
-                '%a, %d %b %Y %H:%M:%S GMT'
+            response["ETag"] = etag
+            response["Last-Modified"] = last_modified.strftime(
+                "%a, %d %b %Y %H:%M:%S GMT"
             )
-            response['Cache-Control'] = 'no-cache, must-revalidate'
+            response["Cache-Control"] = "no-cache, must-revalidate"
             return response
 
         # Load and return translation data
-        with open(file_path, 'r', encoding='utf-8') as f:
+        with open(file_path, "r", encoding="utf-8") as f:
             translation_data = json.load(f)
 
         response = JsonResponse(translation_data)
-        response['ETag'] = etag
-        response['Last-Modified'] = last_modified.strftime(
-            '%a, %d %b %Y %H:%M:%S GMT'
-        )
-        response['Cache-Control'] = 'no-cache, must-revalidate'
+        response["ETag"] = etag
+        response["Last-Modified"] = last_modified.strftime("%a, %d %b %Y %H:%M:%S GMT")
+        response["Cache-Control"] = "no-cache, must-revalidate"
 
         return response
 
@@ -121,50 +115,51 @@ class TranslationMetadataView(View):
 
         for lang_code in SUPPORTED_LANGUAGES:
             file_path = os.path.join(
-                settings.BASE_DIR,
-                'translations',
-                f'{lang_code}.json'
+                settings.BASE_DIR, "translations", f"{lang_code}.json"
             )
 
             if os.path.exists(file_path):
                 file_stats = os.stat(file_path)
-                languages.append({
-                    'code': lang_code,
-                    'name': self.get_language_name(lang_code),
-                    'native_name': self.get_native_name(lang_code),
-                    'last_modified': datetime.fromtimestamp(
-                        file_stats.st_mtime,
-                        tz=timezone.utc
-                    ).isoformat(),
-                    'size': file_stats.st_size,
-                    'size_kb': round(file_stats.st_size / 1024, 2),
-                })
+                languages.append(
+                    {
+                        "code": lang_code,
+                        "name": self.get_language_name(lang_code),
+                        "native_name": self.get_native_name(lang_code),
+                        "last_modified": datetime.fromtimestamp(
+                            file_stats.st_mtime, tz=timezone.utc
+                        ).isoformat(),
+                        "size": file_stats.st_size,
+                        "size_kb": round(file_stats.st_size / 1024, 2),
+                    }
+                )
 
-        return JsonResponse({
-            'languages': languages,
-            'total': len(languages),
-            'default': 'en',
-            'supported_codes': SUPPORTED_LANGUAGES,
-        })
+        return JsonResponse(
+            {
+                "languages": languages,
+                "total": len(languages),
+                "default": "en",
+                "supported_codes": SUPPORTED_LANGUAGES,
+            }
+        )
 
     def get_language_name(self, code):
         """Get English name for language code"""
         language_names = {
-            'en': 'English',
-            'ta': 'Tamil',
-            'te': 'Telugu',
-            'kn': 'Kannada',
-            'ml': 'Malayalam',
+            "en": "English",
+            "ta": "Tamil",
+            "te": "Telugu",
+            "kn": "Kannada",
+            "ml": "Malayalam",
         }
         return language_names.get(code, code)
 
     def get_native_name(self, code):
         """Get native name for language code"""
         native_names = {
-            'en': 'English',
-            'ta': 'தமிழ்',
-            'te': 'తెలుగు',
-            'kn': 'ಕನ್ನಡ',
-            'ml': 'മലയാളം',
+            "en": "English",
+            "ta": "தமிழ்",
+            "te": "తెలుగు",
+            "kn": "ಕನ್ನಡ",
+            "ml": "മലയാളം",
         }
         return native_names.get(code, code)

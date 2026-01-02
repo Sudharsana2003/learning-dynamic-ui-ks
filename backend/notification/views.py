@@ -1,17 +1,19 @@
-from rest_framework import viewsets, status
-from rest_framework.decorators import action
-from rest_framework.response import Response
-from rest_framework.permissions import IsAuthenticated, AllowAny
-from .serializers import (
-    FCMTokenSerializer,
-    ExpoTokenSerializer,
-    SendReservedUserNotificationSerializer,
-    SendGeneralNotificationSerializer,
-    BulkNotificationSerializer,
-)
-from .expo_service import ExpoPushService
 from firebase_admin import messaging
+from rest_framework import status, viewsets
+from rest_framework.decorators import action
+from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.response import Response
+
 from utils.firebase import get_firebase_app, is_firebase_initialized
+
+from .expo_service import ExpoPushService
+from .serializers import (
+    BulkNotificationSerializer,
+    ExpoTokenSerializer,
+    FCMTokenSerializer,
+    SendGeneralNotificationSerializer,
+    SendReservedUserNotificationSerializer,
+)
 
 
 class NotificationViewSet(viewsets.ViewSet):
@@ -39,7 +41,8 @@ class NotificationViewSet(viewsets.ViewSet):
         for the authenticated user.
         """
         serializer = ExpoTokenSerializer(
-            data=request.data, context={"request": request})
+            data=request.data, context={"request": request}
+        )
         if serializer.is_valid():
             serializer.save()
             return Response(
@@ -69,29 +72,34 @@ class NotificationViewSet(viewsets.ViewSet):
 
             if notification_type == "expo":
                 result = ExpoPushService.send_to_all_users(
-                    title=title,
-                    body=body,
-                    data=data
+                    title=title, body=body, data=data
                 )
 
                 if result["success"]:
-                    return Response({
-                        "message": "Notifications sent successfully",
-                        "sent_count": result["sent_count"],
-                        "total_tokens": result["total_tokens"]
-                    }, status=status.HTTP_200_OK)
+                    return Response(
+                        {
+                            "message": "Notifications sent successfully",
+                            "sent_count": result["sent_count"],
+                            "total_tokens": result["total_tokens"],
+                        },
+                        status=status.HTTP_200_OK,
+                    )
                 else:
-                    return Response({
-                        "error": result["error"],
-                        "sent_count": result["sent_count"],
-                        "total_tokens": result.get("total_tokens", 0)
-                    }, status=status.HTTP_400_BAD_REQUEST)
+                    return Response(
+                        {
+                            "error": result["error"],
+                            "sent_count": result["sent_count"],
+                            "total_tokens": result.get("total_tokens", 0),
+                        },
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
 
             else:  # FCM fallback
                 # TODO: Implement FCM bulk sending if needed
-                return Response({
-                    "error": "FCM bulk sending not yet implemented"
-                }, status=status.HTTP_501_NOT_IMPLEMENTED)
+                return Response(
+                    {"error": "FCM bulk sending not yet implemented"},
+                    status=status.HTTP_501_NOT_IMPLEMENTED,
+                )
 
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
@@ -140,9 +148,9 @@ class NotificationViewSet(viewsets.ViewSet):
 
             tokens = list(
                 FCMDeviceToken.objects.filter(
-                    user_id__in=user_ids, 
+                    user_id__in=user_ids,
                     is_active=True,
-                    user__notifications_enabled=True
+                    user__notifications_enabled=True,
                 ).values_list("token", flat=True)
             )
 
@@ -180,8 +188,9 @@ class NotificationViewSet(viewsets.ViewSet):
                 # Add image if available
                 if show.thumbnail:
                     try:
-                        from django.conf import settings
                         import logging
+
+                        from django.conf import settings
 
                         logger = logging.getLogger(__name__)
 
@@ -431,20 +440,20 @@ class NotificationViewSet(viewsets.ViewSet):
                 },
                 status=status.HTTP_200_OK,
             )
-        
+
         elif request.method == "PATCH":
             notifications_enabled = request.data.get("notifications_enabled")
-            
+
             if notifications_enabled is None:
                 return Response(
                     {"error": "notifications_enabled field is required"},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
-            
+
             # Update user's notification preference
             request.user.notifications_enabled = notifications_enabled
             request.user.save()
-            
+
             return Response(
                 {
                     "message": "Notification preferences updated successfully",
@@ -459,46 +468,54 @@ class NotificationViewSet(viewsets.ViewSet):
         Get or update user's notification preferences.
         Automatically handles token activation/deactivation based on preference.
         """
-        from .models import FCMDeviceToken, ExpoDeviceToken
-        
+        from .models import ExpoDeviceToken, FCMDeviceToken
+
         user = request.user
-        
+
         if request.method == "GET":
-            return Response({
-                "notifications_enabled": user.notifications_enabled
-            })
-        
+            return Response({"notifications_enabled": user.notifications_enabled})
+
         elif request.method == "PATCH":
             notifications_enabled = request.data.get("notifications_enabled")
-            
+
             if notifications_enabled is None:
                 return Response(
-                    {"error": "notifications_enabled field is required"}, 
-                    status=status.HTTP_400_BAD_REQUEST
+                    {"error": "notifications_enabled field is required"},
+                    status=status.HTTP_400_BAD_REQUEST,
                 )
-            
+
             # Update user preference
             user.notifications_enabled = notifications_enabled
             user.save()
-            
+
             # Automatically activate/deactivate tokens based on preference
             if notifications_enabled:
                 # Reactivate all tokens
-                fcm_count = FCMDeviceToken.objects.filter(user=user).update(is_active=True)
-                expo_count = ExpoDeviceToken.objects.filter(user=user).update(is_active=True)
+                fcm_count = FCMDeviceToken.objects.filter(user=user).update(
+                    is_active=True
+                )
+                expo_count = ExpoDeviceToken.objects.filter(user=user).update(
+                    is_active=True
+                )
                 total_updated = fcm_count + expo_count
                 message = f"Notifications enabled and {total_updated} tokens activated"
             else:
                 # Deactivate all tokens
-                fcm_count = FCMDeviceToken.objects.filter(user=user).update(is_active=False)
-                expo_count = ExpoDeviceToken.objects.filter(user=user).update(is_active=False)
+                fcm_count = FCMDeviceToken.objects.filter(user=user).update(
+                    is_active=False
+                )
+                expo_count = ExpoDeviceToken.objects.filter(user=user).update(
+                    is_active=False
+                )
                 total_updated = fcm_count + expo_count
-                message = f"Notifications disabled and {total_updated} tokens deactivated"
-            
-            return Response({
-                "message": message,
-                "notifications_enabled": user.notifications_enabled,
-                "tokens_updated": total_updated
-            })
+                message = (
+                    f"Notifications disabled and {total_updated} tokens deactivated"
+                )
 
-
+            return Response(
+                {
+                    "message": message,
+                    "notifications_enabled": user.notifications_enabled,
+                    "tokens_updated": total_updated,
+                }
+            )

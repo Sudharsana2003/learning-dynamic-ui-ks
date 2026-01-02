@@ -4,9 +4,9 @@ from unittest.mock import patch
 from rest_framework.test import APITestCase
 
 from django.contrib.auth import get_user_model
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError
 from django.db.models import Sum
-from django.test import TestCase, TransactionTestCase
+from django.test import TestCase
 from django.utils import timezone
 
 from contents.models import Episode, Genre, Show

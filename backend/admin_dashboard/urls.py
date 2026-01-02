@@ -1,165 +1,314 @@
 from django.urls import path
-from . import views
-from . import access_views
-from . import api_views
 
-app_name = 'admin_dashboard'
+from . import access_views, api_views, views
+
+app_name = "admin_dashboard"
 
 urlpatterns = [
     # Authentication
-    path('login/', views.dashboard_login, name='dashboard_login'),
-    path('logout/', views.dashboard_logout, name='dashboard_logout'),
-
+    path("login/", views.dashboard_login, name="dashboard_login"),
+    path("logout/", views.dashboard_logout, name="dashboard_logout"),
     # Profile
-    path('profile/', views.profile, name='profile'),
-    path('profile/change-password/', views.change_password, name='change_password'),
-
+    path("profile/", views.profile, name="profile"),
+    path("profile/change-password/", views.change_password, name="change_password"),
     # Dashboard home
-    path('', views.dashboard_home, name='dashboard_home'),
-
+    path("", views.dashboard_home, name="dashboard_home"),
     # Access Management (Super Admin only)
-    path('access-management/', access_views.access_management, name='access_management'),
-    path('access-management/toggle-cms-access/',
-         access_views.toggle_cms_access, name='toggle_cms_access'),
-    path('access-management/assign-role/', access_views.assign_role, name='assign_role'),
-    path('access-management/remove-cms-access/',
-         access_views.remove_cms_access, name='remove_cms_access'),
-    path('access-management/create-cms-user/', access_views.create_cms_user, name='create_cms_user'),
-    
+    path(
+        "access-management/", access_views.access_management, name="access_management"
+    ),
+    path(
+        "access-management/toggle-cms-access/",
+        access_views.toggle_cms_access,
+        name="toggle_cms_access",
+    ),
+    path(
+        "access-management/assign-role/", access_views.assign_role, name="assign_role"
+    ),
+    path(
+        "access-management/remove-cms-access/",
+        access_views.remove_cms_access,
+        name="remove_cms_access",
+    ),
+    path(
+        "access-management/create-cms-user/",
+        access_views.create_cms_user,
+        name="create_cms_user",
+    ),
     # CMS User Management (Super Admin only)
-    path('cms-users/<int:user_id>/', access_views.cms_user_detail, name='cms_user_detail'),
-    path('cms-users/<int:user_id>/edit/', access_views.cms_user_edit, name='cms_user_edit'),
-    path('cms-users/<int:user_id>/delete/', access_views.cms_user_delete, name='cms_user_delete'),
-
+    path(
+        "cms-users/<int:user_id>/", access_views.cms_user_detail, name="cms_user_detail"
+    ),
+    path(
+        "cms-users/<int:user_id>/edit/",
+        access_views.cms_user_edit,
+        name="cms_user_edit",
+    ),
+    path(
+        "cms-users/<int:user_id>/delete/",
+        access_views.cms_user_delete,
+        name="cms_user_delete",
+    ),
     # Show management
-    path('shows/', views.show_list, name='show_list'),
-    path('shows/create/', views.show_create, name='show_create'),
-    path('shows/<int:show_id>/', views.show_detail, name='show_detail'),
-    path('shows/<int:show_id>/edit/', views.show_edit, name='show_edit'),
-    path('shows/<int:show_id>/toggle-active/',
-         views.toggle_show_active, name='toggle_show_active'),
-
+    path("shows/", views.show_list, name="show_list"),
+    path("shows/create/", views.show_create, name="show_create"),
+    path("shows/<int:show_id>/", views.show_detail, name="show_detail"),
+    path("shows/<int:show_id>/edit/", views.show_edit, name="show_edit"),
+    path(
+        "shows/<int:show_id>/toggle-active/",
+        views.toggle_show_active,
+        name="toggle_show_active",
+    ),
     # Episode management
-    path('shows/<int:show_id>/episodes/create/',
-         views.episode_create, name='episode_create'),
-    path('episodes/<int:episode_id>/', views.episode_detail, name='episode_detail'),
-    path('episodes/<int:episode_id>/edit/', views.episode_edit, name='episode_edit'),
-
+    path(
+        "shows/<int:show_id>/episodes/create/",
+        views.episode_create,
+        name="episode_create",
+    ),
+    path("episodes/<int:episode_id>/", views.episode_detail, name="episode_detail"),
+    path("episodes/<int:episode_id>/edit/", views.episode_edit, name="episode_edit"),
     # Video upload API endpoints (Cloudflare)
-    path('episodes/<int:episode_id>/generate-upload-url/',
-         views.generate_upload_url, name='generate_upload_url'),
-    path('episodes/<int:episode_id>/upload-from-url/',
-         views.upload_from_url, name='upload_from_url'),
-    path('episodes/<int:episode_id>/cloudflare/update-status/',
-         views.update_cloudflare_status, name='update_cloudflare_status'),
-
+    path(
+        "episodes/<int:episode_id>/generate-upload-url/",
+        views.generate_upload_url,
+        name="generate_upload_url",
+    ),
+    path(
+        "episodes/<int:episode_id>/upload-from-url/",
+        views.upload_from_url,
+        name="upload_from_url",
+    ),
+    path(
+        "episodes/<int:episode_id>/cloudflare/update-status/",
+        views.update_cloudflare_status,
+        name="update_cloudflare_status",
+    ),
     # Video upload API endpoints (Bunny CDN)
-    path('episodes/<int:episode_id>/bunny/generate-tus-upload/',
-         views.generate_bunny_tus_upload, name='generate_bunny_tus_upload'),
-    path('episodes/<int:episode_id>/bunny/upload-from-url/',
-         views.bunny_upload_from_url, name='bunny_upload_from_url'),
-    path('episodes/<int:episode_id>/bunny/preview-url/',
-         views.generate_bunny_preview_url, name='generate_bunny_preview_url'),
-    path('episodes/<int:episode_id>/bunny/refresh-status/',
-         views.refresh_bunny_status, name='refresh_bunny_status'),
-    path('episodes/<int:episode_id>/bunny/update-status/',
-         views.update_bunny_status, name='update_bunny_status'),
-
+    path(
+        "episodes/<int:episode_id>/bunny/generate-tus-upload/",
+        views.generate_bunny_tus_upload,
+        name="generate_bunny_tus_upload",
+    ),
+    path(
+        "episodes/<int:episode_id>/bunny/upload-from-url/",
+        views.bunny_upload_from_url,
+        name="bunny_upload_from_url",
+    ),
+    path(
+        "episodes/<int:episode_id>/bunny/preview-url/",
+        views.generate_bunny_preview_url,
+        name="generate_bunny_preview_url",
+    ),
+    path(
+        "episodes/<int:episode_id>/bunny/refresh-status/",
+        views.refresh_bunny_status,
+        name="refresh_bunny_status",
+    ),
+    path(
+        "episodes/<int:episode_id>/bunny/update-status/",
+        views.update_bunny_status,
+        name="update_bunny_status",
+    ),
     # Multi-provider endpoints
-    path('episodes/<int:episode_id>/refresh-status/',
-         views.refresh_video_status, name='refresh_video_status'),
-    path('episodes/<int:episode_id>/preview-url/',
-         views.generate_preview_url, name='generate_preview_url'),
-
+    path(
+        "episodes/<int:episode_id>/refresh-status/",
+        views.refresh_video_status,
+        name="refresh_video_status",
+    ),
+    path(
+        "episodes/<int:episode_id>/preview-url/",
+        views.generate_preview_url,
+        name="generate_preview_url",
+    ),
     # Webhook endpoints for Cloudflare notifications
-    path('episodes/<int:episode_id>/video-webhook/',
-         views.video_upload_webhook, name='video_upload_webhook'),
-
+    path(
+        "episodes/<int:episode_id>/video-webhook/",
+        views.video_upload_webhook,
+        name="video_upload_webhook",
+    ),
     # User Management
-    path('users/', views.user_list, name='user_list'),
-    path('users/<int:user_id>/', views.user_detail, name='user_detail'),
-    path('users/<int:user_id>/login-history/', views.user_login_history, name='user_login_history'),
-    path('users/<int:user_id>/transactions/', views.user_transactions, name='user_transactions'),
-    path('users/<int:user_id>/purchases/', views.user_purchases, name='user_purchases'),
-    path('users/<int:user_id>/watch-history/', views.user_watch_history, name='user_watch_history'),
-    path('users/<int:user_id>/edit/', views.user_edit, name='user_edit'),
-    path('users/search/', views.user_search, name='user_search'),
-    path('users/bulk-actions/', views.user_bulk_actions, name='user_bulk_actions'),
-
+    path("users/", views.user_list, name="user_list"),
+    path("users/<int:user_id>/", views.user_detail, name="user_detail"),
+    path(
+        "users/<int:user_id>/login-history/",
+        views.user_login_history,
+        name="user_login_history",
+    ),
+    path(
+        "users/<int:user_id>/transactions/",
+        views.user_transactions,
+        name="user_transactions",
+    ),
+    path("users/<int:user_id>/purchases/", views.user_purchases, name="user_purchases"),
+    path(
+        "users/<int:user_id>/watch-history/",
+        views.user_watch_history,
+        name="user_watch_history",
+    ),
+    path("users/<int:user_id>/edit/", views.user_edit, name="user_edit"),
+    path("users/search/", views.user_search, name="user_search"),
+    path("users/bulk-actions/", views.user_bulk_actions, name="user_bulk_actions"),
     # Purchase & Revenue Management
-    path('purchases/', views.purchase_list, name='purchase_list'),
-    path('purchases/export/', views.export_purchase_orders, name='export_purchase_orders'),
-    path('purchases/<str:order_id>/', views.purchase_detail, name='purchase_detail'),
-    path('purchases/<str:order_id>/refund/',
-         views.purchase_refund, name='purchase_refund'),
-    path('revenue/', views.revenue_dashboard, name='revenue_dashboard'),
-    path('coin-packages/', views.coin_package_management, name='coin_package_management'),
-    path('coin-packages/<int:package_id>/toggle-active/', views.coin_package_toggle_active, name='coin_package_toggle_active'),
-    path('analytics/', views.analytics_dashboard, name='analytics_dashboard'),
-
+    path("purchases/", views.purchase_list, name="purchase_list"),
+    path(
+        "purchases/export/", views.export_purchase_orders, name="export_purchase_orders"
+    ),
+    path("purchases/<str:order_id>/", views.purchase_detail, name="purchase_detail"),
+    path(
+        "purchases/<str:order_id>/refund/",
+        views.purchase_refund,
+        name="purchase_refund",
+    ),
+    path("revenue/", views.revenue_dashboard, name="revenue_dashboard"),
+    path(
+        "coin-packages/", views.coin_package_management, name="coin_package_management"
+    ),
+    path(
+        "coin-packages/<int:package_id>/toggle-active/",
+        views.coin_package_toggle_active,
+        name="coin_package_toggle_active",
+    ),
+    path("analytics/", views.analytics_dashboard, name="analytics_dashboard"),
     # Analytics endpoints
-    path('api/analytics/episode-views/', views.episode_views_api, name='episode_views_api'),
-    path('ajax/analytics-charts/', views.get_analytics_chart_data, name='analytics_charts'),
-    path('ajax/user-analytics/', views.get_user_analytics, name='user_analytics'),
-    path('ajax/revenue-analytics/', views.get_revenue_analytics, name='revenue_analytics'),
-    path('ajax/realtime-analytics/', views.get_realtime_analytics, name='realtime_analytics'),
-    path('ajax/user-actions/', views.handle_user_actions, name='user_actions'),
-
+    path(
+        "api/analytics/episode-views/",
+        views.episode_views_api,
+        name="episode_views_api",
+    ),
+    path(
+        "ajax/analytics-charts/",
+        views.get_analytics_chart_data,
+        name="analytics_charts",
+    ),
+    path("ajax/user-analytics/", views.get_user_analytics, name="user_analytics"),
+    path(
+        "ajax/revenue-analytics/", views.get_revenue_analytics, name="revenue_analytics"
+    ),
+    path(
+        "ajax/realtime-analytics/",
+        views.get_realtime_analytics,
+        name="realtime_analytics",
+    ),
+    path("ajax/user-actions/", views.handle_user_actions, name="user_actions"),
     # Genre Management
-    path('genres/', views.genre_list, name='genre_list'),
-    path('genres/create/', views.genre_create, name='genre_create'),
-    path('genres/<int:genre_id>/edit/', views.genre_edit, name='genre_edit'),
-    path('genres/<int:genre_id>/delete/', views.genre_delete, name='genre_delete'),
-    path('genres/<int:genre_id>/toggle-active/', views.genre_toggle_active, name='genre_toggle_active'),
-
+    path("genres/", views.genre_list, name="genre_list"),
+    path("genres/create/", views.genre_create, name="genre_create"),
+    path("genres/<int:genre_id>/edit/", views.genre_edit, name="genre_edit"),
+    path("genres/<int:genre_id>/delete/", views.genre_delete, name="genre_delete"),
+    path(
+        "genres/<int:genre_id>/toggle-active/",
+        views.genre_toggle_active,
+        name="genre_toggle_active",
+    ),
     # Language Management
-    path('languages/', views.language_list, name='language_list'),
-    path('languages/create/', views.language_create, name='language_create'),
-    path('languages/<int:language_id>/edit/', views.language_edit, name='language_edit'),
-    path('languages/<int:language_id>/delete/', views.language_delete, name='language_delete'),
-    
+    path("languages/", views.language_list, name="language_list"),
+    path("languages/create/", views.language_create, name="language_create"),
+    path(
+        "languages/<int:language_id>/edit/", views.language_edit, name="language_edit"
+    ),
+    path(
+        "languages/<int:language_id>/delete/",
+        views.language_delete,
+        name="language_delete",
+    ),
     # CDN Settings
-    path('settings/cdn/', views.cdn_settings, name='cdn_settings'),
-
+    path("settings/cdn/", views.cdn_settings, name="cdn_settings"),
     # Reports and Analytics
-    path('reports/coin-grants/', views.coin_grant_report, name='coin_grant_report'),
-    path('reports/coins-unlocks/', views.coins_unlock_dashboard, name='coins_unlock_dashboard'),
-    path('reports/top-episodes-unlocks/', views.top_episodes_by_unlocks, name='top_episodes_by_unlocks'),
-    path('reports/top-users-coins/', views.top_users_by_coins, name='top_users_by_coins'),
-    path('reports/order-summary/', views.order_summary_report, name='order_summary_report'),
-    path('reports/order-summary/export/', views.export_order_summary, name='export_order_summary'),
-
+    path("reports/coin-grants/", views.coin_grant_report, name="coin_grant_report"),
+    path(
+        "reports/coins-unlocks/",
+        views.coins_unlock_dashboard,
+        name="coins_unlock_dashboard",
+    ),
+    path(
+        "reports/top-episodes-unlocks/",
+        views.top_episodes_by_unlocks,
+        name="top_episodes_by_unlocks",
+    ),
+    path(
+        "reports/top-users-coins/", views.top_users_by_coins, name="top_users_by_coins"
+    ),
+    path(
+        "reports/order-summary/",
+        views.order_summary_report,
+        name="order_summary_report",
+    ),
+    path(
+        "reports/order-summary/export/",
+        views.export_order_summary,
+        name="export_order_summary",
+    ),
     # Multi-Provider Video Management API (NEW)
-    path('api/episodes/<int:episode_id>/update-provider/', 
-         api_views.update_episode_provider, name='api_update_provider'),
-    path('api/episodes/<int:episode_id>/upload-cloudflare/', 
-         api_views.upload_cloudflare_video, name='api_upload_cloudflare'),
-    path('api/episodes/<int:episode_id>/upload-cloudflare-url/', 
-         api_views.upload_cloudflare_url, name='api_upload_cloudflare_url'),
-    path('api/episodes/<int:episode_id>/upload-bunny/', 
-         api_views.upload_bunny_video, name='api_upload_bunny'),
-    
+    path(
+        "api/episodes/<int:episode_id>/update-provider/",
+        api_views.update_episode_provider,
+        name="api_update_provider",
+    ),
+    path(
+        "api/episodes/<int:episode_id>/upload-cloudflare/",
+        api_views.upload_cloudflare_video,
+        name="api_upload_cloudflare",
+    ),
+    path(
+        "api/episodes/<int:episode_id>/upload-cloudflare-url/",
+        api_views.upload_cloudflare_url,
+        name="api_upload_cloudflare_url",
+    ),
+    path(
+        "api/episodes/<int:episode_id>/upload-bunny/",
+        api_views.upload_bunny_video,
+        name="api_upload_bunny",
+    ),
     # Language-specific video uploads (separate videos per language)
-    path('api/audio-tracks/<str:track_id>/upload-cloudflare/', 
-         api_views.upload_cloudflare_language_video, name='api_upload_cloudflare_language'),
-    path('api/audio-tracks/<str:track_id>/upload-bunny/', 
-         api_views.upload_bunny_language_video, name='api_upload_bunny_language'),
-    
-    path('api/audio-tracks/<str:track_id>/update-video-id/', 
-         api_views.update_audio_track_video_id, name='api_update_track_video_id'),
+    path(
+        "api/audio-tracks/<str:track_id>/upload-cloudflare/",
+        api_views.upload_cloudflare_language_video,
+        name="api_upload_cloudflare_language",
+    ),
+    path(
+        "api/audio-tracks/<str:track_id>/upload-bunny/",
+        api_views.upload_bunny_language_video,
+        name="api_upload_bunny_language",
+    ),
+    path(
+        "api/audio-tracks/<str:track_id>/update-video-id/",
+        api_views.update_audio_track_video_id,
+        name="api_update_track_video_id",
+    ),
     # path('api/episodes/<int:episode_id>/add-language/', api_views.add_episode_language, name='api_add_language'),  # Removed - languages auto-display
-    path('api/audio-tracks/<str:track_id>/refresh-status/', 
-         api_views.refresh_language_version_status, name='api_refresh_language_status'),
-    path('api/episodes/<int:episode_id>/refresh-cloudflare-status/', 
-         api_views.refresh_cloudflare_status, name='api_refresh_cloudflare_status'),
-    path('api/episodes/<int:episode_id>/refresh-bunny-status/', 
-         api_views.refresh_bunny_status, name='api_refresh_bunny_status'),
-    path('api/episodes/<int:episode_id>/remove-cloudflare-video/', 
-         api_views.remove_cloudflare_video, name='api_remove_cloudflare_video'),
-    path('api/episodes/<int:episode_id>/remove-bunny-video/', 
-         api_views.remove_bunny_video, name='api_remove_bunny_video'),
-    path('api/episodes/<int:episode_id>/cloudflare-preview-url/', 
-         api_views.get_cloudflare_preview_url, name='api_cloudflare_preview_url'),
-    path('api/episodes/<int:episode_id>/bunny-preview-url/', 
-         api_views.get_bunny_preview_url, name='api_bunny_preview_url'),
+    path(
+        "api/audio-tracks/<str:track_id>/refresh-status/",
+        api_views.refresh_language_version_status,
+        name="api_refresh_language_status",
+    ),
+    path(
+        "api/episodes/<int:episode_id>/refresh-cloudflare-status/",
+        api_views.refresh_cloudflare_status,
+        name="api_refresh_cloudflare_status",
+    ),
+    path(
+        "api/episodes/<int:episode_id>/refresh-bunny-status/",
+        api_views.refresh_bunny_status,
+        name="api_refresh_bunny_status",
+    ),
+    path(
+        "api/episodes/<int:episode_id>/remove-cloudflare-video/",
+        api_views.remove_cloudflare_video,
+        name="api_remove_cloudflare_video",
+    ),
+    path(
+        "api/episodes/<int:episode_id>/remove-bunny-video/",
+        api_views.remove_bunny_video,
+        name="api_remove_bunny_video",
+    ),
+    path(
+        "api/episodes/<int:episode_id>/cloudflare-preview-url/",
+        api_views.get_cloudflare_preview_url,
+        name="api_cloudflare_preview_url",
+    ),
+    path(
+        "api/episodes/<int:episode_id>/bunny-preview-url/",
+        api_views.get_bunny_preview_url,
+        name="api_bunny_preview_url",
+    ),
 ]

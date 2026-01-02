@@ -2,19 +2,21 @@
 """
 Test script to verify Cloudflare Stream API specifically
 """
-import requests
-from django.conf import settings
 import os
 import sys
-import django
 from pathlib import Path
+
+import requests
+
+import django
+from django.conf import settings
 
 # Add the backend directory to Python path
 backend_dir = Path(__file__).resolve().parent
 sys.path.append(str(backend_dir))
 
 # Set Django settings module
-os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'core.settings')
+os.environ.setdefault("DJANGO_SETTINGS_MODULE", "core.settings")
 
 # Setup Django
 django.setup()
@@ -24,8 +26,8 @@ def test_stream_api_permissions():
     """Test Cloudflare Stream API permissions specifically"""
     print("=== Cloudflare Stream API Test ===")
 
-    account_id = getattr(settings, 'CLOUDFLARE_ACCOUNT_ID', '')
-    api_token = getattr(settings, 'CLOUDFLARE_API_TOKEN', '')
+    account_id = getattr(settings, "CLOUDFLARE_ACCOUNT_ID", "")
+    api_token = getattr(settings, "CLOUDFLARE_API_TOKEN", "")
 
     if not account_id or not api_token:
         print("✗ Missing credentials")
@@ -47,8 +49,8 @@ def test_stream_api_permissions():
         if response.status_code == 200:
             print("✓ Stream API access successful")
             data = response.json()
-            if data.get('success'):
-                videos = data.get('result', [])
+            if data.get("success"):
+                videos = data.get("result", [])
                 print(f"Found {len(videos)} videos in Stream")
                 return True
             else:
@@ -78,7 +80,7 @@ def test_token_verification():
     """Test token verification endpoint"""
     print("\n=== Token Verification Test ===")
 
-    api_token = getattr(settings, 'CLOUDFLARE_API_TOKEN', '')
+    api_token = getattr(settings, "CLOUDFLARE_API_TOKEN", "")
 
     if not api_token:
         print("✗ Missing API token")
@@ -97,9 +99,9 @@ def test_token_verification():
 
         if response.status_code == 200:
             data = response.json()
-            if data.get('success'):
-                result = data.get('result', {})
-                print(f"✓ Token is valid")
+            if data.get("success"):
+                result = data.get("result", {})
+                print("✓ Token is valid")
                 print(f"Token ID: {result.get('id', 'Unknown')}")
                 print(f"Status: {result.get('status', 'Unknown')}")
                 return True
