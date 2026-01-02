@@ -14,7 +14,7 @@ except ImportError:
 
 from modeltranslation.admin import TranslationAdmin, TranslationTabularInline
 
-from .models import Episode, EpisodeMetadata, Genre, Show
+from .models import Episode, EpisodeMetadata, Genre, Show, Season
 from .cloudflare_utils import CloudflareStreamClient, update_episode_from_cloudflare
 
 
@@ -803,8 +803,35 @@ class VideoStreamingSettingsAdmin(admin.ModelAdmin):
         obj.updated_by = request.user
         super().save_model(request, obj, form, change)
 
+from contents.models import Season, Episode
+class EpisodeInline(admin.TabularInline):
+    model = Episode
+    fields = ("title", "is_active")  # no episode_number field
+    extra=0
+    readonly_fields = ("created_at",)
+    show_change_link = True
+
+class SeasonAdmin(admin.ModelAdmin):
+    inlines = [EpisodeInline]
+
+    def save_formset(self, request, form, formset, change):
+        instances = formset.save(commit=False)
+        for obj in instances:
+            # automatically set the show from the parent Season
+            obj.show = form.instance.show
+
+            # automatically assign episode_number
+            # get max episode_number for this show
+            last_episode = Episode.objects.filter(show=obj.show).order_by("-episode_number").first()
+            obj.episode_number = last_episode.episode_number + 1 if last_episode else 1
+
+            obj.save()
+        formset.save_m2m()
+
 
 admin.site.register(Genre, GenreAdmin)
 admin.site.register(Show, ShowAdmin)
 admin.site.register(Episode, EpisodeAdmin)
 admin.site.register(EpisodeMetadata, EpisodeMetadataAdmin)
+admin.site.register(Season, SeasonAdmin)
+

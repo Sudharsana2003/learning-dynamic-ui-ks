@@ -99,6 +99,8 @@ class Episode(models.Model):
     show = models.ForeignKey(Show, on_delete=models.CASCADE, related_name="episodes")
     title = models.CharField(max_length=255)
     episode_number = models.IntegerField()
+    season = models.ForeignKey("Season", on_delete=models.CASCADE,related_name="episodes",null=True,blank=True)
+
 
     # Multi-language video support via django-modeltranslation
     # These fields will be automatically translated for each language:
@@ -1302,3 +1304,23 @@ class EpisodeMetadata(models.Model):
 
     def __str__(self):
         return f"Metadata for {self.episode.title}"
+class Season(models.Model):
+    show = models.ForeignKey(
+        Show,
+        on_delete=models.CASCADE,
+        related_name="seasons"
+    )
+    number = models.PositiveIntegerField()
+    title = models.CharField(max_length=255)
+    description = models.TextField(blank=True)
+    is_active = models.BooleanField(default=True)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        unique_together = ("show", "number")
+        ordering = ["number"]
+
+    def __str__(self):
+        return f"{self.show.title} - Season {self.number}"

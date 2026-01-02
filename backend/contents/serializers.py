@@ -2,7 +2,7 @@ from rest_framework import serializers
 from django.utils import translation
 from utils.translation_utils import get_translated_field_value
 
-from .models import Episode, Genre, Show
+from .models import Episode, Genre, Show, Season
 
 
 class GenreSerializer(serializers.ModelSerializer):
@@ -155,3 +155,23 @@ class EpisodeDetailSerializer(serializers.ModelSerializer):
     def get_title(self, obj):
         """Return translated episode title based on current language"""
         return get_translated_field_value(obj, 'title')
+
+class SeasonSerializer(serializers.ModelSerializer):
+    title = serializers.SerializerMethodField()
+    episodes = EpisodeSerializer(many=True, read_only=True)
+
+    class Meta:
+        model = Season
+        fields = [
+            "id",
+            "show",
+            "number",
+            "title",
+            "is_active",
+            "created_at",
+            "updated_at",
+            "episodes",
+        ]
+
+    def get_title(self, obj):
+        return get_translated_field_value(obj, "title")

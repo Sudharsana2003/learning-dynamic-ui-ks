@@ -1,8 +1,8 @@
 from rest_framework.views import APIView
 from rest_framework.response import Response
-from utils.translation_utils import TranslationMixin
-from .models import Genre, Episode
-from .serializers import GenreSerializer, EpisodeDetailSerializer
+from utils.translation_utils import TranslationMixin, get_translated_field_value
+from .models import Genre, Episode, Season, Show
+from .serializers import GenreSerializer, EpisodeDetailSerializer, SeasonSerializer, ShowSerializer
 
 class GenreListAPIView(TranslationMixin, APIView):
     def get(self, request):
@@ -26,3 +26,19 @@ class EpisodeDetailAPIView(TranslationMixin, APIView):
             return Response({"detail": "Episode not found"}, status=404)
         data = EpisodeDetailSerializer(episode).data
         return Response(data)
+
+class ShowSeasonsAPIView(APIView):
+    def get(self, request, show_id):
+        show = Show.objects.filter(id=show_id, is_active=True).first()
+        if not show:
+            return Response({"detail": "Show not found"}, status=404)
+        
+        seasons = Season.objects.filter(show=show).prefetch_related("episodes").order_by("number")
+        serializer = SeasonSerializer(seasons, many=True)
+        return Response({
+            "show": {
+                "id": show.id,
+                "title": get_translated_field_value(show, "title")
+            },
+            "seasons": serializer.data
+        })
