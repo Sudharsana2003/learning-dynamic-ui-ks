@@ -252,3 +252,87 @@ class LoginHistory(models.Model):
             return f"{self.screen_width}x{self.screen_height}"
         return "Unknown"
 
+
+class UserTicket(models.Model):
+    """User support ticket tracking system for customer service"""
+    
+    id = models.UUIDField(
+        primary_key=True,
+        default=uuid.uuid4,
+        editable=False
+    )
+
+    user = models.ForeignKey(
+        CustomUser,
+        on_delete=models.CASCADE,
+        related_name='support_tickets'
+    )
+
+    email = models.EmailField()
+
+    ticket_description = models.CharField(max_length=1000)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    resolved_at = models.DateTimeField(
+        null=True,
+        blank=True
+    )
+
+    class TicketStatus(models.TextChoices):
+        OPEN = "OPEN", "Open"
+        IN_PROGRESS = "IN_PROGRESS", "In Progress"
+        RESOLVED = "RESOLVED", "Resolved"
+        CLOSED = "CLOSED", "Closed"
+
+    status = models.CharField(
+        max_length=20,
+        choices=TicketStatus.choices,
+        default=TicketStatus.OPEN
+    )
+
+    issue_category = models.CharField(max_length=255)
+
+    class Meta:
+        ordering = ['-created_at']
+        verbose_name = 'User Ticket'
+        verbose_name_plural = 'User Tickets'
+        indexes = [
+            models.Index(fields=['user', '-created_at']),
+            models.Index(fields=['status']),
+            models.Index(fields=['issue_category']),
+        ]
+
+    def __str__(self):
+        return f"Ticket {self.id}"
+
+
+class UserSupportTicketImage(models.Model):
+    """Images attached to user support tickets for issue documentation"""
+    
+    id = models.UUIDField(
+        primary_key=True,
+        default=uuid.uuid4,
+        editable=False
+    )
+
+    ticket = models.ForeignKey(
+        UserTicket,
+        on_delete=models.CASCADE,
+        related_name="images"
+    )
+
+    image = models.ImageField(upload_to="ticket_images/", blank=True, null=True)
+
+    created_at = models.DateTimeField(
+        auto_now_add=True
+    )
+
+    class Meta:
+        ordering = ['-created_at']
+        verbose_name = 'Ticket Image'
+        verbose_name_plural = 'Ticket Images'
+
+    def __str__(self):
+        return f"Image {self.id} for Ticket {self.ticket.id}"
+
