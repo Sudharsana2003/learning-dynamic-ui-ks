@@ -50,6 +50,8 @@ interface UserPreferencesContextType {
     name: string;
     is_translation_supported: boolean;
   }>;
+  // Profile image management
+  updateProfileImage: (imageUri: string | null) => Promise<void>;
 }
 
 const UserPreferencesContext = createContext<UserPreferencesContextType | undefined>(undefined);
@@ -284,6 +286,54 @@ export const UserPreferencesProvider: React.FC<UserPreferencesProviderProps> = (
     [translationLanguages]
   );
 
+  // Update profile image (upload new or delete)
+  const updateProfileImage = useCallback(async (imageUri: string | null) => {
+    try {
+      if (imageUri === null) {
+        await apiClient.patch('/user/profile/update/', {
+          image: null,
+        });
+        setUserProfile((prev) => (prev ? { ...prev, image: null } : null));
+      } else {
+        const optimisticImageUri = `${imageUri}?t=${Date.now()}`;
+        setUserProfile((prev) => (prev ? { ...prev, image: optimisticImageUri } : null));
+
+        const formData = new FormData();
+        const filename = imageUri.split('/').pop() || 'profile.jpg';
+        const match = /\.(\w+)$/.exec(filename);
+        const type = match ? `image/${match[1]}` : 'image/jpeg';
+
+        formData.append('image', {
+          uri: imageUri,
+          name: filename,
+          type,
+        } as any);
+
+        const response = await apiClient.patch('/user/profile/update/', formData, {
+          headers: {
+            'Content-Type': 'multipart/form-data',
+          },
+        });
+
+        const backendImageUrl = response.data?.image;
+        if (backendImageUrl) {
+          const separator = backendImageUrl.includes('?') ? '&' : '?';
+          const cacheBustedUrl = `${backendImageUrl}${separator}t=${Date.now()}`;
+          setUserProfile((prev) => (prev ? { ...prev, image: cacheBustedUrl } : null));
+        }
+      }
+    } catch (error) {
+      console.error('[UserPreferences] Error updating profile image:', error);
+      try {
+        const response = await apiClient.get('/user/profile/');
+        setUserProfile((prev) => (prev ? { ...prev, image: response.data?.image } : null));
+      } catch (revertError) {
+        console.error('[UserPreferences] Error reverting image:', revertError);
+      }
+      throw error; // Re-throw so the caller can handle it
+    }
+  }, []);
+
   return (
     <UserPreferencesContext.Provider
       value={{
@@ -297,6 +347,7 @@ export const UserPreferencesProvider: React.FC<UserPreferencesProviderProps> = (
         userProfile,
         isProfileLoading,
         translationLanguages,
+        updateProfileImage,
       }}
     >
       {children}

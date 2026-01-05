@@ -64,7 +64,7 @@ class LanguageUpdateSerializer(serializers.Serializer):
 
 class UserProfileSerializer(serializers.ModelSerializer):
     coin_balance = serializers.SerializerMethodField()
-    image = serializers.ImageField()
+    image = serializers.ImageField(allow_null=True, required=False)
     audio_language = LanguageSerializer(read_only=True)
     app_language = LanguageSerializer(read_only=True)
 

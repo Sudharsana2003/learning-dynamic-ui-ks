@@ -196,6 +196,23 @@
     "profile_error": "Profile Error",
     "profile_error_message": "Unable to load profile. Please try logging out and back in."
   },
+  "profile_picture": {
+    "title": "Profile Photo",
+    "edit_photo": "Profile Photo",
+    "camera": "Camera",
+    "gallery": "Gallery",
+    "delete": "Delete",
+    "permission_required": "Permission Required",
+    "camera_permission_message": "Camera permission is required to take a photo.",
+    "gallery_permission_message": "Photo library permission is required to select a photo.",
+    "error": "Error",
+    "camera_error": "Failed to open camera. Please try again.",
+    "gallery_error": "Failed to open gallery. Please try again.",
+    "update_error": "Failed to update profile photo. Please try again.",
+    "delete_title": "Delete Photo",
+    "delete_message": "Are you sure you want to delete your profile photo?",
+    "delete_error": "Failed to delete profile photo. Please try again."
+  },
   "settings_modal": {
     "title": "Settings",
     "audio_language": "Audio Language",

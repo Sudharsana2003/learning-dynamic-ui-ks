@@ -213,7 +213,15 @@ const ProfileScreen = () => {
           {/* User Profile Section */}
           <View>
             <View style={styles.userInfo}>
-              <View style={styles.avatarContainer}>
+              <TouchableOpacity
+                style={styles.avatarContainer}
+                onPress={() =>
+                  navigation.navigate('ProfilePictureScreen', {
+                    imageUri: userProfile?.image || undefined,
+                  })
+                }
+                activeOpacity={0.8}
+              >
                 {userProfile?.image ? (
                   <Image source={{ uri: userProfile.image }} style={styles.avatarImage} />
                 ) : (
@@ -223,7 +231,7 @@ const ProfileScreen = () => {
                     </GlobalText>
                   </View>
                 )}
-              </View>
+              </TouchableOpacity>
               <View style={styles.userDetails}>
                 <GlobalText style={[typography.heading2, styles.userName]}>
                   {userProfile?.full_name || t('profile_screen.default_user_name')}
