@@ -629,6 +629,356 @@ def remove_bunny_video(request, episode_id):
 
 
 @login_required
+@requires_content_manager
+@require_http_methods(["POST"])
+def remove_language_specific_video(request, track_id):
+    """
+    Remove language-specific video from episode and delete from CDN provider.
+
+    Deletes video from Cloudflare or Bunny CDN for a specific language.
+    Example: Delete Tamil Cloudflare video without affecting Kannada/Malayalam videos.
+
+    track_id format: "{episode_id}_{language_code}" (e.g., "123_ta" for Tamil)
+    Request body: {"provider": "cloudflare" or "bunny"}
+    """
+    try:
+        import json
+
+        data = json.loads(request.body)
+
+        # Parse track_id to get episode_id and language_code
+        parts = track_id.split("_")
+        if len(parts) < 2:
+            return JsonResponse({"error": "Invalid track_id format"}, status=400)
+
+        episode_id = "_".join(parts[:-1])
+        language_code = parts[-1]
+
+        episode = get_object_or_404(Episode, id=episode_id)
+
+        provider = data.get("provider")
+        if provider not in ["cloudflare", "bunny"]:
+            return JsonResponse({"error": "Invalid provider"}, status=400)
+
+        # Get current video ID for this language
+        video_id = episode.get_language_video_id(language_code, provider)
+
+        if not video_id:
+            return JsonResponse(
+                {"error": f"No {provider} video found for this language"}, status=400
+            )
+
+        # Delete video from provider
+        if provider == "cloudflare":
+            from contents.cloudflare_utils import CloudflareStreamClient
+
+            client = CloudflareStreamClient()
+            delete_response = client.delete_video(video_id)
+        else:  # bunny
+            from contents.bunny_stream_utils import BunnyStreamClient
+
+            client = BunnyStreamClient()
+            delete_response = client.delete_video(video_id)
+
+        if not delete_response.success:
+            logger.warning(
+                f"Failed to delete {provider} video {video_id} for language {language_code}: {delete_response.error}"
+            )
+            # Continue with database cleanup even if API deletion fails
+
+        # Clear video data from database
+        episode.set_language_video_id(language_code, "", provider)
+        episode.set_language_status(language_code, "pending", provider)
+        episode.save()
+
+        return JsonResponse(
+            {
+                "success": True,
+                "deleted_from_provider": delete_response.success,
+                "message": (
+                    f"{provider.capitalize()} video removed successfully"
+                    if delete_response.success
+                    else f"Video removed from database ({provider} deletion failed)"
+                ),
+            }
+        )
+
+    except Exception as e:
+        logger.error(f"Error removing language video: {e}")
+        return JsonResponse({"error": str(e)}, status=500)
+
+
+@login_required
+@requires_content_manager
+@require_http_methods(["PUT", "POST"])
+def replace_language_specific_video(request, track_id):
+    """
+    Replace language-specific video with upload-first approach (prevents data loss).
+    Same URL, two steps based on HTTP method.
+
+    PUT (Step 1 - Start Replace):
+    - Generates new upload URL (creates placeholder video)
+    - Returns upload URL + old video ID
+    - Does NOT delete old video or update DB yet
+
+    POST (Step 2 - Confirm Replace):
+    - Updates DB to new video ID
+    - Deletes old video from provider
+    - Completes replacement
+
+    track_id format: "{episode_id}_{language_code}" (e.g., "123_ta" for Tamil)
+
+    PUT body: {
+        "provider": "cloudflare" or "bunny",
+        "file_size": size in bytes (optional, default 200MB),
+        "use_basic": true/false (optional, Cloudflare only)
+    }
+
+    POST body: {
+        "provider": "cloudflare" or "bunny",
+        "new_video_id": "uploaded_video_id",
+        "old_video_id": "video_to_delete"
+    }
+    """
+    from django.db import transaction
+
+    if request.method == "PUT":
+        # STEP 1: Generate upload URL (no deletion, no DB changes)
+        logger.info(f"=== REPLACE START === track_id={track_id}")
+
+        try:
+            data = json.loads(request.body)
+
+            # Parse track_id
+            parts = track_id.split("_")
+            if len(parts) < 2:
+                return JsonResponse({"error": "Invalid track_id format"}, status=400)
+
+            episode_id = "_".join(parts[:-1])
+            language_code = parts[-1]
+            logger.info(f"Replace Start: episode_id={episode_id}, lang={language_code}")
+
+            provider = data.get("provider")
+            if provider not in ["cloudflare", "bunny"]:
+                return JsonResponse({"error": "Invalid provider"}, status=400)
+
+            episode = get_object_or_404(Episode, id=episode_id)
+            language = get_object_or_404(Language, code=language_code)
+
+            # Get old video ID
+            old_video_id = episode.get_language_video_id(language_code, provider)
+            if not old_video_id:
+                return JsonResponse(
+                    {"error": f"No {provider} video to replace"}, status=400
+                )
+
+            logger.info(f"Replace Start: old={old_video_id}, provider={provider}")
+
+            # Generate upload URL for new video
+            file_size = data.get("file_size", 200 * 1024 * 1024)
+            use_basic = data.get("use_basic", False)
+
+            if provider == "cloudflare":
+                from contents.cloudflare_utils import CloudflareStreamClient
+
+                client = CloudflareStreamClient()
+
+                if use_basic:
+                    response = client.create_direct_upload()
+                else:
+                    response = client.create_tus_upload(file_size=file_size)
+
+                if not response.success:
+                    return JsonResponse(
+                        {"error": f"Upload URL creation failed: {response.error}"},
+                        status=500,
+                    )
+
+                upload_url = response.data["uploadURL"]
+                new_video_id = response.data["uid"]
+                logger.info(f"Replace Start: new Cloudflare video={new_video_id}")
+
+            else:  # bunny
+                from contents.bunny_stream_utils import BunnyStreamClient
+
+                try:
+                    client = BunnyStreamClient()
+                except ValueError:
+                    return JsonResponse(
+                        {"error": "Bunny CDN not configured"}, status=500
+                    )
+
+                title = f"{episode.show.title} - Ep {episode.episode_number} ({language.name})"
+                response = client.create_direct_upload(title=title, collection_id="")
+
+                if not response.success:
+                    return JsonResponse(
+                        {"error": f"Upload URL creation failed: {response.error}"},
+                        status=500,
+                    )
+
+                new_video_id = response.data.get("guid")
+                upload_url = response.data.get("uploadURL")
+                access_key = response.data.get("accessKey")
+
+                if not new_video_id or not upload_url:
+                    return JsonResponse(
+                        {"error": "Invalid Bunny CDN response"}, status=500
+                    )
+
+                logger.info(f"Replace Start: new Bunny video={new_video_id}")
+
+            logger.info(
+                f"=== REPLACE START SUCCESS === new={new_video_id}, old={old_video_id} (kept)"
+            )
+
+            result = {
+                "success": True,
+                "upload_url": upload_url,
+                "video_id": new_video_id,
+                "old_video_id": old_video_id,
+                "provider": provider,
+                "message": f"Upload to {new_video_id}. Old video kept until confirmation.",
+            }
+
+            if provider == "bunny":
+                result["access_key"] = access_key
+
+            return JsonResponse(result)
+
+        except Episode.DoesNotExist:
+            return JsonResponse({"error": "Episode not found"}, status=404)
+        except Exception as e:
+            logger.error(f"Replace Start ERROR: {e}", exc_info=True)
+            return JsonResponse({"error": str(e)}, status=500)
+
+    else:  # POST - Confirm replace
+        # STEP 2: Update DB + Delete old video
+        logger.info(f"=== REPLACE CONFIRM === track_id={track_id}")
+
+        try:
+            data = json.loads(request.body)
+
+            # Parse track_id
+            parts = track_id.split("_")
+            if len(parts) < 2:
+                return JsonResponse({"error": "Invalid track_id format"}, status=400)
+
+            episode_id = "_".join(parts[:-1])
+            language_code = parts[-1]
+
+            provider = data.get("provider")
+            new_video_id = data.get("new_video_id")
+            old_video_id = data.get("old_video_id")
+
+            if provider not in ["cloudflare", "bunny"]:
+                return JsonResponse({"error": "Invalid provider"}, status=400)
+
+            if not new_video_id or not old_video_id:
+                return JsonResponse(
+                    {"error": "Missing new_video_id or old_video_id"}, status=400
+                )
+
+            logger.info(
+                f"Replace Confirm: provider={provider}, new={new_video_id}, old={old_video_id}"
+            )
+
+            # Get client
+            if provider == "cloudflare":
+                from contents.cloudflare_utils import CloudflareStreamClient
+
+                client = CloudflareStreamClient()
+            else:
+                from contents.bunny_stream_utils import BunnyStreamClient
+
+                try:
+                    client = BunnyStreamClient()
+                except ValueError:
+                    return JsonResponse(
+                        {"error": "Bunny CDN not configured"}, status=500
+                    )
+
+            # Verify new video uploaded
+            logger.info(f"Replace Confirm: Verifying new video {new_video_id}")
+            video_response = client.get_video_details(new_video_id)
+
+            if not video_response.success:
+                return JsonResponse(
+                    {"error": f"Cannot verify new video: {video_response.error}"},
+                    status=500,
+                )
+
+            video_status = video_response.data.get("status", "unknown")
+            logger.info(f"Replace Confirm: New video status={video_status}")
+
+            if video_status in ["failed", "error", "unknown"]:
+                return JsonResponse(
+                    {"error": f"New video upload failed (status: {video_status})"},
+                    status=400,
+                )
+
+            # Update DB first (atomic)
+            with transaction.atomic():
+                logger.info("Replace Confirm: Updating DB")
+                episode = Episode.objects.select_for_update().get(id=episode_id)
+
+                # Verify old video ID matches DB
+                current_video_id = episode.get_language_video_id(
+                    language_code, provider
+                )
+                if current_video_id != old_video_id:
+                    logger.warning(
+                        f"Replace Confirm: ID mismatch - DB has {current_video_id}, using it"
+                    )
+                    old_video_id = current_video_id
+
+                # Update to new video
+                episode.set_language_video_id(language_code, new_video_id, provider)
+
+                new_status = "ready" if video_status == "ready" else "processing"
+                episode.set_language_status(language_code, new_status, provider)
+                episode.save()
+                logger.info(
+                    f"Replace Confirm: DB updated - video_id={new_video_id}, status={new_status}"
+                )
+
+            # Delete old video
+            logger.info(f"Replace Confirm: Deleting old video {old_video_id}")
+            delete_response = client.delete_video(old_video_id)
+
+            if delete_response.success:
+                logger.info(f"Replace Confirm: Old video {old_video_id} DELETED")
+                old_deleted = True
+            else:
+                logger.warning(
+                    f"Replace Confirm: Delete failed - {delete_response.error}"
+                )
+                old_deleted = False
+
+            logger.info(
+                f"=== REPLACE CONFIRM SUCCESS === old={old_video_id}, new={new_video_id}, deleted={old_deleted}"
+            )
+
+            return JsonResponse(
+                {
+                    "success": True,
+                    "video_id": new_video_id,
+                    "old_video_id": old_video_id,
+                    "old_deleted": old_deleted,
+                    "status": new_status,
+                    "message": f"Replace complete. Using {new_video_id}."
+                    + ("" if old_deleted else f" (Old {old_video_id} may still exist)"),
+                }
+            )
+
+        except Episode.DoesNotExist:
+            return JsonResponse({"error": "Episode not found"}, status=404)
+        except Exception as e:
+            logger.error(f"Replace Confirm ERROR: {e}", exc_info=True)
+            return JsonResponse({"error": str(e)}, status=500)
+
+
+@login_required
 @requires_any_cms_role
 @require_http_methods(["GET"])
 def get_cloudflare_preview_url(request, episode_id):

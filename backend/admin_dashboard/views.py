@@ -3355,7 +3355,7 @@ def genre_list(request):
 @login_required
 @requires_content_manager
 def genre_create(request):
-    """Create new genre - Content Manager+ access"""
+    """Create new genre with multi-language support - Content Manager+ access"""
     if request.method == "POST":
         name = request.POST.get("name", "").strip()
         display_order = request.POST.get("display_order", 0)
@@ -3364,26 +3364,61 @@ def genre_create(request):
 
         if not name:
             messages.error(request, "Genre name is required.")
+            from django.conf import settings
+
             return render(
-                request, "admin_dashboard/genre_form.html", {"form_data": request.POST}
+                request,
+                "admin_dashboard/genre_form.html",
+                {"form_data": request.POST, "languages": settings.LANGUAGES},
             )
 
         # Check if genre already exists
         if Genre.objects.filter(name__iexact=name).exists():
             messages.error(request, f'Genre "{name}" already exists.')
+            from django.conf import settings
+
             return render(
-                request, "admin_dashboard/genre_form.html", {"form_data": request.POST}
+                request,
+                "admin_dashboard/genre_form.html",
+                {"form_data": request.POST, "languages": settings.LANGUAGES},
             )
 
         try:
             genre = Genre.objects.create(
+                # English (required)
                 name=name,
+                # Tamil translation (store NULL if empty)
+                name_ta=request.POST.get("name_ta", "").strip() or None,
+                # Telugu translation (store NULL if empty)
+                name_te=request.POST.get("name_te", "").strip() or None,
+                # Kannada translation (store NULL if empty)
+                name_kn=request.POST.get("name_kn", "").strip() or None,
+                # Malayalam translation (store NULL if empty)
+                name_ml=request.POST.get("name_ml", "").strip() or None,
+                # Other fields
                 display_order=int(display_order) if display_order else 0,
                 is_active=is_active,
                 tag_image=tag_image,
             )
 
-            messages.success(request, f'Genre "{genre.name}" created successfully.')
+            # Count how many languages have translations
+            translation_count = sum(
+                [
+                    bool(genre.name_ta),
+                    bool(genre.name_te),
+                    bool(genre.name_kn),
+                    bool(genre.name_ml),
+                ]
+            )
+
+            if translation_count > 0:
+                messages.success(
+                    request,
+                    f'Genre "{genre.name}" created with {translation_count + 1} language(s)!',
+                )
+            else:
+                messages.success(request, f'Genre "{genre.name}" created successfully!')
+                messages.info(request, "Tip: Add translations by editing the genre.")
 
             # Track event
             capture_event(
@@ -3393,6 +3428,7 @@ def genre_create(request):
                     "genre_id": genre.id,
                     "genre_name": genre.name,
                     "user_id": request.user.id,
+                    "translation_count": translation_count,
                 },
             )
 
@@ -3402,8 +3438,11 @@ def genre_create(request):
             logger.error(f"Error creating genre: {str(e)}")
             messages.error(request, f"Error creating genre: {str(e)}")
 
+    from django.conf import settings
+
     context = {
         "is_edit": False,
+        "languages": settings.LANGUAGES,
     }
 
     return render(request, "admin_dashboard/genre_form.html", context)
@@ -3412,7 +3451,7 @@ def genre_create(request):
 @login_required
 @requires_content_reader
 def genre_edit(request, genre_id):
-    """Edit existing genre - Content Manager+ access"""
+    """Edit existing genre with multi-language support - Content Manager+ access"""
     genre = get_object_or_404(Genre, id=genre_id)
 
     if request.method == "POST":
@@ -3423,23 +3462,52 @@ def genre_edit(request, genre_id):
 
         if not name:
             messages.error(request, "Genre name is required.")
+            from django.conf import settings
+
             return render(
                 request,
                 "admin_dashboard/genre_form.html",
-                {"genre": genre, "is_edit": True, "form_data": request.POST},
+                {
+                    "genre": genre,
+                    "is_edit": True,
+                    "form_data": request.POST,
+                    "languages": settings.LANGUAGES,
+                },
             )
 
         # Check if genre name already exists (excluding current genre)
         if Genre.objects.filter(name__iexact=name).exclude(id=genre_id).exists():
             messages.error(request, f'Genre "{name}" already exists.')
+            from django.conf import settings
+
             return render(
                 request,
                 "admin_dashboard/genre_form.html",
-                {"genre": genre, "is_edit": True, "form_data": request.POST},
+                {
+                    "genre": genre,
+                    "is_edit": True,
+                    "form_data": request.POST,
+                    "languages": settings.LANGUAGES,
+                },
             )
 
         try:
+            # English (required)
             genre.name = name
+
+            # Tamil translation (store NULL if empty)
+            genre.name_ta = request.POST.get("name_ta", "").strip() or None
+
+            # Telugu translation (store NULL if empty)
+            genre.name_te = request.POST.get("name_te", "").strip() or None
+
+            # Kannada translation (store NULL if empty)
+            genre.name_kn = request.POST.get("name_kn", "").strip() or None
+
+            # Malayalam translation (store NULL if empty)
+            genre.name_ml = request.POST.get("name_ml", "").strip() or None
+
+            # Other fields
             genre.display_order = int(display_order) if display_order else 0
             genre.is_active = is_active
             if tag_image:
@@ -3465,9 +3533,12 @@ def genre_edit(request, genre_id):
             logger.error(f"Error updating genre: {str(e)}")
             messages.error(request, f"Error updating genre: {str(e)}")
 
+    from django.conf import settings
+
     context = {
         "genre": genre,
         "is_edit": True,
+        "languages": settings.LANGUAGES,
     }
 
     return render(request, "admin_dashboard/genre_form.html", context)
