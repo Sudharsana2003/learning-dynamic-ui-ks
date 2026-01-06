@@ -1,6 +1,7 @@
 /**
  * Responsive Design Utilities
  *
+ *
  * Provides responsive font scaling and dimension utilities for consistent
  * typography and layout across different screen sizes and accessibility settings.
  */
@@ -77,6 +78,7 @@ export const isLargeScreen = (): boolean => {
  * Gets responsive card dimensions for show cards
  * Adjusts card sizes based on screen width while maintaining aspect ratios
  *
+ *
  * @param variant - Card variant type
  * @returns Responsive card dimensions
  */
@@ -84,8 +86,8 @@ export const getResponsiveCardDimensions = (
   variant: 'default' | 'comingSoon' | 'wide' | 'small'
 ) => {
   const baseMetrics = {
-    default: { W: 133, H: 272, IMAGE_H: 191, GAP: 10 },
-    comingSoon: { W: 133, H: 272, IMAGE_H: 191, GAP: 10 },
+    default: { W: 133, H: 250, IMAGE_H: 191, GAP: 10 },
+    comingSoon: { W: 133, H: 230, IMAGE_H: 191, GAP: 10 },
     wide: { W: 208, H: 253, IMAGE_H: 130, GAP: 10 },
     small: { W: 110, H: 205, IMAGE_H: 145, GAP: 8 },
   };

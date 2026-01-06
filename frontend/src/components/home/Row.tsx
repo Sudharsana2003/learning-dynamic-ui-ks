@@ -6,12 +6,7 @@ import EnhancedShowCard, { enhancedCardMetrics } from './EnhancedShowCard';
 import { Show, PaginationInfo } from '../../types/types';
 import ComingSoonLock from '@assets/homeScreen/ComingSoonLock.svg';
 import { typography } from 'theme/typography';
-import {
-  scaleSize,
-  getResponsiveSpacing,
-  scaleFontSize,
-  isCompactDevice,
-} from '../../utils/responsiveUtils';
+import { scaleSize, getResponsiveSpacing, scaleFontSize } from '../../utils/responsiveUtils';
 
 type Variant = 'default' | 'comingSoon' | 'wide' | 'enhanced';
 
@@ -121,7 +116,6 @@ const Row = React.memo(function Row({
         renderItem={renderCard}
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.hList}
-        style={{ minHeight: getRowHeight() }} // Dynamic height based on screen size and text scaling
         onEndReached={handleEndReached}
         onEndReachedThreshold={0.5}
         ListFooterComponent={renderFooter}
@@ -131,10 +125,10 @@ const Row = React.memo(function Row({
 });
 
 const styles = StyleSheet.create({
-  section: { marginTop: scaleSize(2) },
+  section: {},
   header: {
-    paddingHorizontal: getResponsiveSpacing(16),
-    paddingVertical: getResponsiveSpacing(4), // Small vertical padding for better section title spacing
+    paddingHorizontal: scaleSize(12),
+    paddingVertical: scaleSize(24),
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -143,7 +137,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: scaleSize(5),
-    marginBottom: scaleSize(8), // Reduced from 15 to 8
   },
   hList: {
     paddingHorizontal: getResponsiveSpacing(12),

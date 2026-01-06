@@ -1,6 +1,7 @@
 /**
  * Enhanced Show Card Component
  *
+ *
  * Inspired by Continue Watching card design with gradient overlay,
  * play icon, and polished visual treatment for Latest Releases section.
  */
@@ -27,7 +28,7 @@ type Props = {
 // Match Continue Watching section dimensions exactly
 const { width: screenWidth } = Dimensions.get('window');
 const ITEM_WIDTH = screenWidth * 0.4;
-const ITEM_HEIGHT = ITEM_WIDTH * 1.2;
+const ITEM_HEIGHT = ITEM_WIDTH * 1.415;
 
 export const enhancedCardMetrics = () => {
   return {
@@ -160,12 +161,12 @@ const styles = StyleSheet.create({
   // Episode Count Badge
   episodeBadge: {
     position: 'absolute',
-    top: scaleSize(8),
-    right: scaleSize(8),
-    backgroundColor: 'rgba(0,0,0,0.7)',
+    top: scaleSize(12),
+    right: scaleSize(12),
+    backgroundColor: '#212121',
     paddingHorizontal: scaleSize(8),
     paddingVertical: scaleSize(4),
-    borderRadius: scaleSize(12),
+    borderRadius: 5,
     zIndex: 8,
   },
   episodeBadgeText: {
@@ -190,15 +191,14 @@ const styles = StyleSheet.create({
 
   // Info Section - Match Continue Watching font styles
   infoContainer: {
-    paddingTop: scaleSize(8),
+    paddingTop: scaleSize(12),
+    gap: scaleSize(8),
   },
   title: {
     ...cardTypography.showTitle,
-    marginBottom: scaleSize(2),
   },
   genre: {
     ...cardTypography.genreText,
-    marginTop: scaleSize(2),
   },
 });
 

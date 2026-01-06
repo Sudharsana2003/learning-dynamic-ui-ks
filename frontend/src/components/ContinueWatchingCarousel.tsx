@@ -13,6 +13,7 @@ import * as Haptics from 'expo-haptics';
 import { useTranslation } from 'react-i18next';
 import { ContinueWatchingSeries } from '../api/continueWatching';
 import { cardTypography } from '../theme/typography';
+import { scaleSize } from '@/utils/responsiveUtils';
 
 interface ContinueWatchingCarouselProps {
   series: ContinueWatchingSeries[];
@@ -22,7 +23,7 @@ interface ContinueWatchingCarouselProps {
 
 const { width: screenWidth } = Dimensions.get('window');
 const ITEM_WIDTH = screenWidth * 0.4;
-const ITEM_HEIGHT = ITEM_WIDTH * 1.2;
+const ITEM_HEIGHT = ITEM_WIDTH * 1.415;
 
 export const ContinueWatchingCarousel: React.FC<ContinueWatchingCarouselProps> = ({
   series,
@@ -106,16 +107,14 @@ export const ContinueWatchingCarousel: React.FC<ContinueWatchingCarouselProps> =
 };
 
 const styles = StyleSheet.create({
-  container: {
-    marginVertical: 16,
-  },
+  container: {},
   sectionTitle: {
     ...cardTypography.sectionTitle,
-    marginBottom: 12,
-    marginHorizontal: 16,
+    marginBottom: scaleSize(24),
+    paddingHorizontal: scaleSize(12),
   },
   scrollContainer: {
-    paddingHorizontal: 12,
+    paddingHorizontal: scaleSize(10),
   },
   seriesCard: {
     width: ITEM_WIDTH,
@@ -145,22 +144,23 @@ const styles = StyleSheet.create({
   },
   episodeOverlay: {
     position: 'absolute',
-    bottom: 12,
-    left: 12,
-    right: 12,
+    bottom: 8,
+    left: 8,
+    backgroundColor: '#212121',
+    paddingHorizontal: scaleSize(8),
+    paddingVertical: scaleSize(4),
+    borderRadius: 5,
   },
   nextEpisodeText: {
-    ...cardTypography.overlayText,
-    textShadowColor: 'rgba(0,0,0,0.5)',
-    textShadowOffset: { width: 1, height: 1 },
-    textShadowRadius: 2,
+    ...cardTypography.episodeTitle,
+    color: '#FFFFFF',
   },
   seriesInfo: {
-    marginTop: 8,
+    paddingTop: scaleSize(12),
+    gap: scaleSize(8),
   },
   seriesTitle: {
     ...cardTypography.showTitle,
-    marginBottom: 2,
   },
   episodeInfo: {
     ...cardTypography.episodeTitle,
