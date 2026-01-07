@@ -87,10 +87,10 @@
                                            {% if lang_code == 'en' %}required autofocus{% else %}{% endif %}
                                            {% if mode == 'edit' and show %}
                                                {% if lang_code == 'en' %}value="{{ show.title }}"
-                                               {% elif lang_code == 'ta' %}value="{{ show.title_ta }}"
-                                               {% elif lang_code == 'te' %}value="{{ show.title_te }}"
-                                               {% elif lang_code == 'kn' %}value="{{ show.title_kn }}"
-                                               {% elif lang_code == 'ml' %}value="{{ show.title_ml }}"{% endif %}
+                                               {% elif lang_code == 'ta' %}value="{{ show.title_ta|default:'' }}"
+                                               {% elif lang_code == 'te' %}value="{{ show.title_te|default:'' }}"
+                                               {% elif lang_code == 'kn' %}value="{{ show.title_kn|default:'' }}"
+                                               {% elif lang_code == 'ml' %}value="{{ show.title_ml|default:'' }}"{% endif %}
                                            {% endif %}
                                            placeholder="Enter show title in {{ lang_name }}...">
                                     <div class="form-text">
@@ -111,14 +111,7 @@
                                               name="description{% if lang_code != 'en' %}_{{ lang_code }}{% endif %}"
                                               data-lang="{{ lang_code }}"
                                               rows="4"
-                                              {% if mode == 'edit' and show %}
-                                                  {% if lang_code == 'en' %}value="{{ show.description }}"
-                                                  {% elif lang_code == 'ta' %}value="{{ show.description_ta }}"
-                                                  {% elif lang_code == 'te' %}value="{{ show.description_te }}"
-                                                  {% elif lang_code == 'kn' %}value="{{ show.description_kn }}"
-                                                  {% elif lang_code == 'ml' %}value="{{ show.description_ml }}"{% endif %}
-                                              {% endif %}
-                                              placeholder="Describe what your show is about in {{ lang_name }}...">{% if mode == 'edit' and show %}{% if lang_code == 'en' %}{{ show.description }}{% elif lang_code == 'ta' %}{{ show.description_ta }}{% elif lang_code == 'te' %}{{ show.description_te }}{% elif lang_code == 'kn' %}{{ show.description_kn }}{% elif lang_code == 'ml' %}{{ show.description_ml }}{% endif %}{% endif %}</textarea>
+                                              placeholder="Describe what your show is about in {{ lang_name }}...">{% if mode == 'edit' and show %}{% if lang_code == 'en' %}{{ show.description }}{% elif lang_code == 'ta' %}{{ show.description_ta|default:'' }}{% elif lang_code == 'te' %}{{ show.description_te|default:'' }}{% elif lang_code == 'kn' %}{{ show.description_kn|default:'' }}{% elif lang_code == 'ml' %}{{ show.description_ml|default:'' }}{% endif %}{% endif %}</textarea>
                                     <div class="form-text">
                                         {% if lang_code == 'en' %}
                                             Detailed description of the show content
@@ -170,7 +163,7 @@
                         <div class="col-md-6 mb-3">
                             <label for="thumbnail" class="form-label">Thumbnail URL</label>
                             <input type="url" class="form-control" id="thumbnail" name="thumbnail"
-                                   {% if mode == 'edit' and show %}value="{{ show.thumbnail }}"{% endif %}
+                                   {% if mode == 'edit' and show %}value="{{ show.thumbnail|default:'' }}"{% endif %}
                                    placeholder="https://example.com/thumbnail.jpg">
                             <div class="form-text">Cloudflare or external URL for show thumbnail</div>
                         </div>
@@ -179,7 +172,7 @@
                     <div class="mb-3">
                         <label for="tags" class="form-label">Tags</label>
                         <input type="text" class="form-control" id="tags" name="tags"
-                               {% if mode == 'edit' and show %}value="{{ show.tags }}"{% endif %}
+                               {% if mode == 'edit' and show %}value="{{ show.tags|default:'' }}"{% endif %}
                                placeholder="comedy, drama, romance">
                         <div class="form-text">Comma-separated tags for better discovery</div>
                     </div>

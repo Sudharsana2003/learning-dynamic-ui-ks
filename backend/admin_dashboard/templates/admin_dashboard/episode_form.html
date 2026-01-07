@@ -86,10 +86,10 @@
                                            {% if lang_code == 'en' %}required{% endif %}
                                            {% if mode == 'edit' and episode %}
                                                {% if lang_code == 'en' %}value="{{ episode.title }}"
-                                               {% elif lang_code == 'ta' %}value="{{ episode.title_ta }}"
-                                               {% elif lang_code == 'te' %}value="{{ episode.title_te }}"
-                                               {% elif lang_code == 'kn' %}value="{{ episode.title_kn }}"
-                                               {% elif lang_code == 'ml' %}value="{{ episode.title_ml }}"{% endif %}
+                                               {% elif lang_code == 'ta' %}value="{{ episode.title_ta|default:'' }}"
+                                               {% elif lang_code == 'te' %}value="{{ episode.title_te|default:'' }}"
+                                               {% elif lang_code == 'kn' %}value="{{ episode.title_kn|default:'' }}"
+                                               {% elif lang_code == 'ml' %}value="{{ episode.title_ml|default:'' }}"{% endif %}
                                            {% endif %}
                                            placeholder="Enter episode title in {{ lang_name }}...">
                                     <div class="form-text">

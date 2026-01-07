@@ -316,28 +316,44 @@ def show_create(request):
     if request.method == "POST":
         try:
             with transaction.atomic():
+                title = request.POST.get("title", "").strip()
+
+                # Check for duplicate title (case-insensitive)
+                if Show.objects.filter(title__iexact=title).exists():
+                    messages.error(
+                        request,
+                        f'A show with the title "{title}" already exists. Please choose a different title.',
+                    )
+                    raise ValueError("Duplicate title")
+
                 show = Show.objects.create(
                     # English (required)
-                    title=request.POST.get("title"),
-                    description=request.POST.get("description", ""),
-                    # Tamil translations
-                    title_ta=request.POST.get("title_ta", ""),
-                    description_ta=request.POST.get("description_ta", ""),
-                    # Telugu translations
-                    title_te=request.POST.get("title_te", ""),
-                    description_te=request.POST.get("description_te", ""),
-                    # Kannada translations
-                    title_kn=request.POST.get("title_kn", ""),
-                    description_kn=request.POST.get("description_kn", ""),
-                    # Malayalam translations
-                    title_ml=request.POST.get("title_ml", ""),
-                    description_ml=request.POST.get("description_ml", ""),
+                    title=title,
+                    description=request.POST.get("description", "").strip() or None,
+                    # Tamil translations (NULL if empty)
+                    title_ta=request.POST.get("title_ta", "").strip() or None,
+                    description_ta=request.POST.get("description_ta", "").strip()
+                    or None,
+                    # Telugu translations (NULL if empty)
+                    title_te=request.POST.get("title_te", "").strip() or None,
+                    description_te=request.POST.get("description_te", "").strip()
+                    or None,
+                    # Kannada translations (NULL if empty)
+                    title_kn=request.POST.get("title_kn", "").strip() or None,
+                    description_kn=request.POST.get("description_kn", "").strip()
+                    or None,
+                    # Malayalam translations (NULL if empty)
+                    title_ml=request.POST.get("title_ml", "").strip() or None,
+                    description_ml=request.POST.get("description_ml", "").strip()
+                    or None,
                     # Other fields
                     genre_id=(
-                        request.POST.get("genre") if request.POST.get("genre") else None
+                        int(request.POST.get("genre"))
+                        if request.POST.get("genre")
+                        else None
                     ),
-                    thumbnail=request.POST.get("thumbnail", ""),
-                    tags=request.POST.get("tags", ""),
+                    thumbnail=request.POST.get("thumbnail", "").strip() or None,
+                    tags=request.POST.get("tags", "").strip() or "",
                     is_coming_soon=request.POST.get("is_coming_soon") == "on",
                 )
 
@@ -363,12 +379,25 @@ def show_create(request):
                     messages.info(request, "Tip: Add translations by editing the show.")
 
                 return redirect("admin_dashboard:show_detail", show_id=show.id)
+        except ValueError:
+            # Duplicate title error already shown via messages.error
+            pass
         except IntegrityError as e:
             if "unique constraint" in str(e).lower() or "UNIQUE constraint" in str(e):
-                show_title = request.POST.get("title")
+                error_msg = str(e)
+                if "title_te" in error_msg:
+                    field = "Telugu title"
+                elif "title_ta" in error_msg:
+                    field = "Tamil title"
+                elif "title_kn" in error_msg:
+                    field = "Kannada title"
+                elif "title_ml" in error_msg:
+                    field = "Malayalam title"
+                else:
+                    field = "title"
                 messages.error(
                     request,
-                    f'A show with the title "{show_title}" already exists. Please choose a different title.',
+                    f"Duplicate {field} detected. Another show already has this value.",
                 )
             else:
                 messages.error(request, f"Error creating show: {str(e)}")
@@ -392,49 +421,84 @@ def show_create(request):
 @login_required
 @requires_content_admin
 def show_edit(request, show_id):
-    """Edit existing show with multi-language support - Content Admin only (Update operation)"""
+    """
+    Updates an existing show with multi-language content support.
+
+    Validates title uniqueness and saves translated fields as NULL when empty
+    to comply with UNIQUE constraints on optional translation fields.
+
+    Requires Content Admin permission (Update operation).
+    """
     show = get_object_or_404(Show, id=show_id)
 
     if request.method == "POST":
         try:
             with transaction.atomic():
-                # English (required)
-                show.title = request.POST.get("title")
-                show.description = request.POST.get("description", "")
+                new_title = request.POST.get("title", "").strip()
 
-                # Tamil translations
-                show.title_ta = request.POST.get("title_ta", "")
-                show.description_ta = request.POST.get("description_ta", "")
+                # Check for duplicate title (case-insensitive)
+                duplicates = Show.objects.filter(title__iexact=new_title).exclude(
+                    id=show.id
+                )
+                if duplicates.exists():
+                    messages.error(
+                        request,
+                        f'A show with the title "{new_title}" already exists. Please choose a different title.',
+                    )
+                    raise ValueError("Duplicate title")
 
-                # Telugu translations
-                show.title_te = request.POST.get("title_te", "")
-                show.description_te = request.POST.get("description_te", "")
+                show.title = new_title
+                show.description = request.POST.get("description", "").strip() or None
 
-                # Kannada translations
-                show.title_kn = request.POST.get("title_kn", "")
-                show.description_kn = request.POST.get("description_kn", "")
+                show.title_ta = request.POST.get("title_ta", "").strip() or None
+                show.description_ta = (
+                    request.POST.get("description_ta", "").strip() or None
+                )
 
-                # Malayalam translations
-                show.title_ml = request.POST.get("title_ml", "")
-                show.description_ml = request.POST.get("description_ml", "")
+                show.title_te = request.POST.get("title_te", "").strip() or None
+                show.description_te = (
+                    request.POST.get("description_te", "").strip() or None
+                )
 
-                # Other fields
+                show.title_kn = request.POST.get("title_kn", "").strip() or None
+                show.description_kn = (
+                    request.POST.get("description_kn", "").strip() or None
+                )
+
+                show.title_ml = request.POST.get("title_ml", "").strip() or None
+                show.description_ml = (
+                    request.POST.get("description_ml", "").strip() or None
+                )
+
                 genre_id = request.POST.get("genre")
                 show.genre_id = int(genre_id) if genre_id else None
-                show.thumbnail = request.POST.get("thumbnail", "")
-                show.tags = request.POST.get("tags", "")
+                show.thumbnail = request.POST.get("thumbnail", "").strip() or None
+                show.tags = request.POST.get("tags", "").strip() or ""
+                show.trailer_url = request.POST.get("trailer_url", "").strip() or None
                 show.is_coming_soon = request.POST.get("is_coming_soon") == "on"
 
                 show.save()
 
                 messages.success(request, f'Show "{show.title}" updated successfully!')
                 return redirect("admin_dashboard:show_detail", show_id=show.id)
+        except ValueError:
+            pass
         except IntegrityError as e:
             if "unique constraint" in str(e).lower() or "UNIQUE constraint" in str(e):
-                show_title = request.POST.get("title")
+                error_msg = str(e)
+                if "title_te" in error_msg:
+                    field = "Telugu title"
+                elif "title_ta" in error_msg:
+                    field = "Tamil title"
+                elif "title_kn" in error_msg:
+                    field = "Kannada title"
+                elif "title_ml" in error_msg:
+                    field = "Malayalam title"
+                else:
+                    field = "title"
                 messages.error(
                     request,
-                    f'A show with the title "{show_title}" already exists. Please choose a different title.',
+                    f"Duplicate {field} detected. Another show already has this value.",
                 )
             else:
                 messages.error(request, f"Error updating show: {str(e)}")
@@ -540,26 +604,30 @@ def episode_create(request, show_id):
                 last_episode = show.episodes.order_by("episode_number").last()
                 next_number = (last_episode.episode_number + 1) if last_episode else 1
 
+                # Get and normalize inputs
+                title = request.POST.get("title", "").strip()
+                title_ta = request.POST.get("title_ta", "").strip() or None
+                title_te = request.POST.get("title_te", "").strip() or None
+                title_kn = request.POST.get("title_kn", "").strip() or None
+                title_ml = request.POST.get("title_ml", "").strip() or None
+                unlock_time = request.POST.get("unlock_time", "").strip() or None
+
                 episode = Episode.objects.create(
                     show=show,
                     # English (required)
-                    title=request.POST.get("title"),
+                    title=title,
                     # Tamil translation
-                    title_ta=request.POST.get("title_ta", ""),
+                    title_ta=title_ta,
                     # Telugu translation
-                    title_te=request.POST.get("title_te", ""),
+                    title_te=title_te,
                     # Kannada translation
-                    title_kn=request.POST.get("title_kn", ""),
+                    title_kn=title_kn,
                     # Malayalam translation
-                    title_ml=request.POST.get("title_ml", ""),
+                    title_ml=title_ml,
                     # Other fields
                     episode_number=request.POST.get("episode_number", next_number),
                     coin_cost=int(request.POST.get("coin_cost", 0)),
-                    unlock_time=(
-                        request.POST.get("unlock_time")
-                        if request.POST.get("unlock_time")
-                        else None
-                    ),
+                    unlock_time=unlock_time,
                     is_active=request.POST.get("is_active") == "on",
                 )
 
@@ -657,26 +725,56 @@ def episode_edit(request, episode_id):
     if request.method == "POST":
         try:
             with transaction.atomic():
+                # Get and normalize inputs
+                new_title = request.POST.get("title", "").strip()
+                new_episode_number = request.POST.get("episode_number")
+
+                # Check for duplicate title within the same show
+                title_duplicates = Episode.objects.filter(
+                    show=show, title=new_title
+                ).exclude(id=episode.id)
+
+                if title_duplicates.exists():
+                    messages.error(
+                        request,
+                        f'An episode with the title "{new_title}" already exists in "{show.title}". '
+                        f"Episode titles must be unique within each show. Please choose a different title.",
+                    )
+                    raise ValueError("Duplicate title")
+
+                # Check for duplicate episode number within the same show
+                number_duplicates = Episode.objects.filter(
+                    show=show, episode_number=new_episode_number
+                ).exclude(id=episode.id)
+
+                if number_duplicates.exists():
+                    messages.error(
+                        request,
+                        f'Episode number {new_episode_number} already exists in "{show.title}". '
+                        f"Please choose a different episode number.",
+                    )
+                    raise ValueError("Duplicate episode number")
+
                 # English (required)
-                episode.title = request.POST.get("title")
+                episode.title = new_title
 
                 # Tamil translation
-                episode.title_ta = request.POST.get("title_ta", "")
+                episode.title_ta = request.POST.get("title_ta", "").strip() or None
 
                 # Telugu translation
-                episode.title_te = request.POST.get("title_te", "")
+                episode.title_te = request.POST.get("title_te", "").strip() or None
 
                 # Kannada translation
-                episode.title_kn = request.POST.get("title_kn", "")
+                episode.title_kn = request.POST.get("title_kn", "").strip() or None
 
                 # Malayalam translation
-                episode.title_ml = request.POST.get("title_ml", "")
+                episode.title_ml = request.POST.get("title_ml", "").strip() or None
 
                 # Other fields
-                episode.episode_number = request.POST.get("episode_number")
+                episode.episode_number = new_episode_number
                 episode.coin_cost = int(request.POST.get("coin_cost", 0))
-                unlock_time = request.POST.get("unlock_time")
-                episode.unlock_time = unlock_time if unlock_time else None
+                unlock_time = request.POST.get("unlock_time", "").strip() or None
+                episode.unlock_time = unlock_time
                 episode.is_active = request.POST.get("is_active") == "on"
 
                 episode.save()
@@ -685,6 +783,9 @@ def episode_edit(request, episode_id):
                     request, f'Episode "{episode.title}" updated successfully!'
                 )
                 return redirect("admin_dashboard:episode_detail", episode_id=episode.id)
+        except ValueError:
+            # Pre-save validation failed, error message already set
+            pass
         except IntegrityError as e:
             if "unique constraint" in str(e).lower() or "UNIQUE constraint" in str(e):
                 episode_title = request.POST.get("title")
