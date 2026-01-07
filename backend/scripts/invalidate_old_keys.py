@@ -249,7 +249,8 @@ def invalidate_old_signing_keys():
                     print(f"   ❌ Failed to invalidate {key_id}: {e}")
 
             print(
-                f"\n🔒 SECURITY IMPROVEMENT: Successfully invalidated {invalidated_count} out of {len(keys_to_invalidate)} risk keys!"
+                f"\n🔒 SECURITY IMPROVEMENT: Successfully invalidated {invalidated_count} "
+                f"out of {len(keys_to_invalidate)} risk keys!"
             )
             print(f"✅ Your active key {your_key_id} remains secure and functional.")
             print("🛡️  Security posture improved - attack surface reduced.")

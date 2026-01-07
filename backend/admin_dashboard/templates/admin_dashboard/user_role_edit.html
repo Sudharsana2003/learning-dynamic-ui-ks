@@ -12,7 +12,7 @@
         border-radius: 12px;
         margin-bottom: 24px;
     }
-    
+
     .user-avatar-large {
         width: 80px;
         height: 80px;
@@ -25,7 +25,7 @@
         font-weight: 600;
         margin-right: 24px;
     }
-    
+
     .access-toggle-card {
         background: white;
         border-radius: 12px;
@@ -33,7 +33,7 @@
         margin-bottom: 24px;
         box-shadow: 0 1px 3px rgba(0,0,0,0.1);
     }
-    
+
     .access-status {
         display: inline-flex;
         align-items: center;
@@ -42,24 +42,24 @@
         font-weight: 600;
         font-size: 0.875rem;
     }
-    
+
     .access-allowed {
         background: #d1fae5;
         color: #065f46;
     }
-    
+
     .access-denied {
         background: #fee2e2;
         color: #991b1b;
     }
-    
+
     .roles-card {
         background: white;
         border-radius: 12px;
         padding: 24px;
         box-shadow: 0 1px 3px rgba(0,0,0,0.1);
     }
-    
+
     .role-option {
         padding: 16px;
         border: 2px solid #e5e7eb;
@@ -68,60 +68,60 @@
         cursor: pointer;
         transition: all 0.3s ease;
     }
-    
+
     .role-option:hover {
         border-color: #667eea;
         background: #f9fafb;
     }
-    
+
     .role-option input[type="checkbox"]:checked + .role-content {
         background: linear-gradient(135deg, #667eea20 0%, #764ba220 100%);
     }
-    
+
     .role-content {
         padding: 8px;
         border-radius: 6px;
         transition: all 0.3s ease;
     }
-    
+
     .role-header {
         display: flex;
         align-items: center;
         gap: 12px;
         margin-bottom: 8px;
     }
-    
+
     .role-checkbox {
         width: 20px;
         height: 20px;
         cursor: pointer;
     }
-    
+
     .role-name {
         font-weight: 600;
         font-size: 1rem;
         margin: 0;
     }
-    
+
     .role-permissions {
         display: flex;
         gap: 8px;
         margin-top: 8px;
         margin-left: 32px;
     }
-    
+
     .permission-badge {
         padding: 4px 8px;
         border-radius: 6px;
         font-size: 0.75rem;
         font-weight: 500;
     }
-    
+
     .can-create { background: #dbeafe; color: #1e40af; }
     .can-read { background: #d1fae5; color: #065f46; }
     .can-update { background: #fef3c7; color: #92400e; }
     .can-delete { background: #fee2e2; color: #991b1b; }
-    
+
     .btn-save {
         background: linear-gradient(135deg, #10b981 0%, #059669 100%);
         color: white;
@@ -132,12 +132,12 @@
         cursor: pointer;
         transition: all 0.3s ease;
     }
-    
+
     .btn-save:hover {
         transform: translateY(-2px);
         box-shadow: 0 4px 12px rgba(16, 185, 129, 0.4);
     }
-    
+
     .btn-toggle-access {
         padding: 10px 24px;
         border-radius: 8px;
@@ -146,12 +146,12 @@
         transition: all 0.3s ease;
         border: none;
     }
-    
+
     .btn-enable {
         background: linear-gradient(135deg, #10b981 0%, #059669 100%);
         color: white;
     }
-    
+
     .btn-disable {
         background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
         color: white;
@@ -176,7 +176,7 @@
             </div>
         </div>
     </div>
-    
+
     <!-- CMS Access Toggle -->
     <div class="access-toggle-card">
         <div class="d-flex justify-content-between align-items-center">
@@ -214,18 +214,18 @@
             {% endif %}
         </p>
     </div>
-    
+
     <!-- Role Assignment -->
     <div class="roles-card">
         <h3 class="h5 mb-4">📋 Assign CMS Roles</h3>
-        
+
         <form method="post">
             {% csrf_token %}
-            
+
             {% for role in all_roles %}
                 <label class="role-option">
-                    <input type="checkbox" 
-                           name="roles" 
+                    <input type="checkbox"
+                           name="roles"
                            value="{{ role.id }}"
                            class="role-checkbox"
                            {% if role.id in user_role_ids %}checked{% endif %}>
@@ -250,7 +250,7 @@
                     </div>
                 </label>
             {% endfor %}
-            
+
             <div class="d-flex gap-3 mt-4">
                 <button type="submit" class="btn-save">
                     💾 Save Roles
@@ -268,18 +268,18 @@
 document.querySelectorAll('.role-option').forEach(option => {
     const checkbox = option.querySelector('input[type="checkbox"]');
     const content = option.querySelector('.role-content');
-    
+
     option.addEventListener('click', (e) => {
         if (e.target !== checkbox) {
             checkbox.checked = !checkbox.checked;
             updateRoleStyle(checkbox, content);
         }
     });
-    
+
     checkbox.addEventListener('change', () => {
         updateRoleStyle(checkbox, content);
     });
-    
+
     updateRoleStyle(checkbox, content);
 });
 

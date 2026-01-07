@@ -42,7 +42,9 @@ class MediaStorage(AzureStorage):
             )
 
             # Construct complete signed URL with SAS token
-            return f"https://{self.account_name}.blob.core.windows.net/{self.azure_container}/{self._normalize_name(name)}?{sas_token}"
+            base_url = f"https://{self.account_name}.blob.core.windows.net"
+            blob_path = f"{self.azure_container}/{self._normalize_name(name)}"
+            return f"{base_url}/{blob_path}?{sas_token}"
 
         except Exception as e:
             logger.error(f"Failed to generate signed URL for {name}: {e}")

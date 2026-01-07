@@ -15,61 +15,61 @@
             justify-content: center;
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
         }
-        
+
         .login-container {
             max-width: 450px;
             width: 100%;
             padding: 20px;
         }
-        
+
         .login-card {
             background: white;
             border-radius: 20px;
             box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
             overflow: hidden;
         }
-        
+
         .login-header {
             background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
             color: white;
             padding: 40px 30px;
             text-align: center;
         }
-        
+
         .login-header h1 {
             font-size: 28px;
             margin-bottom: 10px;
             font-weight: 600;
         }
-        
+
         .login-header p {
             margin: 0;
             opacity: 0.9;
             font-size: 14px;
         }
-        
+
         .login-body {
             padding: 40px 30px;
         }
-        
+
         .form-label {
             font-weight: 600;
             color: #333;
             margin-bottom: 8px;
         }
-        
+
         .form-control {
             border-radius: 10px;
             padding: 12px 15px;
             border: 2px solid #e0e0e0;
             transition: all 0.3s;
         }
-        
+
         .form-control:focus {
             border-color: #667eea;
             box-shadow: 0 0 0 0.2rem rgba(102, 126, 234, 0.25);
         }
-        
+
         .input-group-text {
             background: transparent;
             border: 2px solid #e0e0e0;
@@ -77,12 +77,12 @@
             border-radius: 10px 0 0 10px;
             color: #667eea;
         }
-        
+
         .input-group .form-control {
             border-left: none;
             border-radius: 0 10px 10px 0;
         }
-        
+
         .btn-login {
             background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
             border: none;
@@ -94,28 +94,28 @@
             width: 100%;
             transition: transform 0.2s, box-shadow 0.2s;
         }
-        
+
         .btn-login:hover {
             transform: translateY(-2px);
             box-shadow: 0 5px 20px rgba(102, 126, 234, 0.4);
             color: white;
         }
-        
+
         .alert {
             border-radius: 10px;
             border: none;
         }
-        
+
         .alert-danger {
             background-color: #fee;
             color: #c33;
         }
-        
+
         .form-check-input:checked {
             background-color: #667eea;
             border-color: #667eea;
         }
-        
+
         .logo-icon {
             width: 60px;
             height: 60px;
@@ -128,13 +128,13 @@
             font-size: 30px;
             color: #667eea;
         }
-        
+
         .divider {
             text-align: center;
             margin: 25px 0;
             position: relative;
         }
-        
+
         .divider::before {
             content: '';
             position: absolute;
@@ -144,7 +144,7 @@
             height: 1px;
             background: #e0e0e0;
         }
-        
+
         .divider span {
             background: white;
             padding: 0 15px;
@@ -152,7 +152,7 @@
             color: #999;
             font-size: 14px;
         }
-        
+
         .password-toggle {
             position: absolute;
             right: 15px;
@@ -162,7 +162,7 @@
             color: #999;
             z-index: 10;
         }
-        
+
         .password-field-wrapper {
             position: relative;
         }
@@ -178,7 +178,7 @@
                 <h1>KadhaiShorts</h1>
                 <p>Admin Dashboard</p>
             </div>
-            
+
             <div class="login-body">
                 {% if messages %}
                     {% for message in messages %}
@@ -188,18 +188,18 @@
                         </div>
                     {% endfor %}
                 {% endif %}
-                
+
                 {% if form.non_field_errors %}
                     <div class="alert alert-danger">
                         {{ form.non_field_errors }}
                     </div>
                 {% endif %}
-                
+
                 <form method="post" action="{% url 'admin_dashboard:dashboard_login' %}">
                     {% csrf_token %}
-                    
+
                     <input type="hidden" name="next" value="{{ next }}">
-                    
+
                     <div class="mb-4">
                         <label for="email" class="form-label">
                             <i class="fas fa-envelope me-2"></i>Email Address
@@ -208,12 +208,12 @@
                             <span class="input-group-text">
                                 <i class="fas fa-envelope"></i>
                             </span>
-                            <input type="email" 
-                                   class="form-control" 
-                                   id="email" 
-                                   name="email" 
+                            <input type="email"
+                                   class="form-control"
+                                   id="email"
+                                   name="email"
                                    placeholder="Enter your email"
-                                   required 
+                                   required
                                    autofocus
                                    value="{{ form.email.value|default:'' }}">
                         </div>
@@ -223,7 +223,7 @@
                             </div>
                         {% endif %}
                     </div>
-                    
+
                     <div class="mb-4">
                         <label for="password" class="form-label">
                             <i class="fas fa-lock me-2"></i>Password
@@ -233,10 +233,10 @@
                                 <span class="input-group-text">
                                     <i class="fas fa-lock"></i>
                                 </span>
-                                <input type="password" 
-                                       class="form-control" 
-                                       id="password" 
-                                       name="password" 
+                                <input type="password"
+                                       class="form-control"
+                                       id="password"
+                                       name="password"
                                        placeholder="Enter your password"
                                        required>
                             </div>
@@ -248,23 +248,23 @@
                             </div>
                         {% endif %}
                     </div>
-                    
+
                     <div class="form-check mb-4">
                         <input class="form-check-input" type="checkbox" id="remember_me" name="remember_me">
                         <label class="form-check-label" for="remember_me">
                             Remember me for 30 days
                         </label>
                     </div>
-                    
+
                     <button type="submit" class="btn btn-login">
                         <i class="fas fa-sign-in-alt me-2"></i>Sign In to Dashboard
                     </button>
                 </form>
-                
+
                 <div class="divider">
                     <span>Secure Access Only</span>
                 </div>
-                
+
                 <div class="text-center">
                     <small class="text-muted">
                         <i class="fas fa-shield-alt me-1"></i>
@@ -273,7 +273,7 @@
                 </div>
             </div>
         </div>
-        
+
         <div class="text-center mt-4">
             <small class="text-white">
                 <i class="fas fa-info-circle me-1"></i>
@@ -281,14 +281,14 @@
             </small>
         </div>
     </div>
-    
+
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script>
         // Password visibility toggle
         document.getElementById('togglePassword').addEventListener('click', function() {
             const passwordField = document.getElementById('password');
             const icon = this;
-            
+
             if (passwordField.type === 'password') {
                 passwordField.type = 'text';
                 icon.classList.remove('fa-eye');
@@ -299,7 +299,7 @@
                 icon.classList.add('fa-eye');
             }
         });
-        
+
         // Auto-dismiss alerts after 5 seconds
         setTimeout(() => {
             const alerts = document.querySelectorAll('.alert');

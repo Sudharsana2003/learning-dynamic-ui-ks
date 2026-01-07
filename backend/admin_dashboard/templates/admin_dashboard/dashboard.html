@@ -33,7 +33,7 @@
             </div>
         </div>
     </div>
-    
+
     <div class="col-md-3 mb-3">
         <div class="card card-stats">
             <div class="card-body">
@@ -51,7 +51,7 @@
             </div>
         </div>
     </div>
-    
+
     <div class="col-md-3 mb-3">
         <div class="card card-stats">
             <div class="card-body">
@@ -69,7 +69,7 @@
             </div>
         </div>
     </div>
-    
+
     <div class="col-md-3 mb-3">
         <div class="card card-stats">
             <div class="card-body">
@@ -108,7 +108,7 @@
             </div>
         </div>
     </div>
-    
+
     <div class="col-md-3 mb-3">
         <div class="card card-stats">
             <div class="card-body">
@@ -126,7 +126,7 @@
             </div>
         </div>
     </div>
-    
+
     <div class="col-md-3 mb-3">
         <div class="card card-stats">
             <div class="card-body">
@@ -144,7 +144,7 @@
             </div>
         </div>
     </div>
-    
+
     <div class="col-md-3 mb-3">
         <div class="card card-stats">
             <div class="card-body">
@@ -195,7 +195,7 @@
                                     </td>
                                     <td>{{ episode.created_at|date:"M d, Y" }}</td>
                                     <td>
-                                        <a href="{% url 'admin_dashboard:episode_detail' episode.id %}" 
+                                        <a href="{% url 'admin_dashboard:episode_detail' episode.id %}"
                                            class="btn btn-sm btn-outline-primary">
                                             <i class="fas fa-eye"></i>
                                         </a>
@@ -219,7 +219,7 @@
             </div>
         </div>
     </div>
-    
+
     <!-- Analytics Overview -->
     <div class="col-lg-4">
         <div class="card">
@@ -237,7 +237,7 @@
                         <small>Loading...</small>
                     </div>
                 </div>
-                
+
                 <!-- Quick Stats -->
                 <div class="row text-center">
                     <div class="col-6 mb-3">
@@ -251,13 +251,13 @@
                         <small class="text-muted">Avg Engagement</small>
                     </div>
                 </div>
-                
+
                 <!-- Mini Chart Placeholder -->
                 <div class="mt-3">
                     <h6 class="text-muted mb-2">📈 Daily Views (7 Days)</h6>
                     <canvas id="daily-views-chart" width="100" height="60"></canvas>
                 </div>
-                
+
                 <!-- View Full Analytics Button -->
                 <div class="mt-3 d-grid">
                     <a href="{% url 'admin_dashboard:analytics_dashboard' %}" class="btn btn-sm btn-primary">
@@ -443,23 +443,23 @@ style.textContent = `
         from { transform: rotate(0deg); }
         to { transform: rotate(360deg); }
     }
-    
+
     .card-stats .stats-icon {
         font-size: 2rem;
         opacity: 0.7;
     }
-    
+
     #daily-views-chart {
         width: 100%;
         height: 60px;
         border: 1px solid #e0e0e0;
         border-radius: 4px;
     }
-    
+
     .analytics-card {
         transition: transform 0.2s;
     }
-    
+
     .analytics-card:hover {
         transform: translateY(-2px);
         box-shadow: 0 4px 8px rgba(0,0,0,0.1);

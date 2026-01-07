@@ -46,9 +46,9 @@ export async function registerForPushNotificationsAsync() {
     const expoTokenData = await Notifications.getExpoPushTokenAsync();
     const expoToken = expoTokenData.data;
 
-    console.log("Push tokens obtained:", { 
-      fcm: fcmToken ? "✓" : "✗", 
-      expo: expoToken ? "✓" : "✗" 
+    console.log("Push tokens obtained:", {
+      fcm: fcmToken ? "✓" : "✗",
+      expo: expoToken ? "✓" : "✗"
     });
 
     return { fcmToken, expoToken };

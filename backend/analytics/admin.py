@@ -340,8 +340,7 @@ class UserEngagementMetricsAdmin(admin.ModelAdmin):
         updated = 0
         for metrics in queryset:
             try:
-                old_score = metrics.engagement_score
-                new_score = metrics.calculate_engagement_score()
+                metrics.calculate_engagement_score()
                 metrics.save()
                 updated += 1
             except Exception as e:

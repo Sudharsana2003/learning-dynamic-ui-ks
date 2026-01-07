@@ -557,7 +557,7 @@ export default function App() {
                     </SafeAreaFullscreen>
                   )}
 
-                  {/* Analytics Debug Menu - Development Only */}
+                  {/* Analytics Debug Menu - Development Environment */}
                   <AnalyticsDebugMenu />
 
                   {/* Token Debug Panel - Development Only */}

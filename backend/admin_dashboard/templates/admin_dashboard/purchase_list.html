@@ -196,7 +196,7 @@
             <div class="col-12">
                 {% include 'admin_dashboard/components/date_filter.html' with filter_id='purchase_list' %}
             </div>
-            
+
             <div class="col-md-3">
                 <label for="status" class="form-label">Order Status</label>
                 <select class="form-select" id="status" name="status">
@@ -335,20 +335,20 @@
                             </td>
                             <td>
                                 <div class="d-flex gap-1">
-                                    <a href="{% url 'admin_dashboard:purchase_detail' order.id %}" 
+                                    <a href="{% url 'admin_dashboard:purchase_detail' order.id %}"
                                        class="btn btn-outline-primary btn-sm">
                                         <i class="fas fa-eye"></i>
                                     </a>
                                     {% if user_role == 'Super Admin' or user_role == 'Admin' %}
                                     {% if order.status == 'completed' %}
-                                    <button type="button" class="btn btn-outline-warning btn-sm quick-actions" 
+                                    <button type="button" class="btn btn-outline-warning btn-sm quick-actions"
                                             onclick="processRefund('{{ order.id }}', '{{ order.package.name }}')">
                                         <i class="fas fa-undo"></i>
                                     </button>
                                     {% endif %}
                                     {% endif %}
                                     <div class="dropdown quick-actions">
-                                        <button class="btn btn-outline-secondary btn-sm dropdown-toggle" 
+                                        <button class="btn btn-outline-secondary btn-sm dropdown-toggle"
                                                 type="button" data-bs-toggle="dropdown">
                                             <i class="fas fa-ellipsis-v"></i>
                                         </button>
@@ -387,7 +387,7 @@
                             <a class="page-link" href="?{% for key, value in request.GET.items %}{% if key != 'page' %}{{ key }}={{ value }}&{% endif %}{% endfor %}page={{ page_obj.previous_page_number }}">Previous</a>
                         </li>
                         {% endif %}
-                        
+
                         {% for num in page_obj.paginator.page_range %}
                         {% if page_obj.number == num %}
                         <li class="page-item active">
@@ -399,7 +399,7 @@
                         </li>
                         {% endif %}
                         {% endfor %}
-                        
+
                         {% if page_obj.has_next %}
                         <li class="page-item">
                             <a class="page-link" href="?{% for key, value in request.GET.items %}{% if key != 'page' %}{{ key }}={{ value }}&{% endif %}{% endfor %}page={{ page_obj.next_page_number }}">Next</a>
@@ -463,16 +463,16 @@ function processRefund(orderId, packageName) {
 
 function executeRefund() {
     const reason = document.getElementById('refundReason').value;
-    
+
     if (!reason.trim()) {
         showAlert('warning', 'Please enter a refund reason.');
         return;
     }
-    
+
     if (!confirm('Are you sure you want to process this refund?')) {
         return;
     }
-    
+
     fetch(`/dashboard/purchases/${currentRefundOrderId}/refund/`, {
         method: 'POST',
         headers: {
@@ -518,7 +518,7 @@ function exportOrders() {
     // Get current filter parameters from the URL
     const urlParams = new URLSearchParams(window.location.search);
     const exportParams = new URLSearchParams();
-    
+
     // Copy relevant filter parameters
     ['status', 'platform', 'package', 'date_range'].forEach(param => {
         const value = urlParams.get(param);
@@ -526,16 +526,16 @@ function exportOrders() {
             exportParams.set(param, value);
         }
     });
-    
+
     // Build export URL with filters
     const exportUrl = `/dashboard/purchases/export/?${exportParams.toString()}`;
-    
+
     // Show loading state
     const exportBtn = event.target.closest('button');
     const originalHtml = exportBtn.innerHTML;
     exportBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Exporting...';
     exportBtn.disabled = true;
-    
+
     // Trigger download
     fetch(exportUrl, {
         method: 'GET',
@@ -559,7 +559,7 @@ function exportOrders() {
         a.click();
         window.URL.revokeObjectURL(url);
         document.body.removeChild(a);
-        
+
         showAlert('success', 'Orders exported successfully!');
     })
     .catch(error => {

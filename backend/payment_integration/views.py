@@ -205,8 +205,10 @@ class VerifyPurchaseView(APIView):
                 )
 
         except Exception as e:
+            user_info = getattr(request, "user", "Unknown")
             logger.error(
-                f"Payment verification exception - Order: {order_id}, User: {getattr(request, 'user', 'Unknown')}, Error: {str(e)}"
+                f"Payment verification exception - Order: {order_id}, "
+                f"User: {user_info}, Error: {str(e)}"
             )
             import traceback
 

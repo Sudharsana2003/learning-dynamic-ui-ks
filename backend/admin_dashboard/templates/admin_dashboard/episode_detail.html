@@ -58,14 +58,14 @@
                 </div>
                 <div class="card-body">
                     <div class="alert alert-info">
-                        <i class="fas fa-info-circle"></i> 
+                        <i class="fas fa-info-circle"></i>
                         Choose your video hosting provider. Each provider has different features and capabilities.
                     </div>
-                    
+
                     <div class="row g-3">
                         <div class="col-md-6">
                             <div class="form-check form-check-card">
-                                <input class="form-check-input" type="radio" name="provider" id="provider-cloudflare" 
+                                <input class="form-check-input" type="radio" name="provider" id="provider-cloudflare"
                                        value="cloudflare" {% if not episode.video_provider or episode.video_provider == 'cloudflare' %}checked{% endif %}
                                        onchange="switchProvider('cloudflare')">
                                 <label class="form-check-label" for="provider-cloudflare">
@@ -85,7 +85,7 @@
                         </div>
                         <div class="col-md-6">
                             <div class="form-check form-check-card">
-                                <input class="form-check-input" type="radio" name="provider" id="provider-bunny" 
+                                <input class="form-check-input" type="radio" name="provider" id="provider-bunny"
                                        value="bunny" {% if episode.video_provider == 'bunny' %}checked{% endif %}
                                        onchange="switchProvider('bunny')">
                                 <label class="form-check-label" for="provider-bunny">
@@ -109,7 +109,7 @@
 
             <!-- ===== CLOUDFLARE STREAM SECTION (Video + Audio Integration) ===== -->
             <div id="cloudflare-section" style="display: {% if not episode.video_provider or episode.video_provider == 'cloudflare' %}block{% else %}none{% endif %};">
-                
+
                 <!-- Cloudflare Video Status -->
                 {% if episode.cloudflare_video_id %}
                     <div class="card mb-4">
@@ -142,7 +142,7 @@
                                     {% endif %}
                                 </div>
                             </div>
-                            
+
                             <!-- Video Preview -->
                             {% if episode.cloudflare_processing_status == 'ready' %}
                                 <div class="video-preview-section mt-3" id="cloudflare-video-preview" style="display: none;">
@@ -166,11 +166,11 @@
                         <div class="card-body">
                             {% if not episode.cloudflare_video_id %}
                                 <div class="alert alert-info mb-3">
-                                    <i class="fas fa-info-circle"></i> 
+                                    <i class="fas fa-info-circle"></i>
                                     Upload your video to Cloudflare Stream. Audio tracks can be added after video processing is complete.
                                 </div>
                             {% endif %}
-                            
+
                             <div id="cloudflare-upload-methods">
                                 <!-- Direct Upload -->
                                 <div class="card mb-3">
@@ -188,7 +188,7 @@
                                         </div>
                                     </div>
                                 </div>
-                                
+
                                 <!-- URL Upload -->
                                 <div class="card mb-3">
                                     <div class="card-body">
@@ -241,7 +241,7 @@
                                             <tr id="track-{{ track.id }}">
                                                 <td>
                                                     {% if track.language.image %}
-                                                        <img src="{{ track.language.image.url }}" alt="{{ track.language.name }}" 
+                                                        <img src="{{ track.language.image.url }}" alt="{{ track.language.name }}"
                                                              class="rounded me-1" style="width: 20px; height: 20px;">
                                                     {% endif %}
                                                     {{ track.language.name }}
@@ -309,7 +309,7 @@
 
             <!-- ===== BUNNY CDN SECTION (Video Hosting and Streaming) ===== -->
             <div id="bunny-section" style="display: {% if episode.video_provider == 'bunny' %}block{% else %}none{% endif %};">
-                
+
                 <!-- Bunny Video Status -->
                 {% if episode.bunny_video_id %}
                     <div class="card mb-4">
@@ -342,7 +342,7 @@
                                     {% endif %}
                                 </div>
                             </div>
-                            
+
                             <!-- Video Preview -->
                             {% if episode.bunny_processing_status == 'ready' %}
                                 <div class="video-preview-section mt-3" id="bunny-video-preview" style="display: none;">
@@ -366,17 +366,17 @@
                         <div class="card-body">
                             {% if not episode.bunny_video_id %}
                                 <div class="alert alert-info mb-3">
-                                    <i class="fas fa-info-circle"></i> 
+                                    <i class="fas fa-info-circle"></i>
                                     Upload your video to Bunny CDN. Choose file upload for videos on your computer or import from web links.
                                 </div>
                             {% endif %}
-                                                            
+
                                 <!-- TUS Resumable Upload -->
                                 <div class="card mb-3">
                                     <div class="card-body">
                                         <h6><i class="fas fa-upload"></i> Upload Video File</h6>
                                         <p class="text-muted small mb-3">Upload videos from your computer. Files are uploaded in chunks for reliability - you can close your browser and resume later if needed.</p>
-                                        
+
                                         <!-- File input -->
                                         <div class="row align-items-end mb-3">
                                             <div class="col-md-8">
@@ -392,7 +392,7 @@
                                         </div>
                                     </div>
                                 </div>
-                                
+
                                 <!-- URL Upload -->
                                 <div class="card mb-3">
                                     <div class="card-body">
@@ -414,7 +414,7 @@
                         </div>
                     </div>
                 {% endif %}
-                
+
                 <!-- Bunny CDN Features Info -->
                 {% if not episode.bunny_video_id %}
                     <div class="card mb-4">
@@ -505,7 +505,7 @@
                                             <div class="d-flex flex-wrap gap-2">
                                                 {% for language in all_languages %}
                                                     {% if language not in episode.show.disabled_languages.all %}
-                                                        <div class="d-inline-flex align-items-center border rounded px-2 py-1" style="white-space: nowrap; cursor: pointer;" 
+                                                        <div class="d-inline-flex align-items-center border rounded px-2 py-1" style="white-space: nowrap; cursor: pointer;"
                                                              onclick="toggleEpisodeLanguage('{{ language.code }}', this)"
                                                              data-language-code="{{ language.code }}"
                                                              data-current-state="{% if language in episode.disabled_languages.all %}disabled{% else %}enabled{% endif %}"
@@ -570,7 +570,7 @@ const episodeId = {{ episode.id }};
 function switchProvider(provider) {
     const cloudflareSection = document.getElementById('cloudflare-section');
     const bunnySection = document.getElementById('bunny-section');
-    
+
     if (provider === 'cloudflare') {
         cloudflareSection.style.display = 'block';
         bunnySection.style.display = 'none';
@@ -578,7 +578,7 @@ function switchProvider(provider) {
         cloudflareSection.style.display = 'none';
         bunnySection.style.display = 'block';
     }
-    
+
     console.log(`Switched to ${provider} provider`);
 }
 
@@ -593,7 +593,7 @@ function showUploadProgress(show = true) {
 function updateUploadProgress(text, details = '') {
     const textEl = document.getElementById('upload-progress-text');
     const detailsEl = document.getElementById('upload-progress-details');
-    
+
     if (textEl) textEl.textContent = text;
     if (detailsEl) detailsEl.textContent = details;
 }
@@ -602,7 +602,7 @@ function updateUploadProgress(text, details = '') {
 function retryUpload() {
     // Determine current provider and restart upload
     const selectedProvider = document.querySelector('input[name="provider"]:checked').value;
-    
+
     if (selectedProvider === 'cloudflare') {
         generateCloudflareUploadUrl();
     } else if (selectedProvider === 'bunny') {
@@ -614,7 +614,7 @@ function retryUpload() {
 function generateCloudflareUploadUrl() {
     showUploadProgress(true);
     updateUploadProgress('🔗 Generating Cloudflare Upload URL...', 'Please wait...');
-    
+
     fetch(`/dashboard/episodes/${episodeId}/generate-upload-url/`, {
         method: 'POST',
         headers: {
@@ -625,7 +625,7 @@ function generateCloudflareUploadUrl() {
     .then(response => response.json())
     .then(data => {
         showUploadProgress(false);
-        
+
         if (data.success) {
             showAlert('success', data.message || 'Upload URL generated successfully!');
             // Refresh page to show upload interface
@@ -644,7 +644,7 @@ function generateCloudflareUploadUrl() {
 function generateBunnyUploadUrl() {
     showUploadProgress(true);
     updateUploadProgress('🔗 Generating Bunny CDN Upload URL...', 'Please wait...');
-    
+
     fetch(`/dashboard/episodes/${episodeId}/bunny/generate-upload-url/`, {
         method: 'POST',
         headers: {
@@ -655,7 +655,7 @@ function generateBunnyUploadUrl() {
     .then(response => response.json())
     .then(data => {
         showUploadProgress(false);
-        
+
         if (data.success) {
             showAlert('success', data.message || 'Upload URL generated successfully!');
             // Refresh page to show upload interface
@@ -675,27 +675,27 @@ function generateBunnyUploadUrl() {
 function startCloudflareDirectUpload() {
     const fileInput = document.getElementById('cloudflare-file-input');
     const file = fileInput.files[0];
-    
+
     if (!file) {
         showAlert('warning', 'Please select a file to upload');
         return;
     }
-    
+
     generateCloudflareUploadUrl();
 }
 
 function startCloudflareUrlUpload() {
     const urlInput = document.getElementById('cloudflare-url-input');
     const videoUrl = urlInput.value.trim();
-    
+
     if (!videoUrl) {
         showAlert('warning', 'Please enter a video URL');
         return;
     }
-    
+
     showUploadProgress(true);
     updateUploadProgress('📥 Importing video from URL...', 'Cloudflare is downloading the video...');
-    
+
     fetch(`/dashboard/episodes/${episodeId}/upload-from-url/`, {
         method: 'POST',
         headers: {
@@ -707,7 +707,7 @@ function startCloudflareUrlUpload() {
     .then(response => response.json())
     .then(data => {
         showUploadProgress(false);
-        
+
         if (data.success) {
             showAlert('success', data.message || 'Video import started successfully!');
             setTimeout(() => location.reload(), 2000);
@@ -725,15 +725,15 @@ function startCloudflareUrlUpload() {
 function startBunnyTusUpload() {
     const fileInput = document.getElementById('bunny-tus-file-input');
     const file = fileInput.files[0];
-    
+
     if (!file) {
         showAlert('warning', 'Please select a file to upload');
         return;
     }
-    
+
     showUploadProgress(true);
     updateUploadProgress('🔄 Generating TUS resumable upload...', 'Setting up resumable upload...');
-    
+
     fetch(`/dashboard/episodes/${episodeId}/bunny/generate-tus-upload/`, {
         method: 'POST',
         headers: {
@@ -762,15 +762,15 @@ function startBunnyTusUpload() {
 function startBunnyUrlUpload() {
     const urlInput = document.getElementById('bunny-url-input');
     const videoUrl = urlInput.value.trim();
-    
+
     if (!videoUrl) {
         showAlert('warning', 'Please enter a video URL');
         return;
     }
-    
+
     showUploadProgress(true);
     updateUploadProgress('📥 Importing video to Bunny CDN...', 'Bunny CDN is downloading the video...');
-    
+
     fetch(`/dashboard/episodes/${episodeId}/bunny/upload-from-url/`, {
         method: 'POST',
         headers: {
@@ -782,7 +782,7 @@ function startBunnyUrlUpload() {
     .then(response => response.json())
     .then(data => {
         showUploadProgress(false);
-        
+
         if (data.success) {
             showAlert('success', data.message || 'Video import started successfully!');
             setTimeout(() => location.reload(), 2000);
@@ -800,29 +800,29 @@ function startBunnyUrlUpload() {
 // TUS Resumable Upload Implementation - Handles large file uploads with pause/resume capability
 function performTusUpload(file, uploadConfig) {
     const { tus_endpoint, headers, video_id } = uploadConfig;
-    
+
     updateUploadProgress('📤 Starting TUS resumable upload...', `Uploading ${file.name}...`);
-    
+
     // Check if tus library is available
     if (typeof tus === 'undefined') {
         showUploadProgress(false);
         showAlert('danger', 'TUS library not loaded. Please refresh the page and try again.');
         return;
     }
-    
+
     // Use fixed 25MB chunk size for optimal performance and reliability
     const chunkSize = 25 * 1024 * 1024; // 25MB chunks
     const chunkSizeFormatted = formatBytes(chunkSize);
     const totalChunks = Math.ceil(file.size / chunkSize);
-    
+
     console.log(`TUS Upload Configuration:`);
     console.log(`- File: ${file.name} (${formatBytes(file.size)})`);
     console.log(`- Chunk size: ${chunkSizeFormatted}`);
     console.log(`- Total chunks: ${totalChunks}`);
     console.log(`- Endpoint: ${tus_endpoint}`);
-    
+
     updateUploadProgress('📤 Configuring upload...', `${totalChunks} chunks of ${chunkSizeFormatted} each`);
-    
+
     // TUS configuration with optimized settings for reliable uploads
     const upload = new tus.Upload(file, {
         endpoint: tus_endpoint,
@@ -845,7 +845,7 @@ function performTusUpload(file, uploadConfig) {
         onError: function(error) {
             console.error('TUS Upload failed:', error);
             showUploadProgress(false);
-            
+
             // Update backend status to failed
             fetch(`/dashboard/episodes/${episodeId}/bunny/update-status/`, {
                 method: 'POST',
@@ -853,9 +853,9 @@ function performTusUpload(file, uploadConfig) {
                     'X-CSRFToken': episodeCsrfToken,
                     'Content-Type': 'application/json',
                 },
-                body: JSON.stringify({ 
+                body: JSON.stringify({
                     status: 'failed',
-                    video_id: video_id 
+                    video_id: video_id
                 })
             })
             .then(response => response.json())
@@ -869,7 +869,7 @@ function performTusUpload(file, uploadConfig) {
             .catch(statusError => {
                 console.error('Error updating failed status:', statusError);
             });
-            
+
             // Show user-friendly error message
             let errorMessage = 'Upload failed';
             if (error.message) {
@@ -883,9 +883,9 @@ function performTusUpload(file, uploadConfig) {
                     errorMessage = `Upload failed: ${error.message}`;
                 }
             }
-            
+
             showAlert('danger', errorMessage);
-            
+
             // Refresh page after a delay to show the retry button
             setTimeout(() => location.reload(), 3000);
         },
@@ -906,7 +906,7 @@ function performTusUpload(file, uploadConfig) {
         onSuccess: function() {
             updateUploadProgress('✅ Upload completed!', 'Video is now being processed...');
             showAlert('success', 'Upload completed successfully! Video is now being processed.');
-            
+
             // Update episode status to processing
             fetch(`/dashboard/episodes/${episodeId}/bunny/update-status/`, {
                 method: 'POST',
@@ -914,9 +914,9 @@ function performTusUpload(file, uploadConfig) {
                     'X-CSRFToken': episodeCsrfToken,
                     'Content-Type': 'application/json',
                 },
-                body: JSON.stringify({ 
+                body: JSON.stringify({
                     status: 'processing',
-                    video_id: video_id 
+                    video_id: video_id
                 })
             })
             .then(response => response.json())
@@ -936,10 +936,10 @@ function performTusUpload(file, uploadConfig) {
             });
         }
     });
-    
+
     // Start the upload
     upload.start();
-    
+
     // Update status to uploading when upload actually begins
     fetch(`/dashboard/episodes/${episodeId}/bunny/update-status/`, {
         method: 'POST',
@@ -947,9 +947,9 @@ function performTusUpload(file, uploadConfig) {
             'X-CSRFToken': episodeCsrfToken,
             'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ 
+        body: JSON.stringify({
             status: 'uploading',
-            video_id: video_id 
+            video_id: video_id
         })
     })
     .then(response => response.json())
@@ -979,7 +979,7 @@ function formatBytes(bytes, decimals = 2) {
 function refreshBunnyStatus() {
     showUploadProgress(true);
     updateUploadProgress('🔄 Refreshing video status...', 'Checking Bunny CDN status...');
-    
+
     fetch(`/dashboard/episodes/${episodeId}/bunny/refresh-status/`, {
         method: 'POST',
         headers: {
@@ -990,7 +990,7 @@ function refreshBunnyStatus() {
     .then(response => response.json())
     .then(data => {
         showUploadProgress(false);
-        
+
         if (data.success) {
             showAlert('info', 'Status refreshed');
             setTimeout(() => location.reload(), 1000);
@@ -1008,7 +1008,7 @@ function refreshBunnyStatus() {
 function refreshVideoStatus() {
     showUploadProgress(true);
     updateUploadProgress('🔄 Refreshing video status...', 'Checking Cloudflare status...');
-    
+
     fetch(`/dashboard/episodes/${episodeId}/refresh-status/`, {
         method: 'POST',
         headers: {
@@ -1019,7 +1019,7 @@ function refreshVideoStatus() {
     .then(response => response.json())
     .then(data => {
         showUploadProgress(false);
-        
+
         if (data.success) {
             showAlert('info', 'Status refreshed');
             setTimeout(() => location.reload(), 1000);
@@ -1039,10 +1039,10 @@ function retryBunnyUpload() {
     if (!confirm('This will reset the current Bunny CDN video and allow you to upload a new one. Continue?')) {
         return;
     }
-    
+
     showUploadProgress(true);
     updateUploadProgress('🔄 Resetting Bunny CDN video...', 'Preparing for new upload...');
-    
+
     // Reset the bunny video status to pending
     fetch(`/dashboard/episodes/${episodeId}/bunny/update-status/`, {
         method: 'POST',
@@ -1050,14 +1050,14 @@ function retryBunnyUpload() {
             'X-CSRFToken': episodeCsrfToken,
             'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ 
+        body: JSON.stringify({
             status: 'pending'
         })
     })
     .then(response => response.json())
     .then(data => {
         showUploadProgress(false);
-        
+
         if (data.success) {
             showAlert('success', 'Video reset successfully! You can now upload a new video.');
             setTimeout(() => location.reload(), 1500);
@@ -1076,25 +1076,25 @@ function retryCloudflareUpload() {
     if (!confirm('This will reset the current Cloudflare video and allow you to upload a new one. Continue?')) {
         return;
     }
-    
+
     showUploadProgress(true);
     updateUploadProgress('🔄 Resetting Cloudflare video...', 'Preparing for new upload...');
-    
-    // Reset the cloudflare video status to pending  
+
+    // Reset the cloudflare video status to pending
     fetch(`/dashboard/episodes/${episodeId}/cloudflare/update-status/`, {
         method: 'POST',
         headers: {
             'X-CSRFToken': episodeCsrfToken,
             'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ 
+        body: JSON.stringify({
             status: 'pending'
         })
     })
     .then(response => response.json())
     .then(data => {
         showUploadProgress(false);
-        
+
         if (data.success) {
             showAlert('success', 'Video reset successfully! You can now upload a new video.');
             setTimeout(() => location.reload(), 1500);
@@ -1113,7 +1113,7 @@ function retryCloudflareUpload() {
 function generatePreviewUrl() {
     showUploadProgress(true);
     updateUploadProgress('🎬 Generating preview URL...', 'Please wait...');
-    
+
     fetch(`/dashboard/episodes/${episodeId}/preview-url/`, {
         method: 'POST',
         headers: {
@@ -1124,11 +1124,11 @@ function generatePreviewUrl() {
     .then(response => response.json())
     .then(data => {
         showUploadProgress(false);
-        
+
         if (data.success) {
             const videoPlayer = document.getElementById('cloudflare-video-player');
             const previewDiv = document.getElementById('cloudflare-video-preview');
-            
+
             if (videoPlayer && previewDiv) {
                 videoPlayer.src = data.preview_url;
                 previewDiv.style.display = 'block';
@@ -1148,7 +1148,7 @@ function generatePreviewUrl() {
 function generateBunnyPreviewUrl() {
     showUploadProgress(true);
     updateUploadProgress('🎬 Generating Bunny preview URL...', 'Please wait...');
-    
+
     fetch(`/dashboard/episodes/${episodeId}/bunny/preview-url/`, {
         method: 'POST',
         headers: {
@@ -1159,15 +1159,15 @@ function generateBunnyPreviewUrl() {
     .then(response => response.json())
     .then(data => {
         showUploadProgress(false);
-        
+
         if (data.success) {
             const videoPlayer = document.getElementById('bunny-video-player');
             const previewDiv = document.getElementById('bunny-video-preview');
-            
+
             if (videoPlayer && previewDiv) {
                 // Use stream_url from the response
                 const streamUrl = data.stream_url || data.preview_url;
-                
+
                 // Check if the stream is HLS (m3u8)
                 if (streamUrl.includes('.m3u8')) {
                     // Use HLS.js for m3u8 streams
@@ -1176,20 +1176,20 @@ function generateBunnyPreviewUrl() {
                         if (window.bunnyHls) {
                             window.bunnyHls.destroy();
                         }
-                        
+
                         window.bunnyHls = new Hls({
                             debug: false,
                             enableWorker: true,
                             lowLatencyMode: false
                         });
-                        
+
                         window.bunnyHls.loadSource(streamUrl);
                         window.bunnyHls.attachMedia(videoPlayer);
-                        
+
                         window.bunnyHls.on(Hls.Events.MANIFEST_PARSED, function() {
                             console.log('HLS manifest parsed, ready to play');
                         });
-                        
+
                         window.bunnyHls.on(Hls.Events.ERROR, function(event, data) {
                             console.error('HLS error:', data);
                             if (data.fatal) {
@@ -1200,7 +1200,7 @@ function generateBunnyPreviewUrl() {
                                 showAlert('danger', errorMsg);
                             }
                         });
-                        
+
                     } else if (videoPlayer.canPlayType('application/vnd.apple.mpegurl')) {
                         // Safari can play HLS natively
                         videoPlayer.src = streamUrl;
@@ -1212,10 +1212,10 @@ function generateBunnyPreviewUrl() {
                     // Regular video file
                     videoPlayer.src = streamUrl;
                 }
-                
+
                 previewDiv.style.display = 'block';
                 showAlert('success', 'Preview loaded successfully!');
-                
+
                 // Show debug information if available
                 if (data.domain_info || data.security_note) {
                     console.log('Bunny CDN Info:', {
@@ -1223,7 +1223,7 @@ function generateBunnyPreviewUrl() {
                         note: data.security_note
                     });
                 }
-                
+
                 // Scroll to video player
                 previewDiv.scrollIntoView({ behavior: 'smooth' });
             }
@@ -1264,18 +1264,18 @@ function refreshAudioTracks() {
 // Episode Language Availability - Icon Toggle Version
 function toggleEpisodeLanguage(languageCode, pillElement) {
     const currentState = pillElement.getAttribute('data-current-state');
-    
+
     // Get the icon element inside the pill
     const iconElement = pillElement.querySelector('i.fa-check, i.fa-times');
     if (!iconElement) return;
-    
+
     // Store original icon
     const originalIcon = iconElement.className;
-    
+
     // Show loading state
     iconElement.className = 'fas fa-spinner fa-spin text-secondary';
     pillElement.style.pointerEvents = 'none';
-    
+
     fetch(`/dashboard/episodes/${episodeId}/toggle-language/`, {
         method: 'POST',
         headers: {
@@ -1317,16 +1317,16 @@ function toggleEpisodeLanguage(languageCode, pillElement) {
 // Episode Language availability toggle (old version - kept for compatibility)
 document.addEventListener('DOMContentLoaded', function() {
     const episodeLanguageToggles = document.querySelectorAll('.episode-language-toggle');
-    
+
     episodeLanguageToggles.forEach(toggle => {
         toggle.addEventListener('change', function() {
             const languageCode = this.dataset.languageCode;
             const checkbox = this;
             const originalState = checkbox.checked;
-            
+
             // Disable checkbox during request
             checkbox.disabled = true;
-            
+
             fetch(`/dashboard/episodes/${episodeId}/toggle-language/`, {
                 method: 'POST',
                 headers: {
@@ -1343,7 +1343,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     // Update checkbox state
                     checkbox.checked = data.is_available;
                     showAlert('success', data.message);
-                    
+
                     // If inherited disabled status changed, might need to reload
                     if (data.inherited_disabled) {
                         showAlert('info', 'Note: This language is also disabled at the show level');

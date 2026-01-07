@@ -14,7 +14,6 @@ from django.test import RequestFactory
 
 from contents.models import Episode, Genre, Show
 from user_management.models import CustomUser
-from user_progress.views import EpisodeVideoStreamView
 
 # Add the backend directory to Python path
 backend_dir = Path(__file__).resolve().parent
@@ -84,8 +83,7 @@ def test_duration_validation():
     episode, user = create_test_data()
 
     # Create request factory
-    factory = RequestFactory()
-    view = EpisodeVideoStreamView()
+    factory = RequestFactory()  # noqa: F841 - used for request creation
 
     test_cases = [
         {

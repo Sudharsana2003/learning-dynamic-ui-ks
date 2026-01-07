@@ -93,7 +93,7 @@ class Command(BaseCommand):
             session_id = f"session_{random.randint(100000, 999999)}"
 
             # Create event
-            event = AnalyticsEvent.objects.create(
+            AnalyticsEvent.objects.create(
                 event_type=event_type,
                 user=user,
                 session_id=session_id,

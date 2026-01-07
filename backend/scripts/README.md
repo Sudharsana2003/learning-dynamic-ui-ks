@@ -9,7 +9,7 @@ This directory contains standalone scripts for maintaining and securing your Clo
 
 **Security Benefits**:
 - Reduces attack surface by removing unused signing keys
-- Prevents unauthorized access from old/leaked keys  
+- Prevents unauthorized access from old/leaked keys
 - Maintains clean key inventory for security auditing
 - Ensures only current, known keys are active
 

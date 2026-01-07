@@ -55,28 +55,28 @@
             <div class="card-body">
                 <form method="post" enctype="multipart/form-data" id="genreForm">
                     {% csrf_token %}
-                    
+
                     <!-- Multi-Language Content Section -->
                     <div class="mb-4">
                         <h6 class="mb-3">
                             <i class="fas fa-language"></i> Genre Name (Multi-Language)
                         </h6>
-                        
+
                         <div class="tab-content" id="languageTabContent">
                             {% for lang_code, lang_name in languages %}
-                            <div class="tab-pane fade {% if lang_code == 'en' %}show active{% endif %}" 
-                                 id="{{ lang_code }}-content" 
+                            <div class="tab-pane fade {% if lang_code == 'en' %}show active{% endif %}"
+                                 id="{{ lang_code }}-content"
                                  role="tabpanel">
-                                
+
                                 <h5 class="mb-3">{{ lang_name }} Version</h5>
-                                
+
                                 <div class="mb-3">
                                     <label for="name{% if lang_code != 'en' %}_{{ lang_code }}{% endif %}" class="form-label">
                                         Genre Name {% if lang_code == 'en' %}<span class="text-danger">*</span>{% endif %}
                                     </label>
-                                    <input type="text" 
-                                           class="form-control name-field" 
-                                           id="name{% if lang_code != 'en' %}_{{ lang_code }}{% endif %}" 
+                                    <input type="text"
+                                           class="form-control name-field"
+                                           id="name{% if lang_code != 'en' %}_{{ lang_code }}{% endif %}"
                                            name="name{% if lang_code != 'en' %}_{{ lang_code }}{% endif %}"
                                            data-lang="{{ lang_code }}"
                                            maxlength="50"
@@ -104,7 +104,7 @@
                     </div>
 
                     <hr class="my-4">
-                    
+
                     <!-- Other Genre Settings -->
                     <h6 class="mb-3">
                         <i class="fas fa-cog"></i> Genre Settings
@@ -113,8 +113,8 @@
                     <!-- Display Order -->
                     <div class="mb-3">
                         <label for="display_order" class="form-label">Display Order</label>
-                        <input type="number" class="form-control" id="display_order" name="display_order" 
-                               value="{% if is_edit %}{{ genre.display_order }}{% elif form_data %}{{ form_data.display_order }}{% else %}0{% endif %}" 
+                        <input type="number" class="form-control" id="display_order" name="display_order"
+                               value="{% if is_edit %}{{ genre.display_order }}{% elif form_data %}{{ form_data.display_order }}{% else %}0{% endif %}"
                                min="0"
                                {% if is_edit and not user_permissions.content.can_update %}disabled readonly{% elif not is_edit and not user_permissions.content.can_create %}disabled readonly{% endif %}>
                         <small class="form-text text-muted">
@@ -127,12 +127,12 @@
                         <label for="tag_image" class="form-label">Genre Image</label>
                         {% if is_edit and genre.tag_image %}
                         <div class="mb-2">
-                            <img src="{{ genre.tag_image.url }}" alt="{{ genre.name }}" 
+                            <img src="{{ genre.tag_image.url }}" alt="{{ genre.name }}"
                                  style="max-width: 200px; max-height: 200px; object-fit: cover; border-radius: 8px;">
                             <p class="text-muted small mt-1">Current image{% if user_permissions.content.can_update %} (upload a new one to replace){% endif %}</p>
                         </div>
                         {% endif %}
-                        <input type="file" class="form-control" id="tag_image" name="tag_image" 
+                        <input type="file" class="form-control" id="tag_image" name="tag_image"
                                accept="image/*"
                                {% if is_edit and not user_permissions.content.can_update %}disabled{% elif not is_edit and not user_permissions.content.can_create %}disabled{% endif %}>
                         <small class="form-text text-muted">
@@ -143,7 +143,7 @@
                     <!-- Active Status -->
                     <div class="mb-3">
                         <div class="form-check">
-                            <input type="checkbox" class="form-check-input" id="is_active" name="is_active" 
+                            <input type="checkbox" class="form-check-input" id="is_active" name="is_active"
                                    {% if is_edit %}{% if genre.is_active %}checked{% endif %}{% else %}checked{% endif %}
                                    {% if is_edit and not user_permissions.content.can_update %}disabled{% elif not is_edit and not user_permissions.content.can_create %}disabled{% endif %}>
                             <label class="form-check-label" for="is_active">
@@ -157,7 +157,7 @@
 
                     <!-- Actions -->
                     <div class="d-flex gap-2">
-                        <button type="submit" class="btn btn-primary" 
+                        <button type="submit" class="btn btn-primary"
                                 {% if is_edit and not user_permissions.content.can_update %}disabled{% elif not is_edit and not user_permissions.content.can_create %}disabled{% endif %}>
                             <i class="fas fa-save me-2"></i>
                             {% if is_edit %}Update Genre{% else %}Create Genre{% endif %}
@@ -231,18 +231,18 @@
         background-color: #28a745;
         color: white;
     }
-    
+
     .translation-indicator.empty {
         background-color: #6c757d;
         opacity: 0.5;
     }
-    
+
     .nav-pills .nav-link {
         font-size: 14px;
         padding: 8px 16px;
         margin-right: 5px;
     }
-    
+
     .tab-content {
         min-height: auto;
     }
@@ -256,7 +256,7 @@ document.addEventListener('DOMContentLoaded', function() {
         const len = autofocusInput.value.length;
         autofocusInput.setSelectionRange(len, len);
     }
-    
+
     // Update translation indicators based on field content
     function updateTranslationIndicators() {
         document.querySelectorAll('.name-field').forEach(field => {
@@ -273,15 +273,15 @@ document.addEventListener('DOMContentLoaded', function() {
             }
         });
     }
-    
+
     // Initial check on page load
     updateTranslationIndicators();
-    
+
     // Listen to input events on all name fields
     document.querySelectorAll('.name-field').forEach(field => {
         field.addEventListener('input', updateTranslationIndicators);
     });
-    
+
     // Form validation - ensure at least English name is provided
     const form = document.getElementById('genreForm');
     if (form) {

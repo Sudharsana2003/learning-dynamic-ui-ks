@@ -13,7 +13,7 @@
             <li class="breadcrumb-item active">Login History</li>
         </ol>
     </nav>
-    
+
     <div class="d-flex justify-content-between align-items-center">
         <div>
             <h2><i class="fas fa-history me-2"></i>Login History</h2>
@@ -186,7 +186,7 @@
                     {% endfor %}
                 </tbody>
             </table>
-            
+
             {# Pagination #}
             {% if paginated_history and paginated_history.paginator.num_pages > 1 %}
             <div class="d-flex justify-content-between align-items-center mt-3 px-3 pb-3">
@@ -203,7 +203,7 @@
                             <a class="page-link" href="?page={{ paginated_history.previous_page_number }}&days={{ days }}&limit={{ limit }}">Previous</a>
                         </li>
                         {% endif %}
-                        
+
                         {% for num in paginated_history.paginator.page_range %}
                             {% if paginated_history.number == num %}
                             <li class="page-item active">
@@ -215,7 +215,7 @@
                             </li>
                             {% endif %}
                         {% endfor %}
-                        
+
                         {% if paginated_history.has_next %}
                         <li class="page-item">
                             <a class="page-link" href="?page={{ paginated_history.next_page_number }}&days={{ days }}&limit={{ limit }}">Next</a>

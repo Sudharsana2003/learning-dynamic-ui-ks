@@ -503,8 +503,11 @@ def show_detail(request, show_id):
     # Debug: Log episode provider info
     for ep in episodes_qs[:5]:  # First 5 episodes
         logger.debug(
-            f"Episode {ep.episode_number}: cloudflare_video_id='{ep.cloudflare_video_id}' (type: {type(ep.cloudflare_video_id)}), "
-            f"bunny_video_id='{ep.bunny_video_id}' (type: {type(ep.bunny_video_id)}), "
+            f"Episode {ep.episode_number}: "
+            f"cloudflare_video_id='{ep.cloudflare_video_id}' "
+            f"(type: {type(ep.cloudflare_video_id)}), "
+            f"bunny_video_id='{ep.bunny_video_id}' "
+            f"(type: {type(ep.bunny_video_id)}), "
             f"cloudflare_status='{ep.cloudflare_processing_status}', "
             f"bunny_status='{ep.bunny_processing_status}', "
             f"is_active={ep.is_active}"
@@ -1765,8 +1768,7 @@ def analytics_dashboard(request):
     # Calculate total watch time in hours for short drama tracking
     total_watch_hours = total_watch_time / 3600
 
-    # Calculate average watch time per user
-    avg_watch_time_per_user = total_watch_time / max(active_users_count, 1)
+    # avg_watch_time_per_user calculated above in avg_session_minutes
 
     engagement = {
         "avg_session_duration": f"{avg_session_minutes:.1f} min",
@@ -3126,7 +3128,7 @@ def handle_user_actions(request):
             episode = get_object_or_404(Episode, id=episode_id)
             unlock_service = EpisodeUnlockService()
 
-            result = unlock_service.unlock_episode(
+            unlock_service.unlock_episode(
                 user=user,
                 episode=episode,
                 unlock_method="admin",

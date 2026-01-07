@@ -110,8 +110,11 @@ def requires_permission(module, permission_type):
                     "update": "Update",
                     "delete": "Delete",
                 }
+                perm_name = permission_names.get(
+                    permission_type, permission_type
+                ).title()
                 context = {
-                    "required_permission": f"{permission_names.get(permission_type, permission_type).title()} permission for {module.title()} module"
+                    "required_permission": f"{perm_name} permission for {module.title()} module"
                 }
                 return render(request, "admin_dashboard/403.html", context, status=403)
 

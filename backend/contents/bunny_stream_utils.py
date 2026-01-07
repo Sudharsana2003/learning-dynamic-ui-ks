@@ -76,8 +76,6 @@ class BunnyStreamClient:
             BunnyResponse containing 'guid' (video ID) and upload information
         """
         try:
-            upload_config = self.config.get_upload_config()
-
             # Map Cloudflare parameters to Bunny equivalents
             data = {
                 "title": kwargs.get("title", kwargs.get("creator", "Untitled Video")),

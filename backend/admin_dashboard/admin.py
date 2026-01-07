@@ -120,7 +120,8 @@ class CMSRoleAdmin(admin.ModelAdmin):
 
         user_list = '<ul style="margin: 0; padding-left: 20px;">'
         for assignment in users:
-            user_list += f"<li>{assignment.user.username} ({assignment.user.get_full_name() or assignment.user.email})</li>"
+            full_name = assignment.user.get_full_name() or assignment.user.email
+            user_list += f"<li>{assignment.user.username} ({full_name})</li>"
         user_list += "</ul>"
 
         if obj.user_assignments.count() > 20:

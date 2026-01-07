@@ -24,14 +24,14 @@
             <div class="card-body">
                 <form method="post" enctype="multipart/form-data">
                     {% csrf_token %}
-                    
+
                     <!-- Language Code -->
                     <div class="mb-3">
                         <label for="code" class="form-label">
                             Language Code <span class="text-danger">*</span>
                         </label>
-                        <input type="text" class="form-control" id="code" name="code" 
-                               value="{% if is_edit %}{{ language.code }}{% elif form_data %}{{ form_data.code }}{% endif %}" 
+                        <input type="text" class="form-control" id="code" name="code"
+                               value="{% if is_edit %}{{ language.code }}{% elif form_data %}{{ form_data.code }}{% endif %}"
                                required maxlength="5" pattern="[a-z]{2,5}"
                                style="text-transform: lowercase;" autofocus
                                {% if is_edit and not user_permissions.content.can_update %}disabled readonly{% elif not is_edit and not user_permissions.content.can_create %}disabled readonly{% endif %}>
@@ -45,8 +45,8 @@
                         <label for="name" class="form-label">
                             Language Name (English) <span class="text-danger">*</span>
                         </label>
-                        <input type="text" class="form-control" id="name" name="name" 
-                               value="{% if is_edit %}{{ language.name }}{% elif form_data %}{{ form_data.name }}{% endif %}" 
+                        <input type="text" class="form-control" id="name" name="name"
+                               value="{% if is_edit %}{{ language.name }}{% elif form_data %}{{ form_data.name }}{% endif %}"
                                required maxlength="50"
                                {% if is_edit and not user_permissions.content.can_update %}disabled readonly{% elif not is_edit and not user_permissions.content.can_create %}disabled readonly{% endif %}>
                         <small class="form-text text-muted">
@@ -59,8 +59,8 @@
                         <label for="native_name" class="form-label">
                             Native Name
                         </label>
-                        <input type="text" class="form-control" id="native_name" name="native_name" 
-                               value="{% if is_edit %}{{ language.native_name }}{% elif form_data %}{{ form_data.native_name }}{% endif %}" 
+                        <input type="text" class="form-control" id="native_name" name="native_name"
+                               value="{% if is_edit %}{{ language.native_name }}{% elif form_data %}{{ form_data.native_name }}{% endif %}"
                                maxlength="50"
                                {% if is_edit and not user_permissions.content.can_update %}disabled readonly{% elif not is_edit and not user_permissions.content.can_create %}disabled readonly{% endif %}>
                         <small class="form-text text-muted">
@@ -73,12 +73,12 @@
                         <label for="image" class="form-label">Language Flag/Icon</label>
                         {% if is_edit and language.image %}
                         <div class="mb-2">
-                            <img src="{{ language.image.url }}" alt="{{ language.name }}" 
+                            <img src="{{ language.image.url }}" alt="{{ language.name }}"
                                  style="max-width: 200px; max-height: 200px; object-fit: cover; border-radius: 8px;">
                             <p class="text-muted small mt-1">Current image{% if user_permissions.content.can_update %} (upload a new one to replace){% endif %}</p>
                         </div>
                         {% endif %}
-                        <input type="file" class="form-control" id="image" name="image" 
+                        <input type="file" class="form-control" id="image" name="image"
                                accept="image/*"
                                {% if is_edit and not user_permissions.content.can_update %}disabled{% elif not is_edit and not user_permissions.content.can_create %}disabled{% endif %}>
                         <small class="form-text text-muted">
@@ -88,7 +88,7 @@
 
                     <!-- Actions -->
                     <div class="d-flex gap-2">
-                        <button type="submit" class="btn btn-primary" 
+                        <button type="submit" class="btn btn-primary"
                                 {% if is_edit and not user_permissions.content.can_update %}disabled{% elif not is_edit and not user_permissions.content.can_create %}disabled{% endif %}>
                             <i class="fas fa-save me-2"></i>
                             {% if is_edit %}Update Language{% else %}Create Language{% endif %}

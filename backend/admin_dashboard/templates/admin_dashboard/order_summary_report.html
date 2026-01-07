@@ -11,25 +11,25 @@
         transition: all 0.3s ease;
         height: 100%;
     }
-    
+
     .summary-card:hover {
         box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
         transform: translateY(-2px);
     }
-    
+
     .summary-value {
         font-size: 2rem;
         font-weight: 700;
         color: #2c3e50;
     }
-    
+
     .summary-label {
         font-size: 0.875rem;
         color: #6c757d;
         text-transform: uppercase;
         letter-spacing: 0.5px;
     }
-    
+
     .metric-icon {
         width: 48px;
         height: 48px;
@@ -39,74 +39,74 @@
         justify-content: center;
         font-size: 1.5rem;
     }
-    
+
     .metric-icon.primary {
         background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
         color: white;
     }
-    
+
     .metric-icon.success {
         background: linear-gradient(135deg, #48c6ef 0%, #6f86d6 100%);
         color: white;
     }
-    
+
     .metric-icon.warning {
         background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
         color: white;
     }
-    
+
     .metric-icon.info {
         background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
         color: white;
     }
-    
+
     .data-table {
         border-radius: 8px;
         overflow: hidden;
         box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
     }
-    
+
     .data-table thead {
         background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
         color: white;
     }
-    
+
     .data-table thead th {
         font-weight: 600;
         border: none;
         padding: 1rem;
     }
-    
+
     .data-table tbody tr {
         transition: background-color 0.2s ease;
     }
-    
+
     .data-table tbody tr:hover {
         background-color: #f8f9fa;
     }
-    
+
     .percentage-badge {
         padding: 0.25rem 0.75rem;
         border-radius: 12px;
         font-size: 0.875rem;
         font-weight: 600;
     }
-    
+
     .percentage-badge.high {
         background-color: #d4edda;
         color: #155724;
     }
-    
+
     .percentage-badge.medium {
         background-color: #fff3cd;
         color: #856404;
     }
-    
+
     .percentage-badge.low {
         background-color: #f8d7da;
         color: #721c24;
     }
-    
+
     .filter-section {
         background: #f8fafc;
         border-radius: 0.75rem;
@@ -114,41 +114,41 @@
         margin-bottom: 2rem;
         border: 1px solid #e2e8f0;
     }
-    
+
     .filter-section .form-select,
     .filter-section .form-control {
         border: 1px solid #cbd5e1;
         background: white;
     }
-    
+
     .filter-section .form-select:focus,
     .filter-section .form-control:focus {
         border-color: #0d6efd;
         box-shadow: 0 0 0 0.2rem rgba(13, 110, 253, 0.15);
     }
-    
+
     .filter-section .form-label {
         font-weight: 500;
         color: #475569;
         margin-bottom: 0.5rem;
     }
-    
+
     .top-performers {
         background: white;
         border-radius: 12px;
         padding: 1.5rem;
         box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
     }
-    
+
     .customer-row {
         padding: 0.75rem 0;
         border-bottom: 1px solid #e9ecef;
     }
-    
+
     .customer-row:last-child {
         border-bottom: none;
     }
-    
+
     .rank-badge {
         width: 32px;
         height: 32px;
@@ -159,7 +159,7 @@
         font-weight: 700;
         font-size: 0.875rem;
     }
-    
+
     .rank-1 { background: linear-gradient(135deg, #FFD700 0%, #FFA500 100%); color: white; }
     .rank-2 { background: linear-gradient(135deg, #C0C0C0 0%, #808080 100%); color: white; }
     .rank-3 { background: linear-gradient(135deg, #CD7F32 0%, #8B4513 100%); color: white; }
@@ -176,7 +176,7 @@
             <p class="text-muted">Comprehensive purchase order analytics and insights</p>
         </div>
         <div class="d-flex gap-2">
-            <a href="{% url 'admin_dashboard:export_order_summary' %}?{{ request.GET.urlencode }}" 
+            <a href="{% url 'admin_dashboard:export_order_summary' %}?{{ request.GET.urlencode }}"
                class="btn btn-success">
                 <i class="fas fa-file-export"></i> Export CSV
             </a>
@@ -199,7 +199,7 @@
                 </label>
                 {% include 'admin_dashboard/components/date_filter.html' with filter_id='order_summary' %}
             </div>
-            
+
             <div class="row g-3 mt-2">
                 <!-- Status Filter -->
                 <div class="col-md-2">
@@ -472,7 +472,7 @@
                             </tbody>
                         </table>
                     </div>
-                    
+
                     <!-- Pagination -->
                     {% if grouped_data.has_other_pages %}
                     <div class="card-footer">
@@ -574,26 +574,26 @@
 function resetFilters() {
     // Reset all form elements to their default values
     const form = document.getElementById('filterForm');
-    
+
     // Reset all select elements to first option
     const selects = form.querySelectorAll('select');
     selects.forEach(select => {
         select.selectedIndex = 0;
     });
-    
+
     // Reset date filter component
     const dateButtons = document.querySelectorAll('#order_summary_dateButtonsContainer .btn');
     if (dateButtons.length > 0) {
         // Click the first button ("Last 24 Hours")
         dateButtons[0].click();
     }
-    
+
     // Reset custom date inputs if they exist
     const customDateInputs = form.querySelectorAll('input[type="date"]');
     customDateInputs.forEach(input => {
         input.value = '';
     });
-    
+
     // Submit the form to apply the reset
     form.submit();
 }

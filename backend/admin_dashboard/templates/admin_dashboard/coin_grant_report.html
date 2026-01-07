@@ -64,7 +64,7 @@
 <div class="card mb-4">
     <div class="card-header d-flex justify-content-between align-items-center">
         <h5 class="mb-0"><i class="fas fa-filter me-2"></i>Filters</h5>
-        <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="collapse" 
+        <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="collapse"
                 data-bs-target="#filtersCollapse" aria-expanded="true">
             <i class="fas fa-chevron-down"></i>
         </button>
@@ -86,12 +86,12 @@
                 </div>
                 <div class="col-md-3">
                     <label class="form-label">Min Amount</label>
-                    <input type="number" name="min_amount" class="form-control" 
+                    <input type="number" name="min_amount" class="form-control"
                            value="{{ min_amount }}" placeholder="0">
                 </div>
                 <div class="col-md-3">
                     <label class="form-label">Max Amount</label>
-                    <input type="number" name="max_amount" class="form-control" 
+                    <input type="number" name="max_amount" class="form-control"
                            value="{{ max_amount }}" placeholder="Any">
                 </div>
                 <div class="col-md-3 d-flex align-items-end">
@@ -158,7 +158,7 @@
                 </tbody>
             </table>
         </div>
-        
+
         {% if total_grants > 1000 %}
         <div class="alert alert-info mt-3">
             <i class="fas fa-info-circle me-2"></i>
@@ -183,21 +183,21 @@ function removeAllFilters() {
         // Clear time period filter - reset to "All time" to show all data
         const daysField = document.querySelector('select[name="days"]');
         if (daysField) daysField.value = 'all';
-        
+
         // Clear min amount to 0 (no minimum restriction)
         const minAmountField = document.querySelector('input[name="min_amount"]');
         if (minAmountField) minAmountField.value = '';
-        
+
         // Clear max amount (no maximum restriction)
         const maxAmountField = document.querySelector('input[name="max_amount"]');
         if (maxAmountField) maxAmountField.value = '';
-        
+
         // Automatically submit the form to show all data immediately
         const form = document.querySelector('form');
         if (form) {
             form.submit();
         }
-        
+
     } catch (error) {
         console.error('Error clearing filters:', error);
         // Fallback: redirect to page without parameters to show all data

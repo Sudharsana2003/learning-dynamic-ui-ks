@@ -344,7 +344,9 @@ def track_api_login(request, user, device_info=None):
 
             logger.info(f"[Track Login] Final login_data keys: {login_data.keys()}")
             logger.info(
-                f"[Track Login] Device fields being saved: device_make={login_data.get('device_make')}, device_model={login_data.get('device_model')}"
+                f"[Track Login] Device fields being saved: "
+                f"device_make={login_data.get('device_make')}, "
+                f"device_model={login_data.get('device_model')}"
             )
 
         # Create login history record

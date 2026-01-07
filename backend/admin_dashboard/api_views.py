@@ -161,7 +161,8 @@ def upload_cloudflare_language_video(request, track_id):
             upload_url = response.data["uploadURL"]
             video_id = response.data["uid"]
             logger.info(
-                f"Generated Cloudflare basic upload for language '{language.name}' (episode={episode_id}, lang={language_code}), video_id={video_id}"
+                f"Generated Cloudflare basic upload for language '{language.name}' "
+                f"(episode={episode_id}, lang={language_code}), video_id={video_id}"
             )
         else:
             # TUS resumable upload for files > 200 MB
@@ -172,7 +173,8 @@ def upload_cloudflare_language_video(request, track_id):
             upload_url = response.data["uploadURL"]
             video_id = response.data["uid"]
             logger.info(
-                f"Generated Cloudflare TUS upload for language '{language.name}' (episode={episode_id}, lang={language_code}), video_id={video_id}"
+                f"Generated Cloudflare TUS upload for language '{language.name}' "
+                f"(episode={episode_id}, lang={language_code}), video_id={video_id}"
             )
 
         # Save video ID and set status to uploading using translation fields
@@ -241,7 +243,8 @@ def upload_bunny_video(request, episode_id):
             logger.error(f"Bunny CDN not configured: {e}")
             return JsonResponse(
                 {
-                    "error": "Bunny CDN is not configured. Please set BUNNY_API_KEY and BUNNY_STREAM_LIBRARY_ID in environment variables or Django settings."
+                    "error": "Bunny CDN is not configured. Please set BUNNY_API_KEY "
+                    "and BUNNY_STREAM_LIBRARY_ID in environment variables or Django settings."
                 },
                 status=500,
             )
@@ -263,8 +266,10 @@ def upload_bunny_video(request, episode_id):
         access_key = response.data.get("accessKey")
 
         if not video_id or not upload_url or not access_key:
+            access_key_status = "present" if access_key else "missing"
             logger.error(
-                f"Missing required data in Bunny response: video_id={video_id}, upload_url={upload_url}, access_key={'present' if access_key else 'missing'}"
+                f"Missing required data in Bunny response: video_id={video_id}, "
+                f"upload_url={upload_url}, access_key={access_key_status}"
             )
             return JsonResponse(
                 {"error": "Invalid response from Bunny CDN"}, status=500
@@ -318,7 +323,8 @@ def upload_bunny_language_video(request, track_id):
             logger.error(f"Bunny CDN not configured: {e}")
             return JsonResponse(
                 {
-                    "error": "Bunny CDN is not configured. Please set BUNNY_API_KEY and BUNNY_STREAM_LIBRARY_ID in environment variables or Django settings."
+                    "error": "Bunny CDN is not configured. Please set BUNNY_API_KEY "
+                    "and BUNNY_STREAM_LIBRARY_ID in environment variables or Django settings."
                 },
                 status=500,
             )
@@ -353,7 +359,8 @@ def upload_bunny_language_video(request, track_id):
         episode.save()
 
         logger.info(
-            f"Generated Bunny upload for language '{language.name}' (episode={episode_id}, lang={language_code}), video_id={video_id}"
+            f"Generated Bunny upload for language '{language.name}' "
+            f"(episode={episode_id}, lang={language_code}), video_id={video_id}"
         )
 
         # Return upload configuration for client-side direct upload
@@ -1050,7 +1057,10 @@ def get_bunny_preview_url(request, episode_id):
                 "preview_url": iframe_url,
                 "video_id": video_id,
                 "library_id": config.stream_library_id,
-                "note": 'Bunny Stream iframe embed URL - bypasses token authentication. If this also fails, enable "Allow Direct Play" in your Bunny Stream library settings.',
+                "note": (
+                    "Bunny Stream iframe embed URL - bypasses token authentication. "
+                    'If this also fails, enable "Allow Direct Play" in your Bunny Stream library settings.'
+                ),
                 "alternative_hls": f"https://{config.pull_zone_hostname}/{video_id}/playlist.m3u8",
             }
         )

@@ -5,7 +5,6 @@ Test script to verify the streaming flow and metadata sync optimization
 import time
 
 from django.contrib.auth import get_user_model
-from django.contrib.auth.models import User
 from django.test import TestCase
 
 from contents.models import Episode

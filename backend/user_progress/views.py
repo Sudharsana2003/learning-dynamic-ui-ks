@@ -226,7 +226,7 @@ class EpisodeVideoStreamView(APIView):
 
             return result
 
-        except Exception as e:
+        except Exception:
             duration = time.time() - start_time
             logger.error(f"Video stream request failed: {duration:.3f}s")
             return Response(
@@ -299,7 +299,7 @@ class EpisodeVideoStreamView(APIView):
                     request.user, episode_id
                 )
                 logger.info(f"Access check completed: {time.time() - step_start:.3f}s")
-            except Exception as e:
+            except Exception:
                 logger.error(f"Access check failed: {time.time() - step_start:.3f}s")
                 return Response(
                     {
@@ -1276,8 +1276,6 @@ class VideoProgressBatchTrackingView(APIView):
             completion_detected = False
 
             for data_point in progress_data:
-                current_time = data_point.get("current_time", 0)
-                total_duration = data_point.get("total_duration", 0)
                 percentage_watched = data_point.get("percentage_watched", 0)
                 completed = data_point.get("completed", False)
 
@@ -1640,8 +1638,10 @@ class VideoQualitiesView(APIView):
                     metadata = self._get_bunny_episode_metadata(episode)
 
         if metadata:
+            provider = metadata.get("provider", "unknown")
             logger.info(
-                f"Successfully retrieved metadata for episode {episode.id} from {metadata.get('provider', 'unknown')} provider"
+                f"Successfully retrieved metadata for episode {episode.id} "
+                f"from {provider} provider"
             )
         else:
             logger.error(

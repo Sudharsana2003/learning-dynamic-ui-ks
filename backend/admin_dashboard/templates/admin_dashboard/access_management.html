@@ -417,9 +417,9 @@ input:checked + .toggle-slider:before {
                 <div class="col-md-3">
                     <label class="form-label">
                         Role Category
-                        <i class="fas fa-info-circle text-muted" 
-                           data-bs-toggle="tooltip" 
-                           data-bs-placement="top" 
+                        <i class="fas fa-info-circle text-muted"
+                           data-bs-toggle="tooltip"
+                           data-bs-placement="top"
                            title="Super Admin has full access to all modules and can manage all users and roles"></i>
                     </label>
                     <select name="category" class="form-select" onchange="this.form.submit()">
@@ -503,8 +503,8 @@ input:checked + .toggle-slider:before {
                         </div>
                     {% else %}
                         <label class="cms-toggle">
-                            <input type="checkbox" 
-                                   class="cms-access-toggle" 
+                            <input type="checkbox"
+                                   class="cms-access-toggle"
                                    data-user-id="{{ user.id }}"
                                    {% if user.allow_cms_login %}checked{% endif %}
                                    {% if is_read_only %}disabled{% elif not is_super_admin and not user_permissions.user.can_update %}disabled{% endif %}>
@@ -520,8 +520,8 @@ input:checked + .toggle-slider:before {
 
                 <!-- Content Role -->
                 <div class="col-md-2">
-                    <select class="form-select form-select-sm role-dropdown" 
-                            data-user-id="{{ user.id }}" 
+                    <select class="form-select form-select-sm role-dropdown"
+                            data-user-id="{{ user.id }}"
                             data-category="content"
                             {% if not user.allow_cms_login %}disabled{% elif is_read_only %}disabled{% elif not is_super_admin and not user_permissions.user.can_update %}disabled{% endif %}>
                         <option value="">None</option>
@@ -533,8 +533,8 @@ input:checked + .toggle-slider:before {
 
                 <!-- User Management Role (col-md-1 -> col-md-2) -->
                 <div class="col-md-2">
-                    <select class="form-select form-select-sm role-dropdown" 
-                            data-user-id="{{ user.id }}" 
+                    <select class="form-select form-select-sm role-dropdown"
+                            data-user-id="{{ user.id }}"
                             data-category="user"
                             {% if not user.allow_cms_login %}disabled{% elif is_read_only %}disabled{% elif not is_super_admin and not user_permissions.user.can_update %}disabled{% endif %}>
                         <option value="">None</option>
@@ -548,8 +548,8 @@ input:checked + .toggle-slider:before {
                 <div class="col-md-2">
                     <div class="mb-4">
                         <small class="role-category">Coin</small>
-                        <select class="form-select form-select-sm role-dropdown" 
-                                data-user-id="{{ user.id }}" 
+                        <select class="form-select form-select-sm role-dropdown"
+                                data-user-id="{{ user.id }}"
                                 data-category="coin"
                                 {% if not user.allow_cms_login %}disabled{% elif is_read_only %}disabled{% elif not is_super_admin and not user_permissions.user.can_update %}disabled{% endif %}>
                             <option value="">None</option>
@@ -560,8 +560,8 @@ input:checked + .toggle-slider:before {
                     </div>
                     <div class="mt-3">
                         <small class="role-category">Revenue</small>
-                        <select class="form-select form-select-sm role-dropdown" 
-                                data-user-id="{{ user.id }}" 
+                        <select class="form-select form-select-sm role-dropdown"
+                                data-user-id="{{ user.id }}"
                                 data-category="revenue"
                                 {% if not user.allow_cms_login %}disabled{% elif is_read_only %}disabled{% elif not is_super_admin and not user_permissions.user.can_update %}disabled{% endif %}>
                             <option value="">None</option>
@@ -575,28 +575,28 @@ input:checked + .toggle-slider:before {
                 <!-- Actions -->
                 <div class="col-md-1 text-center">
                     <div class="d-flex flex-column gap-1">
-                        <a href="{% url 'admin_dashboard:cms_user_detail' user.id %}" 
-                           class="btn btn-outline-primary btn-sm py-1 px-2" 
+                        <a href="{% url 'admin_dashboard:cms_user_detail' user.id %}"
+                           class="btn btn-outline-primary btn-sm py-1 px-2"
                            title="View Details"
                            style="font-size: 0.75rem;">
                             <i class="fas fa-eye"></i>
                         </a>
                         {% if is_read_only %}
-                            <button class="btn btn-outline-secondary btn-sm py-1 px-2" 
+                            <button class="btn btn-outline-secondary btn-sm py-1 px-2"
                                     title="Read-only: Cannot edit"
                                     style="font-size: 0.75rem; cursor: not-allowed; opacity: 0.5;"
                                     disabled>
                                 <i class="fas fa-edit"></i>
                             </button>
                         {% elif is_super_admin or user_permissions.user.can_update %}
-                            <a href="{% url 'admin_dashboard:cms_user_edit' user.id %}" 
-                               class="btn btn-outline-secondary btn-sm py-1 px-2" 
+                            <a href="{% url 'admin_dashboard:cms_user_edit' user.id %}"
+                               class="btn btn-outline-secondary btn-sm py-1 px-2"
                                title="Edit User"
                                style="font-size: 0.75rem;">
                                 <i class="fas fa-edit"></i>
                             </a>
                         {% else %}
-                            <button class="btn btn-outline-secondary btn-sm py-1 px-2" 
+                            <button class="btn btn-outline-secondary btn-sm py-1 px-2"
                                     title="Edit User - Permission Required"
                                     style="font-size: 0.75rem; cursor: not-allowed; opacity: 0.5;"
                                     disabled>
@@ -640,7 +640,7 @@ input:checked + .toggle-slider:before {
         </ul>
     </nav>
     {% endif %}
-    
+
     </div> <!-- End main-content -->
 </div> <!-- End container-fluid -->
 
@@ -669,13 +669,13 @@ input:checked + .toggle-slider:before {
                         </div>
                         <div class="form-text">Minimum 8 characters required</div>
                     </div>
-                    
+
                     <hr class="my-3">
-                    
+
                     <div class="mb-3">
                         <label class="form-label fw-bold">CMS Roles</label>
                         <div class="form-text mb-3">Select role level for each category (optional - can be assigned later)</div>
-                        
+
                         <!-- Content Role -->
                         <div class="mb-3">
                             <label class="form-label text-muted" style="font-size: 0.85rem;">Content</label>
@@ -686,7 +686,7 @@ input:checked + .toggle-slider:before {
                                 <option value="content_reader">Reader (R)</option>
                             </select>
                         </div>
-                        
+
                         <!-- User Role -->
                         <div class="mb-3">
                             <label class="form-label text-muted" style="font-size: 0.85rem;">User Mgmt</label>
@@ -697,7 +697,7 @@ input:checked + .toggle-slider:before {
                                 <option value="user_reader">Reader (R)</option>
                             </select>
                         </div>
-                        
+
                         <!-- Coin Role -->
                         <div class="mb-3">
                             <label class="form-label text-muted" style="font-size: 0.85rem;">Coin</label>
@@ -708,7 +708,7 @@ input:checked + .toggle-slider:before {
                                 <option value="coin_reader">Reader (R)</option>
                             </select>
                         </div>
-                        
+
                         <!-- Revenue Role -->
                         <div class="mb-3">
                             <label class="form-label text-muted" style="font-size: 0.85rem;">Revenue</label>
@@ -720,7 +720,7 @@ input:checked + .toggle-slider:before {
                             </select>
                         </div>
                     </div>
-                    
+
                     <div class="alert alert-info mb-0">
                         <i class="fas fa-info-circle me-2"></i>
                         <strong>Note:</strong> Roles can be modified later from the Access Management page by users with Admin or higher permissions.
@@ -766,7 +766,7 @@ document.addEventListener('DOMContentLoaded', function() {
         const userId = toggle.dataset.userId;
         originalValues.cmsAccess.set(userId, toggle.checked);
     });
-    
+
     // Store original role values
     document.querySelectorAll('.role-dropdown').forEach(select => {
         const userId = select.dataset.userId;
@@ -774,7 +774,7 @@ document.addEventListener('DOMContentLoaded', function() {
         const key = `${userId}-${category}`;
         originalValues.roles.set(key, select.value);
     });
-    
+
     // Initialize Bootstrap tooltips
     const tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
     tooltipTriggerList.map(function (tooltipTriggerEl) {
@@ -789,7 +789,7 @@ if (HAS_USER_UPDATE) {
             const userId = this.dataset.userId;
             const enabled = this.checked;
             const originalValue = originalValues.cmsAccess.get(userId);
-            
+
             if (enabled !== originalValue) {
                 pendingChanges.cmsAccess.set(userId, enabled);
                 this.parentElement.classList.add('changed-input');
@@ -797,12 +797,12 @@ if (HAS_USER_UPDATE) {
                 pendingChanges.cmsAccess.delete(userId);
                 this.parentElement.classList.remove('changed-input');
             }
-            
+
             // Enable/disable related dropdowns immediately for UX
             const row = document.querySelector(`[data-user-id="${userId}"]`);
             const dropdowns = row.querySelectorAll('.role-dropdown');
             dropdowns.forEach(d => d.disabled = !enabled);
-            
+
             updateSaveButton();
         });
     });
@@ -820,7 +820,7 @@ if (HAS_USER_UPDATE) {
             const key = `${userId}-${category}`;
             const role = this.value;
             const originalValue = originalValues.roles.get(key);
-            
+
             if (role !== originalValue) {
                 pendingChanges.roles.set(key, { userId, category, role });
                 this.classList.add('changed-input');
@@ -828,7 +828,7 @@ if (HAS_USER_UPDATE) {
                 pendingChanges.roles.delete(key);
                 this.classList.remove('changed-input');
             }
-            
+
             updateSaveButton();
         });
     });
@@ -840,7 +840,7 @@ if (HAS_USER_UPDATE) {
 function updateSaveButton() {
     const saveButton = document.getElementById('saveAllChanges');
     const hasChanges = pendingChanges.cmsAccess.size > 0 || pendingChanges.roles.size > 0;
-    
+
     if (hasChanges) {
         saveButton.style.display = 'block';
         const totalChanges = pendingChanges.cmsAccess.size + pendingChanges.roles.size;
@@ -855,11 +855,11 @@ if (HAS_USER_UPDATE) document.getElementById('saveAllChanges').addEventListener(
     const saveButton = this;
     saveButton.disabled = true;
     saveButton.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Saving...';
-    
+
     let successCount = 0;
     let errorCount = 0;
     const errors = [];
-    
+
     // Save CMS access changes
     for (const [userId, enabled] of pendingChanges.cmsAccess) {
         try {
@@ -871,17 +871,17 @@ if (HAS_USER_UPDATE) document.getElementById('saveAllChanges').addEventListener(
                 },
                 body: JSON.stringify({ user_id: userId, enabled: enabled })
             });
-            
+
             const data = await safeJson(response);
             if (!data) throw new Error(response.status === 403 ? 'Permission denied' : 'Invalid response');
-            
+
             if (data.success) {
                 successCount++;
                 // Update original value and UI
                 originalValues.cmsAccess.set(userId, enabled);
                 const toggle = document.querySelector(`.cms-access-toggle[data-user-id="${userId}"]`);
                 toggle.parentElement.classList.remove('changed-input');
-                
+
                 // Update badge
                 const row = document.querySelector(`[data-user-id="${userId}"]`);
                 const badge = row.querySelector('.status-badge');
@@ -903,7 +903,7 @@ if (HAS_USER_UPDATE) document.getElementById('saveAllChanges').addEventListener(
             errors.push(`CMS access: ${error.message}`);
         }
     }
-    
+
     // Save role changes
     for (const [key, change] of pendingChanges.roles) {
         try {
@@ -913,16 +913,16 @@ if (HAS_USER_UPDATE) document.getElementById('saveAllChanges').addEventListener(
                     'Content-Type': 'application/json',
                     'X-CSRFToken': '{{ csrf_token }}'
                 },
-                body: JSON.stringify({ 
-                    user_id: change.userId, 
+                body: JSON.stringify({
+                    user_id: change.userId,
                     category: change.category,
-                    role: change.role 
+                    role: change.role
                 })
             });
-            
+
             const data = await safeJson(response);
             if (!data) throw new Error(response.status === 403 ? 'Permission denied' : 'Invalid response');
-            
+
             if (data.success) {
                 successCount++;
                 // Update original value and UI
@@ -932,7 +932,7 @@ if (HAS_USER_UPDATE) document.getElementById('saveAllChanges').addEventListener(
             } else {
                 errorCount++;
                 errors.push(`${change.category} role: ${data.message}`);
-                
+
                 // Check if it's a missing role error
                 if (data.message.includes('does not exist')) {
                     showRoleMissingError();
@@ -943,15 +943,15 @@ if (HAS_USER_UPDATE) document.getElementById('saveAllChanges').addEventListener(
             errors.push(`${change.category} role: ${error.message}`);
         }
     }
-    
+
     // Clear pending changes
     pendingChanges.cmsAccess.clear();
     pendingChanges.roles.clear();
-    
+
     // Update UI
     saveButton.disabled = false;
     updateSaveButton();
-    
+
             // Show result
             if (errorCount === 0) {
                 showAlert('success', `All ${successCount} changes saved successfully!`);
@@ -970,7 +970,7 @@ if (HAS_USER_CREATE) {
     document.getElementById('togglePassword').addEventListener('click', function() {
         const passwordInput = document.getElementById('cmsUserPassword');
         const icon = this.querySelector('i');
-        
+
         if (passwordInput.type === 'password') {
             passwordInput.type = 'text';
             icon.classList.remove('fa-eye');
@@ -981,45 +981,45 @@ if (HAS_USER_CREATE) {
             icon.classList.add('fa-eye');
         }
     });
-    
+
     // Create CMS User
     document.getElementById('confirmCreateCmsUser').addEventListener('click', async function() {
         const email = document.getElementById('cmsUserEmail').value.trim();
         const password = document.getElementById('cmsUserPassword').value.trim();
-        
+
         // Collect selected roles from dropdowns
         const roles = [];
         const roleContent = document.getElementById('roleContent').value;
         const roleUser = document.getElementById('roleUser').value;
         const roleCoin = document.getElementById('roleCoin').value;
         const roleRevenue = document.getElementById('roleRevenue').value;
-        
+
         if (roleContent) roles.push(roleContent);
         if (roleUser) roles.push(roleUser);
         if (roleCoin) roles.push(roleCoin);
         if (roleRevenue) roles.push(roleRevenue);
-        
+
         if (!email || !password) {
             showAlert('warning', 'Please fill in all required fields');
             return;
         }
-        
+
         if (password.length < 8) {
             showAlert('warning', 'Password must be at least 8 characters long');
             return;
         }
-        
+
         // Email validation
         const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
         if (!emailRegex.test(email)) {
             showAlert('warning', 'Please enter a valid email address');
             return;
         }
-        
+
         const button = this;
         button.disabled = true;
         button.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Creating...';
-        
+
         try {
             const response = await fetch('{% url "admin_dashboard:create_cms_user" %}', {
                 method: 'POST',
@@ -1029,21 +1029,21 @@ if (HAS_USER_CREATE) {
                 },
                 body: JSON.stringify({ email, password, roles })
             });
-            
+
             const data = await safeJson(response);
             if (!data) throw new Error(response.status === 403 ? 'Permission denied' : 'Invalid response');
-            
+
             if (data.success) {
                 const modal = bootstrap.Modal.getInstance(document.getElementById('createCmsUserModal'));
                 modal.hide();
-                
+
                 // Reset form
                 document.getElementById('createCmsUserForm').reset();
-                
+
                 // Show success message
                 const roleMsg = roles.length > 0 ? ` with ${roles.length} role(s)` : '';
                 showAlert('success', `CMS user created successfully${roleMsg}!`);
-                
+
                 // Reload page to show new user
                 setTimeout(() => location.reload(), 1500);
             } else {
@@ -1058,7 +1058,7 @@ if (HAS_USER_CREATE) {
             button.innerHTML = '<i class="fas fa-check me-2"></i>Create CMS User';
         }
     });
-    
+
     // Clear form when modal opens to ensure blank fields
     document.getElementById('createCmsUserModal').addEventListener('show.bs.modal', function() {
         document.getElementById('cmsUserEmail').value = '';
@@ -1066,16 +1066,16 @@ if (HAS_USER_CREATE) {
         document.getElementById('confirmCreateCmsUser').disabled = false;
         document.getElementById('confirmCreateCmsUser').innerHTML = '<i class="fas fa-check me-2"></i>Create CMS User';
     });
-    
+
     // focus when modal is fully shown - use requestAnimationFrame for reliable timing
     document.getElementById('createCmsUserModal').addEventListener('shown.bs.modal', function() {
         const emailInput = document.getElementById('cmsUserEmail');
-        
+
         // Use requestAnimationFrame to ensure DOM is ready
         requestAnimationFrame(() => {
             emailInput.focus();
             emailInput.setSelectionRange(0, 0);
-            
+
             // Double check with another frame
             requestAnimationFrame(() => {
                 if (document.activeElement !== emailInput) {
@@ -1085,7 +1085,7 @@ if (HAS_USER_CREATE) {
             });
         });
     });
-    
+
     // Add keyboard navigation between form fields
     document.getElementById('cmsUserEmail').addEventListener('keydown', function(event) {
         if (event.key === 'Enter') {
@@ -1095,7 +1095,7 @@ if (HAS_USER_CREATE) {
             passwordInput.click(); // Ensure cursor is visible and blinking
         }
     });
-    
+
     document.getElementById('cmsUserPassword').addEventListener('keydown', function(event) {
         if (event.key === 'Enter') {
             event.preventDefault();
@@ -1103,7 +1103,7 @@ if (HAS_USER_CREATE) {
             document.getElementById('confirmCreateCmsUser').click();
         }
     });
-    
+
     // Reset form when modal closes
     document.getElementById('createCmsUserModal').addEventListener('hidden.bs.modal', function() {
         document.getElementById('createCmsUserForm').reset();
@@ -1132,17 +1132,17 @@ function showErrorDetails(errors) {
             <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
         </div>
     `;
-    
+
     // Insert after the header
     const existingAlert = document.querySelector('.alert-danger');
     if (existingAlert) {
         existingAlert.remove();
     }
-    
+
     const container = document.querySelector('.container-fluid');
     const header = container.querySelector('.d-flex.justify-content-between');
     header.insertAdjacentHTML('afterend', errorHtml);
-    
+
     // Auto scroll to error
     window.scrollTo({ top: 0, behavior: 'smooth' });
 }
@@ -1156,7 +1156,7 @@ function showRoleMissingError() {
             <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
         </div>
     `;
-    
+
     const existingAlert = document.querySelector('.alert-warning');
     if (!existingAlert) {
         const container = document.querySelector('.container-fluid');
@@ -1168,19 +1168,19 @@ function showRoleMissingError() {
 // Function to reset all filters
 function resetFilters() {
     const form = document.getElementById('filterForm');
-    
+
     // Reset search input
     const searchInput = form.querySelector('input[name="search"]');
     if (searchInput) {
         searchInput.value = '';
     }
-    
+
     // Reset all select elements to first option ("All" options)
     const selects = form.querySelectorAll('select');
     selects.forEach(select => {
         select.selectedIndex = 0;
     });
-    
+
     // Submit the form to apply the reset
     form.submit();
 }

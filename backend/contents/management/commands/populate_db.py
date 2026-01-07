@@ -72,7 +72,7 @@ class Command(BaseCommand):
         # Create Episodes
         for show in shows:
             for i in range(10):
-                episode = Episode.objects.create(
+                Episode.objects.create(
                     show=show,
                     title=f"Episode {i+1} for {show.title}",
                     episode_number=i + 1,

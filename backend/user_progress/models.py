@@ -131,7 +131,10 @@ class VideoWatchHistory(models.Model):
         ]
 
     def __str__(self):
-        return f"{self.user.username} watched {self.episode.title} ({self.completion_percentage:.1f}%) on {self.session_start.date()}"
+        return (
+            f"{self.user.username} watched {self.episode.title} "
+            f"({self.completion_percentage:.1f}%) on {self.session_start.date()}"
+        )
 
     @property
     def completed(self):
@@ -218,4 +221,7 @@ class EpisodeResumeState(models.Model):
         return f"{minutes}:{seconds:02d}"
 
     def __str__(self):
-        return f"{self.user.username} resume state for {self.episode.title} at {self.resume_time_formatted} ({self.watch_percentage:.1f}%)"
+        return (
+            f"{self.user.username} resume state for {self.episode.title} "
+            f"at {self.resume_time_formatted} ({self.watch_percentage:.1f}%)"
+        )

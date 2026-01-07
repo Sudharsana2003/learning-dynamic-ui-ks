@@ -67,7 +67,7 @@
             <div class="col-12">
                 {% include 'admin_dashboard/components/date_filter.html' with filter_id='user_transactions' %}
             </div>
-            
+
             <!-- Transaction Type Filter -->
             <div class="col-md-6">
                 <label for="type" class="form-label"><i class="fas fa-exchange-alt"></i> Transaction Type</label>
@@ -77,7 +77,7 @@
                     <option value="spent" {% if transaction_type == 'spent' %}selected{% endif %}>Spent (Debits)</option>
                 </select>
             </div>
-            
+
             <!-- Apply Button -->
             <div class="col-md-6">
                 <button type="submit" class="btn btn-primary w-100">

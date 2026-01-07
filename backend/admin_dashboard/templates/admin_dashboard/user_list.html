@@ -168,10 +168,10 @@
                 <label class="form-label"><i class="fas fa-calendar-alt"></i> Date Joined</label>
                 {% include 'admin_dashboard/components/date_filter.html' with filter_id='user_list' %}
             </div>
-            
+
             <div class="col-md-3">
                 <label for="search" class="form-label"><i class="fas fa-search"></i> Search Users</label>
-                <input type="text" class="form-control" id="search" name="search" value="{{ search_query }}" 
+                <input type="text" class="form-control" id="search" name="search" value="{{ search_query }}"
                        placeholder="Name, email, phone...">
             </div>
             <div class="col-md-2">
@@ -297,14 +297,14 @@
                         <tr>
                             <td>
                                 <div class="form-check">
-                                    <input class="form-check-input user-checkbox" type="checkbox" 
+                                    <input class="form-check-input user-checkbox" type="checkbox"
                                            value="{{ user.id }}" onchange="updateBulkActions()">
                                 </div>
                             </td>
                             <td>
                                 <div class="d-flex align-items-center">
                                     {% if user.image %}
-                                    <img src="{{ user.image.url }}" alt="{{ user.username }}" 
+                                    <img src="{{ user.image.url }}" alt="{{ user.username }}"
                                          class="rounded-circle me-3" width="48" height="48">
                                     {% else %}
                                     <div class="avatar-placeholder me-3">
@@ -364,7 +364,7 @@
                                 <div class="btn-group btn-group-sm">
                                     {# View Details - User Reader access #}
                                     {% if is_super_admin or user_permissions.user.can_read %}
-                                        <a href="{% url 'admin_dashboard:user_detail' user.id %}" 
+                                        <a href="{% url 'admin_dashboard:user_detail' user.id %}"
                                            class="btn btn-outline-primary btn-sm"
                                            title="View User Details">
                                             <i class="fas fa-eye"></i>
@@ -382,10 +382,10 @@
                                             </span>
                                         </span>
                                     {% endif %}
-                                    
+
                                     {# Edit Profile - User Manager access #}
                                     {% if is_super_admin or user_permissions.user.can_update %}
-                                        <a href="{% url 'admin_dashboard:user_edit' user.id %}" 
+                                        <a href="{% url 'admin_dashboard:user_edit' user.id %}"
                                            class="btn btn-outline-secondary btn-sm"
                                            title="Edit User Profile">
                                             <i class="fas fa-edit"></i>
@@ -403,10 +403,10 @@
                                             </span>
                                         </span>
                                     {% endif %}
-                                    
+
                                     {# Grant Coins - User Manager access #}
                                     {% if is_super_admin or user_permissions.user.can_update %}
-                                        <button type="button" class="btn btn-outline-success btn-sm" 
+                                        <button type="button" class="btn btn-outline-success btn-sm"
                                                 onclick="quickGrantCoins({{ user.id }}, '{{ user.username }}')"
                                                 title="Grant Coins to User">
                                             <i class="fas fa-coins"></i>
@@ -445,7 +445,7 @@
                             <a class="page-link" href="?{% for key, value in request.GET.items %}{% if key != 'page' %}{{ key }}={{ value }}&{% endif %}{% endfor %}page={{ page_obj.previous_page_number }}">Previous</a>
                         </li>
                         {% endif %}
-                        
+
                         {% for num in page_obj.paginator.page_range %}
                         {% if page_obj.number == num %}
                         <li class="page-item active">
@@ -457,7 +457,7 @@
                         </li>
                         {% endif %}
                         {% endfor %}
-                        
+
                         {% if page_obj.has_next %}
                         <li class="page-item">
                             <a class="page-link" href="?{% for key, value in request.GET.items %}{% if key != 'page' %}{{ key }}={{ value }}&{% endif %}{% endfor %}page={{ page_obj.next_page_number }}">Next</a>
@@ -536,11 +536,11 @@ let quickCoinUserId = null;
 function toggleSelectAll() {
     const selectAll = document.getElementById('selectAll');
     const checkboxes = document.querySelectorAll('.user-checkbox');
-    
+
     checkboxes.forEach(checkbox => {
         checkbox.checked = selectAll.checked;
     });
-    
+
     updateBulkActions();
 }
 
@@ -549,7 +549,7 @@ function updateBulkActions() {
     const bulkActions = document.getElementById('bulkActions');
     const selectedCount = document.getElementById('selectedCount');
     const bulkCoinCount = document.getElementById('bulkCoinCount');
-    
+
     if (checkedBoxes.length > 0) {
         bulkActions.classList.add('show');
         selectedCount.textContent = checkedBoxes.length;
@@ -562,16 +562,16 @@ function updateBulkActions() {
 function bulkAction(action) {
     const checkedBoxes = document.querySelectorAll('.user-checkbox:checked');
     const userIds = Array.from(checkedBoxes).map(cb => cb.value);
-    
+
     if (userIds.length === 0) {
         showAlert('warning', 'Please select at least one user.');
         return;
     }
-    
+
     if (!confirm(`Are you sure you want to ${action} ${userIds.length} users?`)) {
         return;
     }
-    
+
     fetch('{% url "admin_dashboard:user_bulk_actions" %}', {
         method: 'POST',
         headers: {
@@ -606,12 +606,12 @@ function quickGrantCoins(userId, username) {
 function executeQuickCoinGrant() {
     const amount = document.getElementById('quickCoinAmount').value;
     const description = document.getElementById('quickCoinDescription').value;
-    
+
     if (!amount || amount <= 0) {
         showAlert('warning', 'Please enter a valid coin amount.');
         return;
     }
-    
+
     fetch('{% url "admin_dashboard:user_actions" %}', {
         method: 'POST',
         headers: {
@@ -644,17 +644,17 @@ function executeBulkCoinGrant() {
     const checkedBoxes = document.querySelectorAll('.user-checkbox:checked');
     const userIds = Array.from(checkedBoxes).map(cb => cb.value);
     const amount = document.getElementById('bulkCoinAmount').value;
-    
+
     if (userIds.length === 0) {
         showAlert('warning', 'Please select at least one user.');
         return;
     }
-    
+
     if (!amount || amount < 1) {
         showAlert('warning', 'Please enter a valid coin amount.');
         return;
     }
-    
+
     fetch('{% url "admin_dashboard:user_bulk_actions" %}', {
         method: 'POST',
         headers: {
@@ -687,7 +687,7 @@ let searchTimeout;
 document.getElementById('search').addEventListener('input', function() {
     clearTimeout(searchTimeout);
     const searchValue = this.value;
-    
+
     searchTimeout = setTimeout(() => {
         if (searchValue.length >= 2 || searchValue.length === 0) {
             performAjaxSearch();
@@ -699,11 +699,11 @@ function performAjaxSearch() {
     const form = document.querySelector('.filter-section form');
     const formData = new FormData(form);
     const params = new URLSearchParams(formData);
-    
+
     // Update URL without reload (for bookmarking/back button)
     const newUrl = `${window.location.pathname}?${params.toString()}`;
     window.history.pushState({}, '', newUrl);
-    
+
     // Show loading indicator
     const cardBody = document.querySelector('.card .card-body');
     const originalContent = cardBody.innerHTML;
@@ -715,7 +715,7 @@ function performAjaxSearch() {
             <p class="text-muted mt-2">Searching users...</p>
         </div>
     `;
-    
+
     // Fetch filtered results
     fetch(`${window.location.pathname}?${params.toString()}`, {
         headers: {
@@ -727,19 +727,19 @@ function performAjaxSearch() {
         // Parse the response HTML
         const parser = new DOMParser();
         const doc = parser.parseFromString(html, 'text/html');
-        
+
         // Extract the new card body content
         const newCardBody = doc.querySelector('.card .card-body');
         const newCardHeader = doc.querySelector('.card .card-header h5');
-        
+
         if (newCardBody) {
             cardBody.innerHTML = newCardBody.innerHTML;
-            
+
             // Update result count in header
             if (newCardHeader) {
                 document.querySelector('.card .card-header h5').textContent = newCardHeader.textContent;
             }
-            
+
             // Scroll to top of results
             document.querySelector('.card').scrollIntoView({ behavior: 'smooth', block: 'start' });
         } else {
@@ -760,54 +760,54 @@ function removeAllFilters() {
         // Clear main filter fields
         const searchField = document.getElementById('search');
         if (searchField) searchField.value = '';
-        
+
         const statusField = document.getElementById('status');
         if (statusField) statusField.value = 'all';
-        
+
         const languageField = document.getElementById('language');
         if (languageField) languageField.value = 'all';
-        
+
         const coinsField = document.getElementById('coins');
         if (coinsField) coinsField.value = 'all';
-        
+
         // Clear date filter fields - use the specific filter_id from the component
         const filterComponents = ['user_list']; // Based on the filter_id used in the template
-        
+
         filterComponents.forEach(filterId => {
             // Clear date range type
             const dateRangeType = document.getElementById(`date_range_type_${filterId}`);
             if (dateRangeType) {
                 dateRangeType.value = 'all';
             }
-            
+
             // Clear days
             const days = document.getElementById(`days_${filterId}`);
             if (days) {
                 days.value = 'all';
             }
-            
+
             // Clear date from
             const dateFrom = document.getElementById(`date_from_${filterId}`);
             if (dateFrom) {
                 dateFrom.value = '';
             }
-            
+
             // Clear date to
             const dateTo = document.getElementById(`date_to_${filterId}`);
             if (dateTo) {
                 dateTo.value = '';
             }
-            
+
             // Clear the date picker display
             const dateRange = document.getElementById(`daterange_${filterId}`);
             if (dateRange && window[`picker_${filterId}`]) {
                 window[`picker_${filterId}`].clear();
             }
         });
-        
+
         // Clear active preset buttons
         document.querySelectorAll('.preset-btn').forEach(btn => btn.classList.remove('active'));
-        
+
         // Submit the form to apply the cleared filters
         const form = document.querySelector('.filter-section form');
         if (form) {
@@ -829,12 +829,12 @@ document.addEventListener('DOMContentLoaded', function() {
             if (tooltip) {
                 // Toggle active state
                 const wasActive = tooltip.classList.contains('active');
-                
+
                 // Close all other tooltips
                 document.querySelectorAll('.permission-tooltip.active').forEach(t => {
                     t.classList.remove('active');
                 });
-                
+
                 // Toggle this tooltip
                 if (!wasActive) {
                     tooltip.classList.add('active');

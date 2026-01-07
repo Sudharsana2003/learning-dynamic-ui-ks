@@ -6,7 +6,7 @@ This file contains security-hardened settings for production use.
 import os
 from pathlib import Path
 
-from .settings import *
+from .settings import *  # noqa: F403
 
 # Import BASE_DIR explicitly
 BASE_DIR = Path(__file__).resolve().parent.parent

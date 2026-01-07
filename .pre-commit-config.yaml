@@ -9,7 +9,7 @@ repos:
     hooks:
       - id: black
         files: ^backend/
-        exclude: ^backend/(venv|\.venv|migrations)/
+        exclude: ^backend/(venv|\.venv|.*/migrations)/
 
   # Python import sorting
   - repo: https://github.com/pycqa/isort
@@ -26,7 +26,7 @@ repos:
     hooks:
       - id: flake8
         files: ^backend/
-        exclude: ^backend/(venv|\.venv|migrations)/
+        exclude: ^backend/(venv|\.venv|.*/migrations)/
         args: ["--max-line-length=120", "--extend-ignore=E203,W503"]
 
   # Security scanning
@@ -35,17 +35,18 @@ repos:
     hooks:
       - id: bandit
         files: ^backend/
-        exclude: ^backend/(venv|\.venv|migrations|tests)/
+        exclude: ^backend/(venv|\.venv|.*/migrations|tests)/
         args: ["-c", "backend/pyproject.toml"]
+        additional_dependencies: ["bandit[toml]"]
 
   # General file checks
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v4.5.0
     hooks:
       - id: trailing-whitespace
-        exclude: ^(frontend/node_modules|\.venv|backend/venv)/
+        exclude: ^(frontend/node_modules|\.venv|backend/venv|backend/.*/migrations)/
       - id: end-of-file-fixer
-        exclude: ^(frontend/node_modules|\.venv|backend/venv)/
+        exclude: ^(frontend/node_modules|\.venv|backend/venv|backend/.*/migrations)/
       - id: check-yaml
         exclude: ^(frontend/node_modules|\.venv|backend/venv)/
       - id: check-json

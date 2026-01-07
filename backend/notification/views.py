@@ -430,42 +430,6 @@ class NotificationViewSet(viewsets.ViewSet):
     def notification_preferences(self, request):
         """
         Get or update user's notification preferences.
-        GET: Returns current notification preferences
-        PATCH: Updates notification preferences
-        """
-        if request.method == "GET":
-            return Response(
-                {
-                    "notifications_enabled": request.user.notifications_enabled,
-                },
-                status=status.HTTP_200_OK,
-            )
-
-        elif request.method == "PATCH":
-            notifications_enabled = request.data.get("notifications_enabled")
-
-            if notifications_enabled is None:
-                return Response(
-                    {"error": "notifications_enabled field is required"},
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
-
-            # Update user's notification preference
-            request.user.notifications_enabled = notifications_enabled
-            request.user.save()
-
-            return Response(
-                {
-                    "message": "Notification preferences updated successfully",
-                    "notifications_enabled": notifications_enabled,
-                },
-                status=status.HTTP_200_OK,
-            )
-
-    @action(detail=False, methods=["get", "patch"], url_path="preferences")
-    def notification_preferences(self, request):
-        """
-        Get or update user's notification preferences.
         Automatically handles token activation/deactivation based on preference.
         """
         from .models import ExpoDeviceToken, FCMDeviceToken

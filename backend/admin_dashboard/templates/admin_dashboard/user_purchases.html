@@ -62,7 +62,7 @@
             <div class="col-12">
                 {% include 'admin_dashboard/components/date_filter.html' with filter_id='user_purchases' %}
             </div>
-            
+
             <!-- Package Filter -->
             <div class="col-md-4">
                 <label for="package" class="form-label"><i class="fas fa-box"></i> Coin Package</label>
@@ -75,7 +75,7 @@
                     {% endfor %}
                 </select>
             </div>
-            
+
             <!-- Status Filter -->
             <div class="col-md-4">
                 <label for="status" class="form-label"><i class="fas fa-check-circle"></i> Status</label>
@@ -87,7 +87,7 @@
                     <option value="refunded" {% if status == 'refunded' %}selected{% endif %}>Refunded</option>
                 </select>
             </div>
-            
+
             <!-- Apply Button -->
             <div class="col-md-4">
                 <button type="submit" class="btn btn-primary w-100">
