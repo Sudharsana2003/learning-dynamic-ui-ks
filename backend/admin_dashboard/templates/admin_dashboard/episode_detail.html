@@ -167,7 +167,7 @@
                             {% if not episode.cloudflare_video_id %}
                                 <div class="alert alert-info mb-3">
                                     <i class="fas fa-info-circle"></i>
-                                    Upload your video to Cloudflare Stream. Audio tracks can be added after video processing is complete.
+                                    Upload your video to Cloudflare Stream. Multi-language videos can be added in the video management section.
                                 </div>
                             {% endif %}
 
@@ -211,100 +211,7 @@
                     </div>
                 {% endif %}
 
-                <!-- Cloudflare Audio Tracks (only show if video exists) -->
-                {% if episode.cloudflare_video_id %}
-                    <div class="card mb-4">
-                        <div class="card-header d-flex justify-content-between align-items-center">
-                            <h5 class="card-title mb-0">
-                                <i class="fas fa-volume-up"></i> Audio Tracks
-                            </h5>
-                            <button type="button" class="btn btn-sm btn-outline-info" onclick="refreshAudioTracks()">
-                                <i class="fas fa-sync-alt"></i> Refresh
-                            </button>
-                        </div>
-                        <div class="card-body">
-                            {% if audio_tracks %}
-                                <div class="table-responsive">
-                                    <table class="table table-striped">
-                                        <thead>
-                                            <tr>
-                                                <th>Language</th>
-                                                <th>Label</th>
-                                                <th>File</th>
-                                                <th>Default</th>
-                                                <th>Status</th>
-                                                <th>Actions</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody id="audio-tracks-table">
-                                            {% for track in audio_tracks %}
-                                            <tr id="track-{{ track.id }}">
-                                                <td>
-                                                    {% if track.language.image %}
-                                                        <img src="{{ track.language.image.url }}" alt="{{ track.language.name }}"
-                                                             class="rounded me-1" style="width: 20px; height: 20px;">
-                                                    {% endif %}
-                                                    {{ track.language.name }}
-                                                </td>
-                                                <td>{{ track.display_label }}</td>
-                                                <td>
-                                                    {% if track.audio_file %}
-                                                        <span class="text-success">
-                                                            <i class="fas fa-file-audio"></i> Uploaded
-                                                        </span>
-                                                    {% else %}
-                                                        <span class="text-muted">No file</span>
-                                                    {% endif %}
-                                                </td>
-                                                <td>
-                                                    {% if track.is_default %}
-                                                        <span class="badge bg-primary">Default</span>
-                                                    {% else %}
-                                                        <span class="text-muted">-</span>
-                                                    {% endif %}
-                                                </td>
-                                                <td>
-                                                    <div>
-                                                        <small class="text-muted">Unified:</small>
-                                                        <span class="badge bg-{% if track.processing_status == 'ready' %}success{% elif track.processing_status == 'processing' %}warning{% else %}danger{% endif %}">
-                                                            {{ track.processing_status|default:'unknown' }}
-                                                        </span>
-                                                    </div>
-                                                    {% if track.cloudflare_video_id %}
-                                                    <div class="mt-1">
-                                                        <small class="text-muted">☁️ Cloudflare:</small>
-                                                        <span class="badge bg-{% if track.cloudflare_processing_status == 'ready' %}success{% elif track.cloudflare_processing_status == 'processing' %}warning{% elif track.cloudflare_processing_status == 'uploading' %}info{% else %}danger{% endif %}">
-                                                            {{ track.cloudflare_processing_status|default:'unknown' }}
-                                                        </span>
-                                                    </div>
-                                                    {% endif %}
-                                                    {% if track.bunny_video_id %}
-                                                    <div class="mt-1">
-                                                        <small class="text-muted">🐰 Bunny:</small>
-                                                        <span class="badge bg-{% if track.bunny_processing_status == 'ready' %}success{% elif track.bunny_processing_status == 'processing' %}warning{% elif track.bunny_processing_status == 'uploading' %}info{% else %}danger{% endif %}">
-                                                            {{ track.bunny_processing_status|default:'unknown' }}
-                                                        </span>
-                                                    </div>
-                                                    {% endif %}
-                                                </td>
-                                                <td>
-                                                    <span class="text-muted">-</span>
-                                                </td>
-                                            </tr>
-                                            {% endfor %}
-                                        </tbody>
-                                    </table>
-                                </div>
-                            {% else %}
-                                <div class="text-center py-4">
-                                    <i class="fas fa-volume-mute fa-2x text-muted mb-3"></i>
-                                    <h6>No Audio Tracks</h6>
-                                    <p class="text-muted">Audio tracks will be available after video processing is complete.</p>
-                                </div>
-                            {% endif %}
-                        </div>
-                    </div>
-                {% endif %}
+
             </div>
 
             <!-- ===== BUNNY CDN SECTION (Video Hosting and Streaming) ===== -->
@@ -559,7 +466,7 @@
     </div>
 </div>
 
-<!-- Modals would go here (audio track modal, etc.) -->
+<!-- Modals would go here if needed -->
 
 <script>
 // Get CSRF token for requests
@@ -1254,12 +1161,6 @@ window.addEventListener('beforeunload', function() {
         window.cloudflareHls = null;
     }
 });
-
-// Audio Track Management Functions
-function refreshAudioTracks() {
-    showAlert('info', 'Refreshing audio tracks...');
-    setTimeout(() => location.reload(), 500);
-}
 
 // Episode Language Availability - Icon Toggle Version
 function toggleEpisodeLanguage(languageCode, pillElement) {

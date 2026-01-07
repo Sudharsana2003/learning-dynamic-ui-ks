@@ -113,7 +113,7 @@
                     </h6>
 
                     <div class="row">
-                        <div class="col-md-4 mb-3">
+                        <div class="col-md-6 mb-3">
                             <label for="episode_number" class="form-label">Episode Number *</label>
                             <input type="number"
                                    class="form-control"
@@ -129,7 +129,7 @@
                             <div class="form-text">Sequential episode number</div>
                         </div>
 
-                        <div class="col-md-4 mb-3">
+                        <div class="col-md-6 mb-3">
                             <label for="coin_cost" class="form-label">Coin Cost</label>
                             <input type="number"
                                    class="form-control"
@@ -143,18 +143,6 @@
                                    min="0"
                                    max="1000">
                             <div class="form-text">Set to 0 for free episodes</div>
-                        </div>
-
-                        <div class="col-md-4 mb-3">
-                            <label for="unlock_time" class="form-label">Unlock Time (Optional)</label>
-                            <input type="datetime-local"
-                                   class="form-control"
-                                   id="unlock_time"
-                                   name="unlock_time"
-                                   {% if mode == 'edit' and episode and episode.unlock_time %}
-                                       value="{{ episode.unlock_time|date:'Y-m-d\TH:i' }}"
-                                   {% endif %}>
-                            <div class="form-text">Leave empty for immediate availability</div>
                         </div>
                     </div>
 

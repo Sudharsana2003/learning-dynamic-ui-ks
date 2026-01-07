@@ -42,11 +42,6 @@ class EpisodeAdmin(TranslationAdmin):
         "episode_number",
         "preferred_provider",
         "active_provider_display",
-        "cloudflare_video_status",
-        "bunny_video_status",
-        "metadata_sync_status",
-        "cache_status",
-        "audio_tracks_summary",
         "coin_cost",
         "is_active",
     )
@@ -58,7 +53,7 @@ class EpisodeAdmin(TranslationAdmin):
         "metadata_synced",
     )
     search_fields = ("title", "show__title")
-    readonly_fields = ("created_at", "upload_action_buttons", "audio_tracks_summary")
+    readonly_fields = ("created_at",)
 
     class Media:
         js = (
@@ -79,16 +74,11 @@ class EpisodeAdmin(TranslationAdmin):
                     "preferred_provider",
                     "cloudflare_video_id",
                     "bunny_video_id",
-                    "upload_action_buttons",
                     "cloudflare_processing_status",
                     "bunny_processing_status",
                     "video_duration",
                 )
             },
-        ),
-        (
-            "Audio Tracks Summary",
-            {"fields": ("audio_tracks_summary",), "classes": ("collapse",)},
         ),
         ("Access Control", {"fields": ("coin_cost", "unlock_time", "is_active")}),
         (
