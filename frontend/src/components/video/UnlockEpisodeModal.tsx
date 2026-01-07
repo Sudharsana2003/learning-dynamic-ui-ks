@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useRef } from 'react';
 import { View, StyleSheet, Pressable, Image } from 'react-native';
 import GlobalText from '../common/GlobalText';
 import Modal from 'react-native-modal';
@@ -68,7 +68,11 @@ const UnlockEpisodeModal: React.FC<UnlockEpisodeModalProps> = ({
     return blockers.length > 0 ? blockers[0] : null;
   }, [allEpisodes, episode, isEarliestLocked]);
 
+  const isUnlockingRef = useRef(false);
+
   const handleUnlock = () => {
+    if (isUnlockingRef.current) return;
+    isUnlockingRef.current = true;
     onCloseEpisodesModal?.();
     onUnlock();
   };
