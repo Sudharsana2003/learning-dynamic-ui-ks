@@ -27,6 +27,8 @@ import { ContinueWatchingSection } from '../components/ContinueWatchingSection';
 import { WatchAgainSection } from '../components/WatchAgainSection';
 import { getResponsiveSpacing } from '../utils/responsiveUtils';
 import { trackScreenView } from '../services/posthog';
+import { useFocusEffect } from '@react-navigation/native';
+import { useRef } from 'react';
 
 type Section = {
   key: string;
@@ -49,6 +51,7 @@ interface GenreTab {
 const HomeScreen = () => {
   const navigation = useNavigation<any>();
   const isFocused = useIsFocused();
+  const flatListRef = useRef<FlatList<Section>>(null);
   const { t } = useTranslation();
 
   // Toast hook for purchase success
@@ -401,6 +404,14 @@ const HomeScreen = () => {
       });
     }
   }, [selectedShow, t, showPopup, hidePopup]);
+  useFocusEffect(
+    useCallback(() => {
+      flatListRef.current?.scrollToOffset({
+        offset: 0,
+        animated: false,
+      });
+    }, [])
+  );
 
   const renderRow = useCallback(
     ({ item }: ListRenderItemInfo<Section>) => (
@@ -535,6 +546,7 @@ const HomeScreen = () => {
         >
           {(genre, index) => (
             <FlatList
+              ref={index === activeGenreIndex ? flatListRef : null}
               key={`genre-${index}`}
               data={index === activeGenreIndex ? sections : []}
               renderItem={renderRow}
