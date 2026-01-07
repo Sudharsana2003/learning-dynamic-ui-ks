@@ -16,6 +16,13 @@ from django.http import JsonResponse
 
 from core.posthog_client import capture_event, identify_user
 from language.models import Language
+from user_management.models import CustomUser as User
+from user_management.models import LoginHistory
+from user_management.serializers import (
+    LanguageUpdateSerializer,
+    ThemeUpdateSerializer,
+    UserProfileSerializer,
+)
 from utils.request_utils import get_client_ip
 from wrappers.auth_io import (
     MessageCentralError,
@@ -25,14 +32,6 @@ from wrappers.auth_io import (
     validate_otp_by_message_central,
 )
 from wrappers.internal_otp import generate_and_store_otp, validate_internal_otp
-
-from .models import CustomUser as User
-from .models import LoginHistory
-from .serializers import (
-    LanguageUpdateSerializer,
-    ThemeUpdateSerializer,
-    UserProfileSerializer,
-)
 
 logger = logging.getLogger(__name__)
 
