@@ -28,13 +28,17 @@ import StyledAuthCheckPopup from '../components/StyledAuthCheckPopup';
 import Logo from '../assets/topBar/Logo.svg';
 import CoinIcon from '../assets/videoPlayer/episodeDrawerIcons/CoinIcon.svg';
 import DualCoinIcon from '../assets/profilePage/DualCoinIcon.svg';
+import SingleCoinIcon from '../assets/profilePage/coin.svg';
 import CopyIcon from '../assets/profilePage/CopyIcon.svg';
 import SettingsIcon from '../assets/profilePage/Settings.svg';
 import QuestionMark from '../assets/profilePage/QuestionMark.svg';
 import RightArrow from '../assets/profilePage/RightArrow.svg';
+import WalletIcon from '../assets/profilePage/wallet.svg';
+import RewardsIcon from '../assets/profilePage/Rewards.svg';
+import GiftIcon from '../assets/profilePage/gift.svg';
 import LogoutIcon from '../assets/profilePage/logout.svg';
 import MyCoinsCardBG from '../assets/profilePage/MyCoinsCardBG.svg';
-import AudioLanguageIcon from '../assets/profilePage/AudioLanguageIcon.svg';
+import AudioLanguageIcon from '../assets/profilePage/globe.svg';
 import HistoryIcon from '../assets/profilePage/HistoryIcon.svg';
 import CoinPurchaseBottomSheet from '../components/home/CoinPurchaseBottomSheet';
 import { useLanguages } from '../contexts/LanguagesContext';
@@ -42,6 +46,9 @@ import openExternalLink from '@/utils/externalLinking';
 import { useErrorHandling } from '../hooks/useErrorHandling';
 import NetworkErrorFallback from '../components/NetworkErrorFallback';
 import ErrorBoundary from '../components/ErrorBoundary';
+import JoinMembershipCard from '../components/common/JoinMembershipCard';
+import { ScrollView } from 'react-native';
+
 import { useScreenAnalytics, useEngagementAnalytics } from '../hooks/useAnalytics';
 import { trackEvent, trackScreenView } from '@/services/posthog';
 
@@ -175,6 +182,14 @@ const ProfileScreen = () => {
     setIsAuthCheckPopupVisible(false);
   };
 
+  const handleMyWallet = () => {
+    navigation.navigate('MyWalletScreen' as never);
+  };
+
+  const handleEarnRewards = () => {
+    navigation.navigate('EarnRewardsScreen' as never);
+  };
+
   // Show error fallback if profile failed to load
   if (hasError && profileError && !isProfileLoading) {
     return (
@@ -204,55 +219,59 @@ const ProfileScreen = () => {
   return (
     <ErrorBoundary>
       <SafeAreaView style={styles.container}>
-        <View style={styles.logoContainer}>
-          <Logo width={scaleSize(26)} height={scaleSize(36)} />
-        </View>
-        <View style={styles.content}>
-          {/* Logo */}
-
+        <ScrollView
+          contentContainerStyle={styles.content}
+          showsVerticalScrollIndicator={false}
+          bounces={true}
+          alwaysBounceVertical={true}
+        >
           {/* User Profile Section */}
-          <View>
-            <View style={styles.userInfo}>
-              <TouchableOpacity
-                style={styles.avatarContainer}
-                onPress={() =>
-                  navigation.navigate('ProfilePictureScreen', {
-                    imageUri: userProfile?.image || undefined,
-                  })
-                }
-                activeOpacity={0.8}
-              >
-                {userProfile?.image ? (
-                  <Image source={{ uri: userProfile.image }} style={styles.avatarImage} />
-                ) : (
-                  <View style={styles.avatarPlaceholder}>
-                    <GlobalText style={[typography.heading2, { color: '#000000' }]}>
-                      {userProfile?.full_name?.charAt(0).toUpperCase()}
-                    </GlobalText>
-                  </View>
-                )}
-              </TouchableOpacity>
-              <View style={styles.userDetails}>
-                <GlobalText style={[typography.heading2, styles.userName]}>
-                  {userProfile?.full_name || t('profile_screen.default_user_name')}
-                </GlobalText>
-                <View>
-                  <GlobalText style={[typography.smallText, styles.userId]}>
-                    {t('profile_screen.id_label')}{' '}
-                    <GlobalText onPress={handleCopyId}>
-                      {userProfile?.id || '000000'}{' '}
-                      <CopyIcon width={scaleSize(12)} height={scaleSize(12)} />
-                    </GlobalText>
+          {/* User Profile Section */}
+          <View style={styles.userInfo}>
+            {/* Avatar */}
+            <View style={styles.avatarContainer}>
+              {userProfile?.image ? (
+                <Image source={{ uri: userProfile.image }} style={styles.avatarImage} />
+              ) : (
+                <View style={styles.avatarPlaceholder}>
+                  <GlobalText style={[typography.heading2, { color: '#000000' }]}>
+                    {userProfile?.full_name?.charAt(0).toUpperCase()}
                   </GlobalText>
                 </View>
+              )}
+            </View>
+
+            {/* Name + ID (RIGHT SIDE) */}
+            <View style={styles.userDetails}>
+              <GlobalText style={[typography.heading2, styles.userName]}>
+                {userProfile?.full_name || 'Test User'}
+              </GlobalText>
+
+              <View style={styles.userIdRow}>
+                <GlobalText style={[typography.smallText, styles.userId]}>
+                  ID {userProfile?.id || '000000'}
+                </GlobalText>
+                <CopyIcon width={scaleSize(12)} height={scaleSize(12)} />
               </View>
             </View>
           </View>
 
+          {/* Join Membership Section — temporarily disabled as per review */}
+          {false && (
+            <JoinMembershipCard
+              discountPercent={16}
+              onJoinPress={() => {
+                trackEvent('membership_join_clicked', {
+                  source: 'profile_screen',
+                  platform: Platform.OS,
+                });
+              }}
+            />
+          )}
           {/* My Coins Section */}
           <View style={styles.coinsSection}>
             <View style={styles.coinsContainer}>
-              <MyCoinsCardBG width="100%" height={scaleSize(150)} style={styles.coinsBg} />
+              <MyCoinsCardBG width="100%" height={scaleSize(132)} style={styles.coinsBg} />
               <View style={styles.coinsContent}>
                 <View style={styles.coinsHeader}>
                   <GlobalText style={[typography.heading2, { color: '#5D3208' }]}>
@@ -307,6 +326,53 @@ const ProfileScreen = () => {
               </View>
               <RightArrow width={scaleSize(6)} height={scaleSize(10)} stroke="#FFFFFF" />
             </TouchableOpacity>
+
+            {/* Wallet — temporarily disabled as per review */}
+            {false && (
+              <TouchableOpacity style={styles.menuItem} onPress={handleMyWallet}>
+                <View style={styles.menuItemLeft}>
+                  <View style={styles.menuIcon}>
+                    <WalletIcon width={scaleSize(24)} height={scaleSize(24)} />
+                  </View>
+                  <GlobalText style={[typography.bodyText, styles.menuText]}>
+                    {t('profile_screen.my_wallet')}
+                  </GlobalText>
+                </View>
+
+                {/* Right side: 30 + coin + arrow */}
+                <View style={styles.walletRight}>
+                  <View style={styles.walletBalance}>
+                    <GlobalText style={styles.walletAmount}>30</GlobalText>
+                    <SingleCoinIcon width={scaleSize(17)} height={scaleSize(17)} />
+                  </View>
+
+                  <RightArrow width={scaleSize(6)} height={scaleSize(10)} stroke="#FFFFFF" />
+                </View>
+              </TouchableOpacity>
+            )}
+
+            {/* Earn Rewards — temporarily disabled as per review */}
+            {false && (
+              <TouchableOpacity style={styles.menuItem} onPress={handleEarnRewards}>
+                <View style={styles.menuItemLeft}>
+                  <View style={styles.menuIcon}>
+                    <RewardsIcon width={scaleSize(24)} height={scaleSize(24)} />
+                  </View>
+                  <GlobalText style={[typography.bodyText, styles.menuText]}>
+                    {t('profile_screen.earn_rewards')}
+                  </GlobalText>
+                </View>
+
+                <View style={styles.earnRewardsRight}>
+                  <View style={styles.rewardsBadge}>
+                    <GlobalText style={styles.rewardsBadgeText}>+120</GlobalText>
+                  </View>
+
+                  <GiftIcon width={scaleSize(24)} height={scaleSize(24)} />
+                  <RightArrow width={scaleSize(6)} height={scaleSize(10)} stroke="#FFFFFF" />
+                </View>
+              </TouchableOpacity>
+            )}
 
             <TouchableOpacity style={styles.menuItem} onPress={handleAudioLanguagePress}>
               <View style={styles.menuItemLeft}>
@@ -367,7 +433,7 @@ const ProfileScreen = () => {
               </View>
             </TouchableOpacity>
           </View>
-        </View>
+        </ScrollView>
 
         <CoinPurchaseBottomSheet
           isVisible={isCoinPurchaseModalVisible}
@@ -418,27 +484,24 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   content: {
-    flex: 1,
     paddingHorizontal: scaleSize(20),
     paddingTop: scaleSize(20),
+    paddingBottom: scaleSize(40),
     gap: scaleSize(32),
-  },
-  logoContainer: {
-    alignSelf: 'flex-start',
-    paddingRight: scaleSize(24),
-    paddingLeft: scaleSize(24),
-    paddingTop: scaleSize(24),
   },
   userInfo: {
     flexDirection: 'row',
     alignItems: 'center',
   },
   avatarContainer: {
-    width: scaleSize(50),
-    height: scaleSize(50),
-    borderRadius: scaleSize(25),
+    width: scaleSize(43),
+    height: scaleSize(43),
+    borderRadius: scaleSize(43),
+    borderWidth: scaleSize(2),
+    borderColor: '#FFFFFF',
+    backgroundColor: '#BDBDBD',
     overflow: 'hidden',
-    marginRight: scaleSize(15),
+    marginRight: scaleSize(12),
   },
   avatarImage: {
     width: '100%',
@@ -456,19 +519,35 @@ const styles = StyleSheet.create({
   },
   userDetails: {
     flex: 1,
+    justifyContent: 'flex-start',
   },
   userName: {
+    width: scaleSize(310),
+    height: scaleSize(23),
+    fontSize: scaleFontSize(18),
+    lineHeight: scaleFontSize(23),
+    color: '#FFFFFF',
     marginBottom: scaleSize(4),
+    includeFontPadding: false,
+    textAlignVertical: 'center',
   },
+
   userId: {
+    width: scaleSize(310),
+    height: scaleSize(19),
+    fontSize: scaleFontSize(14),
+    lineHeight: scaleFontSize(19),
     color: '#929596',
+    includeFontPadding: false,
+    textAlignVertical: 'center',
   },
+
   chevronButton: {
     padding: scaleSize(5),
     color: '#FFFFFF',
   },
   coinsSection: {
-    height: scaleSize(150),
+    height: scaleSize(130),
   },
   coinsContainer: {
     borderRadius: scaleSize(12),
@@ -523,7 +602,7 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   menuSection: {
-    gap: scaleSize(32),
+    gap: scaleSize(24),
   },
   menuItem: {
     flexDirection: 'row',
@@ -548,6 +627,56 @@ const styles = StyleSheet.create({
   },
   logoutText: {
     color: '#F55555', // Match the red color from logout.svg
+  },
+  earnRewardsRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: scaleSize(8),
+  },
+
+  rewardsBadge: {
+    height: scaleSize(16),
+    paddingHorizontal: scaleSize(10),
+    borderRadius: scaleSize(23),
+    backgroundColor: '#FF3B30',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+
+  rewardsBadgeText: {
+    color: '#FFFFFF',
+    fontSize: scaleFontSize(10),
+    fontWeight: '500',
+    lineHeight: scaleFontSize(10),
+    fontFamily: 'Roboto',
+    textAlign: 'center',
+  },
+
+  walletRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: scaleSize(8),
+  },
+
+  walletBalance: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: scaleSize(4), // exact spec
+    height: scaleSize(19),
+  },
+
+  walletAmount: {
+    fontFamily: 'Roboto',
+    fontSize: scaleFontSize(16),
+    fontWeight: '400',
+    lineHeight: scaleFontSize(16), // 100%
+    color: '#FFFFFF',
+    textAlign: 'center',
+  },
+  userIdRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: scaleSize(6),
   },
 });
 

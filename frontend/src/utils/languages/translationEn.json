@@ -365,5 +365,15 @@
     "search_placeholder": "Search your question...",
     "no_results": "No FAQs found matching your search",
     "try_different_search": "Try a different search term or browse categories"
+  },
+  "membership_card": {
+    "title": "Join Membership",
+    "subtitle": "Enjoy these exclusive benefits",
+    "join_button": "Join",
+    "benefit_unlimited": "Unlimited viewing",
+    "benefit_hd": "1080p quality",
+    "benefit_download": "Offline download",
+    "benefit_points": "Daily points reward",
+    "discount_off": "{{percent}}% off"
   }
 }
