@@ -14,6 +14,7 @@ import MyListScreen from '@screens/MyListScreen';
 import { useTranslation } from 'react-i18next';
 import { typography } from 'theme/typography';
 import { scaleSize, getResponsiveSpacing } from '../utils/responsiveUtils';
+import { useTheme } from '@/contexts/ThemeContext';
 
 const Tab = createBottomTabNavigator();
 
@@ -29,19 +30,21 @@ const makeLabel =
 
 export default function BottomTabNavigator() {
   const { t } = useTranslation();
+  const { colors } = useTheme();
+
   return (
     <Tab.Navigator
       screenOptions={({ route }) => ({
         headerShown: false,
-        tabBarActiveTintColor: '#CF2E4E',
-        tabBarInactiveTintColor: '#5C5C5C',
+        tabBarActiveTintColor: colors.brand.tabActive,
+        tabBarInactiveTintColor: colors.brand.tabInactive,
         tabBarLabelStyle: styles.tabLabel,
         tabBarStyle: {
           height: scaleSize(70), // Increased height to accommodate responsive text
           paddingBottom: getResponsiveSpacing(8), // Increased bottom padding
           paddingTop: getResponsiveSpacing(4), // Reduced top padding to give more space for text
-          backgroundColor: '#0f0f0f',
-          borderBlockStartColor: '#0f0f0f',
+          backgroundColor: colors.background.primary,
+          borderBlockStartColor: colors.background.primary,
         },
         tabBarIcon: ({ focused }) => {
           let Icon;

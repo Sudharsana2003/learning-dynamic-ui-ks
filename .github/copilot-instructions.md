@@ -1028,6 +1028,54 @@ Modal (transparent, statusBarTranslucent)
 - Selection lists, settings panels, confirmation dialogs
 - Anywhere you need swipe-to-dismiss behavior
 
+### 8. Theme System (Light/Dark Mode Support)
+
+**Architecture**: React Context-based theme system with AsyncStorage persistence and optional backend sync.
+
+**Key Files**:
+- `frontend/src/theme/colors.ts` - Light and dark color palette definitions
+- `frontend/src/contexts/ThemeContext.tsx` - Theme provider and hooks
+- `frontend/src/components/settingsScreen/ThemeSelectionModal.tsx` - Theme selection modal
+- `frontend/src/utils/themeUtils.ts` - Theme utility functions
+
+**Theme Modes**:
+- `light` - Light theme with light backgrounds and dark text
+- `dark` - Dark theme with dark backgrounds and light text
+- `system` - Follows device system preference
+
+**Usage Pattern**:
+```typescript
+import { useTheme } from '@/contexts/ThemeContext';
+
+const MyComponent = () => {
+  const { colors, isDark, toggleTheme, setThemeMode } = useTheme();
+
+  return (
+    <View style={{ backgroundColor: colors.background.primary }}>
+      <Text style={{ color: colors.text.primary }}>Hello</Text>
+      <Button onPress={toggleTheme} title={isDark ? 'Light Mode' : 'Dark Mode'} />
+    </View>
+  );
+};
+```
+
+**Color Structure**:
+```typescript
+colors.background.primary   // Main background
+colors.background.secondary // Cards, elevated surfaces
+colors.text.primary         // Main text
+colors.text.muted           // Secondary/disabled text
+colors.ui.accent            // Brand color (same across themes)
+colors.status.error         // Error states
+colors.icon.primary         // Icon colors
+```
+
+**Adding Theme Support to Components**:
+1. Import `useTheme` hook: `const { colors } = useTheme();`
+2. Replace hardcoded colors with theme colors: `backgroundColor: colors.background.primary`
+3. Use inline styles for dynamic colors, static StyleSheet for layout
+4. For theme selection UI, use existing `ThemeSelectionModal` from settingsScreen
+
 ## File Structure Priorities
 
 When working on features, focus on these key directories:

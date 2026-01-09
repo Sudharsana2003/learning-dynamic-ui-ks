@@ -18,6 +18,7 @@ import GlobalText from '../components/common/GlobalText';
 import EmptySelectionState from '../components/common/EmptySelectionState';
 import * as Haptics from 'expo-haptics';
 import { typography } from '../theme/typography';
+import { useTheme } from '../contexts/ThemeContext';
 
 import RemoveIcon from '@assets/MyList/dustBin.svg';
 import MenuIcon from '@assets/MyList/MultiselectIcon.svg';
@@ -114,29 +115,44 @@ const Tab = createMaterialTopTabNavigator<{
   reserved: undefined;
 }>();
 
-const SkeletonItem = () => (
+const SkeletonItem = ({ colors }: { colors?: any }) => (
   <View style={styles.row}>
-    <View style={[styles.poster, styles.skeletonPoster]} />
+    <View style={[styles.poster, { backgroundColor: colors?.background?.skeleton }]} />
     <View style={{ flex: 1 }}>
-      <View style={[styles.skeletonLine, { width: '70%' }]} />
-      <View style={[styles.skeletonLine, { width: '50%', marginTop: scaleSize(8) }]} />
-      <View style={[styles.skeletonLine, { width: '40%', marginTop: scaleSize(4) }]} />
+      <View
+        style={[
+          styles.skeletonLine,
+          { width: '70%', backgroundColor: colors?.background?.skeleton },
+        ]}
+      />
+      <View
+        style={[
+          styles.skeletonLine,
+          { width: '50%', marginTop: scaleSize(8), backgroundColor: colors?.background?.skeleton },
+        ]}
+      />
+      <View
+        style={[
+          styles.skeletonLine,
+          { width: '40%', marginTop: scaleSize(4), backgroundColor: colors?.background?.skeleton },
+        ]}
+      />
     </View>
   </View>
 );
 
-const SkeletonLoader = ({ count = 5 }: { count?: number }) => (
+const SkeletonLoader = ({ count = 5, colors }: { count?: number; colors?: any }) => (
   <View
     style={{
       paddingHorizontal: scaleSize(16),
       paddingTop: scaleSize(8),
-      backgroundColor: '#0F0F0F',
+      backgroundColor: colors?.background?.primary || '#0F0F0F',
       flex: 1,
     }}
   >
     {Array.from({ length: count }).map((_, index) => (
       <View key={index}>
-        <SkeletonItem />
+        <SkeletonItem colors={colors} />
         {index < count - 1 && <View style={{ height: scaleSize(35) }} />}
       </View>
     ))}
@@ -154,6 +170,7 @@ const FollowingListItem = React.memo(
     onPressIn,
     onPressOut,
     t,
+    colors,
   }: any) => {
     const ep = item.episode;
     return (
@@ -182,11 +199,15 @@ const FollowingListItem = React.memo(
             {isChecked ? (
               <CircleTickIcon width={scaleSize(22)} height={scaleSize(22)} />
             ) : (
-              <UnTickIcon width={scaleSize(22)} height={scaleSize(22)} />
+              <UnTickIcon
+                width={scaleSize(22)}
+                height={scaleSize(22)}
+                color={colors?.icon?.secondary}
+              />
             )}
           </TouchableOpacity>
         )}
-        <View style={styles.poster}>
+        <View style={[styles.poster, { backgroundColor: colors?.background?.tertiary }]}>
           <Image
             source={{ uri: ep.show?.thumbnail || '' }}
             style={styles.image}
@@ -194,15 +215,15 @@ const FollowingListItem = React.memo(
           />
         </View>
         <View style={{ flex: 1 }}>
-          <GlobalText style={[typography.bodyText]}>
+          <GlobalText style={[typography.bodyText, { color: colors?.text?.primary }]}>
             {ep.show?.title ?? t('my_list_screen.untitled_show')}
           </GlobalText>
-          <GlobalText style={[typography.bodyText, styles.genre]}>
+          <GlobalText style={[typography.bodyText, { color: colors?.text?.muted }]}>
             {ep.title
               ? `${t('my_list_screen.ep_prefix')}${ep.episode_number}: ${ep.title}`
               : `${t('my_list_screen.ep_prefix')}${ep.episode_number}`}
           </GlobalText>
-          <GlobalText style={[typography.bodyText, styles.ep]}>
+          <GlobalText style={[typography.bodyText, { color: colors?.text?.muted }]}>
             {ep.show?.genre?.name || '—'}
           </GlobalText>
         </View>
@@ -226,6 +247,7 @@ const FollowingTabContent = React.memo(
     t,
     listRef,
     activePressRef,
+    colors,
   }: any) => {
     const ItemSeparator = useCallback(() => <View style={{ height: scaleSize(35) }} />, []);
 
@@ -242,6 +264,7 @@ const FollowingTabContent = React.memo(
             onToggleSelect={onToggleSelect}
             onNavigate={navigation.navigate}
             t={t}
+            colors={colors}
             onLongPress={() => {
               if (!isChoosing) {
                 Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
@@ -265,7 +288,7 @@ const FollowingTabContent = React.memo(
           />
         );
       },
-      [isChoosing, selectedEpisodes, navigation, enterChoose, onToggleSelect, t]
+      [isChoosing, selectedEpisodes, navigation, enterChoose, onToggleSelect, t, colors]
     );
 
     const navigateToHome = () => {
@@ -276,9 +299,9 @@ const FollowingTabContent = React.memo(
       navigation.navigate('Home');
     };
 
-    if (loading && data.length === 0) return <SkeletonLoader count={6} />;
+    if (loading && data.length === 0) return <SkeletonLoader count={6} colors={colors} />;
 
-    if (refreshing && data.length === 0) return <SkeletonLoader count={6} />;
+    if (refreshing && data.length === 0) return <SkeletonLoader count={6} colors={colors} />;
 
     if (data.length === 0) {
       // In choose mode with no data - show simple empty state
@@ -288,7 +311,7 @@ const FollowingTabContent = React.memo(
 
       return (
         <ScrollView
-          style={{ backgroundColor: '#0F0F0F', flex: 1 }}
+          style={{ backgroundColor: colors?.background?.primary, flex: 1 }}
           contentContainerStyle={{
             paddingTop: scaleSize(8),
             paddingBottom: scaleSize(80),
@@ -297,12 +320,12 @@ const FollowingTabContent = React.memo(
         >
           <View style={styles.emptyStateContainer}>
             <FollowingIllustration width={scaleSize(150)} height={scaleSize(150)} />
-            <GlobalText style={styles.emptyStateTitle}>
+            <GlobalText style={[styles.emptyStateTitle, { color: colors?.text?.secondary }]}>
               {t('my_list_screen.empty_state_title')}
             </GlobalText>
             <TouchableOpacity style={styles.exploreButtonContainer} onPress={navigateToHome}>
               <LinearGradient
-                colors={['#CF2E4E', '#FF6B35']}
+                colors={[colors?.brand?.gradientStart, colors?.brand?.gradientEnd]}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 0 }}
                 style={styles.exploreButton}
@@ -343,12 +366,12 @@ const FollowingTabContent = React.memo(
           paddingTop: scaleSize(8),
           paddingBottom: scaleSize(80),
         }}
-        style={{ backgroundColor: '#0F0F0F' }}
+        style={{ backgroundColor: colors?.background?.primary }}
         refreshing={false}
         onRefresh={onRefresh}
         ListFooterComponent={
           <View style={{ alignItems: 'center', paddingVertical: scaleSize(24) }}>
-            <GlobalText style={[typography.bodyText, { color: '#5C5C5C' }]}>
+            <GlobalText style={[typography.bodyText, { color: colors?.text?.disabled }]}>
               {t('my_list_screen.no_more_content')}
             </GlobalText>
           </View>
@@ -372,6 +395,7 @@ const HistoryTabContent = React.memo(
     navigation,
     t,
     activePressRef,
+    colors,
   }: any) => {
     const ItemSeparator = useCallback(() => <View style={{ height: scaleSize(35) }} />, []);
 
@@ -415,11 +439,15 @@ const HistoryTabContent = React.memo(
                 {isChecked ? (
                   <CircleTickIcon width={scaleSize(22)} height={scaleSize(22)} />
                 ) : (
-                  <UnTickIcon width={scaleSize(22)} height={scaleSize(22)} />
+                  <UnTickIcon
+                    width={scaleSize(22)}
+                    height={scaleSize(22)}
+                    color={colors?.icon?.secondary}
+                  />
                 )}
               </TouchableOpacity>
             )}
-            <View style={styles.poster}>
+            <View style={[styles.poster, { backgroundColor: colors?.background?.tertiary }]}>
               <Image
                 source={{ uri: ep.show?.thumbnail || '' }}
                 style={styles.image}
@@ -427,25 +455,25 @@ const HistoryTabContent = React.memo(
               />
             </View>
             <View style={{ flex: 1 }}>
-              <GlobalText style={[typography.bodyText]}>
+              <GlobalText style={[typography.bodyText, { color: colors?.text?.primary }]}>
                 {ep.show?.title ?? t('my_list_screen.untitled_show')}
               </GlobalText>
-              <GlobalText style={[typography.bodyText, styles.genre]}>
+              <GlobalText style={[typography.bodyText, { color: colors?.text?.muted }]}>
                 {ep.title
                   ? `${t('my_list_screen.ep_prefix')}${ep.episode_number}: ${ep.title}`
                   : `${t('my_list_screen.ep_prefix')}${ep.episode_number}`}
               </GlobalText>
-              <GlobalText style={[typography.bodyText, styles.ep]}>
+              <GlobalText style={[typography.bodyText, { color: colors?.text?.muted }]}>
                 {ep.show?.genre?.name || '—'}
               </GlobalText>
             </View>
           </TouchableOpacity>
         );
       },
-      [isChoosing, selectedHistory, t, navigation, enterChoose, onToggleSelect]
+      [isChoosing, selectedHistory, t, navigation, enterChoose, onToggleSelect, colors]
     );
 
-    if (loading && data.length === 0) return <SkeletonLoader count={6} />;
+    if (loading && data.length === 0) return <SkeletonLoader count={6} colors={colors} />;
 
     if (data.length === 0) {
       // In choose mode with no data - show simple empty state
@@ -455,7 +483,7 @@ const HistoryTabContent = React.memo(
 
       return (
         <ScrollView
-          style={{ backgroundColor: '#0F0F0F', flex: 1 }}
+          style={{ backgroundColor: colors?.background?.primary, flex: 1 }}
           contentContainerStyle={{
             paddingTop: scaleSize(8),
             paddingBottom: scaleSize(80),
@@ -464,13 +492,15 @@ const HistoryTabContent = React.memo(
         >
           <View style={styles.emptyStateContainer}>
             <WatchHistoryEmptyIcon width={scaleSize(150)} height={scaleSize(150)} />
-            <GlobalText style={styles.emptyStateTitle}>No watch history found</GlobalText>
+            <GlobalText style={[styles.emptyStateTitle, { color: colors?.text?.secondary }]}>
+              No watch history found
+            </GlobalText>
             <TouchableOpacity
               style={styles.exploreButtonContainer}
               onPress={() => navigation.navigate('Home')}
             >
               <LinearGradient
-                colors={['#CF2E4E', '#FF6B35']}
+                colors={[colors?.brand?.gradientStart, colors?.brand?.gradientEnd]}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 0 }}
                 style={styles.exploreButton}
@@ -498,14 +528,14 @@ const HistoryTabContent = React.memo(
           paddingTop: scaleSize(8),
           paddingBottom: scaleSize(80),
         }}
-        style={{ backgroundColor: '#0F0F0F' }}
+        style={{ backgroundColor: colors?.background?.primary }}
         refreshing={false}
         onRefresh={onRefresh}
         onEndReached={loadMore}
         onEndReachedThreshold={0.5}
         ListFooterComponent={
           <View style={{ alignItems: 'center', paddingVertical: scaleSize(24) }}>
-            <GlobalText style={[typography.bodyText, { color: '#5C5C5C' }]}>
+            <GlobalText style={[typography.bodyText, { color: colors?.text?.disabled }]}>
               {t('my_list_screen.no_more_content')}
             </GlobalText>
           </View>
@@ -528,6 +558,7 @@ const ReservedTabContent = React.memo(
     navigation,
     t,
     activePressRef,
+    colors,
   }: any) => {
     const ItemSeparator = useCallback(() => <View style={{ height: scaleSize(35) }} />, []);
 
@@ -567,11 +598,15 @@ const ReservedTabContent = React.memo(
                 {isChecked ? (
                   <CircleTickIcon width={scaleSize(22)} height={scaleSize(22)} />
                 ) : (
-                  <UnTickIcon width={scaleSize(22)} height={scaleSize(22)} />
+                  <UnTickIcon
+                    width={scaleSize(22)}
+                    height={scaleSize(22)}
+                    color={colors?.icon?.secondary}
+                  />
                 )}
               </TouchableOpacity>
             )}
-            <View style={styles.poster}>
+            <View style={[styles.poster, { backgroundColor: colors?.background?.tertiary }]}>
               <Image
                 source={{ uri: show?.thumbnail || '' }}
                 style={styles.image}
@@ -579,36 +614,50 @@ const ReservedTabContent = React.memo(
               />
             </View>
             <View style={{ flex: 1 }}>
-              <GlobalText style={[typography.bodyText]}>
+              <GlobalText style={[typography.bodyText, { color: colors?.text?.primary }]}>
                 {show?.title ?? t('my_list_screen.untitled_show')}
               </GlobalText>
-              <GlobalText style={[typography.bodyText, styles.genre]}>
+              <GlobalText style={[typography.bodyText, { color: colors?.text?.muted }]}>
                 {show?.genre?.name || '—'}
               </GlobalText>
               {show?.is_coming_soon ? (
                 <GlobalText
-                  style={[typography.bodyText, { color: '#929596', marginTop: scaleSize(10) }]}
+                  style={[
+                    typography.bodyText,
+                    { color: colors?.text?.muted, marginTop: scaleSize(10) },
+                  ]}
                 >
                   {t('my_list_screen.coming_soon')}
                 </GlobalText>
               ) : (
                 <View
-                  style={[styles.onlineContainer, { flexDirection: 'row', alignItems: 'center' }]}
+                  style={[
+                    styles.onlineContainer,
+                    {
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      backgroundColor: colors?.background?.tertiary,
+                    },
+                  ]}
                 >
-                  <GlobalText style={[typography.bodyText, { color: '#929596' }]}>
+                  <GlobalText style={[typography.bodyText, { color: colors?.text?.muted }]}>
                     {t('my_list_screen.online_watch_now')}
                   </GlobalText>
-                  <RightArrowIcon width={scaleSize(14)} height={scaleSize(14)} fill="#929596" />
+                  <RightArrowIcon
+                    width={scaleSize(14)}
+                    height={scaleSize(14)}
+                    color={colors?.text?.muted}
+                  />
                 </View>
               )}
             </View>
           </TouchableOpacity>
         );
       },
-      [isChoosing, selectedShows, t, navigation, enterChoose, onToggleSelect]
+      [isChoosing, selectedShows, t, navigation, enterChoose, onToggleSelect, colors]
     );
 
-    if (loading && data.length === 0) return <SkeletonLoader count={6} />;
+    if (loading && data.length === 0) return <SkeletonLoader count={6} colors={colors} />;
 
     if (data.length === 0) {
       // In choose mode with no data - show simple empty state
@@ -618,7 +667,7 @@ const ReservedTabContent = React.memo(
 
       return (
         <ScrollView
-          style={{ backgroundColor: '#0F0F0F', flex: 1 }}
+          style={{ backgroundColor: colors?.background?.primary, flex: 1 }}
           contentContainerStyle={{
             paddingTop: scaleSize(8),
             paddingBottom: scaleSize(80),
@@ -627,7 +676,7 @@ const ReservedTabContent = React.memo(
         >
           <View style={styles.emptyStateContainer}>
             <ReservedEmptyIcon width={scaleSize(150)} height={scaleSize(150)} />
-            <GlobalText style={styles.emptyStateTitle}>
+            <GlobalText style={[styles.emptyStateTitle, { color: colors?.text?.secondary }]}>
               {t('my_list_screen.no_upcoming_videos_reserved')}
             </GlobalText>
             <TouchableOpacity
@@ -635,7 +684,10 @@ const ReservedTabContent = React.memo(
               onPress={() => navigation.navigate('Home')}
             >
               <LinearGradient
-                colors={['#CF2E4E', '#FF6B35']}
+                colors={[
+                  colors?.brand?.gradientStart || '#CF2E4E',
+                  colors?.brand?.gradientEnd || '#FF6B35',
+                ]}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 0 }}
                 style={styles.exploreButton}
@@ -662,12 +714,12 @@ const ReservedTabContent = React.memo(
           paddingTop: scaleSize(8),
           paddingBottom: scaleSize(80),
         }}
-        style={{ backgroundColor: '#0F0F0F' }}
+        style={{ backgroundColor: colors?.background?.primary }}
         refreshing={false}
         onRefresh={onRefresh}
         ListFooterComponent={
           <View style={{ alignItems: 'center', paddingVertical: scaleSize(24) }}>
-            <GlobalText style={[typography.bodyText, { color: '#5C5C5C' }]}>
+            <GlobalText style={[typography.bodyText, { color: colors?.text?.disabled }]}>
               {t('my_list_screen.no_more_content')}
             </GlobalText>
           </View>
@@ -682,6 +734,7 @@ export default function MyListScreen() {
   const route = useRoute<RouteProp<TabParamList, 'My List'>>();
   const { t } = useTranslation();
   const { handleError } = useErrorHandling('MyListScreen');
+  const { colors } = useTheme();
 
   // Get initial tab from route params (e.g., when navigating from Profile)
   const initialTab = route.params?.initialTab || 'following';
@@ -743,12 +796,12 @@ export default function MyListScreen() {
         height: scaleSize(70),
         paddingBottom: getResponsiveSpacing(8),
         paddingTop: getResponsiveSpacing(4),
-        backgroundColor: '#0f0f0f',
-        borderBlockStartColor: '#0f0f0f',
+        backgroundColor: colors.background.primary,
+        borderBlockStartColor: colors.background.primary,
         display: isChoosing ? 'none' : 'flex',
       },
     });
-  }, [isChoosing, navigation]);
+  }, [isChoosing, navigation, colors]);
 
   useEffect(() => {
     trackScreenView('MyList', {
@@ -969,12 +1022,19 @@ export default function MyListScreen() {
   const renderHeader = () => {
     if (isChoosing) {
       return (
-        <View style={styles.header}>
-          <GlobalText style={[typography.heading2, { textAlign: 'center', flex: 1 }]}>
+        <View style={[styles.header, { backgroundColor: colors.background.primary }]}>
+          <GlobalText
+            style={[
+              typography.heading2,
+              { textAlign: 'center', flex: 1, color: colors.text.primary },
+            ]}
+          >
             {t('my_list_screen.choose_header')}
           </GlobalText>
           <TouchableOpacity style={{ position: 'absolute', right: 16 }} onPress={exitChoose}>
-            <GlobalText style={typography.heading2}>{t('common.close')}</GlobalText>
+            <GlobalText style={[typography.heading2, { color: colors.text.primary }]}>
+              {t('common.close')}
+            </GlobalText>
           </TouchableOpacity>
         </View>
       );
@@ -983,19 +1043,19 @@ export default function MyListScreen() {
   };
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: colors.background.primary }]}>
       {renderHeader()}
       <Tab.Navigator
         initialRouteName={initialTab}
         screenOptions={{
           swipeEnabled: !isChoosing,
           tabBarStyle: {
-            backgroundColor: '#0F0F0F',
+            backgroundColor: colors.background.primary,
             paddingRight: scaleSize(16),
           },
           tabBarLabelStyle: {
             fontSize: scaleFontSize(14),
-            color: '#fff',
+            color: colors.text.primary,
             textTransform: 'none',
           },
           tabBarItemStyle: { width: 'auto' },
@@ -1011,6 +1071,7 @@ export default function MyListScreen() {
                 alignItems: 'center',
                 marginBottom: scaleSize(4),
                 display: isChoosing ? 'none' : 'flex',
+                backgroundColor: colors.background.primary,
               }}
             >
               <View style={{ flex: 1 }}>
@@ -1053,7 +1114,7 @@ export default function MyListScreen() {
                           style={{
                             fontSize: scaleFontSize(14),
                             fontWeight: '600',
-                            color: isFocused ? '#fff' : '#929596',
+                            color: isFocused ? colors.text.primary : colors.text.muted,
                             textTransform: 'none',
                             textAlign: 'center',
                           }}
@@ -1074,7 +1135,7 @@ export default function MyListScreen() {
                               position: 'absolute',
                               bottom: 0,
                               height: 3,
-                              backgroundColor: '#CF2E4E',
+                              backgroundColor: colors.brand.primary,
                               marginLeft: scaleSize(16),
                               borderRadius: 1.5,
                               width: tabLabelWidths[route.key] || 0,
@@ -1095,7 +1156,11 @@ export default function MyListScreen() {
                 onPress={enterChoose}
                 activeOpacity={0.7}
               >
-                <MenuIcon height={scaleSize(22)} width={scaleSize(22)} />
+                <MenuIcon
+                  height={scaleSize(22)}
+                  width={scaleSize(22)}
+                  color={colors.icon.secondary}
+                />
               </TouchableOpacity>
             </View>
           );
@@ -1124,6 +1189,7 @@ export default function MyListScreen() {
               t={t}
               listRef={followingListRef}
               activePressRef={activePress}
+              colors={colors}
             />
           )}
         </Tab.Screen>
@@ -1143,6 +1209,7 @@ export default function MyListScreen() {
               navigation={navigation}
               t={t}
               activePressRef={activePress}
+              colors={colors}
             />
           )}
         </Tab.Screen>
@@ -1161,6 +1228,7 @@ export default function MyListScreen() {
               navigation={navigation}
               t={t}
               activePressRef={activePress}
+              colors={colors}
             />
           )}
         </Tab.Screen>
@@ -1168,36 +1236,53 @@ export default function MyListScreen() {
 
       {isChoosing && !removeDisabled() && (
         <View style={styles.removeBarWrap}>
-          <TouchableOpacity style={styles.removeBarBtn} onPress={() => setShowConfirm(true)}>
-            <RemoveIcon width={scaleSize(24)} height={scaleSize(20)} fill="#fff" />
-            <GlobalText style={typography.bodyText}>{t('my_list_screen.remove_button')}</GlobalText>
+          <TouchableOpacity
+            style={[styles.removeBarBtn, { backgroundColor: colors.background.tertiary }]}
+            onPress={() => setShowConfirm(true)}
+          >
+            <RemoveIcon width={scaleSize(24)} height={scaleSize(20)} color={colors.text.primary} />
+            <GlobalText style={[typography.bodyText, { color: colors.text.primary }]}>
+              {t('my_list_screen.remove_button')}
+            </GlobalText>
           </TouchableOpacity>
         </View>
       )}
 
       <Modal visible={showConfirm} transparent animationType="fade">
         <View style={styles.modalBackdrop}>
-          <View style={styles.modalCard}>
-            <GlobalText style={[typography.heading2, styles.modalTitle]}>
+          <View
+            style={[
+              styles.modalCard,
+              { backgroundColor: colors.background.secondary, borderColor: colors.border.primary },
+            ]}
+          >
+            <GlobalText
+              style={[typography.heading2, styles.modalTitle, { color: colors.text.primary }]}
+            >
               {t('my_list_screen.remove_videos_modal_title')}
             </GlobalText>
-            <GlobalText style={[typography.bodyText, styles.modalBody]}>
+            <GlobalText
+              style={[typography.bodyText, styles.modalBody, { color: colors.text.muted }]}
+            >
               {t('my_list_screen.remove_videos_modal_body')}
             </GlobalText>
             <View style={styles.modalActions}>
-              <Pressable style={styles.cancelBtn} onPress={() => setShowConfirm(false)}>
-                <GlobalText style={[typography.bodyText, styles.cancelText]}>
+              <Pressable
+                style={[styles.cancelBtn, { borderColor: colors.brand.primary }]}
+                onPress={() => setShowConfirm(false)}
+              >
+                <GlobalText style={[typography.bodyText, { color: colors.brand.primary }]}>
                   {t('my_list_screen.cancel_button')}
                 </GlobalText>
               </Pressable>
               <Pressable onPress={onRemoveConfirmed}>
                 <LinearGradient
-                  colors={['#FF9500', '#CF2E4E']}
+                  colors={[colors.brand.secondary, colors.brand.primary]}
                   start={{ x: 1.5, y: 0.5 }}
                   end={{ x: 0, y: 0 }}
                   style={styles.confirmBtn}
                 >
-                  <GlobalText style={[typography.bodyText, styles.confirmText]}>
+                  <GlobalText style={[typography.bodyText, { color: colors.text.inverse }]}>
                     {t('my_list_screen.remove_button')}
                   </GlobalText>
                 </LinearGradient>

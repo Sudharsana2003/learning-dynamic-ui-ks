@@ -7,6 +7,7 @@ import { Show } from '../../types/types';
 import { typography, createResponsiveTextStyle, cardTypography } from 'theme/typography';
 import { getResponsiveCardDimensions, scaleSize } from '../../utils/responsiveUtils';
 import ReserveIcon from '@assets/homeScreen/ReserveButton.svg';
+import { useTheme } from '../../contexts/ThemeContext';
 
 type Variant = 'default' | 'comingSoon' | 'wide' | 'small';
 
@@ -35,6 +36,7 @@ const ShowCard = React.memo(function ShowCard({
   onReservePress,
 }: Props) {
   const { W, H, IMAGE_H } = cardMetrics(variant);
+  const { colors } = useTheme();
 
   return (
     <Pressable
@@ -76,7 +78,7 @@ const ShowCard = React.memo(function ShowCard({
         )}
       </View>
 
-      <GlobalText style={styles.title} numberOfLines={2}>
+      <GlobalText style={[styles.title, { color: colors.text.primary }]} numberOfLines={2}>
         {show?.title}
       </GlobalText>
       <GlobalText
@@ -85,6 +87,7 @@ const ShowCard = React.memo(function ShowCard({
             fontFamily: 'Roboto_400Regular',
           }),
           styles.genre,
+          { color: colors.text.muted },
         ]}
         numberOfLines={1}
       >
@@ -106,7 +109,6 @@ const styles = StyleSheet.create({
   genre: {
     ...cardTypography.genreText,
     marginTop: scaleSize(2),
-    color: '#929596',
   },
 
   reservePillContainer: {

@@ -6,6 +6,7 @@ import { Show } from '../../types/types';
 import { cardTypography } from 'theme/typography';
 import { scaleSize, scaleFontSize } from '../../utils/responsiveUtils';
 import EnhancedShowCard from '../home/EnhancedShowCard';
+import { useTheme } from '../../contexts/ThemeContext';
 
 type TrendingShow = {
   id: number;
@@ -22,6 +23,8 @@ type Props = {
 };
 
 const TrendingSection = React.memo(function TrendingSection({ title, data, onPressCard }: Props) {
+  const { colors } = useTheme();
+
   const convertToShow = (trendingShow: TrendingShow): Show => ({
     id: trendingShow.id,
     title: trendingShow.title,
@@ -46,8 +49,8 @@ const TrendingSection = React.memo(function TrendingSection({ title, data, onPre
   }
 
   return (
-    <View style={styles.container}>
-      <GlobalText style={styles.title}>{title}</GlobalText>
+    <View style={[styles.container, { backgroundColor: colors.background.primary }]}>
+      <GlobalText style={[styles.title, { color: colors.text.primary }]}>{title}</GlobalText>
       <View style={styles.gridContainer}>
         {data.map((item) => {
           const convertedShow = convertToShow(item);
@@ -64,13 +67,11 @@ const TrendingSection = React.memo(function TrendingSection({ title, data, onPre
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: '#0F0F0F',
     paddingHorizontal: scaleSize(16),
     marginTop: scaleSize(8),
   },
   title: {
     ...cardTypography.showTitle,
-    color: 'white',
     fontWeight: 'bold',
     fontSize: scaleFontSize(18),
     marginBottom: scaleSize(16),

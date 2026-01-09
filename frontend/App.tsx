@@ -65,6 +65,7 @@ import { UserPreferencesProvider } from "./src/contexts/UserPreferencesContext";
 import { UserBalanceProvider } from "./src/contexts/UserBalanceContext";
 import { LanguagesProvider } from "./src/contexts/LanguagesContext";
 import { PopupProvider } from "./src/contexts/PopupContext";
+import { ThemeProvider } from "./src/contexts/ThemeContext";
 import { AuthSync } from "./src/components/AuthSync";
 import { registerForPushNotificationsAsync } from "./utils/notificationUtils";
 import { registerAllPushTokens } from "./services/notificationsAPI";
@@ -380,11 +381,12 @@ export default function App() {
         />
 
         <AuthContext.Provider value={auth}>
-          <UserBalanceProvider>
-            <UserPreferencesProvider>
-              <LanguagesProvider>
-                <PopupProvider>
-                  <PopupSetup />
+          <ThemeProvider defaultTheme="dark" syncToBackend={true}>
+            <UserBalanceProvider>
+              <UserPreferencesProvider>
+                <LanguagesProvider>
+                  <PopupProvider>
+                    <PopupSetup />
                   {/* Sync user preferences from backend after authentication */}
                   <AuthSync isAuthenticated={isAuthenticated} />
 
@@ -562,10 +564,11 @@ export default function App() {
 
                   {/* Token Debug Panel - Development Only */}
                   <TokenDebugPanel />
-                </PopupProvider>
-              </LanguagesProvider>
-            </UserPreferencesProvider>
-          </UserBalanceProvider>
+                  </PopupProvider>
+                </LanguagesProvider>
+              </UserPreferencesProvider>
+            </UserBalanceProvider>
+          </ThemeProvider>
         </AuthContext.Provider>
       </SafeAreaProvider>
     </ErrorBoundary>

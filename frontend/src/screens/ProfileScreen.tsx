@@ -10,8 +10,11 @@ import {
   Platform,
 } from 'react-native';
 import GlobalText from '../components/common/GlobalText';
+import ThemeSelectionModal from '../components/settingsScreen/ThemeSelectionModal';
 import { useTranslation } from 'react-i18next';
 import { typography } from '../theme/typography';
+import { useTheme } from '../contexts/ThemeContext';
+import { ThemePreference } from '../utils/themeUtils';
 import { useNavigation } from '@react-navigation/native';
 import { scaleSize, scaleFontSize } from '../utils/responsiveUtils';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -48,6 +51,7 @@ import NetworkErrorFallback from '../components/NetworkErrorFallback';
 import ErrorBoundary from '../components/ErrorBoundary';
 import JoinMembershipCard from '../components/common/JoinMembershipCard';
 import { ScrollView } from 'react-native';
+import ThemeIcon from '../assets/settingsPage/theme.svg';
 
 import { useScreenAnalytics, useEngagementAnalytics } from '../hooks/useAnalytics';
 import { trackEvent, trackScreenView } from '@/services/posthog';
@@ -62,11 +66,15 @@ const ProfileScreen = () => {
   const [isCoinPurchaseModalVisible, setIsCoinPurchaseModalVisible] = useState(false);
   const [isLogoutPopupVisible, setIsLogoutPopupVisible] = useState(false);
   const [isAuthCheckPopupVisible, setIsAuthCheckPopupVisible] = useState(false);
+  const [isThemeModalVisible, setIsThemeModalVisible] = useState(false);
 
   // Get cached profile data from UserPreferencesContext (no API call needed)
   const { userProfile, isProfileLoading, selectedLanguage } = useUserPreferences();
   // Get available languages
   const { languages } = useLanguages();
+
+  // Get theme context for dynamic styling
+  const { colors, themeMode, setThemeMode } = useTheme();
 
   // Get coin balance from global context (cached, instant display)
   const { balance: coinBalance, refreshBalance } = useUserBalance();
@@ -193,7 +201,7 @@ const ProfileScreen = () => {
   // Show error fallback if profile failed to load
   if (hasError && profileError && !isProfileLoading) {
     return (
-      <SafeAreaView style={styles.container}>
+      <SafeAreaView style={[styles.container, { backgroundColor: colors.background.primary }]}>
         <NetworkErrorFallback
           error={profileError}
           onRetry={() => {
@@ -208,9 +216,9 @@ const ProfileScreen = () => {
 
   if (isProfileLoading) {
     return (
-      <SafeAreaView style={styles.container}>
+      <SafeAreaView style={[styles.container, { backgroundColor: colors.background.primary }]}>
         <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color="#fff" />
+          <ActivityIndicator size="large" color={colors.text.primary} />
         </View>
       </SafeAreaView>
     );
@@ -218,7 +226,7 @@ const ProfileScreen = () => {
 
   return (
     <ErrorBoundary>
-      <SafeAreaView style={styles.container}>
+      <SafeAreaView style={[styles.container, { backgroundColor: colors.background.primary }]}>
         <ScrollView
           contentContainerStyle={styles.content}
           showsVerticalScrollIndicator={false}
@@ -226,10 +234,16 @@ const ProfileScreen = () => {
           alwaysBounceVertical={true}
         >
           {/* User Profile Section */}
-          {/* User Profile Section */}
           <View style={styles.userInfo}>
-            {/* Avatar */}
-            <View style={styles.avatarContainer}>
+            <TouchableOpacity
+              style={styles.avatarContainer}
+              onPress={() =>
+                navigation.navigate('ProfilePictureScreen', {
+                  imageUri: userProfile?.image || undefined,
+                })
+              }
+              activeOpacity={0.8}
+            >
               {userProfile?.image ? (
                 <Image source={{ uri: userProfile.image }} style={styles.avatarImage} />
               ) : (
@@ -239,19 +253,24 @@ const ProfileScreen = () => {
                   </GlobalText>
                 </View>
               )}
-            </View>
+            </TouchableOpacity>
 
             {/* Name + ID (RIGHT SIDE) */}
             <View style={styles.userDetails}>
-              <GlobalText style={[typography.heading2, styles.userName]}>
+              <GlobalText
+                style={[typography.heading2, styles.userName, { color: colors.text.primary }]}
+              >
                 {userProfile?.full_name || 'Test User'}
               </GlobalText>
 
               <View style={styles.userIdRow}>
-                <GlobalText style={[typography.smallText, styles.userId]}>
+                <GlobalText
+                  style={[typography.smallText, styles.userId, { color: colors.text.muted }]}
+                  onPress={handleCopyId}
+                >
                   ID {userProfile?.id || '000000'}
                 </GlobalText>
-                <CopyIcon width={scaleSize(12)} height={scaleSize(12)} />
+                <CopyIcon width={scaleSize(12)} height={scaleSize(12)} color={colors.text.muted} />
               </View>
             </View>
           </View>
@@ -318,13 +337,21 @@ const ProfileScreen = () => {
             <TouchableOpacity style={styles.menuItem} onPress={handleWatchHistory}>
               <View style={styles.menuItemLeft}>
                 <View style={styles.menuIcon}>
-                  <HistoryIcon width={scaleSize(24)} height={scaleSize(24)} />
+                  <HistoryIcon
+                    width={scaleSize(24)}
+                    height={scaleSize(24)}
+                    color={colors.icon.primary}
+                  />
                 </View>
-                <GlobalText style={[typography.bodyText, styles.menuText]}>
+                <GlobalText style={[typography.bodyText, { color: colors.text.primary }]}>
                   {t('my_list_screen.watch_history_tab')}
                 </GlobalText>
               </View>
-              <RightArrow width={scaleSize(6)} height={scaleSize(10)} stroke="#FFFFFF" />
+              <RightArrow
+                width={scaleSize(6)}
+                height={scaleSize(10)}
+                stroke={colors.icon.primary}
+              />
             </TouchableOpacity>
 
             {/* Wallet — temporarily disabled as per review */}
@@ -377,9 +404,13 @@ const ProfileScreen = () => {
             <TouchableOpacity style={styles.menuItem} onPress={handleAudioLanguagePress}>
               <View style={styles.menuItemLeft}>
                 <View style={styles.menuIcon}>
-                  <AudioLanguageIcon width={scaleSize(24)} height={scaleSize(24)} />
+                  <AudioLanguageIcon
+                    width={scaleSize(24)}
+                    height={scaleSize(24)}
+                    color={colors.icon.primary}
+                  />
                 </View>
-                <GlobalText style={[typography.bodyText, styles.menuText]}>
+                <GlobalText style={[typography.bodyText, { color: colors.text.primary }]}>
                   {t('settings_modal.audio_language')}
                 </GlobalText>
               </View>
@@ -390,36 +421,85 @@ const ProfileScreen = () => {
                   gap: scaleSize(8),
                 }}
               >
-                <GlobalText style={[typography.bodyText, { color: '#666' }]}>
+                <GlobalText style={[typography.bodyText, { color: colors.text.muted }]}>
                   {languages.find((l) => l.code === selectedLanguage)?.name ||
                     selectedLanguage.toUpperCase()}
                 </GlobalText>
-                <RightArrow width={scaleSize(6)} height={scaleSize(10)} stroke="#FFFFFF" />
+                <RightArrow
+                  width={scaleSize(6)}
+                  height={scaleSize(10)}
+                  stroke={colors.icon.primary}
+                />
               </View>
             </TouchableOpacity>
+
+            {/* Theme Selection - Temporary disabled (Theme works in progress)*/}
+
+            {/* <TouchableOpacity style={styles.menuItem} onPress={() => setIsThemeModalVisible(true)}>
+              <View style={styles.menuItemLeft}>
+                <View style={styles.menuIcon}>
+                  <ThemeIcon
+                    width={scaleSize(24)}
+                    height={scaleSize(24)}
+                    color={colors.icon.primary}
+                  />
+                </View>
+                <GlobalText style={[typography.bodyText, { color: colors.text.primary }]}>
+                  {t('settings_screen.theme', 'Theme')}
+                </GlobalText>
+              </View>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: scaleSize(8) }}>
+                <GlobalText style={[typography.bodyText, { color: colors.text.muted }]}>
+                  {themeMode === 'dark'
+                    ? t('settings_screen.theme_dark', 'Dark')
+                    : t('settings_screen.theme_light', 'Light')}
+                </GlobalText>
+                <RightArrow
+                  width={scaleSize(6)}
+                  height={scaleSize(10)}
+                  stroke={colors.icon.primary}
+                />
+              </View>
+            </TouchableOpacity> */}
 
             <TouchableOpacity style={styles.menuItem} onPress={handleSettings}>
               <View style={styles.menuItemLeft}>
                 <View style={styles.menuIcon}>
-                  <SettingsIcon width={scaleSize(24)} height={scaleSize(24)} />
+                  <SettingsIcon
+                    width={scaleSize(24)}
+                    height={scaleSize(24)}
+                    color={colors.icon.primary}
+                  />
                 </View>
-                <GlobalText style={[typography.bodyText, styles.menuText]}>
+                <GlobalText style={[typography.bodyText, { color: colors.text.primary }]}>
                   {t('profile_screen.settings')}
                 </GlobalText>
               </View>
-              <RightArrow width={scaleSize(6)} height={scaleSize(10)} stroke="#FFFFFF" />
+              <RightArrow
+                width={scaleSize(6)}
+                height={scaleSize(10)}
+                stroke={colors.icon.primary}
+              />
             </TouchableOpacity>
 
             <TouchableOpacity style={styles.menuItem} onPress={handleHelpAndFeedback}>
               <View style={styles.menuItemLeft}>
                 <View style={styles.menuIcon}>
-                  <QuestionMark width={scaleSize(24)} height={scaleSize(24)} />
+                  <QuestionMark
+                    width={scaleSize(24)}
+                    height={scaleSize(24)}
+                    color={colors.icon.primary}
+                  />
                 </View>
-                <GlobalText style={[typography.bodyText, styles.menuText]}>
+                <GlobalText style={[typography.bodyText, { color: colors.text.primary }]}>
                   {t('profile_screen.help_feedback')}
                 </GlobalText>
               </View>
-              <RightArrow width={scaleSize(6)} height={scaleSize(10)} stroke="#FFFFFF" />
+              <RightArrow
+                width={scaleSize(6)}
+                height={scaleSize(10)}
+                stroke={colors.icon.primary}
+              />
             </TouchableOpacity>
 
             <TouchableOpacity style={styles.menuItem} onPress={handleLogout}>
@@ -427,7 +507,7 @@ const ProfileScreen = () => {
                 <View style={styles.menuIcon}>
                   <LogoutIcon width={scaleSize(18)} height={scaleSize(18)} />
                 </View>
-                <GlobalText style={[typography.bodyText, styles.logoutText]}>
+                <GlobalText style={[typography.bodyText, { color: colors.status.error }]}>
                   {t('profile_screen.logout')}
                 </GlobalText>
               </View>
@@ -447,6 +527,14 @@ const ProfileScreen = () => {
           isVisible={isLogoutPopupVisible}
           onCancel={handleLogoutCancel}
           onLogout={handleLogoutConfirm}
+        />
+
+        {/* Theme Selection Modal */}
+        <ThemeSelectionModal
+          visible={isThemeModalVisible}
+          onClose={() => setIsThemeModalVisible(false)}
+          selectedTheme={themeMode as ThemePreference}
+          onSelectTheme={(theme) => setThemeMode(theme)}
         />
 
         {/* Styled Auth Check Popup */}
