@@ -142,6 +142,10 @@ const ProfileScreen = () => {
     navigation.navigate('SettingsScreen');
   };
 
+  const handleMembershipPress = () => {
+    navigation.navigate('MembershipScreen');
+  };
+
   const handleHelpAndFeedback = () => {
     openExternalLink('https://calm-forest-0dc84d200.1.azurestaticapps.net/help');
     navigation.navigate('HelpAndFeedbackScreen');
@@ -333,6 +337,15 @@ const ProfileScreen = () => {
 
           {/* Menu Options */}
           <View style={styles.menuSection}>
+            {/* <TouchableOpacity style={styles.menuItem} onPress={handleMembershipPress}>
+              <View style={styles.menuItemLeft}>
+                <View style={styles.menuIcon}>
+                  <CoinIcon width={scaleSize(22)} height={scaleSize(22)} />
+                </View>
+                <GlobalText style={[typography.bodyText, styles.menuText]}>Coins page</GlobalText>
+              </View>
+              <RightArrow width={scaleSize(6)} height={scaleSize(10)} stroke="#FFFFFF" />
+            </TouchableOpacity> */}
             <TouchableOpacity style={styles.menuItem} onPress={handleWatchHistory}>
               <View style={styles.menuItemLeft}>
                 <View style={styles.menuIcon}>

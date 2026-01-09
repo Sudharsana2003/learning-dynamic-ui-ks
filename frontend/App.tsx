@@ -61,6 +61,7 @@ import SupportTicketScreen from "./src/screens/SupportTicketScreen";
 import HelpAndFeedbackScreen from "./src/screens/HelpAndFeedbackScreen";
 import FAQScreen from "./src/screens/FAQScreen";
 import ForcedUpdateScreen from "@components/ForcedUpdateScreen";
+import MembershipScreen from "./src/screens/MembershipScreen";
 import { UserPreferencesProvider } from "./src/contexts/UserPreferencesContext";
 import { UserBalanceProvider } from "./src/contexts/UserBalanceContext";
 import { LanguagesProvider } from "./src/contexts/LanguagesContext";
@@ -499,6 +500,10 @@ export default function App() {
                               <Stack.Screen
                                 name="HelpAndFeedbackScreen"
                                 component={HelpAndFeedbackScreen}
+                              />
+                              <Stack.Screen
+                                name="MembershipScreen"
+                                component={MembershipScreen}
                               />
                               <Stack.Screen
                                 name="EpisodeEntryScreen"

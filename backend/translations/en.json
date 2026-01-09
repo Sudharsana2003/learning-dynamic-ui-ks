@@ -282,5 +282,41 @@
     "results_title": "Results",
     "trending_searches_title": "Trending Searches",
     "views_suffix": "views"
+  },
+
+  "coins": {
+    "header": {
+      "title": "Kadhai Shorts",
+      "restore": "Restore"
+    },
+
+    "membership": {
+      "title": "Membership",
+
+      "weekly": {
+        "title": "Weekly Subscription",
+        "description": "Unlock all series for 7 days"
+      },
+      "monthly": {
+        "title": "Monthly Subscription",
+        "description": "Unlock all series for 30 days"
+      },
+      "annual": {
+        "title": "Annual Subscription",
+        "description": "Unlock all series for 1 year"
+      },
+
+      "auto_renew": "Auto renew · Cancel anytime"
+    },
+
+    "tips": {
+      "title": "Tips",
+      "items": [
+        "After successful subscription, you can watch all episodes for free during the subscription period.",
+        "The subscription fee will be automatically deducted from the selected payment channel at the beginning of each subscription period. Your subscription will automatically renew for the same plan at the same price until you cancel it in Google Play.",
+        "If you need to cancel your subscription, please go to Google Play → Account → Payment & Subscription → Subscription to cancel it at least 24 hours before the end of the current subscription period.",
+        "If you have any other questions, please go to [Profile] > [Contact Us] to get relevant help."
+      ]
+    }
   }
 }
