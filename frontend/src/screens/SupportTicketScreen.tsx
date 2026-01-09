@@ -21,6 +21,7 @@ import FormInput from '@/components/form/FormInput';
 import FormDropdown from '@/components/form/FormDropdown';
 import ImageUploader from '@/components/form/ImageUploader';
 import SuccessPopup from '@/components/form/SuccessPopup';
+import { createSupportTicket } from '@/api/ticket';
 
 // Icons
 import LeftArrow from '@/assets/profilePage/LeftArrow.svg';
@@ -29,12 +30,12 @@ import Logo from '@/assets/topBar/Logo.svg';
 type SupportTicketScreenNavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
 const ISSUE_CATEGORIES = [
-  { label: 'Account Issues', value: 'account' },
-  { label: 'Payment & Billing', value: 'payment' },
-  { label: 'Technical Issues', value: 'technical' },
-  { label: 'Content Related', value: 'content' },
-  { label: 'Feature Request', value: 'feature' },
-  { label: 'Other', value: 'other' },
+  { label: 'Account Issues', value: 'Account Issue' },
+  { label: 'Payment & Billing', value: 'Payment Issue' },
+  { label: 'Technical Issues', value: 'App Issue' },
+  { label: 'Content Related', value: 'Content Issue' },
+  { label: 'Feature Request', value: 'Feature Request' },
+  { label: 'Other', value: 'Other' },
 ];
 
 const SupportTicketScreen = () => {
@@ -47,6 +48,8 @@ const SupportTicketScreen = () => {
   const [description, setDescription] = useState('');
   const [images, setImages] = useState<string[]>([]);
   const [showSuccessPopup, setShowSuccessPopup] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [errorMessage, setErrorMessage] = useState('');
 
   useEffect(() => {
     (async () => {
@@ -70,21 +73,62 @@ const SupportTicketScreen = () => {
   };
 
   const handleSubmit = async () => {
-    if (!isFormValid()) {
+    if (!isFormValid() || isSubmitting) {
       return;
     }
 
-    console.log('Submitting support ticket');
-    // Track event
-    await trackEvent('support_ticket_submitted', {
-      category,
-      has_images: images.length > 0,
-      image_count: images.length,
-      description_length: description.length,
-    });
+    setIsSubmitting(true);
+    setErrorMessage('');
 
-    // Show success popup
-    setShowSuccessPopup(true);
+    try {
+      const formData = new FormData();
+      formData.append('email', email.trim());
+      formData.append('issue_category', category);
+      formData.append('ticket_description', description.trim());
+
+      if (images.length > 0) {
+        images.forEach((imageUri, index) => {
+          const imageFile = {
+            uri: imageUri,
+            type: 'image/jpeg',
+            name: `screenshot_${index}.jpg`,
+          } as any;
+          formData.append('images', imageFile);
+        });
+      }
+
+      const response = await createSupportTicket(formData);
+
+      await trackEvent('support_ticket_submitted', {
+        category,
+        has_images: images.length > 0,
+        image_count: images.length,
+        description_length: description.length,
+        ticket_id: response.ticket.id,
+        success: true,
+      });
+
+      setShowSuccessPopup(true);
+    } catch (error: any) {
+      console.error('Failed to submit support ticket:', error);
+
+      const errorMsg =
+        error?.response?.data?.message ||
+        error?.response?.data?.error ||
+        error?.message ||
+        'Failed to submit ticket. Please try again.';
+
+      setErrorMessage(errorMsg);
+
+      await trackEvent('support_ticket_failed', {
+        category,
+        has_images: images.length > 0,
+        image_count: images.length,
+        error_message: errorMsg,
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const handleSuccessConfirm = () => {
@@ -165,21 +209,34 @@ const SupportTicketScreen = () => {
             maxImages={3}
           />
 
+          {errorMessage ? (
+            <View style={styles.errorContainer}>
+              <GlobalText style={styles.errorText}>{errorMessage}</GlobalText>
+            </View>
+          ) : null}
+
           {/* Submit Button */}
           <TouchableOpacity
-            style={[styles.submitButton, !isFormValid() && styles.submitButtonDisabled]}
+            style={[
+              styles.submitButton,
+              (!isFormValid() || isSubmitting) && styles.submitButtonDisabled,
+            ]}
             onPress={handleSubmit}
             activeOpacity={0.8}
-            disabled={!isFormValid()}
+            disabled={!isFormValid() || isSubmitting}
           >
             <LinearGradient
-              colors={isFormValid() ? ['#CF2E4E', '#FF6B35'] : ['#4A4A4A', '#3A3A3A']}
+              colors={
+                isFormValid() && !isSubmitting ? ['#CF2E4E', '#FF6B35'] : ['#4A4A4A', '#3A3A3A']
+              }
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 0 }}
               style={styles.submitGradient}
             >
               <GlobalText style={styles.submitButtonText}>
-                {t('support_ticket.submit_button', 'Submit Ticket')}
+                {isSubmitting
+                  ? t('support_ticket.submitting_button', 'Submitting...')
+                  : t('support_ticket.submit_button', 'Submit Ticket')}
               </GlobalText>
             </LinearGradient>
           </TouchableOpacity>
@@ -256,6 +313,19 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: scaleSize(16),
     fontFamily: 'Roboto_600SemiBold',
+  },
+  errorContainer: {
+    marginTop: scaleSize(12),
+    padding: scaleSize(12),
+    backgroundColor: 'rgba(207, 46, 78, 0.1)',
+    borderRadius: scaleSize(8),
+    borderWidth: 1,
+    borderColor: 'rgba(207, 46, 78, 0.3)',
+  },
+  errorText: {
+    color: '#CF2E4E',
+    fontSize: scaleSize(14),
+    textAlign: 'center',
   },
 });
 
