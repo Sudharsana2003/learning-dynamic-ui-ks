@@ -1,8 +1,16 @@
 import React, { useEffect } from 'react';
 import { useState, useRef } from 'react';
-import { View, TouchableWithoutFeedback, Dimensions, Image, ActivityIndicator } from 'react-native';
+import {
+  View,
+  TouchableWithoutFeedback,
+  Dimensions,
+  Image,
+  ActivityIndicator,
+  Pressable,
+} from 'react-native';
 import GlobalText from '../common/GlobalText';
 import PlayIcon from '@assets/videoPlayer/Play.svg';
+import PauseIcon from '@assets/videoPlayer/Pause.svg';
 import { VideoView } from 'expo-video';
 import { typography } from 'theme/typography';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -16,11 +24,12 @@ interface VideoPlayerWrapperProps {
   episodeTitle: string;
   thumbnailUrl?: string;
   showThumbnailOverlay?: boolean;
-  paused?: boolean;
   duration?: number;
   suppressPlayButton?: boolean;
   showLoader?: boolean;
   forceShowPlay?: boolean;
+  showOverlayUI?: boolean;
+  onScreenTap?: () => void;
 }
 
 const VideoPlayerWrapper: React.FC<VideoPlayerWrapperProps> = ({
@@ -30,16 +39,26 @@ const VideoPlayerWrapper: React.FC<VideoPlayerWrapperProps> = ({
   episodeTitle,
   thumbnailUrl,
   showThumbnailOverlay = false,
-  paused = false,
   suppressPlayButton = false,
   showLoader = false,
   forceShowPlay = false,
+  showOverlayUI = true,
+  onScreenTap,
 }) => {
   const insets = useSafeAreaInsets();
 
   // Debounced play icon: only show the play icon if pause persists
   const [showPlayDebounced, setShowPlayDebounced] = useState(false);
+  const [isLongPressSpeedActive, setIsLongPressSpeedActive] = useState(false);
   const playDebounceRef = useRef<NodeJS.Timeout | null>(null);
+  const longPressTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const originalPlaybackRateRef = useRef<number>(1);
+
+  const overlayUIStyle = {
+    opacity: showOverlayUI ? 1 : 0,
+  } as const;
+
+  const overlayUIPointerEvents = showOverlayUI ? 'auto' : 'none';
 
   useEffect(() => {
     // If loader or suppression or thumbnail overlay is active, never show play
@@ -91,6 +110,36 @@ const VideoPlayerWrapper: React.FC<VideoPlayerWrapperProps> = ({
   // We validate based on player existence and stream data availability
   const isPlayerValid = player && typeof player.play === 'function';
 
+  const showPauseIcon =
+    isPlaying && showOverlayUI && !showLoader && !suppressPlayButton && !showThumbnailOverlay;
+  const handlePressIn = () => {
+    if (!player || !isPlaying || typeof player.playbackRate !== 'number') return;
+    // Start long-press timer
+    longPressTimerRef.current = setTimeout(() => {
+      try {
+        originalPlaybackRateRef.current = player.playbackRate || 1;
+        player.playbackRate = 2.0;
+        setIsLongPressSpeedActive(true);
+      } catch {}
+    }, 500); // 500ms = long press threshold
+  };
+
+  const handlePressOut = () => {
+    // Cancel pending long press
+    if (longPressTimerRef.current) {
+      clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+
+    // Restore speed if it was changed
+    try {
+      if (player) {
+        player.playbackRate = originalPlaybackRateRef.current || 1;
+      }
+    } catch {}
+    setIsLongPressSpeedActive(false);
+  };
+
   return (
     <>
       {isPlayerValid && (
@@ -135,19 +184,66 @@ const VideoPlayerWrapper: React.FC<VideoPlayerWrapperProps> = ({
         </>
       )}
 
-      <TouchableWithoutFeedback onPress={suppressPlayButton ? undefined : togglePlayback}>
-        <View
-          style={{
-            position: 'absolute',
-            top: 0,
-            left: 0,
-            width: width,
-            height: safeHeight,
-            zIndex: 15,
-          }}
-        >
+      <Pressable
+        onPress={onScreenTap}
+        onPressIn={handlePressIn}
+        onPressOut={handlePressOut}
+        delayLongPress={500}
+        style={{
+          position: 'absolute',
+          top: 0,
+          left: 0,
+          width: width,
+          height: safeHeight,
+          zIndex: 15,
+        }}
+      >
+        <View style={{ width: '100%', height: '100%' }}>
+          {isLongPressSpeedActive && (
+            <View
+              pointerEvents="none"
+              style={{
+                position: 'absolute',
+                top: safeHeight * 0.12,
+                alignSelf: 'center',
+
+                //backgroundColor: '#5C5C5C',
+                width: 150,
+                height: 25,
+
+                borderRadius: 5,
+                backgroundColor: 'rgba(92, 92, 92, 0.6)',
+                shadowColor: '#000',
+                shadowOpacity: 0.2,
+                shadowRadius: 6,
+                shadowOffset: { width: 0, height: 2 },
+
+                paddingTop: 4,
+                paddingBottom: 4,
+                paddingLeft: 6,
+                paddingRight: 6,
+
+                justifyContent: 'center',
+                alignItems: 'center',
+
+                zIndex: 50,
+              }}
+            >
+              <GlobalText
+                style={{
+                  color: '#FFFFFF',
+                  fontSize: 12,
+                  fontWeight: '600',
+                  lineHeight: 16,
+                }}
+              >
+                {'>> 2.0x Speed Playing'}
+              </GlobalText>
+            </View>
+          )}
+
           {/* Show loader overlay during quality changes or explicit loader requests */}
-          {showLoader ? (
+          {showLoader && (
             <View
               style={{
                 position: 'absolute',
@@ -157,50 +253,84 @@ const VideoPlayerWrapper: React.FC<VideoPlayerWrapperProps> = ({
             >
               <ActivityIndicator size="large" color="#fff" />
             </View>
-          ) : (
-            showPlayDebounced &&
+          )}
+          {/* Pause icon (when playing) */}
+          {showPauseIcon && (
+            <View pointerEvents="box-only">
+              <TouchableWithoutFeedback onPress={togglePlayback}>
+                <View
+                  style={{
+                    position: 'absolute',
+                    top: safeHeight / 2 - 32,
+                    left: width / 2 - 32,
+                  }}
+                >
+                  <PauseIcon width={64} height={64} />
+                </View>
+              </TouchableWithoutFeedback>
+            </View>
+          )}
+
+          {/* Play icon (when paused, debounced) */}
+          {showPlayDebounced &&
+            showOverlayUI &&
+            !showPauseIcon &&
             !suppressPlayButton &&
             !showThumbnailOverlay && (
-              <View
-                style={{
-                  position: 'absolute',
-                  top: safeHeight / 2 - 32,
-                  left: width / 2 - 32,
-                }}
-              >
-                <PlayIcon width={64} height={64} />
+              <View pointerEvents="box-only">
+                <TouchableWithoutFeedback onPress={togglePlayback}>
+                  <View
+                    style={{
+                      position: 'absolute',
+                      top: safeHeight / 2 - 32,
+                      left: width / 2 - 32,
+                    }}
+                  >
+                    <PlayIcon width={64} height={64} />
+                  </View>
+                </TouchableWithoutFeedback>
               </View>
-            )
-          )}
+            )}
         </View>
-      </TouchableWithoutFeedback>
+      </Pressable>
 
       {/* Progress Bar */}
+      {/* NEW Badge */}
       <View
-        style={{
-          position: 'absolute',
-          bottom: 130,
-          left: 10,
-          backgroundColor: '#5C5C5C',
-          paddingHorizontal: 8,
-          paddingVertical: 2,
-          borderRadius: 4,
-          zIndex: 21,
-          marginLeft: 8,
-        }}
+        pointerEvents={overlayUIPointerEvents}
+        style={[
+          {
+            position: 'absolute',
+            bottom: 130,
+            left: 10,
+            backgroundColor: '#5C5C5C',
+            paddingHorizontal: 8,
+            paddingVertical: 2,
+            borderRadius: 4,
+            zIndex: 21,
+            marginLeft: 8,
+          },
+          overlayUIStyle,
+        ]}
       >
         <GlobalText style={typography.smallText}>New</GlobalText>
       </View>
+
+      {/* Episode Title */}
       <View
-        style={{
-          position: 'absolute',
-          bottom: 100,
-          left: 10,
-          flexDirection: 'row',
-          alignItems: 'center',
-          zIndex: 20,
-          marginLeft: 8,
-        }}
+        pointerEvents={overlayUIPointerEvents}
+        style={[
+          {
+            position: 'absolute',
+            bottom: 100,
+            left: 10,
+            flexDirection: 'row',
+            alignItems: 'center',
+            zIndex: 20,
+            marginLeft: 8,
+          },
+          overlayUIStyle,
+        ]}
       >
         <GlobalText style={typography.heading2}>{episodeTitle}</GlobalText>
       </View>

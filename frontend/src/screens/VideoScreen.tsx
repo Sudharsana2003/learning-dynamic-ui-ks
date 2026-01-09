@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { View, Share, BackHandler, Platform } from 'react-native';
+import { View, Share, BackHandler, Platform, Animated } from 'react-native';
 import GlobalText from '../components/common/GlobalText';
 import { useNavigation } from '@react-navigation/native'; // 1. Add useNavigation
 import BackButton from '@/components/StyledBackButton'; // 3. Add BackButton
@@ -209,6 +209,72 @@ const VideoScreen = ({
   const [audioTrackChangeTimestamp, setAudioTrackChangeTimestamp] = useState(0);
 
   const controlTimeoutRef = useRef<any>(null);
+  // Overlay auto-hide state
+  const [overlayVisible, setOverlayVisible] = useState(true);
+
+  // Animated opacity for overlay (DO NOT animate yet elsewhere)
+  const overlayOpacity = useRef(new Animated.Value(1)).current;
+
+  // Track user interaction (slider, taps, etc.)
+  const isInteractingRef = useRef(false);
+
+  // Overlay auto-hide timer
+  const overlayHideTimerRef = useRef<NodeJS.Timeout | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (overlayHideTimerRef.current) {
+        clearTimeout(overlayHideTimerRef.current);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (userPaused) {
+      setOverlayVisible(true);
+
+      if (overlayHideTimerRef.current) {
+        clearTimeout(overlayHideTimerRef.current);
+        overlayHideTimerRef.current = null;
+      }
+    }
+  }, [userPaused]);
+
+  const overlayOpacityStyle = {
+    opacity: overlayVisible ? 1 : 0,
+  } as const;
+
+  const overlayPointerEvents = overlayVisible ? 'auto' : 'none';
+
+  const startOverlayAutoHide = () => {
+    if (overlayHideTimerRef.current) {
+      clearTimeout(overlayHideTimerRef.current);
+    }
+
+    overlayHideTimerRef.current = setTimeout(() => {
+      if (!isInteractingRef.current && !userPaused) {
+        Animated.timing(overlayOpacity, {
+          toValue: 0,
+          duration: 300,
+          useNativeDriver: true,
+        }).start(() => {
+          setOverlayVisible(false);
+        });
+      }
+    }, 3000);
+  };
+
+  const showOverlay = () => {
+    setOverlayVisible(true);
+
+    Animated.timing(overlayOpacity, {
+      toValue: 1,
+      duration: 200,
+      useNativeDriver: true,
+    }).start();
+
+    startOverlayAutoHide();
+  };
 
   // Derived fields
   const thumbnailUrl = streamData?.thumbnail_url;
@@ -738,6 +804,7 @@ const VideoScreen = ({
           logStart(selectedQuality, selectedLanguage);
           // Mark video as started once playback begins
           setVideoStarted(true);
+          showOverlay();
         } else {
           setVideoStarted(true);
         }
@@ -1422,42 +1489,48 @@ const VideoScreen = ({
               player={player}
               isPlaying={isPlaying && !isLocked && !loadingStream} // Don't play if locked or loading
               togglePlayback={isLocked ? () => {} : togglePlayback} // Disable toggle if locked
+              onScreenTap={showOverlay}
               thumbnailUrl={displayThumbnail}
-              paused={!isPlaying || isLocked || loadingStream} // Always paused if locked or loading
               duration={duration}
               episodeTitle={episodeTitle}
               showThumbnailOverlay={isLocked || !videoStarted} // Show thumbnail until video starts or if locked
               suppressPlayButton={sourceChangeInProgress || pendingPositionRestore !== null}
               showLoader={sourceChangeInProgress}
               forceShowPlay={userPaused}
+              showOverlayUI={overlayVisible}
+
               // No longer passing back button props here
             />
           )
         )}
 
-        {/* Gradient Overlay */}
         <LinearGradient
           colors={['transparent', 'rgba(0,0,0,0.7)']}
-          style={{
-            position: 'absolute',
-            bottom: 0,
-            width: '100%',
-            height: 200,
-            zIndex: 5,
-          }}
+          style={[
+            {
+              position: 'absolute',
+              bottom: 0,
+              width: '100%',
+              height: 200,
+              zIndex: 5,
+            },
+            overlayOpacityStyle,
+          ]}
         />
 
         {/* Overlay Controls (My List wired) */}
-        <OverlayControls
-          onSettingsPress={() => {
-            setSettingsVisible(true);
-            refetchAudioTracks();
-          }}
-          onAddToList={handleAddToList}
-          isInList={isInList}
-          onShare={handleShare}
-          onEpisodesPress={() => setEpisodesVisible(true)}
-        />
+        {overlayVisible && (
+          <OverlayControls
+            onSettingsPress={() => {
+              setSettingsVisible(true);
+              refetchAudioTracks();
+            }}
+            onAddToList={handleAddToList}
+            isInList={isInList}
+            onShare={handleShare}
+            onEpisodesPress={() => setEpisodesVisible(true)}
+          />
+        )}
 
         {/* Settings, Speed, Language, Quality Modals */}
         <SettingsModal
@@ -1582,27 +1655,35 @@ const VideoScreen = ({
 
         {/* Progress Slider */}
         <View
-          style={{
-            position: 'absolute',
-            bottom: 20,
-            width: '100%',
-            backgroundColor: 'rgba(0,0,0,0.4)',
-            padding: 10,
-            zIndex: 15,
-          }}
+          style={[
+            {
+              position: 'absolute',
+              bottom: 20,
+              width: '100%',
+              backgroundColor: 'rgba(0,0,0,0.4)',
+              padding: 10,
+              zIndex: 15,
+            },
+            overlayOpacityStyle,
+          ]}
         >
           <View
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              paddingLeft: 10,
-            }}
+            pointerEvents={overlayPointerEvents}
+            style={[
+              {
+                flexDirection: 'row',
+                alignItems: 'center',
+                paddingLeft: 10,
+              },
+              overlayOpacityStyle,
+            ]}
           >
             <PlaylistIcon width={13} height={13} style={{ marginRight: 3, marginTop: 2 }} />
             <GlobalText style={typography.smallText}>
               EP.{currentEpisodeNumber} / EP.{episodesLength}
             </GlobalText>
           </View>
+
           <Slider
             style={{ width: '100%', height: 40 }}
             minimumValue={0}
