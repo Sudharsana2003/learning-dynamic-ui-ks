@@ -1,6 +1,6 @@
 {% extends 'admin_dashboard/base.html' %}
 
-{% block title %}{{ episode.title }} - Episode Management - KathaiShorts Admin{% endblock %}
+{% block title %}{{ episode.title }} - Episode Management - Kadhai Shorts Admin{% endblock %}
 
 {% block extra_css %}
 {% include 'admin_dashboard/includes/permission_styles.html' %}
@@ -1049,6 +1049,24 @@
 const EPISODE_ID = {{ episode.id }};
 const CSRF_TOKEN = '{{ csrf_token }}';
 
+// Pending reload flag for when preview modal is open
+let pendingReload = false;
+
+// Check if preview modal is open
+function isPreviewModal() {
+    const modal = document.getElementById('videoPreviewModal');
+    return modal && modal.classList.contains('show');
+}
+
+// Safe reload that respects preview modal state
+function safeReload(delay = 0) {
+    if (isPreviewModal()) {
+        pendingReload = true;
+        return;
+    }
+    setTimeout(() => location.reload(), delay);
+}
+
 // Helper function for displaying file sizes
 function formatBytes(bytes) {
     if (bytes === 0) return '0 Bytes';
@@ -1251,11 +1269,11 @@ function pollCloudflareStatus() {
                 if (data.status === 'ready') {
                     clearInterval(interval);
                     showNotification('Video processing complete!', 'success');
-                    setTimeout(() => location.reload(), 1500);
+                    safeReload(1500);
                 } else if (data.status === 'failed') {
                     clearInterval(interval);
                     showNotification('Video processing failed', 'error');
-                    setTimeout(() => location.reload(), 1500);
+                    safeReload(1500);
                 }
             }
         });
@@ -1264,7 +1282,7 @@ function pollCloudflareStatus() {
     // Stop polling after 10 minutes
     setTimeout(() => {
         clearInterval(interval);
-        location.reload();
+        safeReload(0);
     }, 600000);
 }
 
@@ -1402,7 +1420,7 @@ function pollLanguageVersionStatus(trackId, languageName) {
 
                     showNotification(`${languageName} video processing complete!`, 'success');
                     // Reload after brief delay to show success message
-                    setTimeout(() => location.reload(), 1000);
+                    safeReload(1000);
                 } else if (status === 'failed' || status === 'error') {
                     clearInterval(interval);
                     clearInterval(messageInterval);
@@ -1415,7 +1433,7 @@ function pollLanguageVersionStatus(trackId, languageName) {
                     if (bunnyProcessingOverlay) bunnyProcessingOverlay.style.display = 'none';
 
                     showNotification(`${languageName} video processing failed`, 'error');
-                    setTimeout(() => location.reload(), 1500);
+                    safeReload(1500);
                 }
             }
         })
@@ -1428,7 +1446,7 @@ function pollLanguageVersionStatus(trackId, languageName) {
     setTimeout(() => {
         clearInterval(interval);
         clearInterval(messageInterval);
-        location.reload();
+        safeReload(0);
     }, 600000);
 }
 
@@ -1441,6 +1459,17 @@ function refreshAllTracksStatus() {
         showNotification('No language tracks to refresh', 'info');
         return;
     }
+
+    // Store previous status for each track before refresh
+    const previousStatuses = {};
+    trackIds.forEach(trackId => {
+        const cfStatusBadge = document.getElementById(`track-${trackId}-cf-status`);
+        const bunnyStatusBadge = document.getElementById(`track-${trackId}-bunny-status`);
+        previousStatuses[trackId] = {
+            cloudflare: cfStatusBadge ? cfStatusBadge.textContent.trim().toLowerCase() : null,
+            bunny: bunnyStatusBadge ? bunnyStatusBadge.textContent.trim().toLowerCase() : null
+        };
+    });
 
     showNotification(`Refreshing status for ${trackIds.length} track(s)...`, 'info');
 
@@ -1464,14 +1493,43 @@ function refreshAllTracksStatus() {
             const successCount = results.filter(r => r.success).length;
             const failedCount = results.length - successCount;
 
-            if (failedCount === 0) {
-                showNotification(`All ${successCount} track(s) refreshed successfully!`, 'success');
-            } else {
-                showNotification(`${successCount} succeeded, ${failedCount} failed`, 'warning');
-            }
+            // Check if any status actually changed
+            let statusChanged = false;
+            let stillProcessing = false;
 
-            // Reload to show updated statuses
-            setTimeout(() => location.reload(), 1000);
+            results.forEach((result, index) => {
+                if (result.success) {
+                    const trackId = trackIds[index];
+                    const prevStatus = previousStatuses[trackId];
+
+                    // Get current status from response
+                    const currentCfStatus = result.cloudflare_processing_status ? result.cloudflare_processing_status.toLowerCase() : null;
+                    const currentBunnyStatus = result.bunny_processing_status ? result.bunny_processing_status.toLowerCase() : null;
+
+                    // Check if status changed
+                    if ((prevStatus.cloudflare && currentCfStatus !== prevStatus.cloudflare) ||
+                        (prevStatus.bunny && currentBunnyStatus !== prevStatus.bunny)) {
+                        statusChanged = true;
+                    }
+
+                    // Check if any track is still processing
+                    if (currentCfStatus === 'processing' || currentBunnyStatus === 'processing') {
+                        stillProcessing = true;
+                    }
+                }
+            });
+
+            // Only show notification and reload if status changed AND nothing is processing
+            if (statusChanged && !stillProcessing) {
+                if (failedCount === 0) {
+                    showNotification(`All ${successCount} track(s) refreshed successfully!`, 'success');
+                } else {
+                    showNotification(`${successCount} succeeded, ${failedCount} failed`, 'warning');
+                }
+
+                // Reload to show updated statuses
+                safeReload(1000);
+            }
         })
         .catch(error => {
             console.error('Error in batch refresh:', error);
@@ -1498,7 +1556,7 @@ function uploadCloudflareFromUrl() {
     .then(data => {
         if (data.success) {
             showNotification('URL import started!', 'success');
-            setTimeout(() => location.reload(), 2000);
+            safeReload(2000);
         } else {
             showNotification('Import failed: ' + data.error, 'error');
         }
@@ -1542,7 +1600,7 @@ function uploadToBunny(file) {
             if (e.lengthComputable) {
                 const percentComplete = (e.loaded / e.total) * 100;
                 progressBar.style.width = percentComplete + '%';
-                progressBar.textContent = Math.round(percentComplete) + '%';
+                progressBar.textContent = `Uploading: ${Math.round(percentComplete)}% (${formatBytes(e.loaded)} / ${formatBytes(e.total)})`;
             }
         });
 
@@ -1590,7 +1648,7 @@ function pollBunnyStatus() {
                     if (data.status === 'ready') {
                         clearInterval(pollInterval);
                         showNotification('Video processing complete!', 'success');
-                        setTimeout(() => location.reload(), 1500);
+                        safeReload(1500);
                     } else if (data.status === 'failed') {
                         clearInterval(pollInterval);
                         showNotification('Video processing failed', 'error');
@@ -1942,7 +2000,7 @@ function uploadTrackToBunny(trackId, languageName) {
                     if (e.lengthComputable) {
                         const percent = Math.round((e.loaded / e.total) * 100);
                         progressBar.style.width = percent + '%';
-                        progressBar.textContent = `Uploading: ${percent}%`;
+                        progressBar.textContent = `Uploading: ${percent}% (${formatBytes(e.loaded)} / ${formatBytes(e.total)})`;
                     }
                 });
 
@@ -2389,7 +2447,7 @@ function removeTrackVideo(trackId, provider) {
     .then(data => {
         if (data.success) {
             showNotification(data.message || 'Video removed successfully', 'success');
-            setTimeout(() => location.reload(), 1000);
+            safeReload(1000);
         } else {
             showNotification('Failed to remove video: ' + data.error, 'error');
         }
@@ -2455,7 +2513,7 @@ function refreshCloudflareStatus() {
     .then(data => {
         if (data.success) {
             showNotification(`Cloudflare status: ${data.status}`, 'success');
-            setTimeout(() => location.reload(), 1000);
+            safeReload(1000);
         } else {
             showNotification('Failed to refresh status', 'error');
         }
@@ -2577,6 +2635,12 @@ function showVideoPreviewModal(title, iframeUrl) {
     // Clean up when modal is closed
     document.getElementById('videoPreviewModal').addEventListener('hidden.bs.modal', function() {
         this.remove();
+
+        // Trigger pending reload if one was deferred
+        if (pendingReload) {
+            pendingReload = false;
+            location.reload();
+        }
     });
 }
 

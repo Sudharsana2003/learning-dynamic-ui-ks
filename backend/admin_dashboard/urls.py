@@ -275,9 +275,16 @@ urlpatterns = [
         api_views.update_audio_track_video_id,
         name="api_update_track_video_id",
     ),
-    # Removed - languages auto-display:
-    # path('api/episodes/<int:episode_id>/add-language/', api_views.add_episode_language,
-    #      name='api_add_language'),
+    path(
+        "api/audio-tracks/<str:track_id>/remove-video/",
+        api_views.remove_language_specific_video,
+        name="api_remove_track_video",
+    ),
+    path(
+        "api/audio-tracks/<str:track_id>/replace-video/",
+        api_views.replace_language_specific_video,
+        name="api_replace_track_video",
+    ),
     path(
         "api/audio-tracks/<str:track_id>/refresh-status/",
         api_views.refresh_language_version_status,
