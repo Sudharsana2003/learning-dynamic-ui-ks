@@ -33,11 +33,14 @@ import NetworkErrorFallback from '../components/NetworkErrorFallback';
 import ErrorBoundary from '../components/ErrorBoundary';
 import { trackEvent, trackScreenView } from '@/services/posthog';
 import { ThemePreference, updateThemePreference } from '@/utils/themeUtils';
+import Constants from 'expo-constants';
 
 import ClearCacheModal from '@/components/settingsScreen/ClearCacheModal';
 import DeleteAccountModal from '@/components/settingsScreen/DeleteAccountModal';
 import ThemeSelectionModal from '@/components/settingsScreen/ThemeSelectionModal';
 type SettingsScreenNavigationProp = NativeStackNavigationProp<RootStackParamList>;
+
+const APP_VERSION = Constants.expoConfig?.version ?? '0.0.0';
 
 const SettingsScreen = () => {
   const { t } = useTranslation();
@@ -422,6 +425,9 @@ const SettingsScreen = () => {
           selectedTheme={selectedTheme}
           onSelectTheme={handleThemeSelect}
         />
+        <View style={styles.versionContainer}>
+          <GlobalText style={styles.versionText}>App Version {APP_VERSION}</GlobalText>
+        </View>
       </View>
     </ErrorBoundary>
   );
@@ -479,6 +485,24 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     height: scaleSize(18),
+  },
+  versionContainer: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: scaleSize(30),
+    alignItems: 'center',
+  },
+
+  versionText: {
+    fontFamily: 'Roboto',
+    fontWeight: '400',
+    fontSize: 16,
+    lineHeight: 16,
+    letterSpacing: 0,
+    textAlign: 'center',
+    color: '#929596',
+    opacity: 1,
   },
 });
 
