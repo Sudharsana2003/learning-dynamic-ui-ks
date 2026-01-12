@@ -447,7 +447,7 @@ const ProfileScreen = () => {
 
             {/* Theme Selection - Temporary disabled (Theme works in progress)*/}
 
-            {/* <TouchableOpacity style={styles.menuItem} onPress={() => setIsThemeModalVisible(true)}>
+            <TouchableOpacity style={styles.menuItem} onPress={() => setIsThemeModalVisible(true)}>
               <View style={styles.menuItemLeft}>
                 <View style={styles.menuIcon}>
                   <ThemeIcon
@@ -472,7 +472,7 @@ const ProfileScreen = () => {
                   stroke={colors.icon.primary}
                 />
               </View>
-            </TouchableOpacity> */}
+            </TouchableOpacity>
 
             <TouchableOpacity style={styles.menuItem} onPress={handleSettings}>
               <View style={styles.menuItemLeft}>

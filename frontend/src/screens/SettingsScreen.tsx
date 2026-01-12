@@ -11,7 +11,6 @@ import { scaleSize } from '../utils/responsiveUtils';
 import BackButton from '@/components/StyledBackButton';
 import NotificationIcon from '@/assets/settingsPage/notification.svg';
 import LanguageIcon from '@/assets/settingsPage/globe.svg';
-import ThemeIcon from '@/assets/settingsPage/theme.svg';
 import DocumentIcon from '@/assets/settingsPage/document.svg';
 import PrivacyIcon from '@/assets/settingsPage/privacyPolicy.svg';
 import DeleteIcon from '@/assets/settingsPage/delete.svg';
@@ -32,12 +31,12 @@ import { useErrorHandling } from '../hooks/useErrorHandling';
 import NetworkErrorFallback from '../components/NetworkErrorFallback';
 import ErrorBoundary from '../components/ErrorBoundary';
 import { trackEvent, trackScreenView } from '@/services/posthog';
-import { ThemePreference, updateThemePreference } from '@/utils/themeUtils';
 import Constants from 'expo-constants';
 
 import ClearCacheModal from '@/components/settingsScreen/ClearCacheModal';
 import DeleteAccountModal from '@/components/settingsScreen/DeleteAccountModal';
-import ThemeSelectionModal from '@/components/settingsScreen/ThemeSelectionModal';
+import { useTheme } from '../contexts/ThemeContext';
+
 type SettingsScreenNavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
 const APP_VERSION = Constants.expoConfig?.version ?? '0.0.0';
@@ -48,10 +47,10 @@ const SettingsScreen = () => {
   const [notificationsEnabled, setNotificationsEnabled] = useState<boolean | null>(null);
   const [clearCacheModalVisible, setClearCacheModalVisible] = useState(false);
   const [deleteAccountModalVisible, setDeleteAccountModalVisible] = useState(false);
-  const [themeModalVisible, setThemeModalVisible] = useState(false);
-  const [selectedTheme, setSelectedTheme] = useState<ThemePreference>('dark');
   const [cacheSize, setCacheSize] = useState<string>('568 MB');
   const [appLanguageModalVisible, setAppLanguageModalVisible] = useState(false);
+
+  const { colors } = useTheme();
 
   // Get cached language data from contexts
   const { appUiLanguage, setAppUiLanguage, translationLanguages, userProfile } =
@@ -85,34 +84,6 @@ const SettingsScreen = () => {
     setAppLanguageModalVisible(true);
   };
   //function to open theme selection modal
-  const handleThemePress = () => {
-    setThemeModalVisible(true);
-  };
-  //function to get display name for selected theme
-  const getThemeDisplayName = () => {
-    const themeNames: Record<ThemePreference, string> = {
-      system: t('settings_screen.theme_system', 'System Default'),
-      light: t('settings_screen.theme_light', 'Light'),
-      dark: t('settings_screen.theme_dark', 'Dark'),
-    };
-    return themeNames[selectedTheme];
-  };
-  //function to update user theme preference
-  const handleThemeSelect = async (theme: ThemePreference) => {
-    const previousTheme = selectedTheme;
-    setSelectedTheme(theme);
-    try {
-      await updateThemePreference(theme);
-      await trackEvent('theme_changed', {
-        previous_theme: previousTheme,
-        new_theme: theme,
-        platform: Platform.OS,
-      });
-    } catch (error) {
-      console.error('Error updating theme:', error);
-      setSelectedTheme(previousTheme);
-    }
-  };
 
   const handleAppLanguageSelect = async (languageCode: string | null) => {
     try {
@@ -136,15 +107,6 @@ const SettingsScreen = () => {
     performCacheCleanup().catch(() => {}); // Silent fail
   }, []);
   // Load theme preference from cached user profile
-  useEffect(() => {
-    if (
-      userProfile?.theme_preference &&
-      ['system', 'light', 'dark'].includes(userProfile.theme_preference)
-    ) {
-      setSelectedTheme(userProfile.theme_preference);
-    }
-  }, [userProfile]);
-
   // Track screen view
   useEffect(() => {
     const trackScreen = async () => {
@@ -271,10 +233,10 @@ const SettingsScreen = () => {
   // Show error fallback if critical settings fail to load
   if (hasError && settingsError) {
     return (
-      <View style={styles.body}>
+      <View style={[styles.body, { backgroundColor: colors.background.primary }]}>
         <BackButton
           onPress={handleGoBack}
-          color="#FFFFFF"
+          color={colors.text.primary}
           label={t('settings_screen.title')}
           labelStyle={[typography.heading1]}
         />
@@ -293,18 +255,20 @@ const SettingsScreen = () => {
 
   return (
     <ErrorBoundary>
-      <View style={styles.body}>
+      <View style={[styles.body, { backgroundColor: colors.background.primary }]}>
         <BackButton
           onPress={handleGoBack}
-          color="#FFFFFF"
+          color={colors.text.primary}
           label={t('settings_screen.title')}
           labelStyle={[typography.heading1]} // label styles not applied
         />
         <View style={styles.menuContainer}>
           <View style={styles.menuItem}>
             <View style={styles.menuItemText}>
-              <NotificationIcon />
-              <GlobalText style={[typography.bodyText, styles.menuText]}>
+              <NotificationIcon color={colors.icon.primary} />
+              <GlobalText
+                style={[typography.bodyText, styles.menuText, { color: colors.text.primary }]}
+              >
                 {t('settings_screen.notification')}
               </GlobalText>
             </View>
@@ -324,16 +288,25 @@ const SettingsScreen = () => {
           {/* App Language (UI language) - moved from audio language */}
           <Pressable style={styles.menuItem} onPress={handleAppLanguagePress}>
             <View style={styles.menuItemText}>
-              <LanguageIcon />
-              <GlobalText style={[typography.bodyText, styles.menuText]}>
+              <LanguageIcon color={colors.icon.primary} />
+              <GlobalText
+                style={[typography.bodyText, styles.menuText, { color: colors.text.primary }]}
+              >
                 {t('settings_screen.app_language', 'App Language')}
               </GlobalText>
             </View>
             <View style={styles.menuItemRight}>
-              <GlobalText style={[typography.bodyText, styles.menuValue]}>
+              <GlobalText
+                style={[typography.bodyText, styles.menuValue, { color: colors.text.muted }]}
+              >
                 {getAppLanguageDisplayName()}
               </GlobalText>
-              <RightArrow width={scaleSize(6)} height={scaleSize(10)} />
+
+              <RightArrow
+                width={scaleSize(6)}
+                height={scaleSize(10)}
+                stroke={colors.icon.primary}
+              />
             </View>
           </Pressable>
 
@@ -354,45 +327,62 @@ const SettingsScreen = () => {
 
           <Pressable style={styles.menuItem} onPress={handleClearCachePress}>
             <View style={styles.menuItemText}>
-              <CacheIcon />
-              <GlobalText style={[typography.bodyText, styles.menuText]}>
+              <CacheIcon color={colors.icon.primary} />
+              <GlobalText
+                style={[typography.bodyText, styles.menuText, { color: colors.text.primary }]}
+              >
                 {t('settings_screen.clear_cache')}
               </GlobalText>
             </View>
             <View style={styles.menuItemRight}>
-              <GlobalText style={[typography.bodyText, styles.menuValue]}>{cacheSize}</GlobalText>
-              <RightArrow width={scaleSize(6)} height={scaleSize(10)} />
+              <GlobalText
+                style={[typography.bodyText, styles.menuValue, { color: colors.text.muted }]}
+              >
+                {cacheSize}
+              </GlobalText>
+
+              <RightArrow
+                width={scaleSize(6)}
+                height={scaleSize(10)}
+                stroke={colors.icon.primary}
+              />
             </View>
           </Pressable>
 
           <Pressable style={styles.menuItem} onPress={handleTermsPress}>
             <View style={styles.menuItemText}>
-              <DocumentIcon />
-              <GlobalText style={[typography.bodyText, styles.menuText]}>
+              <DocumentIcon color={colors.icon.primary} />
+              <GlobalText
+                style={[typography.bodyText, styles.menuText, { color: colors.text.primary }]}
+              >
                 {t('settings_screen.terms_conditions')}
               </GlobalText>
             </View>
-            <RightArrow width={scaleSize(6)} height={scaleSize(10)} />
+            <RightArrow width={scaleSize(6)} height={scaleSize(10)} stroke={colors.icon.primary} />
           </Pressable>
 
           <Pressable style={styles.menuItem} onPress={handlePrivacyPress}>
             <View style={styles.menuItemText}>
-              <PrivacyIcon />
-              <GlobalText style={[typography.bodyText, styles.menuText]}>
+              <PrivacyIcon color={colors.icon.primary} />
+              <GlobalText
+                style={[typography.bodyText, styles.menuText, { color: colors.text.primary }]}
+              >
                 {t('settings_screen.privacy_policy')}
               </GlobalText>
             </View>
-            <RightArrow width={scaleSize(6)} height={scaleSize(10)} />
+            <RightArrow width={scaleSize(6)} height={scaleSize(10)} stroke={colors.icon.primary} />
           </Pressable>
 
           <Pressable style={styles.menuItem} onPress={handleDeleteAccountPress}>
             <View style={styles.menuItemText}>
-              <DeleteIcon />
-              <GlobalText style={[typography.bodyText, styles.menuText]}>
+              <DeleteIcon color={colors.icon.primary} />
+              <GlobalText
+                style={[typography.bodyText, styles.menuText, { color: colors.text.primary }]}
+              >
                 {t('settings_screen.delete_account')}
               </GlobalText>
             </View>
-            <RightArrow width={scaleSize(6)} height={scaleSize(10)} />
+            <RightArrow width={scaleSize(6)} height={scaleSize(10)} stroke={colors.icon.primary} />
           </Pressable>
         </View>
 
@@ -418,13 +408,6 @@ const SettingsScreen = () => {
           onSelectLanguage={handleAppLanguageSelect}
           systemDefaultDisplayName={systemDefaultModalDisplayName}
         />
-
-        <ThemeSelectionModal
-          visible={themeModalVisible}
-          onClose={() => setThemeModalVisible(false)}
-          selectedTheme={selectedTheme}
-          onSelectTheme={handleThemeSelect}
-        />
         <View style={styles.versionContainer}>
           <GlobalText style={styles.versionText}>App Version {APP_VERSION}</GlobalText>
         </View>
@@ -438,7 +421,6 @@ const styles = StyleSheet.create({
     paddingVertical: scaleSize(30),
     paddingHorizontal: scaleSize(20),
     flex: 1,
-    backgroundColor: '#0f0f0f',
   },
   menuContainer: {
     marginTop: scaleSize(50),
@@ -469,7 +451,6 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   menuValue: {
-    color: '#929596',
     marginRight: scaleSize(15),
     flexShrink: 1,
   },
@@ -478,7 +459,6 @@ const styles = StyleSheet.create({
     marginLeft: scaleSize(10),
   },
   themeValue: {
-    color: '#929596',
     marginTop: scaleSize(2),
   },
   switchContainer: {
