@@ -26,6 +26,7 @@ import InitializationErrorScreen from "./src/components/InitializationErrorScree
 import ErrorBoundary from "./src/components/ErrorBoundary";
 import { authManager } from "./src/utils/AuthManager";
 import { initializePostHog } from "./src/services/posthog";
+import { hasCompletedOnboarding } from "./src/utils/onboardingStorage";
 import "./src/i18n";
 
 /**
@@ -128,6 +129,7 @@ function SafeAreaFullscreen({ children }: { children: React.ReactNode }) {
 export default function App() {
   const navigationRef = useNavigationContainerRef();
   const routeNameRef = useRef<string | undefined>(undefined);
+  const [hasSeenOnboarding, setHasSeenOnboarding] = useState<boolean | null>(null);
 
   // Initialize AuthManager with lifecycle monitoring
   useEffect(() => {
@@ -136,6 +138,14 @@ export default function App() {
     return () => {
       authManager.cleanup();
     };
+  }, []);
+
+  useEffect(() => {
+    const checkOnboardingStatus = async () => {
+      const completed = await hasCompletedOnboarding();
+      setHasSeenOnboarding(completed);
+    };
+    checkOnboardingStatus();
   }, []);
 
   // New centralized initialization hook
@@ -279,13 +289,14 @@ export default function App() {
 
   // After logout enforce the first unauthenticated screen
   useEffect(() => {
-    if (!isAuthenticated && navigationRef.isReady()) {
+    if (!isAuthenticated && navigationRef.isReady() && hasSeenOnboarding !== null) {
       const current = navigationRef.getCurrentRoute()?.name;
-      if (current !== "PhoneNumber") {
+      const validGuestScreens = ["PhoneNumber", "Onboarding", "AddUserInfoScreen", "OtpVerificationScreen", "VerificationSuccessScreen"];
+      if (current && !validGuestScreens.includes(current)) {
         navigationRef.reset({ index: 0, routes: [{ name: "PhoneNumber" }] });
       }
     }
-  }, [isAuthenticated, navigationRef]);
+  }, [isAuthenticated, navigationRef, hasSeenOnboarding]);
 
   // Register for push notifications (only when authenticated so token can be associated to user)
   useEffect(() => {
@@ -393,7 +404,7 @@ export default function App() {
                   <AuthSync isAuthenticated={isAuthenticated} />
 
                   {/* Show splash while initializing - splash animation covers init time */}
-                  {showSplash || !isInitialized ? (
+                  {showSplash || !isInitialized || hasSeenOnboarding === null ? (
                     <SafeAreaFullscreen>
                       {error ? (
                         // Show error overlay on splash if initialization failed
@@ -470,10 +481,18 @@ export default function App() {
                       >
                         {/* Force remount on auth boundary change and explicitly set initial route */}
                         <Stack.Navigator
-                          key={isAuthenticated ? "auth-stack" : "guest-stack"}
+                          key={
+                            isAuthenticated
+                              ? "auth-stack"
+                              : `guest-stack-${hasSeenOnboarding === false ? 'onboarding' : 'auth'}`
+                          }
                           screenOptions={{ headerShown: false }}
                           initialRouteName={
-                            isAuthenticated ? "Root" : "PhoneNumber"
+                            isAuthenticated
+                              ? "Root"
+                              : hasSeenOnboarding === false
+                                ? "Onboarding"
+                                : "PhoneNumber"
                           }
                         >
                           {isAuthenticated ? (
@@ -481,10 +500,6 @@ export default function App() {
                               <Stack.Screen
                                 name="Root"
                                 component={BottomTabNavigator}
-                              />
-                              <Stack.Screen
-                                name="Onboarding"
-                                component={OnboardingScreen}
                               />
                               <Stack.Screen
                                 name="Search"
@@ -546,6 +561,10 @@ export default function App() {
                             </>
                           ) : (
                             <>
+                              <Stack.Screen
+                                name="Onboarding"
+                                component={OnboardingScreen}
+                              />
                               <Stack.Screen
                                 name="PhoneNumber"
                                 component={PhoneNumberVerifyScreen}

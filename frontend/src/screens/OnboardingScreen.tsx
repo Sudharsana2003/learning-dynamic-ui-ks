@@ -11,6 +11,9 @@ import {
   SafeAreaView,
 } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { setOnboardingCompleted } from '../utils/onboardingStorage';
 
 import Obs1 from '../assets/onboarding/obs1.svg';
 import Obs2 from '../assets/onboarding/obs2.svg';
@@ -35,6 +38,7 @@ const SLIDES: Slide[] = [
 
 const OnboardingScreen = () => {
   const { t } = useTranslation();
+  const navigation = useNavigation<NativeStackNavigationProp<any>>();
   const flatListRef = useRef<FlatList<Slide>>(null);
   const [index, setIndex] = useState(0);
 
@@ -51,6 +55,11 @@ const OnboardingScreen = () => {
 
   const skip = () => {
     flatListRef.current?.scrollToIndex({ index: SLIDES.length - 1, animated: true });
+  };
+
+  const handleGetStarted = async () => {
+    await setOnboardingCompleted();
+    navigation.replace('PhoneNumber');
   };
 
   return (
@@ -103,7 +112,7 @@ const OnboardingScreen = () => {
             </TouchableOpacity>
           </>
         ) : (
-          <TouchableOpacity style={styles.getStartedBtn}>
+          <TouchableOpacity style={styles.getStartedBtn} onPress={handleGetStarted}>
             <Text style={styles.primaryBtnText}>{t('onboarding.get_started')}</Text>
           </TouchableOpacity>
         )}
