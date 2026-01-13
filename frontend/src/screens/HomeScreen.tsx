@@ -1,5 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { View, StyleSheet, FlatList, ListRenderItemInfo } from 'react-native';
+import {
+  View,
+  StyleSheet,
+  FlatList,
+  ListRenderItemInfo,
+  TouchableOpacity,
+  Text,
+} from 'react-native';
 import { getGenres, getPaginatedHomeData, loadMoreSectionData, reserveShowApi } from '../api/home';
 import { Show, PaginationInfo, PaginatedHomeData } from '../types/types';
 import Topbar from '../components/home/Topbar';

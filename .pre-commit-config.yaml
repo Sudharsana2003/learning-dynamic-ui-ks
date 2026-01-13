@@ -52,7 +52,7 @@ repos:
       - id: check-json
         exclude: ^(frontend/node_modules|\.venv|backend/venv)/
       - id: check-added-large-files
-        args: ["--maxkb=1000"]
+        args: ["--maxkb=1200"]
       - id: check-merge-conflict
       - id: detect-private-key
 

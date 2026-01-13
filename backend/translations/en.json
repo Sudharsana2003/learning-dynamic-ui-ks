@@ -318,5 +318,23 @@
         "If you have any other questions, please go to [Profile] > [Contact Us] to get relevant help."
       ]
     }
-  }
+  },
+  "onboarding": {
+  "slide_1": {
+    "title": "Watch Engaging\nDramas",
+    "subtitle": "Discover short, emotional drama stories anytime, anywhere"
+  },
+  "slide_2": {
+    "title": "Earn Coins as You\nWatch",
+    "subtitle": "Watch dramas and earn coins for every minute you enjoy"
+  },
+  "slide_3": {
+    "title": "Enjoy HD Quality with\nSubscription",
+    "subtitle": "Upgrade to premium and watch your favorite stories in HD quality"
+  },
+  "skip": "Skip",
+  "next": "Next",
+  "get_started": "Get Started"
+}
+
 }

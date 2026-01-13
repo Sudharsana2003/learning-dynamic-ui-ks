@@ -46,6 +46,7 @@ import "./src/i18n";
 // Screens
 import PhoneNumberVerifyScreen from "./src/screens/PhoneNumberVerifyScreen";
 import AddUserInfoScreen from "./src/screens/AddUserInfoScreen";
+import OnboardingScreen from "./src/screens/OnboardingScreen";
 import OtpVerificationScreen from "./src/screens/OtpVerificationScreen";
 import VerificationSuccessScreen from "./src/screens/VerificationSuccessScreen";
 import VideoFeedScreen from "./src/screens/VideoFeedScreen";
@@ -480,6 +481,10 @@ export default function App() {
                               <Stack.Screen
                                 name="Root"
                                 component={BottomTabNavigator}
+                              />
+                              <Stack.Screen
+                                name="Onboarding"
+                                component={OnboardingScreen}
                               />
                               <Stack.Screen
                                 name="Search"
