@@ -53,7 +53,7 @@
                     <p><strong>Tags:</strong> {{ show.tags }}</p>
                 {% endif %}
 
-                <p><strong>Status:</strong>
+<p><strong>Status:</strong>
                     {% if show.is_coming_soon %}
                         <span class="badge bg-warning">Coming Soon</span>
                     {% else %}
@@ -77,43 +77,12 @@
                                 <i class="fas fa-eye"></i> Enable Show
                             {% endif %}
                         </button>
+
                     {% endif %}
                 </p>
 
                 <p><strong>Created:</strong> {{ show.created_at|date:"M d, Y" }}</p>
                 <p><strong>Episodes:</strong> {{ episodes.paginator.count }} total</p>
-            </div>
-        </div>
-
-        <!-- Language Availability Card -->
-        <div class="card mt-3">
-            <div class="card-header">
-                <h5 class="card-title mb-0">
-                    <i class="fas fa-language"></i> Language Availability
-                </h5>
-            </div>
-            <div class="card-body">
-                <p class="text-muted mb-3">Control which languages this show is available in. Disabled languages will also affect all episodes in this show.</p>
-                <div class="row" id="language-availability-container">
-                    {% for language in all_languages %}
-                        <div class="col-md-4 col-sm-6 mb-2">
-                            <div class="form-check form-switch">
-                                <input
-                                    class="form-check-input language-toggle"
-                                    type="checkbox"
-                                    id="lang-{{ language.code }}"
-                                    data-language-code="{{ language.code }}"
-                                    {% if user_role == 'Read Only' %}disabled{% endif %}
-                                    {% if language not in show.disabled_languages.all %}checked{% endif %}
-                                >
-                                <label class="form-check-label" for="lang-{{ language.code }}">
-                                    {{ language.native_name|default:language.name }}
-                                    <small class="text-muted">({{ language.code }})</small>
-                                </label>
-                            </div>
-                        </div>
-                    {% endfor %}
-                </div>
             </div>
         </div>
     </div>
@@ -136,13 +105,19 @@
                 <div class="d-flex justify-content-between align-items-center mb-3">
                     <h6 class="mb-0"><i class="fas fa-chart-bar"></i> Video Provider Distribution</h6>
                     <div>
-                        <span class="badge" style="background-color: #ff9500; color: white;">
+                        <span class="badge" style="background-color: #ff9500; color: white;"
+                              data-bs-toggle="tooltip"
+                              title="Episodes using Cloudflare Stream for video delivery">
                             <i class="fas fa-cloud"></i> Cloudflare
                         </span>
-                        <span class="badge" style="background-color: #ff6b35; color: white;">
+                        <span class="badge" style="background-color: #ff6b35; color: white;"
+                              data-bs-toggle="tooltip"
+                              title="Episodes using Bunny CDN for video delivery">
                             <i class="fas fa-rabbit-fast"></i> Bunny CDN
                         </span>
-                        <span class="badge bg-info">
+                        <span class="badge bg-info"
+                              data-bs-toggle="tooltip"
+                              title="Total videos using global default">
                             <i class="fas fa-globe"></i> Global Default
                         </span>
                     </div>
