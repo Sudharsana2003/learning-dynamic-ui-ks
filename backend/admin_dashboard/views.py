@@ -5400,3 +5400,22 @@ def cdn_settings(request):
     }
 
     return render(request, "admin_dashboard/cdn_settings.html", context)
+
+
+@login_required
+@requires_user_reader
+def notification_center(request):
+    """
+    Push notification management interface.
+    Provides UI for sending bulk, targeted, and episode-specific notifications.
+    """
+    users_with_notifications = CustomUser.objects.filter(
+        notifications_enabled=True
+    ).count()
+
+    context = {
+        "users_with_notifications": users_with_notifications,
+        "user_role": get_user_role(request.user),
+    }
+
+    return render(request, "admin_dashboard/notification_center.html", context)

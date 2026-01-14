@@ -148,6 +148,7 @@ urlpatterns = [
     path("users/<int:user_id>/edit/", views.user_edit, name="user_edit"),
     path("users/search/", views.user_search, name="user_search"),
     path("users/bulk-actions/", views.user_bulk_actions, name="user_bulk_actions"),
+    path("notifications/", views.notification_center, name="notification_center"),
     # Purchase & Revenue Management
     path("purchases/", views.purchase_list, name="purchase_list"),
     path(
