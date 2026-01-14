@@ -198,6 +198,9 @@ const VideoScreen = ({
 
   const [userPaused, setUserPaused] = useState(false);
   const [videoStarted, setVideoStarted] = useState(false);
+  const [isZoomed, setIsZoomed] = useState(false);
+  const [showZoomPopup, setShowZoomPopup] = useState(false);
+  const popupOpacity = useRef(new Animated.Value(0)).current;
 
   // Quality change state management
   const [pendingPositionRestore, setPendingPositionRestore] = useState<number | null>(null);
@@ -1509,6 +1512,24 @@ const VideoScreen = ({
     }
   };
 
+  const handleZoomChange = (zoomed: boolean) => {
+    setIsZoomed(zoomed);
+    setShowZoomPopup(true);
+    Animated.sequence([
+      Animated.timing(popupOpacity, {
+        toValue: 1,
+        duration: 200,
+        useNativeDriver: true,
+      }),
+      Animated.delay(1500),
+      Animated.timing(popupOpacity, {
+        toValue: 0,
+        duration: 300,
+        useNativeDriver: true,
+      }),
+    ]).start(() => setShowZoomPopup(false));
+  };
+
   // Show error fallback if stream fails to load for unlocked episodes
   if (hasError && videoError && !isLocked && !streamData?.stream_url && !loadingStream) {
     return (
@@ -1598,8 +1619,7 @@ const VideoScreen = ({
               showLoader={sourceChangeInProgress}
               forceShowPlay={userPaused}
               showOverlayUI={overlayVisible}
-
-              // No longer passing back button props here
+              onZoomChange={handleZoomChange}
             />
           )
         )}
@@ -1766,6 +1786,33 @@ const VideoScreen = ({
           userBalance={userBalance ?? 0}
           episodeCost={currentEpisode?.coin_cost}
         />
+
+        {showZoomPopup && (
+          <Animated.View
+            style={{
+              position: 'absolute',
+              top: scaleSize(60),
+              alignSelf: 'center',
+              backgroundColor: 'rgba(0, 0, 0, 0.8)',
+              paddingVertical: scaleSize(12),
+              paddingHorizontal: scaleSize(24),
+              borderRadius: scaleSize(8),
+              zIndex: 100,
+              opacity: popupOpacity,
+            }}
+          >
+            <GlobalText
+              style={{
+                color: '#FFFFFF',
+                fontSize: scaleSize(14),
+                fontFamily: 'Roboto_500Medium',
+                textAlign: 'center',
+              }}
+            >
+              {isZoomed ? 'Zoomed to Cover' : 'Original'}
+            </GlobalText>
+          </Animated.View>
+        )}
 
         {/* Progress Slider */}
         <View

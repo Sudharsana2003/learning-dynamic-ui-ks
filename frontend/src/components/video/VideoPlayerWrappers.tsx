@@ -6,8 +6,10 @@ import {
   Dimensions,
   Image,
   ActivityIndicator,
+  Animated,
   Pressable,
 } from 'react-native';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import GlobalText from '../common/GlobalText';
 import PlayIcon from '@assets/videoPlayer/Play.svg';
 import PauseIcon from '@assets/videoPlayer/Pause.svg';
@@ -29,6 +31,7 @@ interface VideoPlayerWrapperProps {
   suppressPlayButton?: boolean;
   showLoader?: boolean;
   forceShowPlay?: boolean;
+  onZoomChange?: (isZoomed: boolean) => void;
   showOverlayUI?: boolean;
   onScreenTap?: () => void;
   onTouch?: (e: any) => void;
@@ -45,12 +48,17 @@ const VideoPlayerWrapper: React.FC<VideoPlayerWrapperProps> = ({
   suppressPlayButton = false,
   showLoader = false,
   forceShowPlay = false,
+  onZoomChange,
   showOverlayUI = true,
   onScreenTap,
   onTouch,
   onLayout,
 }) => {
   const insets = useSafeAreaInsets();
+
+  const [isZoomed, setIsZoomed] = useState(false);
+  const zoomScale = useRef(new Animated.Value(1)).current;
+  const lastScale = useRef(1);
 
   // Debounced play icon: only show the play icon if pause persists
   const [showPlayDebounced, setShowPlayDebounced] = useState(false);
@@ -108,6 +116,30 @@ const VideoPlayerWrapper: React.FC<VideoPlayerWrapperProps> = ({
     };
   }, [isPlaying, showLoader, suppressPlayButton, showThumbnailOverlay]);
 
+  const pinchGesture = Gesture.Pinch()
+    .onUpdate((event) => {
+      const clampedScale = Math.max(1.0, Math.min(1.5, event.scale * lastScale.current));
+      zoomScale.setValue(clampedScale);
+    })
+    .onEnd(() => {
+      const currentScale = (zoomScale as any)._value;
+
+      const threshold = 1.2;
+      const targetScale = currentScale > threshold ? 1.5 : 1.0;
+
+      Animated.spring(zoomScale, {
+        toValue: targetScale,
+        useNativeDriver: true,
+        tension: 50,
+        friction: 7,
+      }).start();
+
+      lastScale.current = targetScale;
+      const newZoomState = targetScale > 1.0;
+      setIsZoomed(newZoomState);
+      onZoomChange?.(newZoomState);
+    });
+
   const safeHeight = height - insets.top - insets.bottom;
 
   // Validate player is in a usable state and has content before rendering
@@ -146,146 +178,132 @@ const VideoPlayerWrapper: React.FC<VideoPlayerWrapperProps> = ({
   };
 
   return (
-    <>
-      {isPlayerValid && (
-        <VideoView
-          style={{
-            width: width,
-            height: safeHeight,
-            backgroundColor: 'black',
-            alignSelf: 'center',
-          }}
-          player={player}
-          nativeControls={false}
-        />
-      )}
-
-      {/* Thumbnail overlay for locked videos */}
-      {showThumbnailOverlay && thumbnailUrl && (
-        <>
-          <Image
-            source={{ uri: thumbnailUrl }}
-            style={{
-              position: 'absolute',
-              top: 0,
-              left: 0,
-              width: width,
-              height: safeHeight,
-              zIndex: 5, // Lower than touch overlay but above video
-            }}
-            resizeMode="cover"
-          />
-          {/* Dark overlay to make content more visible */}
-          <View
-            style={{
-              position: 'absolute',
-              top: 0,
-              left: 0,
-              width: width,
-              height: safeHeight,
-              zIndex: 6, // Above thumbnail but below touch overlay
-            }}
-          />
-        </>
-      )}
-
-      <Pressable
-        onLayout={onLayout}
-        onPressIn={(e) => {
-          onTouch?.(e); // ← ADD
-          handlePressIn(); // ← existing logic
-        }}
-        onPressOut={handlePressOut}
-        onPress={onScreenTap}
-        delayLongPress={500}
+    <GestureDetector gesture={pinchGesture}>
+      <Animated.View
         style={{
-          position: 'absolute',
-          top: 0,
-          left: 0,
-          width: width,
-          height: safeHeight,
-          zIndex: 15,
+          flex: 1,
+          transform: [{ scale: zoomScale }],
         }}
       >
-        <View style={{ width: '100%', height: '100%' }}>
-          {isLongPressSpeedActive && (
-            <View
-              pointerEvents="none"
+        {isPlayerValid && (
+          <VideoView
+            style={{
+              width: width,
+              height: safeHeight,
+              backgroundColor: 'black',
+              alignSelf: 'center',
+            }}
+            player={player}
+            nativeControls={false}
+            contentFit={isZoomed ? 'cover' : 'contain'}
+          />
+        )}
+
+        {/* Thumbnail overlay for locked videos */}
+        {showThumbnailOverlay && thumbnailUrl && (
+          <>
+            <Image
+              source={{ uri: thumbnailUrl }}
               style={{
                 position: 'absolute',
-                top: safeHeight * 0.12,
-                alignSelf: 'center',
-
-                //backgroundColor: '#5C5C5C',
-                width: 150,
-                height: 25,
-
-                borderRadius: 5,
-                backgroundColor: 'rgba(92, 92, 92, 0.6)',
-                shadowColor: '#000',
-                shadowOpacity: 0.2,
-                shadowRadius: 6,
-                shadowOffset: { width: 0, height: 2 },
-
-                paddingTop: 4,
-                paddingBottom: 4,
-                paddingLeft: 6,
-                paddingRight: 6,
-
-                justifyContent: 'center',
-                alignItems: 'center',
-
-                zIndex: 50,
+                top: 0,
+                left: 0,
+                width: width,
+                height: safeHeight,
+                zIndex: 5, // Lower than touch overlay but above video
               }}
-            >
-              <GlobalText
+              resizeMode="cover"
+            />
+            {/* Dark overlay to make content more visible */}
+            <View
+              style={{
+                position: 'absolute',
+                top: 0,
+                left: 0,
+                width: width,
+                height: safeHeight,
+                zIndex: 6, // Above thumbnail but below touch overlay
+              }}
+            />
+          </>
+        )}
+
+        <Pressable
+          onLayout={onLayout}
+          onPressIn={(e) => {
+            onTouch?.(e); // ← ADD
+            handlePressIn(); // ← existing logic
+          }}
+          onPressOut={handlePressOut}
+          onPress={onScreenTap}
+          delayLongPress={500}
+          style={{
+            position: 'absolute',
+            top: 0,
+            left: 0,
+            width: width,
+            height: safeHeight,
+            zIndex: 15,
+          }}
+        >
+          <View style={{ width: '100%', height: '100%' }}>
+            {isLongPressSpeedActive && (
+              <View
+                pointerEvents="none"
                 style={{
-                  color: '#FFFFFF',
-                  fontSize: 12,
-                  fontWeight: '600',
-                  lineHeight: 16,
+                  position: 'absolute',
+                  top: safeHeight * 0.12,
+                  alignSelf: 'center',
+
+                  //backgroundColor: '#5C5C5C',
+                  width: 150,
+                  height: 25,
+
+                  borderRadius: 5,
+                  backgroundColor: 'rgba(92, 92, 92, 0.6)',
+                  shadowColor: '#000',
+                  shadowOpacity: 0.2,
+                  shadowRadius: 6,
+                  shadowOffset: { width: 0, height: 2 },
+
+                  paddingTop: 4,
+                  paddingBottom: 4,
+                  paddingLeft: 6,
+                  paddingRight: 6,
+
+                  justifyContent: 'center',
+                  alignItems: 'center',
+
+                  zIndex: 50,
                 }}
               >
-                {'>> 2.0x Speed Playing'}
-              </GlobalText>
-            </View>
-          )}
-
-          {/* Show loader overlay during quality changes or explicit loader requests */}
-          {showLoader && (
-            <View
-              style={{
-                position: 'absolute',
-                top: safeHeight / 2 - 16,
-                left: width / 2 - 16,
-              }}
-            >
-              <ActivityIndicator size="large" color="#fff" />
-            </View>
-          )}
-          {/* Pause icon (when playing) */}
-          {showPauseIcon && (
-            <View pointerEvents="box-only">
-              <TouchableWithoutFeedback onPress={togglePlayback}>
-                <View
+                <GlobalText
                   style={{
-                    position: 'absolute',
-                    top: safeHeight / 2 - 32,
-                    left: width / 2 - 32,
+                    color: '#FFFFFF',
+                    fontSize: 12,
+                    fontWeight: '600',
+                    lineHeight: 16,
                   }}
                 >
-                  <PauseIcon width={64} height={64} />
-                </View>
-              </TouchableWithoutFeedback>
-            </View>
-          )}
+                  {'>> 2.0x Speed Playing'}
+                </GlobalText>
+              </View>
+            )}
 
-          {/* Play icon (when paused, debounced) */}
-          {showPlayDebounced &&
-            showOverlayUI &&
-            !showPauseIcon &&
-            !suppressPlayButton &&
-            !showThumbnailOverlay && (
+            {/* Show loader overlay during quality changes or explicit loader requests */}
+            {showLoader && (
+              <View
+                style={{
+                  position: 'absolute',
+                  top: safeHeight / 2 - 16,
+                  left: width / 2 - 16,
+                }}
+              >
+                <ActivityIndicator size="large" color="#fff" />
+              </View>
+            )}
+            {/* Pause icon (when playing) */}
+            {showPauseIcon && (
               <View pointerEvents="box-only">
                 <TouchableWithoutFeedback onPress={togglePlayback}>
                   <View
@@ -295,55 +313,77 @@ const VideoPlayerWrapper: React.FC<VideoPlayerWrapperProps> = ({
                       left: width / 2 - 32,
                     }}
                   >
-                    <PlayIcon width={64} height={64} />
+                    <PauseIcon width={64} height={64} />
                   </View>
                 </TouchableWithoutFeedback>
               </View>
             )}
+
+            {/* Play icon (when paused, debounced) */}
+            {showPlayDebounced &&
+              showOverlayUI &&
+              !showPauseIcon &&
+              !suppressPlayButton &&
+              !showThumbnailOverlay && (
+                <View pointerEvents="box-only">
+                  <TouchableWithoutFeedback onPress={togglePlayback}>
+                    <View
+                      style={{
+                        position: 'absolute',
+                        top: safeHeight / 2 - 32,
+                        left: width / 2 - 32,
+                      }}
+                    >
+                      <PlayIcon width={64} height={64} />
+                    </View>
+                  </TouchableWithoutFeedback>
+                </View>
+              )}
+          </View>
+        </Pressable>
+
+        {/* Progress Bar */}
+        {/* NEW Badge */}
+        <View
+          pointerEvents={overlayUIPointerEvents}
+          style={[
+            {
+              position: 'absolute',
+              bottom: 130,
+              left: 10,
+              backgroundColor: '#5C5C5C',
+              paddingHorizontal: 8,
+              paddingVertical: 2,
+              borderRadius: 4,
+              zIndex: 21,
+              marginLeft: 8,
+            },
+            overlayUIStyle,
+          ]}
+        >
+          <GlobalText style={typography.smallText}>New</GlobalText>
         </View>
-      </Pressable>
 
-      {/* Progress Bar */}
-      {/* NEW Badge */}
-      <View
-        pointerEvents={overlayUIPointerEvents}
-        style={[
-          {
-            position: 'absolute',
-            bottom: 130,
-            left: 10,
-            backgroundColor: '#5C5C5C',
-            paddingHorizontal: 8,
-            paddingVertical: 2,
-            borderRadius: 4,
-            zIndex: 21,
-            marginLeft: 8,
-          },
-          overlayUIStyle,
-        ]}
-      >
-        <GlobalText style={typography.smallText}>New</GlobalText>
-      </View>
-
-      {/* Episode Title */}
-      <View
-        pointerEvents={overlayUIPointerEvents}
-        style={[
-          {
-            position: 'absolute',
-            bottom: 100,
-            left: 10,
-            flexDirection: 'row',
-            alignItems: 'center',
-            zIndex: 20,
-            marginLeft: 8,
-          },
-          overlayUIStyle,
-        ]}
-      >
-        <GlobalText style={typography.heading2}>{episodeTitle}</GlobalText>
-      </View>
-    </>
+        {/* Episode Title */}
+        <View
+          pointerEvents={overlayUIPointerEvents}
+          style={[
+            {
+              position: 'absolute',
+              bottom: 100,
+              left: 10,
+              flexDirection: 'row',
+              alignItems: 'center',
+              zIndex: 20,
+              marginLeft: 8,
+            },
+            overlayUIStyle,
+          ]}
+        >
+          <GlobalText style={typography.heading2}>{episodeTitle}</GlobalText>
+        </View>
+      </Animated.View>
+    </GestureDetector>
   );
 };
 
