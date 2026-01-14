@@ -7,6 +7,7 @@ import { typography } from '../../theme/typography';
 import LockIcon from '@assets/homeScreen/ComingSoonLock.svg';
 import TeamIcon from '@assets/homeScreen/Team.svg';
 import { useTranslation } from 'react-i18next';
+import { useTheme } from '../../contexts/ThemeContext';
 
 interface ReserveDrawerProps {
   visible: boolean;
@@ -31,6 +32,7 @@ const ReserveDrawer: React.FC<ReserveDrawerProps> = ({
   show,
 }) => {
   const { t } = useTranslation();
+  const { colors } = useTheme();
   return (
     <Modal
       isVisible={visible}
@@ -44,16 +46,22 @@ const ReserveDrawer: React.FC<ReserveDrawerProps> = ({
       style={{ justifyContent: 'flex-end', margin: 0 }}
       accessibilityLabel={t('reserve_drawer.accessibility_label')}
     >
-      <View style={styles.drawer}>
+      <View style={[styles.drawer, { backgroundColor: colors.background.secondary }]}>
         {/* Drag indicator */}
-        <View style={styles.dragIndicator} />
+        <View style={[styles.dragIndicator, { backgroundColor: colors.border.primary }]} />
         <View style={{ flexDirection: 'row' }}>
           <Image source={{ uri: show.posterUrl }} style={styles.poster} resizeMode="cover" />
           <View style={{ flex: 1, marginLeft: 12 }}>
-            <GlobalText style={typography.heading2}>{show.title}</GlobalText>
-            <GlobalText style={[typography.smallText, { marginTop: 2 }]}>{show.genre}</GlobalText>
-            <View style={styles.episodesBadge}>
-              <GlobalText style={[typography.smallText, { color: '#999' }]}>
+            <GlobalText style={[typography.heading2, { color: colors.text.primary }]}>
+              {show.title}
+            </GlobalText>
+            <GlobalText
+              style={[typography.smallText, { marginTop: 2, color: colors.text.secondary }]}
+            >
+              {show.genre}
+            </GlobalText>
+            <View style={[styles.episodesBadge, { backgroundColor: colors.background.card }]}>
+              <GlobalText style={[typography.smallText, { color: colors.text.muted }]}>
                 {t('reserve_drawer.episodes', { count: show.episodesCount })}
               </GlobalText>
             </View>
@@ -62,11 +70,13 @@ const ReserveDrawer: React.FC<ReserveDrawerProps> = ({
         <View style={styles.row}>
           <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
             <LockIcon height={16} width={16} />
-            <GlobalText style={typography.bodyText}>{t('reserve_drawer.coming_soon')}</GlobalText>
+            <GlobalText style={[typography.bodyText, { color: colors.text.primary }]}>
+              {t('reserve_drawer.coming_soon')}
+            </GlobalText>
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
             <TeamIcon height={20} width={20} />
-            <GlobalText style={typography.bodyText}>
+            <GlobalText style={[typography.bodyText, { color: colors.text.primary }]}>
               {t('reserve_drawer.reserved', { count: show.reservedCount })}
             </GlobalText>
           </View>
@@ -78,7 +88,7 @@ const ReserveDrawer: React.FC<ReserveDrawerProps> = ({
             style={{
               flex: 1,
               marginRight: 8,
-              backgroundColor: '#6f6a6aff',
+              backgroundColor: colors.background.card,
               width: '50%',
             }}
           />
@@ -88,7 +98,7 @@ const ReserveDrawer: React.FC<ReserveDrawerProps> = ({
             style={{ flex: 1, width: '50%' }}
           />
         </View>
-        <GlobalText style={[typography.smallText, { marginTop: 16 }]}>
+        <GlobalText style={[typography.smallText, { marginTop: 16, color: colors.text.secondary }]}>
           {show.description}
         </GlobalText>
       </View>
@@ -98,7 +108,6 @@ const ReserveDrawer: React.FC<ReserveDrawerProps> = ({
 
 const styles = StyleSheet.create({
   drawer: {
-    backgroundColor: '#181818',
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     padding: 20,
@@ -110,18 +119,15 @@ const styles = StyleSheet.create({
     width: 40,
     height: 4,
     borderRadius: 2,
-    backgroundColor: '#444',
     marginBottom: 10,
   },
   poster: {
     width: 80,
     height: 110,
     borderRadius: 8,
-    backgroundColor: '#333',
   },
   episodesBadge: {
     marginTop: 8,
-    backgroundColor: '#222',
     borderRadius: 4,
     paddingHorizontal: 8,
     paddingVertical: 2,

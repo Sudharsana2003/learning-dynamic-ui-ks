@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback, useRef } from 'react';
+import React, { useEffect, useState, useCallback, useRef, useMemo } from 'react';
 
 import {
   View,
@@ -50,6 +50,7 @@ import { scaleSize, scaleFontSize, getResponsiveSpacing } from '../utils/respons
 
 import { trackEvent, trackScreenView } from '@/services/posthog';
 import TrendingSection from '../components/myList/TrendingSection';
+import { ThemeColors } from '../theme/colors';
 
 type TabKey = 'following' | 'history' | 'reserved';
 
@@ -115,25 +116,25 @@ const Tab = createMaterialTopTabNavigator<{
   reserved: undefined;
 }>();
 
-const SkeletonItem = ({ colors }: { colors?: any }) => (
-  <View style={styles.row}>
-    <View style={[styles.poster, { backgroundColor: colors?.background?.skeleton }]} />
+const SkeletonItem = ({ colors, styles }: { colors?: any; styles?: any }) => (
+  <View style={styles?.row}>
+    <View style={[styles?.poster, { backgroundColor: colors?.background?.skeleton }]} />
     <View style={{ flex: 1 }}>
       <View
         style={[
-          styles.skeletonLine,
+          styles?.skeletonLine,
           { width: '70%', backgroundColor: colors?.background?.skeleton },
         ]}
       />
       <View
         style={[
-          styles.skeletonLine,
+          styles?.skeletonLine,
           { width: '50%', marginTop: scaleSize(8), backgroundColor: colors?.background?.skeleton },
         ]}
       />
       <View
         style={[
-          styles.skeletonLine,
+          styles?.skeletonLine,
           { width: '40%', marginTop: scaleSize(4), backgroundColor: colors?.background?.skeleton },
         ]}
       />
@@ -141,18 +142,26 @@ const SkeletonItem = ({ colors }: { colors?: any }) => (
   </View>
 );
 
-const SkeletonLoader = ({ count = 5, colors }: { count?: number; colors?: any }) => (
+const SkeletonLoader = ({
+  count = 5,
+  colors,
+  styles,
+}: {
+  count?: number;
+  colors?: any;
+  styles?: any;
+}) => (
   <View
     style={{
       paddingHorizontal: scaleSize(16),
       paddingTop: scaleSize(8),
-      backgroundColor: colors?.background?.primary || '#0F0F0F',
+      backgroundColor: colors?.background?.primary,
       flex: 1,
     }}
   >
     {Array.from({ length: count }).map((_, index) => (
       <View key={index}>
-        <SkeletonItem colors={colors} />
+        <SkeletonItem colors={colors} styles={styles} />
         {index < count - 1 && <View style={{ height: scaleSize(35) }} />}
       </View>
     ))}
@@ -171,6 +180,7 @@ const FollowingListItem = React.memo(
     onPressOut,
     t,
     colors,
+    styles,
   }: any) => {
     const ep = item.episode;
     return (
@@ -189,7 +199,7 @@ const FollowingListItem = React.memo(
         }}
         onLongPress={onLongPress}
         activeOpacity={0.8}
-        style={styles.row}
+        style={styles?.row}
       >
         {inChoose && (
           <TouchableOpacity
@@ -207,10 +217,10 @@ const FollowingListItem = React.memo(
             )}
           </TouchableOpacity>
         )}
-        <View style={[styles.poster, { backgroundColor: colors?.background?.tertiary }]}>
+        <View style={[styles?.poster, { backgroundColor: colors?.background?.tertiary }]}>
           <Image
             source={{ uri: ep.show?.thumbnail || '' }}
-            style={styles.image}
+            style={styles?.image}
             resizeMode="cover"
           />
         </View>
@@ -248,6 +258,7 @@ const FollowingTabContent = React.memo(
     listRef,
     activePressRef,
     colors,
+    styles,
   }: any) => {
     const ItemSeparator = useCallback(() => <View style={{ height: scaleSize(35) }} />, []);
 
@@ -265,6 +276,7 @@ const FollowingTabContent = React.memo(
             onNavigate={navigation.navigate}
             t={t}
             colors={colors}
+            styles={styles}
             onLongPress={() => {
               if (!isChoosing) {
                 Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
@@ -318,19 +330,19 @@ const FollowingTabContent = React.memo(
           }}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
         >
-          <View style={styles.emptyStateContainer}>
+          <View style={styles?.emptyStateContainer}>
             <FollowingIllustration width={scaleSize(150)} height={scaleSize(150)} />
-            <GlobalText style={[styles.emptyStateTitle, { color: colors?.text?.secondary }]}>
+            <GlobalText style={[styles?.emptyStateTitle, { color: colors?.text?.secondary }]}>
               {t('my_list_screen.empty_state_title')}
             </GlobalText>
-            <TouchableOpacity style={styles.exploreButtonContainer} onPress={navigateToHome}>
+            <TouchableOpacity style={styles?.exploreButtonContainer} onPress={navigateToHome}>
               <LinearGradient
                 colors={[colors?.brand?.gradientStart, colors?.brand?.gradientEnd]}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 0 }}
-                style={styles.exploreButton}
+                style={styles?.exploreButton}
               >
-                <GlobalText style={styles.exploreButtonText}>
+                <GlobalText style={styles?.exploreButtonText}>
                   {t('my_list_screen.explore_more_button')}
                 </GlobalText>
               </LinearGradient>
@@ -396,6 +408,7 @@ const HistoryTabContent = React.memo(
     t,
     activePressRef,
     colors,
+    styles,
   }: any) => {
     const ItemSeparator = useCallback(() => <View style={{ height: scaleSize(35) }} />, []);
 
@@ -432,7 +445,7 @@ const HistoryTabContent = React.memo(
               }
             }}
             activeOpacity={0.8}
-            style={styles.row}
+            style={styles?.row}
           >
             {isChoosing && (
               <TouchableOpacity onPress={() => onToggleSelect(item.id, 'history_checkbox')}>
@@ -447,10 +460,10 @@ const HistoryTabContent = React.memo(
                 )}
               </TouchableOpacity>
             )}
-            <View style={[styles.poster, { backgroundColor: colors?.background?.tertiary }]}>
+            <View style={[styles?.poster, { backgroundColor: colors?.background?.tertiary }]}>
               <Image
                 source={{ uri: ep.show?.thumbnail || '' }}
-                style={styles.image}
+                style={styles?.image}
                 resizeMode="cover"
               />
             </View>
@@ -490,22 +503,22 @@ const HistoryTabContent = React.memo(
           }}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
         >
-          <View style={styles.emptyStateContainer}>
+          <View style={styles?.emptyStateContainer}>
             <WatchHistoryEmptyIcon width={scaleSize(150)} height={scaleSize(150)} />
-            <GlobalText style={[styles.emptyStateTitle, { color: colors?.text?.secondary }]}>
+            <GlobalText style={[styles?.emptyStateTitle, { color: colors?.text?.secondary }]}>
               No watch history found
             </GlobalText>
             <TouchableOpacity
-              style={styles.exploreButtonContainer}
+              style={styles?.exploreButtonContainer}
               onPress={() => navigation.navigate('Home')}
             >
               <LinearGradient
                 colors={[colors?.brand?.gradientStart, colors?.brand?.gradientEnd]}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 0 }}
-                style={styles.exploreButton}
+                style={styles?.exploreButton}
               >
-                <GlobalText style={styles.exploreButtonText}>
+                <GlobalText style={styles?.exploreButtonText}>
                   {t('my_list_screen.explore_more_button')}
                 </GlobalText>
               </LinearGradient>
@@ -559,6 +572,7 @@ const ReservedTabContent = React.memo(
     t,
     activePressRef,
     colors,
+    styles,
   }: any) => {
     const ItemSeparator = useCallback(() => <View style={{ height: scaleSize(35) }} />, []);
 
@@ -591,7 +605,7 @@ const ReservedTabContent = React.memo(
               }
             }}
             activeOpacity={0.8}
-            style={styles.row}
+            style={styles?.row}
           >
             {isChoosing && (
               <TouchableOpacity onPress={() => onToggleSelect(item.id, 'reserved_checkbox')}>
@@ -606,10 +620,10 @@ const ReservedTabContent = React.memo(
                 )}
               </TouchableOpacity>
             )}
-            <View style={[styles.poster, { backgroundColor: colors?.background?.tertiary }]}>
+            <View style={[styles?.poster, { backgroundColor: colors?.background?.tertiary }]}>
               <Image
                 source={{ uri: show?.thumbnail || '' }}
-                style={styles.image}
+                style={styles?.image}
                 resizeMode="cover"
               />
             </View>
@@ -632,7 +646,7 @@ const ReservedTabContent = React.memo(
               ) : (
                 <View
                   style={[
-                    styles.onlineContainer,
+                    styles?.onlineContainer,
                     {
                       flexDirection: 'row',
                       alignItems: 'center',
@@ -674,13 +688,13 @@ const ReservedTabContent = React.memo(
           }}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
         >
-          <View style={styles.emptyStateContainer}>
+          <View style={styles?.emptyStateContainer}>
             <ReservedEmptyIcon width={scaleSize(150)} height={scaleSize(150)} />
-            <GlobalText style={[styles.emptyStateTitle, { color: colors?.text?.secondary }]}>
+            <GlobalText style={[styles?.emptyStateTitle, { color: colors?.text?.secondary }]}>
               {t('my_list_screen.no_upcoming_videos_reserved')}
             </GlobalText>
             <TouchableOpacity
-              style={styles.exploreButtonContainer}
+              style={styles?.exploreButtonContainer}
               onPress={() => navigation.navigate('Home')}
             >
               <LinearGradient
@@ -690,9 +704,9 @@ const ReservedTabContent = React.memo(
                 ]}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 0 }}
-                style={styles.exploreButton}
+                style={styles?.exploreButton}
               >
-                <GlobalText style={styles.exploreButtonText}>
+                <GlobalText style={styles?.exploreButtonText}>
                   {t('my_list_screen.explore_more_button')}
                 </GlobalText>
               </LinearGradient>
@@ -735,6 +749,7 @@ export default function MyListScreen() {
   const { t } = useTranslation();
   const { handleError } = useErrorHandling('MyListScreen');
   const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
 
   // Get initial tab from route params (e.g., when navigating from Profile)
   const initialTab = route.params?.initialTab || 'following';
@@ -1043,7 +1058,7 @@ export default function MyListScreen() {
   };
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.background.primary }]}>
+    <View style={styles.container}>
       {renderHeader()}
       <Tab.Navigator
         initialRouteName={initialTab}
@@ -1190,6 +1205,7 @@ export default function MyListScreen() {
               listRef={followingListRef}
               activePressRef={activePress}
               colors={colors}
+              styles={styles}
             />
           )}
         </Tab.Screen>
@@ -1210,6 +1226,7 @@ export default function MyListScreen() {
               t={t}
               activePressRef={activePress}
               colors={colors}
+              styles={styles}
             />
           )}
         </Tab.Screen>
@@ -1229,6 +1246,7 @@ export default function MyListScreen() {
               t={t}
               activePressRef={activePress}
               colors={colors}
+              styles={styles}
             />
           )}
         </Tab.Screen>
@@ -1295,140 +1313,144 @@ export default function MyListScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#0F0F0F' },
-  header: {
-    paddingTop: scaleSize(12),
-    paddingHorizontal: scaleSize(16),
-    paddingBottom: scaleSize(8),
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  row: { flexDirection: 'row', gap: scaleSize(12), alignItems: 'center' },
-  poster: {
-    width: scaleSize(58),
-    height: scaleSize(78),
-    borderRadius: scaleSize(8),
-    backgroundColor: '#202020',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  genre: { color: '#929596', marginTop: scaleSize(2) },
-  ep: { color: '#929596', marginTop: scaleSize(4) },
-  removeBarWrap: {
-    position: 'absolute',
-    right: scaleSize(16),
-    bottom: scaleSize(100),
-  },
-  removeBarBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: scaleSize(6),
-    paddingVertical: scaleSize(12),
-    paddingHorizontal: scaleSize(14),
-    borderColor: '#2a2a2a',
-  },
-  onlineContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: scaleSize(4),
-    backgroundColor: '#2D2D2D',
-    borderRadius: scaleSize(15),
-    alignSelf: 'flex-start',
-    paddingHorizontal: scaleSize(6),
-    paddingVertical: scaleSize(4),
-    marginTop: scaleSize(10),
-  },
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.6)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: scaleSize(24),
-  },
-  modalCard: {
-    width: '100%',
-    backgroundColor: '#151515',
-    borderRadius: scaleSize(14),
-    padding: scaleSize(20),
-    borderWidth: 1,
-    borderColor: '#2b2b2b',
-  },
-  modalTitle: { textAlign: 'center' },
-  modalBody: {
-    color: '#929596',
-    marginTop: scaleSize(8),
-    lineHeight: scaleSize(20),
-    textAlign: 'center',
-  },
-  modalActions: {
-    marginTop: scaleSize(20),
-    flexDirection: 'row',
-    justifyContent: 'center',
-    gap: scaleSize(12),
-  },
-  cancelBtn: {
-    paddingVertical: scaleSize(10),
-    paddingHorizontal: scaleSize(22),
-    borderRadius: scaleSize(30),
-    borderWidth: 1,
-    borderColor: '#CF2E4E',
-    alignItems: 'center',
-  },
-  confirmBtn: {
-    paddingVertical: scaleSize(10),
-    paddingHorizontal: scaleSize(22),
-    borderRadius: scaleSize(30),
-    alignItems: 'center',
-  },
-  cancelText: { color: '#CF2E4E' },
-  confirmText: { color: 'white' },
-  image: { width: '100%', height: '100%', borderRadius: scaleSize(8) },
-  skeletonPoster: { backgroundColor: '#2A2A2A' },
-  skeletonLine: {
-    height: scaleSize(16),
-    backgroundColor: '#2A2A2A',
-    borderRadius: scaleSize(4),
-  },
-  emptyStateContainer: {
-    alignItems: 'center',
-    paddingHorizontal: scaleSize(40),
-    paddingVertical: scaleSize(60),
-  },
-  emptyStateIcon: {
-    marginBottom: scaleSize(24),
-    opacity: 0.8,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  emptyStateTitle: {
-    fontSize: scaleFontSize(18),
-    fontWeight: '400',
-    color: '#CCCCCC',
-    textAlign: 'center',
-    marginBottom: scaleSize(32),
-  },
-  discoverMoreButton: { borderRadius: scaleSize(25), overflow: 'hidden' },
-  discoverMoreGradient: {
-    paddingVertical: scaleSize(12),
-    paddingHorizontal: scaleSize(24),
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  discoverMoreText: {
-    color: 'white',
-    fontSize: scaleFontSize(16),
-    fontWeight: '600',
-  },
-  exploreButtonContainer: { marginBottom: scaleSize(40) },
-  exploreButton: {
-    paddingHorizontal: scaleSize(24),
-    paddingVertical: scaleSize(12),
-    borderRadius: scaleSize(25),
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  exploreButtonText: { ...typography.bodyText, color: 'white' },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: colors.background.primary,
+    },
+    header: {
+      paddingTop: scaleSize(12),
+      paddingHorizontal: scaleSize(16),
+      paddingBottom: scaleSize(8),
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+    },
+    row: { flexDirection: 'row', gap: scaleSize(12), alignItems: 'center' },
+    poster: {
+      width: scaleSize(58),
+      height: scaleSize(78),
+      borderRadius: scaleSize(8),
+      backgroundColor: '#202020',
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    genre: { color: '#929596', marginTop: scaleSize(2) },
+    ep: { color: '#929596', marginTop: scaleSize(4) },
+    removeBarWrap: {
+      position: 'absolute',
+      right: scaleSize(16),
+      bottom: scaleSize(100),
+    },
+    removeBarBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: scaleSize(6),
+      paddingVertical: scaleSize(12),
+      paddingHorizontal: scaleSize(14),
+      borderColor: '#2a2a2a',
+    },
+    onlineContainer: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: scaleSize(4),
+      backgroundColor: colors.background.tertiary,
+      borderRadius: scaleSize(15),
+      alignSelf: 'flex-start',
+      paddingHorizontal: scaleSize(6),
+      paddingVertical: scaleSize(4),
+      marginTop: scaleSize(10),
+    },
+    modalBackdrop: {
+      flex: 1,
+      backgroundColor: 'rgba(0,0,0,0.6)',
+      alignItems: 'center',
+      justifyContent: 'center',
+      padding: scaleSize(24),
+    },
+    modalCard: {
+      width: '100%',
+      backgroundColor: colors.background.secondary,
+      borderRadius: scaleSize(14),
+      padding: scaleSize(20),
+      borderWidth: 1,
+      borderColor: colors.border.primary,
+    },
+    modalTitle: { textAlign: 'center' },
+    modalBody: {
+      color: colors.text.muted,
+      marginTop: scaleSize(8),
+      lineHeight: scaleSize(20),
+      textAlign: 'center',
+    },
+    modalActions: {
+      marginTop: scaleSize(20),
+      flexDirection: 'row',
+      justifyContent: 'center',
+      gap: scaleSize(12),
+    },
+    cancelBtn: {
+      paddingVertical: scaleSize(10),
+      paddingHorizontal: scaleSize(22),
+      borderRadius: scaleSize(30),
+      borderWidth: 1,
+      borderColor: colors.brand.primary,
+      alignItems: 'center',
+    },
+    confirmBtn: {
+      paddingVertical: scaleSize(10),
+      paddingHorizontal: scaleSize(22),
+      borderRadius: scaleSize(30),
+      alignItems: 'center',
+    },
+    cancelText: { color: '#CF2E4E' },
+    confirmText: { color: 'white' },
+    image: { width: '100%', height: '100%', borderRadius: scaleSize(8) },
+    skeletonPoster: { backgroundColor: colors.background.skeleton },
+    skeletonLine: {
+      height: scaleSize(16),
+      backgroundColor: colors.background.skeleton,
+      borderRadius: scaleSize(4),
+    },
+    emptyStateContainer: {
+      alignItems: 'center',
+      paddingHorizontal: scaleSize(40),
+      paddingVertical: scaleSize(60),
+    },
+    emptyStateIcon: {
+      marginBottom: scaleSize(24),
+      opacity: 0.8,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    emptyStateTitle: {
+      fontSize: scaleFontSize(18),
+      fontWeight: '400',
+      color: colors.text.secondary,
+      textAlign: 'center',
+      marginBottom: scaleSize(32),
+    },
+    discoverMoreButton: { borderRadius: scaleSize(25), overflow: 'hidden' },
+    discoverMoreGradient: {
+      paddingVertical: scaleSize(12),
+      paddingHorizontal: scaleSize(24),
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    discoverMoreText: {
+      color: 'white',
+      fontSize: scaleFontSize(16),
+      fontWeight: '600',
+    },
+    exploreButtonContainer: { marginBottom: scaleSize(40) },
+    exploreButton: {
+      paddingHorizontal: scaleSize(24),
+      paddingVertical: scaleSize(12),
+      borderRadius: scaleSize(25),
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    exploreButtonText: { ...typography.bodyText, color: 'white' },
+  });

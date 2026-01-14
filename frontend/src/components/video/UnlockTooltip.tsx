@@ -4,6 +4,7 @@ import GlobalText from '../common/GlobalText';
 import Modal from 'react-native-modal';
 import { typography } from 'theme/typography';
 import InfoIcon from '@assets/videoPlayer/episodeDrawerIcons/InfoIcon';
+import { useTheme } from '../../contexts/ThemeContext';
 
 interface UnlockTooltipProps {
   visible: boolean;
@@ -11,6 +12,7 @@ interface UnlockTooltipProps {
 }
 
 const UnlockTooltip: React.FC<UnlockTooltipProps> = ({ visible, onClose }) => {
+  const { colors } = useTheme();
   const opacity = useRef(new Animated.Value(0)).current;
   const translateY = useRef(new Animated.Value(-8)).current;
   const [mounted, setMounted] = useState(visible);
@@ -76,13 +78,14 @@ const UnlockTooltip: React.FC<UnlockTooltipProps> = ({ visible, onClose }) => {
           style={[
             styles.container,
             {
+              backgroundColor: colors.border.primary,
               opacity,
               transform: [{ translateY }],
             },
           ]}
         >
           <View style={styles.contentRow}>
-            <InfoIcon size={24} color="#FFFFFF" />
+            <InfoIcon size={24} color={colors.text.primary} />
             <View style={{ marginLeft: 10 }}>
               <GlobalText style={typography.bodyText}>Unlock previous episodes first</GlobalText>
               <GlobalText style={[typography.smallText, { marginTop: 4 }]}>
@@ -99,7 +102,6 @@ const UnlockTooltip: React.FC<UnlockTooltipProps> = ({ visible, onClose }) => {
 const styles = StyleSheet.create({
   modal: { justifyContent: 'center', alignItems: 'center' },
   container: {
-    backgroundColor: '#5C5C5C',
     borderRadius: 8,
     maxWidth: '100%',
     flexDirection: 'column',

@@ -7,6 +7,7 @@ import BottomSheet from '../common/BottomSheet';
 import { typography } from 'theme/typography';
 import { useTranslation } from 'react-i18next';
 import { getQualityDisplayLabel } from '../../utils/qualityBandwidthUtils';
+import { useTheme } from '../../contexts/ThemeContext';
 
 type Props = {
   visible: boolean;
@@ -24,6 +25,7 @@ const QualitySelectionModal: React.FC<Props> = ({
   onSelectQuality,
 }) => {
   const { t } = useTranslation();
+  const { colors } = useTheme();
 
   return (
     <BottomSheet
@@ -44,7 +46,7 @@ const QualitySelectionModal: React.FC<Props> = ({
         <Text
           style={{
             ...typography.heading2,
-            color: '#fff',
+            color: colors.text.inverse,
             marginLeft: 12,
             flex: 1,
           }}
@@ -76,7 +78,7 @@ const QualitySelectionModal: React.FC<Props> = ({
               <Text
                 style={{
                   ...typography.bodyText,
-                  color: isSelected ? '#fff' : '#999',
+                  color: isSelected ? colors.text.inverse : colors.text.muted,
                   fontWeight: isSelected ? '600' : '400',
                 }}
               >

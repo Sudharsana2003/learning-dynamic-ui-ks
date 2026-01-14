@@ -45,16 +45,19 @@ interface ThemeProviderProps {
   defaultTheme?: ThemeMode;
   /** Whether to sync theme preference to backend */
   syncToBackend?: boolean;
+  initialThemeFromBackend?: ThemeMode | null;
 }
 
 export const ThemeProvider: React.FC<ThemeProviderProps> = ({
   children,
-  defaultTheme = 'dark',
+  defaultTheme = 'system',
   syncToBackend = true,
+  initialThemeFromBackend = null,
 }) => {
   const systemColorScheme = useColorScheme();
   const [themeMode, setThemeModeState] = useState<ThemeMode>(defaultTheme);
   const [isLoading, setIsLoading] = useState(true);
+  const [hasLoadedFromBackend, setHasLoadedFromBackend] = useState(false);
 
   // Resolve the actual theme based on mode and system preference
   const resolvedTheme = useMemo((): 'light' | 'dark' => {
@@ -86,6 +89,27 @@ export const ThemeProvider: React.FC<ThemeProviderProps> = ({
 
     loadThemePreference();
   }, []);
+
+  useEffect(() => {
+    if (
+      initialThemeFromBackend &&
+      !hasLoadedFromBackend &&
+      ['light', 'dark', 'system'].includes(initialThemeFromBackend)
+    ) {
+      const syncThemeFromBackend = async () => {
+        try {
+          setThemeModeState(initialThemeFromBackend);
+          await AsyncStorage.setItem(THEME_STORAGE_KEY, initialThemeFromBackend);
+          setHasLoadedFromBackend(true);
+          console.log('[ThemeContext] Synced theme from backend:', initialThemeFromBackend);
+        } catch (error) {
+          console.error('[ThemeContext] Failed to sync theme from backend:', error);
+        }
+      };
+
+      syncThemeFromBackend();
+    }
+  }, [initialThemeFromBackend, hasLoadedFromBackend]);
 
   // Update StatusBar based on theme
   useEffect(() => {

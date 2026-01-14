@@ -17,6 +17,7 @@ import KeyboardAwareContainer from '../components/KeyboardAwareContainer';
 import { identifyUser, trackEvent } from '../services/posthog';
 import { Platform } from 'react-native';
 import { scaleSize } from '../utils/responsiveUtils';
+import { useTheme } from '../contexts/ThemeContext';
 
 const OTP_LENGTH = 6;
 
@@ -24,6 +25,7 @@ const OtpVerificationScreen: React.FC = () => {
   const { t } = useTranslation();
   const navigation = useNavigation<any>();
   const { signIn } = useContext(AuthContext);
+  const { colors } = useTheme();
 
   const [otp, setOtp] = useState<string[]>(Array(OTP_LENGTH).fill(''));
   const [errors, setErrors] = useState<{ otp?: string }>({});
@@ -189,7 +191,7 @@ const OtpVerificationScreen: React.FC = () => {
 
   return (
     <KeyboardAwareContainer
-      style={{ flex: 1, backgroundColor: '#121212' }}
+      style={{ flex: 1, backgroundColor: colors.background.primary }}
       contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 60 }}
       initialScrollToBottom
       stickToBottomOnKeyboard
@@ -213,7 +215,7 @@ const OtpVerificationScreen: React.FC = () => {
         <View
           style={{
             height: 1,
-            backgroundColor: '#5C5C5C',
+            backgroundColor: colors.border.primary,
             marginBottom: 32,
           }}
         />
@@ -222,14 +224,16 @@ const OtpVerificationScreen: React.FC = () => {
           <MobileIcon width={115} height={115} />
         </View>
 
-        <GlobalText style={[typography.heading1, { marginBottom: 12 }]}>
+        <GlobalText style={[typography.heading1, { marginBottom: 12, color: colors.text.primary }]}>
           {t('otp_verification_screen.title')}
         </GlobalText>
-        <GlobalText style={[typography.smallText, { marginBottom: 24 }]}>
+        <GlobalText
+          style={[typography.smallText, { marginBottom: 24, color: colors.text.secondary }]}
+        >
           {t('otp_verification_screen.subtitle')}
         </GlobalText>
 
-        <GlobalText style={[typography.heading2, { marginBottom: 15 }]}>
+        <GlobalText style={[typography.heading2, { marginBottom: 15, color: colors.text.primary }]}>
           {t('otp_verification_screen.verification_code_label')}
         </GlobalText>
 
@@ -241,13 +245,13 @@ const OtpVerificationScreen: React.FC = () => {
                 flex: 1,
                 height: 50,
                 borderWidth: 1,
-                borderColor: errors.otp ? 'red' : '#555',
+                borderColor: errors.otp ? colors.status.error : colors.border.input,
                 borderRadius: 8,
                 textAlign: 'center',
-                color: '#5C5C5C',
+                color: colors.text.muted,
                 fontSize: 16,
                 marginHorizontal: 3,
-                backgroundColor: '#fff',
+                backgroundColor: colors.background.input,
               }}
               keyboardType="numeric"
               maxLength={6}
@@ -266,7 +270,9 @@ const OtpVerificationScreen: React.FC = () => {
         </View>
 
         {errors.otp && (
-          <GlobalText style={[typography.smallText, { color: '#FF2D55', marginBottom: 10 }]}>
+          <GlobalText
+            style={[typography.smallText, { color: colors.status.error, marginBottom: 10 }]}
+          >
             {errors.otp}
           </GlobalText>
         )}
@@ -278,21 +284,21 @@ const OtpVerificationScreen: React.FC = () => {
             marginBottom: 8,
           }}
         >
-          <GlobalText style={typography.smallText}>
+          <GlobalText style={[typography.smallText, { color: colors.text.secondary }]}>
             {t('otp_verification_screen.info_text')}
           </GlobalText>
-          <GlobalText style={typography.smallText}>
+          <GlobalText style={[typography.smallText, { color: colors.text.secondary }]}>
             {t('otp_verification_screen.timer', {
               timer: timer.toString().padStart(2, '0'),
             })}
           </GlobalText>
         </View>
 
-        <GlobalText style={typography.smallText}>
+        <GlobalText style={[typography.smallText, { color: colors.text.secondary }]}>
           {t('otp_verification_screen.didnt_receive_otp')}
           <GlobalText
             style={{
-              color: timer === 0 ? '#CF2E4E' : '#999',
+              color: timer === 0 ? colors.status.error : colors.status.success,
             }}
             onPress={handleResendOtp}
           >

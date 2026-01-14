@@ -10,6 +10,7 @@ import { View, Text, FlatList, TouchableOpacity, Image, StyleSheet } from 'react
 import { useTranslation } from 'react-i18next';
 import { ContinueWatchingEpisode } from '../api/continueWatching';
 import { cardTypography } from '../theme/typography';
+import { useTheme } from '../contexts/ThemeContext';
 
 interface ContinueWatchingListProps {
   episodes: ContinueWatchingEpisode[];
@@ -23,14 +24,25 @@ export const ContinueWatchingList: React.FC<ContinueWatchingListProps> = ({
   isLoading = false,
 }) => {
   const { t } = useTranslation();
+  const { colors } = useTheme();
 
   if (isLoading) {
     return (
-      <View style={styles.container}>
-        <Text style={styles.sectionTitle}>{t('home_screen.continue_watching')}</Text>
+      <View style={[styles.container, { backgroundColor: colors.background.primary }]}>
+        <Text style={[styles.sectionTitle, { color: colors.text.primary }]}>
+          {t('home_screen.continue_watching')}
+        </Text>
         <FlatList
           data={[1, 2, 3, 4]}
-          renderItem={() => <View style={[styles.episodeCard, styles.loadingCard]} />}
+          renderItem={() => (
+            <View
+              style={[
+                styles.episodeCard,
+                styles.loadingCard,
+                { backgroundColor: colors.background.tertiary },
+              ]}
+            />
+          )}
           keyExtractor={(item) => item.toString()}
           showsVerticalScrollIndicator={false}
         />
@@ -40,11 +52,17 @@ export const ContinueWatchingList: React.FC<ContinueWatchingListProps> = ({
 
   if (!episodes.length) {
     return (
-      <View style={styles.container}>
-        <Text style={styles.sectionTitle}>{t('home_screen.continue_watching')}</Text>
+      <View style={[styles.container, { backgroundColor: colors.background.primary }]}>
+        <Text style={[styles.sectionTitle, { color: colors.text.primary }]}>
+          {t('home_screen.continue_watching')}
+        </Text>
         <View style={styles.emptyContainer}>
-          <Text style={styles.emptyText}>{t('my_list_screen.empty_state_title')}</Text>
-          <Text style={styles.emptySubtext}>{t('my_list_screen.explore_more_button')}</Text>
+          <Text style={[styles.emptyText, { color: colors.text.secondary }]}>
+            {t('my_list_screen.empty_state_title')}
+          </Text>
+          <Text style={[styles.emptySubtext, { color: colors.text.muted }]}>
+            {t('my_list_screen.explore_more_button')}
+          </Text>
         </View>
       </View>
     );
@@ -52,7 +70,7 @@ export const ContinueWatchingList: React.FC<ContinueWatchingListProps> = ({
 
   const renderEpisodeItem = ({ item }: { item: ContinueWatchingEpisode }) => (
     <TouchableOpacity
-      style={styles.episodeCard}
+      style={[styles.episodeCard, { backgroundColor: colors.background.tertiary }]}
       onPress={() => onEpisodePress(item.episode_id)}
       activeOpacity={0.8}
     >
@@ -67,10 +85,10 @@ export const ContinueWatchingList: React.FC<ContinueWatchingListProps> = ({
       </View>
 
       <View style={styles.episodeInfo}>
-        <Text style={styles.showTitle} numberOfLines={1}>
+        <Text style={[styles.showTitle, { color: colors.text.primary }]} numberOfLines={1}>
           {item.show_title}
         </Text>
-        <Text style={styles.episodeTitle} numberOfLines={2}>
+        <Text style={[styles.episodeTitle, { color: colors.text.secondary }]} numberOfLines={2}>
           Episode {item.episode_number}: {item.episode_title}
         </Text>
       </View>
@@ -78,8 +96,10 @@ export const ContinueWatchingList: React.FC<ContinueWatchingListProps> = ({
   );
 
   return (
-    <View style={styles.container}>
-      <Text style={styles.sectionTitle}>{t('home_screen.continue_watching')}</Text>
+    <View style={[styles.container, { backgroundColor: colors.background.primary }]}>
+      <Text style={[styles.sectionTitle, { color: colors.text.primary }]}>
+        {t('home_screen.continue_watching')}
+      </Text>
       <FlatList
         data={episodes}
         renderItem={renderEpisodeItem}
@@ -94,7 +114,6 @@ export const ContinueWatchingList: React.FC<ContinueWatchingListProps> = ({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#1A1A1A',
   },
   sectionTitle: {
     ...cardTypography.sectionTitle,
@@ -107,14 +126,12 @@ const styles = StyleSheet.create({
   },
   episodeCard: {
     flexDirection: 'row',
-    backgroundColor: '#2A2A2A',
     borderRadius: 8,
     marginBottom: 12,
     overflow: 'hidden',
   },
   loadingCard: {
     height: 90,
-    backgroundColor: '#2A2A2A',
     borderRadius: 8,
     marginBottom: 12,
   },
@@ -150,11 +167,11 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   showTitle: {
-    ...cardTypography.episodeTitle,
+    ...cardTypography.showTitle,
     marginBottom: 2,
   },
   episodeTitle: {
-    ...cardTypography.showTitle,
+    ...cardTypography.episodeTitle,
     marginBottom: 8,
   },
   progressInfo: {
@@ -165,16 +182,14 @@ const styles = StyleSheet.create({
   },
   progressText: {
     fontSize: 12,
-    color: '#FF6B6B',
+    color: '#FF6B6B', // Progress indicator - brand color
     fontWeight: '500',
   },
   timeText: {
     fontSize: 12,
-    color: '#CCCCCC',
   },
   lastWatched: {
     fontSize: 11,
-    color: '#999999',
   },
   emptyContainer: {
     flex: 1,

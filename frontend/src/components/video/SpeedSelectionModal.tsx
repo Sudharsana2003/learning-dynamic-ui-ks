@@ -7,6 +7,7 @@ import TickIcon from '@assets/videoPlayer/SettingsDrawerIcons/Selected tick-icon
 import PlaybackSpeedIconWhite from '@assets/videoPlayer/SettingsDrawerIcons/playback-speed-icon-white.svg';
 import { typography } from 'theme/typography';
 import { useTranslation } from 'react-i18next';
+import { useTheme } from '../../contexts/ThemeContext';
 
 type Props = {
   visible: boolean;
@@ -23,6 +24,8 @@ const SpeedSelectionModal: React.FC<Props> = ({
   selectedSpeed,
   onSelectSpeed,
 }) => {
+  const { colors } = useTheme();
+
   return (
     <BottomSheet visible={visible} onClose={onClose} height={350}>
       {/* Header */}
@@ -69,8 +72,8 @@ const SpeedSelectionModal: React.FC<Props> = ({
               <GlobalText
                 style={[
                   typography.bodyText,
-                  { color: '#929596' },
-                  isSelected && { fontWeight: 'bold', color: '#FFF' },
+                  { color: colors.text.muted },
+                  isSelected && { fontWeight: 'bold', color: colors.text.primary },
                 ]}
               >
                 {item}x

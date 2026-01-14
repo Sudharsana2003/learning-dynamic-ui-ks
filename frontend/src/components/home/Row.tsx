@@ -7,6 +7,7 @@ import { Show, PaginationInfo } from '../../types/types';
 import ComingSoonLock from '@assets/homeScreen/ComingSoonLock.svg';
 import { typography } from 'theme/typography';
 import { scaleSize, getResponsiveSpacing, scaleFontSize } from '../../utils/responsiveUtils';
+import { useTheme } from '../../contexts/ThemeContext';
 
 type Variant = 'default' | 'comingSoon' | 'wide' | 'enhanced';
 
@@ -37,6 +38,7 @@ const Row = React.memo(function Row({
   onLoadMore,
   isLoading = false,
 }: Props) {
+  const { colors } = useTheme();
   const metrics =
     variant === 'enhanced'
       ? enhancedCardMetrics()
@@ -102,10 +104,14 @@ const Row = React.memo(function Row({
         {variant === 'comingSoon' ? (
           <View style={styles.lockRow}>
             <ComingSoonLock width={14} height={14} />
-            <GlobalText style={typography.heading2}>{title}</GlobalText>
+            <GlobalText style={[typography.heading2, { color: colors.text.primary }]}>
+              {title}
+            </GlobalText>
           </View>
         ) : (
-          <GlobalText style={typography.heading2}>{title}</GlobalText>
+          <GlobalText style={[typography.heading2, { color: colors.text.primary }]}>
+            {title}
+          </GlobalText>
         )}
       </View>
 

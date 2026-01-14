@@ -17,12 +17,14 @@ import { useTranslation } from 'react-i18next';
 import { useScreenAnalytics, useAuthAnalytics } from '../hooks/useAnalytics';
 import AnalyticsService from '../services/AnalyticsService';
 import { scaleSize } from '../utils/responsiveUtils';
+import { useTheme } from '../contexts/ThemeContext';
 
 const AddUserInfoScreen: React.FC = () => {
   const navigation = useNavigation<any>();
   const route = useRoute<any>();
   const { phoneNumber, countryCode } = route.params;
   const { t } = useTranslation();
+  const { colors } = useTheme();
 
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState<{ fullName?: string; dob?: string }>({});
@@ -87,7 +89,7 @@ const AddUserInfoScreen: React.FC = () => {
 
   return (
     <KeyboardAwareContainer
-      style={{ flex: 1, backgroundColor: '#121212' }}
+      style={{ flex: 1, backgroundColor: colors.background.primary }}
       contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 60 }}
       initialScrollToBottom
       stickToBottomOnKeyboard
@@ -99,7 +101,7 @@ const AddUserInfoScreen: React.FC = () => {
               style={[
                 typography.smallText,
                 {
-                  color: '#FF2D55',
+                  color: colors.status.error,
                   textAlign: 'center',
                   marginBottom: 12,
                 },
@@ -126,7 +128,7 @@ const AddUserInfoScreen: React.FC = () => {
           <View
             style={{
               height: 1,
-              backgroundColor: '#929596',
+              backgroundColor: colors.border.primary,
               marginBottom: 32,
             }}
           />
@@ -144,22 +146,24 @@ const AddUserInfoScreen: React.FC = () => {
           </GlobalText>
           <TextInput
             style={{
-              backgroundColor: '#fff',
+              backgroundColor: colors.background.input,
               borderRadius: 6,
               padding: 12,
               marginBottom: errors.fullName ? 5 : 20,
               fontSize: 16,
-              color: '#1E1E1E',
+              color: colors.text.primary,
               borderWidth: errors.fullName ? 1 : 0,
-              borderColor: errors.fullName ? 'red' : 'transparent',
+              borderColor: errors.fullName ? colors.status.error : 'transparent',
             }}
             placeholder={t('add_user_info_screen.full_name_placeholder')}
-            placeholderTextColor="#5C5C5C"
+            placeholderTextColor={colors.text.disabled}
             value={fullName}
             onChangeText={(text) => setFullName(text)}
           />
           {errors.fullName && (
-            <GlobalText style={[typography.smallText, { color: '#FF2D55', marginBottom: 15 }]}>
+            <GlobalText
+              style={[typography.smallText, { color: colors.status.error, marginBottom: 15 }]}
+            >
               {errors.fullName}
             </GlobalText>
           )}
@@ -174,10 +178,10 @@ const AddUserInfoScreen: React.FC = () => {
             style={{
               flexDirection: 'row',
               alignItems: 'center',
-              backgroundColor: '#fff',
+              backgroundColor: colors.background.input,
               borderRadius: 6,
               borderWidth: 1,
-              borderColor: errors.dob ? 'red' : '#ddd',
+              borderColor: errors.dob ? colors.status.error : colors.border.input,
               height: 50,
               marginBottom: 12,
               paddingHorizontal: 12,
@@ -187,12 +191,12 @@ const AddUserInfoScreen: React.FC = () => {
               style={{
                 flex: 1,
                 fontSize: 16,
-                color: dob ? '#1E1E1E' : '#5C5C5C',
+                color: dob ? colors.text.primary : colors.text.disabled,
               }}
             >
               {dob || t('add_user_info_screen.dob_placeholder')}
             </GlobalText>
-            <CalendarIcon width={18} height={18} color="#212121" />
+            <CalendarIcon width={18} height={18} color={colors.text.primary} />
           </TouchableOpacity>
 
           <View
@@ -204,14 +208,14 @@ const AddUserInfoScreen: React.FC = () => {
           >
             <InfoIcon
               size={12}
-              color={errors.dob ? '#FF2D55' : '#fff'}
+              color={errors.dob ? colors.status.error : colors.text.primary}
               style={{ marginRight: 6, alignSelf: 'center' }}
             />
             <GlobalText
               style={[
                 typography.smallText,
                 {
-                  color: errors.dob ? '#FF2D55' : '#fff',
+                  color: errors.dob ? colors.status.error : colors.text.primary,
                   fontSize: 12,
                   textAlign: 'left',
                   flex: 1,

@@ -13,6 +13,8 @@ import CategoryTabs from '@/components/faq/CategoryTabs';
 import ExpandableCard from '@/components/faq/ExpandableCard';
 import LeftArrow from '@/assets/profilePage/LeftArrow.svg';
 import Logo from '@/assets/topBar/Logo.svg';
+import { useTheme } from '../contexts/ThemeContext';
+import { ThemeColors } from '../theme/colors';
 
 type FAQScreenNavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
@@ -130,6 +132,8 @@ const DUMMY_FAQ_DATA: FAQCategory[] = [
 const FAQScreen = () => {
   const { t } = useTranslation();
   const navigation = useNavigation<FAQScreenNavigationProp>();
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategoryId, setSelectedCategoryId] = useState<number>(1);
@@ -215,11 +219,11 @@ const FAQScreen = () => {
       <Pressable style={styles.header} onPress={handleGoBack}>
         <View style={styles.headerRow}>
           <LeftArrow width={scaleSize(8)} height={scaleSize(14)} />
-          <GlobalText style={[typography.heading1, styles.title]}>
+          <GlobalText style={[typography.heading1, { color: colors.text.primary }]}>
             {t('faq.title', 'FAQs')}
           </GlobalText>
         </View>
-        <GlobalText style={styles.subtitle}>
+        <GlobalText style={[styles.subtitle, { color: colors.text.secondary }]}>
           {t('faq.subtitle', 'Quick Answers to Common Questions')}
         </GlobalText>
       </Pressable>
@@ -243,10 +247,10 @@ const FAQScreen = () => {
       >
         {hasNoResults ? (
           <View style={styles.emptyContainer}>
-            <GlobalText style={styles.emptyText}>
+            <GlobalText style={[styles.emptyText, { color: colors.text.primary }]}>
               {t('faq.no_results', 'No FAQs found matching your search')}
             </GlobalText>
-            <GlobalText style={styles.emptySubtext}>
+            <GlobalText style={[styles.emptySubtext, { color: colors.text.muted }]}>
               {t('faq.try_different_search', 'Try a different search term or browse categories')}
             </GlobalText>
           </View>
@@ -272,71 +276,65 @@ const FAQScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#0f0f0f',
-    paddingVertical: scaleSize(30),
-    paddingHorizontal: scaleSize(20),
-  },
-  logoContainer: {
-    alignSelf: 'flex-start',
-    marginBottom: scaleSize(16),
-  },
-  header: {
-    marginBottom: scaleSize(24),
-  },
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: scaleSize(8),
-  },
-  title: {
-    color: '#FFFFFF',
-  },
-  subtitle: {
-    color: '#929596',
-    fontSize: scaleSize(14),
-    marginTop: scaleSize(8),
-    marginLeft: scaleSize(16),
-  },
-  scrollView: {
-    flex: 1,
-  },
-  scrollContent: {
-    paddingTop: scaleSize(4),
-  },
-  categorySection: {
-    marginBottom: scaleSize(16),
-  },
-  categoryTitle: {
-    color: '#FFFFFF',
-    fontSize: scaleSize(16),
-    fontFamily: 'Roboto_600SemiBold',
-    marginBottom: scaleSize(12),
-  },
-  emptyContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingVertical: scaleSize(60),
-  },
-  emptyText: {
-    color: '#FFFFFF',
-    fontSize: scaleSize(16),
-    fontFamily: 'Roboto_500Medium',
-    textAlign: 'center',
-    marginBottom: scaleSize(8),
-  },
-  emptySubtext: {
-    color: '#666666',
-    fontSize: scaleSize(14),
-    fontFamily: 'Roboto_400Regular',
-    textAlign: 'center',
-  },
-  bottomPadding: {
-    height: scaleSize(40),
-  },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    container: {
+      flex: 1,
+      paddingVertical: scaleSize(30),
+      paddingHorizontal: scaleSize(20),
+      backgroundColor: colors.background.primary,
+    },
+    logoContainer: {
+      alignSelf: 'flex-start',
+      marginBottom: scaleSize(16),
+    },
+    header: {
+      marginBottom: scaleSize(24),
+    },
+    headerRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: scaleSize(8),
+    },
+    subtitle: {
+      fontSize: scaleSize(14),
+      marginTop: scaleSize(8),
+      marginLeft: scaleSize(16),
+    },
+    scrollView: {
+      flex: 1,
+    },
+    scrollContent: {
+      paddingTop: scaleSize(4),
+    },
+    categorySection: {
+      marginBottom: scaleSize(16),
+    },
+    categoryTitle: {
+      fontSize: scaleSize(16),
+      fontFamily: 'Roboto_600SemiBold',
+      marginBottom: scaleSize(12),
+    },
+    emptyContainer: {
+      flex: 1,
+      justifyContent: 'center',
+      alignItems: 'center',
+      paddingVertical: scaleSize(60),
+    },
+    emptyText: {
+      fontSize: scaleSize(16),
+      fontFamily: 'Roboto_500Medium',
+      textAlign: 'center',
+      marginBottom: scaleSize(8),
+    },
+    emptySubtext: {
+      fontSize: scaleSize(14),
+      fontFamily: 'Roboto_400Regular',
+      textAlign: 'center',
+    },
+    bottomPadding: {
+      height: scaleSize(40),
+    },
+  });
 
 export default FAQScreen;

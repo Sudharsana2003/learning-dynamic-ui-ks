@@ -7,6 +7,7 @@ import { typography } from 'theme/typography';
 import CloseIcon from '@assets/CloseIcon';
 import { useTranslation } from 'react-i18next';
 import { scaleSize } from '@/utils/responsiveUtils';
+import { useTheme } from '../../contexts/ThemeContext';
 interface UnlockEpisodeModalProps {
   visible: boolean;
   episode: any;
@@ -35,6 +36,7 @@ const UnlockEpisodeModal: React.FC<UnlockEpisodeModalProps> = ({
   showInsufficientMessage = false,
 }) => {
   const { t } = useTranslation();
+  const { colors } = useTheme();
   const cost = episode?.coin_cost ?? 0;
   const epNum = episode?.episode_number ?? 1;
   const epTitle = episode?.name || 'Episode';
@@ -95,7 +97,7 @@ const UnlockEpisodeModal: React.FC<UnlockEpisodeModalProps> = ({
       onModalHide={onModalHide}
     >
       {/* CARD */}
-      <View style={styles.card}>
+      <View style={[styles.card, { backgroundColor: colors.background.secondary }]}>
         {/* Title row */}
         <View
           style={{
@@ -109,7 +111,7 @@ const UnlockEpisodeModal: React.FC<UnlockEpisodeModalProps> = ({
             </GlobalText>
           </View>
           <Pressable onPress={handleClose} style={{ marginLeft: 8 }}>
-            <CloseIcon size={18} color="#929596" />
+            <CloseIcon size={18} color={colors.text.muted} />
           </Pressable>
         </View>
         {/* Episode */}
@@ -123,7 +125,7 @@ const UnlockEpisodeModal: React.FC<UnlockEpisodeModalProps> = ({
         {/* Cost & Balance */}
         <View style={styles.metaRow}>
           <View style={styles.metaBlock}>
-            <GlobalText style={[typography.bodyText, { color: '#929596' }]}>
+            <GlobalText style={[typography.bodyText, { color: colors.text.muted }]}>
               {t('unlock_episode_modal.this_episode')}{' '}
             </GlobalText>
             <View style={styles.coinRow}>
@@ -133,7 +135,7 @@ const UnlockEpisodeModal: React.FC<UnlockEpisodeModalProps> = ({
           </View>
 
           <View style={styles.metaBlock}>
-            <GlobalText style={[typography.bodyText, { color: '#929596' }]}>
+            <GlobalText style={[typography.bodyText, { color: colors.text.muted }]}>
               {t('unlock_episode_modal.your_balance')}{' '}
             </GlobalText>
             <View style={styles.coinRow}>
@@ -154,14 +156,24 @@ const UnlockEpisodeModal: React.FC<UnlockEpisodeModalProps> = ({
           {/* Check if this is the earliest locked episode (sequential unlock enforcement) */}
           {!isEarliestLocked ? (
             // Must unlock previous episodes first
-            <Pressable style={[styles.primaryBtn, styles.primaryBtnDisabled]} disabled>
-              <GlobalText style={[typography.bodyText, styles.disabledBtnText]}>
+            <Pressable
+              style={[
+                styles.primaryBtn,
+                styles.primaryBtnDisabled,
+                { backgroundColor: colors.background.card },
+              ]}
+              disabled
+            >
+              <GlobalText style={[typography.bodyText, { color: colors.text.muted }]}>
                 {t('unlock_episode_modal.unlock_previous_first')}
               </GlobalText>
             </Pressable>
           ) : // Primary action: Unlock or Buy Coins
           canUnlock ? (
-            <Pressable style={styles.primaryBtn} onPress={handleUnlock}>
+            <Pressable
+              style={[styles.primaryBtn, { backgroundColor: colors.status.error }]}
+              onPress={handleUnlock}
+            >
               <View style={styles.primaryInner}>
                 <CoinIcon width={15} height={15} />
                 <GlobalText style={typography.bodyText}>
@@ -170,7 +182,10 @@ const UnlockEpisodeModal: React.FC<UnlockEpisodeModalProps> = ({
               </View>
             </Pressable>
           ) : (
-            <Pressable style={styles.primaryBtn} onPress={onBuyCoins}>
+            <Pressable
+              style={[styles.primaryBtn, { backgroundColor: colors.status.error }]}
+              onPress={onBuyCoins}
+            >
               <View style={styles.primaryInner}>
                 <CoinIcon width={14} height={14} />
                 <GlobalText style={typography.bodyText}>
@@ -190,7 +205,9 @@ const UnlockEpisodeModal: React.FC<UnlockEpisodeModalProps> = ({
           </GlobalText>
         )}
         {isEarliestLocked && showInsufficientMessage && (
-          <GlobalText style={styles.helper}>{t('unlock_episode_modal.need_more_coins')}</GlobalText>
+          <GlobalText style={[styles.helper, { color: colors.status.error }]}>
+            {t('unlock_episode_modal.need_more_coins')}
+          </GlobalText>
         )}
       </View>
     </Modal>
@@ -203,7 +220,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   card: {
-    backgroundColor: '#212121',
     borderRadius: 16,
     paddingTop: scaleSize(18),
     paddingHorizontal: scaleSize(18),
@@ -257,16 +273,10 @@ const styles = StyleSheet.create({
     paddingVertical: scaleSize(12),
     paddingHorizontal: scaleSize(14),
     borderRadius: 6,
-    backgroundColor: '#CF2E4E',
   },
 
   primaryBtnDisabled: {
-    backgroundColor: '#3A3A3A',
     opacity: 0.6,
-  },
-
-  disabledBtnText: {
-    color: '#929596',
   },
   primaryInner: {
     flexDirection: 'row',
@@ -275,7 +285,6 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   helper: {
-    color: '#CF2E4E',
     textAlign: 'center',
     marginTop: 10,
     fontSize: 12.5,

@@ -12,6 +12,7 @@ import PlaybackSpeedIcon from '@assets/videoPlayer/SettingsDrawerIcons/playback-
 import RightArrowIcon from '@assets/videoPlayer/SettingsDrawerIcons/rightArrowIcon.svg';
 import { typography } from 'theme/typography';
 import { getQualityDisplayLabel } from '../../utils/qualityBandwidthUtils';
+import { useTheme } from '../../contexts/ThemeContext';
 
 type Props = {
   visible: boolean;
@@ -35,6 +36,7 @@ const SettingsModal: React.FC<Props> = ({
   selectedQuality,
 }) => {
   const { t } = useTranslation();
+  const { colors } = useTheme();
 
   return (
     <BottomSheet
@@ -68,11 +70,14 @@ const SettingsModal: React.FC<Props> = ({
       >
         <AudioIcon width={22} height={22} style={{ marginRight: 12 }} />
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <GlobalText style={[typography.bodyText, { color: '#929596' }]}>
+          <GlobalText style={[typography.bodyText, { color: colors.text.muted }]}>
             {t('settings_modal.audio_language')}:
           </GlobalText>
           <GlobalText
-            style={[typography.bodyText, { marginLeft: 6, color: '#929596', fontWeight: 'bold' }]}
+            style={[
+              typography.bodyText,
+              { marginLeft: 6, color: colors.text.muted, fontWeight: 'bold' },
+            ]}
           >
             {selectedLanguage}
           </GlobalText>
@@ -102,11 +107,14 @@ const SettingsModal: React.FC<Props> = ({
       >
         <HdVideoIcon width={22} height={22} style={{ marginRight: 12 }} />
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <GlobalText style={[typography.bodyText, { color: '#929596' }]}>
+          <GlobalText style={[typography.bodyText, { color: colors.text.muted }]}>
             {t('settings_modal.video_quality')}:
           </GlobalText>
           <GlobalText
-            style={[typography.bodyText, { marginLeft: 6, color: '#929596', fontWeight: 'bold' }]}
+            style={[
+              typography.bodyText,
+              { marginLeft: 6, color: colors.text.muted, fontWeight: 'bold' },
+            ]}
           >
             {getQualityDisplayLabel(selectedQuality)}
           </GlobalText>
@@ -136,11 +144,14 @@ const SettingsModal: React.FC<Props> = ({
       >
         <PlaybackSpeedIcon width={22} height={22} style={{ marginRight: 12 }} />
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <GlobalText style={[typography.bodyText, { color: '#929596' }]}>
+          <GlobalText style={[typography.bodyText, { color: colors.text.muted }]}>
             {t('settings_modal.playback_speed')}:
           </GlobalText>
           <GlobalText
-            style={[typography.bodyText, { marginLeft: 6, color: '#929596', fontWeight: 'bold' }]}
+            style={[
+              typography.bodyText,
+              { marginLeft: 6, color: colors.text.muted, fontWeight: 'bold' },
+            ]}
           >
             {playbackSpeed.toFixed(1)}x
           </GlobalText>

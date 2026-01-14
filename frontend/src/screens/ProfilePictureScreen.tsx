@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   View,
   StyleSheet,
@@ -27,6 +27,8 @@ import DeleteIcon from '../assets/profilePage/DeleteIcon.svg';
 import EditIcon from '../assets/profilePage/EditIcon.svg';
 import CloseIcon from '../assets/CloseIcon';
 import { trackEvent } from '@/services/posthog';
+import { useTheme } from '../contexts/ThemeContext';
+import { ThemeColors } from '../theme/colors';
 
 type ProfilePictureScreenNavigationProp = NativeStackNavigationProp<RootStackParamList>;
 type ProfilePictureScreenRouteProp = RouteProp<RootStackParamList, 'ProfilePictureScreen'>;
@@ -37,6 +39,8 @@ const ProfilePictureScreen = () => {
   const route = useRoute<ProfilePictureScreenRouteProp>();
   const { userProfile, updateProfileImage } = useUserPreferences();
   const { showPopupWithAutoClose } = usePopup();
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const [isBottomSheetVisible, setIsBottomSheetVisible] = useState(false);
   const [isUpdating, setIsUpdating] = useState(false);
 
@@ -199,13 +203,13 @@ const ProfilePictureScreen = () => {
 
   return (
     <SafeAreaView style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor="#000000" />
+      <StatusBar barStyle="light-content" backgroundColor={colors.background.primary} />
 
       {/* Header */}
       <View style={styles.header}>
         <BackButton
           onPress={handleBack}
-          color="#FFFFFF"
+          color={colors.text.primary}
           label={t('profile_picture.title')}
           labelStyle={typography.heading2}
         />
@@ -220,7 +224,13 @@ const ProfilePictureScreen = () => {
           <Image source={{ uri: imageUri }} style={styles.profileImage} />
         ) : (
           <View style={styles.placeholderContainer}>
-            <GlobalText style={[typography.heading1, styles.placeholderText]}>
+            <GlobalText
+              style={[
+                typography.heading1,
+                styles.placeholderText,
+                { color: colors.background.primary },
+              ]}
+            >
               {userProfile?.full_name?.charAt(0).toUpperCase() || '?'}
             </GlobalText>
           </View>
@@ -240,9 +250,11 @@ const ProfilePictureScreen = () => {
         {/* Header with close button and title */}
         <View style={styles.bottomSheetHeader}>
           <TouchableOpacity onPress={handleCloseBottomSheet} style={styles.closeButton}>
-            <CloseIcon size={scaleSize(24)} color="#FFFFFF" />
+            <CloseIcon size={scaleSize(24)} color={colors.text.primary} />
           </TouchableOpacity>
-          <GlobalText style={[typography.heading2, styles.bottomSheetTitle]}>
+          <GlobalText
+            style={[typography.heading2, styles.bottomSheetTitle, { color: colors.text.primary }]}
+          >
             {t('profile_picture.edit_photo')}
           </GlobalText>
         </View>
@@ -254,7 +266,9 @@ const ProfilePictureScreen = () => {
           disabled={isUpdating}
         >
           <CameraIcon width={scaleSize(24)} height={scaleSize(24)} />
-          <GlobalText style={[typography.bodyText, styles.menuOptionText]}>
+          <GlobalText
+            style={[typography.bodyText, styles.menuOptionText, { color: colors.text.primary }]}
+          >
             {t('profile_picture.camera')}
           </GlobalText>
         </TouchableOpacity>
@@ -265,7 +279,9 @@ const ProfilePictureScreen = () => {
           disabled={isUpdating}
         >
           <PictureIcon width={scaleSize(24)} height={scaleSize(24)} />
-          <GlobalText style={[typography.bodyText, styles.menuOptionText]}>
+          <GlobalText
+            style={[typography.bodyText, styles.menuOptionText, { color: colors.text.primary }]}
+          >
             {t('profile_picture.gallery')}
           </GlobalText>
         </TouchableOpacity>
@@ -276,7 +292,9 @@ const ProfilePictureScreen = () => {
           disabled={isUpdating}
         >
           <DeleteIcon width={scaleSize(24)} height={scaleSize(24)} />
-          <GlobalText style={[typography.bodyText, styles.menuOptionText]}>
+          <GlobalText
+            style={[typography.bodyText, styles.menuOptionText, { color: colors.text.primary }]}
+          >
             {t('profile_picture.delete')}
           </GlobalText>
         </TouchableOpacity>
@@ -285,63 +303,64 @@ const ProfilePictureScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#000000',
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: scaleSize(16),
-    paddingVertical: scaleSize(12),
-  },
-  editButton: {
-    padding: scaleSize(8),
-  },
-  imageContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  profileImage: {
-    width: '100%',
-    aspectRatio: 1,
-  },
-  placeholderContainer: {
-    width: scaleSize(250),
-    height: scaleSize(250),
-    borderRadius: scaleSize(125),
-    backgroundColor: '#D4AF37',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  placeholderText: {
-    color: '#000000',
-    fontSize: scaleFontSize(80),
-    fontWeight: 'bold',
-  },
-  bottomSheetHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: scaleSize(12),
-  },
-  bottomSheetTitle: {
-    color: '#FFFFFF',
-  },
-  closeButton: {
-    padding: scaleSize(4),
-  },
-  menuOption: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: scaleSize(4),
-    gap: scaleSize(24),
-  },
-  menuOptionText: {
-    color: '#FFFFFF',
-  },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: colors.background.primary,
+    },
+    header: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingHorizontal: scaleSize(16),
+      paddingVertical: scaleSize(12),
+    },
+    editButton: {
+      padding: scaleSize(8),
+    },
+    imageContainer: {
+      flex: 1,
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    profileImage: {
+      width: '100%',
+      aspectRatio: 1,
+    },
+    placeholderContainer: {
+      width: scaleSize(250),
+      height: scaleSize(250),
+      borderRadius: scaleSize(125),
+      backgroundColor: '#D4AF37',
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    placeholderText: {
+      color: '#000000',
+      fontSize: scaleFontSize(80),
+      fontWeight: 'bold',
+    },
+    bottomSheetHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: scaleSize(12),
+    },
+    bottomSheetTitle: {
+      color: '#FFFFFF',
+    },
+    closeButton: {
+      padding: scaleSize(4),
+    },
+    menuOption: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingHorizontal: scaleSize(4),
+      gap: scaleSize(24),
+    },
+    menuOptionText: {
+      color: '#FFFFFF',
+    },
+  });
 
 export default ProfilePictureScreen;

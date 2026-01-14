@@ -7,6 +7,7 @@ import GiftIcon from '../../assets/searchScreen/gift.svg';
 import ComingSoonPopup from '../common/ComingSoonPopup';
 import { scaleSize, getResponsiveSpacing } from '../../utils/responsiveUtils';
 import { useTranslation } from 'react-i18next';
+import { useTheme } from '../../contexts/ThemeContext';
 
 type Props = {
   onPressSearch: () => void;
@@ -15,6 +16,7 @@ type Props = {
 
 const Topbar = React.memo(({ onPressSearch, onPressCoinPurchase }: Props) => {
   const { t } = useTranslation();
+  const { colors } = useTheme();
   const [showComingSoon, setShowComingSoon] = useState(false);
 
   const handleGiftPress = useCallback(() => {
@@ -27,9 +29,18 @@ const Topbar = React.memo(({ onPressSearch, onPressCoinPurchase }: Props) => {
 
   return (
     <View style={styles.header}>
-      <TouchableOpacity style={styles.searchBar} onPress={onPressSearch} activeOpacity={0.7}>
-        <SearchIcon width={16} height={16} fill="#929596" />
-        <GlobalText style={styles.searchPlaceholder}>{t('topbar.search')}</GlobalText>
+      <TouchableOpacity
+        style={[
+          styles.searchBar,
+          { backgroundColor: colors.background.secondary, borderColor: colors.border.primary },
+        ]}
+        onPress={onPressSearch}
+        activeOpacity={0.7}
+      >
+        <SearchIcon width={16} height={16} fill={colors.text.muted} />
+        <GlobalText style={[styles.searchPlaceholder, { color: colors.text.muted }]}>
+          {t('topbar.search')}
+        </GlobalText>
       </TouchableOpacity>
       <TouchableOpacity
         style={styles.coinContainer}
@@ -64,15 +75,12 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#212121',
     borderRadius: scaleSize(8),
     paddingHorizontal: scaleSize(12),
     paddingVertical: scaleSize(10),
-    borderColor: '#5C5C5C',
     gap: scaleSize(8),
   },
   searchPlaceholder: {
-    color: '#929596',
     fontSize: scaleSize(14),
   },
   coinContainer: {

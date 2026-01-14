@@ -14,6 +14,7 @@ import { useTranslation } from 'react-i18next';
 import { ContinueWatchingSeries } from '../api/continueWatching';
 import { cardTypography } from '../theme/typography';
 import { scaleSize } from '@/utils/responsiveUtils';
+import { useTheme } from '../contexts/ThemeContext';
 
 interface ContinueWatchingCarouselProps {
   series: ContinueWatchingSeries[];
@@ -31,17 +32,28 @@ export const ContinueWatchingCarousel: React.FC<ContinueWatchingCarouselProps> =
   isLoading = false,
 }) => {
   const { t } = useTranslation();
+  const { colors } = useTheme();
+
   if (isLoading) {
     return (
       <View style={styles.container}>
-        <GlobalText style={styles.sectionTitle}>{t('home_screen.continue_watching')}</GlobalText>
+        <GlobalText style={[styles.sectionTitle, { color: colors.text.primary }]}>
+          {t('home_screen.continue_watching')}
+        </GlobalText>
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.scrollContainer}
         >
           {[1, 2, 3].map((index) => (
-            <View key={index} style={[styles.seriesCard, styles.loadingCard]} />
+            <View
+              key={index}
+              style={[
+                styles.seriesCard,
+                styles.loadingCard,
+                { backgroundColor: colors.background.card },
+              ]}
+            />
           ))}
         </ScrollView>
       </View>
@@ -52,7 +64,9 @@ export const ContinueWatchingCarousel: React.FC<ContinueWatchingCarouselProps> =
 
   return (
     <View style={styles.container}>
-      <GlobalText style={styles.sectionTitle}>{t('home_screen.continue_watching')}</GlobalText>
+      <GlobalText style={[styles.sectionTitle, { color: colors.text.primary }]}>
+        {t('home_screen.continue_watching')}
+      </GlobalText>
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
@@ -84,18 +98,26 @@ export const ContinueWatchingCarousel: React.FC<ContinueWatchingCarouselProps> =
               />
 
               {/* Episode Info */}
-              <View style={styles.episodeOverlay}>
-                <GlobalText style={styles.nextEpisodeText}>
+              <View
+                style={[styles.episodeOverlay, { backgroundColor: colors.background.secondary }]}
+              >
+                <GlobalText style={[styles.nextEpisodeText, { color: colors.text.primary }]}>
                   Next: Episode {item.next_episode.episode_number}
                 </GlobalText>
               </View>
             </View>
 
             <View style={styles.seriesInfo}>
-              <GlobalText style={styles.seriesTitle} numberOfLines={2}>
+              <GlobalText
+                style={[styles.seriesTitle, { color: colors.text.primary }]}
+                numberOfLines={2}
+              >
                 {item.show_title}
               </GlobalText>
-              <GlobalText style={styles.episodeInfo} numberOfLines={1}>
+              <GlobalText
+                style={[styles.episodeInfo, { color: colors.text.secondary }]}
+                numberOfLines={1}
+              >
                 {item.next_episode.episode_title}
               </GlobalText>
             </View>
@@ -122,7 +144,6 @@ const styles = StyleSheet.create({
   },
   loadingCard: {
     height: ITEM_HEIGHT + 60,
-    backgroundColor: '#2A2A2A',
     borderRadius: 8,
   },
   thumbnailContainer: {
@@ -146,14 +167,12 @@ const styles = StyleSheet.create({
     position: 'absolute',
     bottom: 8,
     left: 8,
-    backgroundColor: '#212121',
     paddingHorizontal: scaleSize(8),
     paddingVertical: scaleSize(4),
     borderRadius: 5,
   },
   nextEpisodeText: {
     ...cardTypography.episodeTitle,
-    color: '#FFFFFF',
   },
   seriesInfo: {
     paddingTop: scaleSize(12),

@@ -3,6 +3,7 @@ import { Modal, View, TouchableOpacity, Text, ScrollView, Animated } from 'react
 import { typography } from 'theme/typography';
 import { useTranslation } from 'react-i18next';
 import { scaleSize, scaleFontSize, getResponsiveSpacing } from '../utils/responsiveUtils';
+import { useTheme } from '@/contexts/ThemeContext';
 
 interface StyledCalendarProps {
   visible: boolean;
@@ -39,6 +40,7 @@ const StyledCalendar: React.FC<StyledCalendarProps> = ({
   maxYearsAgo = 13,
 }) => {
   const { t } = useTranslation();
+  const { colors } = useTheme();
   const today = useMemo(() => new Date(), []);
 
   const maxSelectable = useMemo(
@@ -114,7 +116,7 @@ const StyledCalendar: React.FC<StyledCalendarProps> = ({
         style={[
           typography.heading2,
           {
-            color: isSelected ? '#fff' : '#5C5C5C',
+            color: isSelected ? colors.text.primary : colors.text.muted,
             fontSize: scaleFontSize(18),
             fontWeight: isSelected ? '600' : '400',
           },
@@ -123,7 +125,7 @@ const StyledCalendar: React.FC<StyledCalendarProps> = ({
         {monthName.slice(0, 3)}
       </Text>
     ),
-    []
+    [colors]
   );
 
   const renderDayItem = useMemo(
@@ -132,7 +134,7 @@ const StyledCalendar: React.FC<StyledCalendarProps> = ({
         style={[
           typography.heading2,
           {
-            color: isSelected ? '#fff' : '#5C5C5C',
+            color: isSelected ? colors.text.primary : colors.text.muted,
             fontSize: scaleFontSize(18),
             fontWeight: isSelected ? '600' : '400',
           },
@@ -141,7 +143,7 @@ const StyledCalendar: React.FC<StyledCalendarProps> = ({
         {day}
       </Text>
     ),
-    []
+    [colors]
   );
 
   const renderYearItem = useMemo(
@@ -150,7 +152,7 @@ const StyledCalendar: React.FC<StyledCalendarProps> = ({
         style={[
           typography.heading2,
           {
-            color: isSelected ? '#fff' : '#5C5C5C',
+            color: isSelected ? colors.text.primary : colors.text.muted,
             fontSize: scaleFontSize(18),
             fontWeight: isSelected ? '600' : '400',
           },
@@ -159,7 +161,7 @@ const StyledCalendar: React.FC<StyledCalendarProps> = ({
         {year}
       </Text>
     ),
-    []
+    [colors]
   );
 
   const handleMonthSelect = (monthName: string) => {
@@ -251,7 +253,7 @@ const StyledCalendar: React.FC<StyledCalendarProps> = ({
               left: 0,
               right: 0,
               height: 2,
-              backgroundColor: '#FFFFFF',
+              backgroundColor: colors.text.primary,
               opacity: 1,
             }}
           />
@@ -264,7 +266,7 @@ const StyledCalendar: React.FC<StyledCalendarProps> = ({
               left: 0,
               right: 0,
               height: 2,
-              backgroundColor: '#FFFFFF',
+              backgroundColor: colors.text.primary,
               opacity: 1,
             }}
           />
@@ -437,11 +439,11 @@ const StyledCalendar: React.FC<StyledCalendarProps> = ({
         <TouchableOpacity activeOpacity={1} onPress={(e) => e.stopPropagation()}>
           <View
             style={{
-              backgroundColor: '#000000',
+              backgroundColor: colors.background.primary,
               borderRadius: scaleSize(8),
               padding: getResponsiveSpacing(24),
               borderWidth: 0.3,
-              borderColor: '#FFFFFF',
+              borderColor: colors.text.primary,
               minHeight: scaleSize(240),
             }}
           >
@@ -450,7 +452,7 @@ const StyledCalendar: React.FC<StyledCalendarProps> = ({
               style={[
                 typography.heading1,
                 {
-                  color: '#fff',
+                  color: colors.text.primary,
                   marginBottom: getResponsiveSpacing(24),
                 },
               ]}
@@ -495,7 +497,7 @@ const StyledCalendar: React.FC<StyledCalendarProps> = ({
             {/* Info Text */}
             <Text
               style={{
-                color: '#666',
+                color: colors.text.muted,
                 fontSize: scaleFontSize(12),
                 textAlign: 'center',
                 marginBottom: getResponsiveSpacing(24),
@@ -521,7 +523,7 @@ const StyledCalendar: React.FC<StyledCalendarProps> = ({
                   style={[
                     typography.bodyText,
                     {
-                      color: '#929596',
+                      color: colors.text.muted,
                       fontSize: scaleFontSize(16),
                     },
                   ]}
@@ -534,7 +536,7 @@ const StyledCalendar: React.FC<StyledCalendarProps> = ({
                   style={[
                     typography.bodyText,
                     {
-                      color: '#CF2E4E',
+                      color: colors.brand.primary,
                       fontSize: scaleFontSize(16),
                       fontWeight: '600',
                     },

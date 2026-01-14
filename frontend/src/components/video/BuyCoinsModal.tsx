@@ -7,6 +7,7 @@ import { PurchaseService, CoinPackage } from '../../services/PurchaseService';
 import { LinearGradient } from 'expo-linear-gradient';
 import { typography } from 'theme/typography';
 import { useTranslation } from 'react-i18next';
+import { useTheme } from '../../contexts/ThemeContext';
 
 interface BuyCoinsModalProps {
   visible: boolean;
@@ -26,6 +27,7 @@ const BuyCoinsModal: React.FC<BuyCoinsModalProps> = ({
   onModalHide,
 }) => {
   const { t } = useTranslation();
+  const { colors } = useTheme();
   const [packages, setPackages] = useState<CoinPackage[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -79,9 +81,9 @@ const BuyCoinsModal: React.FC<BuyCoinsModalProps> = ({
       accessibilityLabel={t('buy_coins_modal.accessibility_label')}
       onModalHide={onModalHide}
     >
-      <View style={styles.container}>
+      <View style={[styles.container, { backgroundColor: colors.background.secondary }]}>
         {/* Drag Handle */}
-        <View style={styles.dragHandle} />
+        <View style={[styles.dragHandle, { backgroundColor: colors.border.primary }]} />
         <Text style={[typography.heading1, { marginBottom: 20 }]}>
           {t('buy_coins_modal.title')}
         </Text>
@@ -111,13 +113,18 @@ const BuyCoinsModal: React.FC<BuyCoinsModalProps> = ({
         {/* Loading/Error */}
         {loading && (
           <Text
-            style={[typography.smallText, { color: '#bbb', textAlign: 'center', marginBottom: 8 }]}
+            style={[
+              typography.smallText,
+              { color: colors.text.muted, textAlign: 'center', marginBottom: 8 },
+            ]}
           >
             {t('buy_coins_modal.loading')}
           </Text>
         )}
         {error ? (
-          <Text style={[typography.smallText, { color: '#E23D3D', marginBottom: 8 }]}>{error}</Text>
+          <Text style={[typography.smallText, { color: colors.status.error, marginBottom: 8 }]}>
+            {error}
+          </Text>
         ) : null}
 
         {/* Coin Packages Grid */}
@@ -162,7 +169,6 @@ const BuyCoinsModal: React.FC<BuyCoinsModalProps> = ({
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: '#1C1C1C',
     borderTopLeftRadius: 16,
     borderTopRightRadius: 16,
     paddingHorizontal: 20,
@@ -174,7 +180,6 @@ const styles = StyleSheet.create({
     width: 40,
     height: 4,
     borderRadius: 2,
-    backgroundColor: '#555',
     marginBottom: 12,
   },
   infoRowWrapper: {
@@ -182,17 +187,6 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   infoRow: { flexDirection: 'row' },
-  loading: {
-    color: '#bbb',
-    fontSize: 15,
-    marginBottom: 8,
-    textAlign: 'center',
-  },
-  error: {
-    color: '#E23D3D',
-    fontSize: 15,
-    marginBottom: 8,
-  },
   row: {
     justifyContent: 'space-between',
   },

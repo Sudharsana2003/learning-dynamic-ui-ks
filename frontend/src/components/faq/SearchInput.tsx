@@ -3,6 +3,7 @@ import { View, TextInput, StyleSheet, Pressable } from 'react-native';
 import { scaleSize } from '../../utils/responsiveUtils';
 import { typography } from '../../theme/typography';
 import SearchIcon from '../../assets/topBar/Search.svg';
+import { useTheme } from '../../contexts/ThemeContext';
 
 interface SearchInputProps {
   value: string;
@@ -19,15 +20,22 @@ const SearchInput: React.FC<SearchInputProps> = ({
   autoFocus = false,
   onSubmitEditing,
 }) => {
+  const { colors } = useTheme();
+
   return (
-    <View style={styles.container}>
+    <View
+      style={[
+        styles.container,
+        { backgroundColor: colors.background.secondary, borderColor: colors.border.secondary },
+      ]}
+    >
       <SearchIcon width={scaleSize(20)} height={scaleSize(20)} />
       <TextInput
-        style={[typography.smallText, styles.input]}
+        style={[typography.smallText, styles.input, { color: colors.text.primary }]}
         value={value}
         onChangeText={onChangeText}
         placeholder={placeholder}
-        placeholderTextColor="#929596"
+        placeholderTextColor={colors.text.disabled}
         autoFocus={autoFocus}
         autoCapitalize="none"
         autoCorrect={false}
@@ -43,19 +51,16 @@ const styles = StyleSheet.create({
   container: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#212121',
     borderRadius: scaleSize(8),
     paddingHorizontal: scaleSize(8),
     paddingVertical: scaleSize(8),
     borderWidth: scaleSize(1),
-    borderColor: '#5C5C5C',
     gap: scaleSize(8),
     marginBottom: scaleSize(20),
   },
   input: {
     flex: 1,
     paddingVertical: 0,
-    color: '#FFFFFF',
   },
 });
 

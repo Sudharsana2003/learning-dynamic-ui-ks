@@ -7,6 +7,7 @@ import GlobeIcon from '@assets/settingsPage/globe.svg';
 import SelectedTickIcon from '@assets/videoPlayer/SettingsDrawerIcons/Selected tick-icon.svg';
 import { typography } from 'theme/typography';
 import { useTranslation } from 'react-i18next';
+import { useTheme } from '@/contexts/ThemeContext';
 
 type LanguageItem = {
   code: string;
@@ -33,6 +34,7 @@ const AppLanguageSelectionModal: React.FC<Props> = ({
   systemDefaultDisplayName,
 }) => {
   const { t } = useTranslation();
+  const { colors } = useTheme();
   const bounceAnim = useRef(new Animated.Value(0)).current;
 
   const handleSwipeMove = (_percentageShown: number, gestureState?: any) => {
@@ -110,7 +112,7 @@ const AppLanguageSelectionModal: React.FC<Props> = ({
       <Animated.View
         style={[
           {
-            backgroundColor: '#111',
+            backgroundColor: colors.background.card,
             borderTopLeftRadius: 20,
             borderTopRightRadius: 20,
             padding: 16,
@@ -128,7 +130,7 @@ const AppLanguageSelectionModal: React.FC<Props> = ({
             width: 40,
             height: 4,
             borderRadius: 2,
-            backgroundColor: '#444',
+            backgroundColor: colors.border.primary,
             marginBottom: 10,
           }}
         />
@@ -181,10 +183,10 @@ const AppLanguageSelectionModal: React.FC<Props> = ({
                   <GlobalText
                     style={[
                       typography.bodyText,
-                      { color: '#929596' },
+                      { color: colors.text.muted },
                       isSelected && {
                         fontFamily: 'Roboto_700Bold',
-                        color: '#fff',
+                        color: colors.text.primary,
                       },
                     ]}
                   >

@@ -14,6 +14,7 @@ import AnalyticsService from '../../services/AnalyticsService';
 import { useTranslation } from 'react-i18next';
 import { trackEvent } from '../../services/posthog';
 import { scaleSize, scaleFontSize, getResponsiveSpacing } from '../../utils/responsiveUtils';
+import { useTheme } from '../../contexts/ThemeContext';
 
 interface CoinPurchaseComponentProps {
   fetchCallback: () => void;
@@ -29,6 +30,7 @@ const CoinPurchaseComponent: React.FC<CoinPurchaseComponentProps> = ({
   onErrorChange,
 }) => {
   const { t } = useTranslation();
+  const { colors } = useTheme();
   const [coinPackages, setCoinPackages] = useState<CoinPackage[]>([]);
   const [loading, setLoading] = useState(false);
   const [fetchLoading, setFetchLoading] = useState(false);
@@ -177,11 +179,13 @@ const CoinPurchaseComponent: React.FC<CoinPurchaseComponentProps> = ({
     });
   };
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: colors.background.secondary }]}>
       {fetchError ? (
         <View style={styles.errorContainer}>
           <BuyCoinsError width={scaleSize(60)} height={scaleSize(60)} style={styles.errorIcon} />
-          <GlobalText style={[typography.bodyText, styles.errorText]}>
+          <GlobalText
+            style={[typography.bodyText, styles.errorText, { color: colors.text.primary }]}
+          >
             Loading Failed Please. Try again in a moment
           </GlobalText>
         </View>
@@ -193,13 +197,17 @@ const CoinPurchaseComponent: React.FC<CoinPurchaseComponentProps> = ({
             loop
             style={styles.lottieAnimation}
           />
-          <GlobalText style={styles.loadingText}>Loading packages...</GlobalText>
+          <GlobalText style={[styles.loadingText, { color: colors.text.primary }]}>
+            Loading packages...
+          </GlobalText>
         </View>
       ) : null}
 
       {error && (
         <View style={styles.errorContainer}>
-          <GlobalText style={[typography.bodyText, styles.errorTextRed]}>
+          <GlobalText
+            style={[typography.bodyText, styles.errorTextRed, { color: colors.status.error }]}
+          >
             Payment failed. Please try again.
           </GlobalText>
         </View>
@@ -207,7 +215,11 @@ const CoinPurchaseComponent: React.FC<CoinPurchaseComponentProps> = ({
 
       {loading && (
         <View style={styles.errorContainer}>
-          <GlobalText style={[typography.bodyText, styles.errorText]}>Loading...</GlobalText>
+          <GlobalText
+            style={[typography.bodyText, styles.errorText, { color: colors.text.primary }]}
+          >
+            Loading...
+          </GlobalText>
         </View>
       )}
 
@@ -215,7 +227,10 @@ const CoinPurchaseComponent: React.FC<CoinPurchaseComponentProps> = ({
         <ScrollView showsVerticalScrollIndicator={false}>
           {coinPackages.map((pkg) => (
             <Pressable key={pkg.id} onPress={() => handlePurchase(pkg)} disabled={loading}>
-              <LinearGradient colors={['#FFE99E', '#FED974']} style={styles.packageItem}>
+              <LinearGradient
+                colors={['#FFE99E', '#FED974']}
+                style={[styles.packageItem, { borderColor: colors.text.muted }]}
+              >
                 <View style={styles.coinIcon}>
                   <CoinIcon width={scaleSize(40)} height={scaleSize(40)} />
                 </View>
@@ -260,7 +275,6 @@ const CoinPurchaseComponent: React.FC<CoinPurchaseComponentProps> = ({
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: '#212121',
     height: '100%',
     width: '100%',
   },
@@ -275,7 +289,6 @@ const styles = StyleSheet.create({
   },
   loadingText: {
     ...typography.bodyText,
-    color: '#FFFFFF',
     textAlign: 'center',
     fontSize: scaleFontSize(16),
     fontWeight: '500',
@@ -289,12 +302,10 @@ const styles = StyleSheet.create({
     marginBottom: getResponsiveSpacing(10),
   },
   errorText: {
-    color: '#FFFFFF',
     textAlign: 'center',
     fontSize: scaleFontSize(14),
   },
   errorTextRed: {
-    color: '#FF0000',
     textAlign: 'center',
     fontSize: scaleFontSize(14),
   },
@@ -303,7 +314,6 @@ const styles = StyleSheet.create({
     width: '100%',
     borderRadius: scaleSize(10),
     borderWidth: 1,
-    borderColor: '#929596',
     padding: getResponsiveSpacing(14),
     flexDirection: 'row',
     marginBottom: getResponsiveSpacing(12),
@@ -349,11 +359,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     overflow: 'hidden',
     marginBottom: getResponsiveSpacing(16),
-  },
-  purchaseButtonText: {
-    color: '#fff',
-    fontSize: scaleFontSize(16),
-    fontWeight: 'bold',
   },
 });
 

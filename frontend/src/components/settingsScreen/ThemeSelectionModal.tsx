@@ -7,6 +7,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useTranslation } from 'react-i18next';
 import { scaleSize } from '../../utils/responsiveUtils';
 import { ThemePreference } from '../../utils/themeUtils';
+import { useTheme } from '../../contexts/ThemeContext';
 
 // Theme icons
 import DarkModeIcon from '../../assets/settingsPage/dark-mode.svg';
@@ -26,6 +27,7 @@ const ThemeSelectionModal: React.FC<ThemeSelectionModalProps> = ({
   onSelectTheme,
 }) => {
   const { t } = useTranslation();
+  const { colors } = useTheme();
   const [tempSelectedTheme, setTempSelectedTheme] = React.useState<ThemePreference>(selectedTheme);
 
   // Reset temp selection when modal opens
@@ -66,9 +68,9 @@ const ThemeSelectionModal: React.FC<ThemeSelectionModalProps> = ({
       style={styles.modal}
     >
       <View style={styles.modalContainer}>
-        <View style={styles.modalContent}>
+        <View style={[styles.modalContent, { backgroundColor: colors.background.secondary }]}>
           {/* Title */}
-          <GlobalText style={[typography.heading2, styles.title]}>
+          <GlobalText style={[typography.heading2, styles.title, { color: colors.text.primary }]}>
             {t('theme_modal.title', 'Choose Theme')}
           </GlobalText>
 
@@ -82,17 +84,30 @@ const ThemeSelectionModal: React.FC<ThemeSelectionModalProps> = ({
               >
                 <View style={styles.optionLeft}>
                   {option.icon}
-                  <GlobalText style={[typography.bodyText, styles.optionLabel]}>
+                  <GlobalText
+                    style={[
+                      typography.bodyText,
+                      styles.optionLabel,
+                      { color: colors.text.primary },
+                    ]}
+                  >
                     {option.label}
                   </GlobalText>
                 </View>
                 <View
                   style={[
                     styles.radioOuter,
-                    tempSelectedTheme === option.value && styles.radioOuterSelected,
+                    {
+                      borderColor:
+                        tempSelectedTheme === option.value
+                          ? colors.text.primary
+                          : colors.text.muted,
+                    },
                   ]}
                 >
-                  {tempSelectedTheme === option.value && <View style={styles.radioInner} />}
+                  {tempSelectedTheme === option.value && (
+                    <View style={[styles.radioInner, { backgroundColor: colors.text.primary }]} />
+                  )}
                 </View>
               </Pressable>
             ))}
@@ -100,8 +115,11 @@ const ThemeSelectionModal: React.FC<ThemeSelectionModalProps> = ({
 
           {/* Buttons */}
           <View style={styles.buttonContainer}>
-            <Pressable onPress={onClose} style={styles.cancelButton}>
-              <GlobalText style={typography.bodyText}>
+            <Pressable
+              onPress={onClose}
+              style={[styles.cancelButton, { borderColor: colors.text.primary }]}
+            >
+              <GlobalText style={[typography.bodyText, { color: colors.text.primary }]}>
                 {t('clear_cache_modal.cancel', 'Cancel')}
               </GlobalText>
             </Pressable>
@@ -112,7 +130,9 @@ const ThemeSelectionModal: React.FC<ThemeSelectionModalProps> = ({
                 end={{ x: 1, y: 0 }}
                 style={styles.confirmButton}
               >
-                <GlobalText style={[typography.bodyText]}>{t('common.ok', 'OK')}</GlobalText>
+                <GlobalText style={[typography.bodyText, { color: colors.text.inverse }]}>
+                  {t('common.ok', 'OK')}
+                </GlobalText>
               </LinearGradient>
             </Pressable>
           </View>
@@ -132,7 +152,6 @@ const styles = StyleSheet.create({
     maxWidth: 350,
   },
   modalContent: {
-    backgroundColor: '#212121',
     borderRadius: scaleSize(8),
     alignItems: 'flex-start',
     padding: scaleSize(24),
@@ -140,7 +159,6 @@ const styles = StyleSheet.create({
   title: {
     textAlign: 'left',
     marginBottom: scaleSize(24),
-    color: '#FFFFFF',
   },
   optionsContainer: {
     width: '100%',
@@ -158,26 +176,19 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: scaleSize(12),
   },
-  optionLabel: {
-    color: '#FFFFFF',
-  },
+  optionLabel: {},
   radioOuter: {
     width: scaleSize(22),
     height: scaleSize(22),
     borderRadius: scaleSize(11),
     borderWidth: 2,
-    borderColor: '#666666',
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  radioOuterSelected: {
-    borderColor: 'rgba(255, 255, 255, 1)',
   },
   radioInner: {
     width: scaleSize(12),
     height: scaleSize(12),
     borderRadius: scaleSize(6),
-    backgroundColor: '#ffffffff',
   },
   buttonContainer: {
     flexDirection: 'row',
@@ -189,7 +200,6 @@ const styles = StyleSheet.create({
     paddingVertical: scaleSize(8),
     paddingHorizontal: scaleSize(10),
     borderWidth: 1,
-    borderColor: '#fff',
     borderRadius: scaleSize(25),
     alignItems: 'center',
     justifyContent: 'center',

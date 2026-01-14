@@ -13,6 +13,7 @@ import GlobalText from '../common/GlobalText';
 import ComingSoonLock from '@assets/homeScreen/ComingSoonLock.svg';
 import { typography, cardTypography } from '../../theme/typography';
 import { useTranslation } from 'react-i18next';
+import { useTheme } from '../../contexts/ThemeContext';
 
 const { width: screenWidth } = Dimensions.get('window');
 const CARD_WIDTH = screenWidth - 24;
@@ -38,6 +39,7 @@ type Props = {
 
 const ComingSoonCarousel: React.FC<Props> = ({ data, onReservePress }) => {
   const { t } = useTranslation();
+  const { colors } = useTheme();
   const [activeIndex, setActiveIndex] = useState(0);
   const flatListRef = useRef<FlatList>(null);
 
@@ -91,20 +93,24 @@ const ComingSoonCarousel: React.FC<Props> = ({ data, onReservePress }) => {
               </View>
             )}
             {/* Top-right Coming Soon badge (fixed) */}
-            <View style={styles.comingSoonBadge}>
+            <View style={[styles.comingSoonBadge, { backgroundColor: colors.background.card }]}>
               <View style={styles.lockRow}>
                 <ComingSoonLock width={16} height={16} />
-                <GlobalText style={typography.smallText}>
+                <GlobalText style={[typography.smallText, { color: colors.text.primary }]}>
                   {t('coming_soon_carousel.coming_soon')}
                 </GlobalText>
               </View>
             </View>
             {/* Bottom gradient bar */}
-            <View style={styles.gradientBar}>
+            <View style={[styles.gradientBar, { backgroundColor: `${colors.background.card}90` }]}>
               {/* Bottom content over gradient */}
-              <GlobalText style={typography.heading2}>{item.title}</GlobalText>
-              <View style={styles.genrePill}>
-                <GlobalText style={typography.smallText}>{item.genre.name}</GlobalText>
+              <GlobalText style={[typography.heading2, { color: colors.text.primary }]}>
+                {item.title}
+              </GlobalText>
+              <View style={[styles.genrePill, { backgroundColor: colors.status.error }]}>
+                <GlobalText style={[typography.smallText, { color: colors.text.inverse }]}>
+                  {item.genre.name}
+                </GlobalText>
               </View>
             </View>
           </Pressable>
@@ -133,7 +139,6 @@ const styles = StyleSheet.create({
     width: CARD_WIDTH,
     height: CARD_HEIGHT,
     borderRadius: 8,
-    backgroundColor: '#000000ff',
     overflow: 'hidden',
     position: 'relative',
     marginRight: 24, // Right margin same as left padding for symmetry
@@ -164,7 +169,6 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 12,
     right: 12,
-    backgroundColor: '#4A4A4A',
     borderRadius: 6,
     paddingHorizontal: 8,
     paddingVertical: 4,
@@ -176,7 +180,6 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     zIndex: 10,
-    backgroundColor: '#4A4A4A90',
     borderBottomLeftRadius: 8,
     borderBottomRightRadius: 8,
     paddingVertical: 10,
@@ -184,7 +187,6 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   genrePill: {
-    backgroundColor: '#D32F2F',
     borderRadius: 6,
     paddingHorizontal: 8,
     paddingVertical: 4,

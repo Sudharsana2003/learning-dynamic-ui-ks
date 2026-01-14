@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useContext } from 'react';
+import React, { useState, useEffect, useContext, useMemo } from 'react';
 import {
   View,
   StyleSheet,
@@ -55,6 +55,7 @@ import ThemeIcon from '../assets/settingsPage/theme.svg';
 
 import { useScreenAnalytics, useEngagementAnalytics } from '../hooks/useAnalytics';
 import { trackEvent, trackScreenView } from '@/services/posthog';
+import { ThemeColors } from '../theme/colors';
 
 type ProfileScreenNavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
@@ -75,6 +76,7 @@ const ProfileScreen = () => {
 
   // Get theme context for dynamic styling
   const { colors, themeMode, setThemeMode } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
 
   // Get coin balance from global context (cached, instant display)
   const { balance: coinBalance, refreshBalance } = useUserBalance();
@@ -204,7 +206,7 @@ const ProfileScreen = () => {
   // Show error fallback if profile failed to load
   if (hasError && profileError && !isProfileLoading) {
     return (
-      <SafeAreaView style={[styles.container, { backgroundColor: colors.background.primary }]}>
+      <SafeAreaView style={styles.container}>
         <NetworkErrorFallback
           error={profileError}
           onRetry={() => {
@@ -219,7 +221,7 @@ const ProfileScreen = () => {
 
   if (isProfileLoading) {
     return (
-      <SafeAreaView style={[styles.container, { backgroundColor: colors.background.primary }]}>
+      <SafeAreaView style={styles.container}>
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color={colors.text.primary} />
         </View>
@@ -229,7 +231,7 @@ const ProfileScreen = () => {
 
   return (
     <ErrorBoundary>
-      <SafeAreaView style={[styles.container, { backgroundColor: colors.background.primary }]}>
+      <SafeAreaView style={styles.container}>
         <ScrollView
           contentContainerStyle={styles.content}
           showsVerticalScrollIndicator={false}
@@ -447,7 +449,7 @@ const ProfileScreen = () => {
 
             {/* Theme Selection - Temporary disabled (Theme works in progress)*/}
 
-            <TouchableOpacity style={styles.menuItem} onPress={() => setIsThemeModalVisible(true)}>
+            {/* <TouchableOpacity style={styles.menuItem} onPress={() => setIsThemeModalVisible(true)}>
               <View style={styles.menuItemLeft}>
                 <View style={styles.menuIcon}>
                   <ThemeIcon
@@ -472,7 +474,7 @@ const ProfileScreen = () => {
                   stroke={colors.icon.primary}
                 />
               </View>
-            </TouchableOpacity>
+            </TouchableOpacity> */}
 
             <TouchableOpacity style={styles.menuItem} onPress={handleSettings}>
               <View style={styles.menuItemLeft}>
@@ -573,211 +575,212 @@ const ProfileScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#0f0f0f',
-  },
-  loadingContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  content: {
-    paddingHorizontal: scaleSize(20),
-    paddingTop: scaleSize(20),
-    paddingBottom: scaleSize(40),
-    gap: scaleSize(32),
-  },
-  userInfo: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  avatarContainer: {
-    width: scaleSize(43),
-    height: scaleSize(43),
-    borderRadius: scaleSize(43),
-    borderWidth: scaleSize(2),
-    borderColor: '#FFFFFF',
-    backgroundColor: '#BDBDBD',
-    overflow: 'hidden',
-    marginRight: scaleSize(12),
-  },
-  avatarImage: {
-    width: '100%',
-    height: '100%',
-    backgroundColor: '#666',
-  },
-  avatarPlaceholder: {
-    width: '100%',
-    height: '100%',
-    backgroundColor: '#F5F5F5',
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderWidth: scaleSize(2),
-    borderColor: '#FFFFFF',
-  },
-  userDetails: {
-    flex: 1,
-    justifyContent: 'flex-start',
-  },
-  userName: {
-    width: scaleSize(310),
-    height: scaleSize(23),
-    fontSize: scaleFontSize(18),
-    lineHeight: scaleFontSize(23),
-    color: '#FFFFFF',
-    marginBottom: scaleSize(4),
-    includeFontPadding: false,
-    textAlignVertical: 'center',
-  },
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: colors.background.primary,
+    },
+    loadingContainer: {
+      flex: 1,
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    content: {
+      paddingHorizontal: scaleSize(20),
+      paddingTop: scaleSize(20),
+      paddingBottom: scaleSize(40),
+      gap: scaleSize(32),
+    },
+    userInfo: {
+      flexDirection: 'row',
+      alignItems: 'center',
+    },
+    avatarContainer: {
+      width: scaleSize(43),
+      height: scaleSize(43),
+      borderRadius: scaleSize(43),
+      borderWidth: scaleSize(2),
+      borderColor: '#FFFFFF',
+      backgroundColor: '#BDBDBD',
+      overflow: 'hidden',
+      marginRight: scaleSize(12),
+    },
+    avatarImage: {
+      width: '100%',
+      height: '100%',
+      backgroundColor: '#666',
+    },
+    avatarPlaceholder: {
+      width: '100%',
+      height: '100%',
+      backgroundColor: '#F5F5F5',
+      justifyContent: 'center',
+      alignItems: 'center',
+      borderWidth: scaleSize(2),
+      borderColor: '#FFFFFF',
+    },
+    userDetails: {
+      flex: 1,
+      justifyContent: 'flex-start',
+    },
+    userName: {
+      width: scaleSize(310),
+      height: scaleSize(23),
+      fontSize: scaleFontSize(18),
+      lineHeight: scaleFontSize(23),
+      color: '#FFFFFF',
+      marginBottom: scaleSize(4),
+      includeFontPadding: false,
+      textAlignVertical: 'center',
+    },
 
-  userId: {
-    width: scaleSize(310),
-    height: scaleSize(19),
-    fontSize: scaleFontSize(14),
-    lineHeight: scaleFontSize(19),
-    color: '#929596',
-    includeFontPadding: false,
-    textAlignVertical: 'center',
-  },
+    userId: {
+      width: scaleSize(310),
+      height: scaleSize(19),
+      fontSize: scaleFontSize(14),
+      lineHeight: scaleFontSize(19),
+      color: '#929596',
+      includeFontPadding: false,
+      textAlignVertical: 'center',
+    },
 
-  chevronButton: {
-    padding: scaleSize(5),
-    color: '#FFFFFF',
-  },
-  coinsSection: {
-    height: scaleSize(130),
-  },
-  coinsContainer: {
-    borderRadius: scaleSize(12),
-    position: 'relative',
-    overflow: 'hidden',
-  },
-  coinsBg: {
-    position: 'absolute',
-  },
-  coinsContent: {
-    padding: scaleSize(20),
-    zIndex: 1,
-  },
-  coinsHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: scaleSize(5),
-  },
-  coinsBalance: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: scaleSize(8),
-  },
-  coinsBalanceRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  coinsAmount: {
-    marginHorizontal: scaleSize(8),
-  },
-  getMoreCoinsButton: {
-    backgroundColor: '#5D3208',
-    borderRadius: scaleSize(10),
-    paddingHorizontal: scaleSize(16),
-    paddingVertical: scaleSize(8),
-    minWidth: scaleSize(140),
-    maxWidth: scaleSize(180),
-    minHeight: scaleSize(40),
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
-    gap: scaleSize(8),
-  },
-  getMoreCoinsText: {
-    color: '#fff',
-    fontSize: scaleFontSize(15),
-    textAlign: 'center',
-    flexShrink: 1,
-  },
-  menuSection: {
-    gap: scaleSize(24),
-  },
-  menuItem: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  menuItemLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  menuIcon: {
-    width: scaleSize(23),
-    height: scaleSize(23),
-    borderRadius: scaleSize(12),
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: scaleSize(15),
-    color: '#FFFFFF',
-  },
-  menuText: {
-    color: '#FFFFFF',
-  },
-  logoutText: {
-    color: '#F55555', // Match the red color from logout.svg
-  },
-  earnRewardsRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: scaleSize(8),
-  },
+    chevronButton: {
+      padding: scaleSize(5),
+      color: '#FFFFFF',
+    },
+    coinsSection: {
+      height: scaleSize(130),
+    },
+    coinsContainer: {
+      borderRadius: scaleSize(12),
+      position: 'relative',
+      overflow: 'hidden',
+    },
+    coinsBg: {
+      position: 'absolute',
+    },
+    coinsContent: {
+      padding: scaleSize(20),
+      zIndex: 1,
+    },
+    coinsHeader: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      marginBottom: scaleSize(5),
+    },
+    coinsBalance: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      marginBottom: scaleSize(8),
+    },
+    coinsBalanceRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    coinsAmount: {
+      marginHorizontal: scaleSize(8),
+    },
+    getMoreCoinsButton: {
+      backgroundColor: '#5D3208',
+      borderRadius: scaleSize(10),
+      paddingHorizontal: scaleSize(16),
+      paddingVertical: scaleSize(8),
+      minWidth: scaleSize(140),
+      maxWidth: scaleSize(180),
+      minHeight: scaleSize(40),
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      flexShrink: 0,
+      gap: scaleSize(8),
+    },
+    getMoreCoinsText: {
+      color: '#fff',
+      fontSize: scaleFontSize(15),
+      textAlign: 'center',
+      flexShrink: 1,
+    },
+    menuSection: {
+      gap: scaleSize(24),
+    },
+    menuItem: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+    },
+    menuItemLeft: {
+      flexDirection: 'row',
+      alignItems: 'center',
+    },
+    menuIcon: {
+      width: scaleSize(23),
+      height: scaleSize(23),
+      borderRadius: scaleSize(12),
+      justifyContent: 'center',
+      alignItems: 'center',
+      marginRight: scaleSize(15),
+      color: '#FFFFFF',
+    },
+    menuText: {
+      color: '#FFFFFF',
+    },
+    logoutText: {
+      color: '#F55555', // Match the red color from logout.svg
+    },
+    earnRewardsRight: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: scaleSize(8),
+    },
 
-  rewardsBadge: {
-    height: scaleSize(16),
-    paddingHorizontal: scaleSize(10),
-    borderRadius: scaleSize(23),
-    backgroundColor: '#FF3B30',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
+    rewardsBadge: {
+      height: scaleSize(16),
+      paddingHorizontal: scaleSize(10),
+      borderRadius: scaleSize(23),
+      backgroundColor: '#FF3B30',
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
 
-  rewardsBadgeText: {
-    color: '#FFFFFF',
-    fontSize: scaleFontSize(10),
-    fontWeight: '500',
-    lineHeight: scaleFontSize(10),
-    fontFamily: 'Roboto',
-    textAlign: 'center',
-  },
+    rewardsBadgeText: {
+      color: '#FFFFFF',
+      fontSize: scaleFontSize(10),
+      fontWeight: '500',
+      lineHeight: scaleFontSize(10),
+      fontFamily: 'Roboto',
+      textAlign: 'center',
+    },
 
-  walletRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: scaleSize(8),
-  },
+    walletRight: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: scaleSize(8),
+    },
 
-  walletBalance: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: scaleSize(4), // exact spec
-    height: scaleSize(19),
-  },
+    walletBalance: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: scaleSize(4), // exact spec
+      height: scaleSize(19),
+    },
 
-  walletAmount: {
-    fontFamily: 'Roboto',
-    fontSize: scaleFontSize(16),
-    fontWeight: '400',
-    lineHeight: scaleFontSize(16), // 100%
-    color: '#FFFFFF',
-    textAlign: 'center',
-  },
-  userIdRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: scaleSize(6),
-  },
-});
+    walletAmount: {
+      fontFamily: 'Roboto',
+      fontSize: scaleFontSize(16),
+      fontWeight: '400',
+      lineHeight: scaleFontSize(16), // 100%
+      color: '#FFFFFF',
+      textAlign: 'center',
+    },
+    userIdRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: scaleSize(6),
+    },
+  });
 
 export default ProfileScreen;

@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'; // Added for translation
 import GlobalText from './GlobalText';
 import { typography } from '../../theme/typography';
 import { scaleSize, scaleFontSize } from '../../utils/responsiveUtils';
+import { useTheme } from '../../contexts/ThemeContext';
 
 import PlayIcon from '../../assets/profilePage/play.svg';
 import DownloadIcon from '../../assets/profilePage/download.svg';
@@ -21,6 +22,7 @@ const JoinMembershipCard: React.FC<JoinMembershipCardProps> = ({
   discountPercent,
 }) => {
   const { t } = useTranslation(); // Initialize translation hook
+  const { colors } = useTheme();
 
   return (
     <View style={styles.wrapper}>
@@ -37,7 +39,7 @@ const JoinMembershipCard: React.FC<JoinMembershipCardProps> = ({
         locations={[0.5145, 1]}
         start={{ x: 0.5, y: 0 }}
         end={{ x: 0.5, y: 1 }}
-        style={styles.container}
+        style={[styles.container, { borderColor: colors.text.muted }]}
       >
         <View style={styles.middleRow}>
           <View style={styles.textContainer}>
@@ -101,7 +103,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: scaleSize(14),
     borderRadius: scaleSize(10),
     borderWidth: 1,
-    borderColor: '#929596',
     shadowColor: '#000000',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.25,

@@ -14,6 +14,7 @@ import CoinIcon from '@assets/videoPlayer/episodeDrawerIcons/CoinIcon.svg';
 import DurationIcon from '@assets/videoPlayer/episodeDrawerIcons/Duration-icon.svg';
 import LockIcon from '@assets/videoPlayer/episodeDrawerIcons/Lock-icon.svg';
 import { typography } from 'theme/typography';
+import { useTheme } from '../../contexts/ThemeContext';
 
 type Episode = {
   id: number;
@@ -49,6 +50,7 @@ const EpisodesModal: React.FC<Props> = ({
   refreshPlaybackData,
 }) => {
   const { t } = useTranslation();
+  const { colors } = useTheme();
   const [selectedLockedEpisode, setSelectedLockedEpisode] = useState<Episode | null>(null);
   const [showUnlockModal, setShowUnlockModal] = useState(false);
   const [showUnlockSuccessModal, setShowUnlockSuccessModal] = useState(false);
@@ -180,12 +182,12 @@ const EpisodesModal: React.FC<Props> = ({
             gap: 8,
           }}
         >
-          <GlobalText style={[typography.bodyText, { color: '#929596', marginRight: 8 }]}>
+          <GlobalText style={[typography.bodyText, { color: colors.text.muted, marginRight: 8 }]}>
             {genre}
           </GlobalText>
           <View
             style={{
-              backgroundColor: '#5C5C5C',
+              backgroundColor: colors.border.primary,
               borderRadius: 12,
               paddingHorizontal: 8,
               paddingVertical: 2,
@@ -244,7 +246,7 @@ const EpisodesModal: React.FC<Props> = ({
                       }}
                     >
                       <CoinIcon width={12} height={12} style={{ marginRight: 4 }} />
-                      <GlobalText style={[typography.smallText, { color: '#929596' }]}>
+                      <GlobalText style={[typography.smallText, { color: colors.text.muted }]}>
                         {t('episodes_modal.unlock_now_message', {
                           cost: item.coin_cost,
                         })}
@@ -259,7 +261,7 @@ const EpisodesModal: React.FC<Props> = ({
                       }}
                     >
                       <DurationIcon width={14} height={14} style={{ marginRight: 4 }} />
-                      <GlobalText style={[typography.smallText, { color: '#929596' }]}>
+                      <GlobalText style={[typography.smallText, { color: colors.text.muted }]}>
                         {formatDuration(item?.video_duration)}
                       </GlobalText>
                     </View>

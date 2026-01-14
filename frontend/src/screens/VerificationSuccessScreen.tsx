@@ -11,10 +11,12 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { CommonActions } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
 import { scaleSize } from '../utils/responsiveUtils';
+import { useTheme } from '../contexts/ThemeContext';
 
 const VerificationSuccessScreen: React.FC = () => {
   const { t } = useTranslation();
   const navigation = useNavigation<any>();
+  const { colors } = useTheme();
 
   const handleExplorePress = async () => {
     try {
@@ -50,7 +52,7 @@ const VerificationSuccessScreen: React.FC = () => {
 
   return (
     <KeyboardAwareContainer
-      style={{ flex: 1, backgroundColor: '#121212' }}
+      style={{ flex: 1, backgroundColor: colors.background.primary }}
       contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 60 }}
       initialScrollToBottom
       stickToBottomOnKeyboard
@@ -75,7 +77,7 @@ const VerificationSuccessScreen: React.FC = () => {
         <View
           style={{
             height: 1,
-            backgroundColor: '#929596',
+            backgroundColor: colors.border.primary,
             marginBottom: 30,
             alignSelf: 'stretch',
           }}
@@ -87,10 +89,15 @@ const VerificationSuccessScreen: React.FC = () => {
         </View>
 
         {/* Title */}
-        <GlobalText style={[typography.heading1, { marginBottom: 16 }]}>
+        <GlobalText style={[typography.heading1, { marginBottom: 16, color: colors.text.primary }]}>
           {t('verification_success_screen.title')}
         </GlobalText>
-        <GlobalText style={[typography.heading2, { marginBottom: 10, textAlign: 'center' }]}>
+        <GlobalText
+          style={[
+            typography.heading2,
+            { marginBottom: 10, textAlign: 'center', color: colors.text.primary },
+          ]}
+        >
           {t('verification_success_screen.message')}
         </GlobalText>
       </View>

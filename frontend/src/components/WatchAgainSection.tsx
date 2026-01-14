@@ -10,6 +10,7 @@ import { View, StyleSheet } from 'react-native';
 import GlobalText from '../components/common/GlobalText';
 import { WatchAgainCarousel } from './WatchAgainCarousel';
 import { useWatchAgain } from '../hooks/useWatchAgain';
+import { useTheme } from '@/contexts/ThemeContext';
 
 interface WatchAgainSectionProps {
   onEpisodePress?: (episodeId: number) => void;
@@ -23,6 +24,7 @@ export const WatchAgainSection: React.FC<WatchAgainSectionProps> = ({
   onSeriesPress,
   genreId,
 }) => {
+  const { colors } = useTheme();
   const { episodes, series, loading, error, refetch } = useWatchAgain(genreId);
 
   // Don't render if no content and not loading
@@ -44,7 +46,9 @@ export const WatchAgainSection: React.FC<WatchAgainSectionProps> = ({
 
       {error && (
         <View style={styles.errorContainer}>
-          <GlobalText style={styles.errorText}>Failed to load watch again data</GlobalText>
+          <GlobalText style={[styles.errorText, { color: colors.status.error }]}>
+            Failed to load watch again data
+          </GlobalText>
         </View>
       )}
     </View>
@@ -60,7 +64,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   errorText: {
-    color: '#FF6B6B',
     fontSize: 14,
     textAlign: 'center',
   },

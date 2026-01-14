@@ -7,6 +7,7 @@ import AudioIcon from '@assets/videoPlayer/audioIcon-White.svg';
 import SelectedTickIcon from '@assets/videoPlayer/SettingsDrawerIcons/Selected tick-icon.svg';
 import { typography } from 'theme/typography';
 import { useTranslation } from 'react-i18next';
+import { useTheme } from '../../contexts/ThemeContext';
 
 type LanguageItem = {
   code: string;
@@ -30,6 +31,7 @@ const LanguageSelectionModal: React.FC<Props> = ({
   onSelectLanguage,
 }) => {
   const { t } = useTranslation();
+  const { colors } = useTheme();
 
   return (
     <BottomSheet
@@ -84,8 +86,8 @@ const LanguageSelectionModal: React.FC<Props> = ({
               <GlobalText
                 style={[
                   typography.bodyText,
-                  { color: '#929596' },
-                  isSelected && { fontFamily: 'Roboto_700Bold', color: '#fff' },
+                  { color: colors.text.muted },
+                  isSelected && { fontFamily: 'Roboto_700Bold', color: colors.text.primary },
                 ]}
               >
                 {item.native} - {item.english}

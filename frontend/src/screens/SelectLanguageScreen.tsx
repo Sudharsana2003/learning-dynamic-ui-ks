@@ -21,10 +21,12 @@ import GlobeIcon from '@assets/audioSelection/globe-icon.svg';
 import TickIcon from '@assets/audioSelection/tick icon.svg';
 import InfoIcon from '@assets/audioSelection/info-icon.svg';
 import { useTranslation } from 'react-i18next';
+import { useTheme } from '../contexts/ThemeContext';
 
 export default function SelectLanguageScreen() {
   const { t } = useTranslation();
   const { showPopupWithAutoClose } = usePopup();
+  const { colors } = useTheme();
   const [selectedLanguage, setSelectedLanguage] = useState<string>('ta');
   const [loading, setLoading] = useState(false);
   const [languages, setLanguages] = useState<Language[]>([]);
@@ -125,13 +127,13 @@ export default function SelectLanguageScreen() {
       <View
         style={{
           flex: 1,
-          backgroundColor: '#1C1C1E',
+          backgroundColor: colors.background.primary,
           justifyContent: 'center',
           alignItems: 'center',
         }}
       >
-        <ActivityIndicator size="large" color="#007AFF" />
-        <GlobalText style={[typography.bodyText, { marginTop: 16, color: '#aaa' }]}>
+        <ActivityIndicator size="large" color={colors.status.error} />
+        <GlobalText style={[typography.bodyText, { marginTop: 16, color: colors.text.muted }]}>
           {t('select_language_screen.loading')}
         </GlobalText>
       </View>
@@ -139,13 +141,18 @@ export default function SelectLanguageScreen() {
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#212121', paddingHorizontal: 34 }}>
+    <View style={{ flex: 1, backgroundColor: colors.background.primary, paddingHorizontal: 34 }}>
       {/* Top scrollable content */}
       <ScrollView style={{ marginTop: 30 }} showsVerticalScrollIndicator={false}>
         {/* Header */}
         <View style={{ alignItems: 'center', marginBottom: 32 }}>
           <GlobeIcon width={59} height={59} />
-          <GlobalText style={[typography.heading1, { marginTop: 16, textAlign: 'center' }]}>
+          <GlobalText
+            style={[
+              typography.heading1,
+              { marginTop: 16, textAlign: 'center', color: colors.text.primary },
+            ]}
+          >
             {t('select_language_screen.title')}
           </GlobalText>
 
@@ -156,6 +163,7 @@ export default function SelectLanguageScreen() {
                 textAlign: 'center',
                 marginTop: 18,
                 paddingHorizontal: 16,
+                color: colors.text.secondary,
               },
             ]}
           >
@@ -199,8 +207,10 @@ export default function SelectLanguageScreen() {
                     imageStyle={{ borderRadius: 12 }}
                   >
                     <View>
-                      <GlobalText style={typography.bodyText}>{lang.name}</GlobalText>
-                      <GlobalText style={[typography.smallText, { color: '#ddd' }]}>
+                      <GlobalText style={[typography.bodyText, { color: colors.text.primary }]}>
+                        {lang.name}
+                      </GlobalText>
+                      <GlobalText style={[typography.smallText, { color: colors.text.secondary }]}>
                         {lang.native_name}
                       </GlobalText>
                     </View>
@@ -211,13 +221,15 @@ export default function SelectLanguageScreen() {
                       flex: 1,
                       justifyContent: 'flex-end',
                       padding: 10,
-                      backgroundColor: '#2C2C2E',
+                      backgroundColor: colors.background.card,
                       borderRadius: 12,
                     }}
                   >
                     <View>
-                      <GlobalText style={typography.bodyText}>{lang.name}</GlobalText>
-                      <GlobalText style={[typography.smallText, { color: '#ddd' }]}>
+                      <GlobalText style={[typography.bodyText, { color: colors.text.primary }]}>
+                        {lang.name}
+                      </GlobalText>
+                      <GlobalText style={[typography.smallText, { color: colors.text.secondary }]}>
                         {lang.native_name}
                       </GlobalText>
                     </View>
@@ -230,7 +242,7 @@ export default function SelectLanguageScreen() {
                       position: 'absolute',
                       top: 8,
                       right: 8,
-                      backgroundColor: 'white',
+                      backgroundColor: colors.background.input,
                       borderRadius: 20,
                       padding: 2,
                     }}
@@ -248,7 +260,7 @@ export default function SelectLanguageScreen() {
       <View
         style={{
           paddingBottom: 24,
-          backgroundColor: '#212121',
+          backgroundColor: colors.background.primary,
           marginBottom: 50,
         }}
       >
@@ -274,7 +286,7 @@ export default function SelectLanguageScreen() {
             style={[
               typography.smallText,
               {
-                color: '#5C5C5C',
+                color: colors.text.muted,
                 fontSize: 12,
               },
             ]}

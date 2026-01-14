@@ -6,6 +6,7 @@ import Modal from 'react-native-modal';
 import { typography } from '../theme/typography';
 import { scaleSize, scaleFontSize } from '../utils/responsiveUtils';
 import { useTranslation } from 'react-i18next';
+import { useTheme } from '../contexts/ThemeContext';
 
 interface StyledAuthCheckPopupProps {
   isVisible: boolean;
@@ -27,6 +28,7 @@ const StyledAuthCheckPopup: React.FC<StyledAuthCheckPopupProps> = ({
   onCancel,
 }) => {
   const { t } = useTranslation();
+  const { colors } = useTheme();
 
   return (
     <Modal
@@ -39,19 +41,29 @@ const StyledAuthCheckPopup: React.FC<StyledAuthCheckPopupProps> = ({
       useNativeDriverForBackdrop={true}
       hideModalContentWhileAnimating={true}
     >
-      <View style={styles.container}>
+      <View style={[styles.container, { backgroundColor: colors.background.secondary }]}>
         {/* Title */}
-        <GlobalText style={[typography.heading2, styles.title]}>{title}</GlobalText>
+        <GlobalText style={[typography.heading2, styles.title, { color: colors.text.primary }]}>
+          {title}
+        </GlobalText>
 
         {/* Message */}
-        <GlobalText style={[typography.bodyText, styles.message]}>{message}</GlobalText>
+        <GlobalText style={[typography.bodyText, styles.message, { color: colors.text.muted }]}>
+          {message}
+        </GlobalText>
 
         {/* Buttons Container */}
         <View style={styles.buttonContainer}>
           {/* Cancel Button - only show if cancelButtonText is provided */}
           {cancelButtonText ? (
-            <TouchableOpacity style={styles.cancelButton} onPress={onCancel} activeOpacity={0.8}>
-              <GlobalText style={[typography.bodyText]}>{cancelButtonText}</GlobalText>
+            <TouchableOpacity
+              style={[styles.cancelButton, { borderColor: colors.text.primary }]}
+              onPress={onCancel}
+              activeOpacity={0.8}
+            >
+              <GlobalText style={[typography.bodyText, { color: colors.text.primary }]}>
+                {cancelButtonText}
+              </GlobalText>
             </TouchableOpacity>
           ) : null}
 
@@ -70,7 +82,9 @@ const StyledAuthCheckPopup: React.FC<StyledAuthCheckPopupProps> = ({
               end={{ x: 1, y: 0 }}
               style={styles.logoutButton}
             >
-              <GlobalText style={[typography.bodyText]}>{confirmButtonText}</GlobalText>
+              <GlobalText style={[typography.bodyText, { color: colors.text.inverse }]}>
+                {confirmButtonText}
+              </GlobalText>
             </LinearGradient>
           </TouchableOpacity>
         </View>
@@ -86,7 +100,6 @@ const styles = StyleSheet.create({
     margin: scaleSize(20),
   },
   container: {
-    backgroundColor: '#2A2A2A',
     borderRadius: scaleSize(10),
     padding: scaleSize(24),
     gap: scaleSize(24),
@@ -102,11 +115,9 @@ const styles = StyleSheet.create({
     elevation: 5,
   },
   title: {
-    color: '#FFFFFF',
     textAlign: 'center',
   },
   message: {
-    color: '#CCCCCC',
     textAlign: 'center',
     lineHeight: 22,
   },
@@ -124,7 +135,6 @@ const styles = StyleSheet.create({
   cancelButton: {
     backgroundColor: 'transparent',
     borderWidth: 1,
-    borderColor: '#ffffff',
     borderRadius: 25,
     paddingVertical: scaleSize(12),
     paddingHorizontal: scaleSize(16),
@@ -132,11 +142,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     minHeight: scaleSize(35),
     minWidth: scaleSize(120),
-  },
-  cancelButtonText: {
-    color: '#FFFFFF',
-    fontSize: scaleFontSize(16),
-    fontWeight: '500',
   },
   logoutButtonContainer: {
     minWidth: scaleSize(120),
@@ -150,11 +155,7 @@ const styles = StyleSheet.create({
     minHeight: scaleSize(35),
     minWidth: scaleSize(120),
   },
-  logoutButtonText: {
-    color: '#FFFFFF',
-    fontSize: scaleFontSize(16),
-    fontWeight: '500',
-  },
+  // Removed - using typography with theme-aware colors
 });
 
 export default StyledAuthCheckPopup;

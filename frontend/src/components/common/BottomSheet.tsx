@@ -10,6 +10,7 @@ import {
   Dimensions,
 } from 'react-native';
 import * as Haptics from 'expo-haptics';
+import { useTheme } from '../../contexts/ThemeContext';
 
 type Props = {
   visible: boolean;
@@ -47,11 +48,14 @@ const BottomSheet: React.FC<Props> = ({
   heightPercentage,
   maxHeightPercentage,
   showDragHandle = true,
-  backgroundColor = '#0F0F0F',
-  backdropColor = 'rgba(0, 0, 0, 0.01)',
+  backgroundColor,
+  backdropColor,
   containerStyle,
   enableHaptics = true,
 }) => {
+  const { colors } = useTheme();
+  const defaultBackgroundColor = backgroundColor || colors.background.primary;
+  const defaultBackdropColor = backdropColor || 'rgba(0, 0, 0, 0.01)';
   // Calculate effective height - percentage takes precedence
   const screenHeight = Dimensions.get('window').height;
   const effectiveHeight = heightPercentage ? (heightPercentage / 100) * screenHeight : height;
@@ -253,7 +257,7 @@ const BottomSheet: React.FC<Props> = ({
             style={[
               styles.backdrop,
               {
-                backgroundColor: backdropColor,
+                backgroundColor: defaultBackdropColor,
                 opacity: backdropAnim,
               },
             ]}
@@ -265,7 +269,7 @@ const BottomSheet: React.FC<Props> = ({
           style={[
             styles.container,
             {
-              backgroundColor,
+              backgroundColor: defaultBackgroundColor,
               // Fixed height when heightPercentage is set
               // Dynamic height (content-based) when maxHeightPercentage is set
               height: heightPercentage ? effectiveHeight : undefined,
@@ -282,7 +286,7 @@ const BottomSheet: React.FC<Props> = ({
           {/* Drag handle with dedicated pan responder for reliable swiping */}
           {showDragHandle && (
             <Animated.View {...handlePanResponder.panHandlers} style={styles.dragHandleArea}>
-              <View style={styles.dragHandle} />
+              <View style={[styles.dragHandle, { backgroundColor: colors.border.primary }]} />
             </Animated.View>
           )}
           {children}
@@ -323,7 +327,6 @@ const styles = StyleSheet.create({
     width: 40,
     height: 4,
     borderRadius: 2,
-    backgroundColor: '#666',
   },
 });
 

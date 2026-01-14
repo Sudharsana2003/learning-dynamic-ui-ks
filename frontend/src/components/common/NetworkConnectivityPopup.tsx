@@ -3,6 +3,7 @@ import { View, Modal, TouchableOpacity, Dimensions, ActivityIndicator } from 're
 import GlobalText from './GlobalText';
 import { MaterialIcons } from '@expo/vector-icons';
 import { NetworkConnectivityPopupProps } from '@/types/components';
+import { useTheme } from '../../contexts/ThemeContext';
 
 const { width } = Dimensions.get('window');
 
@@ -11,6 +12,8 @@ const NetworkConnectivityPopup: React.FC<NetworkConnectivityPopupProps> = ({
   onTryAgain,
   isRetrying = false,
 }) => {
+  const { colors } = useTheme();
+
   return (
     <Modal visible={isVisible} transparent animationType="fade" onRequestClose={() => {}}>
       <View
@@ -23,7 +26,7 @@ const NetworkConnectivityPopup: React.FC<NetworkConnectivityPopupProps> = ({
       >
         <View
           style={{
-            backgroundColor: '#fff',
+            backgroundColor: colors.background.input,
             borderRadius: 12,
             padding: 24,
             width: width * 0.85,
@@ -37,7 +40,7 @@ const NetworkConnectivityPopup: React.FC<NetworkConnectivityPopupProps> = ({
               width: 140,
               height: 140,
               borderRadius: 70,
-              backgroundColor: '#f5f5f5',
+              backgroundColor: colors.background.secondary,
               justifyContent: 'center',
               alignItems: 'center',
               marginBottom: 20,
@@ -53,7 +56,7 @@ const NetworkConnectivityPopup: React.FC<NetworkConnectivityPopupProps> = ({
                 fontSize: 22,
                 fontFamily: 'Roboto_700Bold',
                 textAlign: 'center',
-                color: '#333',
+                color: colors.text.primary,
                 marginBottom: 8,
               }}
             >
@@ -65,7 +68,7 @@ const NetworkConnectivityPopup: React.FC<NetworkConnectivityPopupProps> = ({
                 fontSize: 16,
                 fontFamily: 'Roboto_400Regular',
                 textAlign: 'center',
-                color: '#666',
+                color: colors.text.muted,
                 lineHeight: 22,
               }}
             >
@@ -78,7 +81,7 @@ const NetworkConnectivityPopup: React.FC<NetworkConnectivityPopupProps> = ({
             onPress={onTryAgain}
             disabled={isRetrying}
             style={{
-              backgroundColor: isRetrying ? '#ccc' : '#FF2D55',
+              backgroundColor: isRetrying ? colors.border.primary : colors.status.error,
               paddingVertical: 14,
               paddingHorizontal: 32,
               borderRadius: 8,
@@ -90,13 +93,18 @@ const NetworkConnectivityPopup: React.FC<NetworkConnectivityPopupProps> = ({
             }}
           >
             {isRetrying ? (
-              <ActivityIndicator size="small" color="#fff" />
+              <ActivityIndicator size="small" color={colors.text.primary} />
             ) : (
               <>
-                <MaterialIcons name="refresh" size={20} color="#fff" style={{ marginRight: 8 }} />
+                <MaterialIcons
+                  name="refresh"
+                  size={20}
+                  color={colors.text.primary}
+                  style={{ marginRight: 8 }}
+                />
                 <GlobalText
                   style={{
-                    color: '#fff',
+                    color: colors.text.primary,
                     fontSize: 16,
                     fontFamily: 'Roboto_600SemiBold',
                   }}

@@ -16,7 +16,6 @@ import PauseIcon from '@assets/videoPlayer/Pause.svg';
 import { VideoView } from 'expo-video';
 import { typography } from 'theme/typography';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { LayoutChangeEvent } from 'react-native';
 
 const { width, height } = Dimensions.get('window');
 
@@ -34,8 +33,6 @@ interface VideoPlayerWrapperProps {
   onZoomChange?: (isZoomed: boolean) => void;
   showOverlayUI?: boolean;
   onScreenTap?: () => void;
-  onTouch?: (e: any) => void;
-  onLayout?: (e: LayoutChangeEvent) => void;
 }
 
 const VideoPlayerWrapper: React.FC<VideoPlayerWrapperProps> = ({
@@ -51,8 +48,6 @@ const VideoPlayerWrapper: React.FC<VideoPlayerWrapperProps> = ({
   onZoomChange,
   showOverlayUI = true,
   onScreenTap,
-  onTouch,
-  onLayout,
 }) => {
   const insets = useSafeAreaInsets();
 
@@ -229,11 +224,7 @@ const VideoPlayerWrapper: React.FC<VideoPlayerWrapperProps> = ({
         )}
 
         <Pressable
-          onLayout={onLayout}
-          onPressIn={(e) => {
-            onTouch?.(e); // ← ADD
-            handlePressIn(); // ← existing logic
-          }}
+          onPressIn={handlePressIn}
           onPressOut={handlePressOut}
           onPress={onScreenTap}
           delayLongPress={500}

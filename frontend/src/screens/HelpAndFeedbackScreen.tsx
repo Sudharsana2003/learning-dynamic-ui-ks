@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import { View, StyleSheet, ScrollView, Pressable } from 'react-native';
 import GlobalText from '../components/common/GlobalText';
 import { useNavigation } from '@react-navigation/native';
@@ -9,6 +9,8 @@ import { typography } from '../theme/typography';
 import { scaleSize } from '../utils/responsiveUtils';
 import HelpCard from '@/components/helpScreen/HelpCard';
 import { trackScreenView } from '@/services/posthog';
+import { useTheme } from '../contexts/ThemeContext';
+import { ThemeColors } from '../theme/colors';
 
 // Icons
 import FaqIcon from '@/assets/helpPage/faq.svg';
@@ -22,6 +24,8 @@ type HelpAndFeedbackScreenNavigationProp = NativeStackNavigationProp<RootStackPa
 const HelpAndFeedbackScreen = () => {
   const { t } = useTranslation();
   const navigation = useNavigation<HelpAndFeedbackScreenNavigationProp>();
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
 
   useEffect(() => {
     trackScreenView('Help and Feedback');
@@ -52,11 +56,11 @@ const HelpAndFeedbackScreen = () => {
       <Pressable style={styles.header} onPress={handleGoBack}>
         <View style={styles.headerRow}>
           <LeftArrow width={scaleSize(8)} height={scaleSize(14)} />
-          <GlobalText style={[typography.heading1, styles.title]}>
+          <GlobalText style={[typography.heading1, { color: colors.text.primary }]}>
             {t('help_feedback.title', 'Help and Feedback')}
           </GlobalText>
         </View>
-        <GlobalText style={styles.subtitle}>
+        <GlobalText style={[styles.subtitle, { color: colors.text.secondary }]}>
           {t('help_feedback.subtitle', "We're here to assist you.")}
         </GlobalText>
       </Pressable>
@@ -96,44 +100,41 @@ const HelpAndFeedbackScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#0f0f0f',
-    paddingVertical: scaleSize(30),
-    paddingHorizontal: scaleSize(20),
-  },
-  logoContainer: {
-    alignSelf: 'flex-start',
-    marginBottom: scaleSize(16),
-  },
-  header: {
-    marginBottom: scaleSize(30),
-  },
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: scaleSize(8),
-  },
-  title: {
-    color: '#FFFFFF',
-  },
-  subtitle: {
-    color: '#929596',
-    fontSize: scaleSize(14),
-    marginTop: scaleSize(8),
-    marginLeft: scaleSize(16),
-  },
-  scrollView: {
-    flex: 1,
-  },
-  scrollContent: {
-    paddingTop: scaleSize(10),
-  },
-  cardsColumn: {
-    flexDirection: 'column',
-    gap: scaleSize(16),
-  },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    container: {
+      flex: 1,
+      paddingVertical: scaleSize(30),
+      paddingHorizontal: scaleSize(20),
+      backgroundColor: colors.background.primary,
+    },
+    logoContainer: {
+      alignSelf: 'flex-start',
+      marginBottom: scaleSize(16),
+    },
+    header: {
+      marginBottom: scaleSize(30),
+    },
+    headerRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: scaleSize(8),
+    },
+    subtitle: {
+      fontSize: scaleSize(14),
+      marginTop: scaleSize(8),
+      marginLeft: scaleSize(16),
+    },
+    scrollView: {
+      flex: 1,
+    },
+    scrollContent: {
+      paddingTop: scaleSize(10),
+    },
+    cardsColumn: {
+      flexDirection: 'column',
+      gap: scaleSize(16),
+    },
+  });
 
 export default HelpAndFeedbackScreen;

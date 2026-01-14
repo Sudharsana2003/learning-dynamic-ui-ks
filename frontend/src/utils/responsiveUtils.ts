@@ -124,31 +124,26 @@ export const FONT_SCALING_PROPS = {
  */
 export const getResponsiveTypography = () => ({
   heading1: {
-    color: '#fff',
     fontSize: scaleFontSize(24),
     fontFamily: 'Roboto_700Bold',
     ...FONT_SCALING_PROPS,
   },
   heading2: {
-    color: '#fff',
     fontSize: scaleFontSize(20),
     fontFamily: 'Roboto_600SemiBold',
     ...FONT_SCALING_PROPS,
   },
   smallText: {
-    color: '#fff',
     fontFamily: 'Roboto_400Regular',
     fontSize: scaleFontSize(14),
     ...FONT_SCALING_PROPS,
   },
   bodyText: {
-    color: '#fff',
     fontFamily: 'Roboto_400Regular',
     fontSize: scaleFontSize(16),
     ...FONT_SCALING_PROPS,
   },
   caption: {
-    color: '#666',
     fontFamily: 'Roboto_400Regular',
     fontSize: scaleFontSize(12),
     ...FONT_SCALING_PROPS,

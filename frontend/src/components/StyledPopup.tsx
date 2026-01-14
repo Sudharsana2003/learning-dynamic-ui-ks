@@ -6,6 +6,7 @@ import Modal from 'react-native-modal';
 import { typography } from '../theme/typography';
 import { scaleSize, scaleFontSize } from '../utils/responsiveUtils';
 import { useTranslation } from 'react-i18next';
+import { useTheme } from '../contexts/ThemeContext';
 
 interface StyledPopupAction {
   text: string;
@@ -36,6 +37,7 @@ const StyledPopup: React.FC<StyledPopupProps> = ({
   type = 'normal',
 }) => {
   const { t } = useTranslation();
+  const { colors } = useTheme();
 
   const getGradientColors = (): [string, string] => {
     return ['#CF2E4E', '#FF6B35'];
@@ -68,13 +70,19 @@ const StyledPopup: React.FC<StyledPopupProps> = ({
       useNativeDriverForBackdrop={true}
       hideModalContentWhileAnimating={true}
     >
-      <View style={styles.container}>
+      <View style={[styles.container, { backgroundColor: colors.background.secondary }]}>
         {/* Title */}
-        {title && <GlobalText style={[typography.heading2, styles.title]}>{title}</GlobalText>}
+        {title && (
+          <GlobalText style={[typography.heading2, styles.title, { color: colors.text.primary }]}>
+            {title}
+          </GlobalText>
+        )}
 
         {/* Message */}
         {message && (
-          <GlobalText style={[typography.bodyText, styles.message]}>{message}</GlobalText>
+          <GlobalText style={[typography.bodyText, styles.message, { color: colors.text.muted }]}>
+            {message}
+          </GlobalText>
         )}
 
         {/* Buttons Container */}
@@ -83,12 +91,14 @@ const StyledPopup: React.FC<StyledPopupProps> = ({
             {/* Secondary Button */}
             {secondaryAction && (
               <TouchableOpacity
-                style={styles.cancelButton}
+                style={[styles.cancelButton, { borderColor: colors.text.primary }]}
                 onPress={secondaryAction.onPress}
                 activeOpacity={0.8}
                 disabled={secondaryAction.disabled}
               >
-                <GlobalText style={[typography.bodyText]}>{secondaryAction.text}</GlobalText>
+                <GlobalText style={[typography.bodyText, { color: colors.text.primary }]}>
+                  {secondaryAction.text}
+                </GlobalText>
               </TouchableOpacity>
             )}
 
@@ -106,7 +116,9 @@ const StyledPopup: React.FC<StyledPopupProps> = ({
                   end={{ x: 1, y: 0 }}
                   style={[styles.logoutButton, primaryAction.disabled && styles.disabledButton]}
                 >
-                  <GlobalText style={[typography.bodyText]}>{primaryAction.text}</GlobalText>
+                  <GlobalText style={[typography.bodyText, { color: colors.text.inverse }]}>
+                    {primaryAction.text}
+                  </GlobalText>
                 </LinearGradient>
               </TouchableOpacity>
             )}
@@ -124,7 +136,6 @@ const styles = StyleSheet.create({
     margin: scaleSize(20),
   },
   container: {
-    backgroundColor: '#2A2A2A',
     borderRadius: scaleSize(10),
     padding: scaleSize(24),
     gap: scaleSize(24),
@@ -140,11 +151,9 @@ const styles = StyleSheet.create({
     elevation: 5,
   },
   title: {
-    color: '#FFFFFF',
     textAlign: 'center',
   },
   message: {
-    color: '#CCCCCC',
     textAlign: 'center',
     lineHeight: 22,
   },
@@ -163,7 +172,6 @@ const styles = StyleSheet.create({
   cancelButton: {
     backgroundColor: 'transparent',
     borderWidth: 1,
-    borderColor: '#fff',
     borderRadius: 25,
     paddingVertical: scaleSize(8),
     paddingHorizontal: scaleSize(40),

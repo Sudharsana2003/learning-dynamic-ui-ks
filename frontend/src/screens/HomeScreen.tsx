@@ -27,7 +27,9 @@ import {
   useEngagementAnalytics,
   useContentAnalytics,
 } from '../hooks/useAnalytics';
+import { useTheme } from '../contexts/ThemeContext';
 import { useErrorHandling } from '../hooks/useErrorHandling';
+import { ThemeColors } from '../theme/colors';
 import NetworkErrorFallback from '../components/NetworkErrorFallback';
 import ErrorBoundary from '../components/ErrorBoundary';
 import { ContinueWatchingSection } from '../components/ContinueWatchingSection';
@@ -60,6 +62,8 @@ const HomeScreen = () => {
   const isFocused = useIsFocused();
   const flatListRef = useRef<FlatList<Section>>(null);
   const { t } = useTranslation();
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
 
   // Toast hook for purchase success
   const { toastOpacity, toastMessage, toastSubMessage, showToast } = usePurchaseToast();
@@ -640,9 +644,13 @@ const HomeScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#0f0f0f' },
-  content: { paddingBottom: 24 },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: colors.background.primary,
+    },
+    content: { paddingBottom: 24 },
+  });
 
 export default HomeScreen;

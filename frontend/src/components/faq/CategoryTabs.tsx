@@ -2,6 +2,7 @@ import React from 'react';
 import { View, StyleSheet, ScrollView, Pressable } from 'react-native';
 import GlobalText from '../common/GlobalText';
 import { scaleSize } from '../../utils/responsiveUtils';
+import { useTheme } from '../../contexts/ThemeContext';
 
 interface Category {
   id: number;
@@ -19,6 +20,8 @@ const CategoryTabs: React.FC<CategoryTabsProps> = ({
   selectedCategoryId,
   onSelectCategory,
 }) => {
+  const { colors } = useTheme();
+
   return (
     <View style={styles.container}>
       <ScrollView
@@ -34,10 +37,18 @@ const CategoryTabs: React.FC<CategoryTabsProps> = ({
               style={styles.tab}
               onPress={() => onSelectCategory(category.id)}
             >
-              <GlobalText style={[styles.tabText, isSelected && styles.tabTextActive]}>
+              <GlobalText
+                style={[
+                  styles.tabText,
+                  { color: colors.text.muted },
+                  isSelected && { color: colors.text.primary },
+                ]}
+              >
                 {category.name}
               </GlobalText>
-              {isSelected && <View style={styles.underline} />}
+              {isSelected && (
+                <View style={[styles.underline, { backgroundColor: colors.text.primary }]} />
+              )}
             </Pressable>
           );
         })}
@@ -58,12 +69,8 @@ const styles = StyleSheet.create({
     position: 'relative',
   },
   tabText: {
-    color: '#929596',
     fontSize: scaleSize(14),
     fontFamily: 'Roboto_500Medium',
-  },
-  tabTextActive: {
-    color: '#FFFFFF',
   },
   underline: {
     position: 'absolute',
@@ -71,7 +78,6 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     height: scaleSize(2),
-    backgroundColor: '#FFFFFF',
     borderRadius: scaleSize(1),
   },
 });

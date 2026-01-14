@@ -5,6 +5,7 @@ import Modal from 'react-native-modal';
 import { typography } from '../../theme/typography';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTranslation } from 'react-i18next';
+import { useTheme } from '@/contexts/ThemeContext';
 
 interface ClearCacheModalProps {
   visible: boolean;
@@ -14,6 +15,7 @@ interface ClearCacheModalProps {
 
 const ClearCacheModal: React.FC<ClearCacheModalProps> = ({ visible, onClose, onConfirm }) => {
   const { t } = useTranslation();
+  const { colors } = useTheme();
   const handleClearCache = async () => {
     if (onConfirm) {
       await onConfirm();
@@ -30,13 +32,23 @@ const ClearCacheModal: React.FC<ClearCacheModalProps> = ({ visible, onClose, onC
       style={styles.modal}
     >
       <View style={styles.modalContainer}>
-        <View style={styles.modalContent}>
-          <GlobalText style={[typography.heading2, { textAlign: 'center', marginBottom: 30 }]}>
+        <View style={[styles.modalContent, { backgroundColor: colors.background.secondary }]}>
+          <GlobalText
+            style={[
+              typography.heading2,
+              { textAlign: 'center', marginBottom: 30, color: colors.text.primary },
+            ]}
+          >
             {t('clear_cache_modal.confirmation')}
           </GlobalText>
           <View style={styles.buttonContainer}>
-            <Pressable onPress={onClose} style={styles.cancelButton}>
-              <GlobalText style={typography.bodyText}>{t('clear_cache_modal.cancel')}</GlobalText>
+            <Pressable
+              onPress={onClose}
+              style={[styles.cancelButton, { borderColor: colors.text.primary }]}
+            >
+              <GlobalText style={[typography.bodyText, { color: colors.text.primary }]}>
+                {t('clear_cache_modal.cancel')}
+              </GlobalText>
             </Pressable>
             <Pressable onPress={handleClearCache}>
               <LinearGradient
@@ -45,7 +57,7 @@ const ClearCacheModal: React.FC<ClearCacheModalProps> = ({ visible, onClose, onC
                 end={{ x: 1, y: 0 }}
                 style={styles.confirmButton}
               >
-                <GlobalText style={[typography.bodyText]}>
+                <GlobalText style={[typography.bodyText, { color: '#FFFFFF' }]}>
                   {t('clear_cache_modal.clear')}
                 </GlobalText>
               </LinearGradient>
@@ -67,7 +79,6 @@ const styles = StyleSheet.create({
     maxWidth: 350,
   },
   modalContent: {
-    backgroundColor: '#212121',
     borderRadius: 8,
     alignItems: 'center',
     padding: 24,
@@ -80,7 +91,6 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     paddingHorizontal: 40,
     borderWidth: 1,
-    borderColor: '#fff',
     borderRadius: 25,
     alignItems: 'center',
     justifyContent: 'center',

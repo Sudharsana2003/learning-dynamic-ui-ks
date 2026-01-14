@@ -1,11 +1,14 @@
 import React, { useEffect } from 'react';
 import { View, Image, StyleSheet } from 'react-native';
+import { useTheme } from '@/contexts/ThemeContext';
 
 type Props = {
   onAnimationFinish: () => void;
 };
 
 const SplashScreen = ({ onAnimationFinish }: Props) => {
+  const { colors } = useTheme();
+
   useEffect(() => {
     const timer = setTimeout(() => {
       onAnimationFinish();
@@ -16,7 +19,7 @@ const SplashScreen = ({ onAnimationFinish }: Props) => {
 
   return (
     <View style={styles.container}>
-      <View style={[StyleSheet.absoluteFill, { backgroundColor: '#0F0F0F' }]} />
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.background.primary }]} />
       <Image source={require('../assets/kLogo.png')} style={styles.logo} resizeMode="contain" />
     </View>
   );

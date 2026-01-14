@@ -11,6 +11,7 @@ import { scaleSize } from '../utils/responsiveUtils';
 import GlobalText from './common/GlobalText';
 import ErrorAntenna from '../assets/errors/errorAntenna.svg';
 import RetryIcon from '../assets/errors/retry.svg';
+import { useTheme } from '../contexts/ThemeContext';
 
 interface NetworkErrorFallbackProps {
   error?: string;
@@ -25,33 +26,42 @@ export const NetworkErrorFallback: React.FC<NetworkErrorFallbackProps> = ({
   isRetrying = false,
   showOfflineIndicator = false,
 }) => {
+  const { colors } = useTheme();
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: colors.background.primary }]}>
       {/* Error Icon */}
       <View style={styles.iconContainer}>
         <ErrorAntenna width={scaleSize(126)} height={scaleSize(130)} />
       </View>
 
-      <GlobalText style={styles.message}>
+      <GlobalText style={[styles.message, { color: colors.text.muted }]}>
         Network connection error. Please check your network settings and try again
       </GlobalText>
 
       {/* Retry Button */}
       {onRetry && (
         <TouchableOpacity
-          style={[styles.retryButton, isRetrying && styles.retryButtonDisabled]}
+          style={[
+            styles.retryButton,
+            { borderColor: colors.text.primary },
+            isRetrying && { borderColor: colors.text.disabled },
+          ]}
           onPress={onRetry}
           disabled={isRetrying}
         >
           {isRetrying ? (
             <View style={styles.retryButtonContent}>
-              <ActivityIndicator color="#fff" size="small" />
-              <GlobalText style={styles.retryButtonText}>Retrying...</GlobalText>
+              <ActivityIndicator color={colors.text.primary} size="small" />
+              <GlobalText style={[styles.retryButtonText, { color: colors.text.primary }]}>
+                Retrying...
+              </GlobalText>
             </View>
           ) : (
             <View style={styles.retryButtonContent}>
               <RetryIcon width={scaleSize(16)} height={scaleSize(16)} />
-              <GlobalText style={styles.retryButtonText}>Try Again</GlobalText>
+              <GlobalText style={[styles.retryButtonText, { color: colors.text.primary }]}>
+                Try Again
+              </GlobalText>
             </View>
           )}
         </TouchableOpacity>
@@ -66,7 +76,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: scaleSize(32),
-    backgroundColor: '#000',
     gap: scaleSize(30),
   },
   iconContainer: {
@@ -79,19 +88,16 @@ const styles = StyleSheet.create({
   title: {
     fontSize: scaleSize(22),
     fontWeight: 'bold',
-    color: '#fff',
     marginBottom: scaleSize(12),
     textAlign: 'center',
   },
   message: {
-    color: '#ccc',
     textAlign: 'center',
     lineHeight: scaleSize(22),
   },
   retryButton: {
     backgroundColor: 'transparent',
     borderWidth: scaleSize(1),
-    borderColor: '#FFFFFF',
     borderRadius: scaleSize(30),
     paddingVertical: scaleSize(8),
     paddingHorizontal: scaleSize(8),
@@ -101,17 +107,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  retryButtonDisabled: {
-    backgroundColor: 'transparent',
-    borderColor: '#666',
-  },
   retryButtonContent: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: scaleSize(8),
   },
   retryButtonText: {
-    color: '#fff',
     fontSize: scaleSize(16),
     fontWeight: 'bold',
   },

@@ -3,6 +3,7 @@ import { View, StyleSheet, Animated } from 'react-native';
 import GlobalText from './GlobalText';
 import { typography } from '../../theme/typography';
 import CelebrationIcon from '../../assets/profilePage/Celebration.svg';
+import { useTheme } from '../../contexts/ThemeContext';
 
 interface StyledPurchaseSuccessfulToastProps {
   opacity: Animated.Value;
@@ -15,10 +16,13 @@ const StyledPurchaseSuccessfulToast: React.FC<StyledPurchaseSuccessfulToastProps
   message,
   subMessage,
 }) => {
+  const { colors } = useTheme();
+
   return (
     <Animated.View
       style={[
         styles.successToast,
+        { backgroundColor: colors.background.input },
         {
           opacity: opacity,
           transform: [
@@ -35,7 +39,9 @@ const StyledPurchaseSuccessfulToast: React.FC<StyledPurchaseSuccessfulToastProps
       <GlobalText style={[typography.smallText, styles.successToastText]}>
         {message} <CelebrationIcon />
       </GlobalText>
-      <GlobalText style={[typography.smallText, styles.successToastSubtext]}>
+      <GlobalText
+        style={[typography.smallText, styles.successToastSubtext, { color: colors.text.primary }]}
+      >
         {subMessage}
       </GlobalText>
     </Animated.View>
@@ -48,7 +54,6 @@ const styles = StyleSheet.create({
     bottom: 10,
     left: 20,
     right: 20,
-    backgroundColor: '#fff',
     borderRadius: 12,
     padding: 16,
     shadowColor: '#000',
@@ -69,7 +74,6 @@ const styles = StyleSheet.create({
   successToastSubtext: {
     fontSize: 14,
     opacity: 0.9,
-    color: '#000',
   },
 });
 

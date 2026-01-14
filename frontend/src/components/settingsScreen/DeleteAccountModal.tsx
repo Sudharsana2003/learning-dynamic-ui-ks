@@ -14,6 +14,7 @@ import { CommonActions } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
 import { usePopup } from '../../contexts/PopupContext';
 import { showErrorPopup } from '../../utils/popupUtils';
+import { useTheme } from '@/contexts/ThemeContext';
 
 interface DeleteAccountModalProps {
   visible: boolean;
@@ -24,6 +25,7 @@ type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
 const DeleteAccountModal: React.FC<DeleteAccountModalProps> = ({ visible, onClose }) => {
   const { t } = useTranslation();
+  const { colors } = useTheme();
   const [isLoading, setIsLoading] = useState(false);
   const { signOut } = useContext(AuthContext);
   const navigation = useNavigation<NavigationProp>();
@@ -62,19 +64,30 @@ const DeleteAccountModal: React.FC<DeleteAccountModalProps> = ({ visible, onClos
       style={styles.modal}
     >
       <View style={styles.modalContainer}>
-        <View style={styles.modalContent}>
-          <GlobalText style={[typography.heading2, { textAlign: 'center', marginBottom: 16 }]}>
+        <View style={[styles.modalContent, { backgroundColor: colors.background.secondary }]}>
+          <GlobalText
+            style={[
+              typography.heading2,
+              { textAlign: 'center', marginBottom: 16, color: colors.text.primary },
+            ]}
+          >
             {t('delete_account_modal.confirmation')}
           </GlobalText>
           <View style={styles.descriptionContainer}>
-            <InfoIcon size={20} color="#929596" />
-            <GlobalText style={[typography.smallText, styles.description]}>
+            <InfoIcon size={20} color={colors.text.muted} />
+            <GlobalText
+              style={[typography.smallText, styles.description, { color: colors.text.muted }]}
+            >
               {t('delete_account_modal.warning')}
             </GlobalText>
           </View>
           <View style={styles.buttonContainer}>
-            <Pressable onPress={onClose} style={styles.cancelButton} disabled={isLoading}>
-              <GlobalText style={typography.bodyText}>
+            <Pressable
+              onPress={onClose}
+              style={[styles.cancelButton, { borderColor: colors.text.primary }]}
+              disabled={isLoading}
+            >
+              <GlobalText style={[typography.bodyText, { color: colors.text.primary }]}>
                 {t('delete_account_modal.cancel')}
               </GlobalText>
             </Pressable>
@@ -86,9 +99,9 @@ const DeleteAccountModal: React.FC<DeleteAccountModalProps> = ({ visible, onClos
                 style={styles.confirmButton}
               >
                 {isLoading ? (
-                  <ActivityIndicator size="small" color="#FFFFFF" />
+                  <ActivityIndicator size="small" color={colors.text.inverse} />
                 ) : (
-                  <GlobalText style={[typography.bodyText]}>
+                  <GlobalText style={[typography.bodyText, { color: colors.text.inverse }]}>
                     {t('delete_account_modal.delete')}
                   </GlobalText>
                 )}
@@ -111,7 +124,6 @@ const styles = StyleSheet.create({
     maxWidth: 350,
   },
   modalContent: {
-    backgroundColor: '#212121',
     borderRadius: 8,
     alignItems: 'center',
     padding: 24,
@@ -124,7 +136,6 @@ const styles = StyleSheet.create({
     marginLeft: 8,
   },
   description: {
-    color: '#929596',
     textAlign: 'left',
     marginBottom: 24,
   },
@@ -136,7 +147,6 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     paddingHorizontal: 40,
     borderWidth: 1,
-    borderColor: '#fff',
     borderRadius: 25,
     alignItems: 'center',
     justifyContent: 'center',

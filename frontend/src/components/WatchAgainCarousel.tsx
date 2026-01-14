@@ -13,6 +13,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { WatchAgainSeries } from '../api/continueWatching';
 import { cardTypography } from '../theme/typography';
+import { useTheme } from '../contexts/ThemeContext';
 
 interface WatchAgainCarouselProps {
   series: WatchAgainSeries[];
@@ -29,17 +30,27 @@ export const WatchAgainCarousel: React.FC<WatchAgainCarouselProps> = ({
   onSeriesPress,
   isLoading = false,
 }) => {
+  const { colors } = useTheme();
   if (isLoading) {
     return (
       <View style={styles.container}>
-        <GlobalText style={styles.sectionTitle}>Watch it Again</GlobalText>
+        <GlobalText style={[styles.sectionTitle, { color: colors.text.primary }]}>
+          Watch it Again
+        </GlobalText>
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.scrollContainer}
         >
           {[1, 2, 3].map((index) => (
-            <View key={index} style={[styles.seriesCard, styles.loadingCard]} />
+            <View
+              key={index}
+              style={[
+                styles.seriesCard,
+                styles.loadingCard,
+                { backgroundColor: colors.background.card },
+              ]}
+            />
           ))}
         </ScrollView>
       </View>
@@ -50,7 +61,9 @@ export const WatchAgainCarousel: React.FC<WatchAgainCarouselProps> = ({
 
   return (
     <View style={styles.container}>
-      <GlobalText style={styles.sectionTitle}>Watch it Again</GlobalText>
+      <GlobalText style={[styles.sectionTitle, { color: colors.text.primary }]}>
+        Watch it Again
+      </GlobalText>
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
@@ -95,10 +108,16 @@ export const WatchAgainCarousel: React.FC<WatchAgainCarouselProps> = ({
             </View>
 
             <View style={styles.seriesInfo}>
-              <GlobalText style={styles.seriesTitle} numberOfLines={2}>
+              <GlobalText
+                style={[styles.seriesTitle, { color: colors.text.primary }]}
+                numberOfLines={2}
+              >
                 {item.show_title}
               </GlobalText>
-              <GlobalText style={styles.episodeInfo} numberOfLines={1}>
+              <GlobalText
+                style={[styles.episodeInfo, { color: colors.text.secondary }]}
+                numberOfLines={1}
+              >
                 {item.first_episode.episode_title}
               </GlobalText>
             </View>
@@ -127,7 +146,6 @@ const styles = StyleSheet.create({
   },
   loadingCard: {
     height: ITEM_HEIGHT + 60,
-    backgroundColor: '#2A2A2A',
     borderRadius: 8,
   },
   thumbnailContainer: {
@@ -157,7 +175,7 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
   },
   watchAgainText: {
-    color: '#FFFFFF',
+    color: '#FFFFFF', // Always white on green badge
     fontSize: 10,
     fontWeight: '600',
     textShadowColor: 'rgba(0,0,0,0.5)',

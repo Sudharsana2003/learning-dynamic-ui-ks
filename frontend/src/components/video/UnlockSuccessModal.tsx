@@ -6,6 +6,7 @@ import LottieView from 'lottie-react-native';
 import CoinIcon from '@assets/videoPlayer/episodeDrawerIcons/CoinIcon.svg';
 import { typography } from '../../theme/typography';
 import RightFullArrowIcon from '@assets/videoPlayer/RightFullArrowIcon.svg';
+import { useTheme } from '../../contexts/ThemeContext';
 interface UnlockSuccessModalProps {
   visible: boolean;
   episode?: { name?: string; title?: string } | null;
@@ -23,6 +24,7 @@ const UnlockSuccessModal: React.FC<UnlockSuccessModalProps> = ({
   onClose,
   onModalHide,
 }) => {
+  const { colors } = useTheme();
   const previousBalance = useMemo(
     () => Math.max(0, (newBalance ?? 0) + (coinsSpent ?? 0)),
     [newBalance, coinsSpent]
@@ -52,7 +54,7 @@ const UnlockSuccessModal: React.FC<UnlockSuccessModalProps> = ({
       onBackdropPress={onClose}
       onModalHide={onModalHide}
     >
-      <View style={styles.squareContainer}>
+      <View style={[styles.squareContainer, { backgroundColor: `${colors.background.primary}80` }]}>
         {/* Lottie Animation */}
         <LottieView
           source={require('@assets/animations/Unlock.json')}
@@ -65,12 +67,12 @@ const UnlockSuccessModal: React.FC<UnlockSuccessModalProps> = ({
 
         {/* Balance Row */}
         <View style={styles.balanceRow}>
-          <GlobalText style={[typography.smallText, styles.balanceLabel]}>
+          <GlobalText style={[typography.smallText, { marginRight: 4, color: colors.text.muted }]}>
             Your Balance:{' '}
           </GlobalText>
           <CoinIcon width={16} height={16} />
           <GlobalText style={typography.bodyText}> {previousBalance}</GlobalText>
-          <RightFullArrowIcon width={16} height={16} color="#929596" />
+          <RightFullArrowIcon width={16} height={16} color={colors.text.muted} />
           <CoinIcon width={16} height={16} />
           <GlobalText style={typography.bodyText}> {newBalance}</GlobalText>
         </View>
@@ -86,7 +88,6 @@ const styles = StyleSheet.create({
     margin: 0,
   },
   squareContainer: {
-    backgroundColor: '#00000080',
     borderRadius: 24,
     padding: 24,
     alignItems: 'center',
@@ -104,14 +105,6 @@ const styles = StyleSheet.create({
   balanceRow: {
     flexDirection: 'row',
     alignItems: 'center',
-  },
-  balanceLabel: {
-    marginRight: 4,
-    color: '#929596',
-  },
-  arrow: {
-    marginHorizontal: 6,
-    color: '#929596',
   },
 });
 

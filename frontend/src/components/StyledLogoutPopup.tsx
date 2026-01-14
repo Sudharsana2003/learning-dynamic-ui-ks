@@ -6,6 +6,7 @@ import Modal from 'react-native-modal';
 import { typography } from '../theme/typography';
 import { scaleSize, scaleFontSize } from '../utils/responsiveUtils';
 import { useTranslation } from 'react-i18next';
+import { useTheme } from '@/contexts/ThemeContext';
 
 interface StyledLogoutPopupProps {
   isVisible: boolean;
@@ -15,6 +16,7 @@ interface StyledLogoutPopupProps {
 
 const StyledLogoutPopup: React.FC<StyledLogoutPopupProps> = ({ isVisible, onCancel, onLogout }) => {
   const { t } = useTranslation();
+  const { colors } = useTheme();
 
   return (
     <Modal
@@ -27,7 +29,7 @@ const StyledLogoutPopup: React.FC<StyledLogoutPopupProps> = ({ isVisible, onCanc
       useNativeDriverForBackdrop={true}
       hideModalContentWhileAnimating={true}
     >
-      <View style={styles.container}>
+      <View style={[styles.container, { backgroundColor: colors.background.card }]}>
         {/* Title */}
         <GlobalText style={[typography.heading2, styles.title]}>
           {t('profile_screen.logout_message')}
@@ -36,7 +38,11 @@ const StyledLogoutPopup: React.FC<StyledLogoutPopupProps> = ({ isVisible, onCanc
         {/* Buttons Container */}
         <View style={styles.buttonContainer}>
           {/* Cancel Button */}
-          <TouchableOpacity style={styles.cancelButton} onPress={onCancel} activeOpacity={0.8}>
+          <TouchableOpacity
+            style={[styles.cancelButton, { borderColor: colors.text.primary }]}
+            onPress={onCancel}
+            activeOpacity={0.8}
+          >
             <GlobalText style={[typography.bodyText]}>{t('profile_screen.cancel')}</GlobalText>
           </TouchableOpacity>
 
@@ -68,7 +74,6 @@ const styles = StyleSheet.create({
     margin: scaleSize(20),
   },
   container: {
-    backgroundColor: '#2A2A2A',
     borderRadius: scaleSize(10),
     padding: scaleSize(24),
     gap: scaleSize(24),
@@ -84,7 +89,6 @@ const styles = StyleSheet.create({
     elevation: 5,
   },
   title: {
-    color: '#FFFFFF',
     textAlign: 'center',
   },
   buttonContainer: {
@@ -95,7 +99,6 @@ const styles = StyleSheet.create({
   cancelButton: {
     backgroundColor: 'transparent',
     borderWidth: 1,
-    borderColor: '#ffffff',
     borderRadius: 25,
     paddingVertical: scaleSize(12),
     paddingHorizontal: scaleSize(16),
@@ -105,7 +108,6 @@ const styles = StyleSheet.create({
     minWidth: scaleSize(120),
   },
   cancelButtonText: {
-    color: '#FFFFFF',
     fontSize: scaleFontSize(16),
     fontWeight: '500',
   },
@@ -121,11 +123,7 @@ const styles = StyleSheet.create({
     minHeight: scaleSize(35),
     minWidth: scaleSize(120),
   },
-  logoutButtonText: {
-    color: '#FFFFFF',
-    fontSize: scaleFontSize(16),
-    fontWeight: '500',
-  },
+  // Removed - using typography.bodyText which is already theme-aware
 });
 
 export default StyledLogoutPopup;

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useMemo } from 'react';
 import { View, StyleSheet, Animated, AccessibilityInfo } from 'react-native';
 import { scaleSize } from '../utils/responsiveUtils';
+import { useTheme } from '../contexts/ThemeContext';
 
 interface SearchResultSkeletonProps {
   /** Number of skeleton items to show */
@@ -8,6 +9,7 @@ interface SearchResultSkeletonProps {
 }
 
 const SearchResultSkeleton: React.FC<SearchResultSkeletonProps> = ({ count = 6 }) => {
+  const { colors } = useTheme();
   const shimmerAnim = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
@@ -68,29 +70,44 @@ const SearchResultSkeleton: React.FC<SearchResultSkeletonProps> = ({ count = 6 }
   return (
     <View style={styles.container}>
       {Array.from({ length: count }, (_, index) => (
-        <View key={index} style={styles.skeletonCard}>
+        <View
+          key={index}
+          style={[styles.skeletonCard, { backgroundColor: colors.background.card }]}
+        >
           {/* Rank placeholder */}
-          <View style={styles.rankPlaceholder}>
+          <View style={[styles.rankPlaceholder, { backgroundColor: colors.background.skeleton }]}>
             <Animated.View style={[styles.shimmerOverlay, shimmerStyle]} />
           </View>
 
           {/* Poster placeholder */}
-          <View style={styles.posterPlaceholder}>
+          <View style={[styles.posterPlaceholder, { backgroundColor: colors.background.skeleton }]}>
             <Animated.View style={[styles.shimmerOverlay, shimmerStyle]} />
           </View>
 
           {/* Content placeholder */}
           <View style={styles.contentPlaceholder}>
-            <View style={[styles.titlePlaceholder, { width: `${titleWidths[index]}%` }]}>
+            <View
+              style={[
+                styles.titlePlaceholder,
+                { width: `${titleWidths[index]}%`, backgroundColor: colors.background.skeleton },
+              ]}
+            >
               <Animated.View style={[styles.shimmerOverlay, shimmerStyle]} />
             </View>
-            <View style={[styles.subtitlePlaceholder, { width: `${subtitleWidths[index]}%` }]}>
+            <View
+              style={[
+                styles.subtitlePlaceholder,
+                { width: `${subtitleWidths[index]}%`, backgroundColor: colors.background.skeleton },
+              ]}
+            >
               <Animated.View style={[styles.shimmerOverlay, shimmerStyle]} />
             </View>
           </View>
 
           {/* Views pill placeholder */}
-          <View style={styles.viewsPillPlaceholder}>
+          <View
+            style={[styles.viewsPillPlaceholder, { backgroundColor: colors.background.skeleton }]}
+          >
             <Animated.View style={[styles.shimmerOverlay, shimmerStyle]} />
           </View>
         </View>
@@ -99,9 +116,6 @@ const SearchResultSkeleton: React.FC<SearchResultSkeletonProps> = ({ count = 6 }
   );
 };
 
-const CARD_BG = '#1B1B1B';
-const SKELETON_BG = '#2A2A2A';
-
 const styles = StyleSheet.create({
   container: {
     flex: 1,
@@ -109,7 +123,6 @@ const styles = StyleSheet.create({
   skeletonCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: CARD_BG,
     borderRadius: 8,
     paddingTop: scaleSize(8),
     paddingRight: scaleSize(16),
@@ -120,7 +133,6 @@ const styles = StyleSheet.create({
   rankPlaceholder: {
     width: 30,
     height: 20,
-    backgroundColor: SKELETON_BG,
     borderRadius: 4,
     marginRight: 10,
     overflow: 'hidden', // Important for shimmer effect
@@ -128,7 +140,6 @@ const styles = StyleSheet.create({
   posterPlaceholder: {
     width: 49,
     height: 66,
-    backgroundColor: SKELETON_BG,
     borderRadius: 6,
     marginRight: 10,
     overflow: 'hidden', // Important for shimmer effect
@@ -139,21 +150,18 @@ const styles = StyleSheet.create({
   },
   titlePlaceholder: {
     height: 16,
-    backgroundColor: SKELETON_BG,
     borderRadius: 4,
     marginBottom: 6,
     overflow: 'hidden', // Important for shimmer effect
   },
   subtitlePlaceholder: {
     height: 12,
-    backgroundColor: SKELETON_BG,
     borderRadius: 4,
     overflow: 'hidden', // Important for shimmer effect
   },
   viewsPillPlaceholder: {
     width: 60,
     height: 20,
-    backgroundColor: SKELETON_BG,
     borderRadius: 5,
     marginLeft: scaleSize(8),
     overflow: 'hidden', // Important for shimmer effect

@@ -18,6 +18,7 @@ import ErrorBoundary from './src/components/ErrorBoundary';
 import { authManager } from './src/utils/AuthManager';
 import { initializePostHog } from './src/services/posthog';
 import { hasCompletedOnboarding } from "./src/utils/onboardingStorage";
+import { useTheme } from "./src/contexts/ThemeContext";
 import './src/i18n';
 
 /**
@@ -61,7 +62,10 @@ import { LanguagesProvider } from "./src/contexts/LanguagesContext";
 import { PopupProvider } from "./src/contexts/PopupContext";
 import { ThemeProvider } from "./src/contexts/ThemeContext";
 import { AuthSync } from "./src/components/AuthSync";
+import { ThemeSync } from "./src/components/ThemeSync";
+// @ts-ignore
 import { registerForPushNotificationsAsync } from "./utils/notificationUtils";
+// @ts-ignore
 import { registerAllPushTokens } from "./services/notificationsAPI";
 import { getNotificationPreference } from "./src/utils/notificationPreferences";
 import * as Notifications from "expo-notifications";
@@ -103,14 +107,14 @@ export const AuthContext = createContext<AuthContextType>({
 /**
  * A small wrapper to ensure loading/Splash also respect safe areas.
  * You can use this pattern anywhere you render full-screen overlays.
+ * Uses theme background color to match app theme.
  */
 function SafeAreaFullscreen({ children }: { children: React.ReactNode }) {
-  // In case you want manual insets for special views:
-  // const insets = useSafeAreaInsets();
+  const { colors } = useTheme();
   return (
     <SafeAreaView
-      style={{ flex: 1, backgroundColor: '#000' }}
-      edges={['top', 'bottom']} // protect top & bottom bars
+      style={{ flex: 1, backgroundColor: colors.background.primary }}
+      edges={["top", "bottom"]} // protect top & bottom bars
     >
       {children}
     </SafeAreaView>
@@ -378,7 +382,7 @@ export default function App() {
           />
 
         <AuthContext.Provider value={auth}>
-          <ThemeProvider defaultTheme="dark" syncToBackend={true}>
+          <ThemeProvider defaultTheme="system" syncToBackend={true}>
             <UserBalanceProvider>
               <UserPreferencesProvider>
                 <LanguagesProvider>
@@ -386,6 +390,7 @@ export default function App() {
                     <PopupSetup />
                   {/* Sync user preferences from backend after authentication */}
                   <AuthSync isAuthenticated={isAuthenticated} />
+                  <ThemeSync />
 
                     {/* Show splash while initializing - splash animation covers init time */}
                     {showSplash || !isInitialized || hasSeenOnboarding === null ? (

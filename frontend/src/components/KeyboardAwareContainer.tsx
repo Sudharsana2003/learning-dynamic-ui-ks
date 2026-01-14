@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { TextInput, UIManager, findNodeHandle, Dimensions } from 'react-native';
+import { useTheme } from '@/contexts/ThemeContext';
 
 type KeyboardAwareContainerProps = {
   // Main content that should scroll when space is tight
@@ -89,12 +90,14 @@ const KeyboardAwareContainer: React.FC<KeyboardAwareContainerProps> = ({
   extraScrollHeight = 16,
   scrollEnabled = true,
   scrollProps,
-  backgroundColor = '#121212',
+  backgroundColor,
   initialScrollToBottom = true,
   stickToBottomOnKeyboard = true,
   enableFocusScroll = false,
   lockToBottomOnKeyboard = true,
 }) => {
+  const { colors } = useTheme();
+  const effectiveBackgroundColor = backgroundColor || colors.background.primary;
   const insets = useSafeAreaInsets();
   const [footerHeight, setFooterHeight] = useState(0);
   const scrollRef = useRef<any>(null);
@@ -252,7 +255,7 @@ const KeyboardAwareContainer: React.FC<KeyboardAwareContainerProps> = ({
 
   return (
     <KeyboardAvoidingView
-      style={[{ flex: 1, backgroundColor }, style]}
+      style={[{ flex: 1, backgroundColor: effectiveBackgroundColor }, style]}
       behavior={behavior}
       // On iOS, this ensures we account for any headers/navigation bars above.
       keyboardVerticalOffset={keyboardVerticalOffset}

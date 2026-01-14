@@ -12,6 +12,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { typography } from '../../theme/typography';
 import { scaleSize } from '../../utils/responsiveUtils';
 import { useTranslation } from 'react-i18next';
+import { useTheme } from '../../contexts/ThemeContext';
 
 interface ComingSoonPopupProps {
   visible: boolean;
@@ -21,6 +22,7 @@ interface ComingSoonPopupProps {
 
 const ComingSoonPopup: React.FC<ComingSoonPopupProps> = ({ visible, message, onClose }) => {
   const { t } = useTranslation();
+  const { colors } = useTheme();
   const scaleAnim = useRef(new Animated.Value(0)).current;
   const opacityAnim = useRef(new Animated.Value(0)).current;
 
@@ -71,6 +73,7 @@ const ComingSoonPopup: React.FC<ComingSoonPopupProps> = ({ visible, message, onC
             <Animated.View
               style={[
                 styles.container,
+                { backgroundColor: colors.background.card },
                 {
                   opacity: opacityAnim,
                   transform: [{ scale: scaleAnim }],
@@ -78,12 +81,18 @@ const ComingSoonPopup: React.FC<ComingSoonPopupProps> = ({ visible, message, onC
               ]}
             >
               {/* Title */}
-              <GlobalText style={[typography.heading2, styles.title]}>
+              <GlobalText
+                style={[typography.heading2, styles.title, { color: colors.text.primary }]}
+              >
                 {t('common.coming_soon_popup.title')}
               </GlobalText>
 
               {/* Message */}
-              <GlobalText style={[typography.bodyText, styles.message]}>{message}</GlobalText>
+              <GlobalText
+                style={[typography.bodyText, styles.message, { color: colors.border.primary }]}
+              >
+                {message}
+              </GlobalText>
 
               {/* OK Button */}
               <TouchableOpacity
@@ -97,7 +106,9 @@ const ComingSoonPopup: React.FC<ComingSoonPopupProps> = ({ visible, message, onC
                   end={{ x: 1, y: 0 }}
                   style={styles.button}
                 >
-                  <GlobalText style={[typography.bodyText, styles.buttonText]}>
+                  <GlobalText
+                    style={[typography.bodyText, styles.buttonText, { color: colors.text.primary }]}
+                  >
                     {t('common.ok')}
                   </GlobalText>
                 </LinearGradient>
@@ -118,7 +129,6 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent',
   },
   container: {
-    backgroundColor: '#2A2A2A',
     borderRadius: scaleSize(10),
     padding: scaleSize(24),
     gap: scaleSize(24),
@@ -134,11 +144,9 @@ const styles = StyleSheet.create({
     elevation: 10,
   },
   title: {
-    color: '#FFFFFF',
     textAlign: 'center',
   },
   message: {
-    color: '#CCCCCC',
     textAlign: 'center',
     lineHeight: 22,
   },
@@ -153,7 +161,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   buttonText: {
-    color: '#FFFFFF',
     fontWeight: '600',
   },
 });

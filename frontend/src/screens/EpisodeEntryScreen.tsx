@@ -3,6 +3,7 @@ import { View, ActivityIndicator, Text, Platform } from 'react-native';
 import { useRoute, useNavigation } from '@react-navigation/native';
 import { getEpisodeDetail } from 'api/video';
 import { trackEvent } from '@/services/posthog';
+import { useTheme } from '../contexts/ThemeContext';
 
 /**
  * This lightweight gate screen is the deep link target for paths like /video/:episodeId.
@@ -22,6 +23,7 @@ const EpisodeEntryScreen: React.FC = () => {
   const route = useRoute();
   const navigation = useNavigation<any>();
   const { episodeId, showId } = route.params as RouteParams;
+  const { colors } = useTheme();
 
   useEffect(() => {
     let cancelled = false;
@@ -79,10 +81,17 @@ const EpisodeEntryScreen: React.FC = () => {
 
   return (
     <View
-      style={{ flex: 1, backgroundColor: 'black', alignItems: 'center', justifyContent: 'center' }}
+      style={{
+        flex: 1,
+        backgroundColor: colors.background.primary,
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
     >
-      <ActivityIndicator color="#fff" />
-      {!episodeId && <Text style={{ color: 'black', marginTop: 12 }}>Redirecting…</Text>}
+      <ActivityIndicator color={colors.text.primary} />
+      {!episodeId && (
+        <Text style={{ color: colors.background.primary, marginTop: 12 }}>Redirecting…</Text>
+      )}
     </View>
   );
 };

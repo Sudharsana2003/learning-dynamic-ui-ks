@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   View,
   StyleSheet,
@@ -22,6 +22,8 @@ import FormDropdown from '@/components/form/FormDropdown';
 import ImageUploader from '@/components/form/ImageUploader';
 import SuccessPopup from '@/components/form/SuccessPopup';
 import { createSupportTicket } from '@/api/ticket';
+import { useTheme } from '../contexts/ThemeContext';
+import { ThemeColors } from '../theme/colors';
 
 // Icons
 import LeftArrow from '@/assets/profilePage/LeftArrow.svg';
@@ -41,6 +43,8 @@ const ISSUE_CATEGORIES = [
 const SupportTicketScreen = () => {
   const { t } = useTranslation();
   const navigation = useNavigation<SupportTicketScreenNavigationProp>();
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
 
   // Form state
   const [email, setEmail] = useState('');
@@ -157,11 +161,11 @@ const SupportTicketScreen = () => {
         <Pressable style={styles.header} onPress={handleGoBack}>
           <View style={styles.headerRow}>
             <LeftArrow width={scaleSize(8)} height={scaleSize(14)} />
-            <GlobalText style={[typography.heading1, styles.title]}>
+            <GlobalText style={[typography.heading1, styles.title, { color: colors.text.primary }]}>
               {t('support_ticket.title', 'Create Support Ticket')}
             </GlobalText>
           </View>
-          <GlobalText style={styles.subtitle}>
+          <GlobalText style={[styles.subtitle, { color: colors.text.secondary }]}>
             {t('support_ticket.subtitle', 'Get personalized help from our team')}
           </GlobalText>
         </Pressable>
@@ -211,7 +215,9 @@ const SupportTicketScreen = () => {
 
           {errorMessage ? (
             <View style={styles.errorContainer}>
-              <GlobalText style={styles.errorText}>{errorMessage}</GlobalText>
+              <GlobalText style={[styles.errorText, { color: colors.status.error }]}>
+                {errorMessage}
+              </GlobalText>
             </View>
           ) : null}
 
@@ -233,7 +239,7 @@ const SupportTicketScreen = () => {
               end={{ x: 1, y: 0 }}
               style={styles.submitGradient}
             >
-              <GlobalText style={styles.submitButtonText}>
+              <GlobalText style={[styles.submitButtonText, { color: colors.text.primary }]}>
                 {isSubmitting
                   ? t('support_ticket.submitting_button', 'Submitting...')
                   : t('support_ticket.submit_button', 'Submit Ticket')}
@@ -258,75 +264,75 @@ const SupportTicketScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#0f0f0f',
-    paddingVertical: scaleSize(30),
-    paddingHorizontal: scaleSize(20),
-  },
-  keyboardAvoid: {
-    flex: 1,
-  },
-  logoContainer: {
-    alignSelf: 'flex-start',
-    marginBottom: scaleSize(16),
-  },
-  header: {
-    marginBottom: scaleSize(24),
-  },
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: scaleSize(8),
-  },
-  title: {
-    color: '#FFFFFF',
-  },
-  subtitle: {
-    color: '#929596',
-    fontSize: scaleSize(14),
-    marginTop: scaleSize(8),
-    marginLeft: scaleSize(16),
-  },
-  scrollView: {
-    flex: 1,
-  },
-  scrollContent: {
-    paddingTop: scaleSize(10),
-    paddingBottom: scaleSize(40),
-  },
-  submitButton: {
-    marginTop: scaleSize(16),
-    borderRadius: scaleSize(8),
-    overflow: 'hidden',
-  },
-  submitButtonDisabled: {
-    opacity: 0.7,
-  },
-  submitGradient: {
-    paddingVertical: scaleSize(16),
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  submitButtonText: {
-    color: '#FFFFFF',
-    fontSize: scaleSize(16),
-    fontFamily: 'Roboto_600SemiBold',
-  },
-  errorContainer: {
-    marginTop: scaleSize(12),
-    padding: scaleSize(12),
-    backgroundColor: 'rgba(207, 46, 78, 0.1)',
-    borderRadius: scaleSize(8),
-    borderWidth: 1,
-    borderColor: 'rgba(207, 46, 78, 0.3)',
-  },
-  errorText: {
-    color: '#CF2E4E',
-    fontSize: scaleSize(14),
-    textAlign: 'center',
-  },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    container: {
+      flex: 1,
+      paddingVertical: scaleSize(30),
+      paddingHorizontal: scaleSize(20),
+      backgroundColor: colors.background.primary,
+    },
+    keyboardAvoid: {
+      flex: 1,
+    },
+    logoContainer: {
+      alignSelf: 'flex-start',
+      marginBottom: scaleSize(16),
+    },
+    header: {
+      marginBottom: scaleSize(24),
+    },
+    headerRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: scaleSize(8),
+    },
+    title: {
+      color: '#FFFFFF',
+    },
+    subtitle: {
+      fontSize: scaleSize(14),
+      marginTop: scaleSize(8),
+      marginLeft: scaleSize(16),
+    },
+    scrollView: {
+      flex: 1,
+    },
+    scrollContent: {
+      paddingTop: scaleSize(10),
+      paddingBottom: scaleSize(40),
+    },
+    submitButton: {
+      marginTop: scaleSize(16),
+      borderRadius: scaleSize(8),
+      overflow: 'hidden',
+    },
+    submitButtonDisabled: {
+      opacity: 0.7,
+    },
+    submitGradient: {
+      paddingVertical: scaleSize(16),
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    submitButtonText: {
+      color: '#FFFFFF',
+      fontSize: scaleSize(16),
+      fontFamily: 'Roboto_600SemiBold',
+    },
+    errorContainer: {
+      marginTop: scaleSize(12),
+      padding: scaleSize(12),
+      backgroundColor: 'rgba(207, 46, 78, 0.1)',
+      borderRadius: scaleSize(8),
+      borderWidth: 1,
+      borderColor: 'rgba(207, 46, 78, 0.3)',
+    },
+    errorText: {
+      color: '#CF2E4E',
+      fontSize: scaleSize(14),
+      textAlign: 'center',
+    },
+  });
 
 export default SupportTicketScreen;

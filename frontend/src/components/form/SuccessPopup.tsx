@@ -4,6 +4,7 @@ import GlobalText from '../common/GlobalText';
 import { LinearGradient } from 'expo-linear-gradient';
 import Modal from 'react-native-modal';
 import { scaleSize } from '../../utils/responsiveUtils';
+import { useTheme } from '@/contexts/ThemeContext';
 
 interface SuccessPopupProps {
   isVisible: boolean;
@@ -20,6 +21,8 @@ const SuccessPopup: React.FC<SuccessPopupProps> = ({
   buttonText = 'Confirm',
   onConfirm,
 }) => {
+  const { colors } = useTheme();
+
   return (
     <Modal
       isVisible={isVisible}
@@ -31,13 +34,13 @@ const SuccessPopup: React.FC<SuccessPopupProps> = ({
       useNativeDriverForBackdrop={true}
       hideModalContentWhileAnimating={true}
     >
-      <View style={styles.container}>
+      <View style={[styles.container, { backgroundColor: colors.background.card }]}>
         {/* Green Checkmark Icon */}
         <View style={styles.iconContainer}>
           <View style={styles.checkCircle}>
             <View style={styles.checkmark}>
-              <View style={styles.checkmarkShort} />
-              <View style={styles.checkmarkLong} />
+              <View style={[styles.checkmarkShort, { backgroundColor: colors.text.primary }]} />
+              <View style={[styles.checkmarkLong, { backgroundColor: colors.text.primary }]} />
             </View>
           </View>
         </View>
@@ -46,7 +49,7 @@ const SuccessPopup: React.FC<SuccessPopupProps> = ({
         <GlobalText style={styles.title}>{title}</GlobalText>
 
         {/* Message */}
-        <GlobalText style={styles.message}>{message}</GlobalText>
+        <GlobalText style={[styles.message, { color: colors.text.muted }]}>{message}</GlobalText>
 
         {/* Confirm Button with Gradient */}
         <TouchableOpacity style={styles.buttonContainer} onPress={onConfirm} activeOpacity={0.8}>
@@ -71,7 +74,6 @@ const styles = StyleSheet.create({
     margin: scaleSize(20),
   },
   container: {
-    backgroundColor: '#2A2A2A',
     borderRadius: scaleSize(10),
     padding: scaleSize(24),
     width: '100%',
@@ -106,7 +108,6 @@ const styles = StyleSheet.create({
     position: 'absolute',
     width: scaleSize(8),
     height: scaleSize(3),
-    backgroundColor: '#FFFFFF',
     borderRadius: 1,
     transform: [{ rotate: '45deg' }],
     left: scaleSize(2),
@@ -116,21 +117,18 @@ const styles = StyleSheet.create({
     position: 'absolute',
     width: scaleSize(16),
     height: scaleSize(3),
-    backgroundColor: '#FFFFFF',
     borderRadius: 1,
     transform: [{ rotate: '-45deg' }],
     left: scaleSize(6),
     top: scaleSize(8),
   },
   title: {
-    color: '#FFFFFF',
     fontSize: scaleSize(18),
     fontFamily: 'Roboto_600SemiBold',
     textAlign: 'center',
     marginBottom: scaleSize(8),
   },
   message: {
-    color: '#CCCCCC',
     fontSize: scaleSize(14),
     fontFamily: 'Roboto_400Regular',
     textAlign: 'center',
@@ -148,7 +146,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   buttonText: {
-    color: '#FFFFFF',
+    color: '#FFFFFF', // Always white on gradient button
     fontSize: scaleSize(14),
     fontFamily: 'Roboto_500Medium',
   },

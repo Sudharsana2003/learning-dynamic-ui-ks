@@ -11,6 +11,7 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import GlobalText from '../common/GlobalText';
 import { scaleSize } from '../../utils/responsiveUtils';
+import { useTheme } from '../../contexts/ThemeContext';
 
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
   UIManager.setLayoutAnimationEnabledExperimental(true);
@@ -29,6 +30,7 @@ const ExpandableCard: React.FC<ExpandableCardProps> = ({
   isExpanded: controlledExpanded,
   onToggle,
 }) => {
+  const { colors, isDark } = useTheme();
   const [internalExpanded, setInternalExpanded] = useState(false);
   const isExpanded = controlledExpanded ?? internalExpanded;
 
@@ -55,7 +57,11 @@ const ExpandableCard: React.FC<ExpandableCardProps> = ({
     outputRange: ['0deg', '180deg'],
   });
 
-  const gradientColors: [string, string] = ['#0F0F0F', '#3D1A1A'];
+  // Gradient colors adapt to theme
+  const gradientColors: [string, string] = [
+    colors.background.primary,
+    isDark ? '#3D1A1A' : colors.background.secondary,
+  ];
 
   if (isExpanded) {
     return (
@@ -65,14 +71,16 @@ const ExpandableCard: React.FC<ExpandableCardProps> = ({
             colors={gradientColors}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 0.2 }}
-            style={styles.container}
+            style={[styles.container, { borderColor: colors.border.secondary }]}
           >
             <View style={styles.header}>
-              <GlobalText style={styles.question}>{question}</GlobalText>
+              <GlobalText style={[styles.question, { color: colors.text.muted }]}>
+                {question}
+              </GlobalText>
               <Animated.View
                 style={[styles.iconContainer, { transform: [{ rotate: rotateInterpolate }] }]}
               >
-                <ChevronDownIcon />
+                <ChevronDownIcon color={colors.text.muted} />
               </Animated.View>
             </View>
           </LinearGradient>
@@ -82,34 +90,37 @@ const ExpandableCard: React.FC<ExpandableCardProps> = ({
           colors={gradientColors}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 0.2 }}
-          style={styles.answerBox}
+          style={[styles.answerBox, { borderColor: colors.border.secondary }]}
         >
-          <GlobalText style={styles.answer}>{answer}</GlobalText>
+          <GlobalText style={[styles.answer, { color: colors.text.muted }]}>{answer}</GlobalText>
         </LinearGradient>
       </View>
     );
   }
 
   return (
-    <Pressable style={styles.container} onPress={handleToggle}>
+    <Pressable
+      style={[styles.container, { borderColor: colors.border.secondary }]}
+      onPress={handleToggle}
+    >
       <View style={styles.header}>
-        <GlobalText style={styles.question} numberOfLines={2}>
+        <GlobalText style={[styles.question, { color: colors.text.muted }]} numberOfLines={2}>
           {question}
         </GlobalText>
         <Animated.View
           style={[styles.iconContainer, { transform: [{ rotate: rotateInterpolate }] }]}
         >
-          <ChevronDownIcon />
+          <ChevronDownIcon color={colors.text.muted} />
         </Animated.View>
       </View>
     </Pressable>
   );
 };
 
-const ChevronDownIcon = () => (
+const ChevronDownIcon = ({ color }: { color: string }) => (
   <View style={styles.chevron}>
-    <View style={styles.chevronLeft} />
-    <View style={styles.chevronRight} />
+    <View style={[styles.chevronLeft, { backgroundColor: color }]} />
+    <View style={[styles.chevronRight, { backgroundColor: color }]} />
   </View>
 );
 
@@ -121,7 +132,6 @@ const styles = StyleSheet.create({
   container: {
     borderRadius: scaleSize(8),
     borderWidth: 2,
-    borderColor: '#3A3A3A',
     paddingHorizontal: scaleSize(16),
     paddingVertical: scaleSize(14),
     marginBottom: scaleSize(12),
@@ -134,7 +144,6 @@ const styles = StyleSheet.create({
   },
   question: {
     flex: 1,
-    color: '#929596',
     fontSize: scaleSize(14),
     fontFamily: 'Roboto_400Regular',
     lineHeight: scaleSize(20),
@@ -149,13 +158,11 @@ const styles = StyleSheet.create({
   answerBox: {
     borderRadius: scaleSize(8),
     borderWidth: 2,
-    borderColor: '#3A3A3A',
     paddingHorizontal: scaleSize(16),
     paddingVertical: scaleSize(14),
     overflow: 'hidden',
   },
   answer: {
-    color: '#929596',
     fontSize: scaleSize(14),
     fontFamily: 'Roboto_400Regular',
     lineHeight: scaleSize(21),
@@ -169,7 +176,6 @@ const styles = StyleSheet.create({
     position: 'absolute',
     width: scaleSize(8),
     height: scaleSize(2),
-    backgroundColor: '#929596',
     borderRadius: 1,
     transform: [{ rotate: '45deg' }],
     left: 0,
@@ -179,7 +185,6 @@ const styles = StyleSheet.create({
     position: 'absolute',
     width: scaleSize(8),
     height: scaleSize(2),
-    backgroundColor: '#929596',
     borderRadius: 1,
     transform: [{ rotate: '-45deg' }],
     right: 0,

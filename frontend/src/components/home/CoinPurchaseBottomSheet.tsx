@@ -9,6 +9,7 @@ import CoinIcon from '../../assets/homeScreen/SingleCoin.svg';
 import CloseIcon from '@assets/CloseIcon';
 import { useTranslation } from 'react-i18next';
 import { useUserBalance } from 'contexts/UserBalanceContext';
+import { useTheme } from '../../contexts/ThemeContext';
 
 interface CoinPurchaseBottomSheetProps {
   isVisible: boolean;
@@ -24,6 +25,7 @@ const CoinPurchaseBottomSheet: React.FC<CoinPurchaseBottomSheetProps> = ({
   onPurchaseSuccess,
 }) => {
   const { t } = useTranslation();
+  const { colors } = useTheme();
   const { balance: userBalance, refreshBalance } = useUserBalance();
 
   useEffect(() => {
@@ -58,21 +60,32 @@ const CoinPurchaseBottomSheet: React.FC<CoinPurchaseBottomSheetProps> = ({
       coverScreen
       statusBarTranslucent
     >
-      <ScrollView style={styles.bottomContainer} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        style={[
+          styles.bottomContainer,
+          {
+            backgroundColor: `${colors.background.secondary}E6`,
+            borderColor: colors.border.primary,
+          },
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
         {/* Close Button */}
         <Pressable style={styles.closeButton} onPress={onClose}>
-          <CloseIcon size={24} color="#FFFFFF" />
+          <CloseIcon size={24} color={colors.text.primary} />
         </Pressable>
 
         {/* Header */}
         <View style={styles.header}>
           <View style={styles.balanceRow}>
-            <GlobalText style={typography.heading1}>{t('coin_purchase_modal.title')}</GlobalText>
+            <GlobalText style={[typography.heading1, { color: colors.text.primary }]}>
+              {t('coin_purchase_modal.title')}
+            </GlobalText>
           </View>
         </View>
 
         <View style={styles.profileMessageContainer}>
-          <GlobalText style={styles.messageText}>
+          <GlobalText style={[styles.messageText, { color: colors.text.secondary }]}>
             {t('coin_purchase_modal.profile_message')}
           </GlobalText>
         </View>
@@ -96,13 +109,11 @@ const styles = StyleSheet.create({
   // Container styles
 
   bottomContainer: {
-    backgroundColor: 'rgba(33,33,33,0.9)',
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     padding: 16,
     maxHeight: '85%',
     borderTopWidth: 1,
-    borderColor: '#5C5C5C',
     borderLeftWidth: 1,
     borderRightWidth: 1,
     borderBottomWidth: 0,
@@ -128,12 +139,10 @@ const styles = StyleSheet.create({
   },
   balanceLabel: {
     ...typography.smallText,
-    color: '#929596',
     fontSize: 14,
   },
   balanceValue: {
     ...typography.smallText,
-    color: '#FFFFFF',
     fontSize: 14,
     fontWeight: '600',
   },
@@ -144,7 +153,6 @@ const styles = StyleSheet.create({
   },
   messageText: {
     ...typography.bodyText,
-    color: '#FFFFFF',
     textAlign: 'center',
     fontSize: 16,
     fontWeight: '500',

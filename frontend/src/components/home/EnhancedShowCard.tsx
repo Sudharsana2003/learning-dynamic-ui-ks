@@ -15,6 +15,7 @@ import { Show } from '../../types/types';
 import { scaleSize } from '../../utils/responsiveUtils';
 import ReserveIcon from '@assets/homeScreen/ReserveButton.svg';
 import { cardTypography } from '../../theme/typography';
+import { useTheme } from '../../contexts/ThemeContext';
 
 type Variant = 'default' | 'comingSoon' | 'wide' | 'enhanced';
 
@@ -44,6 +45,7 @@ const EnhancedShowCard = React.memo(function EnhancedShowCard({
   variant = 'enhanced',
   onReservePress,
 }: Props) {
+  const { colors } = useTheme();
   const { W, H, IMAGE_H } = enhancedCardMetrics();
 
   // Safety check: return null if show data is invalid
@@ -95,7 +97,7 @@ const EnhancedShowCard = React.memo(function EnhancedShowCard({
               <GlobalText
                 style={{
                   fontSize: 12,
-                  color: '#FFFFFF',
+                  color: colors.text.primary,
                   marginLeft: scaleSize(6),
                 }}
               >
@@ -107,8 +109,8 @@ const EnhancedShowCard = React.memo(function EnhancedShowCard({
 
         {/* Episode count badge on image (subtle) */}
         {show.episode_count && show.episode_count > 0 && (
-          <View style={styles.episodeBadge}>
-            <GlobalText style={styles.episodeBadgeText}>
+          <View style={[styles.episodeBadge, { backgroundColor: colors.background.secondary }]}>
+            <GlobalText style={[styles.episodeBadgeText, { color: colors.text.primary }]}>
               {show.episode_count} {show.episode_count === 1 ? 'Episode' : 'Episodes'}
             </GlobalText>
           </View>
@@ -117,10 +119,10 @@ const EnhancedShowCard = React.memo(function EnhancedShowCard({
 
       {/* Title and Genre Info */}
       <View style={styles.infoContainer}>
-        <GlobalText style={styles.title} numberOfLines={2}>
+        <GlobalText style={[styles.title, { color: colors.text.primary }]} numberOfLines={2}>
           {show?.title}
         </GlobalText>
-        <GlobalText style={styles.genre} numberOfLines={1}>
+        <GlobalText style={[styles.genre, { color: colors.text.secondary }]} numberOfLines={1}>
           {show?.genre?.name}
         </GlobalText>
       </View>
@@ -163,7 +165,6 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: scaleSize(12),
     right: scaleSize(12),
-    backgroundColor: '#212121',
     paddingHorizontal: scaleSize(8),
     paddingVertical: scaleSize(4),
     borderRadius: 5,

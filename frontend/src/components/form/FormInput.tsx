@@ -2,6 +2,7 @@ import React from 'react';
 import { View, TextInput, StyleSheet, TextInputProps } from 'react-native';
 import GlobalText from '../common/GlobalText';
 import { scaleSize } from '../../utils/responsiveUtils';
+import { useTheme } from '@/contexts/ThemeContext';
 
 interface FormInputProps extends TextInputProps {
   label: string;
@@ -16,17 +17,24 @@ const FormInput: React.FC<FormInputProps> = ({
   style,
   ...props
 }) => {
+  const { colors } = useTheme();
+
   return (
     <View style={styles.container}>
-      <GlobalText style={styles.label}>{label}</GlobalText>
+      <GlobalText style={[styles.label, { color: colors.text.primary }]}>{label}</GlobalText>
       <TextInput
         style={[
           styles.input,
+          {
+            backgroundColor: colors.background.input,
+            borderColor: colors.border.primary,
+            color: colors.text.primary,
+          },
           multiline && styles.multilineInput,
           multiline && { height: scaleSize(numberOfLines * 24 + 24) },
           style,
         ]}
-        placeholderTextColor="#999999"
+        placeholderTextColor={colors.text.disabled}
         autoCapitalize="none"
         autoCorrect={false}
         multiline={multiline}
@@ -43,19 +51,15 @@ const styles = StyleSheet.create({
     marginBottom: scaleSize(20),
   },
   label: {
-    color: '#FFFFFF',
     fontSize: scaleSize(14),
     fontFamily: 'Roboto_500Medium',
     marginBottom: scaleSize(8),
   },
   input: {
-    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#E5E5E5',
     borderRadius: scaleSize(8),
     paddingHorizontal: scaleSize(16),
     paddingVertical: scaleSize(12),
-    color: '#1A1A1A',
     fontSize: scaleSize(14),
     fontFamily: 'Roboto_400Regular',
   },
