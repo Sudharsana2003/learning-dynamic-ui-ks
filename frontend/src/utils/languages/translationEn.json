@@ -432,5 +432,13 @@
     "skip": "Skip",
     "next": "Next",
     "get_started": "Get Started"
+  },
+  "my_wallet_screen": {
+    "title": "My Wallet",
+    "reward_coins": "Reward Coins",
+    "top_up": "Top Up",
+    "transaction_history": "Transaction History",
+    "consumption_records": "Consumption Records",
+    "autoplay_next_video": "Autoplay next video"
   }
 }

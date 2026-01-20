@@ -369,25 +369,44 @@ const ProfileScreen = () => {
             </TouchableOpacity>
 
             {/* Wallet — temporarily disabled as per review */}
+            {/* Kindly enable to review the wallet screen design*/}
             {false && (
               <TouchableOpacity style={styles.menuItem} onPress={handleMyWallet}>
                 <View style={styles.menuItemLeft}>
                   <View style={styles.menuIcon}>
-                    <WalletIcon width={scaleSize(24)} height={scaleSize(24)} />
+                    <WalletIcon
+                      width={scaleSize(24)}
+                      height={scaleSize(24)}
+                      color={colors.icon.primary}
+                    />
                   </View>
-                  <GlobalText style={[typography.bodyText, styles.menuText]}>
+
+                  <GlobalText
+                    style={[typography.bodyText, styles.menuText, { color: colors.text.primary }]}
+                  >
                     {t('profile_screen.my_wallet')}
                   </GlobalText>
                 </View>
 
-                {/* Right side: 30 + coin + arrow */}
+                {/* Right side: balance + coin + arrow */}
                 <View style={styles.walletRight}>
                   <View style={styles.walletBalance}>
-                    <GlobalText style={styles.walletAmount}>30</GlobalText>
-                    <SingleCoinIcon width={scaleSize(17)} height={scaleSize(17)} />
+                    <GlobalText style={[styles.walletAmount, { color: colors.text.primary }]}>
+                      30
+                    </GlobalText>
+
+                    <SingleCoinIcon
+                      width={scaleSize(17)}
+                      height={scaleSize(17)}
+                      color={colors.icon.accent}
+                    />
                   </View>
 
-                  <RightArrow width={scaleSize(6)} height={scaleSize(10)} stroke="#FFFFFF" />
+                  <RightArrow
+                    width={scaleSize(6)}
+                    height={scaleSize(10)}
+                    stroke={colors.icon.primary}
+                  />
                 </View>
               </TouchableOpacity>
             )}
@@ -726,7 +745,7 @@ const createStyles = (colors: ThemeColors) =>
       color: '#FFFFFF',
     },
     menuText: {
-      color: '#FFFFFF',
+      color: colors.text.primary,
     },
     logoutText: {
       color: '#F55555', // Match the red color from logout.svg
@@ -772,8 +791,8 @@ const createStyles = (colors: ThemeColors) =>
       fontFamily: 'Roboto',
       fontSize: scaleFontSize(16),
       fontWeight: '400',
-      lineHeight: scaleFontSize(16), // 100%
-      color: '#FFFFFF',
+      lineHeight: scaleFontSize(16),
+      color: colors.text.primary,
       textAlign: 'center',
     },
     userIdRow: {

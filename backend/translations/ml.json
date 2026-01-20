@@ -192,5 +192,14 @@
     "skip": "കടത്തുക",
     "next": "അടുത്തത്",
     "get_started": "ആരംഭിക്കുക"
-  }
+  },
+  "my_wallet_screen": {
+  "title": "എന്റെ വാലറ്റ്",
+  "reward_coins": "റിവാർഡ് കോയിനുകൾ",
+  "top_up": "ടോപ്പ് അപ്പ്",
+  "transaction_history": "ഇടപാട് ചരിത്രം",
+  "consumption_records": "ഉപയോഗ രേഖകൾ",
+  "autoplay_next_video": "അടുത്ത വീഡിയോ സ്വയം പ്ലേ ചെയ്യുക"
+}
+
 }

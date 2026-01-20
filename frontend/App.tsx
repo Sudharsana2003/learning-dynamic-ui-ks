@@ -48,6 +48,7 @@ import SelectLanguageScreen from "./src/screens/SelectLanguageScreen";
 import BottomTabNavigator from "./src/navigation/BottomTabNavigator";
 import SearchScreen from "./src/screens/SearchScreen";
 import HomeScreen from "./src/screens/HomeScreen";
+import MyWalletScreen from "./src/screens/MyWalletScreen";
 import SplashScreen from "./src/components/SplashScreen";
 import SettingsScreen from "./src/screens/SettingsScreen";
 import ProfilePictureScreen from "./src/screens/ProfilePictureScreen";
@@ -495,6 +496,10 @@ export default function App() {
                               <Stack.Screen
                                 name="ProfilePictureScreen"
                                 component={ProfilePictureScreen}
+                              />
+                              <Stack.Screen
+                                name="MyWalletScreen"
+                                component={MyWalletScreen}
                               />
                               <Stack.Screen
                                 name="HelpAndFeedbackScreen"

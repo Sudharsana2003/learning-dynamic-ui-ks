@@ -314,5 +314,13 @@
     "skip": "ಮರೆಯಿರಿ",
     "next": "ಮುಂದೆ",
     "get_started": "ಪ್ರಾರಂಭಿಸಿ"
+  },
+  "my_wallet_screen": {
+    "title": "ನನ್ನ ವಾಲೆಟ್",
+    "reward_coins": "ಬಹುಮಾನ ಕಾಯಿನ್‌ಗಳು",
+    "top_up": "ಟಾಪ್ ಅಪ್",
+    "transaction_history": "ವಹಿವಾಟು ಇತಿಹಾಸ",
+    "consumption_records": "ಬಳಕೆ ದಾಖಲೆಗಳು",
+    "autoplay_next_video": "ಮುಂದಿನ ವೀಡಿಯೊ ಸ್ವಯಂಚಾಲಿತವಾಗಿ ಚಾಲನೆ"
   }
 }

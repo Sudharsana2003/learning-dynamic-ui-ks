@@ -335,5 +335,14 @@
     "skip": "దాటవేయండి",
     "next": "తరువాత",
     "get_started": "ప్రారంభించండి"
-  }
+  },
+  "my_wallet_screen": {
+  "title": "నా వాలెట్",
+  "reward_coins": "రివార్డ్ నాణేలు",
+  "top_up": "టాప్ అప్",
+  "transaction_history": "లావాదేవీల చరిత్ర",
+  "consumption_records": "వినియోగ రికార్డులు",
+  "autoplay_next_video": "తదుపరి వీడియోను స్వయంచాలకంగా ప్లే చేయి"
+}
+
 }
