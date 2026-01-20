@@ -9,14 +9,17 @@
 // Safe Sentry wrapper
 export const safeSentry = {
   init: (config: any) => {
-    if (__DEV__) {
-      console.log('Sentry initialization skipped in development mode');
-      return;
-    }
     try {
       const Sentry = require('@sentry/react-native');
-      Sentry.init(config);
-      console.log('Sentry initialized successfully');
+      Sentry.init({
+        ...config,
+        environment: __DEV__ ? 'development' : config.environment || 'production',
+      });
+      console.log(
+        'Sentry initialized successfully in',
+        __DEV__ ? 'development' : 'production',
+        'mode'
+      );
     } catch (error) {
       console.log('Sentry not available:', error);
     }
