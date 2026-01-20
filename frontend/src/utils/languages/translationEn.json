@@ -141,6 +141,7 @@
   },
   "bottom_tabs": {
     "home": "Home",
+    "explore": "Explore",
     "my_list": "My List",
     "profile": "Profile"
   },
@@ -296,7 +297,10 @@
     "my_list": "My List",
     "added": "Added",
     "episodes": "Episodes",
-    "share": "Share"
+    "share": "Share",
+    "like": "Like",
+    "liked": "Liked",
+    "watch_show": "Watch Show"
   },
   "unlock_episode_modal": {
     "title": "Unlock Episode",

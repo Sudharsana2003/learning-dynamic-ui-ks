@@ -38,3 +38,18 @@ export const loadMoreSectionData = (
 // Reserve a show
 export const reserveShowApi = (showId: number) =>
   apiClient.post('/user_progress/reserve/', { show_id: showId });
+
+export const getExploreShows = (
+  page: number = 1,
+  limit: number = 20,
+  genreId?: number,
+  section?: string
+) =>
+  apiClient.get('/user_progress/home/', {
+    params: {
+      page,
+      limit,
+      ...(section ? { section } : {}),
+      ...(genreId ? { genre_id: genreId } : {}),
+    },
+  });

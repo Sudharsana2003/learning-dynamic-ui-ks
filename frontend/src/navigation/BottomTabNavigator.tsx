@@ -2,8 +2,11 @@ import React from 'react';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import HomeScreen from '../screens/HomeScreen';
 import ProfileScreen from '../screens/ProfileScreen';
+import ExploreScreen from '../screens/ExploreScreen';
 import HomeFilled from '../assets/Navbar/HomeFilled.svg';
 import HomeOutlined from '../assets/Navbar/HomeOutlined.svg';
+import ExploreFilled from '../assets/Navbar/ExploreFilled.svg';
+import ExploreOutlined from '../assets/Navbar/ExploreOutlined.svg';
 import MyListFilled from '../assets/Navbar/MyListFilled.svg';
 import MyListOutlined from '../assets/Navbar/MyListOutlined.svg';
 import ProfileFilled from '../assets/Navbar/ProfileFilled.svg';
@@ -23,7 +26,12 @@ const iconSize = scaleSize(22); // Reduced to leave more space for text labels
 const makeLabel =
   (text: string) =>
   ({ color }: { focused: boolean; color: string }) => (
-    <GlobalText style={[typography.bodyText, styles.tabLabel, { color }]} adjustsFontSizeToFit>
+    <GlobalText
+      style={[typography.bodyText, styles.tabLabel, { color }]}
+      adjustsFontSizeToFit
+      numberOfLines={1}
+      minimumFontScale={0.7}
+    >
       {text}
     </GlobalText>
   );
@@ -50,6 +58,8 @@ export default function BottomTabNavigator() {
           let Icon;
           if (route.name === 'Home') {
             Icon = focused ? HomeFilled : HomeOutlined;
+          } else if (route.name === 'Explore') {
+            Icon = focused ? ExploreFilled : ExploreOutlined;
           } else if (route.name === 'My List') {
             Icon = focused ? MyListFilled : MyListOutlined;
           } else if (route.name === 'Profile') {
@@ -71,6 +81,13 @@ export default function BottomTabNavigator() {
           tabBarLabel: makeLabel(t('bottom_tabs.home')),
         }}
       />
+      {/* <Tab.Screen
+        name="Explore"
+        component={ExploreScreen}
+        options={{
+          tabBarLabel: makeLabel(t('bottom_tabs.explore')),
+        }}
+      /> */}
       <Tab.Screen
         name="My List"
         component={MyListScreen}

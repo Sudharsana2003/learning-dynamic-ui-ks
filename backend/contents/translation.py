@@ -17,7 +17,7 @@ Usage:
 
 from modeltranslation.translator import TranslationOptions, translator
 
-from .models import Episode, Genre, Show
+from .models import Episode, Genre, Show, Trailer
 
 
 class GenreTranslationOptions(TranslationOptions):
@@ -96,7 +96,42 @@ class EpisodeTranslationOptions(TranslationOptions):
     }
 
 
+class TrailerTranslationOptions(TranslationOptions):
+    """
+    Translation options for Trailer model.
+
+    Translates:
+    - title: Trailer title in multiple languages
+    - cloudflare_video_id: Cloudflare video ID for each language version
+    - bunny_video_id: Bunny CDN video ID for each language version
+    - cloudflare_processing_status: Processing status for Cloudflare per language
+    - bunny_processing_status: Processing status for Bunny CDN per language
+
+    Example:
+    Trailer.title_en = "Official Trailer"
+    Trailer.title_ta = "அதிகாரப்பூர்வ டிரெயிலர்"
+    Trailer.cloudflare_video_id_ta = "xyz789"
+    Trailer.cloudflare_processing_status_ta = "ready"
+    """
+
+    fields = (
+        "title",
+        "cloudflare_video_id",
+        "bunny_video_id",
+        "cloudflare_processing_status",
+        "bunny_processing_status",
+    )
+    empty_values = {
+        "title": "",
+        "cloudflare_video_id": "",
+        "bunny_video_id": "",
+        "cloudflare_processing_status": "",
+        "bunny_processing_status": "",
+    }
+
+
 # Register models with modeltranslation
 translator.register(Genre, GenreTranslationOptions)
 translator.register(Show, ShowTranslationOptions)
 translator.register(Episode, EpisodeTranslationOptions)
+translator.register(Trailer, TrailerTranslationOptions)

@@ -15,7 +15,7 @@ except ImportError:
 from modeltranslation.admin import TranslationAdmin
 
 from .cloudflare_utils import CloudflareStreamClient, update_episode_from_cloudflare
-from .models import Episode, EpisodeMetadata, Genre, Season, Show
+from .models import Episode, EpisodeMetadata, Genre, Season, Show, Trailer
 
 
 class ShowAdmin(TranslationAdmin):
@@ -837,8 +837,141 @@ class SeasonAdmin(admin.ModelAdmin):
         formset.save_m2m()
 
 
+class TrailerAdmin(TranslationAdmin):
+    """Admin interface for Trailer model with dual CDN support"""
+
+    list_display = (
+        "title",
+        "show",
+        "order",
+        "preferred_provider",
+        "active_provider_display",
+        "is_active",
+        "is_streamable",
+    )
+    list_filter = (
+        "show",
+        "is_active",
+        "preferred_provider",
+        "cloudflare_processing_status",
+        "bunny_processing_status",
+        "metadata_synced",
+    )
+    search_fields = ("title", "show__title")
+    readonly_fields = ("created_at", "metadata_synced")
+    list_editable = ("order", "is_active")
+    ordering = ("show", "order")
+
+    class Media:
+        js = (
+            "http://ajax.googleapis.com/ajax/libs/jquery/1.9.1/jquery.min.js",
+            "http://ajax.googleapis.com/ajax/libs/jqueryui/1.10.2/jquery-ui.min.js",
+            "modeltranslation/js/tabbed_translation_fields.js",
+        )
+        css = {
+            "screen": ("modeltranslation/css/tabbed_translation_fields.css",),
+        }
+
+    fieldsets = (
+        (
+            "Trailer Information",
+            {
+                "fields": ("show", "title", "order", "is_active"),
+                "description": "Basic trailer information and display order",
+            },
+        ),
+        (
+            "Video Management",
+            {
+                "fields": (
+                    "preferred_provider",
+                    "cloudflare_video_id",
+                    "bunny_video_id",
+                    "cloudflare_processing_status",
+                    "bunny_processing_status",
+                    "video_duration",
+                ),
+                "description": "Dual CDN provider video management",
+            },
+        ),
+        (
+            "Metadata",
+            {
+                "fields": ("metadata_synced", "created_at"),
+                "classes": ("collapse",),
+                "description": "System metadata and sync status",
+            },
+        ),
+    )
+
+    actions = [
+        "refresh_status",
+        "sync_metadata",
+        "activate_trailers",
+        "deactivate_trailers",
+    ]
+
+    @admin.display(description="Active Provider")
+    def active_provider_display(self, obj):
+        """Display which provider is currently active"""
+        provider = obj.primary_provider
+        if provider == "cloudflare":
+            return format_html('<span style="color: #1e88e5;">☁️ Cloudflare</span>')
+        elif provider == "bunny":
+            return format_html('<span style="color: #ff6f00;">🐰 Bunny</span>')
+        return "None"
+
+    @admin.action(description="Refresh video status from providers")
+    def refresh_status(self, request, queryset):
+        """Refresh processing status from CDN providers"""
+        updated_count = 0
+        for trailer in queryset:
+            try:
+                if trailer.primary_provider == "cloudflare":
+                    trailer.refresh_language_status("en", "cloudflare")
+                elif trailer.primary_provider == "bunny":
+                    trailer.refresh_language_status("en", "bunny")
+                updated_count += 1
+            except Exception as e:
+                logging.error(f"Error refreshing trailer {trailer.id}: {e}")
+
+        self.message_user(
+            request,
+            f"Refreshed status for {updated_count} trailer(s)",
+            messages.SUCCESS,
+        )
+
+    @admin.action(description="Sync metadata from CDN")
+    def sync_metadata(self, request, queryset):
+        """Sync video metadata (duration, etc.) from CDN"""
+        synced_count = 0
+        for trailer in queryset:
+            try:
+                trailer.sync_metadata()
+                synced_count += 1
+            except Exception as e:
+                logging.error(f"Error syncing metadata for trailer {trailer.id}: {e}")
+
+        self.message_user(
+            request, f"Synced metadata for {synced_count} trailer(s)", messages.SUCCESS
+        )
+
+    @admin.action(description="Activate selected trailers")
+    def activate_trailers(self, request, queryset):
+        """Activate selected trailers"""
+        count = queryset.update(is_active=True)
+        self.message_user(request, f"Activated {count} trailer(s)", messages.SUCCESS)
+
+    @admin.action(description="Deactivate selected trailers")
+    def deactivate_trailers(self, request, queryset):
+        """Deactivate selected trailers"""
+        count = queryset.update(is_active=False)
+        self.message_user(request, f"Deactivated {count} trailer(s)", messages.SUCCESS)
+
+
 admin.site.register(Genre, GenreAdmin)
 admin.site.register(Show, ShowAdmin)
 admin.site.register(Episode, EpisodeAdmin)
 admin.site.register(EpisodeMetadata, EpisodeMetadataAdmin)
 admin.site.register(Season, SeasonAdmin)
+admin.site.register(Trailer, TrailerAdmin)

@@ -18,7 +18,7 @@ from admin_dashboard.permissions import (
 )
 from contents.bunny_stream_utils import BunnyStreamClient
 from contents.cloudflare_utils import CloudflareStreamClient
-from contents.models import Episode
+from contents.models import Episode, Trailer
 from language.models import Language
 
 logger = logging.getLogger(__name__)
@@ -1143,4 +1143,538 @@ def refresh_language_version_status(request, track_id):
 
     except Exception as e:
         logger.error(f"Error refreshing language version status: {e}")
+        return JsonResponse({"error": str(e)}, status=500)
+
+
+# ============================================================================
+# TRAILER VIDEO UPLOAD ENDPOINTS
+# ============================================================================
+
+
+@login_required
+@requires_content_manager
+@require_http_methods(["POST"])
+def upload_cloudflare_trailer_video(request, trailer_id):
+    """
+    Generate Cloudflare upload URL for trailer client-side upload.
+
+    Hybrid approach based on file size:
+    - use_basic=True (files <= 200MB): Basic direct upload URL
+    - use_basic=False (files > 200MB): TUS resumable upload URL
+
+    Frontend sends file_size and use_basic in request body.
+    """
+    try:
+        trailer = get_object_or_404(Trailer, id=trailer_id)
+
+        # Parse request body
+        try:
+            data = json.loads(request.body) if request.body else {}
+            file_size = data.get("file_size", 200 * 1024 * 1024)  # Default 200MB
+            use_basic = data.get("use_basic", False)
+        except json.JSONDecodeError:
+            file_size = 200 * 1024 * 1024
+            use_basic = False
+
+        # Create Cloudflare client
+        client = CloudflareStreamClient()
+
+        if use_basic:
+            # Basic direct upload for files <= 200 MB
+            response = client.create_direct_upload()
+            if not response.success:
+                return JsonResponse({"error": response.error}, status=500)
+
+            upload_url = response.data["uploadURL"]
+            video_id = response.data["uid"]
+        else:
+            # TUS resumable upload for files > 200 MB
+            response = client.create_tus_upload(file_size=file_size)
+            if not response.success:
+                return JsonResponse({"error": response.error}, status=500)
+
+            upload_url = response.data["uploadURL"]
+            video_id = response.data["uid"]
+
+        # Save video ID immediately (status will be 'pending' until upload completes)
+        trailer.cloudflare_video_id = video_id
+        trailer.cloudflare_processing_status = "pending"
+        trailer.save(
+            update_fields=["cloudflare_video_id", "cloudflare_processing_status"]
+        )
+
+        logger.info(
+            f"Generated Cloudflare upload URL for trailer {trailer_id}: {video_id}"
+        )
+
+        return JsonResponse(
+            {"success": True, "upload_url": upload_url, "video_id": video_id}
+        )
+
+    except Exception as e:
+        logger.error(f"Cloudflare trailer upload error: {e}")
+        return JsonResponse({"error": str(e)}, status=500)
+
+
+@login_required
+@requires_content_manager
+@require_http_methods(["POST"])
+def upload_cloudflare_language_trailer_video(request, track_id):
+    """
+    Generate Cloudflare upload URL for language-specific trailer video.
+    Updates Trailer translation fields for cloudflare_video_id_{language}.
+    track_id format: "{trailer_id}_{language_code}"
+
+    Hybrid approach based on file size:
+    - use_basic=True (files <= 200MB): Basic direct upload URL
+    - use_basic=False (files > 200MB): TUS resumable upload URL
+    """
+    try:
+        # Parse track_id to get trailer_id and language_code
+        parts = track_id.split("_")
+        if len(parts) < 2:
+            return JsonResponse({"error": "Invalid track_id format"}, status=400)
+
+        trailer_id = "_".join(parts[:-1])  # Handle UUIDs with underscores
+        language_code = parts[-1]
+
+        trailer = get_object_or_404(Trailer, id=trailer_id)
+        language = get_object_or_404(Language, code=language_code)
+
+        # Parse request body
+        try:
+            data = json.loads(request.body) if request.body else {}
+            file_size = data.get("file_size", 200 * 1024 * 1024)  # Default 200MB
+            use_basic = data.get("use_basic", False)
+        except json.JSONDecodeError:
+            file_size = 200 * 1024 * 1024
+            use_basic = False
+
+        # Create Cloudflare client
+        client = CloudflareStreamClient()
+
+        if use_basic:
+            # Basic direct upload for files <= 200 MB
+            response = client.create_direct_upload()
+            if not response.success:
+                return JsonResponse({"error": response.error}, status=500)
+
+            upload_url = response.data["uploadURL"]
+            video_id = response.data["uid"]
+        else:
+            # TUS resumable upload for files > 200 MB
+            response = client.create_tus_upload(file_size=file_size)
+            if not response.success:
+                return JsonResponse({"error": response.error}, status=500)
+
+            upload_url = response.data["uploadURL"]
+            video_id = response.data["uid"]
+
+        # Save video ID to language-specific translation field
+        trailer.set_language_video_id(language_code, video_id, "cloudflare")
+        trailer.set_language_status(language_code, "uploading", "cloudflare")
+        trailer.save()
+
+        logger.info(
+            f"Generated Cloudflare upload URL for trailer {trailer_id} ({language.name}): {video_id}"
+        )
+
+        return JsonResponse(
+            {
+                "success": True,
+                "upload_url": upload_url,
+                "video_id": video_id,
+                "language": language.name,
+                "language_code": language_code,
+            }
+        )
+
+    except Exception as e:
+        logger.error(f"Cloudflare language trailer upload error: {e}")
+        return JsonResponse({"error": str(e)}, status=500)
+
+
+@login_required
+@requires_content_manager
+@require_http_methods(["POST"])
+def upload_bunny_trailer_video(request, trailer_id):
+    """
+    Generate Bunny CDN direct upload URL for trailer.
+    Creates video in Bunny Stream library and returns upload credentials.
+    """
+    try:
+        trailer = get_object_or_404(Trailer, id=trailer_id)
+
+        # Create Bunny client
+        client = BunnyStreamClient()
+
+        # Create video and get upload URL
+        response = client.create_direct_upload(
+            title=f"{trailer.show.title} - {trailer.title}"
+        )
+
+        if not response.success:
+            return JsonResponse({"error": response.error}, status=500)
+
+        upload_url = response.data["uploadURL"]
+        video_id = response.data["guid"]
+
+        # Save video ID immediately
+        trailer.bunny_video_id = video_id
+        trailer.bunny_processing_status = "pending"
+        trailer.save(update_fields=["bunny_video_id", "bunny_processing_status"])
+
+        logger.info(f"Generated Bunny upload URL for trailer {trailer_id}: {video_id}")
+
+        return JsonResponse(
+            {
+                "success": True,
+                "upload_url": upload_url,
+                "video_id": video_id,
+                "library_id": response.data.get("libraryId"),
+            }
+        )
+
+    except Exception as e:
+        logger.error(f"Bunny trailer upload error: {e}")
+        return JsonResponse({"error": str(e)}, status=500)
+
+
+@login_required
+@requires_content_manager
+@require_http_methods(["POST"])
+def update_trailer_provider(request, trailer_id):
+    """Update trailer's preferred CDN provider"""
+    try:
+        import json
+
+        data = json.loads(request.body)
+        trailer = get_object_or_404(Trailer, id=trailer_id)
+
+        preferred_provider = data.get("preferred_provider")
+        if preferred_provider not in ["default", "cloudflare", "bunny"]:
+            return JsonResponse({"error": "Invalid provider"}, status=400)
+
+        trailer.preferred_provider = preferred_provider
+        trailer.save(update_fields=["preferred_provider"])
+
+        return JsonResponse(
+            {
+                "success": True,
+                "preferred_provider": trailer.preferred_provider,
+                "primary_provider": trailer.primary_provider,
+            }
+        )
+    except Exception as e:
+        logger.error(f"Error updating trailer provider: {e}")
+        return JsonResponse({"error": str(e)}, status=500)
+
+
+@login_required
+@requires_any_cms_role
+@require_http_methods(["GET"])
+def get_trailer_cloudflare_preview_url(request, trailer_id):
+    """Generate signed preview URL for Cloudflare trailer video"""
+    try:
+        from contents.stream_key_manager import create_signed_token
+
+        # Check if video_id is provided as query parameter (for track videos)
+        video_id = request.GET.get("video_id")
+
+        if not video_id:
+            # Get video ID from trailer
+            trailer = get_object_or_404(Trailer, id=trailer_id)
+
+            if not trailer.cloudflare_video_id or trailer.cloudflare_video_id == "":
+                return JsonResponse(
+                    {"error": "No Cloudflare video available"}, status=400
+                )
+
+            video_id = trailer.cloudflare_video_id
+
+        # Generate signed token for secure preview (30 minute expiry)
+        token = create_signed_token(video_id, expires_in=1800, downloadable=False)
+
+        # Use iframe embed URL with signed token
+        preview_url = f"https://iframe.cloudflarestream.com/{token}"
+
+        return JsonResponse(
+            {"success": True, "preview_url": preview_url, "video_id": video_id}
+        )
+
+    except Exception as e:
+        logger.error(f"Error generating Cloudflare trailer preview URL: {e}")
+        return JsonResponse({"error": str(e)}, status=500)
+
+
+@login_required
+@requires_any_cms_role
+@require_http_methods(["GET"])
+def get_trailer_bunny_preview_url(request, trailer_id):
+    """Generate preview URL for Bunny CDN trailer video"""
+    try:
+        from core.bunny_settings import BunnyConfig
+
+        # Check if video_id is provided as query parameter (for track videos)
+        video_id = request.GET.get("video_id")
+
+        trailer = get_object_or_404(Trailer, id=trailer_id)
+
+        if not video_id:
+            if not trailer.bunny_video_id or trailer.bunny_video_id == "":
+                return JsonResponse({"error": "No Bunny video available"}, status=400)
+            video_id = trailer.bunny_video_id
+
+        # Get Bunny CDN configuration
+        config = BunnyConfig()
+
+        # For Bunny Stream, use the direct iframe embed URL
+        iframe_url = f"https://iframe.mediadelivery.net/embed/{config.stream_library_id}/{video_id}"
+
+        logger.info(
+            f"Generated Bunny iframe preview URL for trailer {trailer_id}, video {video_id}"
+        )
+
+        return JsonResponse(
+            {
+                "success": True,
+                "preview_url": iframe_url,
+                "video_id": video_id,
+                "library_id": config.stream_library_id,
+            }
+        )
+
+    except Exception as e:
+        logger.error(f"Error generating Bunny trailer preview URL: {e}")
+        return JsonResponse({"error": str(e)}, status=500)
+
+
+@login_required
+@requires_content_reader
+@require_http_methods(["POST"])
+def refresh_trailer_language_status(request, track_id):
+    """
+    Refresh processing status for a trailer language version from CDN provider.
+    Checks all providers where the language version has videos.
+    track_id format: "{trailer_id}_{language_code}"
+    """
+    try:
+        import json
+
+        # Parse track_id to get trailer_id and language_code
+        parts = track_id.split("_")
+        if len(parts) < 2:
+            return JsonResponse({"error": "Invalid track_id format"}, status=400)
+
+        trailer_id = "_".join(parts[:-1])
+        language_code = parts[-1]
+
+        trailer = get_object_or_404(Trailer, id=trailer_id)
+
+        # Get provider from request body (optional - will check all if not specified)
+        data = json.loads(request.body) if request.body else {}
+        provider_filter = data.get("provider")  # 'cloudflare' or 'bunny' or None
+
+        # Refresh status from provider(s) where video exists
+        updated = False
+        checked_providers = []
+
+        cloudflare_video_id = trailer.get_language_video_id(language_code, "cloudflare")
+        bunny_video_id = trailer.get_language_video_id(language_code, "bunny")
+
+        if cloudflare_video_id and (
+            not provider_filter or provider_filter == "cloudflare"
+        ):
+            cf_updated = trailer.refresh_language_status(language_code, "cloudflare")
+            updated = updated or cf_updated
+            checked_providers.append("cloudflare")
+
+        if bunny_video_id and (not provider_filter or provider_filter == "bunny"):
+            bunny_updated = trailer.refresh_language_status(language_code, "bunny")
+            updated = updated or bunny_updated
+            checked_providers.append("bunny")
+
+        providers_checked = (
+            ", ".join(checked_providers) if checked_providers else "none"
+        )
+
+        # Get current statuses
+        cloudflare_status = trailer.get_language_status(language_code, "cloudflare")
+        bunny_status = trailer.get_language_status(language_code, "bunny")
+
+        # Determine current status based on primary provider
+        if trailer.primary_provider == "bunny" and bunny_video_id:
+            current_status = bunny_status
+        elif cloudflare_video_id:
+            current_status = cloudflare_status
+        else:
+            current_status = bunny_status if bunny_video_id else cloudflare_status
+
+        return JsonResponse(
+            {
+                "success": True,
+                "updated": updated,
+                "status": current_status,
+                "current_status": current_status,
+                "cloudflare_status": cloudflare_status,
+                "bunny_status": bunny_status,
+                "primary_provider": trailer.primary_provider,
+                "checked_providers": providers_checked,
+                "message": (
+                    f"Status refreshed from {providers_checked}"
+                    if updated
+                    else f"Status unchanged (checked: {providers_checked})"
+                ),
+            }
+        )
+
+    except Exception as e:
+        logger.error(f"Error refreshing trailer status: {e}")
+        return JsonResponse({"error": str(e)}, status=500)
+
+
+@login_required
+@requires_content_manager
+@require_http_methods(["POST"])
+def remove_trailer_language_video(request, track_id):
+    """
+    Remove language-specific video from trailer and delete from CDN provider.
+
+    Deletes video from Cloudflare or Bunny CDN for a specific language.
+
+    track_id format: "{trailer_id}_{language_code}" (e.g., "5_ta" for Tamil)
+    Request body: {"provider": "cloudflare" or "bunny"}
+    """
+    try:
+        import json
+
+        data = json.loads(request.body)
+
+        # Parse track_id to get trailer_id and language_code
+        parts = track_id.split("_")
+        if len(parts) < 2:
+            return JsonResponse({"error": "Invalid track_id format"}, status=400)
+
+        trailer_id = "_".join(parts[:-1])
+        language_code = parts[-1]
+
+        trailer = get_object_or_404(Trailer, id=trailer_id)
+
+        provider = data.get("provider")
+        if provider not in ["cloudflare", "bunny"]:
+            return JsonResponse({"error": "Invalid provider"}, status=400)
+
+        # Get current video ID for this language
+        video_id = trailer.get_language_video_id(language_code, provider)
+
+        if not video_id:
+            return JsonResponse(
+                {"error": f"No {provider} video found for this language"}, status=400
+            )
+
+        # Delete video from provider
+        if provider == "cloudflare":
+            from contents.cloudflare_utils import CloudflareStreamClient
+
+            client = CloudflareStreamClient()
+            delete_response = client.delete_video(video_id)
+        else:  # bunny
+            from contents.bunny_stream_utils import BunnyStreamClient
+
+            client = BunnyStreamClient()
+            delete_response = client.delete_video(video_id)
+
+        if not delete_response.success:
+            logger.warning(
+                f"Failed to delete {provider} video {video_id} for trailer "
+                f"language {language_code}: {delete_response.error}"
+            )
+            # Continue with database cleanup even if API deletion fails
+
+        # Clear video data from database
+        trailer.set_language_video_id(language_code, "", provider)
+        trailer.set_language_status(language_code, "pending", provider)
+        trailer.save()
+
+        logger.info(
+            f"Removed {provider} video for trailer {trailer_id}, language {language_code}"
+        )
+
+        return JsonResponse(
+            {
+                "success": True,
+                "deleted_from_provider": delete_response.success,
+                "message": (
+                    f"{provider.capitalize()} video removed successfully"
+                    if delete_response.success
+                    else f"Video removed from database ({provider} deletion failed)"
+                ),
+            }
+        )
+
+    except Exception as e:
+        logger.error(f"Error removing trailer language video: {e}")
+        return JsonResponse({"error": str(e)}, status=500)
+
+
+@login_required
+@requires_content_manager
+@require_http_methods(["POST"])
+def upload_bunny_language_trailer_video(request, track_id):
+    """
+    Generate Bunny CDN upload URL for language-specific trailer video.
+    Updates Trailer translation fields for bunny_video_id_{language}.
+    track_id format: "{trailer_id}_{language_code}"
+    """
+    try:
+        # Parse track_id to get trailer_id and language_code
+        parts = track_id.split("_")
+        if len(parts) < 2:
+            return JsonResponse({"error": "Invalid track_id format"}, status=400)
+
+        trailer_id = "_".join(parts[:-1])  # Handle UUIDs with underscores
+        language_code = parts[-1]
+
+        trailer = get_object_or_404(Trailer, id=trailer_id)
+        language = get_object_or_404(Language, code=language_code)
+
+        # Create Bunny client
+        client = BunnyStreamClient()
+
+        # Create video and get upload URL
+        response = client.create_direct_upload(
+            title=f"{trailer.show.title} - {trailer.title} ({language.name})"
+        )
+
+        if not response.success:
+            return JsonResponse({"error": response.error}, status=500)
+
+        upload_url = response.data["uploadURL"]
+        video_id = response.data["guid"]
+
+        # Save video ID to language-specific translation field
+        trailer.set_language_video_id(language_code, video_id, "bunny")
+        trailer.set_language_status(language_code, "uploading", "bunny")
+        trailer.save()
+
+        logger.info(
+            f"Generated Bunny upload URL for trailer {trailer_id} ({language.name}): {video_id}"
+        )
+
+        return JsonResponse(
+            {
+                "success": True,
+                "upload_url": upload_url,
+                "video_id": video_id,
+                "access_key": response.data.get(
+                    "accessKey"
+                ),  # Required for Bunny upload
+                "language": language.name,
+                "language_code": language_code,
+                "library_id": response.data.get("libraryId"),
+            }
+        )
+
+    except Exception as e:
+        logger.error(f"Bunny language trailer upload error: {e}")
         return JsonResponse({"error": str(e)}, status=500)

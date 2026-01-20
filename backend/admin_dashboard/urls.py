@@ -67,6 +67,19 @@ urlpatterns = [
     ),
     path("episodes/<int:episode_id>/", views.episode_detail, name="episode_detail"),
     path("episodes/<int:episode_id>/edit/", views.episode_edit, name="episode_edit"),
+    # Trailer management
+    path(
+        "shows/<int:show_id>/trailers/",
+        views.trailer_list,
+        name="trailer_list",
+    ),
+    path(
+        "shows/<int:show_id>/trailers/create/",
+        views.trailer_create,
+        name="trailer_create",
+    ),
+    path("trailers/<int:trailer_id>/", views.trailer_detail, name="trailer_detail"),
+    path("trailers/<int:trailer_id>/edit/", views.trailer_edit, name="trailer_edit"),
     # Video upload API endpoints (Cloudflare)
     path(
         "episodes/<int:episode_id>/generate-upload-url/",
@@ -320,5 +333,52 @@ urlpatterns = [
         "api/episodes/<int:episode_id>/bunny-preview-url/",
         api_views.get_bunny_preview_url,
         name="api_bunny_preview_url",
+    ),
+    # Trailer Video Management API
+    path(
+        "api/trailers/<int:trailer_id>/upload-cloudflare/",
+        api_views.upload_cloudflare_trailer_video,
+        name="api_upload_cloudflare_trailer",
+    ),
+    path(
+        "api/trailers/<int:trailer_id>/upload-bunny/",
+        api_views.upload_bunny_trailer_video,
+        name="api_upload_bunny_trailer",
+    ),
+    path(
+        "api/trailers/<int:trailer_id>/update-provider/",
+        api_views.update_trailer_provider,
+        name="api_update_trailer_provider",
+    ),
+    path(
+        "api/trailers/<int:trailer_id>/cloudflare-preview-url/",
+        api_views.get_trailer_cloudflare_preview_url,
+        name="api_trailer_cloudflare_preview_url",
+    ),
+    path(
+        "api/trailers/<int:trailer_id>/bunny-preview-url/",
+        api_views.get_trailer_bunny_preview_url,
+        name="api_trailer_bunny_preview_url",
+    ),
+    # Language-specific trailer uploads
+    path(
+        "api/trailer-tracks/<str:track_id>/upload-cloudflare/",
+        api_views.upload_cloudflare_language_trailer_video,
+        name="api_upload_cloudflare_language_trailer",
+    ),
+    path(
+        "api/trailer-tracks/<str:track_id>/upload-bunny/",
+        api_views.upload_bunny_language_trailer_video,
+        name="api_upload_bunny_language_trailer",
+    ),
+    path(
+        "api/trailer-tracks/<str:track_id>/refresh-status/",
+        api_views.refresh_trailer_language_status,
+        name="api_refresh_trailer_language_status",
+    ),
+    path(
+        "api/trailer-tracks/<str:track_id>/remove-video/",
+        api_views.remove_trailer_language_video,
+        name="api_remove_trailer_language_video",
     ),
 ]

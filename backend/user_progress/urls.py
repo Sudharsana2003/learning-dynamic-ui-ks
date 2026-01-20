@@ -12,6 +12,8 @@ from .views import (
     MyListView,
     ReserveShowView,
     SearchView,
+    TrailerPlaybackView,
+    TrailerVideoStreamView,
     UserProgressStatsView,
     UserVideoHistoryView,
     VideoProgressBatchTrackingView,
@@ -20,6 +22,7 @@ from .views import (
     continue_watching_episodes,
     continue_watching_series,
     get_episodes_list,
+    get_trailers_list,
     next_episode_to_watch,
     update_watch_progress,
     watch_again_episodes,
@@ -76,7 +79,21 @@ urlpatterns = [
     path("video/history/", UserVideoHistoryView.as_view(), name="user_video_history"),
     # Video quality options (GET: available qualities)
     path("video/qualities/", VideoQualitiesView.as_view(), name="video_qualities"),
+    # === TRAILER STREAMING ENDPOINTS ===
+    # Trailer playback metadata (GET: metadata)
+    path(
+        "video/trailer/playback/<int:trailer_id>/",
+        TrailerPlaybackView.as_view(),
+        name="trailer_playback",
+    ),
+    # Trailer streaming access (POST: generate signed URLs)
+    path(
+        "video/trailer/stream/",
+        TrailerVideoStreamView.as_view(),
+        name="trailer_video_stream",
+    ),
     path("show/<int:show_id>/episodes/", get_episodes_list, name="show-episodes"),
+    path("show/<int:show_id>/trailers/", get_trailers_list, name="show-trailers"),
     # Continue Watching API endpoints
     path(
         "continue-watching/episodes/",

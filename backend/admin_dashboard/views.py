@@ -1756,6 +1756,241 @@ def video_upload_webhook(request, episode_id):
         return JsonResponse({"success": False, "error": str(e)}, status=500)
 
 
+# ============================================================================
+# TRAILER MANAGEMENT VIEWS
+# ============================================================================
+
+
+@login_required
+@requires_content_manager
+def trailer_create(request, show_id):
+    """Create new trailer for a show - Content Manager+ access"""
+    from contents.models import Trailer
+
+    show = get_object_or_404(Show, id=show_id)
+
+    if request.method == "POST":
+        try:
+            with transaction.atomic():
+                # Get and normalize inputs
+                title = request.POST.get("title", "").strip()
+                title_ta = request.POST.get("title_ta", "").strip() or None
+                title_te = request.POST.get("title_te", "").strip() or None
+                title_kn = request.POST.get("title_kn", "").strip() or None
+                title_ml = request.POST.get("title_ml", "").strip() or None
+                order = int(request.POST.get("order", 0))
+
+                trailer = Trailer.objects.create(
+                    show=show,
+                    # English (required)
+                    title=title,
+                    # Tamil translation
+                    title_ta=title_ta,
+                    # Telugu translation
+                    title_te=title_te,
+                    # Kannada translation
+                    title_kn=title_kn,
+                    # Malayalam translation
+                    title_ml=title_ml,
+                    # Other fields
+                    order=order,
+                    is_active=request.POST.get("is_active") == "on",
+                )
+
+                # Count translations
+                translation_count = sum(
+                    [
+                        bool(trailer.title_ta),
+                        bool(trailer.title_te),
+                        bool(trailer.title_kn),
+                        bool(trailer.title_ml),
+                    ]
+                )
+
+                if translation_count > 0:
+                    messages.success(
+                        request,
+                        f'Trailer "{trailer.title}" created with {translation_count + 1} language(s)!',
+                    )
+                else:
+                    messages.success(
+                        request, f'Trailer "{trailer.title}" created successfully!'
+                    )
+
+                # Track trailer creation in PostHog
+                from core.posthog_client import capture_event
+
+                capture_event(
+                    "admin_trailer_created",
+                    request.user.id,
+                    {
+                        "trailer_id": trailer.id,
+                        "trailer_title": trailer.title,
+                        "show_id": show.id,
+                        "show_name": show.title,
+                        "order": trailer.order,
+                        "translations_count": translation_count,
+                        "has_translations": translation_count > 0,
+                    },
+                )
+
+                return redirect("admin_dashboard:trailer_detail", trailer_id=trailer.id)
+        except IntegrityError as e:
+            if "unique constraint" in str(e).lower() or "UNIQUE constraint" in str(e):
+                trailer_title = request.POST.get("title")
+                messages.error(
+                    request,
+                    f'Trailer with title "{trailer_title}" already exists for this show.',
+                )
+            else:
+                messages.error(request, f"Database error: {str(e)}")
+        except Exception as e:
+            messages.error(request, f"Failed to create trailer: {str(e)}")
+
+    context = {
+        "show": show,
+        "user_role": get_user_role(request.user),
+    }
+    return render(request, "admin_dashboard/trailer_create.html", context)
+
+
+@login_required
+@requires_content_manager
+def trailer_edit(request, trailer_id):
+    """Edit trailer details - Content Manager+ access"""
+    from contents.models import Trailer
+
+    trailer = get_object_or_404(Trailer, id=trailer_id)
+
+    if request.method == "POST":
+        try:
+            # Update fields
+            trailer.title = request.POST.get("title", "").strip()
+            trailer.title_ta = request.POST.get("title_ta", "").strip() or None
+            trailer.title_te = request.POST.get("title_te", "").strip() or None
+            trailer.title_kn = request.POST.get("title_kn", "").strip() or None
+            trailer.title_ml = request.POST.get("title_ml", "").strip() or None
+            trailer.order = int(request.POST.get("order", 0))
+            trailer.is_active = request.POST.get("is_active") == "on"
+            trailer.save()
+
+            messages.success(
+                request, f'Trailer "{trailer.title}" updated successfully!'
+            )
+
+            # Track trailer update in PostHog
+            from core.posthog_client import capture_event
+
+            capture_event(
+                "admin_trailer_updated",
+                request.user.id,
+                {
+                    "trailer_id": trailer.id,
+                    "trailer_title": trailer.title,
+                    "show_id": trailer.show.id,
+                    "show_name": trailer.show.title,
+                },
+            )
+
+            return redirect("admin_dashboard:trailer_detail", trailer_id=trailer.id)
+        except Exception as e:
+            messages.error(request, f"Failed to update trailer: {str(e)}")
+
+    context = {
+        "trailer": trailer,
+        "user_role": get_user_role(request.user),
+    }
+    return render(request, "admin_dashboard/trailer_edit.html", context)
+
+
+@login_required
+@requires_content_reader
+def trailer_detail(request, trailer_id):
+    """
+    Trailer detail page with multi-provider video upload.
+    Supports Cloudflare Stream and Bunny CDN with per-language videos.
+    Content Reader+ access
+    """
+    from django.contrib import messages as django_messages
+
+    from contents.models import Trailer
+    from language.models import Language
+
+    # Clear any stale messages from previous actions
+    storage = django_messages.get_messages(request)
+    storage.used = True
+
+    trailer = get_object_or_404(Trailer, id=trailer_id)
+
+    # Get languages with audio support and build track data for each
+    all_languages = Language.objects.filter(is_audio_supported=True).order_by("name")
+    audio_tracks = []
+
+    for language in all_languages:
+        lang_code = language.code
+
+        # Get video IDs and statuses for this language
+        cloudflare_video_id = trailer.get_language_video_id(lang_code, "cloudflare")
+        bunny_video_id = trailer.get_language_video_id(lang_code, "bunny")
+        cloudflare_status = trailer.get_language_status(lang_code, "cloudflare")
+        bunny_status = trailer.get_language_status(lang_code, "bunny")
+
+        # Determine current status based on primary provider
+        if trailer.primary_provider == "bunny":
+            current_status = bunny_status if bunny_video_id else cloudflare_status
+            current_video_id = bunny_video_id or cloudflare_video_id
+        else:
+            current_status = cloudflare_status if cloudflare_video_id else bunny_status
+            current_video_id = cloudflare_video_id or bunny_video_id
+
+        # Build track dict matching template expectations
+        track = {
+            "track_id": f"{trailer.id}_{lang_code}",  # Used for JS track identification
+            "language_code": lang_code,
+            "language_name": language.name,
+            "language": language,
+            "cloudflare_video_id": cloudflare_video_id,
+            "bunny_video_id": bunny_video_id,
+            "cloudflare_status": cloudflare_status,  # Simplified field name
+            "bunny_status": bunny_status,  # Simplified field name
+            "cloudflare_processing_status": cloudflare_status,  # Legacy compatibility
+            "bunny_processing_status": bunny_status,  # Legacy compatibility
+            "processing_status": current_status,
+            "current_video_id": current_video_id,
+            "is_ready": current_status == "ready",
+            "has_cloudflare": bool(cloudflare_video_id),
+            "has_bunny": bool(bunny_video_id),
+        }
+        audio_tracks.append(track)
+
+    context = {
+        "trailer": trailer,
+        "audio_tracks": audio_tracks,
+        "all_languages": all_languages,
+        "user_role": get_user_role(request.user),
+    }
+
+    # Use trailer-specific template
+    return render(request, "admin_dashboard/trailer_video_management.html", context)
+
+
+@login_required
+@requires_content_reader
+def trailer_list(request, show_id):
+    """List all trailers for a show - Content Reader+ access"""
+    from contents.models import Trailer
+
+    show = get_object_or_404(Show, id=show_id)
+    trailers = Trailer.objects.filter(show=show).order_by("order")
+
+    context = {
+        "show": show,
+        "trailers": trailers,
+        "user_role": get_user_role(request.user),
+    }
+    return render(request, "admin_dashboard/trailer_list.html", context)
+
+
 # Analytics Dashboard
 
 

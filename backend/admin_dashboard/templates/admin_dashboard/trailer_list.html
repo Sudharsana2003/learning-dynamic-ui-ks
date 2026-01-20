@@ -1,0 +1,157 @@
+{% extends 'admin_dashboard/base.html' %}
+
+{% block title %}Trailers - {{ show.title }} - Kadhai Shorts Admin{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+    <h1 class="h2">
+        <i class="fas fa-video"></i> Trailers for {{ show.title }}
+    </h1>
+    <div class="btn-toolbar mb-2 mb-md-0">
+        <div class="btn-group me-2">
+            <a href="{% url 'admin_dashboard:show_detail' show.id %}" class="btn btn-sm btn-outline-secondary">
+                <i class="fas fa-arrow-left"></i> Back to Show
+            </a>
+            <a href="{% url 'admin_dashboard:trailer_create' show.id %}" class="btn btn-sm btn-primary">
+                <i class="fas fa-plus"></i> Add Trailer
+            </a>
+        </div>
+    </div>
+</div>
+
+{% if messages %}
+    {% for message in messages %}
+    <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+        {{ message }}
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+    {% endfor %}
+{% endif %}
+
+{% if trailers %}
+<div class="row">
+    {% for trailer in trailers %}
+    <div class="col-md-6 col-lg-4 mb-4">
+        <div class="card h-100 {% if not trailer.is_active %}border-secondary{% endif %}">
+            <div class="card-header {% if trailer.is_active %}bg-primary text-white{% else %}bg-secondary text-white{% endif %}">
+                <div class="d-flex justify-content-between align-items-center">
+                    <h6 class="mb-0">
+                        <i class="fas fa-video"></i> {{ trailer.title }}
+                    </h6>
+                    <span class="badge {% if trailer.is_active %}bg-success{% else %}bg-dark{% endif %}">
+                        {% if trailer.is_active %}Active{% else %}Inactive{% endif %}
+                    </span>
+                </div>
+            </div>
+            <div class="card-body">
+                <div class="mb-3">
+                    <p class="mb-1"><strong>Order:</strong> <span class="badge bg-info">{{ trailer.order }}</span></p>
+                    <p class="mb-1">
+                        <strong>Provider:</strong>
+                        {% if trailer.primary_provider == 'cloudflare' %}
+                            <span class="badge bg-primary">☁️ Cloudflare</span>
+                        {% elif trailer.primary_provider == 'bunny' %}
+                            <span class="badge bg-warning text-dark">🐰 Bunny CDN</span>
+                        {% else %}
+                            <span class="badge bg-secondary">None</span>
+                        {% endif %}
+                    </p>
+                    <p class="mb-1">
+                        <strong>Streamable:</strong>
+                        {% if trailer.is_streamable %}
+                            <span class="badge bg-success"><i class="fas fa-check"></i> Yes</span>
+                        {% else %}
+                            <span class="badge bg-warning text-dark"><i class="fas fa-times"></i> No</span>
+                        {% endif %}
+                    </p>
+                    {% if trailer.video_duration %}
+                    <p class="mb-1">
+                        <strong>Duration:</strong> {{ trailer.video_duration|floatformat:0 }}s
+                    </p>
+                    {% endif %}
+                </div>
+
+                <div class="mb-3">
+                    <p class="mb-1 text-muted small"><strong>Translations:</strong></p>
+                    <div class="d-flex flex-wrap gap-1">
+                        <span class="badge bg-success">🇬🇧 EN</span>
+                        {% if trailer.title_ta %}
+                        <span class="badge bg-success">தமிழ் TA</span>
+                        {% else %}
+                        <span class="badge bg-secondary">தமிழ் TA</span>
+                        {% endif %}
+                        {% if trailer.title_te %}
+                        <span class="badge bg-success">తెలుగు TE</span>
+                        {% else %}
+                        <span class="badge bg-secondary">తెలుగు TE</span>
+                        {% endif %}
+                        {% if trailer.title_kn %}
+                        <span class="badge bg-success">ಕನ್ನಡ KN</span>
+                        {% else %}
+                        <span class="badge bg-secondary">ಕನ್ನಡ KN</span>
+                        {% endif %}
+                        {% if trailer.title_ml %}
+                        <span class="badge bg-success">മലയാളം ML</span>
+                        {% else %}
+                        <span class="badge bg-secondary">മലയാളം ML</span>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <p class="text-muted small mb-0">
+                    <i class="fas fa-clock"></i> Created: {{ trailer.created_at|date:"M d, Y" }}
+                </p>
+            </div>
+            <div class="card-footer bg-transparent">
+                <div class="d-flex gap-2">
+                    <a href="{% url 'admin_dashboard:trailer_detail' trailer.id %}"
+                       class="btn btn-sm btn-primary flex-fill">
+                        <i class="fas fa-upload"></i> Manage Video
+                    </a>
+                    <a href="{% url 'admin_dashboard:trailer_edit' trailer.id %}"
+                       class="btn btn-sm btn-outline-secondary">
+                        <i class="fas fa-edit"></i> Edit
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% else %}
+<div class="card">
+    <div class="card-body text-center py-5">
+        <i class="fas fa-video fa-3x text-muted mb-3"></i>
+        <h4 class="text-muted">No Trailers Yet</h4>
+        <p class="text-muted mb-4">
+            Add promotional trailers to attract viewers to this show.
+        </p>
+        <a href="{% url 'admin_dashboard:trailer_create' show.id %}" class="btn btn-primary">
+            <i class="fas fa-plus"></i> Add First Trailer
+        </a>
+    </div>
+</div>
+{% endif %}
+
+<div class="row mt-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h6 class="mb-0">
+                    <i class="fas fa-info-circle"></i> About Trailers
+                </h6>
+            </div>
+            <div class="card-body">
+                <ul class="mb-0">
+                    <li>Trailers are promotional content that users can watch without unlocking</li>
+                    <li>Use trailers to showcase your show and attract viewers</li>
+                    <li>You can add multiple trailers per show (teasers, official trailer, etc.)</li>
+                    <li>The <strong>order</strong> field controls which trailer appears first</li>
+                    <li>Trailers support multi-language videos just like episodes</li>
+                    <li>Inactive trailers are hidden from users but remain in the system</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

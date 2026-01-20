@@ -98,6 +98,583 @@ class Show(models.Model):
         return not self.disabled_languages.filter(code=language_code).exists()
 
 
+class Trailer(models.Model):
+    """
+    Trailer model for shows - supports multiple trailers per show with
+    dual CDN provider support and multi-language videos.
+    """
+
+    # Relationships
+    show = models.ForeignKey(Show, on_delete=models.CASCADE, related_name="trailers")
+
+    # Basic Fields
+    title = models.CharField(
+        max_length=255, help_text="Trailer title (e.g., 'Official Trailer', 'Teaser')"
+    )
+    order = models.PositiveIntegerField(
+        default=0, help_text="Display order for multiple trailers (0 = first)"
+    )
+
+    # Multi-language video support via django-modeltranslation
+    # These fields will be automatically translated for each language:
+    # - cloudflare_video_id_en, cloudflare_video_id_ta, cloudflare_video_id_te, etc.
+    # - bunny_video_id_en, bunny_video_id_ta, bunny_video_id_te, etc.
+    # - cloudflare_processing_status_en, cloudflare_processing_status_ta, etc.
+    # - bunny_processing_status_en, bunny_processing_status_ta, etc.
+
+    # Cloudflare Stream video ID (translated per language)
+    cloudflare_video_id = models.CharField(
+        max_length=100,
+        blank=True,
+        null=True,
+        help_text="Cloudflare Stream video ID for this language version",
+    )
+
+    # Bunny CDN video ID (translated per language)
+    bunny_video_id = models.CharField(
+        max_length=255,
+        blank=True,
+        null=True,
+        help_text="Bunny CDN video ID for this language version",
+    )
+
+    # Provider preference system
+    preferred_provider = models.CharField(
+        max_length=20,
+        choices=[
+            ("default", "Use Global Default"),
+            ("cloudflare", "Cloudflare Stream"),
+            ("bunny", "Bunny CDN"),
+        ],
+        default="default",
+        help_text="Preferred CDN provider. 'default' uses system-wide setting.",
+    )
+
+    # Cloudflare processing status (translated per language)
+    cloudflare_processing_status = models.CharField(
+        max_length=20,
+        choices=[
+            ("pending", "Pending Upload"),
+            ("uploading", "Uploading"),
+            ("processing", "Processing"),
+            ("ready", "Ready to Stream"),
+            ("failed", "Failed"),
+        ],
+        default="pending",
+        help_text="Processing status for Cloudflare Stream for this language",
+    )
+
+    # Bunny CDN processing status (translated per language)
+    bunny_processing_status = models.CharField(
+        max_length=20,
+        choices=[
+            ("pending", "Pending Upload"),
+            ("uploading", "Uploading"),
+            ("processing", "Processing"),
+            ("ready", "Ready to Stream"),
+            ("failed", "Failed"),
+        ],
+        default="pending",
+        help_text="Processing status for Bunny CDN for this language",
+    )
+
+    # Metadata
+    video_duration = models.FloatField(
+        null=True, blank=True, help_text="Duration in seconds for the video"
+    )
+    metadata_synced = models.BooleanField(
+        default=False,
+        help_text="True if video metadata has been loaded from CDN provider",
+    )
+
+    # Status
+    is_active = models.BooleanField(
+        default=True, help_text="Trailer is visible to users when active"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["show", "order"]
+        unique_together = [("show", "title")]
+        verbose_name = "Trailer"
+        verbose_name_plural = "Trailers"
+
+    def __str__(self):
+        return f"{self.show.title} - {self.title}"
+
+    @property
+    def primary_provider(self):
+        """
+        Get the primary video provider based on preferred_provider setting.
+        Resolution order:
+        1. If preferred_provider is 'cloudflare' or 'bunny', use that (if content exists)
+        2. If preferred_provider is 'default', use global default setting
+        3. Fallback to available content (cloudflare first, then bunny)
+        """
+
+        # Helper functions to check content availability (main video or language videos)
+        def has_cloudflare_content():
+            if bool(self.cloudflare_video_id):
+                return True
+            # Check language-specific videos
+            from django.conf import settings
+
+            for lang_code, _ in settings.LANGUAGES:
+                if self.get_language_video_id(lang_code, "cloudflare"):
+                    return True
+            return False
+
+        def has_bunny_content():
+            if bool(self.bunny_video_id):
+                return True
+            # Check language-specific videos
+            from django.conf import settings
+
+            for lang_code, _ in settings.LANGUAGES:
+                if self.get_language_video_id(lang_code, "bunny"):
+                    return True
+            return False
+
+        # If specific provider is preferred and content exists, use it
+        if self.preferred_provider == "cloudflare" and has_cloudflare_content():
+            return "cloudflare"
+        elif self.preferred_provider == "bunny" and has_bunny_content():
+            return "bunny"
+        elif self.preferred_provider == "default":
+            # Use global default setting
+            settings = VideoStreamingSettings.get_settings()
+            preferred = settings.default_provider
+
+            # Check if preferred provider has content
+            if preferred == "cloudflare" and has_cloudflare_content():
+                return "cloudflare"
+            elif preferred == "bunny" and has_bunny_content():
+                return "bunny"
+
+        # Fallback to whatever is available
+        if has_cloudflare_content():
+            return "cloudflare"
+        elif has_bunny_content():
+            return "bunny"
+        else:
+            # No content available, return preferred or default
+            if self.preferred_provider in ["cloudflare", "bunny"]:
+                return self.preferred_provider
+            return VideoStreamingSettings.get_settings().default_provider
+
+    @property
+    def current_processing_status(self):
+        """Get processing status for the primary provider"""
+        if self.primary_provider == "bunny":
+            return self.bunny_processing_status
+        else:
+            return self.cloudflare_processing_status
+
+    @property
+    def current_video_id(self):
+        """Get video ID for the primary provider"""
+        if self.primary_provider == "bunny":
+            return self.bunny_video_id
+        else:
+            return self.cloudflare_video_id
+
+    @property
+    def has_cloudflare_video(self):
+        """Check if trailer has a Cloudflare video"""
+        return bool(self.cloudflare_video_id)
+
+    @property
+    def has_bunny_video(self):
+        """Check if trailer has a Bunny CDN video"""
+        return bool(self.bunny_video_id)
+
+    @property
+    def has_any_video(self):
+        """Check if trailer has any video"""
+        return self.has_cloudflare_video or self.has_bunny_video
+
+    @property
+    def is_streamable(self):
+        """
+        Check if trailer is ready for streaming.
+        Checks primary provider first, then falls back to alternative if available.
+        Trailer is streamable if ANY language video is ready.
+        """
+        if not self.is_active:
+            return False
+
+        # Helper to check cloudflare readiness
+        def check_cloudflare():
+            # Check main video
+            if (
+                self.has_cloudflare_video
+                and self.cloudflare_processing_status == "ready"
+            ):
+                return True
+            # Check language-specific videos
+            from django.conf import settings
+
+            for lang_code, _ in settings.LANGUAGES:
+                video_id = self.get_language_video_id(lang_code, "cloudflare")
+                status = self.get_language_status(lang_code, "cloudflare")
+                if video_id and status == "ready":
+                    return True
+            return False
+
+        # Helper to check bunny readiness
+        def check_bunny():
+            # Check main video
+            if self.has_bunny_video and self.bunny_processing_status == "ready":
+                return True
+            # Check language-specific videos
+            from django.conf import settings
+
+            for lang_code, _ in settings.LANGUAGES:
+                video_id = self.get_language_video_id(lang_code, "bunny")
+                status = self.get_language_status(lang_code, "bunny")
+                if video_id and status == "ready":
+                    return True
+            return False
+
+        # Get the active provider based on preferences
+        active_provider = self.primary_provider
+
+        # Check primary provider first, then fallback
+        if active_provider == "cloudflare":
+            if check_cloudflare():
+                return True
+            if check_bunny():
+                return True
+        elif active_provider == "bunny":
+            if check_bunny():
+                return True
+            if check_cloudflare():
+                return True
+
+        return False
+
+    @property
+    def available_languages(self):
+        """Get list of available languages for this trailer"""
+        from django.conf import settings
+
+        available = []
+        for lang_code, _ in settings.LANGUAGES:
+            # Check if language has video on any provider
+            has_cloudflare = bool(self.get_language_video_id(lang_code, "cloudflare"))
+            has_bunny = bool(self.get_language_video_id(lang_code, "bunny"))
+            if has_cloudflare or has_bunny:
+                available.append(lang_code)
+        return available
+
+    def get_language_video_id(self, language_code, provider="cloudflare"):
+        """
+        Get video ID for a specific language using translation fields.
+
+        Args:
+            language_code: Language code (e.g., 'en', 'ta', 'te')
+            provider: 'cloudflare' or 'bunny'
+
+        Returns:
+            Video ID string or None
+        """
+        field_name = f"{provider}_video_id_{language_code}"
+        return getattr(self, field_name, None)
+
+    def set_language_video_id(self, language_code, video_id, provider="cloudflare"):
+        """
+        Set video ID for a specific language using translation fields.
+
+        Args:
+            language_code: Language code (e.g., 'en', 'ta', 'te')
+            video_id: Video ID to set
+            provider: 'cloudflare' or 'bunny'
+        """
+        field_name = f"{provider}_video_id_{language_code}"
+        setattr(self, field_name, video_id)
+
+    def get_language_status(self, language_code, provider="cloudflare"):
+        """
+        Get processing status for a specific language using translation fields.
+
+        Args:
+            language_code: Language code (e.g., 'en', 'ta', 'te')
+            provider: 'cloudflare' or 'bunny'
+
+        Returns:
+            Status string (e.g., 'pending', 'processing', 'ready')
+        """
+        field_name = f"{provider}_processing_status_{language_code}"
+        return getattr(self, field_name, "pending")
+
+    def set_language_status(self, language_code, status, provider="cloudflare"):
+        """
+        Set processing status for a specific language using translation fields.
+
+        Args:
+            language_code: Language code (e.g., 'en', 'ta', 'te')
+            status: Status to set (e.g., 'pending', 'processing', 'ready')
+            provider: 'cloudflare' or 'bunny'
+        """
+        field_name = f"{provider}_processing_status_{language_code}"
+        setattr(self, field_name, status)
+
+    def refresh_language_status(self, language_code, provider="cloudflare"):
+        """
+        Refresh processing status for a specific language from provider API.
+
+        Args:
+            language_code: Language code to refresh
+            provider: 'cloudflare' or 'bunny'
+
+        Returns:
+            Boolean indicating if status was updated
+        """
+        video_id = self.get_language_video_id(language_code, provider)
+        if not video_id:
+            return False
+
+        try:
+            if provider == "cloudflare":
+                import logging
+
+                from .cloudflare_utils import CloudflareStreamClient
+
+                logger = logging.getLogger(__name__)
+                client = CloudflareStreamClient()
+                response = client.get_video_details(video_id)
+
+                if response.success:
+                    video_data = response.data
+                    old_status = self.get_language_status(language_code, "cloudflare")
+
+                    # Map Cloudflare status
+                    cf_status = video_data.get("status", "")
+                    logger.info(
+                        f"Cloudflare video {video_id} ({language_code}) raw status: '{cf_status}'"
+                    )
+
+                    if cf_status == "ready":
+                        new_status = "ready"
+                    elif cf_status == "error":
+                        new_status = "failed"
+                    elif cf_status == "inprogress":
+                        new_status = "processing"
+                    elif cf_status in ["pending", "queued"]:
+                        new_status = (
+                            "pending" if old_status != "uploading" else "pending"
+                        )
+                    else:
+                        duration = video_data.get("duration")
+                        if duration and duration > 0:
+                            new_status = "ready"
+                        else:
+                            logger.warning(
+                                f"Unknown Cloudflare status '{cf_status}' for {language_code}"
+                            )
+                            return False
+
+                    if old_status != new_status:
+                        self.set_language_status(
+                            language_code, new_status, "cloudflare"
+                        )
+                        self.save(
+                            update_fields=[
+                                f"cloudflare_processing_status_{language_code}"
+                            ]
+                        )
+                        logger.info(
+                            f"Updated Cloudflare status for {language_code}: {old_status} -> {new_status}"
+                        )
+                        return True
+                    return False
+                else:
+                    logger.warning(
+                        f"Failed to refresh Cloudflare status for {language_code}: {response.error}"
+                    )
+                    return False
+
+            elif provider == "bunny":
+                import logging
+
+                from .bunny_stream_utils import BunnyStreamClient
+
+                logger = logging.getLogger(__name__)
+                client = BunnyStreamClient()
+                response = client.get_video_details(video_id)
+
+                if response.success:
+                    video_data = response.data
+                    old_status = self.get_language_status(language_code, "bunny")
+
+                    # Map Bunny status
+                    status_obj = video_data.get("status", {})
+                    if isinstance(status_obj, dict):
+                        status_state = status_obj.get("state", "").lower()
+                        if status_state == "ready":
+                            new_status = "ready"
+                        elif status_state == "processing":
+                            new_status = "processing"
+                        elif status_state == "failed":
+                            new_status = "failed"
+                        else:
+                            new_status = "processing"
+                    else:
+                        bunny_status = status_obj or video_data.get("status", 0)
+                        if bunny_status == 4:
+                            new_status = "ready"
+                        elif bunny_status == 3:
+                            new_status = "processing"
+                        elif bunny_status == 2:
+                            new_status = "processing"
+                        elif bunny_status == 1:
+                            new_status = "pending"
+                        else:
+                            new_status = "failed"
+
+                    if old_status != new_status:
+                        self.set_language_status(language_code, new_status, "bunny")
+                        self.save(
+                            update_fields=[f"bunny_processing_status_{language_code}"]
+                        )
+                        logger.info(
+                            f"Updated Bunny status for {language_code}: {old_status} -> {new_status}"
+                        )
+                        return True
+                    return False
+                else:
+                    logger.warning(
+                        f"Failed to refresh Bunny status for {language_code}: {response.error}"
+                    )
+                    return False
+
+        except Exception as e:
+            import logging
+
+            logger = logging.getLogger(__name__)
+            logger.error(f"Error refreshing {provider} status for {language_code}: {e}")
+            return False
+
+    def sync_metadata_from_cloudflare(self):
+        """Load and cache metadata from Cloudflare"""
+        if self.metadata_synced:
+            return True
+
+        # Find a valid Cloudflare video ID (main or language-specific)
+        video_id_to_sync = self.cloudflare_video_id
+        if not video_id_to_sync:
+            from django.conf import settings
+
+            for lang_code, _ in settings.LANGUAGES:
+                lang_video_id = self.get_language_video_id(lang_code, "cloudflare")
+                if lang_video_id:
+                    video_id_to_sync = lang_video_id
+                    break
+
+        if not video_id_to_sync:
+            return True  # No Cloudflare video to sync
+
+        try:
+            import logging
+
+            from .cloudflare_utils import CloudflareStreamClient
+
+            logger = logging.getLogger(__name__)
+            client = CloudflareStreamClient()
+            details_response = client.get_video_details(video_id_to_sync)
+
+            if details_response.success:
+                video_details = details_response.data
+
+                # Update duration if missing
+                if not self.video_duration:
+                    duration = video_details.get("duration", 0)
+                    if duration and duration > 0:
+                        self.video_duration = duration
+
+                # Mark as synced
+                self.metadata_synced = True
+                self.save(update_fields=["video_duration", "metadata_synced"])
+
+                logger.info(f"Synced metadata for trailer {self.id}")
+                return True
+            else:
+                logger.warning(
+                    f"Failed to sync metadata for trailer {self.id}: {details_response.error}"
+                )
+                return False
+
+        except Exception as e:
+            import logging
+
+            logger = logging.getLogger(__name__)
+            logger.error(f"Error syncing metadata for trailer {self.id}: {e}")
+            return False
+
+    def sync_metadata_from_bunny(self):
+        """Load and cache metadata from Bunny CDN"""
+        if self.metadata_synced:
+            return True
+
+        # Find a valid Bunny video ID (main or language-specific)
+        video_id_to_sync = self.bunny_video_id
+        if not video_id_to_sync:
+            from django.conf import settings
+
+            for lang_code, _ in settings.LANGUAGES:
+                lang_video_id = self.get_language_video_id(lang_code, "bunny")
+                if lang_video_id:
+                    video_id_to_sync = lang_video_id
+                    break
+
+        if not video_id_to_sync:
+            return True  # No Bunny video to sync
+
+        try:
+            import logging
+
+            from .bunny_stream_utils import BunnyStreamClient
+
+            logger = logging.getLogger(__name__)
+            client = BunnyStreamClient()
+            details_response = client.get_video_details(video_id_to_sync)
+
+            if details_response.success:
+                video_details = details_response.data
+
+                # Update duration if missing
+                if not self.video_duration:
+                    duration = video_details.get("length", 0)
+                    if duration and duration > 0:
+                        self.video_duration = duration
+
+                # Mark as synced
+                self.metadata_synced = True
+                self.save(update_fields=["video_duration", "metadata_synced"])
+
+                logger.info(f"Synced Bunny metadata for trailer {self.id}")
+                return True
+            else:
+                logger.warning(
+                    f"Failed to sync Bunny metadata for trailer {self.id}: {details_response.error}"
+                )
+                return False
+
+        except Exception as e:
+            import logging
+
+            logger = logging.getLogger(__name__)
+            logger.error(f"Error syncing Bunny metadata for trailer {self.id}: {e}")
+            return False
+
+    def sync_metadata(self):
+        """Sync metadata from the appropriate provider based on primary_provider"""
+        if self.primary_provider == "bunny":
+            return self.sync_metadata_from_bunny()
+        else:  # Default to Cloudflare
+            return self.sync_metadata_from_cloudflare()
+
+
 class Episode(models.Model):
     show = models.ForeignKey(Show, on_delete=models.CASCADE, related_name="episodes")
     title = models.CharField(max_length=255)

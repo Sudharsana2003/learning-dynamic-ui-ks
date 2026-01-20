@@ -14,6 +14,9 @@
                 <a href="{% url 'admin_dashboard:episode_create' show.id %}" class="btn btn-sm btn-primary">
                     <i class="fas fa-plus"></i> Add Episode
                 </a>
+                <a href="{% url 'admin_dashboard:trailer_list' show.id %}" class="btn btn-sm btn-info">
+                    <i class="fas fa-video"></i> Manage Trailers
+                </a>
             {% endif %}
             <a href="{% url 'admin_dashboard:show_list' %}" class="btn btn-sm btn-outline-secondary">
                 <i class="fas fa-arrow-left"></i> Back to Shows

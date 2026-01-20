@@ -2,7 +2,7 @@ from rest_framework import serializers
 
 from utils.translation_utils import get_translated_field_value
 
-from .models import Episode, Genre, Season, Show
+from .models import Episode, Genre, Season, Show, Trailer
 
 
 class GenreSerializer(serializers.ModelSerializer):
@@ -21,6 +21,7 @@ class ShowSerializer(serializers.ModelSerializer):
     genre = GenreSerializer(read_only=True)
     title = serializers.SerializerMethodField()
     description = serializers.SerializerMethodField()
+    trailers = serializers.SerializerMethodField()
 
     class Meta:
         model = Show
@@ -33,6 +34,14 @@ class ShowSerializer(serializers.ModelSerializer):
     def get_description(self, obj):
         """Return translated show description based on current language"""
         return get_translated_field_value(obj, "description")
+
+    def get_trailers(self, obj):
+        """Return active trailers for this show"""
+        trailers = obj.trailers.filter(is_active=True).order_by("order")
+        # Forward declare TrailerListSerializer to avoid circular imports
+        from .serializers import TrailerListSerializer
+
+        return TrailerListSerializer(trailers, many=True, context=self.context).data
 
 
 class ShowListSerializer(serializers.ModelSerializer):
@@ -158,6 +167,75 @@ class EpisodeDetailSerializer(serializers.ModelSerializer):
 
     def get_title(self, obj):
         """Return translated episode title based on current language"""
+        return get_translated_field_value(obj, "title")
+
+
+class TrailerSerializer(serializers.ModelSerializer):
+    """Serializer for Trailer model with translation support"""
+
+    show_title = serializers.SerializerMethodField()
+    title = serializers.SerializerMethodField()
+    primary_provider = serializers.CharField(read_only=True)
+    is_streamable = serializers.BooleanField(read_only=True)
+    available_languages = serializers.ListField(read_only=True)
+
+    class Meta:
+        model = Trailer
+        fields = [
+            "id",
+            "show",
+            "show_title",
+            "title",
+            "order",
+            "video_duration",
+            "is_active",
+            "created_at",
+            "primary_provider",
+            "is_streamable",
+            "available_languages",
+            "cloudflare_video_id",
+            "bunny_video_id",
+            "cloudflare_processing_status",
+            "bunny_processing_status",
+            "preferred_provider",
+            "metadata_synced",
+        ]
+
+    def get_show_title(self, obj):
+        """Return translated show title based on current language"""
+        return get_translated_field_value(obj.show, "title")
+
+    def get_title(self, obj):
+        """Return translated trailer title based on current language"""
+        return get_translated_field_value(obj, "title")
+
+
+class TrailerListSerializer(serializers.ModelSerializer):
+    """Optimized serializer for trailer lists with translation support"""
+
+    show_title = serializers.SerializerMethodField()
+    title = serializers.SerializerMethodField()
+    is_streamable = serializers.BooleanField(read_only=True)
+
+    class Meta:
+        model = Trailer
+        fields = [
+            "id",
+            "show",
+            "show_title",
+            "title",
+            "order",
+            "video_duration",
+            "is_active",
+            "is_streamable",
+        ]
+
+    def get_show_title(self, obj):
+        """Return translated show title based on current language"""
+        return get_translated_field_value(obj.show, "title")
+
+    def get_title(self, obj):
+        """Return translated trailer title based on current language"""
         return get_translated_field_value(obj, "title")
 
 

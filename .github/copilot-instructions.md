@@ -256,6 +256,106 @@ stream_data = {
 - `require_signed_urls=True` on all video uploads
 - Never use `downloadable=True` without explicit security review
 
+#### Trailer System
+
+Trailers are separate from Episodes and have their own video management. They use the same multi-provider architecture (Cloudflare + Bunny CDN) with per-language support.
+
+**Model Architecture** (contents/models.py):
+```python
+class Trailer:
+    show = ForeignKey(Show)               # Parent show
+    title = CharField()                    # Translated via django-modeltranslation
+    order = IntegerField()                 # Display order within show
+    primary_provider = CharField()         # 'cloudflare' or 'bunny'
+    is_streamable = BooleanField()         # True when video is ready
+    video_duration = IntegerField()        # Duration in seconds
+    is_active = BooleanField()
+    created_at = DateTimeField()
+```
+
+**Admin Dashboard Trailer Management**:
+- `/dashboard/trailers/` - List all trailers
+- `/dashboard/trailers/{id}/videos/` - Per-language video management (same UI as episodes)
+
+**Trailer Upload Endpoints** (admin_dashboard/api_views.py):
+```python
+POST /dashboard/api/trailer-tracks/{track_id}/upload-cloudflare/
+POST /dashboard/api/trailer-tracks/{track_id}/upload-bunny/
+POST /dashboard/api/trailer-tracks/{track_id}/refresh-status/
+```
+
+**Trailer Streaming API** (user_progress/views.py):
+```python
+# Get trailer metadata and available tracks
+GET /user_progress/trailer/playback/{trailer_id}/
+
+# Get signed streaming URL
+POST /user_progress/trailer/stream/
+Body: {"trailer_id": 123}
+```
+
+**Trailer Stream Request Flow & Conditions**:
+
+1. **User Preferred Language Resolution**:
+   ```python
+   # TrailerVideoStreamView.post() - Language is derived from user profile, NOT request body
+   language_code = request.user.audio_language.code if request.user.audio_language else "en"
+   ```
+
+2. **Streaming Availability Checks**:
+   ```python
+   # Check 1: Trailer must be active
+   trailer = get_object_or_404(Trailer, id=trailer_id, is_active=True)
+
+   # Check 2: Video must exist for user's language on primary provider
+   provider = trailer.primary_provider  # 'cloudflare' or 'bunny'
+   video_id = trailer.get_language_video_id(language_code, provider)
+   video_status = trailer.get_language_status(language_code, provider)
+
+   # Check 3: Video must be processed and ready
+   if not video_id or video_status != "ready":
+       return 503 Error: "Trailer not available in {language_code} language"
+   ```
+
+3. **Response Format**:
+   ```python
+   {
+       "stream_url": "https://videodelivery.net/{signed_token}/manifest/video.m3u8",
+       "expires_in": 1800,
+       "provider": "cloudflare",
+       "trailer_id": 123,
+       "language_code": "ta",
+       "video_duration": 120
+   }
+   ```
+
+**Error Responses**:
+- `400`: Missing trailer_id
+- `404`: Trailer not found or inactive
+- `503`: Video not ready or not available in user's language
+- `500`: Stream URL generation failed
+
+**Frontend Integration**:
+- ExploreScreen displays trailers for shows (not episodes)
+- Shows without trailers are filtered out
+- ExploreScreen fetches trailers via `getTrailersForShow(show.id)` API
+- "Watch Show" button navigates to VideoFeedScreen with the first episode
+- Trailers use the same video player components as episodes
+
+**Navigation Flow from Explore → Video Feed**:
+```typescript
+// ExploreVideoItem.tsx - handleWatchShowPress()
+const handleWatchShowPress = async () => {
+  const firstEpisode = show.episodes?.[0];
+  if (firstEpisode) {
+    navigation.navigate('VideoFeedScreen', {
+      showId: show.id,
+      episodeId: firstEpisode.id,  // Navigate to first episode, not trailer
+    });
+  }
+};
+```
+
 ### 3. Admin Dashboard (Django Templates CMS with RBAC)
 
 Built with Django templates (not DRF), accessed at `/dashboard/`. Uses hierarchical role-based access control.

@@ -2485,6 +2485,51 @@ def get_episodes_list(request, show_id):
     return Response(serializer.data)
 
 
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def get_trailers_list(request, show_id):
+    """
+    Get list of active trailers for a show.
+    ONLY returns trailers that have videos in the user's preferred audio language.
+    Trailers are promotional content, no access control needed.
+    """
+    from contents.models import Trailer
+    from contents.serializers import TrailerListSerializer
+
+    # Get user's preferred language
+    user_language = (
+        request.user.audio_language.code if request.user.audio_language else "en"
+    )
+
+    # Filter for active trailers
+    all_trailers = Trailer.objects.filter(show_id=show_id, is_active=True).order_by(
+        "order"
+    )
+
+    # Filter to only trailers that:
+    # 1. Are streamable
+    # 2. Have video in user's preferred language on their primary provider
+    filtered_trailers = []
+    for trailer in all_trailers:
+        if not trailer.is_streamable:
+            continue
+
+        # Check if trailer has video in user's preferred language
+        provider = trailer.primary_provider
+        video_id = trailer.get_language_video_id(user_language, provider)
+
+        if video_id:
+            # Check if the video is ready on that provider
+            status = trailer.get_language_status(user_language, provider)
+            if status == "ready":
+                filtered_trailers.append(trailer)
+
+    serializer = TrailerListSerializer(
+        filtered_trailers, many=True, context={"request": request}
+    )
+    return Response(serializer.data)
+
+
 class MyListView(APIView):
     """
     Manage 'My List' entries for EPISODES.
@@ -3103,3 +3148,288 @@ def get_bunny_metadata(episode):
         "thumbnail": thumbnail_url,
         "poster": thumbnail_url,  # Use same URL for poster
     }
+
+
+# ============================================================================
+# TRAILER STREAMING VIEWS
+# ============================================================================
+
+
+class VideoAccessThrottle(UserRateThrottle):
+    """Custom throttle for video access operations"""
+
+    scope = "video_access"
+    rate = "100/min"  # 100 requests per minute max
+
+
+class TrailerPlaybackView(APIView):
+    """
+    Trailer playback metadata endpoint (public promotional content)
+
+    Trailers are free promotional content that don't require unlock/access checks.
+    This endpoint provides all metadata needed for video player initialization.
+    """
+
+    permission_classes = [IsAuthenticated]
+    throttle_classes = [VideoAccessThrottle]
+
+    def get(self, request, trailer_id):
+        """Get comprehensive trailer playback data"""
+        try:
+            from contents.models import Trailer
+
+            trailer = get_object_or_404(Trailer, id=trailer_id, is_active=True)
+
+            # Check if trailer is streamable
+            if not trailer.is_streamable:
+                return Response(
+                    {
+                        "error": "Trailer not available for streaming",
+                        "trailer_id": trailer_id,
+                        "processing_status": trailer.current_processing_status,
+                    },
+                    status=status.HTTP_503_SERVICE_UNAVAILABLE,
+                )
+
+            # Sync metadata if not synced
+            if not trailer.metadata_synced:
+                trailer.sync_metadata()
+                trailer.refresh_from_db()
+
+            # Build response data
+            data = {
+                "trailer_id": trailer.id,
+                "show_id": trailer.show.id,
+                "show_title": trailer.show.title,
+                "title": trailer.title,
+                "order": trailer.order,
+                "video_duration": trailer.video_duration or 0,
+                "primary_provider": trailer.primary_provider,
+                "is_streamable": trailer.is_streamable,
+                "available_languages": trailer.available_languages,
+                "created_at": (
+                    trailer.created_at.isoformat() if trailer.created_at else None
+                ),
+                "metadata_synced": trailer.metadata_synced,
+            }
+
+            logger.info(
+                f"Trailer playback data retrieved: trailer={trailer_id}, user={request.user.id}"
+            )
+
+            return Response(data, status=status.HTTP_200_OK)
+
+        except Exception as e:
+            logger.error(f"Error fetching trailer playback data: {e}", exc_info=True)
+            return Response(
+                {"error": "Failed to load trailer data"},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
+
+
+class TrailerVideoStreamView(APIView):
+    """
+    Generate authenticated streaming URL for trailers
+
+    Trailers are free promotional content - no access checks required.
+    Generates signed streaming URLs with appropriate token duration.
+    """
+
+    permission_classes = [IsAuthenticated]
+    throttle_classes = [VideoAccessThrottle]
+
+    def post(self, request):
+        """
+        Generate authenticated streaming URL for trailer
+
+        Request body:
+        {
+            "trailer_id": int,
+            "language_code": str (optional)
+        }
+
+        Returns:
+        {
+            "stream_url": str,
+            "expires_in": int,
+            "provider": str,
+            "trailer_id": int,
+            "language_code": str
+        }
+        """
+        start_time = time.time()
+
+        try:
+            from contents.models import Trailer
+
+            trailer_id = request.data.get("trailer_id")
+
+            if not trailer_id:
+                return Response(
+                    {"error": "trailer_id is required"},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            # Use user's preferred language
+            language_code = (
+                request.user.audio_language.code
+                if request.user.audio_language
+                else "en"
+            )
+
+            trailer = get_object_or_404(Trailer, id=trailer_id, is_active=True)
+
+            # Check if trailer has video in the requested language on primary provider
+            provider = trailer.primary_provider
+            video_id = trailer.get_language_video_id(language_code, provider)
+            video_status = trailer.get_language_status(language_code, provider)
+
+            if not video_id or video_status != "ready":
+                return Response(
+                    {
+                        "error": f"Trailer not available in {language_code} language",
+                        "trailer_id": trailer_id,
+                        "language_code": language_code,
+                        "provider": provider,
+                        "status": video_status or "not_uploaded",
+                    },
+                    status=status.HTTP_503_SERVICE_UNAVAILABLE,
+                )
+
+            # Sync metadata if not synced
+            if not trailer.metadata_synced:
+                trailer.sync_metadata()
+                trailer.refresh_from_db()
+
+            video_duration = trailer.video_duration or 0
+
+            # Determine token expiration based on video length
+            if video_duration > 0:
+                safe_duration = min(
+                    int(video_duration + 600),  # Video length + 10 minutes buffer
+                    3600,  # Maximum 1 hour
+                )
+            else:
+                safe_duration = 1800  # 30 minutes default
+
+            # Generate streaming URL
+            stream_url = self._create_trailer_stream_url(
+                trailer, safe_duration, language_code
+            )
+
+            if not stream_url:
+                return Response(
+                    {"error": "Failed to generate stream URL"},
+                    status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                )
+
+            duration = time.time() - start_time
+            logger.info(
+                f"Trailer stream URL generated: trailer={trailer_id}, "
+                f"user={request.user.id}, duration={duration:.3f}s"
+            )
+
+            return Response(
+                {
+                    "stream_url": stream_url,
+                    "expires_in": safe_duration,
+                    "provider": trailer.primary_provider,
+                    "trailer_id": trailer_id,
+                    "language_code": language_code or "default",
+                    "video_duration": video_duration,
+                },
+                status=status.HTTP_200_OK,
+            )
+
+        except Exception as e:
+            duration = time.time() - start_time
+            logger.error(
+                f"Trailer stream request failed: {duration:.3f}s, error={e}",
+                exc_info=True,
+            )
+            # Include more details in development
+            error_detail = str(e) if settings.DEBUG else "Internal server error"
+            return Response(
+                {"error": error_detail, "detail": str(e)},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
+
+    def _create_trailer_stream_url(self, trailer, expires_in=1800, language_code=None):
+        """
+        Create signed streaming URL for trailer based on provider.
+        Strictly uses the selected provider - NO fallback to other providers.
+        Requires language_code to be specified.
+
+        Args:
+            trailer: Trailer instance
+            expires_in: Token expiration in seconds
+            language_code: REQUIRED language code for language-specific video
+
+        Returns:
+            Signed streaming URL string or None
+        """
+        provider = trailer.primary_provider
+
+        # Language code is required
+        if not language_code:
+            logger.error(
+                f"Language code is required for trailer {trailer.id} streaming"
+            )
+            return None
+
+        # Get video ID for the specified language on the PRIMARY provider only
+        video_id = trailer.get_language_video_id(language_code, provider)
+
+        if not video_id:
+            logger.error(
+                f"No video ID found for trailer {trailer.id} "
+                f"(language: {language_code}, provider: {provider})"
+            )
+            return None
+
+        try:
+            if provider == "bunny":
+                return self._create_bunny_trailer_stream_url(video_id, expires_in)
+            else:  # Cloudflare
+                return self._create_cloudflare_trailer_stream_url(video_id, expires_in)
+        except Exception as e:
+            logger.error(
+                f"Error creating stream URL for trailer {trailer.id}: {e}",
+                exc_info=True,
+            )
+            return None
+
+    def _create_cloudflare_trailer_stream_url(self, video_id, expires_in=1800):
+        """Create signed Cloudflare Stream URL for trailer"""
+        if not video_id:
+            raise ValueError("No Cloudflare video ID provided")
+
+        from contents.stream_key_manager import create_signed_token
+
+        # Generate signed token for Cloudflare Stream
+        signed_token = create_signed_token(
+            video_id=video_id, expires_in=expires_in, downloadable=False
+        )
+
+        # Return manifest URL with signed token
+        return f"https://videodelivery.net/{signed_token}/manifest/video.m3u8"
+
+    def _create_bunny_trailer_stream_url(self, video_id, expires_in=1800):
+        """Create signed Bunny CDN stream URL for trailer"""
+        try:
+            if not video_id:
+                raise ValueError("No Bunny video ID provided")
+
+            # Use BunnyStreamClient's official signed URL implementation
+            client = BunnyStreamClient()
+            stream_url = client.create_signed_url(
+                video_id=video_id,
+                expires_in=expires_in,
+                downloadable=False,
+            )
+
+            return stream_url
+
+        except Exception as e:
+            logger.error(f"Error creating Bunny stream URL: {e}", exc_info=True)
+            return None
