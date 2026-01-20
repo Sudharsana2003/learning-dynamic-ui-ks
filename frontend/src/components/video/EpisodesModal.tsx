@@ -171,7 +171,9 @@ const EpisodesModal: React.FC<Props> = ({
         containerStyle={{ padding: 16, paddingBottom: 30 }}
       >
         {/* Title + Category + Episode count */}
-        <GlobalText style={[typography.heading2, { marginBottom: 4 }]}>{showTitle}</GlobalText>
+        <GlobalText style={[typography.heading2, { marginBottom: 4, color: colors.text.primary }]}>
+          {showTitle}
+        </GlobalText>
         <View
           style={{
             flexDirection: 'row',
@@ -193,7 +195,7 @@ const EpisodesModal: React.FC<Props> = ({
               paddingVertical: 2,
             }}
           >
-            <GlobalText style={typography.bodyText}>
+            <GlobalText style={[typography.bodyText, { color: colors.text.primary }]}>
               {t('episodes_modal.all_episodes', { count: episodes.length })}
             </GlobalText>
           </View>
@@ -232,7 +234,7 @@ const EpisodesModal: React.FC<Props> = ({
 
                 {/* Title & Info */}
                 <View style={{ flex: 1 }}>
-                  <GlobalText style={typography.bodyText}>
+                  <GlobalText style={[typography.bodyText, { color: colors.text.primary }]}>
                     {`Ep ${item?.episode_number} - "${item?.name}"`}
                   </GlobalText>
 

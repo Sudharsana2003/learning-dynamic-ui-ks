@@ -371,7 +371,9 @@ const VideoPlayerWrapper: React.FC<VideoPlayerWrapperProps> = ({
             overlayUIStyle,
           ]}
         >
-          <GlobalText style={typography.heading2}>{episodeTitle}</GlobalText>
+          <GlobalText style={[typography.heading2, { color: '#FFFFFF' }]}>
+            {episodeTitle}
+          </GlobalText>
         </View>
       </Animated.View>
     </GestureDetector>

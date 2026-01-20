@@ -48,8 +48,10 @@ const LanguageSelectionModal: React.FC<Props> = ({
           marginBottom: 15,
         }}
       >
-        <AudioIcon width={22} height={22} style={{ marginRight: 8 }} />
-        <GlobalText style={typography.heading2}>{t('language_selection_modal.title')}</GlobalText>
+        <AudioIcon width={22} height={22} style={{ marginRight: 8 }} color={colors.icon.primary} />
+        <GlobalText style={[typography.heading2, { color: colors.text.primary }]}>
+          {t('language_selection_modal.title')}
+        </GlobalText>
       </View>
 
       {/* Language list */}
@@ -80,14 +82,16 @@ const LanguageSelectionModal: React.FC<Props> = ({
             >
               {/* Tick column — fixed width */}
               <View style={{ width: 24, alignItems: 'center', marginRight: 8 }}>
-                {isSelected ? <SelectedTickIcon width={20} height={20} /> : null}
+                {isSelected ? (
+                  <SelectedTickIcon width={20} height={20} color={colors.ui.accent} />
+                ) : null}
               </View>
 
               <GlobalText
                 style={[
                   typography.bodyText,
                   { color: colors.text.muted },
-                  isSelected && { fontFamily: 'Roboto_700Bold', color: colors.text.primary },
+                  isSelected && { fontFamily: 'Roboto_400', color: colors.text.primary },
                 ]}
               >
                 {item.native} - {item.english}

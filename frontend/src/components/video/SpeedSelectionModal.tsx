@@ -36,8 +36,15 @@ const SpeedSelectionModal: React.FC<Props> = ({
           marginBottom: 20,
         }}
       >
-        <PlaybackSpeedIconWhite width={22} height={22} style={{ marginRight: 8 }} />
-        <GlobalText style={typography.heading2}>Playback Speed</GlobalText>
+        <PlaybackSpeedIconWhite
+          width={22}
+          height={22}
+          style={{ marginRight: 8 }}
+          color={colors.icon.primary}
+        />
+        <GlobalText style={[typography.heading2, { color: colors.text.primary }]}>
+          Playback Speed
+        </GlobalText>
       </View>
 
       {/* Speed options */}
@@ -65,7 +72,12 @@ const SpeedSelectionModal: React.FC<Props> = ({
               accessibilityLabel={`Select playback speed ${item}x`}
             >
               {isSelected ? (
-                <TickIcon width={20} height={20} style={{ marginRight: 8 }} />
+                <TickIcon
+                  width={20}
+                  height={20}
+                  style={{ marginRight: 8 }}
+                  color={colors.ui.accent}
+                />
               ) : (
                 <View style={{ width: 20, marginRight: 10 }} />
               )}

@@ -5,6 +5,7 @@ import { useNavigation } from '@react-navigation/native';
 import StyledSolidButton from '../components/StyledSolidButton';
 import KeyboardAwareContainer from '../components/KeyboardAwareContainer';
 import SecondaryLogo from '@assets/loginVerification/Secondary-logo.svg';
+import SecondaryLogoLightMode from '@assets/loginVerification/Secondary-logo-lightmode.svg';
 import VerifiedLogo from '@assets/loginVerification/Verified-shield-icon.svg';
 import { typography } from 'theme/typography';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -16,7 +17,9 @@ import { useTheme } from '../contexts/ThemeContext';
 const VerificationSuccessScreen: React.FC = () => {
   const { t } = useTranslation();
   const navigation = useNavigation<any>();
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
+
+  const Logo = isDark ? SecondaryLogo : SecondaryLogoLightMode;
 
   const handleExplorePress = async () => {
     try {
@@ -70,7 +73,7 @@ const VerificationSuccessScreen: React.FC = () => {
       <View style={{ alignItems: 'center' }}>
         {/* Logo */}
         <View style={{ marginBottom: 30, alignItems: 'center' }}>
-          <SecondaryLogo width={480} height={80} />
+          <Logo width={480} height={80} />
         </View>
 
         {/* Horizontal line */}

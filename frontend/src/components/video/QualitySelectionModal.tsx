@@ -33,6 +33,7 @@ const QualitySelectionModal: React.FC<Props> = ({
       onClose={onClose}
       height={350}
       containerStyle={{ padding: 16, paddingBottom: 30 }}
+      backgroundColor={colors.background.secondary}
     >
       {/* Header */}
       <View
@@ -42,11 +43,11 @@ const QualitySelectionModal: React.FC<Props> = ({
           marginBottom: 20,
         }}
       >
-        <HDVideoIconWhite width={24} height={24} />
+        <HDVideoIconWhite width={24} height={24} color={colors.icon.primary} />
         <Text
           style={{
             ...typography.heading2,
-            color: colors.text.inverse,
+            color: colors.text.primary,
             marginLeft: 12,
             flex: 1,
           }}
@@ -78,13 +79,13 @@ const QualitySelectionModal: React.FC<Props> = ({
               <Text
                 style={{
                   ...typography.bodyText,
-                  color: isSelected ? colors.text.inverse : colors.text.muted,
+                  color: isSelected ? colors.text.primary : colors.text.muted,
                   fontWeight: isSelected ? '600' : '400',
                 }}
               >
                 {getQualityDisplayLabel(item)}
               </Text>
-              {isSelected && <TickIcon width={20} height={20} />}
+              {isSelected && <TickIcon width={20} height={20} color={colors.ui.accent} />}
             </TouchableOpacity>
           );
         }}

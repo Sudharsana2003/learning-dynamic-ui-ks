@@ -279,14 +279,14 @@ const SettingsScreen = () => {
       <View style={styles.body}>
         <BackButton
           onPress={handleGoBack}
-          color="#FFFFFF"
+          color={colors.text.primary}
           label={t('settings_screen.title')}
           labelStyle={[typography.heading1]} // label styles not applied
         />
         <View style={styles.menuContainer}>
           <View style={styles.menuItem}>
             <View style={styles.menuItemText}>
-              <NotificationIcon />
+              <NotificationIcon color={colors.text.primary} />
               <GlobalText style={[typography.bodyText, styles.menuText]}>
                 {t('settings_screen.notification')}
               </GlobalText>
@@ -307,7 +307,7 @@ const SettingsScreen = () => {
           {/* App Language (UI language) - moved from audio language */}
           <Pressable style={styles.menuItem} onPress={handleAppLanguagePress}>
             <View style={styles.menuItemText}>
-              <LanguageIcon />
+              <LanguageIcon color={colors.text.primary} />
               <GlobalText style={[typography.bodyText, styles.menuText]}>
                 {t('settings_screen.app_language', 'App Language')}
               </GlobalText>
@@ -316,14 +316,14 @@ const SettingsScreen = () => {
               <GlobalText style={[typography.bodyText, styles.menuValue]}>
                 {getAppLanguageDisplayName()}
               </GlobalText>
-              <RightArrow width={scaleSize(6)} height={scaleSize(10)} />
+              <RightArrow width={scaleSize(6)} height={scaleSize(10)} color={colors.text.primary} />
             </View>
           </Pressable>
 
           {/* Theme Selection */}
-          {/* <Pressable style={styles.menuItem} onPress={handleThemePress}>
+          <Pressable style={styles.menuItem} onPress={handleThemePress}>
             <View style={styles.menuItemText}>
-              <ThemeIcon />
+              <ThemeIcon color={colors.text.primary} />
               <GlobalText style={[typography.bodyText, styles.menuText]}>
                 {t('settings_screen.theme', 'Theme')}
               </GlobalText>
@@ -332,51 +332,51 @@ const SettingsScreen = () => {
               <GlobalText style={[typography.bodyText, styles.menuValue]}>
                 {getThemeDisplayName(themeMode)}
               </GlobalText>
-              <RightArrow width={scaleSize(6)} height={scaleSize(10)} />
+              <RightArrow width={scaleSize(6)} height={scaleSize(10)} color={colors.text.primary} />
             </View>
-          </Pressable> */}
+          </Pressable>
 
           <Pressable style={styles.menuItem} onPress={handleClearCachePress}>
             <View style={styles.menuItemText}>
-              <CacheIcon />
+              <CacheIcon color={colors.text.primary} />
               <GlobalText style={[typography.bodyText, styles.menuText]}>
                 {t('settings_screen.clear_cache')}
               </GlobalText>
             </View>
             <View style={styles.menuItemRight}>
               <GlobalText style={[typography.bodyText, styles.menuValue]}>{cacheSize}</GlobalText>
-              <RightArrow width={scaleSize(6)} height={scaleSize(10)} />
+              <RightArrow width={scaleSize(6)} height={scaleSize(10)} color={colors.text.primary} />
             </View>
           </Pressable>
 
           <Pressable style={styles.menuItem} onPress={handleTermsPress}>
             <View style={styles.menuItemText}>
-              <DocumentIcon />
+              <DocumentIcon color={colors.text.primary} />
               <GlobalText style={[typography.bodyText, styles.menuText]}>
                 {t('settings_screen.terms_conditions')}
               </GlobalText>
             </View>
-            <RightArrow width={scaleSize(6)} height={scaleSize(10)} />
+            <RightArrow width={scaleSize(6)} height={scaleSize(10)} color={colors.text.primary} />
           </Pressable>
 
           <Pressable style={styles.menuItem} onPress={handlePrivacyPress}>
             <View style={styles.menuItemText}>
-              <PrivacyIcon />
+              <PrivacyIcon color={colors.text.primary} />
               <GlobalText style={[typography.bodyText, styles.menuText]}>
                 {t('settings_screen.privacy_policy')}
               </GlobalText>
             </View>
-            <RightArrow width={scaleSize(6)} height={scaleSize(10)} />
+            <RightArrow width={scaleSize(6)} height={scaleSize(10)} color={colors.text.primary} />
           </Pressable>
 
           <Pressable style={styles.menuItem} onPress={handleDeleteAccountPress}>
             <View style={styles.menuItemText}>
-              <DeleteIcon />
+              <DeleteIcon color={colors.text.primary} />
               <GlobalText style={[typography.bodyText, styles.menuText]}>
                 {t('settings_screen.delete_account')}
               </GlobalText>
             </View>
-            <RightArrow width={scaleSize(6)} height={scaleSize(10)} />
+            <RightArrow width={scaleSize(6)} height={scaleSize(10)} color={colors.text.primary} />
           </Pressable>
         </View>
 

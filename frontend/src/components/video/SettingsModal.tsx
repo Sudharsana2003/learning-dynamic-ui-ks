@@ -46,7 +46,9 @@ const SettingsModal: React.FC<Props> = ({
       containerStyle={{ padding: 16, paddingBottom: 30 }}
     >
       {/* Header */}
-      <GlobalText style={typography.heading2}>{t('settings_modal.title')}</GlobalText>
+      <GlobalText style={[typography.heading2, { color: colors.text.primary }]}>
+        {t('settings_modal.title')}
+      </GlobalText>
 
       {/* Audio Language */}
       <TouchableOpacity

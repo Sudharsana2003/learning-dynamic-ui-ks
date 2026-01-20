@@ -1726,7 +1726,7 @@ const VideoScreen = ({
             ]}
           >
             <PlaylistIcon width={13} height={13} style={{ marginRight: 3, marginTop: 2 }} />
-            <GlobalText style={typography.smallText}>
+            <GlobalText style={[typography.smallText, { color: '#FFFFFF' }]}>
               EP.{currentEpisodeNumber} / EP.{episodesLength}
             </GlobalText>
           </View>

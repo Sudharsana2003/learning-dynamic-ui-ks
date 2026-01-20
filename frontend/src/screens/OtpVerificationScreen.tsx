@@ -4,6 +4,7 @@ import GlobalText from '../components/common/GlobalText';
 import StyledSolidButton from '../components/StyledSolidButton';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import SecondaryLogo from '@assets/loginVerification/Secondary-logo.svg';
+import SecondaryLogoLightMode from '@assets/loginVerification/Secondary-logo-lightmode.svg';
 import MobileIcon from '@assets/loginVerification/Mobile-Illustration-OTP.svg';
 import { typography } from 'theme/typography';
 import { verifyOtp, sendOtp } from 'api/auth';
@@ -25,7 +26,7 @@ const OtpVerificationScreen: React.FC = () => {
   const { t } = useTranslation();
   const navigation = useNavigation<any>();
   const { signIn } = useContext(AuthContext);
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
 
   const [otp, setOtp] = useState<string[]>(Array(OTP_LENGTH).fill(''));
   const [errors, setErrors] = useState<{ otp?: string }>({});
@@ -37,6 +38,8 @@ const OtpVerificationScreen: React.FC = () => {
 
   const { verificationId, phoneNumber, countryCode } = route.params;
   const [currentVerificationId, setCurrentVerificationId] = useState(verificationId);
+
+  const Logo = isDark ? SecondaryLogo : SecondaryLogoLightMode;
 
   useEffect(() => {
     if (timer > 0) {
@@ -209,7 +212,7 @@ const OtpVerificationScreen: React.FC = () => {
     >
       <View>
         <View style={{ marginBottom: 16, alignItems: 'center' }}>
-          <SecondaryLogo width={480} height={80} />
+          <Logo width={480} height={80} />
         </View>
 
         <View

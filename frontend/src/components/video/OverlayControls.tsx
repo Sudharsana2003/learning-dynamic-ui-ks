@@ -41,8 +41,10 @@ const OverlayControls: React.FC<any> = ({
         }}
         style={{ marginVertical: 12, alignItems: 'center' }}
       >
-        <SettingsIcon width={30} height={30} />
-        <GlobalText style={[typography.smallText, { fontSize: 12, marginTop: 4 }]}>
+        <SettingsIcon width={30} height={30} color="#FFFFFF" />
+        <GlobalText
+          style={[typography.smallText, { fontSize: 12, marginTop: 4, color: '#FFFFFF' }]}
+        >
           {t('overlay_controls.settings')}
         </GlobalText>
       </TouchableOpacity>
@@ -56,11 +58,13 @@ const OverlayControls: React.FC<any> = ({
         style={{ marginVertical: 12, alignItems: 'center', zIndex: 20 }}
       >
         {isInList ? (
-          <AddToListFilledIcon width={30} height={30} />
+          <AddToListFilledIcon width={30} height={30} color="#FFFFFF" />
         ) : (
-          <AddToListIcon width={30} height={30} />
+          <AddToListIcon width={30} height={30} color="#FFFFFF" />
         )}
-        <GlobalText style={[typography.smallText, { fontSize: 12, marginTop: 4 }]}>
+        <GlobalText
+          style={[typography.smallText, { fontSize: 12, marginTop: 4, color: '#FFFFFF' }]}
+        >
           {isInList ? t('overlay_controls.added') : t('overlay_controls.my_list')}
         </GlobalText>
       </TouchableOpacity>
@@ -73,8 +77,10 @@ const OverlayControls: React.FC<any> = ({
         }}
         style={{ marginVertical: 12, alignItems: 'center' }}
       >
-        <PlaylistIcon width={30} height={30} />
-        <GlobalText style={[typography.smallText, { fontSize: 12, marginTop: 4 }]}>
+        <PlaylistIcon width={30} height={30} color="#FFFFFF" />
+        <GlobalText
+          style={[typography.smallText, { fontSize: 12, marginTop: 4, color: '#FFFFFF' }]}
+        >
           {t('overlay_controls.episodes')}
         </GlobalText>
       </TouchableOpacity>
@@ -87,8 +93,10 @@ const OverlayControls: React.FC<any> = ({
         }}
         style={{ marginVertical: 12, alignItems: 'center' }}
       >
-        <ShareIcon width={30} height={30} />
-        <GlobalText style={[typography.smallText, { fontSize: 12, marginTop: 4 }]}>
+        <ShareIcon width={30} height={30} color="#FFFFFF" />
+        <GlobalText
+          style={[typography.smallText, { fontSize: 12, marginTop: 4, color: '#FFFFFF' }]}
+        >
           {t('overlay_controls.share')}
         </GlobalText>
       </TouchableOpacity>
