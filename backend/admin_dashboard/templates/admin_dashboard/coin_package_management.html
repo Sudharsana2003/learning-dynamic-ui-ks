@@ -352,7 +352,7 @@
                 <h5 class="modal-title">Create Coin Package</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
-            <form method="post">
+            <form method="post" data-unsaved-guard>
                 {% csrf_token %}
                 <input type="hidden" name="action" value="create_package">
                 <div class="modal-body">
@@ -470,7 +470,7 @@
                 <h5 class="modal-title">Edit Coin Package</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
-            <form method="post">
+            <form method="post" data-unsaved-guard>
                 {% csrf_token %}
                 <input type="hidden" name="action" value="update_package">
                 <input type="hidden" name="package_id" id="editPackageId">

@@ -333,7 +333,7 @@ input:checked + .toggle-slider:before {
                             </span>
                         </div>
                     {% elif is_super_admin or user_permissions.user.can_create %}
-                        <button class="btn btn-success" id="saveAllChanges" style="display: none;">
+                        <button class="btn btn-success" id="saveAllChanges" style="display: none;" data-unsaved-save>
                             <i class="fas fa-save me-2"></i>Save All Changes
                         </button>
                         <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#createCmsUserModal">
@@ -444,7 +444,7 @@ input:checked + .toggle-slider:before {
     </div>
 
     <!-- Access Matrix -->
-    <div class="access-matrix">
+    <div class="access-matrix" data-unsaved-guard data-unsaved-guard-container>
         <div class="matrix-header">
             <div class="row align-items-center">
                 <div class="col-md-3">
@@ -964,8 +964,261 @@ if (HAS_USER_UPDATE) document.getElementById('saveAllChanges').addEventListener(
             }
         });
 
-// Create New CMS User
+// Create New CMS User - Unsaved Changes Protection
 if (HAS_USER_CREATE) {
+    // State management for unsaved changes
+    let isModalDirty = false;
+    let isModalSubmitting = false;
+    let originalModalData = {};
+    let unsavedConfirmModal = null;
+    let pendingModalClose = false;
+
+    // Get modal and confirmation elements
+    const createCmsUserModal = document.getElementById('createCmsUserModal');
+    const createCmsUserModalInstance = bootstrap.Modal.getInstance(createCmsUserModal) || new bootstrap.Modal(createCmsUserModal, {
+        backdrop: 'static',
+        keyboard: false
+    });
+
+    // Create unsaved confirmation modal HTML if not exists
+    if (!document.getElementById('createUserUnsavedModal')) {
+        const confirmModalHtml = `
+            <div class="modal fade" id="createUserUnsavedModal" tabindex="-1">
+                <div class="modal-dialog modal-dialog-centered modal-sm">
+                    <div class="modal-content">
+                        <div class="modal-header bg-warning text-dark">
+                            <h6 class="modal-title">
+                                <i class="fas fa-exclamation-triangle me-2"></i>Unsaved Changes
+                            </h6>
+                        </div>
+                        <div class="modal-body">
+                            <p class="mb-0 small">You have unsaved changes. What would you like to do?</p>
+                        </div>
+                        <div class="modal-footer p-2">
+                            <button type="button" class="btn btn-sm btn-secondary" data-action="stay">
+                                <i class="fas fa-arrow-left me-1"></i>Stay
+                            </button>
+                            <button type="button" class="btn btn-sm btn-danger" data-action="discard">
+                                <i class="fas fa-trash me-1"></i>Discard
+                            </button>
+                            <button type="button" class="btn btn-sm btn-success" data-action="save">
+                                <i class="fas fa-save me-1"></i>Create
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+        document.body.insertAdjacentHTML('beforeend', confirmModalHtml);
+    }
+
+    const unsavedModal = document.getElementById('createUserUnsavedModal');
+    unsavedConfirmModal = new bootstrap.Modal(unsavedModal, {
+        backdrop: 'static',
+        keyboard: false
+    });
+
+    // Store main modal's backdrop reference before showing confirmation
+    let mainModalBackdrop = null;
+
+    // When confirmation modal is about to show, capture main modal backdrop
+    unsavedModal.addEventListener('show.bs.modal', function() {
+        const backdrops = document.querySelectorAll('.modal-backdrop');
+        if (backdrops.length > 0) {
+            mainModalBackdrop = backdrops[0]; // Store reference to main modal's backdrop
+        }
+    });
+
+    // Critical: Restore proper modal state when confirmation modal closes
+    unsavedModal.addEventListener('hidden.bs.modal', function() {
+        // Wait for Bootstrap's cleanup to finish
+        requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+                // If main modal is still showing, ensure proper state
+                if (createCmsUserModal.classList.contains('show')) {
+                    // Force body to have modal-open class
+                    if (!document.body.classList.contains('modal-open')) {
+                        document.body.classList.add('modal-open');
+                    }
+                    
+                    // Ensure exactly one backdrop exists for main modal
+                    const allBackdrops = document.querySelectorAll('.modal-backdrop');
+                    
+                    if (allBackdrops.length === 0) {
+                        // No backdrop exists, create one for main modal
+                        const backdrop = document.createElement('div');
+                        backdrop.className = 'modal-backdrop fade show';
+                        document.body.appendChild(backdrop);
+                    } else if (allBackdrops.length > 1) {
+                        // Multiple backdrops, remove extras
+                        allBackdrops.forEach((backdrop, index) => {
+                            if (index > 0) {
+                                backdrop.remove();
+                            }
+                        });
+                    }
+                    
+                    // Ensure backdrop is properly styled
+                    const backdrop = document.querySelector('.modal-backdrop');
+                    if (backdrop) {
+                        backdrop.classList.add('show');
+                    }
+                    
+                    // Reset body overflow
+                    document.body.style.overflow = '';
+                    document.body.style.paddingRight = '';
+                }
+            });
+        });
+    });
+
+    // Function to capture original modal data
+    function captureOriginalModalData() {
+        originalModalData = {
+            email: document.getElementById('cmsUserEmail').value.trim(),
+            password: document.getElementById('cmsUserPassword').value.trim(),
+            roleContent: document.getElementById('roleContent').value,
+            roleUser: document.getElementById('roleUser').value,
+            roleCoin: document.getElementById('roleCoin').value,
+            roleRevenue: document.getElementById('roleRevenue').value
+        };
+    }
+
+    // Function to check if modal has unsaved changes
+    function hasModalUnsavedChanges() {
+        const current = {
+            email: document.getElementById('cmsUserEmail').value.trim(),
+            password: document.getElementById('cmsUserPassword').value.trim(),
+            roleContent: document.getElementById('roleContent').value,
+            roleUser: document.getElementById('roleUser').value,
+            roleCoin: document.getElementById('roleCoin').value,
+            roleRevenue: document.getElementById('roleRevenue').value
+        };
+
+        return current.email !== originalModalData.email ||
+               current.password !== originalModalData.password ||
+               current.roleContent !== originalModalData.roleContent ||
+               current.roleUser !== originalModalData.roleUser ||
+               current.roleCoin !== originalModalData.roleCoin ||
+               current.roleRevenue !== originalModalData.roleRevenue;
+    }
+
+    // Function to reset modal form
+    function resetModalForm() {
+        document.getElementById('cmsUserEmail').value = '';
+        document.getElementById('cmsUserPassword').value = '';
+        document.getElementById('roleContent').selectedIndex = 0;
+        document.getElementById('roleUser').selectedIndex = 0;
+        document.getElementById('roleCoin').selectedIndex = 0;
+        document.getElementById('roleRevenue').selectedIndex = 0;
+        isModalDirty = false;
+        captureOriginalModalData();
+    }
+
+    // Track changes in all form fields
+    function trackModalFieldChange() {
+        isModalDirty = hasModalUnsavedChanges();
+    }
+
+    document.getElementById('cmsUserEmail').addEventListener('input', trackModalFieldChange);
+    document.getElementById('cmsUserPassword').addEventListener('input', trackModalFieldChange);
+    document.getElementById('roleContent').addEventListener('change', trackModalFieldChange);
+    document.getElementById('roleUser').addEventListener('change', trackModalFieldChange);
+    document.getElementById('roleCoin').addEventListener('change', trackModalFieldChange);
+    document.getElementById('roleRevenue').addEventListener('change', trackModalFieldChange);
+
+    // Intercept all close attempts
+    function attemptModalClose(event) {
+        // Allow close if not dirty or submitting
+        if (!isModalDirty || isModalSubmitting) {
+            pendingModalClose = false;
+            return true;
+        }
+
+        // Prevent close and show confirmation
+        if (event) {
+            event.preventDefault();
+            event.stopPropagation();
+        }
+
+        pendingModalClose = true;
+        unsavedConfirmModal.show();
+        return false;
+    }
+
+    // Override modal hide to check for unsaved changes
+    const originalHide = createCmsUserModalInstance.hide.bind(createCmsUserModalInstance);
+    createCmsUserModalInstance.hide = function() {
+        if (!isModalDirty || isModalSubmitting || pendingModalClose) {
+            originalHide();
+        } else {
+            attemptModalClose();
+        }
+    };
+
+    // Intercept backdrop and Esc via hide.bs.modal event
+    createCmsUserModal.addEventListener('hide.bs.modal', function(event) {
+        if (!attemptModalClose(event)) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+        }
+    });
+
+    // Intercept Cancel button clicks
+    const cancelButtons = createCmsUserModal.querySelectorAll('[data-bs-dismiss="modal"]');
+    cancelButtons.forEach(btn => {
+        btn.addEventListener('click', function(event) {
+            if (!attemptModalClose(event)) {
+                event.preventDefault();
+                event.stopPropagation();
+            }
+        });
+    });
+
+    // Confirmation modal actions
+    unsavedModal.querySelector('[data-action="stay"]').addEventListener('click', function() {
+        pendingModalClose = false;
+        
+        // Hide the confirmation modal
+        unsavedConfirmModal.hide();
+        
+        // Wait for modal animation to complete, then restore focus
+        setTimeout(() => {
+            // Ensure main modal is still interactive
+            if (createCmsUserModal.classList.contains('show')) {
+                // Force focus back to main modal
+                const emailInput = document.getElementById('cmsUserEmail');
+                if (emailInput) {
+                    emailInput.focus();
+                }
+            }
+        }, 350);
+    });
+
+    unsavedModal.querySelector('[data-action="discard"]').addEventListener('click', function() {
+        isModalDirty = false;
+        isModalSubmitting = false;
+        pendingModalClose = true;
+        resetModalForm();
+        unsavedConfirmModal.hide();
+        setTimeout(() => {
+            originalHide();
+        }, 100);
+    });
+
+    unsavedModal.querySelector('[data-action="save"]').addEventListener('click', function() {
+        // Hide the confirmation modal
+        unsavedConfirmModal.hide();
+        
+        // Wait for modal animation to complete, then trigger submit
+        setTimeout(() => {
+            // Ensure main modal is still showing before triggering submit
+            if (createCmsUserModal.classList.contains('show')) {
+                document.getElementById('confirmCreateCmsUser').click();
+            }
+        }, 350);
+    });
+
     // Toggle password visibility
     document.getElementById('togglePassword').addEventListener('click', function() {
         const passwordInput = document.getElementById('cmsUserPassword');
@@ -1019,6 +1272,7 @@ if (HAS_USER_CREATE) {
         const button = this;
         button.disabled = true;
         button.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Creating...';
+        isModalSubmitting = true;
 
         try {
             const response = await fetch('{% url "admin_dashboard:create_cms_user" %}', {
@@ -1034,11 +1288,13 @@ if (HAS_USER_CREATE) {
             if (!data) throw new Error(response.status === 403 ? 'Permission denied' : 'Invalid response');
 
             if (data.success) {
-                const modal = bootstrap.Modal.getInstance(document.getElementById('createCmsUserModal'));
-                modal.hide();
+                isModalDirty = false;
+                pendingModalClose = true;
+                
+                originalHide();
 
                 // Reset form
-                document.getElementById('createCmsUserForm').reset();
+                resetModalForm();
 
                 // Show success message
                 const roleMsg = roles.length > 0 ? ` with ${roles.length} role(s)` : '';
@@ -1047,12 +1303,14 @@ if (HAS_USER_CREATE) {
                 // Reload page to show new user
                 setTimeout(() => location.reload(), 1500);
             } else {
+                isModalSubmitting = false;
                 showAlert('danger', 'Error: ' + data.message);
                 button.disabled = false;
                 button.innerHTML = '<i class="fas fa-check me-2"></i>Create CMS User';
             }
         } catch (error) {
             console.error('Error:', error);
+            isModalSubmitting = false;
             showAlert('danger', 'Failed to create CMS user');
             button.disabled = false;
             button.innerHTML = '<i class="fas fa-check me-2"></i>Create CMS User';
@@ -1060,15 +1318,16 @@ if (HAS_USER_CREATE) {
     });
 
     // Clear form when modal opens to ensure blank fields
-    document.getElementById('createCmsUserModal').addEventListener('show.bs.modal', function() {
-        document.getElementById('cmsUserEmail').value = '';
-        document.getElementById('cmsUserPassword').value = '';
+    createCmsUserModal.addEventListener('show.bs.modal', function() {
+        resetModalForm();
         document.getElementById('confirmCreateCmsUser').disabled = false;
         document.getElementById('confirmCreateCmsUser').innerHTML = '<i class="fas fa-check me-2"></i>Create CMS User';
+        isModalSubmitting = false;
+        pendingModalClose = false;
     });
 
     // focus when modal is fully shown - use requestAnimationFrame for reliable timing
-    document.getElementById('createCmsUserModal').addEventListener('shown.bs.modal', function() {
+    createCmsUserModal.addEventListener('shown.bs.modal', function() {
         const emailInput = document.getElementById('cmsUserEmail');
 
         // Use requestAnimationFrame to ensure DOM is ready
@@ -1104,11 +1363,15 @@ if (HAS_USER_CREATE) {
         }
     });
 
-    // Reset form when modal closes
-    document.getElementById('createCmsUserModal').addEventListener('hidden.bs.modal', function() {
-        document.getElementById('createCmsUserForm').reset();
-        document.getElementById('confirmCreateCmsUser').disabled = false;
-        document.getElementById('confirmCreateCmsUser').innerHTML = '<i class="fas fa-check me-2"></i>Create CMS User';
+    // Reset form when modal closes (only if allowed to close)
+    createCmsUserModal.addEventListener('hidden.bs.modal', function() {
+        if (!isModalDirty) {
+            resetModalForm();
+            document.getElementById('confirmCreateCmsUser').disabled = false;
+            document.getElementById('confirmCreateCmsUser').innerHTML = '<i class="fas fa-check me-2"></i>Create CMS User';
+            isModalSubmitting = false;
+            pendingModalClose = false;
+        }
     });
 }
 
@@ -1184,5 +1447,226 @@ function resetFilters() {
     // Submit the form to apply the reset
     form.submit();
 }
+
+// ==========================================
+// Global Unsaved Changes Protection
+// ==========================================
+(function() {
+    let pendingNavigationUrl = null;
+    let isNavigationInProgress = false;
+
+    // Check if page has unsaved changes
+    function isDirty() {
+        return pendingChanges.cmsAccess.size > 0 || pendingChanges.roles.size > 0;
+    }
+
+    // Create confirmation modal if it doesn't exist
+    function ensureConfirmationModal() {
+        if (document.getElementById('accessManagementUnsavedModal')) return;
+
+        const modalHtml = `
+            <div class="modal fade" id="accessManagementUnsavedModal" tabindex="-1">
+                <div class="modal-dialog modal-dialog-centered">
+                    <div class="modal-content">
+                        <div class="modal-header bg-warning text-dark">
+                            <h5 class="modal-title">
+                                <i class="fas fa-exclamation-triangle me-2"></i>Unsaved Changes
+                            </h5>
+                        </div>
+                        <div class="modal-body">
+                            <p class="mb-0">
+                                <strong>You have unsaved changes.</strong> Please save or discard them before leaving this page.
+                            </p>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-secondary" data-action="stay">
+                                <i class="fas fa-times me-1"></i>Stay on Page
+                            </button>
+                            <button type="button" class="btn btn-danger" data-action="discard">
+                                <i class="fas fa-trash me-1"></i>Discard Changes
+                            </button>
+                            <button type="button" class="btn btn-primary" data-action="save">
+                                <i class="fas fa-save me-1"></i>Save Changes
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+        document.body.insertAdjacentHTML('beforeend', modalHtml);
+    }
+
+    // Revert all changes to original values
+    function discardAllChanges() {
+        // Revert CMS access toggles
+        for (const [userId] of pendingChanges.cmsAccess) {
+            const toggle = document.querySelector(`.cms-access-toggle[data-user-id="${userId}"]`);
+            if (toggle) {
+                const originalValue = originalValues.cmsAccess.get(userId);
+                toggle.checked = originalValue;
+                toggle.parentElement.classList.remove('changed-input');
+                
+                // Update dropdown states
+                const row = document.querySelector(`[data-user-id="${userId}"]`);
+                const dropdowns = row.querySelectorAll('.role-dropdown');
+                dropdowns.forEach(d => d.disabled = !originalValue);
+            }
+        }
+
+        // Revert role dropdowns
+        for (const [key, change] of pendingChanges.roles) {
+            const select = document.querySelector(`.role-dropdown[data-user-id="${change.userId}"][data-category="${change.category}"]`);
+            if (select) {
+                const originalValue = originalValues.roles.get(key);
+                select.value = originalValue;
+                select.classList.remove('changed-input');
+            }
+        }
+
+        // Clear pending changes
+        pendingChanges.cmsAccess.clear();
+        pendingChanges.roles.clear();
+
+        // Update save button
+        updateSaveButton();
+    }
+
+    // Intercept link clicks
+    document.addEventListener('click', function(event) {
+        if (isNavigationInProgress) return;
+
+        const link = event.target.closest('a');
+        if (!link || !link.href) return;
+
+        // Skip if it's a same-page hash link
+        if (link.getAttribute('href')?.startsWith('#')) return;
+
+        // Skip if it opens in new tab
+        if (link.target === '_blank') return;
+
+        // Check if page is dirty
+        if (!isDirty()) return;
+
+        // Block navigation
+        event.preventDefault();
+        event.stopPropagation();
+
+        // Store the target URL
+        pendingNavigationUrl = link.href;
+
+        // Show confirmation modal
+        ensureConfirmationModal();
+        const modalElement = document.getElementById('accessManagementUnsavedModal');
+        const confirmModal = bootstrap.Modal.getInstance(modalElement) || new bootstrap.Modal(modalElement, {
+            backdrop: 'static',
+            keyboard: false
+        });
+        confirmModal.show();
+    }, true); // Use capture phase
+
+    // Browser beforeunload (refresh, close, back/forward)
+    window.addEventListener('beforeunload', function(event) {
+        if (isNavigationInProgress) return;
+
+        if (isDirty()) {
+            event.preventDefault();
+            event.returnValue = 'You have unsaved changes. Are you sure you want to leave?';
+            return event.returnValue;
+        }
+    });
+
+    // Handle confirmation modal buttons
+    document.addEventListener('DOMContentLoaded', function() {
+        ensureConfirmationModal();
+
+        const modalElement = document.getElementById('accessManagementUnsavedModal');
+        if (!modalElement) return;
+
+        // Stay button
+        modalElement.querySelector('[data-action="stay"]').addEventListener('click', function() {
+            pendingNavigationUrl = null;
+            const modalInstance = bootstrap.Modal.getInstance(modalElement);
+            if (modalInstance) {
+                modalInstance.hide();
+            }
+        });
+
+        // Discard button
+        modalElement.querySelector('[data-action="discard"]').addEventListener('click', function() {
+            discardAllChanges();
+            const modalInstance = bootstrap.Modal.getInstance(modalElement);
+            if (modalInstance) {
+                modalInstance.hide();
+            }
+
+            // Proceed with navigation if there was a pending URL
+            if (pendingNavigationUrl) {
+                setTimeout(() => {
+                    isNavigationInProgress = true;
+                    window.location.href = pendingNavigationUrl;
+                }, 100);
+            }
+        });
+
+        // Save button
+        modalElement.querySelector('[data-action="save"]').addEventListener('click', async function() {
+            const btn = this;
+            const originalHtml = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i>Saving...';
+
+            // Trigger the existing save function
+            const saveButton = document.getElementById('saveAllChanges');
+            if (saveButton) {
+                // Click the save button and wait for completion
+                saveButton.click();
+
+                // Wait for save to complete (monitor pendingChanges)
+                const checkSaveComplete = setInterval(() => {
+                    if (!isDirty()) {
+                        clearInterval(checkSaveComplete);
+                        
+                        // Save completed successfully
+                        btn.disabled = false;
+                        btn.innerHTML = originalHtml;
+                        
+                        // Close the modal
+                        const modalInstance = bootstrap.Modal.getInstance(modalElement);
+                        if (modalInstance) {
+                            modalInstance.hide();
+                        }
+                        
+                        // Navigate after successful save
+                        if (pendingNavigationUrl) {
+                            setTimeout(() => {
+                                isNavigationInProgress = true;
+                                window.location.href = pendingNavigationUrl;
+                            }, 300);
+                        }
+                    }
+                }, 200);
+
+                // Timeout after 10 seconds
+                setTimeout(() => {
+                    clearInterval(checkSaveComplete);
+                    if (isDirty()) {
+                        // Save failed, restore button and stay on modal
+                        btn.disabled = false;
+                        btn.innerHTML = originalHtml;
+                        console.log('Save operation timed out or failed');
+                    }
+                }, 10000);
+            } else {
+                // No save button found, restore and close
+                btn.disabled = false;
+                btn.innerHTML = originalHtml;
+                const modalInstance = bootstrap.Modal.getInstance(modalElement);
+                if (modalInstance) {
+                    modalInstance.hide();
+                }
+            }
+        });
+    });
+})();
 </script>
 {% endblock %}

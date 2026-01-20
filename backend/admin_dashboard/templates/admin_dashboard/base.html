@@ -1076,6 +1076,35 @@
         </div>
     </div>
 
+    <!-- Unsaved Changes Modal -->
+    <div class="modal fade" id="unsavedChangesModal" tabindex="-1" aria-labelledby="unsavedChangesModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header bg-warning text-dark">
+                    <h5 class="modal-title" id="unsavedChangesModalLabel">
+                        <i class="fas fa-exclamation-triangle me-2"></i>Unsaved Changes
+                    </h5>
+                </div>
+                <div class="modal-body">
+                    <p class="mb-0">
+                        <strong>You have unsaved changes.</strong> Please save or discard them before leaving this page.
+                    </p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-action="cancel">
+                        <i class="fas fa-times me-1"></i>Stay on Page
+                    </button>
+                    <button type="button" class="btn btn-danger" data-action="discard">
+                        <i class="fas fa-trash me-1"></i>Discard Changes
+                    </button>
+                    <button type="button" class="btn btn-primary" data-action="save">
+                        <i class="fas fa-save me-1"></i>Save Changes
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- Bootstrap JS -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
     <!-- CSRF Token for AJAX -->
@@ -1585,6 +1614,10 @@
         });
     });
     </script>
+
+    <!-- Unsaved Changes Guard -->
+    {% load static %}
+    <script src="{% static 'admin_dashboard/js/unsaved_changes.js' %}"></script>
 
     {% block extra_js %}
     {% endblock %}

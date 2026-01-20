@@ -55,7 +55,7 @@
                 </ul>
             </div>
             <div class="card-body">
-                <form method="post" enctype="multipart/form-data" id="showForm">
+                <form method="post" enctype="multipart/form-data" id="showForm" data-unsaved-guard>
                     {% csrf_token %}
 
                     <!-- Multi-Language Content Section -->

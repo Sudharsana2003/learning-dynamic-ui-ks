@@ -42,7 +42,7 @@
                     <h5 class="mb-0"><i class="fas fa-user-edit"></i> Profile Information</h5>
                 </div>
                 <div class="card-body">
-                    <form method="post">
+                    <form method="post" data-unsaved-guard>
                         {% csrf_token %}
                         <input type="hidden" name="action" value="update_profile">
 

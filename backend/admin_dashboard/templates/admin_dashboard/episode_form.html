@@ -29,7 +29,7 @@
                 </h5>
             </div>
             <div class="card-body">
-                <form method="post" novalidate id="episodeForm">
+                <form method="post" novalidate id="episodeForm" data-unsaved-guard>
                     {% csrf_token %}
 
                     <!-- Language Tabs -->
