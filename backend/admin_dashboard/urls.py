@@ -381,4 +381,9 @@ urlpatterns = [
         api_views.remove_trailer_language_video,
         name="api_remove_trailer_language_video",
     ),
+    path(
+        "api/shows/upload-thumbnail/",
+        api_views.upload_show_thumbnail,
+        name="api_upload_show_thumbnail",
+    ),
 ]

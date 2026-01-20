@@ -1678,3 +1678,54 @@ def upload_bunny_language_trailer_video(request, track_id):
     except Exception as e:
         logger.error(f"Bunny language trailer upload error: {e}")
         return JsonResponse({"error": str(e)}, status=500)
+
+
+@login_required
+@requires_content_manager
+@require_http_methods(["POST"])
+def upload_show_thumbnail(request):
+    try:
+        from contents.image_cdn_utils import upload_image_to_cloudflare
+
+        thumbnail_file = request.FILES.get("thumbnail")
+        if not thumbnail_file:
+            return JsonResponse({"error": "No image file provided"}, status=400)
+
+        max_size = 100 * 1024 * 1024
+        if thumbnail_file.size > max_size:
+            return JsonResponse(
+                {"error": "Image file too large. Maximum size is 100MB"},
+                status=400,
+            )
+
+        allowed_types = ["image/jpeg", "image/png", "image/webp", "image/jpg"]
+        if thumbnail_file.content_type not in allowed_types:
+            return JsonResponse(
+                {
+                    "error": f"Invalid image type. Allowed types: JPG, PNG, WebP. Got: {thumbnail_file.content_type}"
+                },
+                status=400,
+            )
+
+        logger.info(
+            f"Uploading thumbnail to Cloudflare: {thumbnail_file.name} (size: {thumbnail_file.size} bytes)"
+        )
+        success, image_url, error = upload_image_to_cloudflare(
+            image_file=thumbnail_file, filename=thumbnail_file.name
+        )
+
+        if success:
+            return JsonResponse(
+                {
+                    "success": True,
+                    "thumbnail_url": image_url,
+                    "provider": "cloudflare",
+                    "message": "Image uploaded successfully to Cloudflare",
+                }
+            )
+        else:
+            return JsonResponse({"error": f"Upload failed: {error}"}, status=500)
+
+    except Exception as e:
+        logger.error(f"Error uploading thumbnail: {e}", exc_info=True)
+        return JsonResponse({"error": str(e)}, status=500)

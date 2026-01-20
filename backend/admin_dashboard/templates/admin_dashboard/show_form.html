@@ -161,11 +161,18 @@
 
                     <div class="row">
                         <div class="col-md-6 mb-3">
-                            <label for="thumbnail" class="form-label">Thumbnail URL</label>
-                            <input type="url" class="form-control" id="thumbnail" name="thumbnail"
-                                   {% if mode == 'edit' and show %}value="{{ show.thumbnail|default:'' }}"{% endif %}
-                                   placeholder="https://example.com/thumbnail.jpg">
-                            <div class="form-text">Cloudflare or external URL for show thumbnail</div>
+                            <label for="thumbnail" class="form-label">Thumbnail Image</label>
+                            <input type="file" class="form-control" id="thumbnail" accept="image/*">
+                            <input type="hidden" id="thumbnail_url" name="thumbnail_url" value="{% if mode == 'edit' and show.thumbnail %}{{ show.thumbnail }}{% endif %}">
+                            <div class="form-text">Recommended: 1280x720, max 100 MB, JPG/PNG/WebP</div>
+                            <div id="thumbnail-upload-status" class="mt-2"></div>
+
+                            <div id="thumbnail-preview-container" class="mt-2">
+                                {% if mode == 'edit' and show.thumbnail %}
+                                <small class="text-muted">Current thumbnail:</small><br>
+                                <img src="{{ show.thumbnail }}" class="img-thumbnail mt-1" style="max-width: 200px; max-height: 120px;" alt="Current thumbnail">
+                                {% endif %}
+                            </div>
                         </div>
                     </div>
 
@@ -212,7 +219,7 @@
                         <strong>Description:</strong> Write a compelling summary that hooks viewers
                     </div>
                     <div class="list-group-item px-0">
-                        <strong>Thumbnail:</strong> Use high-quality images (recommended: 1280x720)
+                        <strong>Thumbnail:</strong> Upload high-quality images (recommended: 1280x720, max 100 MB, JPG/PNG/WebP)
                     </div>
                     <div class="list-group-item px-0">
                         <strong>Tags:</strong> Use relevant keywords for better searchability
@@ -326,18 +333,58 @@ document.addEventListener('DOMContentLoaded', function() {
 
     // Preview thumbnail
     const thumbnailInput = document.getElementById('thumbnail');
-    const previewContainer = document.createElement('div');
-    previewContainer.className = 'mt-2';
-    thumbnailInput.parentNode.appendChild(previewContainer);
+    const thumbnailUrlInput = document.getElementById('thumbnail_url');
+    const uploadStatus = document.getElementById('thumbnail-upload-status');
+    const previewContainer = document.getElementById('thumbnail-preview-container');
 
-    thumbnailInput.addEventListener('input', function() {
-        if (this.value) {
-            previewContainer.innerHTML = `
-                <img src="${this.value}" class="img-thumbnail" style="max-width: 200px; max-height: 120px;"
-                     onerror="this.style.display='none'" alt="Thumbnail preview">
-            `;
-        } else {
-            previewContainer.innerHTML = '';
+    thumbnailInput.addEventListener('change', async function() {
+        const file = this.files[0];
+        if (!file) return;
+
+        const allowedTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/jpg'];
+        if (!allowedTypes.includes(file.type)) {
+            uploadStatus.innerHTML = '<div class="alert alert-danger">Invalid file type. Please upload JPG, PNG, or WebP image.</div>';
+            return;
+        }
+
+        const maxSize = 100 * 1024 * 1024;
+        if (file.size > maxSize) {
+            uploadStatus.innerHTML = `<div class="alert alert-danger">File too large (${(file.size / 1024 / 1024).toFixed(2)}MB). Maximum size is 5MB.</div>`;
+            return;
+        }
+
+        uploadStatus.innerHTML = '<div class="alert alert-info"><i class="fas fa-spinner fa-spin"></i> Uploading to Cloudflare...</div>';
+
+        const formData = new FormData();
+        formData.append('thumbnail', file);
+
+        try {
+            const response = await fetch('{% url "admin_dashboard:api_upload_show_thumbnail" %}', {
+                method: 'POST',
+                body: formData,
+                headers: {
+                    'X-CSRFToken': '{{ csrf_token }}'
+                }
+            });
+
+            const result = await response.json();
+
+            if (result.success) {
+                thumbnailUrlInput.value = result.thumbnail_url;
+                uploadStatus.innerHTML = '<div class="alert alert-success"><i class="fas fa-check-circle"></i> Uploaded to Cloudflare successfully!</div>';
+                previewContainer.innerHTML = `
+                    <small class="text-muted">Uploaded thumbnail:</small><br>
+                    <img src="${result.thumbnail_url}" class="img-thumbnail mt-1" style="max-width: 200px; max-height: 120px;" alt="Uploaded thumbnail">
+                `;
+
+                setTimeout(() => {
+                    uploadStatus.innerHTML = '';
+                }, 3000);
+            } else {
+                uploadStatus.innerHTML = `<div class="alert alert-danger"><i class="fas fa-exclamation-circle"></i> Upload failed: ${result.error}</div>`;
+            }
+        } catch (error) {
+            uploadStatus.innerHTML = `<div class="alert alert-danger"><i class="fas fa-exclamation-circle"></i> Network error: ${error.message}</div>`;
         }
     });
 
