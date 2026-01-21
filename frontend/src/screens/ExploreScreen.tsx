@@ -1,7 +1,14 @@
 import React, { useEffect, useState, useRef, useCallback } from 'react';
-import { View, StyleSheet, FlatList, Dimensions, ActivityIndicator } from 'react-native';
+import {
+  View,
+  StyleSheet,
+  FlatList,
+  Dimensions,
+  ActivityIndicator,
+  RefreshControl,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useIsFocused } from '@react-navigation/native';
+import { useIsFocused, useNavigation } from '@react-navigation/native';
 import { Show } from '../types/types';
 import { getExploreShows } from '../api/home';
 import { getEpisodesForShow } from '../api/video';
@@ -11,7 +18,7 @@ import { useScreenAnalytics } from '../hooks/useAnalytics';
 import { useErrorHandling } from '../hooks/useErrorHandling';
 import NetworkErrorFallback from '../components/NetworkErrorFallback';
 import ErrorBoundary from '../components/ErrorBoundary';
-import { trackScreenView } from '../services/posthog';
+import { trackScreenView, trackEvent } from '../services/posthog';
 import GlobalText from '../components/common/GlobalText';
 import { typography } from '../theme/typography';
 import { scaleSize } from '../utils/responsiveUtils';
@@ -23,9 +30,11 @@ const ExploreScreen: React.FC = () => {
   const tabBarHeight = scaleSize(70);
   const safeHeight = height - insets.top - tabBarHeight;
   const isFocused = useIsFocused();
+  const navigation = useNavigation();
 
   const [shows, setShows] = useState<Show[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
   const flatListRef = useRef<FlatList>(null);
 
@@ -99,8 +108,17 @@ const ExploreScreen: React.FC = () => {
         (show) => show.trailers && show.trailers.length > 0
       );
 
-      console.log('Loaded shows for Explore:', validShows.length);
-      setShows(validShows);
+      const expandedShows = validShows.flatMap((show) =>
+        show.trailers.map((trailer: any, index: number) => ({
+          ...show,
+          trailers: [trailer],
+          _originalShow: show,
+          _trailerIndex: index,
+        }))
+      );
+      //temp fix for infinite scroll
+      const infiniteShows = Array(20).fill(expandedShows).flat();
+      setShows(infiniteShows);
     } catch (err: any) {
       console.error('Failed to load explore shows:', err);
       setError(err.message || 'Failed to load shows');
@@ -108,6 +126,53 @@ const ExploreScreen: React.FC = () => {
       setIsLoading(false);
     }
   };
+
+  // Handle pull-to-refresh
+  const onRefresh = useCallback(
+    async (source: 'pull' | 'tab_press' = 'pull') => {
+      setRefreshing(true);
+      clearError();
+
+      try {
+        await trackEvent('explore_refresh', {
+          source,
+          previous_shows_count: shows.length,
+        });
+
+        await loadShows();
+      } catch (error) {
+        console.error('Refresh failed:', error);
+      } finally {
+        setRefreshing(false);
+      }
+    },
+    [shows.length]
+  );
+
+  // Handle tab press - scroll to top and refresh (Instagram-like behavior)
+  useEffect(() => {
+    const handleTabPress = () => {
+      if (isFocused && shows.length > 0) {
+        // Scroll to first video
+        flatListRef.current?.scrollToIndex({
+          index: 0,
+          animated: true,
+        });
+
+        // Reset active index
+        setActiveIndex(0);
+
+        // Trigger refresh after scroll animation
+        setTimeout(() => {
+          onRefresh('tab_press');
+        }, 100);
+      }
+    };
+
+    const unsubscribe = navigation.addListener('tabPress' as any, handleTabPress);
+
+    return unsubscribe;
+  }, [isFocused, shows.length, navigation, onRefresh]);
 
   // Handle viewable items changed
   const onViewableItemsChanged = useRef(({ viewableItems }: any) => {
@@ -165,7 +230,7 @@ const ExploreScreen: React.FC = () => {
         <FlatList
           ref={flatListRef}
           data={shows}
-          keyExtractor={(item) => item.id.toString()}
+          keyExtractor={(item, index) => `${item.id}-${(item as any)._trailerIndex ?? 0}-${index}`}
           renderItem={renderItem}
           pagingEnabled
           snapToInterval={safeHeight}
@@ -184,6 +249,15 @@ const ExploreScreen: React.FC = () => {
           windowSize={5}
           removeClippedSubviews={false}
           scrollEventThrottle={16}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={onRefresh}
+              tintColor="#E50914"
+              colors={['#E50914']}
+              progressBackgroundColor="#000"
+            />
+          }
         />
       </View>
     </ErrorBoundary>
