@@ -20,7 +20,9 @@ const HelpCard: React.FC<HelpCardProps> = ({ icon, title, subtitle, onPress }) =
     <Pressable style={[styles.card, { borderColor: colors.border.primary }]} onPress={onPress}>
       <View style={[styles.iconContainer, { backgroundColor: '#ba1737' }]}>{icon}</View>
       <View style={styles.textContainer}>
-        <GlobalText style={[typography.bodyText, styles.title]}>{title}</GlobalText>
+        <GlobalText style={[typography.bodyText, styles.title, { color: colors.text.primary }]}>
+          {title}
+        </GlobalText>
         <GlobalText
           style={[typography.smallText, styles.subtitle, { color: colors.border.primary }]}
         >
@@ -28,7 +30,7 @@ const HelpCard: React.FC<HelpCardProps> = ({ icon, title, subtitle, onPress }) =
         </GlobalText>
       </View>
       <View style={styles.arrowContainer}>
-        <RightArrow width={scaleSize(8)} height={scaleSize(14)} />
+        <RightArrow width={scaleSize(8)} height={scaleSize(14)} color={colors.text.primary} />
       </View>
     </Pressable>
   );

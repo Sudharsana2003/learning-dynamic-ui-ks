@@ -58,7 +58,7 @@ export const NetworkErrorFallback: React.FC<NetworkErrorFallbackProps> = ({
             </View>
           ) : (
             <View style={styles.retryButtonContent}>
-              <RetryIcon width={scaleSize(16)} height={scaleSize(16)} />
+              <RetryIcon width={scaleSize(16)} height={scaleSize(16)} color={colors.text.primary} />
               <GlobalText style={[styles.retryButtonText, { color: colors.text.primary }]}>
                 Try Again
               </GlobalText>

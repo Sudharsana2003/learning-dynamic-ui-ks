@@ -11,6 +11,7 @@ import { setPopupContext } from './src/utils/errorHandlers';
 import { useAnalyticsInitialization, useAppLifecycleAnalytics } from './src/hooks/useAnalytics';
 import AnalyticsDebugMenu from './src/components/AnalyticsDebugMenu';
 import { TokenDebugPanel } from './src/components/TokenDebugPanel';
+import ThemeDebugMenu from './src/components/ThemeDebugMenu';
 import { usePerformanceAnalytics } from './src/hooks/usePerformanceAnalytics';
 import { useAppInitialization } from './src/hooks/useAppInitialization';
 import InitializationErrorScreen from './src/components/InitializationErrorScreen';
@@ -590,6 +591,9 @@ export default function App() {
 
                     {/* Analytics Debug Menu - Development Environment */}
                     <AnalyticsDebugMenu />
+
+                  {/* Theme Debug Menu - Development Only */}
+                  <ThemeDebugMenu />
 
                   {/* Token Debug Panel - Development Only */}
                   <TokenDebugPanel />

@@ -6,6 +6,7 @@ import StyledSolidButton from '../components/StyledSolidButton';
 import KeyboardAwareContainer from '../components/KeyboardAwareContainer';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import SecondaryLogo from '@assets/loginVerification/Secondary-logo.svg';
+import SecondaryLogoLightMode from '@assets/loginVerification/Secondary-logo-lightmode.svg';
 import { typography } from 'theme/typography';
 import { sendOtp } from 'api/auth';
 import { getErrorMessage } from 'utils/error.';
@@ -24,7 +25,7 @@ const AddUserInfoScreen: React.FC = () => {
   const route = useRoute<any>();
   const { phoneNumber, countryCode } = route.params;
   const { t } = useTranslation();
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
 
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState<{ fullName?: string; dob?: string }>({});
@@ -37,6 +38,8 @@ const AddUserInfoScreen: React.FC = () => {
   const [fullName, setFullName] = useState('');
   const [dob, setDob] = useState('');
   const [calendarVisible, setCalendarVisible] = useState(false);
+
+  const Logo = isDark ? SecondaryLogo : SecondaryLogoLightMode;
 
   const handleContinue = async () => {
     setErrors({});
@@ -122,7 +125,7 @@ const AddUserInfoScreen: React.FC = () => {
       <View>
         <View>
           <View style={{ marginBottom: 16, alignItems: 'center' }}>
-            <SecondaryLogo width={480} height={80} />
+            <Logo width={480} height={80} />
           </View>
 
           <View
@@ -133,15 +136,21 @@ const AddUserInfoScreen: React.FC = () => {
             }}
           />
 
-          <GlobalText style={[typography.heading1, { marginBottom: 12 }]}>
+          <GlobalText
+            style={[typography.heading1, { color: colors.text.primary, marginBottom: 12 }]}
+          >
             {t('add_user_info_screen.title')}
           </GlobalText>
-          <GlobalText style={[typography.bodyText, { marginBottom: 24 }]}>
+          <GlobalText
+            style={[typography.bodyText, { color: colors.text.secondary, marginBottom: 24 }]}
+          >
             {t('add_user_info_screen.subtitle')}
           </GlobalText>
 
           {/* Full Name */}
-          <GlobalText style={[typography.heading2, { marginBottom: 8 }]}>
+          <GlobalText
+            style={[typography.heading2, { color: colors.text.primary, marginBottom: 8 }]}
+          >
             {t('add_user_info_screen.full_name_label')}
           </GlobalText>
           <TextInput
@@ -152,8 +161,8 @@ const AddUserInfoScreen: React.FC = () => {
               marginBottom: errors.fullName ? 5 : 20,
               fontSize: 16,
               color: colors.text.primary,
-              borderWidth: errors.fullName ? 1 : 0,
-              borderColor: errors.fullName ? colors.status.error : 'transparent',
+              borderWidth: 1,
+              borderColor: errors.fullName ? colors.status.error : colors.border.input,
             }}
             placeholder={t('add_user_info_screen.full_name_placeholder')}
             placeholderTextColor={colors.text.disabled}
@@ -169,7 +178,9 @@ const AddUserInfoScreen: React.FC = () => {
           )}
 
           {/* DOB */}
-          <GlobalText style={[typography.heading2, { marginBottom: 8 }]}>
+          <GlobalText
+            style={[typography.heading2, { color: colors.text.primary, marginBottom: 8 }]}
+          >
             {t('add_user_info_screen.dob_label')}
           </GlobalText>
           <TouchableOpacity

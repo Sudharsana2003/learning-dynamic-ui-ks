@@ -63,7 +63,9 @@ const UnlockSuccessModal: React.FC<UnlockSuccessModalProps> = ({
           style={styles.animation}
         />
 
-        <GlobalText style={[typography.heading2, styles.title]}>Episode Unlocked!</GlobalText>
+        <GlobalText style={[typography.heading2, styles.title, { color: colors.text.primary }]}>
+          Episode Unlocked!
+        </GlobalText>
 
         {/* Balance Row */}
         <View style={styles.balanceRow}>
@@ -71,10 +73,16 @@ const UnlockSuccessModal: React.FC<UnlockSuccessModalProps> = ({
             Your Balance:{' '}
           </GlobalText>
           <CoinIcon width={16} height={16} />
-          <GlobalText style={typography.bodyText}> {previousBalance}</GlobalText>
+          <GlobalText style={[typography.bodyText, { color: colors.text.primary }]}>
+            {' '}
+            {previousBalance}
+          </GlobalText>
           <RightFullArrowIcon width={16} height={16} color={colors.text.muted} />
           <CoinIcon width={16} height={16} />
-          <GlobalText style={typography.bodyText}> {newBalance}</GlobalText>
+          <GlobalText style={[typography.bodyText, { color: colors.text.primary }]}>
+            {' '}
+            {newBalance}
+          </GlobalText>
         </View>
       </View>
     </Modal>

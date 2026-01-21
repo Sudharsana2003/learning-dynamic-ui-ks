@@ -106,7 +106,9 @@ const UnlockEpisodeModal: React.FC<UnlockEpisodeModalProps> = ({
           }}
         >
           <View style={{ flex: 1 }}>
-            <GlobalText style={[typography.heading2, { textAlign: 'center' }]}>
+            <GlobalText
+              style={[typography.heading2, { textAlign: 'center', color: colors.text.primary }]}
+            >
               {t('unlock_episode_modal.title')}
             </GlobalText>
           </View>
@@ -117,7 +119,7 @@ const UnlockEpisodeModal: React.FC<UnlockEpisodeModalProps> = ({
         {/* Episode */}
         <View style={styles.epRow}>
           <Image source={{ uri: poster }} style={styles.epImage} />
-          <GlobalText style={typography.bodyText}>
+          <GlobalText style={[typography.bodyText, { color: colors.text.primary }]}>
             Ep {epNum} - “{epTitle}”
           </GlobalText>
         </View>
@@ -130,7 +132,9 @@ const UnlockEpisodeModal: React.FC<UnlockEpisodeModalProps> = ({
             </GlobalText>
             <View style={styles.coinRow}>
               <CoinIcon width={14} height={15} />
-              <GlobalText style={typography.bodyText}>{cost}</GlobalText>
+              <GlobalText style={[typography.bodyText, { color: colors.text.primary }]}>
+                {cost}
+              </GlobalText>
             </View>
           </View>
 
@@ -140,7 +144,9 @@ const UnlockEpisodeModal: React.FC<UnlockEpisodeModalProps> = ({
             </GlobalText>
             <View style={styles.coinRow}>
               <CoinIcon width={14} height={15} />
-              <GlobalText style={typography.bodyText}>{userBalance}</GlobalText>
+              <GlobalText style={[typography.bodyText, { color: colors.text.primary }]}>
+                {userBalance}
+              </GlobalText>
             </View>
           </View>
         </View>
@@ -148,7 +154,7 @@ const UnlockEpisodeModal: React.FC<UnlockEpisodeModalProps> = ({
         {/* Actions */}
         <View style={styles.actions}>
           <Pressable onPress={handleClose} style={styles.cancelTap}>
-            <GlobalText style={[typography.bodyText]}>
+            <GlobalText style={[typography.bodyText, { color: colors.text.primary }]}>
               {t('my_list_screen.cancel_button')}
             </GlobalText>
           </Pressable>
@@ -176,7 +182,7 @@ const UnlockEpisodeModal: React.FC<UnlockEpisodeModalProps> = ({
             >
               <View style={styles.primaryInner}>
                 <CoinIcon width={15} height={15} />
-                <GlobalText style={typography.bodyText}>
+                <GlobalText style={[typography.bodyText, { color: '#FFFFFF' }]}>
                   {t('unlock_episode_modal.unlock_now')}
                 </GlobalText>
               </View>
@@ -188,7 +194,7 @@ const UnlockEpisodeModal: React.FC<UnlockEpisodeModalProps> = ({
             >
               <View style={styles.primaryInner}>
                 <CoinIcon width={14} height={14} />
-                <GlobalText style={typography.bodyText}>
+                <GlobalText style={[typography.bodyText, { color: '#FFFFFF' }]}>
                   {t('unlock_episode_modal.buy_more_coins')}
                 </GlobalText>
               </View>
@@ -198,7 +204,7 @@ const UnlockEpisodeModal: React.FC<UnlockEpisodeModalProps> = ({
 
         {/* Helper messages */}
         {!isEarliestLocked && blockingEpisode && (
-          <GlobalText style={styles.helper}>
+          <GlobalText style={[styles.helper, { color: colors.text.secondary }]}>
             {t('unlock_episode_modal.sequential_unlock_message', {
               episodeNumber: blockingEpisode.episode_number,
             })}
@@ -244,7 +250,21 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
     columnGap: 8,
   },
-  epImage: { width: 32, height: 47, borderRadius: 4 },
+  epImageContainer: {
+    width: 32,
+    height: 47,
+    borderRadius: 4,
+    overflow: 'hidden',
+  },
+  epImage: {
+    width: 32,
+    height: 47,
+    borderRadius: 4,
+  },
+  placeholderImage: {
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.2)',
+  },
 
   metaRow: {
     flexDirection: 'row',

@@ -143,8 +143,13 @@ const AppLanguageSelectionModal: React.FC<Props> = ({
             marginBottom: 15,
           }}
         >
-          <GlobeIcon width={22} height={22} style={{ marginRight: 8 }} />
-          <GlobalText style={typography.heading2}>
+          <GlobeIcon
+            width={22}
+            height={22}
+            style={{ marginRight: 8 }}
+            color={colors.text.primary}
+          />
+          <GlobalText style={[typography.heading2, { color: colors.text.primary }]}>
             {t('app_language_bottom_sheet.title', 'Select App Language')}
           </GlobalText>
         </View>
@@ -176,7 +181,9 @@ const AppLanguageSelectionModal: React.FC<Props> = ({
               >
                 {/* Tick column — fixed width */}
                 <View style={{ width: 24, alignItems: 'center', marginRight: 8 }}>
-                  {isSelected ? <SelectedTickIcon width={20} height={20} /> : null}
+                  {isSelected ? (
+                    <SelectedTickIcon width={20} height={20} color={colors.text.primary} />
+                  ) : null}
                 </View>
 
                 <View style={{ flex: 1 }}>

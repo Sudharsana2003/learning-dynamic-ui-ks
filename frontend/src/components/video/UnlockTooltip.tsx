@@ -87,8 +87,12 @@ const UnlockTooltip: React.FC<UnlockTooltipProps> = ({ visible, onClose }) => {
           <View style={styles.contentRow}>
             <InfoIcon size={24} color={colors.text.primary} />
             <View style={{ marginLeft: 10 }}>
-              <GlobalText style={typography.bodyText}>Unlock previous episodes first</GlobalText>
-              <GlobalText style={[typography.smallText, { marginTop: 4 }]}>
+              <GlobalText style={[typography.bodyText, { color: colors.text.primary }]}>
+                Unlock previous episodes first
+              </GlobalText>
+              <GlobalText
+                style={[typography.smallText, { marginTop: 4, color: colors.text.secondary }]}
+              >
                 The stories in between are also so interesting, Don’t miss out!
               </GlobalText>
             </View>
@@ -103,7 +107,7 @@ const styles = StyleSheet.create({
   modal: { justifyContent: 'center', alignItems: 'center' },
   container: {
     borderRadius: 8,
-    maxWidth: '100%',
+    width: '100%',
     flexDirection: 'column',
     paddingHorizontal: 10,
     paddingVertical: 14,

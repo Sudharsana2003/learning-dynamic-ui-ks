@@ -14,6 +14,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { setOnboardingCompleted } from '../utils/onboardingStorage';
+import { useTheme } from '../contexts/ThemeContext';
 
 import Obs1 from '../assets/onboarding/obs1.svg';
 import Obs2 from '../assets/onboarding/obs2.svg';
@@ -37,6 +38,7 @@ const SLIDES: Slide[] = [
 ];
 
 const OnboardingScreen = () => {
+  const { colors } = useTheme();
   const { t } = useTranslation();
   const navigation = useNavigation<NativeStackNavigationProp<any>>();
   const flatListRef = useRef<FlatList<Slide>>(null);
@@ -62,6 +64,8 @@ const OnboardingScreen = () => {
     navigation.replace('PhoneNumber');
   };
 
+  const styles = createStyles(colors);
+
   return (
     <SafeAreaView style={styles.container}>
       <FlatList
@@ -84,7 +88,7 @@ const OnboardingScreen = () => {
               <Text style={styles.title}>{t(`onboarding.${item.key}.title`)}</Text>
 
               {/* Gap between title and subtitle = 34 */}
-              <View style={{ height: 34 }} />
+              <View style={styles.titleSubtitleGap} />
 
               <Text style={styles.subtitle}>{t(`onboarding.${item.key}.subtitle`)}</Text>
             </View>
@@ -121,97 +125,101 @@ const OnboardingScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#0F0F0F',
-  },
-  slide: {
-    width: SLIDE_WIDTH,
-    alignItems: 'center',
-    paddingHorizontal: PADDING,
-  },
-  imageWrapper: {
-    marginTop: 40,
-    marginBottom: 40,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  title: {
-    fontSize: 34,
-    fontWeight: '700',
-    fontFamily: 'Roboto',
-    color: '#FFFFFF',
-    textAlign: 'center',
-    lineHeight: 34, // 100% line height
-  },
-  subtitle: {
-    fontSize: 20,
-    fontWeight: '400',
-    fontFamily: 'Roboto',
-    color: '#929596',
-    textAlign: 'center',
-    lineHeight: 20, // 100% line height
-  },
-  dotsContainer: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-    gap: 8,
-    marginBottom: 60, // Spacing above the buttons
-  },
-  activeDot: {
-    width: 46,
-    height: 11,
-    borderRadius: 12,
-    backgroundColor: '#CF2E4E',
-  },
-  inactiveDot: {
-    width: 11,
-    height: 11,
-    borderRadius: 11,
-    backgroundColor: '#212121',
-  },
-  footer: {
-    flexDirection: 'row',
-    paddingHorizontal: PADDING,
-    paddingBottom: 24,
-    gap: 10, // gap between skip and next
-  },
-  skipBtn: {
-    width: 83,
-    height: 50,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  skipText: {
-    color: '#929596',
-    fontSize: 16,
-    fontFamily: 'Roboto',
-  },
-  nextBtn: {
-    flex: 1, // takes remaining width (approx 307)
-    height: 50,
-    backgroundColor: '#CF2E4E',
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderRadius: 6,
-    width: 307,
-  },
-  getStartedBtn: {
-    flex: 1,
-    height: 50,
-    backgroundColor: '#CF2E4E',
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderRadius: 6,
-  },
-  primaryBtnText: {
-    color: '#FFFFFF',
-    fontSize: 18,
-    fontWeight: '600',
-    fontFamily: 'Roboto',
-  },
-});
+const createStyles = (colors: any) =>
+  StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: colors.background.primary,
+    },
+    title: {
+      fontSize: 34,
+      fontWeight: '700',
+      fontFamily: 'Roboto',
+      color: colors.text.primary,
+      textAlign: 'center',
+      lineHeight: 34,
+    },
+    subtitle: {
+      fontSize: 20,
+      fontWeight: '400',
+      fontFamily: 'Roboto',
+      color: colors.text.muted,
+      textAlign: 'center',
+      lineHeight: 20,
+    },
+    activeDot: {
+      width: 46,
+      height: 11,
+      borderRadius: 12,
+      backgroundColor: '#CF2E4E',
+    },
+    inactiveDot: {
+      width: 11,
+      height: 11,
+      borderRadius: 11,
+      backgroundColor: colors.background.secondary,
+    },
+    skipText: {
+      color: colors.text.muted,
+      fontSize: 16,
+      fontFamily: 'Roboto',
+    },
+    nextBtn: {
+      flex: 1,
+      height: 50,
+      backgroundColor: '#CF2E4E',
+      justifyContent: 'center',
+      alignItems: 'center',
+      borderRadius: 6,
+      width: 307,
+    },
+    getStartedBtn: {
+      flex: 1,
+      height: 50,
+      backgroundColor: '#CF2E4E',
+      justifyContent: 'center',
+      alignItems: 'center',
+      borderRadius: 6,
+    },
+    primaryBtnText: {
+      color: colors.text.primary,
+      fontSize: 18,
+      fontWeight: '600',
+      fontFamily: 'Roboto',
+    },
+    slide: {
+      width: SLIDE_WIDTH,
+      alignItems: 'center',
+      paddingHorizontal: PADDING,
+    },
+    imageWrapper: {
+      marginTop: 40,
+      marginBottom: 40,
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    titleSubtitleGap: {
+      height: 34,
+    },
+    dotsContainer: {
+      flexDirection: 'row',
+      justifyContent: 'center',
+      alignItems: 'center',
+      gap: 8,
+      marginBottom: 60,
+    },
+    footer: {
+      flexDirection: 'row',
+      paddingHorizontal: PADDING,
+      paddingBottom: 24,
+      gap: 10,
+    },
+    skipBtn: {
+      width: 83,
+      height: 50,
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+  });
 
 export default OnboardingScreen;
