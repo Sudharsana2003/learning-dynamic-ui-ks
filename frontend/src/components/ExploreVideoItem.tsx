@@ -280,7 +280,7 @@ const ExploreVideoItem: React.FC<ExploreVideoItemProps> = ({
         {/* Show Title and New Badge */}
         <View style={styles.titleRow}>
           <GlobalText style={styles.showTitle} numberOfLines={1}>
-            {show.title}
+            {trailer?.title || show.title}
           </GlobalText>
           {isNew() && (
             <View style={styles.newBadge}>
