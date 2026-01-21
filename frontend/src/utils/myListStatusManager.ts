@@ -1,6 +1,6 @@
 /**
  * MyList Status Cache Utility
- * 
+ *
  * Provides non-blocking MyList status checks with smart caching
  * and background updates to improve perceived performance.
  */
@@ -27,7 +27,7 @@ export class MyListStatusManager {
 
   /**
    * Gets MyList status with smart caching and non-blocking updates
-   * 
+   *
    * @param episodeId - Episode ID to check
    * @param checkStatus - API function to check status
    * @returns Object with immediate status and update promise
@@ -44,9 +44,8 @@ export class MyListStatusManager {
     const now = Date.now();
 
     // Return cached value immediately if available and recent
-    const immediate = cached && (now - cached.lastChecked < this.CACHE_DURATION) 
-      ? cached.isInList 
-      : null;
+    const immediate =
+      cached && now - cached.lastChecked < this.CACHE_DURATION ? cached.isInList : null;
 
     // Always trigger a background update unless already in progress
     const update = this.getStatusWithCache(episodeId, checkStatus);
@@ -67,7 +66,7 @@ export class MyListStatusManager {
     if (this.pendingRequests.has(cacheKey)) {
       // Wait for existing request and return cached result
       while (this.pendingRequests.has(cacheKey)) {
-        await new Promise(resolve => setTimeout(resolve, 50));
+        await new Promise((resolve) => setTimeout(resolve, 50));
       }
       return this.cache[cacheKey]?.isInList ?? false;
     }
@@ -81,12 +80,11 @@ export class MyListStatusManager {
       // Update cache
       this.cache[cacheKey] = {
         isInList,
-        lastChecked: Date.now()
+        lastChecked: Date.now(),
       };
 
       console.log(`[MyListStatusManager] Updated status for episode ${episodeId}: ${isInList}`);
       return isInList;
-
     } catch (error) {
       console.error(`[MyListStatusManager] Error checking status for episode ${episodeId}:`, error);
       // Return cached value if available, otherwise false
@@ -103,7 +101,7 @@ export class MyListStatusManager {
     const cacheKey = episodeId.toString();
     this.cache[cacheKey] = {
       isInList,
-      lastChecked: Date.now()
+      lastChecked: Date.now(),
     };
     console.log(`[MyListStatusManager] Cache updated for episode ${episodeId}: ${isInList}`);
   }
@@ -123,7 +121,7 @@ export class MyListStatusManager {
     const now = Date.now();
     const maxAge = 24 * 60 * 60 * 1000; // 24 hours
 
-    Object.keys(this.cache).forEach(key => {
+    Object.keys(this.cache).forEach((key) => {
       if (now - this.cache[key].lastChecked > maxAge) {
         delete this.cache[key];
       }

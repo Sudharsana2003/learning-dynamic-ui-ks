@@ -15,15 +15,16 @@ Required environment variables for testing:
 """
 
 import os
-import unittest
 import time
-from django.test import TestCase, override_settings
+import unittest
+from unittest.mock import MagicMock, patch
+
 from django.conf import settings
-from unittest.mock import patch, MagicMock
+from django.test import TestCase, override_settings
 
 from contents.bunny_stream_utils import BunnyStreamClient
-from contents.models import Episode, Show, Genre
-from core.bunny_settings import BunnyConfig, BunnyResponse, get_bunny_config
+from contents.models import Episode, Genre, Show
+from core.bunny_settings import BunnyConfig, BunnyResponse
 from user_management.models import CustomUser
 
 
@@ -35,7 +36,7 @@ class BunnyConfigTest(TestCase):
         with override_settings(
             BUNNY_API_KEY="test-api-key",
             BUNNY_STREAM_LIBRARY_ID="123456",
-            BUNNY_PULL_ZONE_HOSTNAME="test.b-cdn.net"
+            BUNNY_PULL_ZONE_HOSTNAME="test.b-cdn.net",
         ):
             config = BunnyConfig()
             self.assertEqual(config.api_key, "test-api-key")
@@ -45,23 +46,23 @@ class BunnyConfigTest(TestCase):
     def test_bunny_config_missing_required_fields(self):
         """Test BunnyConfig raises error when required fields missing"""
         # Temporarily clear environment variables
-        old_api_key = os.environ.get('BUNNY_API_KEY')
-        old_library_id = os.environ.get('BUNNY_STREAM_LIBRARY_ID')
+        old_api_key = os.environ.get("BUNNY_API_KEY")
+        old_library_id = os.environ.get("BUNNY_STREAM_LIBRARY_ID")
 
         try:
-            os.environ.pop('BUNNY_API_KEY', None)
-            os.environ.pop('BUNNY_STREAM_LIBRARY_ID', None)
-            os.environ['DJANGO_TESTING'] = 'false'  # Force validation
+            os.environ.pop("BUNNY_API_KEY", None)
+            os.environ.pop("BUNNY_STREAM_LIBRARY_ID", None)
+            os.environ["DJANGO_TESTING"] = "false"  # Force validation
 
             with self.assertRaises(ValueError):
                 BunnyConfig()
         finally:
             # Restore environment variables
             if old_api_key:
-                os.environ['BUNNY_API_KEY'] = old_api_key
+                os.environ["BUNNY_API_KEY"] = old_api_key
             if old_library_id:
-                os.environ['BUNNY_STREAM_LIBRARY_ID'] = old_library_id
-            os.environ.pop('DJANGO_TESTING', None)
+                os.environ["BUNNY_STREAM_LIBRARY_ID"] = old_library_id
+            os.environ.pop("DJANGO_TESTING", None)
 
     def test_bunny_response_success(self):
         """Test BunnyResponse success case"""
@@ -88,27 +89,32 @@ class BunnyStreamClientTest(TestCase):
     def setUp(self):
         """Set up test environment with mock configuration"""
         self.test_config = {
-            'BUNNY_API_KEY': 'test-api-key',
-            'BUNNY_STREAM_LIBRARY_ID': '123456',
-            'BUNNY_PULL_ZONE_HOSTNAME': 'test.b-cdn.net',
-            'BUNNY_SECURITY_KEY': '',  # Optional for testing
+            "BUNNY_API_KEY": "test-api-key",
+            "BUNNY_STREAM_LIBRARY_ID": "123456",
+            "BUNNY_PULL_ZONE_HOSTNAME": "test.b-cdn.net",
+            "BUNNY_SECURITY_KEY": "",  # Optional for testing
         }
 
-    @override_settings(**{k: v for k, v in [
-        ('BUNNY_API_KEY', 'test-api-key'),
-        ('BUNNY_STREAM_LIBRARY_ID', '123456'),
-        ('BUNNY_PULL_ZONE_HOSTNAME', 'test.b-cdn.net'),
-    ]})
+    @override_settings(
+        **{
+            k: v
+            for k, v in [
+                ("BUNNY_API_KEY", "test-api-key"),
+                ("BUNNY_STREAM_LIBRARY_ID", "123456"),
+                ("BUNNY_PULL_ZONE_HOSTNAME", "test.b-cdn.net"),
+            ]
+        }
+    )
     def test_client_initialization(self):
         """Test BunnyStreamClient initializes correctly"""
         client = BunnyStreamClient()
         config = client.config
 
-        self.assertEqual(config.api_key, 'test-api-key')
+        self.assertEqual(config.api_key, "test-api-key")
         self.assertEqual(config.stream_library_id, 123456)  # Integer expected
-        self.assertEqual(config.pull_zone_hostname, 'test.b-cdn.net')
+        self.assertEqual(config.pull_zone_hostname, "test.b-cdn.net")
 
-    @patch('requests.post')
+    @patch("requests.post")
     def test_create_video_success(self, mock_post):
         """Test successful video creation"""
         # Mock successful API response
@@ -118,7 +124,7 @@ class BunnyStreamClientTest(TestCase):
             "guid": "test-video-guid-123",
             "title": "Test Video",
             "videoLibraryId": 521002,
-            "status": 1
+            "status": 1,
         }
         mock_post.return_value = mock_response
 
@@ -130,7 +136,7 @@ class BunnyStreamClientTest(TestCase):
             self.assertEqual(result.data["guid"], "test-video-guid-123")
             self.assertEqual(result.data["title"], "Test Video")
 
-    @patch('requests.post')
+    @patch("requests.post")
     def test_create_video_failure(self, mock_post):
         """Test video creation failure"""
         # Mock failed API response
@@ -146,7 +152,7 @@ class BunnyStreamClientTest(TestCase):
             self.assertFalse(result.success)
             self.assertIn("400", result.error)
 
-    @patch('requests.get')
+    @patch("requests.get")
     def test_get_video_details_success(self, mock_get):
         """Test successful video details retrieval"""
         mock_response = MagicMock()
@@ -155,7 +161,7 @@ class BunnyStreamClientTest(TestCase):
             "guid": "test-video-guid-123",
             "title": "Test Video",
             "status": 3,  # Finished status (maps to "ready")
-            "storageSize": 1024000
+            "storageSize": 1024000,
         }
         mock_get.return_value = mock_response
 
@@ -168,7 +174,7 @@ class BunnyStreamClientTest(TestCase):
             self.assertEqual(result.data["title"], "Test Video")
             self.assertEqual(result.data["status"]["state"], "ready")
 
-    @patch('requests.post')
+    @patch("requests.post")
     def test_upload_from_url_success(self, mock_post):
         """Test successful video upload from URL"""
         # Mock two calls: first create_direct_upload, then fetch
@@ -177,14 +183,14 @@ class BunnyStreamClientTest(TestCase):
         create_response.json.return_value = {
             "guid": "test-video-guid-123",
             "videoLibraryId": 521002,
-            "title": "Untitled Video"
+            "title": "Untitled Video",
         }
 
         fetch_response = MagicMock()
         fetch_response.status_code = 200
         fetch_response.json.return_value = {
             "success": True,
-            "message": "Upload initiated"
+            "message": "Upload initiated",
         }
 
         # Return create response first, then fetch response
@@ -192,15 +198,15 @@ class BunnyStreamClientTest(TestCase):
 
         with override_settings(**self.test_config):
             client = BunnyStreamClient()
-            result = client.upload_from_url(
-                video_url="https://example.com/video.mp4"
-            )
+            result = client.upload_from_url(video_url="https://example.com/video.mp4")
 
             self.assertTrue(result.success)
 
     def test_create_signed_url(self):
         """Test signed URL generation"""
-        with override_settings(**{**self.test_config, 'BUNNY_SECURITY_KEY': 'test-key'}):
+        with override_settings(
+            **{**self.test_config, "BUNNY_SECURITY_KEY": "test-key"}
+        ):
             client = BunnyStreamClient()
 
             # Test without security key (unsigned URL)
@@ -225,16 +231,12 @@ class BunnyEpisodeIntegrationTest(TestCase):
     def setUp(self):
         """Set up test data"""
         self.user = CustomUser.objects.create_user(
-            username="testuser",
-            email="test@example.com",
-            password="testpass123"
+            username="testuser", email="test@example.com", password="testpass123"
         )
 
         self.genre = Genre.objects.create(name="Test Genre")
         self.show = Show.objects.create(
-            title="Test Show",
-            genre=self.genre,
-            description="Test show description"
+            title="Test Show", genre=self.genre, description="Test show description"
         )
 
         self.episode = Episode.objects.create(
@@ -244,7 +246,7 @@ class BunnyEpisodeIntegrationTest(TestCase):
             video_provider="bunny",
             bunny_video_id="test-bunny-video-123",
             bunny_processing_status="ready",  # Use bunny_processing_status instead of processing_status
-            coin_cost=5
+            coin_cost=5,
         )
 
     def test_episode_is_streamable_bunny(self):
@@ -259,18 +261,20 @@ class BunnyEpisodeIntegrationTest(TestCase):
 
         # Episode with processing status not ready should not be streamable
         self.episode.bunny_video_id = "test-bunny-video-123"
-        self.episode.bunny_processing_status = "processing"  # Use bunny_processing_status
+        self.episode.bunny_processing_status = (
+            "processing"  # Use bunny_processing_status
+        )
         self.episode.save()
         self.assertFalse(self.episode.is_streamable)
 
     def test_get_thumbnail_url_bunny(self):
         """Test thumbnail URL generation for Bunny CDN"""
-        with override_settings(
-            BUNNY_PULL_ZONE_HOSTNAME="vz-7844a7c8-bb5.b-cdn.net"
-        ):
+        with override_settings(BUNNY_PULL_ZONE_HOSTNAME="vz-7844a7c8-bb5.b-cdn.net"):
             # Test default timestamp
             thumbnail_url = self.episode.get_thumbnail_url()
-            expected = "https://vz-7844a7c8-bb5.b-cdn.net/test-bunny-video-123/thumbnail_0.jpg"
+            expected = (
+                "https://vz-7844a7c8-bb5.b-cdn.net/test-bunny-video-123/thumbnail_0.jpg"
+            )
             self.assertEqual(thumbnail_url, expected)
 
             # Test custom timestamp
@@ -278,7 +282,7 @@ class BunnyEpisodeIntegrationTest(TestCase):
             expected = "https://vz-7844a7c8-bb5.b-cdn.net/test-bunny-video-123/thumbnail_30.jpg"
             self.assertEqual(thumbnail_url, expected)
 
-    @patch('contents.bunny_stream_utils.BunnyStreamClient.get_video_details')
+    @patch("contents.bunny_stream_utils.BunnyStreamClient.get_video_details")
     def test_sync_metadata_from_bunny(self, mock_get_details):
         """Test metadata synchronization from Bunny CDN"""
         # Mock successful metadata response
@@ -288,8 +292,8 @@ class BunnyEpisodeIntegrationTest(TestCase):
                 "guid": "test-bunny-video-123",
                 "title": "Test Video",
                 "length": 600,
-                "status": 3  # Finished status (maps to "ready")
-            }
+                "status": 3,  # Finished status (maps to "ready")
+            },
         )
         mock_get_details.return_value = mock_response
 
@@ -306,7 +310,7 @@ class BunnyEpisodeIntegrationTest(TestCase):
         self.assertTrue(self.episode.metadata_synced)
         self.assertEqual(self.episode.video_duration, 600)
 
-    @patch('contents.bunny_stream_utils.BunnyStreamClient.get_video_details')
+    @patch("contents.bunny_stream_utils.BunnyStreamClient.get_video_details")
     def test_refresh_bunny_status(self, mock_get_details):
         """Test status refresh from Bunny CDN"""
         # Mock video details response in the format that get_video_details actually returns
@@ -317,8 +321,8 @@ class BunnyEpisodeIntegrationTest(TestCase):
                 "status": {
                     "state": "ready"  # This is the format get_video_details returns
                 },
-                "duration": 300
-            }
+                "duration": 300,
+            },
         )
         mock_get_details.return_value = mock_response
 
@@ -335,8 +339,8 @@ class BunnyEpisodeIntegrationTest(TestCase):
 
 
 @unittest.skipUnless(
-    os.getenv('BUNNY_INTEGRATION_TESTS') == 'true',
-    "Set BUNNY_INTEGRATION_TESTS=true to run live API tests"
+    os.getenv("BUNNY_INTEGRATION_TESTS") == "true",
+    "Set BUNNY_INTEGRATION_TESTS=true to run live API tests",
 )
 class BunnyLiveAPITest(TestCase):
     """
@@ -352,9 +356,9 @@ class BunnyLiveAPITest(TestCase):
     def setUp(self):
         """Set up for live API testing"""
         self.required_settings = [
-            'BUNNY_API_KEY',
-            'BUNNY_STREAM_LIBRARY_ID',
-            'BUNNY_PULL_ZONE_HOSTNAME'
+            "BUNNY_API_KEY",
+            "BUNNY_STREAM_LIBRARY_ID",
+            "BUNNY_PULL_ZONE_HOSTNAME",
         ]
 
         # Verify all required settings are present
@@ -368,8 +372,9 @@ class BunnyLiveAPITest(TestCase):
 
         # Create test video
         create_result = client.create_direct_upload(title="Test Video - Live API Test")
-        self.assertTrue(create_result.success,
-                        f"Video creation failed: {create_result.error}")
+        self.assertTrue(
+            create_result.success, f"Video creation failed: {create_result.error}"
+        )
 
         video_id = create_result.data["guid"]
         self.assertIsNotNone(video_id)
@@ -377,8 +382,9 @@ class BunnyLiveAPITest(TestCase):
         try:
             # Get video details
             details_result = client.get_video_details(video_id)
-            self.assertTrue(details_result.success,
-                            f"Get details failed: {details_result.error}")
+            self.assertTrue(
+                details_result.success, f"Get details failed: {details_result.error}"
+            )
 
             video_data = details_result.data
             self.assertEqual(video_data["guid"], video_id)
@@ -392,8 +398,9 @@ class BunnyLiveAPITest(TestCase):
         finally:
             # Clean up: delete test video
             delete_result = client.delete_video(video_id)
-            self.assertTrue(delete_result.success,
-                            f"Video deletion failed: {delete_result.error}")
+            self.assertTrue(
+                delete_result.success, f"Video deletion failed: {delete_result.error}"
+            )
 
     def test_live_upload_from_url(self):
         """Test actual video upload from URL"""
@@ -402,8 +409,7 @@ class BunnyLiveAPITest(TestCase):
         # Upload from sample video URL using the correct method signature
         sample_url = "https://sample-videos.com/zip/10/mp4/SampleVideo_1280x720_1mb.mp4"
         upload_result = client.upload_from_url(
-            video_url=sample_url,
-            title="URL Upload Test"
+            video_url=sample_url, title="URL Upload Test"
         )
 
         # Note: This may not always succeed depending on the sample URL availability
@@ -428,7 +434,7 @@ class BunnySecurityTest(TestCase):
             BUNNY_API_KEY="test-key",
             BUNNY_STREAM_LIBRARY_ID="123",
             BUNNY_PULL_ZONE_HOSTNAME="test.b-cdn.net",
-            BUNNY_SECURITY_KEY="test-security-key"
+            BUNNY_SECURITY_KEY="test-security-key",
         ):
             client = BunnyStreamClient()
 
@@ -453,7 +459,7 @@ class BunnySecurityTest(TestCase):
         with override_settings(
             BUNNY_API_KEY="secret-api-key",
             BUNNY_STREAM_LIBRARY_ID="123",
-            BUNNY_PULL_ZONE_HOSTNAME="test.b-cdn.net"
+            BUNNY_PULL_ZONE_HOSTNAME="test.b-cdn.net",
         ):
             client = BunnyStreamClient()
 
@@ -465,11 +471,12 @@ class BunnySecurityTest(TestCase):
             self.assertNotIn("secret-api-key", config_str)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     # Set up test environment
-    os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'core.settings')
+    os.environ.setdefault("DJANGO_SETTINGS_MODULE", "core.settings")
 
     import django
+
     django.setup()
 
     unittest.main()

@@ -1,6 +1,6 @@
 /**
  * Resume Progress Bar Component
- * 
+ *
  * Visual progress indicator showing watch completion percentage.
  * Used in video player and episode cards for resume functionality.
  */
@@ -23,30 +23,30 @@ export const ResumeProgressBar: React.FC<ResumeProgressBarProps> = ({
   barColor = '#FF6B6B',
   backgroundColor = 'rgba(255,255,255,0.3)',
   height = 4,
-  animated = true
+  animated = true,
 }) => {
   const clampedProgress = Math.min(Math.max(progress, 0), 100);
 
   return (
     <View style={[styles.container, style]}>
-      <View 
+      <View
         style={[
-          styles.progressBackground, 
-          { 
-            backgroundColor, 
-            height 
-          }
+          styles.progressBackground,
+          {
+            backgroundColor,
+            height,
+          },
         ]}
       >
-        <View 
+        <View
           style={[
             styles.progressFill,
             {
               width: `${clampedProgress}%`,
               backgroundColor: barColor,
-              height: '100%'
+              height: '100%',
             },
-            animated && styles.animated
+            animated && styles.animated,
           ]}
         />
       </View>

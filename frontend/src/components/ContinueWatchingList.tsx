@@ -5,18 +5,12 @@
  * Optimized for detailed episode information and resume functionality.
  */
 
-import React from "react";
-import {
-  View,
-  Text,
-  FlatList,
-  TouchableOpacity,
-  Image,
-  StyleSheet,
-} from "react-native";
-import { useTranslation } from "react-i18next";
-import { ContinueWatchingEpisode } from "../api/continueWatching";
-import { cardTypography } from "../theme/typography";
+import React from 'react';
+import { View, Text, FlatList, TouchableOpacity, Image, StyleSheet } from 'react-native';
+import { useTranslation } from 'react-i18next';
+import { ContinueWatchingEpisode } from '../api/continueWatching';
+import { cardTypography } from '../theme/typography';
+import { useTheme } from '../contexts/ThemeContext';
 
 interface ContinueWatchingListProps {
   episodes: ContinueWatchingEpisode[];
@@ -30,17 +24,24 @@ export const ContinueWatchingList: React.FC<ContinueWatchingListProps> = ({
   isLoading = false,
 }) => {
   const { t } = useTranslation();
+  const { colors } = useTheme();
 
   if (isLoading) {
     return (
-      <View style={styles.container}>
-        <Text style={styles.sectionTitle}>
-          {t("home_screen.continue_watching")}
+      <View style={[styles.container, { backgroundColor: colors.background.primary }]}>
+        <Text style={[styles.sectionTitle, { color: colors.text.primary }]}>
+          {t('home_screen.continue_watching')}
         </Text>
         <FlatList
           data={[1, 2, 3, 4]}
           renderItem={() => (
-            <View style={[styles.episodeCard, styles.loadingCard]} />
+            <View
+              style={[
+                styles.episodeCard,
+                styles.loadingCard,
+                { backgroundColor: colors.background.tertiary },
+              ]}
+            />
           )}
           keyExtractor={(item) => item.toString()}
           showsVerticalScrollIndicator={false}
@@ -51,16 +52,16 @@ export const ContinueWatchingList: React.FC<ContinueWatchingListProps> = ({
 
   if (!episodes.length) {
     return (
-      <View style={styles.container}>
-        <Text style={styles.sectionTitle}>
-          {t("home_screen.continue_watching")}
+      <View style={[styles.container, { backgroundColor: colors.background.primary }]}>
+        <Text style={[styles.sectionTitle, { color: colors.text.primary }]}>
+          {t('home_screen.continue_watching')}
         </Text>
         <View style={styles.emptyContainer}>
-          <Text style={styles.emptyText}>
-            {t("my_list_screen.empty_state_title")}
+          <Text style={[styles.emptyText, { color: colors.text.secondary }]}>
+            {t('my_list_screen.empty_state_title')}
           </Text>
-          <Text style={styles.emptySubtext}>
-            {t("my_list_screen.explore_more_button")}
+          <Text style={[styles.emptySubtext, { color: colors.text.muted }]}>
+            {t('my_list_screen.explore_more_button')}
           </Text>
         </View>
       </View>
@@ -69,16 +70,14 @@ export const ContinueWatchingList: React.FC<ContinueWatchingListProps> = ({
 
   const renderEpisodeItem = ({ item }: { item: ContinueWatchingEpisode }) => (
     <TouchableOpacity
-      style={styles.episodeCard}
+      style={[styles.episodeCard, { backgroundColor: colors.background.tertiary }]}
       onPress={() => onEpisodePress(item.episode_id)}
       activeOpacity={0.8}
     >
       <View style={styles.thumbnailContainer}>
         <Image
           source={{
-            uri:
-              item.thumbnail_url ||
-              "https://via.placeholder.com/120x90?text=No+Image",
+            uri: item.thumbnail_url || 'https://via.placeholder.com/120x90?text=No+Image',
           }}
           style={styles.thumbnail}
           resizeMode="cover"
@@ -86,10 +85,10 @@ export const ContinueWatchingList: React.FC<ContinueWatchingListProps> = ({
       </View>
 
       <View style={styles.episodeInfo}>
-        <Text style={styles.showTitle} numberOfLines={1}>
+        <Text style={[styles.showTitle, { color: colors.text.primary }]} numberOfLines={1}>
           {item.show_title}
         </Text>
-        <Text style={styles.episodeTitle} numberOfLines={2}>
+        <Text style={[styles.episodeTitle, { color: colors.text.secondary }]} numberOfLines={2}>
           Episode {item.episode_number}: {item.episode_title}
         </Text>
       </View>
@@ -97,9 +96,9 @@ export const ContinueWatchingList: React.FC<ContinueWatchingListProps> = ({
   );
 
   return (
-    <View style={styles.container}>
-      <Text style={styles.sectionTitle}>
-        {t("home_screen.continue_watching")}
+    <View style={[styles.container, { backgroundColor: colors.background.primary }]}>
+      <Text style={[styles.sectionTitle, { color: colors.text.primary }]}>
+        {t('home_screen.continue_watching')}
       </Text>
       <FlatList
         data={episodes}
@@ -115,7 +114,6 @@ export const ContinueWatchingList: React.FC<ContinueWatchingListProps> = ({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#1A1A1A",
   },
   sectionTitle: {
     ...cardTypography.sectionTitle,
@@ -127,29 +125,27 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
   },
   episodeCard: {
-    flexDirection: "row",
-    backgroundColor: "#2A2A2A",
+    flexDirection: 'row',
     borderRadius: 8,
     marginBottom: 12,
-    overflow: "hidden",
+    overflow: 'hidden',
   },
   loadingCard: {
     height: 90,
-    backgroundColor: "#2A2A2A",
     borderRadius: 8,
     marginBottom: 12,
   },
   thumbnailContainer: {
-    position: "relative",
+    position: 'relative',
     width: 120,
     height: 90,
   },
   thumbnail: {
-    width: "100%",
-    height: "100%",
+    width: '100%',
+    height: '100%',
   },
   progressOverlay: {
-    position: "absolute",
+    position: 'absolute',
     bottom: 0,
     left: 0,
     right: 0,
@@ -157,59 +153,57 @@ const styles = StyleSheet.create({
   },
   progressBarBackground: {
     height: 2,
-    backgroundColor: "rgba(255,255,255,0.3)",
+    backgroundColor: 'rgba(255,255,255,0.3)',
     borderRadius: 1,
   },
   progressBar: {
-    height: "100%",
-    backgroundColor: "#FF6B6B",
+    height: '100%',
+    backgroundColor: '#FF6B6B',
     borderRadius: 1,
   },
   episodeInfo: {
     flex: 1,
     padding: 12,
-    justifyContent: "space-between",
+    justifyContent: 'space-between',
   },
   showTitle: {
-    ...cardTypography.episodeTitle,
+    ...cardTypography.showTitle,
     marginBottom: 2,
   },
   episodeTitle: {
-    ...cardTypography.showTitle,
+    ...cardTypography.episodeTitle,
     marginBottom: 8,
   },
   progressInfo: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
     marginBottom: 4,
   },
   progressText: {
     fontSize: 12,
-    color: "#FF6B6B",
-    fontWeight: "500",
+    color: '#FF6B6B', // Progress indicator - brand color
+    fontWeight: '500',
   },
   timeText: {
     fontSize: 12,
-    color: "#CCCCCC",
   },
   lastWatched: {
     fontSize: 11,
-    color: "#999999",
   },
   emptyContainer: {
     flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
+    justifyContent: 'center',
+    alignItems: 'center',
     padding: 32,
   },
   emptyText: {
     ...cardTypography.emptyText,
-    textAlign: "center",
+    textAlign: 'center',
     marginBottom: 8,
   },
   emptySubtext: {
     ...cardTypography.emptySubtext,
-    textAlign: "center",
+    textAlign: 'center',
   },
 });

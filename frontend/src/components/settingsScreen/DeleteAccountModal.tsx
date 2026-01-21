@@ -1,25 +1,20 @@
-import React, { useState, useContext } from "react";
-import {
-  View,
-  StyleSheet,
-  Pressable,
-  Dimensions,
-  ActivityIndicator,
-} from "react-native";
-import GlobalText from "../common/GlobalText";
-import Modal from "react-native-modal";
-import { typography } from "../../theme/typography";
-import { LinearGradient } from "expo-linear-gradient";
-import InfoIcon from "@assets/videoPlayer/episodeDrawerIcons/InfoIcon";
-import { deleteUserAccount } from "../../api/user";
-import { AuthContext } from "../../../App";
-import { useNavigation } from "@react-navigation/native";
-import { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import { RootStackParamList } from "../../types/navigation";
-import { CommonActions } from "@react-navigation/native";
-import { useTranslation } from "react-i18next";
-import { usePopup } from "../../contexts/PopupContext";
-import { showErrorPopup } from "../../utils/popupUtils";
+import React, { useState, useContext } from 'react';
+import { View, StyleSheet, Pressable, Dimensions, ActivityIndicator } from 'react-native';
+import GlobalText from '../common/GlobalText';
+import Modal from 'react-native-modal';
+import { typography } from '../../theme/typography';
+import { LinearGradient } from 'expo-linear-gradient';
+import InfoIcon from '@assets/videoPlayer/episodeDrawerIcons/InfoIcon';
+import { deleteUserAccount } from '../../api/user';
+import { AuthContext } from '../../../App';
+import { useNavigation } from '@react-navigation/native';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { RootStackParamList } from '../../types/navigation';
+import { CommonActions } from '@react-navigation/native';
+import { useTranslation } from 'react-i18next';
+import { usePopup } from '../../contexts/PopupContext';
+import { showErrorPopup } from '../../utils/popupUtils';
+import { useTheme } from '@/contexts/ThemeContext';
 
 interface DeleteAccountModalProps {
   visible: boolean;
@@ -28,11 +23,9 @@ interface DeleteAccountModalProps {
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
-const DeleteAccountModal: React.FC<DeleteAccountModalProps> = ({
-  visible,
-  onClose,
-}) => {
+const DeleteAccountModal: React.FC<DeleteAccountModalProps> = ({ visible, onClose }) => {
   const { t } = useTranslation();
+  const { colors } = useTheme();
   const [isLoading, setIsLoading] = useState(false);
   const { signOut } = useContext(AuthContext);
   const navigation = useNavigation<NavigationProp>();
@@ -47,13 +40,13 @@ const DeleteAccountModal: React.FC<DeleteAccountModalProps> = ({
       navigation.dispatch(
         CommonActions.reset({
           index: 0,
-          routes: [{ name: "PhoneNumber" }],
+          routes: [{ name: 'PhoneNumber' }],
         })
       );
     } catch (error) {
       const options = showErrorPopup(
-        t("delete_account_modal.error_title"),
-        t("delete_account_modal.error_message")
+        t('delete_account_modal.error_title'),
+        t('delete_account_modal.error_message')
       );
       showPopupWithAutoClose(options);
     } finally {
@@ -71,43 +64,45 @@ const DeleteAccountModal: React.FC<DeleteAccountModalProps> = ({
       style={styles.modal}
     >
       <View style={styles.modalContainer}>
-        <View style={styles.modalContent}>
+        <View style={[styles.modalContent, { backgroundColor: colors.background.secondary }]}>
           <GlobalText
             style={[
               typography.heading2,
-              { textAlign: "center", marginBottom: 16 },
+              { textAlign: 'center', marginBottom: 16, color: colors.text.primary },
             ]}
           >
-            {t("delete_account_modal.confirmation")}
+            {t('delete_account_modal.confirmation')}
           </GlobalText>
           <View style={styles.descriptionContainer}>
-            <InfoIcon size={20} color="#929596" />
-            <GlobalText style={[typography.smallText, styles.description]}>
-              {t("delete_account_modal.warning")}
+            <InfoIcon size={20} color={colors.text.muted} />
+            <GlobalText
+              style={[typography.smallText, styles.description, { color: colors.text.muted }]}
+            >
+              {t('delete_account_modal.warning')}
             </GlobalText>
           </View>
           <View style={styles.buttonContainer}>
             <Pressable
               onPress={onClose}
-              style={styles.cancelButton}
+              style={[styles.cancelButton, { borderColor: colors.text.primary }]}
               disabled={isLoading}
             >
-              <GlobalText style={typography.bodyText}>
-                {t("delete_account_modal.cancel")}
+              <GlobalText style={[typography.bodyText, { color: colors.text.primary }]}>
+                {t('delete_account_modal.cancel')}
               </GlobalText>
             </Pressable>
             <Pressable onPress={handleDeleteAccount} disabled={isLoading}>
               <LinearGradient
-                colors={["#CF2E4E", "#FF9500"]}
+                colors={['#CF2E4E', '#FF9500']}
                 start={{ x: 0.5, y: 0 }}
                 end={{ x: 1, y: 0 }}
                 style={styles.confirmButton}
               >
                 {isLoading ? (
-                  <ActivityIndicator size="small" color="#FFFFFF" />
+                  <ActivityIndicator size="small" color={colors.text.inverse} />
                 ) : (
-                  <GlobalText style={[typography.bodyText]}>
-                    {t("delete_account_modal.delete")}
+                  <GlobalText style={[typography.bodyText, { color: colors.text.inverse }]}>
+                    {t('delete_account_modal.delete')}
                   </GlobalText>
                 )}
               </LinearGradient>
@@ -121,52 +116,49 @@ const DeleteAccountModal: React.FC<DeleteAccountModalProps> = ({
 
 const styles = StyleSheet.create({
   modal: {
-    justifyContent: "center",
-    alignItems: "center",
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   modalContainer: {
-    width: Dimensions.get("window").width - 70,
+    width: Dimensions.get('window').width - 70,
     maxWidth: 350,
   },
   modalContent: {
-    backgroundColor: "#212121",
     borderRadius: 8,
-    alignItems: "center",
+    alignItems: 'center',
     padding: 24,
   },
   descriptionContainer: {
-    flexDirection: "row",
-    justifyContent: "flex-start",
-    alignItems: "flex-start",
+    flexDirection: 'row',
+    justifyContent: 'flex-start',
+    alignItems: 'flex-start',
     gap: 16,
     marginLeft: 8,
   },
   description: {
-    color: "#929596",
-    textAlign: "left",
+    textAlign: 'left',
     marginBottom: 24,
   },
   buttonContainer: {
-    flexDirection: "row",
+    flexDirection: 'row',
     gap: 10,
   },
   cancelButton: {
     paddingVertical: 8,
     paddingHorizontal: 40,
     borderWidth: 1,
-    borderColor: "#fff",
     borderRadius: 25,
-    alignItems: "center",
-    justifyContent: "center",
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   confirmButton: {
     paddingVertical: 8,
     paddingHorizontal: 40,
     borderWidth: 1,
-    borderColor: "#CF2E4E",
+    borderColor: '#CF2E4E',
     borderRadius: 25,
-    alignItems: "center",
-    justifyContent: "center",
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });
 

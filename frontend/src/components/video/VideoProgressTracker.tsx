@@ -1,11 +1,11 @@
-import React, { useRef, useEffect, useCallback } from "react";
-import apiClient from "../../api/apiClient";
+import React, { useRef, useEffect, useCallback } from 'react';
+import apiClient from '../../api/apiClient';
 import {
   VIDEO_DURATION,
   TRACKING_INTERVALS,
   BATCH_CONFIG,
   VIDEO_PROGRESS,
-} from "../../constants/video";
+} from '../../constants/video';
 
 interface ProgressDataPoint {
   current_time: number;
@@ -48,7 +48,7 @@ const VideoProgressTracker: React.FC<VideoProgressTrackerProps> = ({
     pendingUpdate.current = false; // Reset pending state
     failureCount.current = 0; // Reset failure count
     progressBatch.current = []; // Clear batch
-    
+
     // Clear any pending batch timeout
     if (batchTimeoutRef.current) {
       clearTimeout(batchTimeoutRef.current);
@@ -64,12 +64,13 @@ const VideoProgressTracker: React.FC<VideoProgressTrackerProps> = ({
       if (videoDuration < VIDEO_DURATION.MEDIUM) return TRACKING_INTERVALS.MEDIUM_VIDEO;
       return TRACKING_INTERVALS.LONG_VIDEO;
     })();
-    
+
     // Apply exponential backoff on failures
     const backoffMultiplier = Math.min(Math.pow(2, failureCount.current), 5);
-    const maxInterval = videoDuration < VIDEO_DURATION.VERY_SHORT 
-      ? TRACKING_INTERVALS.MAX_INTERVAL_SHORT 
-      : TRACKING_INTERVALS.MAX_INTERVAL_LONG;
+    const maxInterval =
+      videoDuration < VIDEO_DURATION.VERY_SHORT
+        ? TRACKING_INTERVALS.MAX_INTERVAL_SHORT
+        : TRACKING_INTERVALS.MAX_INTERVAL_LONG;
     return Math.min(baseInterval * backoffMultiplier, maxInterval);
   };
 
@@ -81,9 +82,10 @@ const VideoProgressTracker: React.FC<VideoProgressTrackerProps> = ({
       }
 
       // Don't send unless we have enough data or forced (completion/interval)
-      const minBatchSize = duration < VIDEO_DURATION.VERY_SHORT 
-        ? BATCH_CONFIG.MIN_BATCH_SIZE_SHORT 
-        : BATCH_CONFIG.MIN_BATCH_SIZE_REGULAR;
+      const minBatchSize =
+        duration < VIDEO_DURATION.VERY_SHORT
+          ? BATCH_CONFIG.MIN_BATCH_SIZE_SHORT
+          : BATCH_CONFIG.MIN_BATCH_SIZE_REGULAR;
       const shouldSend = forceSend || progressBatch.current.length >= minBatchSize;
       if (!shouldSend) {
         return;
@@ -105,14 +107,14 @@ const VideoProgressTracker: React.FC<VideoProgressTrackerProps> = ({
         failureCount.current = 0; // Reset failure count on success
       } catch (error: any) {
         failureCount.current += 1;
-        
+
         // On failure, we've already cleared the batch, so data is lost
         // This is acceptable as we prioritize not overwhelming the server
       } finally {
         pendingUpdate.current = false;
       }
     },
-    [episodeId, duration],
+    [episodeId, duration]
   );
 
   // Adds progress data to batch and schedules sending
@@ -125,7 +127,7 @@ const VideoProgressTracker: React.FC<VideoProgressTrackerProps> = ({
       const totalDurationSeconds = Math.max(1, Math.round(duration));
       const watchPercentage = Math.min(
         100,
-        Math.round((currentTime / totalDurationSeconds) * 100 * 100) / 100,
+        Math.round((currentTime / totalDurationSeconds) * 100 * 100) / 100
       );
       const isCompleted = watchPercentage >= VIDEO_PROGRESS.COMPLETION_THRESHOLD || forceCompletion;
 
@@ -162,47 +164,50 @@ const VideoProgressTracker: React.FC<VideoProgressTrackerProps> = ({
         }, batchDelay);
       }
     },
-    [episodeId, duration, sendProgressBatch],
+    [episodeId, duration, sendProgressBatch]
   );
 
   // Consolidated progress tracking with smart intervals and completion detection
   useEffect(() => {
     // Track progress if we have a player, duration, and the video is actually playing
     const canTrack = player && duration > 0 && player.playing;
-    
+
     if (!canTrack) {
       return;
     }
 
     const trackingInterval = getTrackingInterval(duration);
 
-    const interval = setInterval(() => {
-      try {
-        if (player && player.playing) {
-          const currentTime = player.currentTime ?? 0;
-          
-          if (currentTime > 0) {
-            const now = Date.now();
-            const watchPercentage = (currentTime / duration) * 100;
-            
-            // Check if we should send progress update
-            const shouldUpdate = 
-              lastProgressUpdate.current === 0 || // First update
-              now - lastProgressUpdate.current >= trackingInterval || // Regular interval
-              (watchPercentage >= 95 && !completionTracked.current); // Completion check
-            
-            if (shouldUpdate) {
-              const forceCompletion = watchPercentage >= 95 && !completionTracked.current;
-              addProgressToBatch(currentTime, forceCompletion);
+    const interval = setInterval(
+      () => {
+        try {
+          if (player && player.playing) {
+            const currentTime = player.currentTime ?? 0;
+
+            if (currentTime > 0) {
+              const now = Date.now();
+              const watchPercentage = (currentTime / duration) * 100;
+
+              // Check if we should send progress update
+              const shouldUpdate =
+                lastProgressUpdate.current === 0 || // First update
+                now - lastProgressUpdate.current >= trackingInterval || // Regular interval
+                (watchPercentage >= 95 && !completionTracked.current); // Completion check
+
+              if (shouldUpdate) {
+                const forceCompletion = watchPercentage >= 95 && !completionTracked.current;
+                addProgressToBatch(currentTime, forceCompletion);
+              }
             }
           }
+        } catch (error) {
+          if (__DEV__) {
+            console.error('❌ Error in progress tracking:', error);
+          }
         }
-      } catch (error) {
-        if (__DEV__) {
-          console.error('❌ Error in progress tracking:', error);
-        }
-      }
-    }, Math.min(trackingInterval, 3000)); // Check every 3 seconds max for short videos
+      },
+      Math.min(trackingInterval, 3000)
+    ); // Check every 3 seconds max for short videos
 
     return () => {
       clearInterval(interval);
@@ -235,7 +240,7 @@ const VideoProgressTracker: React.FC<VideoProgressTrackerProps> = ({
       if (progressBatch.current.length > 0) {
         sendProgressBatch(true);
       }
-      
+
       // Clear timeout
       if (batchTimeoutRef.current) {
         clearTimeout(batchTimeoutRef.current);

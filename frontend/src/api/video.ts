@@ -1,4 +1,4 @@
-import apiClient from "api/apiClient";
+import apiClient from 'api/apiClient';
 
 // Get episodes for a show
 export const getEpisodesForShow = (showId: number) =>
@@ -19,16 +19,12 @@ export const addEpisodeToMyList = async (episodeId: number) =>
   });
 
 // Get video stream URL (quality handled client-side for Cloudflare, provider-driven for Bunny)
-export const getVideoStream = (streamData: {
-  episode_id: number;
-  language_code?: string;
-}) => apiClient.post(`/user_progress/video/stream/`, streamData);
+export const getVideoStream = (streamData: { episode_id: number; language_code?: string }) =>
+  apiClient.post(`/user_progress/video/stream/`, streamData);
 
 // Switch language and get new stream URL
-export const switchVideoLanguage = (switchData: {
-  episode_id: number;
-  language_code: string;
-}) => apiClient.post(`/user_progress/video/switch-language/`, switchData);
+export const switchVideoLanguage = (switchData: { episode_id: number; language_code: string }) =>
+  apiClient.post(`/user_progress/video/switch-language/`, switchData);
 
 // Send quality selection analytics to backend
 export const sendQualityAnalytics = (analyticsData: {
@@ -39,7 +35,6 @@ export const sendQualityAnalytics = (analyticsData: {
   network_type?: string;
   error_message?: string; // optional failure diagnostics
 }) => apiClient.post(`/analytics/video/quality-choice/`, analyticsData);
-
 
 // Get show episodes
 export const getShowEpisodes = (showId: number) =>

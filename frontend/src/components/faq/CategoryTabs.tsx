@@ -1,7 +1,8 @@
-import React from "react";
-import { View, StyleSheet, ScrollView, Pressable } from "react-native";
-import GlobalText from "../common/GlobalText";
-import { scaleSize } from "../../utils/responsiveUtils";
+import React from 'react';
+import { View, StyleSheet, ScrollView, Pressable } from 'react-native';
+import GlobalText from '../common/GlobalText';
+import { scaleSize } from '../../utils/responsiveUtils';
+import { useTheme } from '../../contexts/ThemeContext';
 
 interface Category {
   id: number;
@@ -19,6 +20,8 @@ const CategoryTabs: React.FC<CategoryTabsProps> = ({
   selectedCategoryId,
   onSelectCategory,
 }) => {
+  const { colors } = useTheme();
+
   return (
     <View style={styles.container}>
       <ScrollView
@@ -35,11 +38,17 @@ const CategoryTabs: React.FC<CategoryTabsProps> = ({
               onPress={() => onSelectCategory(category.id)}
             >
               <GlobalText
-                style={[styles.tabText, isSelected && styles.tabTextActive]}
+                style={[
+                  styles.tabText,
+                  { color: colors.text.muted },
+                  isSelected && { color: colors.text.primary },
+                ]}
               >
                 {category.name}
               </GlobalText>
-              {isSelected && <View style={styles.underline} />}
+              {isSelected && (
+                <View style={[styles.underline, { backgroundColor: colors.text.primary }]} />
+              )}
             </Pressable>
           );
         })}
@@ -57,23 +66,18 @@ const styles = StyleSheet.create({
   },
   tab: {
     paddingBottom: scaleSize(12),
-    position: "relative",
+    position: 'relative',
   },
   tabText: {
-    color: "#929596",
     fontSize: scaleSize(14),
-    fontFamily: "Roboto_500Medium",
-  },
-  tabTextActive: {
-    color: "#FFFFFF",
+    fontFamily: 'Roboto_500Medium',
   },
   underline: {
-    position: "absolute",
+    position: 'absolute',
     bottom: 0,
     left: 0,
     right: 0,
     height: scaleSize(2),
-    backgroundColor: "#FFFFFF",
     borderRadius: scaleSize(1),
   },
 });

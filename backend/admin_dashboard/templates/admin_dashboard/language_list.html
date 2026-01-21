@@ -1,7 +1,7 @@
 {% extends 'admin_dashboard/base.html' %}
 {% load static %}
 
-{% block title %}Language Management - KathaiShorts Admin{% endblock %}
+{% block title %}Language Management - Kadhai Shorts Admin{% endblock %}
 
 {% block content %}
 <style>
@@ -92,10 +92,10 @@
                         </td>
                         <td>
                             {% if language.image %}
-                            <img src="{{ language.image.url }}" alt="{{ language.name }}" 
+                            <img src="{{ language.image.url }}" alt="{{ language.name }}"
                                  style="width: 40px; height: 40px; object-fit: cover; border-radius: 4px;">
                             {% else %}
-                            <div class="bg-light d-inline-flex align-items-center justify-content-center" 
+                            <div class="bg-light d-inline-flex align-items-center justify-content-center"
                                  style="width: 40px; height: 40px; border-radius: 4px;">
                                 <i class="fas fa-image text-muted"></i>
                             </div>
@@ -110,23 +110,23 @@
                         <td>
                             <div class="btn-group" role="group">
                                 <!-- View button - visible for all users with read permission (User Admin, User Manager, Content Reader+) -->
-                                <a href="{% url 'admin_dashboard:language_edit' language.id %}" 
+                                <a href="{% url 'admin_dashboard:language_edit' language.id %}"
                                    class="btn btn-sm btn-outline-info" title="View Details">
                                     <i class="fas fa-eye"></i>
                                 </a>
-                                
+
                                 <!-- Edit button - only for Content Manager+ -->
                                 {% if user_permissions.content.can_update %}
-                                <a href="{% url 'admin_dashboard:language_edit' language.id %}" 
+                                <a href="{% url 'admin_dashboard:language_edit' language.id %}"
                                    class="btn btn-sm btn-outline-primary" title="Edit">
                                     <i class="fas fa-edit"></i>
                                 </a>
                                 {% endif %}
-                                
+
                                 <!-- Delete button - only for Content Manager+ -->
                                 {% if user_permissions.content.can_delete %}
-                                <button type="button" class="btn btn-sm btn-outline-danger" 
-                                        data-bs-toggle="modal" data-bs-target="#deleteModal{{ language.id }}" 
+                                <button type="button" class="btn btn-sm btn-outline-danger"
+                                        data-bs-toggle="modal" data-bs-target="#deleteModal{{ language.id }}"
                                         title="Delete">
                                     <i class="fas fa-trash"></i>
                                 </button>
@@ -147,17 +147,17 @@
                                             {% if language.tracks_count > 0 %}
                                             <div class="alert alert-warning">
                                                 <i class="fas fa-exclamation-triangle me-2"></i>
-                                                This language has {{ language.tracks_count }} audio track(s) associated with it. 
+                                                This language has {{ language.tracks_count }} audio track(s) associated with it.
                                                 You must delete those tracks first.
                                             </div>
                                             {% endif %}
                                         </div>
                                         <div class="modal-footer">
                                             <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                                            <form method="post" action="{% url 'admin_dashboard:language_delete' language.id %}" 
+                                            <form method="post" action="{% url 'admin_dashboard:language_delete' language.id %}"
                                                   style="display: inline;">
                                                 {% csrf_token %}
-                                                <button type="submit" class="btn btn-danger" 
+                                                <button type="submit" class="btn btn-danger"
                                                         {% if language.tracks_count > 0 %}disabled{% endif %}>
                                                     <i class="fas fa-trash me-2"></i>Delete
                                                 </button>

@@ -1,9 +1,9 @@
 import logging
-from typing import Optional
 
 from django.db import transaction
 
 from core.posthog_client import capture_event
+
 from .models import CoinTransaction, UserCoin
 
 logger = logging.getLogger(__name__)
@@ -84,63 +84,87 @@ class CoinAccountService:
         )
 
         # Check if this is user's first purchase
-        previous_purchases = CoinTransaction.objects.filter(
-            user=user,
-            transaction_type='purchased'
-        ).exclude(id=transaction_record.id).exists()
+        previous_purchases = (
+            CoinTransaction.objects.filter(user=user, transaction_type="purchased")
+            .exclude(id=transaction_record.id)
+            .exists()
+        )
 
         is_first_purchase = not previous_purchases
 
         # Calculate days since registration
         from django.utils import timezone
+
         days_since_registration = (
-            timezone.now() - user.date_joined).days if hasattr(user, 'date_joined') else None
+            (timezone.now() - user.date_joined).days
+            if hasattr(user, "date_joined")
+            else None
+        )
 
         # Get user's recent episode views (last 24 hours) to attribute purchase
-        from user_progress.models import VideoWatchHistory
         from datetime import timedelta
-        recent_episodes = VideoWatchHistory.objects.filter(
-            user=user,
-            session_start__gte=timezone.now() - timedelta(hours=24)
-        ).select_related('episode', 'episode__show').order_by('-session_start')[:5]
+
+        from user_progress.models import VideoWatchHistory
+
+        recent_episodes = (
+            VideoWatchHistory.objects.filter(
+                user=user, session_start__gte=timezone.now() - timedelta(hours=24)
+            )
+            .select_related("episode", "episode__show")
+            .order_by("-session_start")[:5]
+        )
 
         # Extract episode and show info that likely triggered purchase
         triggering_content = []
         for history in recent_episodes:
             if history.episode:
-                triggering_content.append({
-                    'episode_id': history.episode.id,
-                    'episode_title': history.episode.title,
-                    'show_id': history.episode.show.id if history.episode.show else None,
-                    'show_title': history.episode.show.title if history.episode.show else None,
-                })
+                triggering_content.append(
+                    {
+                        "episode_id": history.episode.id,
+                        "episode_title": history.episode.title,
+                        "show_id": (
+                            history.episode.show.id if history.episode.show else None
+                        ),
+                        "show_title": (
+                            history.episode.show.title if history.episode.show else None
+                        ),
+                    }
+                )
 
         # Track coin purchase in PostHog with revenue attribution
         capture_event(
-            'coins_purchased',
+            "coins_purchased",
             user.id,
             {
-                'amount': amount,
-                'transaction_type': transaction_type,
-                'package_id': package.id if package else None,
-                'package_name': package.name if package else None,
-                'revenue_amount': package.price if package else None,
-                'revenuecat_transaction_id': revenuecat_transaction_id,
-                'new_balance': account.balance,
-                'lifetime_earned': account.lifetime_earned,
+                "amount": amount,
+                "transaction_type": transaction_type,
+                "package_id": package.id if package else None,
+                "package_name": package.name if package else None,
+                "revenue_amount": package.price if package else None,
+                "revenuecat_transaction_id": revenuecat_transaction_id,
+                "new_balance": account.balance,
+                "lifetime_earned": account.lifetime_earned,
                 # Revenue attribution fields
-                'is_first_purchase': is_first_purchase,
-                'days_since_registration': days_since_registration,
-                'user_tenure_category': (
-                    'new' if days_since_registration and days_since_registration <= 7 else
-                    'active' if days_since_registration and days_since_registration <= 30 else
-                    'veteran' if days_since_registration else 'unknown'
+                "is_first_purchase": is_first_purchase,
+                "days_since_registration": days_since_registration,
+                "user_tenure_category": (
+                    "new"
+                    if days_since_registration and days_since_registration <= 7
+                    else (
+                        "active"
+                        if days_since_registration and days_since_registration <= 30
+                        else "veteran" if days_since_registration else "unknown"
+                    )
                 ),
-                'recent_episodes_viewed': len(triggering_content),
+                "recent_episodes_viewed": len(triggering_content),
                 # Top 3
-                'triggering_content': triggering_content[:3] if triggering_content else None,
-                'likely_trigger_show': triggering_content[0]['show_title'] if triggering_content else None,
-            }
+                "triggering_content": (
+                    triggering_content[:3] if triggering_content else None
+                ),
+                "likely_trigger_show": (
+                    triggering_content[0]["show_title"] if triggering_content else None
+                ),
+            },
         )
 
         return account.balance, transaction_record
@@ -194,16 +218,16 @@ class CoinAccountService:
 
         # Track coin spend in PostHog
         capture_event(
-            'coins_spent',
+            "coins_spent",
             user.id,
             {
-                'amount': amount,
-                'reason': description,
-                'episode_id': episode.id if episode else None,
-                'episode_title': episode.title if episode else None,
-                'remaining_balance': account.balance,
-                'lifetime_spent': account.lifetime_spent,
-            }
+                "amount": amount,
+                "reason": description,
+                "episode_id": episode.id if episode else None,
+                "episode_title": episode.title if episode else None,
+                "remaining_balance": account.balance,
+                "lifetime_spent": account.lifetime_spent,
+            },
         )
 
         return account.balance, transaction_record

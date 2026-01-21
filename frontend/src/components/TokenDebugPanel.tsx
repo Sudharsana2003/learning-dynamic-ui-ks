@@ -1,18 +1,18 @@
 /**
  * Token Debug Panel for React Native
- * 
+ *
  * A development tool to visualize token state and management
  * Only visible in development mode (__DEV__)
- * 
+ *
  * Features:
  * - Real-time token state monitoring (auto-updates every 60s)
  * - Manual refresh controls
  * - Token expiration countdown
  * - Visual status indicators
- * 
+ *
  * Note: Actual token refresh is handled automatically by AuthManager.
  *       This panel is only for visualization and manual testing.
- * 
+ *
  * Usage:
  *   import { TokenDebugPanel } from '@/components/TokenDebugPanel';
  *   <TokenDebugPanel />
@@ -24,11 +24,7 @@ import { useTokenManager } from '@/hooks/useTokenManager';
 
 export function TokenDebugPanel() {
   const [isExpanded, setIsExpanded] = React.useState(false);
-  const { 
-    tokenInfo, 
-    isRefreshing, 
-    forceRefresh,
-  } = useTokenManager();
+  const { tokenInfo, isRefreshing, forceRefresh } = useTokenManager();
 
   // Only show in development
   if (!__DEV__) {
@@ -43,10 +39,7 @@ export function TokenDebugPanel() {
     <View style={styles.container}>
       {/* Floating Button */}
       {!isExpanded && (
-        <TouchableOpacity
-          style={styles.floatingButton}
-          onPress={() => setIsExpanded(true)}
-        >
+        <TouchableOpacity style={styles.floatingButton} onPress={() => setIsExpanded(true)}>
           <GlobalText style={styles.floatingButtonText}>🔑</GlobalText>
         </TouchableOpacity>
       )}
@@ -88,11 +81,13 @@ export function TokenDebugPanel() {
               {/* Time Until Expiry */}
               <View style={styles.row}>
                 <GlobalText style={styles.label}>Expires In:</GlobalText>
-                <GlobalText style={[
-                  styles.value,
-                  tokenInfo.isExpired && styles.valueExpired,
-                  tokenInfo.needsRefresh && !tokenInfo.isExpired && styles.valueWarning,
-                ]}>
+                <GlobalText
+                  style={[
+                    styles.value,
+                    tokenInfo.isExpired && styles.valueExpired,
+                    tokenInfo.needsRefresh && !tokenInfo.isExpired && styles.valueWarning,
+                  ]}
+                >
                   {tokenInfo.timeUntilExpiry}
                 </GlobalText>
               </View>
@@ -100,10 +95,7 @@ export function TokenDebugPanel() {
               {/* Needs Refresh */}
               <View style={styles.row}>
                 <GlobalText style={styles.label}>Needs Refresh:</GlobalText>
-                <GlobalText style={[
-                  styles.value,
-                  tokenInfo.needsRefresh && styles.valueWarning,
-                ]}>
+                <GlobalText style={[styles.value, tokenInfo.needsRefresh && styles.valueWarning]}>
                   {tokenInfo.needsRefresh ? 'Yes' : 'No'}
                 </GlobalText>
               </View>
@@ -111,10 +103,7 @@ export function TokenDebugPanel() {
               {/* Is Expired */}
               <View style={styles.row}>
                 <GlobalText style={styles.label}>Is Expired:</GlobalText>
-                <GlobalText style={[
-                  styles.value,
-                  tokenInfo.isExpired && styles.valueExpired,
-                ]}>
+                <GlobalText style={[styles.value, tokenInfo.isExpired && styles.valueExpired]}>
                   {tokenInfo.isExpired ? 'Yes' : 'No'}
                 </GlobalText>
               </View>
@@ -141,9 +130,9 @@ export function TokenDebugPanel() {
               <View style={styles.actions}>
                 <TouchableOpacity
                   style={[
-                    styles.button, 
-                    styles.buttonPrimary, 
-                    isRefreshing && styles.buttonDisabled
+                    styles.button,
+                    styles.buttonPrimary,
+                    isRefreshing && styles.buttonDisabled,
                   ]}
                   onPress={forceRefresh}
                   disabled={isRefreshing}

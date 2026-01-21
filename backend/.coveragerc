@@ -1,6 +1,6 @@
 [run]
 source = .
-omit = 
+omit =
     */migrations/*
     */venv/*
     */env/*
@@ -11,6 +11,15 @@ omit =
     */__pycache__/*
     */static/*
     */media/*
+    */scripts/*
+    conftest.py
+    */conftest.py
+    tests/run_tests.py
+    tests/test_config.py
+    monitor_posthog_metrics.py
+    test_expo_push.py
+    test_performance.py
+    test_url_upload.py
 
 [report]
 exclude_lines =

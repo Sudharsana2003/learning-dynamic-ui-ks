@@ -18,16 +18,20 @@ export type RootStackParamList = {
   SettingsScreen: undefined;
   HelpAndFeedbackScreen: undefined;
   CoinPurchase: undefined;
+  ProfilePictureScreen: { imageUri?: string };
+  MembershipScreen: undefined;
 
   // Help & Support Screens
   HelpAndFeedback: undefined;
   FAQScreen: undefined;
   SupportTicketScreen: undefined;
+  MyTicketsScreen: undefined;
+  TicketDetailsScreen: undefined;
 };
 
 export type TabParamList = {
   Home: undefined;
-  "My List": { initialTab?: "following" | "history" | "reserved" } | undefined;
+  'My List': { initialTab?: 'following' | 'history' | 'reserved' } | undefined;
   Profile: undefined;
 };
 

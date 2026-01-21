@@ -2,8 +2,17 @@
 JWT-aware request signal handler for django-easy-audit.
 Authenticates JWT tokens before RequestEvent creation.
 """
+
 import re
 from importlib import import_module
+
+from easyaudit.settings import (
+    LOGGING_BACKEND,
+    REGISTERED_URLS,
+    REMOTE_ADDR_HEADER,
+    UNREGISTERED_URLS,
+    WATCH_REQUEST_EVENTS,
+)
 
 from django.conf import settings
 from django.contrib.auth import SESSION_KEY as AUTH_SESSION_KEY
@@ -13,13 +22,6 @@ from django.http.cookie import SimpleCookie
 from django.utils import timezone
 from django.utils.module_loading import import_string
 
-from easyaudit.settings import (
-    LOGGING_BACKEND,
-    REGISTERED_URLS,
-    REMOTE_ADDR_HEADER,
-    UNREGISTERED_URLS,
-    WATCH_REQUEST_EVENTS,
-)
 from user_management.authentication import CustomJWTAuthentication
 
 session_engine = import_module(settings.SESSION_ENGINE)
@@ -31,10 +33,10 @@ def should_log_url(url):
     for pattern_str in UNREGISTERED_URLS:
         if re.compile(pattern_str).match(url):
             return False
-    
+
     if REGISTERED_URLS:
         return any(re.compile(p).match(url) for p in REGISTERED_URLS)
-    
+
     return True
 
 
@@ -44,7 +46,7 @@ def jwt_patched_request_started_handler(sender, **kwargs):
     Checks JWT tokens (API) and session cookies (admin).
     """
     environ = kwargs.get("environ")
-    
+
     if environ:
         path = environ["PATH_INFO"]
         method = environ["REQUEST_METHOD"]
@@ -59,11 +61,11 @@ def jwt_patched_request_started_handler(sender, **kwargs):
         method = scope.get("method", "GET")
         query_string = scope.get("query_string", b"")
         remote_ip = next(iter(scope.get("client", ("0.0.0.0",))))
-        
+
         headers = dict(scope.get("headers", []))
         auth_header = headers.get(b"authorization", b"")
         cookie_string = headers.get(b"cookie", b"")
-        
+
         if isinstance(auth_header, bytes):
             auth_header = auth_header.decode("utf-8")
         if isinstance(cookie_string, bytes):
@@ -73,26 +75,27 @@ def jwt_patched_request_started_handler(sender, **kwargs):
         return
 
     user = None
-    
+
     # Try JWT authentication first
     if auth_header and auth_header.startswith("Bearer "):
         try:
+
             class MockRequest:
                 META = {"HTTP_AUTHORIZATION": auth_header}
-            
+
             jwt_auth = CustomJWTAuthentication()
             auth_result = jwt_auth.authenticate(MockRequest())
-            
+
             if auth_result:
                 user = auth_result[0]
         except Exception:
             pass  # Fall back to session auth
-    
+
     # Try session authentication
     if not user and cookie_string:
         cookie = SimpleCookie()
         cookie.load(cookie_string)
-        
+
         if settings.SESSION_COOKIE_NAME in cookie:
             session_id = cookie[settings.SESSION_COOKIE_NAME].value
             try:
@@ -104,14 +107,16 @@ def jwt_patched_request_started_handler(sender, **kwargs):
                 pass
 
     # Create audit log entry
-    audit_logger.request({
-        "url": path,
-        "method": method,
-        "query_string": query_string,
-        "user_id": user.id if user else None,
-        "remote_ip": remote_ip,
-        "datetime": timezone.now(),
-    })
+    audit_logger.request(
+        {
+            "url": path,
+            "method": method,
+            "query_string": query_string,
+            "user_id": user.id if user else None,
+            "remote_ip": remote_ip,
+            "datetime": timezone.now(),
+        }
+    )
 
 
 def register_jwt_patched_signal():
@@ -122,9 +127,9 @@ def register_jwt_patched_signal():
     if WATCH_REQUEST_EVENTS:
         # Disconnect the original signal
         request_started.disconnect(dispatch_uid="easy_audit_signals_request_started")
-        
+
         # Connect our patched version
         request_started.connect(
             jwt_patched_request_started_handler,
-            dispatch_uid="jwt_patched_easy_audit_signals_request_started"
+            dispatch_uid="jwt_patched_easy_audit_signals_request_started",
         )

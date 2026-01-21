@@ -43,7 +43,7 @@ export const isLanguageSupported = (
   languageCode: string,
   supportedLanguages: Array<{ code: string }>
 ): boolean => {
-  return supportedLanguages.some(lang => lang.code === languageCode);
+  return supportedLanguages.some((lang) => lang.code === languageCode);
 };
 
 /**
@@ -56,8 +56,8 @@ export const getSystemDefaultDisplayName = (
   systemLangCode: string,
   supportedLanguages: Array<{ code: string; name: string }>
 ): string => {
-  const language = supportedLanguages.find(lang => lang.code === systemLangCode);
-  
+  const language = supportedLanguages.find((lang) => lang.code === systemLangCode);
+
   if (language) {
     // System language is in the translation-supported list
     return `System Default (${language.name})`;
@@ -81,15 +81,15 @@ export const resolveAppLanguage = (
   if (userPreference && userPreference !== 'system_default') {
     return userPreference;
   }
-  
+
   // User wants system default
   const systemLang = getSystemLanguageCode();
-  
+
   // Check if system language is supported
   if (isLanguageSupported(systemLang, supportedLanguages)) {
     return systemLang;
   }
-  
+
   // Fallback to English
   return 'en';
 };

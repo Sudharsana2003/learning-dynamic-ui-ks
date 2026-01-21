@@ -8,7 +8,7 @@
 
 **Stack:**
 - **Backend**: Django 5.2 + DRF with service layer pattern
-- **Frontend**: React Native Expo with TypeScript  
+- **Frontend**: React Native Expo with TypeScript
 - **Video**: Multi-provider architecture (Cloudflare Stream + Bunny CDN) with provider-specific status tracking
 - **Streaming**: JWT-signed URLs (Option 2: self-signing) with 30-minute TTL
 - **Storage**: Azure Blob Storage (static), SQLite (dev), PostgreSQL (prod)
@@ -27,7 +27,7 @@ Episode (with translation fields) → UserEpisodeUnlock (access) → VideoWatchH
 **Key Models:**
 - `contents/models.py`: `Episode` with django-modeltranslation fields for multi-language video support
 - `contents/translation.py`: Defines translated fields (video IDs, statuses per language)
-- `user_progress/models.py`: `UserEpisodeUnlock`, `VideoWatchHistory` - Access control + analytics  
+- `user_progress/models.py`: `UserEpisodeUnlock`, `VideoWatchHistory` - Access control + analytics
 - `coin_management/models.py`: `CoinAccount`, `CoinTransaction` - Virtual currency system
 - `admin_dashboard/models.py`: `CMSRole`, `UserCMSRole` - RBAC for dashboard (13 roles, 4 modules)
 
@@ -42,8 +42,8 @@ class EpisodeUnlockService:
     @staticmethod
     def unlock_episode(user, episode, unlock_method="coins"):
         # Validation, coin deduction, unlock creation in transaction
-        
-# ✅ Correct: coin_management/services.py  
+
+# ✅ Correct: coin_management/services.py
 class CoinAccountService:
     def deduct_coins(user, amount, reason):
         # Atomic transaction with audit trail
@@ -118,15 +118,15 @@ class ProviderSelectionService:
     @staticmethod
     def get_active_provider(episode) -> str:
         """Returns 'cloudflare' or 'bunny' based on preferences and availability"""
-    
+
     @staticmethod
     def get_video_id_for_provider(episode, provider, language_code=None):
         """Returns (video_id, actual_language_code) with fallback logic"""
-    
+
     @staticmethod
     def validate_episode_streaming_capability(episode, language_code=None):
         """Returns dict with can_stream, provider, video_id, error, available_languages"""
-    
+
     @staticmethod
     def get_streaming_config(episode, language_code=None):
         """Returns complete streaming configuration for an episode"""
@@ -194,7 +194,7 @@ class CloudflareStreamClient:
     def create_direct_upload(self, **kwargs) -> CloudflareResponse
     def upload_from_url(self, video_url) -> CloudflareResponse
     def get_video_details(self, video_id) -> CloudflareResponse
-    
+
 # contents/stream_key_manager.py
 def create_signed_token(video_id, expires_in=1800, downloadable=False)
 # Returns JWT token for authenticated streaming
@@ -203,7 +203,7 @@ def create_signed_token(video_id, expires_in=1800, downloadable=False)
 #### Bunny CDN Integration
 
 ```python
-# contents/bunny_stream_utils.py  
+# contents/bunny_stream_utils.py
 class BunnyStreamClient:
     def create_direct_upload(self, **kwargs) -> CloudflareResponse
     def create_signed_url(self, video_id, expires_in=1800) -> str
@@ -255,6 +255,106 @@ stream_data = {
 - Default TTL: 1800s (30 min) - refresh for long sessions
 - `require_signed_urls=True` on all video uploads
 - Never use `downloadable=True` without explicit security review
+
+#### Trailer System
+
+Trailers are separate from Episodes and have their own video management. They use the same multi-provider architecture (Cloudflare + Bunny CDN) with per-language support.
+
+**Model Architecture** (contents/models.py):
+```python
+class Trailer:
+    show = ForeignKey(Show)               # Parent show
+    title = CharField()                    # Translated via django-modeltranslation
+    order = IntegerField()                 # Display order within show
+    primary_provider = CharField()         # 'cloudflare' or 'bunny'
+    is_streamable = BooleanField()         # True when video is ready
+    video_duration = IntegerField()        # Duration in seconds
+    is_active = BooleanField()
+    created_at = DateTimeField()
+```
+
+**Admin Dashboard Trailer Management**:
+- `/dashboard/trailers/` - List all trailers
+- `/dashboard/trailers/{id}/videos/` - Per-language video management (same UI as episodes)
+
+**Trailer Upload Endpoints** (admin_dashboard/api_views.py):
+```python
+POST /dashboard/api/trailer-tracks/{track_id}/upload-cloudflare/
+POST /dashboard/api/trailer-tracks/{track_id}/upload-bunny/
+POST /dashboard/api/trailer-tracks/{track_id}/refresh-status/
+```
+
+**Trailer Streaming API** (user_progress/views.py):
+```python
+# Get trailer metadata and available tracks
+GET /user_progress/trailer/playback/{trailer_id}/
+
+# Get signed streaming URL
+POST /user_progress/trailer/stream/
+Body: {"trailer_id": 123}
+```
+
+**Trailer Stream Request Flow & Conditions**:
+
+1. **User Preferred Language Resolution**:
+   ```python
+   # TrailerVideoStreamView.post() - Language is derived from user profile, NOT request body
+   language_code = request.user.audio_language.code if request.user.audio_language else "en"
+   ```
+
+2. **Streaming Availability Checks**:
+   ```python
+   # Check 1: Trailer must be active
+   trailer = get_object_or_404(Trailer, id=trailer_id, is_active=True)
+
+   # Check 2: Video must exist for user's language on primary provider
+   provider = trailer.primary_provider  # 'cloudflare' or 'bunny'
+   video_id = trailer.get_language_video_id(language_code, provider)
+   video_status = trailer.get_language_status(language_code, provider)
+
+   # Check 3: Video must be processed and ready
+   if not video_id or video_status != "ready":
+       return 503 Error: "Trailer not available in {language_code} language"
+   ```
+
+3. **Response Format**:
+   ```python
+   {
+       "stream_url": "https://videodelivery.net/{signed_token}/manifest/video.m3u8",
+       "expires_in": 1800,
+       "provider": "cloudflare",
+       "trailer_id": 123,
+       "language_code": "ta",
+       "video_duration": 120
+   }
+   ```
+
+**Error Responses**:
+- `400`: Missing trailer_id
+- `404`: Trailer not found or inactive
+- `503`: Video not ready or not available in user's language
+- `500`: Stream URL generation failed
+
+**Frontend Integration**:
+- ExploreScreen displays trailers for shows (not episodes)
+- Shows without trailers are filtered out
+- ExploreScreen fetches trailers via `getTrailersForShow(show.id)` API
+- "Watch Show" button navigates to VideoFeedScreen with the first episode
+- Trailers use the same video player components as episodes
+
+**Navigation Flow from Explore → Video Feed**:
+```typescript
+// ExploreVideoItem.tsx - handleWatchShowPress()
+const handleWatchShowPress = async () => {
+  const firstEpisode = show.episodes?.[0];
+  if (firstEpisode) {
+    navigation.navigate('VideoFeedScreen', {
+      showId: show.id,
+      episodeId: firstEpisode.id,  // Navigate to first episode, not trailer
+    });
+  }
+};
+```
 
 ### 3. Admin Dashboard (Django Templates CMS with RBAC)
 
@@ -335,7 +435,7 @@ $device_id, $device_type, $is_device,
 $notifications_enabled, $user_locale, $user_timezone
 
 // Network Properties (6):
-$network_type, $network_quality, $network_effective_type, 
+$network_type, $network_quality, $network_effective_type,
 $network_downlink, $network_cellular_generation, $network_is_expensive
 ```
 
@@ -382,7 +482,7 @@ export default function NewFeatureScreen() {
       await trackScreenView('New Feature Screen');
     })();
   }, []);
-  
+
   return <View>...</View>;
 }
 ```
@@ -416,15 +516,15 @@ useEffect(() => {
   (async () => {
     const recommendedQuality = await getRecommendedVideoQuality();
     const dataProfile = await getDataUsageProfile();
-    
+
     // Auto-select quality
     setVideoQuality(recommendedQuality);
-    
+
     // Show data warning for cellular users
     if (dataProfile === 'limited') {
       showDataWarning('Consider using WiFi for better experience');
     }
-    
+
     await trackEvent('video_quality_auto_selected', {
       recommended_quality: recommendedQuality,
       data_profile: dataProfile
@@ -440,13 +540,13 @@ import { hasAccessibilityFeaturesEnabled } from '@/utils/deviceInfo';
 useEffect(() => {
   (async () => {
     const needsA11y = await hasAccessibilityFeaturesEnabled();
-    
+
     if (needsA11y) {
       // Enable larger touch targets
       setTouchTargetSize(48);
       // Enable captions by default
       setDefaultCaptions(true);
-      
+
       await trackEvent('accessibility_mode_enabled', {
         feature: 'new_feature',
         touch_target_size: 48
@@ -463,13 +563,13 @@ import { getDevicePerformanceScore } from '@/utils/deviceInfo';
 useEffect(() => {
   (async () => {
     const performanceScore = await getDevicePerformanceScore();
-    
+
     // Disable animations for low-end devices
     if (performanceScore < 40) {
       setAnimationsEnabled(false);
       setReducedMotion(true);
     }
-    
+
     await trackEvent('performance_mode_adjusted', {
       performance_score: performanceScore,
       animations_enabled: performanceScore >= 40
@@ -503,7 +603,7 @@ posthog.capture(
    ```typescript
    // ✅ Correct
    await trackEvent('event_name', { prop: 'value' });
-   
+
    // ❌ Wrong - will not track
    trackEvent('event_name', { prop: 'value' });
    ```
@@ -516,7 +616,7 @@ posthog.capture(
        await trackEvent('screen_viewed');
      })();
    }, []);
-   
+
    // ❌ Wrong - useEffect can't be async
    useEffect(async () => {
      await trackEvent('screen_viewed');
@@ -527,7 +627,7 @@ posthog.capture(
    ```typescript
    // ✅ Correct - in intervals, renders, etc.
    trackEvent('periodic_check').catch(console.error);
-   
+
    // ❌ Wrong - can't await in setInterval
    setInterval(async () => {
      await trackEvent('periodic_check');
@@ -550,7 +650,7 @@ posthog.capture(
    await trackEvent('custom_event', {
      custom_prop: 'value'
    });
-   
+
    // ❌ Wrong - redundant, already auto-added
    await trackEvent('custom_event', {
      custom_prop: 'value',
@@ -562,7 +662,7 @@ posthog.capture(
    ```typescript
    // ✅ Correct - use helper
    const quality = await getRecommendedVideoQuality();
-   
+
    // ❌ Wrong - reimplementing logic
    const quality = deviceInfo.screen_width > 1080 ? '1080p' : '720p';
    ```
@@ -780,7 +880,7 @@ const isLoading = isActive && !isInitialLoadComplete && (...conditions);
 ### Video Streaming Flow (2-API Pattern)
 ```python
 # Industry-standard pattern: 2 API calls for video playback
-# 
+#
 # 1. Get playback data: GET /user_progress/video/playback/{episode_id}/
 #    Returns: Access control + metadata + audio tracks + resume position
 #    Response includes:
@@ -821,7 +921,7 @@ const apiClient = {
 
 // Usage in API modules:
 // frontend/src/api/video.ts
-export const getVideoMetadata = (episodeId) => 
+export const getVideoMetadata = (episodeId) =>
   apiClient.get(`/user_progress/video/metadata/${episodeId}/`);
 ```
 
@@ -1028,11 +1128,59 @@ Modal (transparent, statusBarTranslucent)
 - Selection lists, settings panels, confirmation dialogs
 - Anywhere you need swipe-to-dismiss behavior
 
+### 8. Theme System (Light/Dark Mode Support)
+
+**Architecture**: React Context-based theme system with AsyncStorage persistence and optional backend sync.
+
+**Key Files**:
+- `frontend/src/theme/colors.ts` - Light and dark color palette definitions
+- `frontend/src/contexts/ThemeContext.tsx` - Theme provider and hooks
+- `frontend/src/components/settingsScreen/ThemeSelectionModal.tsx` - Theme selection modal
+- `frontend/src/utils/themeUtils.ts` - Theme utility functions
+
+**Theme Modes**:
+- `light` - Light theme with light backgrounds and dark text
+- `dark` - Dark theme with dark backgrounds and light text
+- `system` - Follows device system preference
+
+**Usage Pattern**:
+```typescript
+import { useTheme } from '@/contexts/ThemeContext';
+
+const MyComponent = () => {
+  const { colors, isDark, toggleTheme, setThemeMode } = useTheme();
+
+  return (
+    <View style={{ backgroundColor: colors.background.primary }}>
+      <Text style={{ color: colors.text.primary }}>Hello</Text>
+      <Button onPress={toggleTheme} title={isDark ? 'Light Mode' : 'Dark Mode'} />
+    </View>
+  );
+};
+```
+
+**Color Structure**:
+```typescript
+colors.background.primary   // Main background
+colors.background.secondary // Cards, elevated surfaces
+colors.text.primary         // Main text
+colors.text.muted           // Secondary/disabled text
+colors.ui.accent            // Brand color (same across themes)
+colors.status.error         // Error states
+colors.icon.primary         // Icon colors
+```
+
+**Adding Theme Support to Components**:
+1. Import `useTheme` hook: `const { colors } = useTheme();`
+2. Replace hardcoded colors with theme colors: `backgroundColor: colors.background.primary`
+3. Use inline styles for dynamic colors, static StyleSheet for layout
+4. For theme selection UI, use existing `ThemeSelectionModal` from settingsScreen
+
 ## File Structure Priorities
 
 When working on features, focus on these key directories:
 - `backend/user_progress/` - Core streaming and access logic
-- `backend/contents/` - Content management and multi-provider video integration  
+- `backend/contents/` - Content management and multi-provider video integration
 - `backend/coin_management/` - Virtual economy
 - `backend/admin_dashboard/` - Django templates-based CMS with role-based access
 - `frontend/src/api/` - API integration layer
@@ -1083,14 +1231,14 @@ When working with Copilot, update `.github/copilot-instructions.md` if you:
 def create_authenticated_stream_url(episode, expires_in=1800):
     """
     Creates secure streaming URL for episode with time-limited JWT token.
-    
+
     Generates self-signed JWT tokens for Cloudflare Stream access control.
     All tokens have downloadable=False to prevent video downloads.
-    
+
     Args:
         episode: Episode model instance with cloudflare_video_id
         expires_in: Token validity duration in seconds (default: 30 min)
-        
+
     Returns:
         Signed streaming URL string or None if episode not streamable
     """

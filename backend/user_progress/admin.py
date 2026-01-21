@@ -1,6 +1,11 @@
 from django.contrib import admin
 
-from .models import Reservation, UserEpisodeUnlock, SavedEpisode, VideoWatchHistory, EpisodeResumeState
+from .models import (
+    EpisodeResumeState,
+    Reservation,
+    UserEpisodeUnlock,
+    VideoWatchHistory,
+)
 
 
 @admin.register(UserEpisodeUnlock)
@@ -29,18 +34,15 @@ class ReservationAdmin(admin.ModelAdmin):
     )
 
 
-@admin.register(SavedEpisode)
-class SavedEpisodeAdmin(admin.ModelAdmin):
-    list_display = ["user", "episode", "created_at"]
-    list_filter = ["created_at"]
-    search_fields = ["user__username", "episode__title", "episode__show__title"]
-    readonly_fields = ["created_at"]
-
-
 @admin.register(VideoWatchHistory)
 class VideoWatchHistoryAdmin(admin.ModelAdmin):
-    list_display = ["user", "episode", "completion_percentage",
-                    "session_start", "session_end"]
+    list_display = [
+        "user",
+        "episode",
+        "completion_percentage",
+        "session_start",
+        "session_end",
+    ]
     list_filter = ["session_start", "device_type", "quality_watched"]
     search_fields = ["user__username", "episode__title", "episode__show__title"]
     readonly_fields = ["session_start"]
@@ -48,8 +50,17 @@ class VideoWatchHistoryAdmin(admin.ModelAdmin):
     fieldsets = (
         (None, {"fields": ("user", "episode")}),
         ("Session", {"fields": ("session_start", "session_end", "session_id")}),
-        ("Progress", {"fields": ("position_reached", "total_video_duration",
-         "completion_percentage", "watch_duration_seconds")}),
+        (
+            "Progress",
+            {
+                "fields": (
+                    "position_reached",
+                    "total_video_duration",
+                    "completion_percentage",
+                    "watch_duration_seconds",
+                )
+            },
+        ),
         ("Device", {"fields": ("device_type", "device_id")}),
         ("Quality", {"fields": ("quality_watched", "bandwidth_used_mb")}),
     )
@@ -57,18 +68,30 @@ class VideoWatchHistoryAdmin(admin.ModelAdmin):
 
 @admin.register(EpisodeResumeState)
 class EpisodeResumeStateAdmin(admin.ModelAdmin):
-    list_display = ["user", "episode", "watch_percentage",
-                    "is_completed", "last_watched_at"]
+    list_display = [
+        "user",
+        "episode",
+        "watch_percentage",
+        "is_completed",
+        "last_watched_at",
+    ]
     list_filter = ["is_completed", "last_watched_at", "watch_percentage"]
     search_fields = ["user__username", "episode__title", "episode__show__title"]
     readonly_fields = ["last_watched_at", "first_watched_at"]
 
     fieldsets = (
         (None, {"fields": ("user", "episode")}),
-        ("Resume State", {"fields": ("resume_position_seconds",
-         "watch_percentage", "is_completed")}),
+        (
+            "Resume State",
+            {"fields": ("resume_position_seconds", "watch_percentage", "is_completed")},
+        ),
         ("Metadata", {"fields": ("total_watch_count", "total_duration_seconds")}),
         ("Device Info", {"fields": ("last_device_type", "last_device_id")}),
-        ("Timestamps", {"fields": ("last_watched_at",
-         "first_watched_at"), "classes": ("collapse",)}),
+        (
+            "Timestamps",
+            {
+                "fields": ("last_watched_at", "first_watched_at"),
+                "classes": ("collapse",),
+            },
+        ),
     )

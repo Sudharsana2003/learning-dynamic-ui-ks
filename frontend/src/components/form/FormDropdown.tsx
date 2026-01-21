@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from "react";
+import React, { useState, useRef, useEffect } from 'react';
 import {
   View,
   StyleSheet,
@@ -7,9 +7,10 @@ import {
   ScrollView,
   Keyboard,
   Platform,
-} from "react-native";
-import GlobalText from "../common/GlobalText";
-import { scaleSize } from "../../utils/responsiveUtils";
+} from 'react-native';
+import GlobalText from '../common/GlobalText';
+import { scaleSize } from '../../utils/responsiveUtils';
+import { useTheme } from '@/contexts/ThemeContext';
 
 interface DropdownOption {
   label: string;
@@ -26,11 +27,12 @@ interface FormDropdownProps {
 
 const FormDropdown: React.FC<FormDropdownProps> = ({
   label,
-  placeholder = "Choose an issue type...",
+  placeholder = 'Choose an issue type...',
   options,
   value,
   onValueChange,
 }) => {
+  const { colors } = useTheme();
   const [isOpen, setIsOpen] = useState(false);
   const [keyboardVisible, setKeyboardVisible] = useState(false);
   const dropdownTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -40,12 +42,12 @@ const FormDropdown: React.FC<FormDropdownProps> = ({
   // Keyboard event listeners
   useEffect(() => {
     const keyboardDidShowListener = Keyboard.addListener(
-      Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow",
+      Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow',
       () => setKeyboardVisible(true)
     );
 
     const keyboardDidHideListener = Keyboard.addListener(
-      Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide",
+      Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide',
       () => setKeyboardVisible(false)
     );
 
@@ -63,7 +65,7 @@ const FormDropdown: React.FC<FormDropdownProps> = ({
       // Opening dropdown
       if (keyboardVisible) {
         Keyboard.dismiss();
-        const delay = Platform.OS === "ios" ? 350 : 250;
+        const delay = Platform.OS === 'ios' ? 350 : 250;
         dropdownTimeoutRef.current = setTimeout(() => {
           setIsOpen(true);
           dropdownTimeoutRef.current = null;
@@ -83,21 +85,36 @@ const FormDropdown: React.FC<FormDropdownProps> = ({
 
   return (
     <View style={styles.container}>
-      <GlobalText style={styles.label}>{label}</GlobalText>
+      <GlobalText style={[styles.label, { color: colors.text.primary }]}>{label}</GlobalText>
 
       {/* Dropdown Field */}
-      <Pressable style={styles.dropdown} onPress={handleToggle}>
+      <Pressable
+        style={[
+          styles.dropdown,
+          { backgroundColor: colors.background.input, borderColor: colors.border.primary },
+        ]}
+        onPress={handleToggle}
+      >
         <GlobalText
-          style={[styles.dropdownText, !selectedOption && styles.placeholder]}
+          style={[
+            styles.dropdownText,
+            { color: colors.text.primary },
+            !selectedOption && [styles.placeholder, { color: colors.text.disabled }],
+          ]}
         >
           {selectedOption?.label || placeholder}
         </GlobalText>
-        <ChevronIcon isOpen={isOpen} />
+        <ChevronIcon isOpen={isOpen} color={colors.text.primary} />
       </Pressable>
 
       {/* Separate Options Panel */}
       {isOpen && (
-        <View style={styles.optionsContainer}>
+        <View
+          style={[
+            styles.optionsContainer,
+            { backgroundColor: colors.background.input, borderColor: colors.border.primary },
+          ]}
+        >
           <ScrollView
             style={styles.optionsScrollView}
             keyboardShouldPersistTaps="handled"
@@ -108,14 +125,12 @@ const FormDropdown: React.FC<FormDropdownProps> = ({
               <TouchableOpacity
                 key={item.value}
                 onPress={() => handleSelect(item.value)}
-                style={[
-                  styles.optionItem,
-                  item.value === value && styles.optionItemSelected,
-                ]}
+                style={[styles.optionItem, item.value === value && styles.optionItemSelected]}
               >
                 <GlobalText
                   style={[
                     styles.optionText,
+                    { color: colors.text.primary },
                     item.value === value && styles.optionTextSelected,
                   ]}
                 >
@@ -131,10 +146,14 @@ const FormDropdown: React.FC<FormDropdownProps> = ({
 };
 
 // Chevron icon component that rotates based on open state
-const ChevronIcon = ({ isOpen }: { isOpen: boolean }) => (
+const ChevronIcon = ({ isOpen, color }: { isOpen: boolean; color: string }) => (
   <View style={styles.chevron}>
-    <View style={[styles.chevronLeft, isOpen && styles.chevronLeftOpen]} />
-    <View style={[styles.chevronRight, isOpen && styles.chevronRightOpen]} />
+    <View
+      style={[styles.chevronLeft, { backgroundColor: color }, isOpen && styles.chevronLeftOpen]}
+    />
+    <View
+      style={[styles.chevronRight, { backgroundColor: color }, isOpen && styles.chevronRightOpen]}
+    />
   </View>
 );
 
@@ -144,70 +163,60 @@ const styles = StyleSheet.create({
     zIndex: 1000,
   },
   label: {
-    color: "#FFFFFF",
     fontSize: scaleSize(14),
-    fontFamily: "Roboto_500Medium",
+    fontFamily: 'Roboto_500Medium',
     marginBottom: scaleSize(8),
   },
   dropdown: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    backgroundColor: "#FFFFFF",
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     borderWidth: 1,
-    borderColor: "#E5E5E5",
     borderRadius: scaleSize(8),
     paddingHorizontal: scaleSize(16),
     paddingVertical: scaleSize(14),
   },
   dropdownText: {
-    color: "#1A1A1A",
     fontSize: scaleSize(14),
-    fontFamily: "Roboto_400Regular",
+    fontFamily: 'Roboto_400Regular',
     flex: 1,
   },
-  placeholder: {
-    color: "#999999",
-  },
+  placeholder: {},
   chevron: {
     width: scaleSize(12),
     height: scaleSize(8),
-    position: "relative",
+    position: 'relative',
   },
   chevronLeft: {
-    position: "absolute",
+    position: 'absolute',
     width: scaleSize(8),
     height: scaleSize(2),
-    backgroundColor: "#1A1A1A",
     borderRadius: 1,
-    transform: [{ rotate: "45deg" }],
+    transform: [{ rotate: '45deg' }],
     left: 0,
     top: scaleSize(3),
   },
   chevronRight: {
-    position: "absolute",
+    position: 'absolute',
     width: scaleSize(8),
     height: scaleSize(2),
-    backgroundColor: "#1A1A1A",
     borderRadius: 1,
-    transform: [{ rotate: "-45deg" }],
+    transform: [{ rotate: '-45deg' }],
     right: 0,
     top: scaleSize(3),
   },
   chevronLeftOpen: {
-    transform: [{ rotate: "-45deg" }],
+    transform: [{ rotate: '-45deg' }],
   },
   chevronRightOpen: {
-    transform: [{ rotate: "45deg" }],
+    transform: [{ rotate: '45deg' }],
   },
   optionsContainer: {
     marginTop: scaleSize(10),
-    backgroundColor: "#FFFFFF",
     borderWidth: 1,
-    borderColor: "#E5E5E5",
     borderRadius: scaleSize(8),
     maxHeight: scaleSize(220),
-    overflow: "hidden",
+    overflow: 'hidden',
   },
   optionsScrollView: {
     maxHeight: scaleSize(220),
@@ -217,16 +226,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: scaleSize(16),
   },
   optionItemSelected: {
-    backgroundColor: "#FDEAED",
+    backgroundColor: 'rgba(207, 46, 78, 0.1)',
   },
   optionText: {
-    color: "#1A1A1A",
     fontSize: scaleSize(14),
-    fontFamily: "Roboto_400Regular",
+    fontFamily: 'Roboto_400Regular',
   },
   optionTextSelected: {
-    color: "#1A1A1A",
-    fontFamily: "Roboto_500Medium",
+    fontFamily: 'Roboto_500Medium',
   },
 });
 

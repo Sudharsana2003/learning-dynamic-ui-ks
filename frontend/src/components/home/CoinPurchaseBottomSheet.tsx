@@ -1,24 +1,21 @@
-import React, { useEffect } from "react";
-import { View, StyleSheet, Pressable, ScrollView } from "react-native";
+import React, { useEffect } from 'react';
+import { View, StyleSheet, Pressable, ScrollView } from 'react-native';
 import GlobalText from '../common/GlobalText';
-import Modal from "react-native-modal";
-import CoinsPurchaseIcon from "../../assets/topBar/CoinsPurchaseIcon.svg";
-import { typography } from "../../theme/typography";
-import CoinPurchaseComponent from "components/common/CoinPurchaseComponent";
-import CoinIcon from "../../assets/homeScreen/SingleCoin.svg";
-import CloseIcon from "@assets/CloseIcon";
-import { useTranslation } from "react-i18next";
-import { useUserBalance } from "contexts/UserBalanceContext";
+import Modal from 'react-native-modal';
+import CoinsPurchaseIcon from '../../assets/topBar/CoinsPurchaseIcon.svg';
+import { typography } from '../../theme/typography';
+import CoinPurchaseComponent from 'components/common/CoinPurchaseComponent';
+import CoinIcon from '../../assets/homeScreen/SingleCoin.svg';
+import CloseIcon from '@assets/CloseIcon';
+import { useTranslation } from 'react-i18next';
+import { useUserBalance } from 'contexts/UserBalanceContext';
+import { useTheme } from '../../contexts/ThemeContext';
 
 interface CoinPurchaseBottomSheetProps {
   isVisible: boolean;
   onClose: () => void;
   fetchCallback: () => void;
-  onPurchaseSuccess?: (
-    coinAmount: number,
-    price: number,
-    currency: string
-  ) => void;
+  onPurchaseSuccess?: (coinAmount: number, price: number, currency: string) => void;
 }
 
 const CoinPurchaseBottomSheet: React.FC<CoinPurchaseBottomSheetProps> = ({
@@ -28,6 +25,7 @@ const CoinPurchaseBottomSheet: React.FC<CoinPurchaseBottomSheetProps> = ({
   onPurchaseSuccess,
 }) => {
   const { t } = useTranslation();
+  const { colors } = useTheme();
   const { balance: userBalance, refreshBalance } = useUserBalance();
 
   useEffect(() => {
@@ -48,14 +46,14 @@ const CoinPurchaseBottomSheet: React.FC<CoinPurchaseBottomSheetProps> = ({
       onBackButtonPress={onClose}
       onModalShow={() => refreshBalance(true)} // ✅ runs after animation finishes
       backdropOpacity={0.5}
-      animationIn={"slideInUp"}
-      animationOut={"slideOutDown"}
+      animationIn={'slideInUp'}
+      animationOut={'slideOutDown'}
       animationInTiming={300}
       animationOutTiming={300}
-      swipeDirection={"down"}
+      swipeDirection={'down'}
       propagateSwipe={true}
       style={styles.bottomModal}
-      accessibilityLabel={t("coin_purchase_modal.accessibility_label")}
+      accessibilityLabel={t('coin_purchase_modal.accessibility_label')}
       useNativeDriver
       useNativeDriverForBackdrop
       hideModalContentWhileAnimating
@@ -63,26 +61,32 @@ const CoinPurchaseBottomSheet: React.FC<CoinPurchaseBottomSheetProps> = ({
       statusBarTranslucent
     >
       <ScrollView
-        style={styles.bottomContainer}
+        style={[
+          styles.bottomContainer,
+          {
+            backgroundColor: `${colors.background.secondary}E6`,
+            borderColor: colors.border.primary,
+          },
+        ]}
         showsVerticalScrollIndicator={false}
       >
         {/* Close Button */}
         <Pressable style={styles.closeButton} onPress={onClose}>
-          <CloseIcon size={24} color="#FFFFFF" />
+          <CloseIcon size={24} color={colors.text.primary} />
         </Pressable>
 
         {/* Header */}
         <View style={styles.header}>
           <View style={styles.balanceRow}>
-            <GlobalText style={typography.heading1}>
-              {t("coin_purchase_modal.title")}
+            <GlobalText style={[typography.heading1, { color: colors.text.primary }]}>
+              {t('coin_purchase_modal.title')}
             </GlobalText>
           </View>
         </View>
 
         <View style={styles.profileMessageContainer}>
-          <GlobalText style={styles.messageText}>
-            {t("coin_purchase_modal.profile_message")}
+          <GlobalText style={[styles.messageText, { color: colors.text.secondary }]}>
+            {t('coin_purchase_modal.profile_message')}
           </GlobalText>
         </View>
 
@@ -98,53 +102,49 @@ const CoinPurchaseBottomSheet: React.FC<CoinPurchaseBottomSheetProps> = ({
 
 const styles = StyleSheet.create({
   bottomModal: {
-    justifyContent: "flex-end",
+    justifyContent: 'flex-end',
     margin: 0,
   },
 
   // Container styles
 
   bottomContainer: {
-    backgroundColor: "rgba(33,33,33,0.9)",
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     padding: 16,
-    maxHeight: "85%",
+    maxHeight: '85%',
     borderTopWidth: 1,
-    borderColor: "#5C5C5C",
     borderLeftWidth: 1,
     borderRightWidth: 1,
     borderBottomWidth: 0,
   },
 
   header: {
-    flexDirection: "row",
-    alignItems: "flex-start",
+    flexDirection: 'row',
+    alignItems: 'flex-start',
     marginBottom: 8,
     gap: 8,
   },
   closeButton: {
-    position: "absolute",
+    position: 'absolute',
     right: 0,
     top: 0,
     zIndex: 1,
   },
   balanceRow: {
-    flexDirection: "column",
-    alignItems: "flex-start",
+    flexDirection: 'column',
+    alignItems: 'flex-start',
     marginBottom: 16,
     gap: 4,
   },
   balanceLabel: {
     ...typography.smallText,
-    color: "#929596",
     fontSize: 14,
   },
   balanceValue: {
     ...typography.smallText,
-    color: "#FFFFFF",
     fontSize: 14,
-    fontWeight: "600",
+    fontWeight: '600',
   },
   profileMessageContainer: {
     paddingVertical: 5,
@@ -153,10 +153,9 @@ const styles = StyleSheet.create({
   },
   messageText: {
     ...typography.bodyText,
-    color: "#FFFFFF",
-    textAlign: "center",
+    textAlign: 'center',
     fontSize: 16,
-    fontWeight: "500",
+    fontWeight: '500',
   },
 });
 

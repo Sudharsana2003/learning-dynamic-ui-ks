@@ -1,7 +1,7 @@
 {% extends 'admin_dashboard/base.html' %}
 {% load static %}
 
-{% block title %}Coins Unlock Dashboard - KadhaiShorts Admin{% endblock %}
+{% block title %}Coins Unlock Dashboard - Kadhai Shorts Admin{% endblock %}
 
 {% block extra_css %}
 <style>
@@ -48,7 +48,7 @@
     <div class="card mb-3">
         <div class="card-header bg-light d-flex justify-content-between align-items-center py-2">
             <h5 class="mb-0"><i class="fas fa-filter me-2"></i>Filters</h5>
-            <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="collapse" 
+            <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="collapse"
                     data-bs-target="#filtersCollapse" aria-expanded="true">
                 <i class="fas fa-chevron-down"></i>
             </button>
@@ -62,7 +62,7 @@
                             <label class="form-label fw-semibold mb-2"><i class="fas fa-calendar me-1"></i> Time Period</label>
                             {% include 'admin_dashboard/components/date_filter.html' with filter_id='coins_unlock' days=days date_from=date_from date_to=date_to date_range_type=date_range_type %}
                         </div>
-                        
+
                         <!-- Other Filters in One Row -->
                         <div class="col-md-3">
                             <label class="form-label"><i class="fas fa-tv"></i> Show</label>
@@ -80,7 +80,7 @@
                             <select name="episode" id="episodeFilter" class="form-select">
                                 <option value="all">All Episodes</option>
                                 {% for episode in episodes %}
-                                <option value="{{ episode.id }}" 
+                                <option value="{{ episode.id }}"
                                         data-show="{{ episode.show.id }}"
                                         {% if episode_id == episode.id|stringformat:"s" %}selected{% endif %}>
                                     Ep {{ episode.episode_number }}: {{ episode.title }}
@@ -90,10 +90,10 @@
                         </div>
                         <div class="col-md-3">
                             <label class="form-label"><i class="fas fa-user"></i> User</label>
-                            <input type="text" name="user" class="form-control" 
+                            <input type="text" name="user" class="form-control"
                                    value="{{ user_search }}" placeholder="Search user...">
                         </div>
-                        
+
                         <!-- Buttons -->
                         <div class="col-md-3">
                             <div class="d-flex gap-2">
@@ -279,7 +279,7 @@
                                 </span>
                             </td>
                             <td class="text-center">
-                                <a href="{% url 'admin_dashboard:episode_detail' unlock.episode.id %}" 
+                                <a href="{% url 'admin_dashboard:episode_detail' unlock.episode.id %}"
                                    class="btn btn-sm btn-outline-primary" title="View Episode">
                                     <i class="fas fa-eye"></i>
                                 </a>
@@ -370,17 +370,17 @@
 document.addEventListener('DOMContentLoaded', function() {
     const showFilter = document.getElementById('showFilter');
     const episodeFilter = document.getElementById('episodeFilter');
-    
+
     if (showFilter && episodeFilter) {
         // Store all episode options
         const allEpisodeOptions = Array.from(episodeFilter.options).slice(1); // Skip "All Episodes"
-        
+
         showFilter.addEventListener('change', function() {
             const selectedShow = this.value;
-            
+
             // Clear current episodes (except "All Episodes")
             episodeFilter.innerHTML = '<option value="all">All Episodes</option>';
-            
+
             if (selectedShow === 'all') {
                 // Show all episodes
                 allEpisodeOptions.forEach(option => {
@@ -395,7 +395,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 });
             }
         });
-        
+
         // Trigger on page load if a show is already selected
         if (showFilter.value !== 'all') {
             showFilter.dispatchEvent(new Event('change'));

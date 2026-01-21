@@ -1,43 +1,50 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { View, StyleSheet, FlatList, ListRenderItemInfo } from "react-native";
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  getGenres,
-  getPaginatedHomeData,
-  loadMoreSectionData,
-  reserveShowApi,
-} from "../api/home";
-import { Show, PaginationInfo, PaginatedHomeData } from "../types/types";
-import Topbar from "../components/home/Topbar";
-import GenreTabs from "../components/home/GenreTabs";
-import SwipableGenreContainer from "../components/home/SwipableGenreContainer";
-import Row from "../components/home/Row";
-import ReserveDrawer from "../components/home/ReserveDrawer";
-import StyledReservedPopup from "../components/StyledReservedPopup";
-import ComingSoonCarousel from "../components/home/comingSoonCarousel";
-import CoinPurchaseModal from "../components/home/CoinPurchaseModal";
-import { useNavigation, useIsFocused } from "@react-navigation/native";
-import { usePurchaseToast } from "../hooks/usePurchaseToast";
-import StyledPurchaseSuccessfulToast from "../components/common/StyledPurchaseSuccessfulToast";
-import { useTranslation } from "react-i18next";
-import i18n from "../i18n";
+  View,
+  StyleSheet,
+  FlatList,
+  ListRenderItemInfo,
+  TouchableOpacity,
+  Text,
+} from 'react-native';
+import { getGenres, getPaginatedHomeData, loadMoreSectionData, reserveShowApi } from '../api/home';
+import { Show, PaginationInfo, PaginatedHomeData } from '../types/types';
+import Topbar from '../components/home/Topbar';
+import GenreTabs from '../components/home/GenreTabs';
+import SwipableGenreContainer from '../components/home/SwipableGenreContainer';
+import Row from '../components/home/Row';
+import ReserveDrawer from '../components/home/ReserveDrawer';
+import StyledReservedPopup from '../components/StyledReservedPopup';
+import ComingSoonCarousel from '../components/home/comingSoonCarousel';
+import CoinPurchaseModal from '../components/home/CoinPurchaseModal';
+import { useNavigation, useIsFocused } from '@react-navigation/native';
+import { usePurchaseToast } from '../hooks/usePurchaseToast';
+import StyledPurchaseSuccessfulToast from '../components/common/StyledPurchaseSuccessfulToast';
+import DailyCheckInPopUp from '../components/home/DailyCheckInPopUp';
+import { useTranslation } from 'react-i18next';
+import i18n from '../i18n';
 import {
   useScreenAnalytics,
   useEngagementAnalytics,
   useContentAnalytics,
-} from "../hooks/useAnalytics";
-import { useErrorHandling } from "../hooks/useErrorHandling";
-import NetworkErrorFallback from "../components/NetworkErrorFallback";
-import ErrorBoundary from "../components/ErrorBoundary";
-import { ContinueWatchingSection } from "../components/ContinueWatchingSection";
-import { WatchAgainSection } from "../components/WatchAgainSection";
-import { getResponsiveSpacing } from "../utils/responsiveUtils";
-import { trackScreenView } from "../services/posthog";
+} from '../hooks/useAnalytics';
+import { useTheme } from '../contexts/ThemeContext';
+import { useErrorHandling } from '../hooks/useErrorHandling';
+import { ThemeColors } from '../theme/colors';
+import NetworkErrorFallback from '../components/NetworkErrorFallback';
+import ErrorBoundary from '../components/ErrorBoundary';
+import { ContinueWatchingSection } from '../components/ContinueWatchingSection';
+import { WatchAgainSection } from '../components/WatchAgainSection';
+import { getResponsiveSpacing } from '../utils/responsiveUtils';
+import { trackScreenView } from '../services/posthog';
+import { useFocusEffect } from '@react-navigation/native';
+import { useRef } from 'react';
 
 type Section = {
   key: string;
   title: string;
   data: Show[];
-  variant?: "default" | "comingSoon" | "wide" | "enhanced";
+  variant?: 'default' | 'comingSoon' | 'wide' | 'enhanced';
   pagination?: PaginationInfo;
 };
 
@@ -53,21 +60,24 @@ interface GenreTab {
 
 const HomeScreen = () => {
   const navigation = useNavigation<any>();
+  const [dailyCheckInVisible, setDailyCheckInVisible] = useState(false);
   const isFocused = useIsFocused();
+  const flatListRef = useRef<FlatList<Section>>(null);
   const { t } = useTranslation();
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
 
   // Toast hook for purchase success
-  const { toastOpacity, toastMessage, toastSubMessage, showToast } =
-    usePurchaseToast();
+  const { toastOpacity, toastMessage, toastSubMessage, showToast } = usePurchaseToast();
 
   // Initialize analytics
-  useScreenAnalytics("HomeScreen");
+  useScreenAnalytics('HomeScreen');
   const { logUserInteraction, logEngagementMetric } = useEngagementAnalytics();
   const { logContentInteraction } = useContentAnalytics();
 
   // Error handling
   const { handleError, executeWithErrorHandling, error, hasError, clearError } =
-    useErrorHandling("HomeScreen");
+    useErrorHandling('HomeScreen');
 
   // Store home data for each genre separately
   const [homeDataByGenre, setHomeDataByGenre] = useState<{
@@ -90,7 +100,7 @@ const HomeScreen = () => {
   // Track screen view on mount
   useEffect(() => {
     const trackScreen = async () => {
-      await trackScreenView("Home", {
+      await trackScreenView('Home', {
         genre: currentGenreName,
       });
     };
@@ -102,16 +112,16 @@ const HomeScreen = () => {
   // Popup state
   const [popupVisible, setPopupVisible] = useState(false);
   const [popupConfig, setPopupConfig] = useState({
-    title: "",
-    message: "",
-    confirmButtonText: "",
-    cancelButtonText: "",
+    title: '',
+    message: '',
+    confirmButtonText: '',
+    cancelButtonText: '',
     onConfirm: () => {},
   });
 
   // Helper to get current genre name
   const currentGenreName = useMemo(
-    () => genres[activeGenreIndex]?.name || t("home_screen.new_genre"),
+    () => genres[activeGenreIndex]?.name || t('home_screen.new_genre'),
     [genres, activeGenreIndex, t]
   );
 
@@ -122,10 +132,7 @@ const HomeScreen = () => {
   );
 
   // Extract genre names for child components (GenreTabs, SwipableGenreContainer)
-  const genreNames = useMemo(
-    () => genres.map(g => g.name),
-    [genres]
-  );
+  const genreNames = useMemo(() => genres.map((g) => g.name), [genres]);
 
   // Helper to get current home data (may be undefined before API loads)
   const currentHomeData = useMemo(
@@ -135,7 +142,7 @@ const HomeScreen = () => {
 
   // Helper to check if current genre is "New"
   const isNewGenreSelected = useMemo(
-    () => currentGenreName === t("home_screen.new_genre"),
+    () => currentGenreName === t('home_screen.new_genre'),
     [currentGenreName, t]
   );
 
@@ -146,11 +153,11 @@ const HomeScreen = () => {
       try {
         // Clear cached home data since translations will be different
         setHomeDataByGenre({});
-        
+
         const genreRes = await getGenres();
         if (mounted && Array.isArray(genreRes.data)) {
           const allGenres: GenreTab[] = [
-            { id: null, name: t("home_screen.new_genre") },  // "New" tab has no id
+            { id: null, name: t('home_screen.new_genre') }, // "New" tab has no id
             ...genreRes.data.map((g: any) => ({ id: g.id, name: g.name })),
           ];
           setGenres(allGenres);
@@ -158,9 +165,9 @@ const HomeScreen = () => {
       } catch (e) {
         // Graceful degradation: Use default translated "New" genre if fetch fails
         if (mounted) {
-          const fallbackGenres: GenreTab[] = [{ id: null, name: t("home_screen.new_genre") }];
+          const fallbackGenres: GenreTab[] = [{ id: null, name: t('home_screen.new_genre') }];
           setGenres(fallbackGenres);
-          handleError(e, "fetchGenres", { showAlert: false });
+          handleError(e, 'fetchGenres', { showAlert: false });
         }
       }
     })();
@@ -186,12 +193,10 @@ const HomeScreen = () => {
           ...prev,
           [genreIndex]: res.data,
         }));
-
       } catch (e) {
-        handleError(e, "fetchHomeData", {
+        handleError(e, 'fetchHomeData', {
           showAlert: true,
-          fallbackMessage:
-            "Unable to load content. Please check your connection and try again.",
+          fallbackMessage: 'Unable to load content. Please check your connection and try again.',
           retryCallback: () => loadHomeDataForGenre(genreIndex),
         });
       }
@@ -218,7 +223,7 @@ const HomeScreen = () => {
         // Note: ContinueWatchingSection and WatchAgainSection have their own refresh mechanisms
       }
     } catch (error) {
-      handleError(error, "refresh", { showAlert: false });
+      handleError(error, 'refresh', { showAlert: false });
     } finally {
       setRefreshing(false);
     }
@@ -235,14 +240,14 @@ const HomeScreen = () => {
   const loadMoreForSection = useCallback(
     async (sectionKey: string) => {
       const sectionMap: { [key: string]: keyof PaginatedHomeData } = {
-        latest: "latest_releases",
-        soon: "coming_soon",
-        like: "you_might_like",
+        latest: 'latest_releases',
+        soon: 'coming_soon',
+        like: 'you_might_like',
       };
 
       const sectionName = sectionMap[sectionKey];
       if (!sectionName || !currentHomeData) return;
-      
+
       const currentData = currentHomeData[sectionName];
       if (!currentData?.pagination?.has_next_page) return;
 
@@ -252,12 +257,7 @@ const HomeScreen = () => {
         const nextPage = (currentData.pagination?.current_page ?? 0) + 1;
         const genreId = currentGenreId ?? undefined;
 
-        const res = await loadMoreSectionData(
-          sectionName,
-          nextPage,
-          10,
-          genreId
-        );
+        const res = await loadMoreSectionData(sectionName, nextPage, 10, genreId);
 
         setHomeDataByGenre((prev) => ({
           ...prev,
@@ -271,7 +271,7 @@ const HomeScreen = () => {
         }));
       } catch (e) {
         // Silent failure for pagination - keep existing content
-        handleError(e, "loadMoreForSection", { showAlert: false });
+        handleError(e, 'loadMoreForSection', { showAlert: false });
       } finally {
         setSectionLoading((prev) => ({ ...prev, [sectionKey]: false }));
       }
@@ -287,18 +287,12 @@ const HomeScreen = () => {
       if (!currentGenreName) return [];
 
       return currentHomeData.coming_soon.items.filter(
-        (show: Show) =>
-          show?.genre?.name?.toLowerCase() === currentGenreName.toLowerCase()
+        (show: Show) => show?.genre?.name?.toLowerCase() === currentGenreName.toLowerCase()
       );
     } catch (error) {
       return [];
     }
-  }, [
-    currentHomeData?.coming_soon?.items,
-    currentGenreName,
-    isNewGenreSelected,
-    t,
-  ]);
+  }, [currentHomeData?.coming_soon?.items, currentGenreName, isNewGenreSelected, t]);
 
   // carousel data - only for specific genre
   const comingSoonCarouselData = useMemo(
@@ -309,7 +303,7 @@ const HomeScreen = () => {
           title: show.title,
           thumbnail_url: show.thumbnail,
           genre: {
-            name: show.genre?.name || "Comedy",
+            name: show.genre?.name || 'Comedy',
             tag_image: show.genre?.tag_image,
           },
           episode_count: show.episode_count,
@@ -324,34 +318,34 @@ const HomeScreen = () => {
     () =>
       [
         {
-          key: "latest",
-          title: t("home_screen.latest_releases"),
+          key: 'latest',
+          title: t('home_screen.latest_releases'),
           data: currentHomeData?.latest_releases?.items ?? [],
           pagination: currentHomeData?.latest_releases?.pagination,
-          variant: "enhanced" as const, // Enhanced card style with gradient and play icon
+          variant: 'enhanced' as const, // Enhanced card style with gradient and play icon
         },
         // Coming Soon section - now available in all genres with enhanced popularity scoring
         {
-          key: "soon",
-          title: t("home_screen.coming_soon"),
+          key: 'soon',
+          title: t('home_screen.coming_soon'),
           data: currentHomeData?.coming_soon?.items ?? [],
           pagination: currentHomeData?.coming_soon?.pagination,
-          variant: "comingSoon" as const,
+          variant: 'comingSoon' as const,
         },
         {
-          key: "like",
-          title: t("home_screen.you_might_like"),
+          key: 'like',
+          title: t('home_screen.you_might_like'),
           data: currentHomeData?.you_might_like?.items ?? [],
           pagination: currentHomeData?.you_might_like?.pagination,
-          variant: "wide" as const,
+          variant: 'wide' as const,
         },
       ].filter((section) => section.data && section.data.length > 0),
     [currentHomeData, t]
   );
 
   const goToSearch = useCallback(() => {
-    logUserInteraction("tap", "search_button", "button");
-    navigation.navigate("Search");
+    logUserInteraction('tap', 'search_button', 'button');
+    navigation.navigate('Search');
   }, [navigation]);
 
   // Open drawer instead of reserving directly
@@ -393,18 +387,18 @@ const HomeScreen = () => {
       await reserveShowApi(selectedShow.id);
       setDrawerVisible(false);
       showPopup({
-        title: t("home_screen.reserved_alert_title"),
-        message: t("home_screen.reserved_alert_message"),
-        confirmButtonText: t("common.ok"),
-        cancelButtonText: "",
+        title: t('home_screen.reserved_alert_title'),
+        message: t('home_screen.reserved_alert_message'),
+        confirmButtonText: t('common.ok'),
+        cancelButtonText: '',
         onConfirm: hidePopup,
       });
     } catch (e) {
       showPopup({
-        title: t("home_screen.reserve_failed_alert_title"),
-        message: t("home_screen.reserve_failed_alert_message"),
-        confirmButtonText: t("common.ok"),
-        cancelButtonText: "",
+        title: t('home_screen.reserve_failed_alert_title'),
+        message: t('home_screen.reserve_failed_alert_message'),
+        confirmButtonText: t('common.ok'),
+        cancelButtonText: '',
         onConfirm: hidePopup,
       });
     }
@@ -415,14 +409,22 @@ const HomeScreen = () => {
     if (selectedShow) {
       // Example: navigation.navigate('TrailerScreen', { showId: selectedShow.id });
       showPopup({
-        title: t("home_screen.watch_trailer_alert_title"),
-        message: t("home_screen.watch_trailer_alert_message"),
-        confirmButtonText: t("common.ok"),
-        cancelButtonText: "",
+        title: t('home_screen.watch_trailer_alert_title'),
+        message: t('home_screen.watch_trailer_alert_message'),
+        confirmButtonText: t('common.ok'),
+        cancelButtonText: '',
         onConfirm: hidePopup,
       });
     }
   }, [selectedShow, t, showPopup, hidePopup]);
+  useFocusEffect(
+    useCallback(() => {
+      flatListRef.current?.scrollToOffset({
+        offset: 0,
+        animated: false,
+      });
+    }, [])
+  );
 
   const renderRow = useCallback(
     ({ item }: ListRenderItemInfo<Section>) => (
@@ -435,26 +437,21 @@ const HomeScreen = () => {
         isLoading={sectionLoading[item.key] || false}
         onPressCard={(show) => {
           // Track engagement analytics for show card interaction
-          logUserInteraction("tap", `show_card_${show.id}`, "card", {
+          logUserInteraction('tap', `show_card_${show.id}`, 'card', {
             show_id: show.id,
             show_title: show.title,
             section: item.key,
             section_title: item.title,
           });
 
-          logContentInteraction(
-            "show_click_from_home",
-            show.id.toString(),
-            "show",
-            {
-              section: item.key,
-              section_title: item.title,
-            }
-          );
+          logContentInteraction('show_click_from_home', show.id.toString(), 'show', {
+            section: item.key,
+            section_title: item.title,
+          });
 
           // Navigate with first episode if available (for immediate player display)
           const firstEpisodeId = show.episodes?.[0]?.id;
-          navigation.navigate("VideoFeedScreen", {
+          navigation.navigate('VideoFeedScreen', {
             showId: show.id,
             ...(firstEpisodeId && { episodeId: firstEpisodeId }),
           });
@@ -462,78 +459,74 @@ const HomeScreen = () => {
         onReservePress={handleReservePress}
       />
     ),
-    [
-      navigation,
-      handleReservePress,
-      loadMoreForSection,
-      sectionLoading,
-      isNewGenreSelected,
-    ]
+    [navigation, handleReservePress, loadMoreForSection, sectionLoading, isNewGenreSelected]
   );
 
-  const renderListHeader = useCallback((genreIndex: number) => {
-    if (genreIndex !== activeGenreIndex) {
-      return null;
-    }
+  const renderListHeader = useCallback(
+    (genreIndex: number) => {
+      if (genreIndex !== activeGenreIndex) {
+        return null;
+      }
 
-    return (
-      <View>
-        {/* Continue Watching Section - available in all genres */}
-        <ContinueWatchingSection
-          key="home-continue-watching"
-          onSeriesPress={(showId, episodeId) => {
-            // Navigate to video feed screen for the resume episode
-            navigation.navigate("VideoFeedScreen", {
-              showId,
-              episodeId,
-            });
-          }}
-          limit={6}
-          genreId={currentGenreId}
-          isScreenFocused={isFocused}
-        />
+      return (
+        <View>
+          {/* TEMP DAILY CHECK-IN BUTTON */}
+          {/* <TouchableOpacity style={styles.tempButton} onPress={() => setDailyCheckInVisible(true)}>
+            <Text style={styles.tempButtonText}>Daily Check-In</Text>
+          </TouchableOpacity>*/}
 
-        {/* Watch it Again Section - available in all genres */}
-        <WatchAgainSection
-          key="home-watch-again"
-          onSeriesPress={(showId: number, episodeId: number) => {
-            // Navigate to video feed screen to restart the series
-            navigation.navigate("VideoFeedScreen", {
-              showId,
-              episodeId,
-            });
-          }}
-          limit={6}
-          genreId={currentGenreId}
-        />
-
-        {/* Coming Soon Carousel - only show for specific genres */}
-        {comingSoonCarouselData.length > 0 && !isNewGenreSelected && (
-          <ComingSoonCarousel
-            data={comingSoonCarouselData}
-            onReservePress={handleReservePress}
+          {/* Continue Watching Section - available in all genres */}
+          <ContinueWatchingSection
+            key="home-continue-watching"
+            onSeriesPress={(showId, episodeId) => {
+              // Navigate to video feed screen for the resume episode
+              navigation.navigate('VideoFeedScreen', {
+                showId,
+                episodeId,
+              });
+            }}
+            limit={6}
+            genreId={currentGenreId}
+            isScreenFocused={isFocused}
           />
-        )}
-      </View>
-    );
-  }, [
-    activeGenreIndex,
-    comingSoonCarouselData,
-    isNewGenreSelected,
-    currentGenreId,
-    isFocused,
-    handleReservePress,
-    navigation,
-  ]);
+
+          {/* Watch it Again Section - available in all genres */}
+          <WatchAgainSection
+            key="home-watch-again"
+            onSeriesPress={(showId: number, episodeId: number) => {
+              // Navigate to video feed screen to restart the series
+              navigation.navigate('VideoFeedScreen', {
+                showId,
+                episodeId,
+              });
+            }}
+            limit={6}
+            genreId={currentGenreId}
+          />
+
+          {/* Coming Soon Carousel - only show for specific genres */}
+          {comingSoonCarouselData.length > 0 && !isNewGenreSelected && (
+            <ComingSoonCarousel data={comingSoonCarouselData} onReservePress={handleReservePress} />
+          )}
+        </View>
+      );
+    },
+    [
+      activeGenreIndex,
+      comingSoonCarouselData,
+      isNewGenreSelected,
+      currentGenreId,
+      isFocused,
+      handleReservePress,
+      navigation,
+    ]
+  );
 
   // Show error fallback if critical data failed to load
   if (hasError && error && sections.length === 0) {
     return (
       <View style={styles.container}>
-        <Topbar
-          onPressSearch={goToSearch}
-          onPressCoinPurchase={handleCoinPurchase}
-        />
+        <Topbar onPressSearch={goToSearch} onPressCoinPurchase={handleCoinPurchase} />
         <NetworkErrorFallback
           error={error}
           onRetry={() => {
@@ -550,10 +543,7 @@ const HomeScreen = () => {
   return (
     <ErrorBoundary>
       <View style={styles.container}>
-        <Topbar
-          onPressSearch={goToSearch}
-          onPressCoinPurchase={handleCoinPurchase}
-        />
+        <Topbar onPressSearch={goToSearch} onPressCoinPurchase={handleCoinPurchase} />
         <GenreTabs
           genres={genreNames}
           active={currentGenreName}
@@ -574,6 +564,7 @@ const HomeScreen = () => {
         >
           {(genre, index) => (
             <FlatList
+              ref={index === activeGenreIndex ? flatListRef : null}
               key={`genre-${index}`}
               data={index === activeGenreIndex ? sections : []}
               renderItem={renderRow}
@@ -598,17 +589,17 @@ const HomeScreen = () => {
             selectedShow
               ? {
                   title: selectedShow.title,
-                  genre: selectedShow.genre?.name || "",
+                  genre: selectedShow.genre?.name || '',
                   posterUrl: selectedShow.thumbnail,
                   description: selectedShow.description,
                   episodesCount: selectedShow.episode_count || 0,
                   reservedCount: selectedShow.reserved_count || 0,
                 }
               : {
-                  title: "",
-                  genre: "",
-                  posterUrl: "",
-                  description: "",
+                  title: '',
+                  genre: '',
+                  posterUrl: '',
+                  description: '',
                   episodesCount: 0,
                   reservedCount: 0,
                 }
@@ -621,10 +612,10 @@ const HomeScreen = () => {
           fetchCallback={() => {}}
           onPurchaseSuccess={(coinAmount, price, currency) => {
             // Show success toast
-            const currencySymbol = currency === "INR" ? "₹" : "$";
+            const currencySymbol = currency === 'INR' ? '₹' : '$';
             showToast(
-              t("home_screen.purchase_successful_toast_message"),
-              t("home_screen.purchase_successful_toast_sub_message", {
+              t('home_screen.purchase_successful_toast_message'),
+              t('home_screen.purchase_successful_toast_sub_message', {
                 coinAmount,
                 currencySymbol,
                 price,
@@ -655,14 +646,34 @@ const HomeScreen = () => {
           onConfirm={popupConfig.onConfirm}
           onCancel={hidePopup}
         />
+        <DailyCheckInPopUp
+          visible={dailyCheckInVisible}
+          onClose={() => setDailyCheckInVisible(false)}
+        />
       </View>
     </ErrorBoundary>
   );
 };
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#0f0f0f" },
-  content: { paddingBottom: 24 },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: colors.background.primary,
+    },
+    content: { paddingBottom: 24 },
+    tempButton: {
+      marginHorizontal: 16,
+      marginTop: 8,
+      paddingVertical: 12,
+      backgroundColor: '#FF6A00',
+      borderRadius: 8,
+      alignItems: 'center',
+    },
+    tempButtonText: {
+      color: '#fff',
+      fontWeight: '600',
+    },
+  });
 
 export default HomeScreen;

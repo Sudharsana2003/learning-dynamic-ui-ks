@@ -59,7 +59,7 @@ export const registerExpoTokenAPI = async (token, platform) => {
  */
 export const registerAllPushTokens = async (fcmToken, expoToken, platform) => {
   const results = { fcm: null, expo: null };
-  
+
   // Register FCM token (non-blocking)
   if (fcmToken) {
     try {

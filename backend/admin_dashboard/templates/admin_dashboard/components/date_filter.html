@@ -194,20 +194,20 @@
                 Last 7 Days
             </button>
         </div>
-        
+
         <!-- Custom Date Range -->
         <div class="date-input-wrapper">
             <div style="position: relative;">
                 <i class="fas fa-calendar-alt date-icon"></i>
-                <input type="text" 
-                       id="daterange_{{ filter_id }}" 
-                       class="date-input" 
+                <input type="text"
+                       id="daterange_{{ filter_id }}"
+                       class="date-input"
                        placeholder="Select date range"
                        readonly>
             </div>
         </div>
     </div>
-    
+
     <!-- Hidden form fields - PRESERVE current filter state from backend -->
     <input type="hidden" name="date_range_type" id="date_range_type_{{ filter_id }}" value="{{ date_range_type|default:'quick' }}">
     <input type="hidden" name="days" id="days_{{ filter_id }}" value="{{ days }}">
@@ -226,24 +226,24 @@ let picker_{{ filter_id }};
 function selectPreset_{{ filter_id }}(days, button) {
     // Set active filter state
     activeFilter_{{ filter_id }} = days + 'd';
-    
+
     // Update visual states
     updateActiveStates_{{ filter_id }}();
-    
+
     // Calculate dates
     const today = new Date();
     const fromDate = new Date();
     fromDate.setDate(today.getDate() - days);
-    
+
     // Update hidden fields
     document.getElementById('date_range_type_{{ filter_id }}').value = 'quick';
     document.getElementById('days_{{ filter_id }}').value = days;
     document.getElementById('date_from_{{ filter_id }}').value = '';
     document.getElementById('date_to_{{ filter_id }}').value = '';
-    
+
     // Update date picker display
     picker_{{ filter_id }}.setDate([fromDate, today], true);
-    
+
     // Don't auto-submit - let user click Apply Filters
 }
 
@@ -251,7 +251,7 @@ function updateActiveStates_{{ filter_id }}() {
     // Clear all active states first
     document.querySelectorAll('.preset-btn').forEach(btn => btn.classList.remove('active'));
     document.getElementById('daterange_{{ filter_id }}').classList.remove('active');
-    
+
     // Set active state based on activeFilter
     if (activeFilter_{{ filter_id }} === '1d') {
         document.querySelector('.preset-btn[data-days="1"]')?.classList.add('active');
@@ -266,17 +266,17 @@ function initializeDatePicker_{{ filter_id }}() {
     const today = new Date();
     const sixMonthsAgo = new Date();
     sixMonthsAgo.setMonth(today.getMonth() - 6);
-    
+
     // Get initial dates
     let defaultFrom = new Date();
     defaultFrom.setDate(today.getDate() - 7);
     let defaultTo = today;
-    
+
     {% if date_from and date_to %}
         defaultFrom = new Date('{{ date_from }}');
         defaultTo = new Date('{{ date_to }}');
     {% endif %}
-    
+
     picker_{{ filter_id }} = flatpickr("#daterange_{{ filter_id }}", {
         mode: "range",
         dateFormat: "Y-m-d",
@@ -288,29 +288,29 @@ function initializeDatePicker_{{ filter_id }}() {
             if (selectedDates.length === 2) {
                 let from = selectedDates[0];
                 let to = selectedDates[1];
-                
+
                 // Calculate days difference
                 const diffDays = Math.ceil((to - from) / (1000 * 60 * 60 * 24));
-                
+
                 // Auto-adjust if exceeds 90 days - move "from" date forward
                 if (diffDays > 90) {
                     from = new Date(to);
                     from.setDate(to.getDate() - 90);
                     instance.setDate([from, to], false);
                 }
-                
+
                 // Set custom active state
                 activeFilter_{{ filter_id }} = 'custom';
-                
+
                 // Update visual states
                 updateActiveStates_{{ filter_id }}();
-                
+
                 // Update hidden fields for custom range
                 document.getElementById('date_range_type_{{ filter_id }}').value = 'custom';
                 document.getElementById('days_{{ filter_id }}').value = '';
                 document.getElementById('date_from_{{ filter_id }}').value = from.toISOString().split('T')[0];
                 document.getElementById('date_to_{{ filter_id }}').value = to.toISOString().split('T')[0];
-                
+
                 // Don't auto-submit - let user click Apply Filters
             }
         },
@@ -324,7 +324,7 @@ function initializeDatePicker_{{ filter_id }}() {
 // Initialize on page load
 document.addEventListener('DOMContentLoaded', function() {
     initializeDatePicker_{{ filter_id }}();
-    
+
     // Set initial active filter state based on backend values
     {% if date_range_type == 'quick' %}
         {% if days == '1' %}
@@ -338,7 +338,7 @@ document.addEventListener('DOMContentLoaded', function() {
         // Default state
         activeFilter_{{ filter_id }} = '7d';
     {% endif %}
-    
+
     // Update visual states based on activeFilter
     updateActiveStates_{{ filter_id }}();
 });

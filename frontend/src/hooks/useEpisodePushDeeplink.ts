@@ -1,6 +1,6 @@
-import { useEffect, useRef, useCallback } from "react";
-import { AppState } from "react-native";
-import * as Notifications from "expo-notifications";
+import { useEffect, useRef, useCallback } from 'react';
+import { AppState } from 'react-native';
+import * as Notifications from 'expo-notifications';
 
 /**
  * Hook: useEpisodePushDeeplink
@@ -24,14 +24,14 @@ import * as Notifications from "expo-notifications";
  */
 
 export interface UseEpisodePushDeeplinkOptions {
-  navigationRef: any;                 // A ref from useNavigationContainerRef()
+  navigationRef: any; // A ref from useNavigationContainerRef()
   isAuthenticated: boolean;
-  navReady: boolean;                  // Set true in NavigationContainer.onReady()
-  enableLogging?: boolean;            // Logs (dev only by default)
+  navReady: boolean; // Set true in NavigationContainer.onReady()
+  enableLogging?: boolean; // Logs (dev only by default)
   allowSameEpisodeRelaunch?: boolean; // Permit navigating again to same episode
-  maxRetries?: number;                // Backoff attempts after initial failures
-  initialDelayMs?: number;            // First retry delay
-  backoffFactor?: number;             // Multiplier per retry (1 = linear)
+  maxRetries?: number; // Backoff attempts after initial failures
+  initialDelayMs?: number; // First retry delay
+  backoffFactor?: number; // Multiplier per retry (1 = linear)
 }
 
 export interface UseEpisodePushDeeplinkState {
@@ -60,7 +60,7 @@ export function useEpisodePushDeeplink({
   const log = (...args: any[]) => {
     if (enableLogging && __DEV__) {
       // eslint-disable-next-line no-console
-      console.log("[PushDeeplink]", ...args);
+      console.log('[PushDeeplink]', ...args);
     }
   };
 
@@ -71,14 +71,14 @@ export function useEpisodePushDeeplink({
 
   const extractEpisodeId = (path?: string | null): number | null => {
     if (!path) return null;
-    if (path.startsWith("video/")) {
-      const num = parseInt(path.split("/")[1], 10);
+    if (path.startsWith('video/')) {
+      const num = parseInt(path.split('/')[1], 10);
       return Number.isFinite(num) ? num : null;
     }
-    if (path.includes("/video/")) {
+    if (path.includes('/video/')) {
       // Accept full URL containing /video/<id>
-      const segs = path.split("/").filter(Boolean);
-      const idx = segs.indexOf("video");
+      const segs = path.split('/').filter(Boolean);
+      const idx = segs.indexOf('video');
       if (idx >= 0 && segs[idx + 1]) {
         const num = parseInt(segs[idx + 1], 10);
         return Number.isFinite(num) ? num : null;
@@ -96,7 +96,7 @@ export function useEpisodePushDeeplink({
       const ep = pendingEpisodeIdRef.current;
       if (!mountedRef.current || ep == null) return;
 
-      log("Attempt consume", {
+      log('Attempt consume', {
         context,
         ep,
         retries: retryCountRef.current,
@@ -106,7 +106,7 @@ export function useEpisodePushDeeplink({
 
       if (isAuthenticated && navReady) {
         try {
-          navigationRef.current?.navigate("EpisodeEntryScreen", {
+          navigationRef.current?.navigate('EpisodeEntryScreen', {
             episodeId: ep,
           });
           lastNavigatedEpisodeRef.current = ep;
@@ -124,23 +124,15 @@ export function useEpisodePushDeeplink({
       // Schedule another retry if we have not exceeded maxRetries
       if (retryCountRef.current < maxRetries) {
         retryCountRef.current += 1;
-        const delay =
-            initialDelayMs * (backoffFactor ** (retryCountRef.current - 1));
+        const delay = initialDelayMs * backoffFactor ** (retryCountRef.current - 1);
         log(`Scheduling retry #${retryCountRef.current} in ${delay}ms`);
-        const t = setTimeout(() => attemptConsume("retry"), delay);
+        const t = setTimeout(() => attemptConsume('retry'), delay);
         timersRef.current.push(t);
       } else {
-        log("Max retries reached; abandoning pending deeplink", ep);
+        log('Max retries reached; abandoning pending deeplink', ep);
       }
     },
-    [
-      isAuthenticated,
-      navReady,
-      navigationRef,
-      maxRetries,
-      initialDelayMs,
-      backoffFactor,
-    ],
+    [isAuthenticated, navReady, navigationRef, maxRetries, initialDelayMs, backoffFactor]
   );
 
   /**
@@ -165,16 +157,16 @@ export function useEpisodePushDeeplink({
         lastNavigatedEpisodeRef.current === epId &&
         pendingEpisodeIdRef.current === null
       ) {
-        log("Ignoring same episode push (already on it)", epId);
+        log('Ignoring same episode push (already on it)', epId);
         return;
       }
 
       pendingEpisodeIdRef.current = epId;
       retryCountRef.current = 0;
-      log("Stashed episode", epId);
-      attemptConsume("immediate");
+      log('Stashed episode', epId);
+      attemptConsume('immediate');
     },
-    [allowSameEpisodeRelaunch, attemptConsume],
+    [allowSameEpisodeRelaunch, attemptConsume]
   );
 
   // Cold start capture
@@ -186,7 +178,7 @@ export function useEpisodePushDeeplink({
           stashEpisode(last.notification.request.content.data || {});
         }
       } catch (e) {
-        log("Cold start parse failed", e);
+        log('Cold start parse failed', e);
       }
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -198,7 +190,7 @@ export function useEpisodePushDeeplink({
       try {
         stashEpisode(resp.notification.request.content.data || {});
       } catch (e) {
-        log("Tap handling failed", e);
+        log('Tap handling failed', e);
       }
     });
     return () => sub.remove();
@@ -206,9 +198,9 @@ export function useEpisodePushDeeplink({
 
   // AppState resume listener (when coming back from background)
   useEffect(() => {
-    const appStateSub = AppState.addEventListener("change", (state) => {
-      if (state === "active" && pendingEpisodeIdRef.current != null) {
-        attemptConsume("resume");
+    const appStateSub = AppState.addEventListener('change', (state) => {
+      if (state === 'active' && pendingEpisodeIdRef.current != null) {
+        attemptConsume('resume');
       }
     });
     return () => {
@@ -219,7 +211,7 @@ export function useEpisodePushDeeplink({
   // React to changes in auth / nav readiness
   useEffect(() => {
     if (pendingEpisodeIdRef.current != null) {
-      attemptConsume("state-change");
+      attemptConsume('state-change');
     }
   }, [isAuthenticated, navReady, attemptConsume]);
 
@@ -234,6 +226,6 @@ export function useEpisodePushDeeplink({
   return {
     pendingEpisodeId: pendingEpisodeIdRef.current,
     lastNavigatedEpisodeId: lastNavigatedEpisodeRef.current,
-    forceConsume: () => attemptConsume("manual"),
+    forceConsume: () => attemptConsume('manual'),
   };
 }

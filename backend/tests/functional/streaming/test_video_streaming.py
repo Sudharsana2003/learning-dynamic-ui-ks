@@ -2,19 +2,22 @@
 """
 Test script to verify video streaming URL generation
 """
-import requests
-from contents.cloudflare_utils import CloudflareStreamClient
 import os
 import sys
-import django
 from pathlib import Path
+
+import requests
+
+import django
+
+from contents.cloudflare_utils import CloudflareStreamClient
 
 # Add the backend directory to Python path
 backend_dir = Path(__file__).resolve().parent
 sys.path.append(str(backend_dir))
 
 # Set Django settings module
-os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'core.settings')
+os.environ.setdefault("DJANGO_SETTINGS_MODULE", "core.settings")
 
 # Setup Django
 django.setup()
@@ -31,11 +34,11 @@ def get_first_video_id():
 
         if response.status_code == 200:
             data = response.json()
-            videos = data.get('result', [])
+            videos = data.get("result", [])
 
             if videos:
-                video_id = videos[0]['uid']
-                video_meta = videos[0].get('meta', {})
+                video_id = videos[0]["uid"]
+                video_meta = videos[0].get("meta", {})
                 print(f"✓ Found video: {video_id}")
                 print(f"Video name: {video_meta.get('name', 'Unknown')}")
                 return video_id
@@ -53,7 +56,7 @@ def get_first_video_id():
 
 def test_signed_url_generation(video_id):
     """Test generating a signed URL for streaming"""
-    print(f"\n=== Testing Signed URL Generation ===")
+    print("\n=== Testing Signed URL Generation ===")
     print(f"Video ID: {video_id}")
 
     try:
@@ -84,7 +87,7 @@ def test_signed_url_generation(video_id):
 
 def test_video_metadata(video_id):
     """Test getting video metadata"""
-    print(f"\n=== Testing Video Metadata ===")
+    print("\n=== Testing Video Metadata ===")
 
     try:
         client = CloudflareStreamClient()
@@ -97,8 +100,8 @@ def test_video_metadata(video_id):
             print(f"Size: {metadata.get('size', 'Unknown')} bytes")
 
             # Check if video is ready for streaming
-            status = metadata.get('status', {}).get('state', '')
-            if status == 'ready':
+            status = metadata.get("status", {}).get("state", "")
+            if status == "ready":
                 print("✓ Video is ready for streaming")
                 return True
             else:
@@ -115,7 +118,7 @@ def test_video_metadata(video_id):
 
 def test_url_with_context():
     """Test signed URL with user context (simulating real usage)"""
-    print(f"\n=== Testing URL with User Context ===")
+    print("\n=== Testing URL with User Context ===")
 
     video_id = get_first_video_id()
     if not video_id:
@@ -133,7 +136,7 @@ def test_url_with_context():
             video_id,
             user_context=user_context,
             expires_in=900,  # 15 minutes
-            language_code="en"
+            language_code="en",
         )
 
         if signed_url:

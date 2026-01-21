@@ -1,12 +1,13 @@
-import React, { useState, useCallback } from "react";
-import { View, StyleSheet, TouchableOpacity } from "react-native";
-import GlobalText from "../common/GlobalText";
-import SearchIcon from "../../assets/topBar/Search.svg";
-import CoinsPurchaseIcon from "../../assets/topBar/CoinsPurchaseIcon.svg";
-import GiftIcon from "../../assets/searchScreen/gift.svg";
-import ComingSoonPopup from "../common/ComingSoonPopup";
-import { scaleSize, getResponsiveSpacing } from "../../utils/responsiveUtils";
-import { useTranslation } from "react-i18next";
+import React, { useState, useCallback } from 'react';
+import { View, StyleSheet, TouchableOpacity } from 'react-native';
+import GlobalText from '../common/GlobalText';
+import SearchIcon from '../../assets/topBar/Search.svg';
+import CoinsPurchaseIcon from '../../assets/topBar/CoinsPurchaseIcon.svg';
+import GiftIcon from '../../assets/searchScreen/gift.svg';
+import ComingSoonPopup from '../common/ComingSoonPopup';
+import { scaleSize, getResponsiveSpacing } from '../../utils/responsiveUtils';
+import { useTranslation } from 'react-i18next';
+import { useTheme } from '../../contexts/ThemeContext';
 
 type Props = {
   onPressSearch: () => void;
@@ -15,6 +16,7 @@ type Props = {
 
 const Topbar = React.memo(({ onPressSearch, onPressCoinPurchase }: Props) => {
   const { t } = useTranslation();
+  const { colors } = useTheme();
   const [showComingSoon, setShowComingSoon] = useState(false);
 
   const handleGiftPress = useCallback(() => {
@@ -28,13 +30,16 @@ const Topbar = React.memo(({ onPressSearch, onPressCoinPurchase }: Props) => {
   return (
     <View style={styles.header}>
       <TouchableOpacity
-        style={styles.searchBar}
+        style={[
+          styles.searchBar,
+          { backgroundColor: colors.background.secondary, borderColor: colors.border.primary },
+        ]}
         onPress={onPressSearch}
         activeOpacity={0.7}
       >
-        <SearchIcon width={16} height={16} fill="#929596" />
-        <GlobalText style={styles.searchPlaceholder}>
-          {t("topbar.search")}
+        <SearchIcon width={16} height={16} fill={colors.text.muted} />
+        <GlobalText style={[styles.searchPlaceholder, { color: colors.text.muted }]}>
+          {t('topbar.search')}
         </GlobalText>
       </TouchableOpacity>
       <TouchableOpacity
@@ -44,17 +49,13 @@ const Topbar = React.memo(({ onPressSearch, onPressCoinPurchase }: Props) => {
       >
         <CoinsPurchaseIcon width={30} height={30} />
       </TouchableOpacity>
-      <TouchableOpacity 
-        style={styles.coinContainer} 
-        activeOpacity={0.7}
-        onPress={handleGiftPress}
-      >
+      <TouchableOpacity style={styles.coinContainer} activeOpacity={0.7} onPress={handleGiftPress}>
         <GiftIcon width={30} height={30} />
       </TouchableOpacity>
 
       <ComingSoonPopup
         visible={showComingSoon}
-        message={t("common.coming_soon_popup.message")}
+        message={t('common.coming_soon_popup.message')}
         onClose={handleCloseComingSoon}
       />
     </View>
@@ -66,34 +67,31 @@ const styles = StyleSheet.create({
     paddingHorizontal: getResponsiveSpacing(16),
     paddingTop: scaleSize(12),
     paddingBottom: scaleSize(8),
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: getResponsiveSpacing(12),
   },
   searchBar: {
     flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "#212121",
+    flexDirection: 'row',
+    alignItems: 'center',
     borderRadius: scaleSize(8),
     paddingHorizontal: scaleSize(12),
     paddingVertical: scaleSize(10),
-    borderColor: "#5C5C5C",
     gap: scaleSize(8),
   },
   searchPlaceholder: {
-    color: "#929596",
     fontSize: scaleSize(14),
   },
   coinContainer: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: scaleSize(4),
   },
   coinBalance: {
-    color: "#FFFFFF",
+    color: '#FFFFFF',
     fontSize: scaleSize(14),
-    fontWeight: "600",
+    fontWeight: '600',
   },
 });
 

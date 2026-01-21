@@ -11,15 +11,16 @@ Uses direct HTTP requests to Bunny CDN API endpoints:
 - Secure streaming URL generation
 """
 
-import requests
-import time
 import hashlib
-import base64
 import logging
-from typing import Dict, Optional, Union
+import time
+from typing import Dict, Optional
+
+import requests
+
 from django.conf import settings
-from django.core.cache import cache
-from core.bunny_settings import BunnyResponse, BunnyConfig
+
+from core.bunny_settings import BunnyConfig, BunnyResponse
 
 logger = logging.getLogger(__name__)
 
@@ -53,13 +54,11 @@ class BunnyStreamClient:
 
         if not self.api_key or not self.library_id:
             raise ValueError(
-                "BUNNY_API_KEY and BUNNY_STREAM_LIBRARY_ID must be set in settings")
+                "BUNNY_API_KEY and BUNNY_STREAM_LIBRARY_ID must be set in settings"
+            )
 
         self.base_url = "https://video.bunnycdn.com"
-        self.headers = {
-            "AccessKey": self.api_key,
-            "Content-Type": "application/json"
-        }
+        self.headers = {"AccessKey": self.api_key, "Content-Type": "application/json"}
 
     def create_direct_upload(self, **kwargs) -> BunnyResponse:
         """
@@ -77,12 +76,10 @@ class BunnyStreamClient:
             BunnyResponse containing 'guid' (video ID) and upload information
         """
         try:
-            upload_config = self.config.get_upload_config()
-
             # Map Cloudflare parameters to Bunny equivalents
             data = {
                 "title": kwargs.get("title", kwargs.get("creator", "Untitled Video")),
-                "thumbnailTime": kwargs.get("thumbnail_time", 1)
+                "thumbnailTime": kwargs.get("thumbnail_time", 1),
             }
 
             if "collection_id" in kwargs:
@@ -94,7 +91,7 @@ class BunnyStreamClient:
                 f"{self.base_url}/library/{self.library_id}/videos",
                 headers=self.headers,
                 json=data,
-                timeout=30
+                timeout=30,
             )
 
             if response.status_code == 200:
@@ -105,37 +102,42 @@ class BunnyStreamClient:
 
                 # Generate direct upload URL for the video with authentication
                 # Bunny video upload requires AccessKey in the headers during upload
-                upload_url = f"{self.base_url}/library/{self.library_id}/videos/{video_guid}"
+                upload_url = (
+                    f"{self.base_url}/library/{self.library_id}/videos/{video_guid}"
+                )
 
-                return BunnyResponse.success_response({
-                    "uid": video_guid,  # Use 'uid' for Cloudflare compatibility
-                    "guid": video_guid,
-                    "uploadURL": upload_url,
-                    "accessKey": self.api_key,  # Include access key for upload authentication
-                    # Include library ID (already integer from config)
-                    "videoLibraryId": self.library_id,
-                    "title": result_data.get("title", ""),
-                    "status": self._map_bunny_status_to_internal(result_data.get("status", 0))
-                })
+                return BunnyResponse.success_response(
+                    {
+                        "uid": video_guid,  # Use 'uid' for Cloudflare compatibility
+                        "guid": video_guid,
+                        "uploadURL": upload_url,
+                        "accessKey": self.api_key,  # Include access key for upload authentication
+                        # Include library ID (already integer from config)
+                        "videoLibraryId": self.library_id,
+                        "title": result_data.get("title", ""),
+                        "status": self._map_bunny_status_to_internal(
+                            result_data.get("status", 0)
+                        ),
+                    }
+                )
             else:
                 error_msg = f"HTTP {response.status_code}: {response.text}"
                 logger.error(f"Failed to create Bunny video entry: {error_msg}")
                 return BunnyResponse.error_response(
                     error=f"Failed to create video entry: {error_msg}",
-                    error_code="VIDEO_CREATION_FAILED"
+                    error_code="VIDEO_CREATION_FAILED",
                 )
 
         except requests.RequestException as e:
             logger.error(f"Network error creating Bunny video entry: {e}")
             return BunnyResponse.error_response(
-                error=f"Network error: {str(e)}",
-                error_code="NETWORK_ERROR"
+                error=f"Network error: {str(e)}", error_code="NETWORK_ERROR"
             )
         except Exception as e:
             logger.error(f"Unexpected error creating Bunny video entry: {e}")
             return BunnyResponse.error_response(
                 error=f"Failed to create video entry: {str(e)}",
-                error_code="VIDEO_CREATION_EXCEPTION"
+                error_code="VIDEO_CREATION_EXCEPTION",
             )
 
     def upload_from_url(self, video_url: str, **kwargs) -> BunnyResponse:
@@ -162,44 +164,46 @@ class BunnyStreamClient:
             logger.info(f"Uploading video from URL to Bunny: {video_url}")
 
             # Upload video from URL using Bunny's fetch API
-            upload_headers = {
-                "AccessKey": self.api_key
-            }
+            upload_headers = {"AccessKey": self.api_key}
 
             upload_response = requests.post(
                 f"{self.base_url}/library/{self.library_id}/videos/{video_guid}/fetch",
                 headers=upload_headers,
                 json={"url": video_url},
-                timeout=60
+                timeout=60,
             )
 
             if upload_response.status_code in [200, 201]:
                 logger.info(
-                    f"Successfully initiated Bunny URL upload for video: {video_guid}")
-                return BunnyResponse.success_response({
-                    "video_id": video_guid,
-                    "status": "uploading",
-                    "message": "Video is being downloaded and processed from URL"
-                })
+                    f"Successfully initiated Bunny URL upload for video: {video_guid}"
+                )
+                return BunnyResponse.success_response(
+                    {
+                        "video_id": video_guid,
+                        "status": "uploading",
+                        "message": "Video is being downloaded and processed from URL",
+                    }
+                )
             else:
-                error_msg = f"HTTP {upload_response.status_code}: {upload_response.text}"
+                error_msg = (
+                    f"HTTP {upload_response.status_code}: {upload_response.text}"
+                )
                 logger.error(f"Failed Bunny URL upload: {error_msg}")
                 return BunnyResponse.error_response(
                     error=f"Failed to upload from URL: {error_msg}",
-                    error_code="URL_UPLOAD_FAILED"
+                    error_code="URL_UPLOAD_FAILED",
                 )
 
         except requests.RequestException as e:
             logger.error(f"Network error during Bunny URL upload: {e}")
             return BunnyResponse.error_response(
-                error=f"Network error: {str(e)}",
-                error_code="NETWORK_ERROR"
+                error=f"Network error: {str(e)}", error_code="NETWORK_ERROR"
             )
         except Exception as e:
             logger.error(f"Unexpected error during Bunny URL upload: {e}")
             return BunnyResponse.error_response(
                 error=f"Failed to upload from URL: {str(e)}",
-                error_code="URL_UPLOAD_EXCEPTION"
+                error_code="URL_UPLOAD_EXCEPTION",
             )
 
     def get_video_details(self, video_id: str) -> BunnyResponse:
@@ -220,7 +224,7 @@ class BunnyStreamClient:
             response = requests.get(
                 f"{self.base_url}/library/{self.library_id}/videos/{video_id}",
                 headers=self.headers,
-                timeout=30
+                timeout=30,
             )
 
             if response.status_code == 200:
@@ -234,9 +238,7 @@ class BunnyStreamClient:
                     "uid": video_data["guid"],  # Cloudflare compatibility
                     "guid": video_data["guid"],
                     "title": video_data.get("title", ""),
-                    "status": {
-                        "state": mapped_status
-                    },
+                    "status": {"state": mapped_status},
                     "duration": video_data.get("length", 0),  # Duration in seconds
                     "views": video_data.get("views", 0),
                     "thumbnailFileName": video_data.get("thumbnailFileName", ""),
@@ -244,43 +246,49 @@ class BunnyStreamClient:
                     "size": video_data.get("storageSize", 0),
                     "meta": {
                         "name": video_data.get("title", ""),
-                        "bunny_status": bunny_status
-                    }
+                        "bunny_status": bunny_status,
+                    },
                 }
 
                 logger.debug(
-                    f"Successfully retrieved Bunny video details for {video_id}")
+                    f"Successfully retrieved Bunny video details for {video_id}"
+                )
                 return BunnyResponse.success_response(result_data)
 
             elif response.status_code == 404:
                 return BunnyResponse.error_response(
-                    error=f"Video {video_id} not found",
-                    error_code="VIDEO_NOT_FOUND"
+                    error=f"Video {video_id} not found", error_code="VIDEO_NOT_FOUND"
                 )
             else:
                 error_msg = f"HTTP {response.status_code}: {response.text}"
                 return BunnyResponse.error_response(
                     error=f"Failed to get video details: {error_msg}",
-                    error_code="VIDEO_DETAILS_FAILED"
+                    error_code="VIDEO_DETAILS_FAILED",
                 )
 
         except requests.RequestException as e:
             logger.error(
-                f"Network error fetching Bunny video details for {video_id}: {e}")
+                f"Network error fetching Bunny video details for {video_id}: {e}"
+            )
             return BunnyResponse.error_response(
-                error=f"Network error: {str(e)}",
-                error_code="NETWORK_ERROR"
+                error=f"Network error: {str(e)}", error_code="NETWORK_ERROR"
             )
         except Exception as e:
             logger.error(
-                f"Unexpected error fetching Bunny video details for {video_id}: {e}")
+                f"Unexpected error fetching Bunny video details for {video_id}: {e}"
+            )
             return BunnyResponse.error_response(
                 error=f"Failed to retrieve video details: {str(e)}",
-                error_code="VIDEO_DETAILS_EXCEPTION"
+                error_code="VIDEO_DETAILS_EXCEPTION",
             )
 
-    def create_signed_url(self, video_id: str, expires_in: int = 1800,
-                          downloadable: bool = False, **kwargs) -> str:
+    def create_signed_url(
+        self,
+        video_id: str,
+        expires_in: int = 1800,
+        downloadable: bool = False,
+        **kwargs,
+    ) -> str:
         """
         Creates a secure, time-limited streaming URL for video playback.
 
@@ -288,7 +296,7 @@ class BunnyStreamClient:
         https://docs.bunny.net/docs/cdn-token-authentication
         https://docs.bunny.net/docs/stream-security
 
-        Algorithm: Base64Encode(SHA256_RAW(token_security_key + signed_url + expiration + 
+        Algorithm: Base64Encode(SHA256_RAW(token_security_key + signed_url + expiration +
                                           (optional)remote_ip + (optional)encoded_query_parameters))
 
         Args:
@@ -316,7 +324,8 @@ class BunnyStreamClient:
             # Always disable downloads for security (ignore downloadable parameter)
             if downloadable:
                 logger.warning(
-                    "Download requests ignored for security - Bunny CDN URLs are always non-downloadable")
+                    "Download requests ignored for security - Bunny CDN URLs are always non-downloadable"
+                )
 
             # Base streaming URL
             base_url = f"https://{pull_zone_hostname}/{video_id}/playlist.m3u8"
@@ -324,7 +333,8 @@ class BunnyStreamClient:
             if not security_key:
                 # Return unsigned URL if no security key
                 logger.info(
-                    f"No security key configured - returning unsigned URL for {video_id}")
+                    f"No security key configured - returning unsigned URL for {video_id}"
+                )
                 return base_url
 
             # Generate signed URL using official Bunny CDN algorithm
@@ -332,34 +342,36 @@ class BunnyStreamClient:
             expiry_time = current_time + expires_in
 
             # Determine URL format (query parameters vs path-based)
-            use_query_format = kwargs.get('query_format', False)
+            use_query_format = kwargs.get("query_format", False)
 
             # Build optional parameters
             optional_params = {}
 
             # Country restrictions
-            if 'token_countries' in kwargs:
-                optional_params['token_countries'] = kwargs['token_countries']
-            if 'token_countries_blocked' in kwargs:
-                optional_params['token_countries_blocked'] = kwargs['token_countries_blocked']
+            if "token_countries" in kwargs:
+                optional_params["token_countries"] = kwargs["token_countries"]
+            if "token_countries_blocked" in kwargs:
+                optional_params["token_countries_blocked"] = kwargs[
+                    "token_countries_blocked"
+                ]
 
             # Bandwidth limiting
-            if 'limit' in kwargs:
-                optional_params['limit'] = str(kwargs['limit'])
+            if "limit" in kwargs:
+                optional_params["limit"] = str(kwargs["limit"])
 
             # For path-based tokens, we use the token_path
             token_path = f"/{video_id}/"
             signed_url = token_path  # This is what gets signed according to docs
 
             # Always include token_path in optional_params to ensure directory access works
-            optional_params['token_path'] = token_path
+            optional_params["token_path"] = token_path
 
             # Build encoded query parameters string (ascending order, form-encoded)
             # Exclude 'token' and 'expires'
             # NOTE: token_path IS included in the hash if it's in the URL parameters
             query_params = []
             for key in sorted(optional_params.keys()):
-                if key not in ['token', 'expires']:
+                if key not in ["token", "expires"]:
                     query_params.append(f"{key}={optional_params[key]}")
             encoded_query_params = "&".join(query_params)
 
@@ -370,27 +382,33 @@ class BunnyStreamClient:
             hash_string = f"{security_key}{signed_url}{expiry_time}"
 
             # Add optional remote IP if provided
-            if 'remote_ip' in kwargs:
-                hash_string += kwargs['remote_ip']
+            if "remote_ip" in kwargs:
+                hash_string += kwargs["remote_ip"]
                 logger.debug("Added remote IP to token hash for enhanced security")
 
             # Add encoded query parameters if any
             if encoded_query_params:
                 hash_string += encoded_query_params
                 logger.debug(
-                    f"Added query parameters to token hash: {encoded_query_params}")
+                    f"Added query parameters to token hash: {encoded_query_params}"
+                )
 
             # Generate SHA256 hash (raw bytes, not hex)
             import base64
             import urllib.parse
+
             token_hash = hashlib.sha256(hash_string.encode()).digest()
 
             # Base64 encode and format according to official specs
             bcdn_token = base64.b64encode(token_hash).decode()
 
             # Official character replacements: '\n' -> '', '+' -> '-', '/' -> '_', '=' -> ''
-            bcdn_token = bcdn_token.replace('\n', '').replace(
-                '+', '-').replace('/', '_').replace('=', '')
+            bcdn_token = (
+                bcdn_token.replace("\n", "")
+                .replace("+", "-")
+                .replace("/", "_")
+                .replace("=", "")
+            )
 
             if use_query_format:
                 # Query parameter based format
@@ -410,7 +428,7 @@ class BunnyStreamClient:
             else:
                 # Path-based format (default)
                 # URL encode the token_path for the URL parameter
-                encoded_token_path = urllib.parse.quote(token_path, safe='')
+                encoded_token_path = urllib.parse.quote(token_path, safe="")
 
                 # Build path-based URL parameters
                 path_parts = [f"bcdn_token={bcdn_token}", f"expires={expiry_time}"]
@@ -418,7 +436,7 @@ class BunnyStreamClient:
 
                 # Add other optional parameters
                 for key, value in optional_params.items():
-                    if key != 'token_path':  # Already added above
+                    if key != "token_path":  # Already added above
                         encoded_value = urllib.parse.quote_plus(str(value))
                         path_parts.append(f"{key}={encoded_value}")
 
@@ -431,24 +449,28 @@ class BunnyStreamClient:
 
             # Log token details for debugging (first 10 chars only for security)
             logger.debug(
-                f"Token preview: {bcdn_token[:10]}... (length: {len(bcdn_token)})")
+                f"Token preview: {bcdn_token[:10]}... (length: {len(bcdn_token)})"
+            )
 
             # Log security features in use
             security_features = []
-            if 'token_countries' in kwargs:
+            if "token_countries" in kwargs:
                 security_features.append(
-                    f"country allowlist: {kwargs['token_countries']}")
-            if 'token_countries_blocked' in kwargs:
+                    f"country allowlist: {kwargs['token_countries']}"
+                )
+            if "token_countries_blocked" in kwargs:
                 security_features.append(
-                    f"country blocklist: {kwargs['token_countries_blocked']}")
-            if 'limit' in kwargs:
+                    f"country blocklist: {kwargs['token_countries_blocked']}"
+                )
+            if "limit" in kwargs:
                 security_features.append(f"bandwidth limit: {kwargs['limit']} kB/s")
-            if 'remote_ip' in kwargs:
+            if "remote_ip" in kwargs:
                 security_features.append("IP-based authentication")
 
             if security_features:
                 logger.info(
-                    f"Security features enabled: {', '.join(security_features)}")
+                    f"Security features enabled: {', '.join(security_features)}"
+                )
 
             return stream_url
 
@@ -474,37 +496,35 @@ class BunnyStreamClient:
             response = requests.delete(
                 f"{self.base_url}/library/{self.library_id}/videos/{video_id}",
                 headers=self.headers,
-                timeout=30
+                timeout=30,
             )
 
             if response.status_code in [200, 204]:
                 logger.info(f"Successfully deleted Bunny video {video_id}")
-                return BunnyResponse.success_response({
-                    "message": "Video deleted successfully"
-                })
+                return BunnyResponse.success_response(
+                    {"message": "Video deleted successfully"}
+                )
             elif response.status_code == 404:
                 return BunnyResponse.error_response(
-                    error=f"Video {video_id} not found",
-                    error_code="VIDEO_NOT_FOUND"
+                    error=f"Video {video_id} not found", error_code="VIDEO_NOT_FOUND"
                 )
             else:
                 error_msg = f"HTTP {response.status_code}: {response.text}"
                 return BunnyResponse.error_response(
                     error=f"Failed to delete video: {error_msg}",
-                    error_code="VIDEO_DELETE_FAILED"
+                    error_code="VIDEO_DELETE_FAILED",
                 )
 
         except requests.RequestException as e:
             logger.error(f"Network error deleting Bunny video {video_id}: {e}")
             return BunnyResponse.error_response(
-                error=f"Network error: {str(e)}",
-                error_code="NETWORK_ERROR"
+                error=f"Network error: {str(e)}", error_code="NETWORK_ERROR"
             )
         except Exception as e:
             logger.error(f"Unexpected error deleting Bunny video {video_id}: {e}")
             return BunnyResponse.error_response(
                 error=f"Failed to delete video: {str(e)}",
-                error_code="VIDEO_DELETE_EXCEPTION"
+                error_code="VIDEO_DELETE_EXCEPTION",
             )
 
     def get_video_metadata(self, video_id: str) -> BunnyResponse:
@@ -538,12 +558,12 @@ class BunnyStreamClient:
         pending, uploading, processing, ready, failed
         """
         status_mapping = {
-            0: "failed",      # Failed
-            1: "pending",     # Created
-            2: "uploading",   # Uploaded
+            0: "failed",  # Failed
+            1: "pending",  # Created
+            2: "uploading",  # Uploaded
             3: "processing",  # Processing
-            4: "ready",       # Finished
-            5: "ready"        # Resolution finished
+            4: "ready",  # Finished
+            5: "ready",  # Resolution finished
         }
 
         return status_mapping.get(bunny_status, "unknown")
@@ -559,7 +579,7 @@ class BunnyStreamClient:
             response = requests.get(
                 f"{self.base_url}/library/{self.library_id}/videos",
                 headers=self.headers,
-                timeout=30
+                timeout=30,
             )
 
             if response.status_code == 200:
@@ -568,30 +588,33 @@ class BunnyStreamClient:
                 # Map to Cloudflare-compatible format
                 videos = []
                 for video in videos_data.get("items", []):
-                    videos.append({
-                        'uid': video.get('guid', ''),
-                        'status': self._map_bunny_status_to_internal(video.get('status', 0)),
-                        'created': video.get('dateUploaded', ''),
-                        'duration': video.get('length', 0),
-                        'title': video.get('title', ''),
-                        'views': video.get('views', 0)
-                    })
+                    videos.append(
+                        {
+                            "uid": video.get("guid", ""),
+                            "status": self._map_bunny_status_to_internal(
+                                video.get("status", 0)
+                            ),
+                            "created": video.get("dateUploaded", ""),
+                            "duration": video.get("length", 0),
+                            "title": video.get("title", ""),
+                            "views": video.get("views", 0),
+                        }
+                    )
 
-                return BunnyResponse.success_response({
-                    "videos": videos,
-                    "total": len(videos)
-                })
+                return BunnyResponse.success_response(
+                    {"videos": videos, "total": len(videos)}
+                )
             else:
                 return BunnyResponse.error_response(
                     error=f"Failed to list videos: HTTP {response.status_code}",
-                    error_code="VIDEO_LIST_FAILED"
+                    error_code="VIDEO_LIST_FAILED",
                 )
 
         except Exception as e:
             logger.error(f"Error listing Bunny videos: {e}")
             return BunnyResponse.error_response(
                 error=f"Failed to list videos: {str(e)}",
-                error_code="VIDEO_LIST_EXCEPTION"
+                error_code="VIDEO_LIST_EXCEPTION",
             )
 
     def generate_tus_signature(self, video_id: str, expiration_time: int) -> str:
@@ -610,8 +633,13 @@ class BunnyStreamClient:
         signature_string = f"{self.library_id}{self.api_key}{expiration_time}{video_id}"
         return hashlib.sha256(signature_string.encode()).hexdigest()
 
-    def create_tus_upload_url(self, video_id: str, title: str = "", collection_id: str = "",
-                              expires_in: int = 3600) -> BunnyResponse:
+    def create_tus_upload_url(
+        self,
+        video_id: str,
+        title: str = "",
+        collection_id: str = "",
+        expires_in: int = 3600,
+    ) -> BunnyResponse:
         """
         Create TUS resumable upload configuration for Bunny CDN.
 
@@ -638,35 +666,38 @@ class BunnyStreamClient:
 
             logger.info(f"Generated TUS upload configuration for video {video_id}")
 
-            return BunnyResponse.success_response({
-                "video_id": video_id,
-                "tus_endpoint": "https://video.bunnycdn.com/tusupload",
-                "upload_url": "https://video.bunnycdn.com/tusupload",  # For compatibility
-                "headers": {
-                    "AuthorizationSignature": signature,
-                    "AuthorizationExpire": str(expiration_time),
-                    "VideoId": video_id,
-                    "LibraryId": str(self.library_id)
-                },
-                "metadata": {
-                    "title": title,
-                    "collection": collection_id if collection_id else ""
-                },
-                "expiration_time": expiration_time,
-                "expires_in": expires_in,
-                "method": "tus",  # Indicates this is TUS resumable upload
-                "message": f"TUS resumable upload configuration ready for video: {video_id}"
-            })
+            return BunnyResponse.success_response(
+                {
+                    "video_id": video_id,
+                    "tus_endpoint": "https://video.bunnycdn.com/tusupload",
+                    "upload_url": "https://video.bunnycdn.com/tusupload",  # For compatibility
+                    "headers": {
+                        "AuthorizationSignature": signature,
+                        "AuthorizationExpire": str(expiration_time),
+                        "VideoId": video_id,
+                        "LibraryId": str(self.library_id),
+                    },
+                    "metadata": {
+                        "title": title,
+                        "collection": collection_id if collection_id else "",
+                    },
+                    "expiration_time": expiration_time,
+                    "expires_in": expires_in,
+                    "method": "tus",  # Indicates this is TUS resumable upload
+                    "message": f"TUS resumable upload configuration ready for video: {video_id}",
+                }
+            )
 
         except Exception as e:
             logger.error(f"Failed to create TUS upload URL for video {video_id}: {e}")
             return BunnyResponse.error_response(
                 error=f"Failed to create TUS upload configuration: {str(e)}",
-                error_code="TUS_CONFIG_FAILED"
+                error_code="TUS_CONFIG_FAILED",
             )
 
-    def create_resumable_upload(self, title: str = "Untitled Video",
-                                collection_id: str = "", **kwargs) -> BunnyResponse:
+    def create_resumable_upload(
+        self, title: str = "Untitled Video", collection_id: str = "", **kwargs
+    ) -> BunnyResponse:
         """
         Create video entry and TUS resumable upload configuration in one call.
 
@@ -694,14 +725,12 @@ class BunnyStreamClient:
             if not video_id:
                 return BunnyResponse.error_response(
                     error="Failed to get video ID from creation response",
-                    error_code="VIDEO_ID_MISSING"
+                    error_code="VIDEO_ID_MISSING",
                 )
 
             # Generate TUS configuration
             tus_response = self.create_tus_upload_url(
-                video_id=video_id,
-                title=title,
-                collection_id=collection_id
+                video_id=video_id, title=title, collection_id=collection_id
             )
 
             if not tus_response.success:
@@ -710,9 +739,9 @@ class BunnyStreamClient:
             # Combine responses for complete setup
             combined_data = {
                 **video_response.data,  # Original video creation data
-                **tus_response.data,    # TUS configuration
+                **tus_response.data,  # TUS configuration
                 "upload_type": "tus_resumable",
-                "message": f"TUS resumable upload ready for: {title}"
+                "message": f"TUS resumable upload ready for: {title}",
             }
 
             logger.info(f"Created complete TUS resumable upload setup for: {title}")
@@ -722,11 +751,12 @@ class BunnyStreamClient:
             logger.error(f"Failed to create resumable upload for '{title}': {e}")
             return BunnyResponse.error_response(
                 error=f"Failed to create resumable upload: {str(e)}",
-                error_code="RESUMABLE_UPLOAD_FAILED"
+                error_code="RESUMABLE_UPLOAD_FAILED",
             )
 
 
 # Utility functions for compatibility with existing Cloudflare patterns
+
 
 def get_bunny_stream_urls(episode) -> Optional[Dict[str, str]]:
     """
@@ -751,13 +781,15 @@ def get_bunny_stream_urls(episode) -> Optional[Dict[str, str]]:
             return None
 
         # Bunny CDN thumbnail URL format
-        thumbnail_url = f"https://{pull_zone_hostname}/{episode.bunny_video_id}/thumbnail.jpg"
+        thumbnail_url = (
+            f"https://{pull_zone_hostname}/{episode.bunny_video_id}/thumbnail.jpg"
+        )
 
         return {
             "thumbnail_url": thumbnail_url,
             "provider": "bunny",
             "video_id": episode.bunny_video_id,
-            "preview_url": f"https://{pull_zone_hostname}/{episode.bunny_video_id}/preview.webp"
+            "preview_url": f"https://{pull_zone_hostname}/{episode.bunny_video_id}/preview.webp",
         }
 
     except Exception as e:
@@ -765,8 +797,9 @@ def get_bunny_stream_urls(episode) -> Optional[Dict[str, str]]:
         return None
 
 
-def create_authenticated_bunny_stream_url(episode, expires_in: int = 1800,
-                                          quality: str = "auto", **kwargs) -> Optional[str]:
+def create_authenticated_bunny_stream_url(
+    episode, expires_in: int = 1800, quality: str = "auto", **kwargs
+) -> Optional[str]:
     """
     Create authenticated streaming URL for Bunny CDN episode.
 
@@ -788,9 +821,7 @@ def create_authenticated_bunny_stream_url(episode, expires_in: int = 1800,
 
         client = BunnyStreamClient()
         stream_url = client.create_signed_url(
-            video_id=episode.bunny_video_id,
-            expires_in=expires_in,
-            **kwargs
+            video_id=episode.bunny_video_id, expires_in=expires_in, **kwargs
         )
 
         return stream_url

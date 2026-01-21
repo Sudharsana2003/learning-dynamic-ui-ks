@@ -2,19 +2,21 @@
 """
 Test script to verify Cloudflare integration with the .env file
 """
-from contents.cloudflare_utils import CloudflareStreamClient
-from django.conf import settings
 import os
 import sys
-import django
 from pathlib import Path
+
+import django
+from django.conf import settings
+
+from contents.cloudflare_utils import CloudflareStreamClient
 
 # Add the backend directory to Python path
 backend_dir = Path(__file__).resolve().parent
 sys.path.append(str(backend_dir))
 
 # Set Django settings module
-os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'core.settings')
+os.environ.setdefault("DJANGO_SETTINGS_MODULE", "core.settings")
 
 # Setup Django
 django.setup()
@@ -24,8 +26,8 @@ def test_cloudflare_credentials():
     """Test if Cloudflare credentials are loaded correctly"""
     print("=== Cloudflare Credentials Test ===")
 
-    account_id = getattr(settings, 'CLOUDFLARE_ACCOUNT_ID', '')
-    api_token = getattr(settings, 'CLOUDFLARE_API_TOKEN', '')
+    account_id = getattr(settings, "CLOUDFLARE_ACCOUNT_ID", "")
+    api_token = getattr(settings, "CLOUDFLARE_API_TOKEN", "")
 
     print(f"CLOUDFLARE_ACCOUNT_ID: {'✓ Present' if account_id else '✗ Missing'}")
     print(f"CLOUDFLARE_API_TOKEN: {'✓ Present' if api_token else '✗ Missing'}")
@@ -44,7 +46,7 @@ def test_cloudflare_client():
 
     try:
         client = CloudflareStreamClient()
-        print(f"✓ Client created successfully")
+        print("✓ Client created successfully")
         print(f"Base URL: {client.base_url}")
         print(f"Headers configured: {'Authorization' in client.headers}")
         return True
@@ -70,8 +72,8 @@ def test_cloudflare_api_connection():
         if response.status_code == 200:
             print("✓ API connection successful")
             data = response.json()
-            if data.get('success'):
-                account_name = data.get('result', {}).get('name', 'Unknown')
+            if data.get("success"):
+                account_name = data.get("result", {}).get("name", "Unknown")
                 print(f"Connected to account: {account_name}")
                 return True
             else:

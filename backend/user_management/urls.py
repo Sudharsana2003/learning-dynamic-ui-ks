@@ -1,17 +1,24 @@
-from django.urls import path
+from rest_framework.routers import DefaultRouter
 from rest_framework_simplejwt.views import TokenRefreshView
 
-from .views import (
+from django.urls import include, path
+
+from user_management.views.auth_viewset import (
     check_user_exists_view,
+    delete_account_view,
+    get_user_profile,
     send_otp_view,
     update_language,
     update_theme,
-    verify_otp_view,
-    get_user_profile,
     update_user_profile,
     validate_token_view,
-    delete_account_view,
+    verify_otp_view,
 )
+from user_management.views.ticket_viewset import UserTicketViewSet
+
+# Router for ViewSets
+router = DefaultRouter()
+router.register(r"tickets", UserTicketViewSet, basename="ticket")
 
 urlpatterns = [
     path("send_otp/", send_otp_view, name="send-otp"),
@@ -24,4 +31,6 @@ urlpatterns = [
     path("validate_token/", validate_token_view, name="validate-token"),
     path("delete_account/", delete_account_view, name="delete-account"),
     path("token/refresh/", TokenRefreshView.as_view(), name="token-refresh"),
+    # Include router URLs
+    path("", include(router.urls)),
 ]

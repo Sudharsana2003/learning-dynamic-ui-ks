@@ -1,7 +1,7 @@
 {% extends 'admin_dashboard/base.html' %}
 {% load static %}
 
-{% block title %}Purchase Order {{ order.id }} - KadhaiShorts Admin{% endblock %}
+{% block title %}Purchase Order {{ order.id }} - Kadhai Shorts Admin{% endblock %}
 
 {% block extra_css %}
 <style>
@@ -184,7 +184,7 @@
                         <div class="amount-display">₹{{ order.amount|floatformat:2 }}</div>
                         <small class="text-muted">{{ order.currency }}</small>
                     </div>
-                    
+
                     <div class="info-row">
                         <span class="info-label">Package:</span>
                         <span class="info-value">{{ order.package.name }}</span>
@@ -344,7 +344,7 @@
                         </button>
                         {% endif %}
                         {% endcomment %}
-                        
+
                         <a href="{% url 'admin_dashboard:user_detail' order.user.id %}" class="btn btn-outline-primary">
                             <i class="fas fa-user"></i> View Customer Profile
                         </a>
@@ -372,7 +372,7 @@
                         <i class="fas fa-exclamation-triangle"></i>
                         <strong>Warning:</strong> This action will process a refund for ₹{{ order.amount|floatformat:2 }} and remove {{ order.coins_to_grant }} coins from the user's account.
                     </div>
-                    
+
                     <div class="mb-3">
                         <label for="refundReason" class="form-label">Refund Reason <span class="text-danger">*</span></label>
                         <textarea class="form-control" id="refundReason" name="reason" rows="3" required placeholder="Please provide a reason for this refund..."></textarea>
@@ -434,7 +434,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 showAlert('warning', 'Please provide a reason for the refund.');
                 return;
             }
-            
+
             if (!confirm('Are you sure you want to process this refund? This action cannot be undone.')) {
                 e.preventDefault();
             }

@@ -1,7 +1,7 @@
 {% extends 'admin_dashboard/base.html' %}
 {% load static %}
 
-{% block title %}{{ user_profile.username }} - User Details - KadhaiShorts Admin{% endblock %}
+{% block title %}{{ user_profile.username }} - User Details - Kadhai Shorts Admin{% endblock %}
 
 {% block extra_css %}
 {% include 'admin_dashboard/includes/permission_styles.html' %}
@@ -205,7 +205,7 @@
             <div class="d-flex action-buttons">
                 {# Edit Profile - User Manager access #}
                 {% if is_super_admin or user_permissions.user.can_update %}
-                    <a href="{% url 'admin_dashboard:user_edit' user_profile.id %}" 
+                    <a href="{% url 'admin_dashboard:user_edit' user_profile.id %}"
                        class="btn btn-light quick-action"
                        title="Edit User Profile">
                         <i class="fas fa-edit"></i> Edit Profile
@@ -223,10 +223,10 @@
                         </span>
                     </span>
                 {% endif %}
-                
+
                 {# Grant Coins - User Manager access #}
                 {% if is_super_admin or user_permissions.user.can_update %}
-                    <button type="button" class="btn btn-success quick-action" 
+                    <button type="button" class="btn btn-success quick-action"
                             onclick="showGrantCoinsModal()"
                             title="Grant Coins to User">
                         <i class="fas fa-coins"></i> Grant Coins
@@ -244,10 +244,10 @@
                         </span>
                     </span>
                 {% endif %}
-                
+
                 {# Login History - User Reader access #}
                 {% if is_super_admin or user_permissions.user.can_read %}
-                    <a href="{% url 'admin_dashboard:user_login_history' user_profile.id %}" 
+                    <a href="{% url 'admin_dashboard:user_login_history' user_profile.id %}"
                        class="btn btn-info quick-action"
                        title="View Login History">
                         <i class="fas fa-history"></i> Login History
@@ -564,12 +564,12 @@ window.showGrantCoinsModal = function() {
 window.executeGrantCoins = function() {
     const amount = document.getElementById('coinAmount').value;
     const description = document.getElementById('coinDescription').value;
-    
+
     if (!amount || amount <= 0) {
         showAlert('warning', 'Please enter a valid coin amount.');
         return;
     }
-    
+
     fetch('{% url "admin_dashboard:user_actions" %}', {
         method: 'POST',
         headers: {
@@ -614,12 +614,12 @@ document.addEventListener('DOMContentLoaded', function() {
             if (tooltip) {
                 // Toggle active state
                 const wasActive = tooltip.classList.contains('active');
-                
+
                 // Close all other tooltips
                 document.querySelectorAll('.permission-tooltip.active').forEach(t => {
                     t.classList.remove('active');
                 });
-                
+
                 // Toggle this tooltip
                 if (!wasActive) {
                     tooltip.classList.add('active');

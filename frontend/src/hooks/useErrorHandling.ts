@@ -5,10 +5,10 @@
  * with automatic retry, logging, and user notifications.
  */
 
-import { useCallback, useState } from "react";
-import { Platform } from "react-native";
-import { useErrorBoundary } from "./useErrorBoundary";
-import { usePopup } from "../contexts/PopupContext";
+import { useCallback, useState } from 'react';
+import { Platform } from 'react-native';
+import { useErrorBoundary } from './useErrorBoundary';
+import { usePopup } from '../contexts/PopupContext';
 import {
   handleApiError,
   handleNetworkError,
@@ -16,8 +16,8 @@ import {
   safeAsync,
   retryWithBackoff,
   ErrorHandlerOptions,
-} from "../utils/errorHandlers";
-import { trackEvent } from "@/services/posthog";
+} from '../utils/errorHandlers';
+import { trackEvent } from '@/services/posthog';
 
 export interface UseErrorHandlingReturn {
   // Error state
@@ -26,21 +26,9 @@ export interface UseErrorHandlingReturn {
   isRetrying: boolean;
 
   // Error handlers
-  handleError: (
-    error: any,
-    context: string,
-    options?: ErrorHandlerOptions
-  ) => void;
-  handleNetworkError: (
-    error: any,
-    context: string,
-    retryCallback?: () => void
-  ) => void;
-  handleAuthError: (
-    error: any,
-    context: string,
-    signOutCallback?: () => void
-  ) => void;
+  handleError: (error: any, context: string, options?: ErrorHandlerOptions) => void;
+  handleNetworkError: (error: any, context: string, retryCallback?: () => void) => void;
+  handleAuthError: (error: any, context: string, signOutCallback?: () => void) => void;
 
   // Safe execution wrappers
   executeWithErrorHandling: <T>(
@@ -60,16 +48,10 @@ export interface UseErrorHandlingReturn {
   setError: (error: string) => void;
 }
 
-export const useErrorHandling = (
-  componentName?: string
-): UseErrorHandlingReturn => {
+export const useErrorHandling = (componentName?: string): UseErrorHandlingReturn => {
   const [error, setErrorState] = useState<string | null>(null);
   const [isRetrying, setIsRetrying] = useState(false);
-  const {
-    logCriticalError,
-    logNetworkError: logNetworkErr,
-    logAsyncError,
-  } = useErrorBoundary();
+  const { logCriticalError, logNetworkError: logNetworkErr, logAsyncError } = useErrorBoundary();
   const { showPopupWithAutoClose } = usePopup(); // Use the auto-close version
 
   const clearError = useCallback(() => {
@@ -85,8 +67,7 @@ export const useErrorHandling = (
       const errorMessage = handleApiError(err, context, {
         ...options,
         logToAnalytics: true,
-        showPopupCallback: (popupOptions) =>
-          showPopupWithAutoClose(popupOptions),
+        showPopupCallback: (popupOptions) => showPopupWithAutoClose(popupOptions),
         onError: async (apiError) => {
           // Log to error boundary for analytics
           if (err instanceof Error) {
@@ -94,11 +75,11 @@ export const useErrorHandling = (
           }
 
           // Track error in PostHog
-          await trackEvent("error_occurred", {
-            error_type: err?.name || "UnknownError",
+          await trackEvent('error_occurred', {
+            error_type: err?.name || 'UnknownError',
             error_message: err?.message || errorMessage,
             error_context: context,
-            component: componentName || "Unknown",
+            component: componentName || 'Unknown',
             status_code: err?.response?.status,
             platform: Platform.OS,
           });
@@ -116,12 +97,12 @@ export const useErrorHandling = (
 
   const handleNetworkErrorWrapper = useCallback(
     async (err: any, context: string, retryCallback?: () => void) => {
-      logNetworkErr(err, context, "GET");
+      logNetworkErr(err, context, 'GET');
 
       // Track network error in PostHog
-      await trackEvent("network_error_occurred", {
+      await trackEvent('network_error_occurred', {
         error_context: context,
-        component: componentName || "Unknown",
+        component: componentName || 'Unknown',
         has_retry: !!retryCallback,
         platform: Platform.OS,
       });
@@ -137,8 +118,7 @@ export const useErrorHandling = (
     (err: any, context: string, signOutCallback?: () => void) => {
       handleAuthError(err, context, {
         signOutCallback,
-        showPopupCallback: (popupOptions) =>
-          showPopupWithAutoClose(popupOptions),
+        showPopupCallback: (popupOptions) => showPopupWithAutoClose(popupOptions),
       });
     },
     [showPopupWithAutoClose]

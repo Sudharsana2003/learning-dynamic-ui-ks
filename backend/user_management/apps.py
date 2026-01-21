@@ -7,4 +7,3 @@ class UserManagementConfig(AppConfig):
 
     def ready(self):
         """Import signals when the app is ready"""
-        import user_management.signals 

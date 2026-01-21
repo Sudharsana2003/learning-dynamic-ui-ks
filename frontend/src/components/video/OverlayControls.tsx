@@ -1,18 +1,18 @@
-import React from "react";
-import { View, TouchableOpacity, Dimensions } from "react-native";
+import React from 'react';
+import { View, TouchableOpacity, Dimensions } from 'react-native';
 import GlobalText from '../common/GlobalText';
-import * as Haptics from "expo-haptics";
+import * as Haptics from 'expo-haptics';
 
-import SettingsIcon from "@assets/videoPlayer/settings.svg";
-import AddToListIcon from "@assets/videoPlayer/AddToList.svg";
-import AddToListFilledIcon from "@assets/videoPlayer/AddToListFilledIcon.svg";
-import PlaylistIcon from "@assets/videoPlayer/episodPlayIcon.svg";
-import ShareIcon from "@assets/videoPlayer/shareIcon.svg";
-import { typography } from "theme/typography";
-import { useTranslation } from "react-i18next";
-import { scaleSize } from "../../utils/responsiveUtils";
+import SettingsIcon from '@assets/videoPlayer/settings.svg';
+import AddToListIcon from '@assets/videoPlayer/AddToList.svg';
+import AddToListFilledIcon from '@assets/videoPlayer/AddToListFilledIcon.svg';
+import PlaylistIcon from '@assets/videoPlayer/episodPlayIcon.svg';
+import ShareIcon from '@assets/videoPlayer/shareIcon.svg';
+import { typography } from 'theme/typography';
+import { useTranslation } from 'react-i18next';
+import { scaleSize } from '../../utils/responsiveUtils';
 
-const { height } = Dimensions.get("window");
+const { height } = Dimensions.get('window');
 
 const OverlayControls: React.FC<any> = ({
   onSettingsPress,
@@ -26,11 +26,11 @@ const OverlayControls: React.FC<any> = ({
   return (
     <View
       style={{
-        position: "absolute",
+        position: 'absolute',
         bottom: scaleSize(200),
         right: 10,
         zIndex: 15,
-        alignItems: "center",
+        alignItems: 'center',
       }}
     >
       {/* Settings */}
@@ -39,12 +39,14 @@ const OverlayControls: React.FC<any> = ({
           Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
           onSettingsPress();
         }}
-        style={{ marginVertical: 12, alignItems: "center" }}
+        style={{ marginVertical: 12, alignItems: 'center' }}
       >
-        <SettingsIcon width={30} height={30} />
-  <GlobalText style={[typography.smallText, { fontSize: 12, marginTop: 4 }]}> 
-          {t("overlay_controls.settings")}
-  </GlobalText>
+        <SettingsIcon width={30} height={30} color="#FFFFFF" />
+        <GlobalText
+          style={[typography.smallText, { fontSize: 12, marginTop: 4, color: '#FFFFFF' }]}
+        >
+          {t('overlay_controls.settings')}
+        </GlobalText>
       </TouchableOpacity>
 
       {/* Add to List */}
@@ -53,18 +55,18 @@ const OverlayControls: React.FC<any> = ({
           Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
           onAddToList();
         }}
-        style={{ marginVertical: 12, alignItems: "center", zIndex: 20 }}
+        style={{ marginVertical: 12, alignItems: 'center', zIndex: 20 }}
       >
         {isInList ? (
-          <AddToListFilledIcon width={30} height={30} />
+          <AddToListFilledIcon width={30} height={30} color="#FFFFFF" />
         ) : (
-          <AddToListIcon width={30} height={30} />
+          <AddToListIcon width={30} height={30} color="#FFFFFF" />
         )}
-  <GlobalText style={[typography.smallText, { fontSize: 12, marginTop: 4 }]}> 
-          {isInList
-            ? t("overlay_controls.added")
-            : t("overlay_controls.my_list")}
-  </GlobalText>
+        <GlobalText
+          style={[typography.smallText, { fontSize: 12, marginTop: 4, color: '#FFFFFF' }]}
+        >
+          {isInList ? t('overlay_controls.added') : t('overlay_controls.my_list')}
+        </GlobalText>
       </TouchableOpacity>
 
       {/* Episodes */}
@@ -73,12 +75,14 @@ const OverlayControls: React.FC<any> = ({
           Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
           onEpisodesPress();
         }}
-        style={{ marginVertical: 12, alignItems: "center" }}
+        style={{ marginVertical: 12, alignItems: 'center' }}
       >
-        <PlaylistIcon width={30} height={30} />
-  <GlobalText style={[typography.smallText, { fontSize: 12, marginTop: 4 }]}> 
-          {t("overlay_controls.episodes")}
-  </GlobalText>
+        <PlaylistIcon width={30} height={30} color="#FFFFFF" />
+        <GlobalText
+          style={[typography.smallText, { fontSize: 12, marginTop: 4, color: '#FFFFFF' }]}
+        >
+          {t('overlay_controls.episodes')}
+        </GlobalText>
       </TouchableOpacity>
 
       {/* Share */}
@@ -87,12 +91,14 @@ const OverlayControls: React.FC<any> = ({
           Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
           onShare();
         }}
-        style={{ marginVertical: 12, alignItems: "center" }}
+        style={{ marginVertical: 12, alignItems: 'center' }}
       >
-        <ShareIcon width={30} height={30} />
-  <GlobalText style={[typography.smallText, { fontSize: 12, marginTop: 4 }]}> 
-          {t("overlay_controls.share")}
-  </GlobalText>
+        <ShareIcon width={30} height={30} color="#FFFFFF" />
+        <GlobalText
+          style={[typography.smallText, { fontSize: 12, marginTop: 4, color: '#FFFFFF' }]}
+        >
+          {t('overlay_controls.share')}
+        </GlobalText>
       </TouchableOpacity>
     </View>
   );

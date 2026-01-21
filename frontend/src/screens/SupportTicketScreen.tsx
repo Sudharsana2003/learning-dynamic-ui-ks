@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   View,
   StyleSheet,
@@ -7,51 +7,57 @@ import {
   KeyboardAvoidingView,
   Platform,
   TouchableOpacity,
-} from "react-native";
-import GlobalText from "../components/common/GlobalText";
-import { useNavigation } from "@react-navigation/native";
-import { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import { RootStackParamList } from "../types/navigation";
-import { useTranslation } from "react-i18next";
-import { typography } from "../theme/typography";
-import { scaleSize } from "../utils/responsiveUtils";
-import { LinearGradient } from "expo-linear-gradient";
-import { trackScreenView, trackEvent } from "@/services/posthog";
-import FormInput from "@/components/form/FormInput";
-import FormDropdown from "@/components/form/FormDropdown";
-import ImageUploader from "@/components/form/ImageUploader";
-import SuccessPopup from "@/components/form/SuccessPopup";
+} from 'react-native';
+import GlobalText from '../components/common/GlobalText';
+import { useNavigation } from '@react-navigation/native';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { RootStackParamList } from '../types/navigation';
+import { useTranslation } from 'react-i18next';
+import { typography } from '../theme/typography';
+import { scaleSize } from '../utils/responsiveUtils';
+import { LinearGradient } from 'expo-linear-gradient';
+import { trackScreenView, trackEvent } from '@/services/posthog';
+import FormInput from '@/components/form/FormInput';
+import FormDropdown from '@/components/form/FormDropdown';
+import ImageUploader from '@/components/form/ImageUploader';
+import SuccessPopup from '@/components/form/SuccessPopup';
+import { createSupportTicket } from '@/api/ticket';
+import { useTheme } from '../contexts/ThemeContext';
+import { ThemeColors } from '../theme/colors';
 
 // Icons
-import LeftArrow from "@/assets/profilePage/LeftArrow.svg";
-import Logo from "@/assets/topBar/Logo.svg";
+import LeftArrow from '@/assets/profilePage/LeftArrow.svg';
+import Logo from '@/assets/topBar/Logo.svg';
 
-type SupportTicketScreenNavigationProp =
-  NativeStackNavigationProp<RootStackParamList>;
+type SupportTicketScreenNavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
 const ISSUE_CATEGORIES = [
-  { label: "Account Issues", value: "account" },
-  { label: "Payment & Billing", value: "payment" },
-  { label: "Technical Issues", value: "technical" },
-  { label: "Content Related", value: "content" },
-  { label: "Feature Request", value: "feature" },
-  { label: "Other", value: "other" },
+  { label: 'Account Issues', value: 'Account Issue' },
+  { label: 'Payment & Billing', value: 'Payment Issue' },
+  { label: 'Technical Issues', value: 'App Issue' },
+  { label: 'Content Related', value: 'Content Issue' },
+  { label: 'Feature Request', value: 'Feature Request' },
+  { label: 'Other', value: 'Other' },
 ];
 
 const SupportTicketScreen = () => {
   const { t } = useTranslation();
   const navigation = useNavigation<SupportTicketScreenNavigationProp>();
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
 
   // Form state
-  const [email, setEmail] = useState("");
-  const [category, setCategory] = useState("");
-  const [description, setDescription] = useState("");
+  const [email, setEmail] = useState('');
+  const [category, setCategory] = useState('');
+  const [description, setDescription] = useState('');
   const [images, setImages] = useState<string[]>([]);
   const [showSuccessPopup, setShowSuccessPopup] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [errorMessage, setErrorMessage] = useState('');
 
   useEffect(() => {
     (async () => {
-      await trackScreenView("Support Ticket");
+      await trackScreenView('Support Ticket');
     })();
   }, []);
 
@@ -66,37 +72,75 @@ const SupportTicketScreen = () => {
 
   const isFormValid = (): boolean => {
     return (
-      email.trim() !== "" &&
-      validateEmail(email) &&
-      category !== "" &&
-      description.trim() !== ""
+      email.trim() !== '' && validateEmail(email) && category !== '' && description.trim() !== ''
     );
   };
 
   const handleSubmit = async () => {
-    if (!isFormValid()) {
+    if (!isFormValid() || isSubmitting) {
       return;
     }
 
-    console.log("Submitting support ticket");
-    // Track event
-    await trackEvent("support_ticket_submitted", {
-      category,
-      has_images: images.length > 0,
-      image_count: images.length,
-      description_length: description.length,
-    });
+    setIsSubmitting(true);
+    setErrorMessage('');
 
-    // Show success popup
-    setShowSuccessPopup(true);
+    try {
+      const formData = new FormData();
+      formData.append('email', email.trim());
+      formData.append('issue_category', category);
+      formData.append('ticket_description', description.trim());
+
+      if (images.length > 0) {
+        images.forEach((imageUri, index) => {
+          const imageFile = {
+            uri: imageUri,
+            type: 'image/jpeg',
+            name: `screenshot_${index}.jpg`,
+          } as any;
+          formData.append('images', imageFile);
+        });
+      }
+
+      const response = await createSupportTicket(formData);
+
+      await trackEvent('support_ticket_submitted', {
+        category,
+        has_images: images.length > 0,
+        image_count: images.length,
+        description_length: description.length,
+        ticket_id: response.ticket.id,
+        success: true,
+      });
+
+      setShowSuccessPopup(true);
+    } catch (error: any) {
+      console.error('Failed to submit support ticket:', error);
+
+      const errorMsg =
+        error?.response?.data?.message ||
+        error?.response?.data?.error ||
+        error?.message ||
+        'Failed to submit ticket. Please try again.';
+
+      setErrorMessage(errorMsg);
+
+      await trackEvent('support_ticket_failed', {
+        category,
+        has_images: images.length > 0,
+        image_count: images.length,
+        error_message: errorMsg,
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const handleSuccessConfirm = () => {
     setShowSuccessPopup(false);
     // Reset form
-    setEmail("");
-    setCategory("");
-    setDescription("");
+    setEmail('');
+    setCategory('');
+    setDescription('');
     setImages([]);
     // Navigate back
     navigation.goBack();
@@ -105,7 +149,7 @@ const SupportTicketScreen = () => {
   return (
     <View style={styles.container}>
       <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={styles.keyboardAvoid}
       >
         {/* Logo */}
@@ -116,16 +160,13 @@ const SupportTicketScreen = () => {
         {/* Header */}
         <Pressable style={styles.header} onPress={handleGoBack}>
           <View style={styles.headerRow}>
-            <LeftArrow width={scaleSize(8)} height={scaleSize(14)} />
-            <GlobalText style={[typography.heading1, styles.title]}>
-              {t("support_ticket.title", "Create Support Ticket")}
+            <LeftArrow width={scaleSize(8)} height={scaleSize(14)} color={colors.text.primary} />
+            <GlobalText style={[typography.heading1, styles.title, { color: colors.text.primary }]}>
+              {t('support_ticket.title', 'Create Support Ticket')}
             </GlobalText>
           </View>
-          <GlobalText style={styles.subtitle}>
-            {t(
-              "support_ticket.subtitle",
-              "Get personalized help from our team"
-            )}
+          <GlobalText style={[styles.subtitle, { color: colors.text.secondary }]}>
+            {t('support_ticket.subtitle', 'Get personalized help from our team')}
           </GlobalText>
         </Pressable>
 
@@ -137,11 +178,8 @@ const SupportTicketScreen = () => {
           keyboardShouldPersistTaps="handled"
         >
           <FormInput
-            label={t("support_ticket.email_label", "Email address")}
-            placeholder={t(
-              "support_ticket.email_placeholder",
-              "Enter your email"
-            )}
+            label={t('support_ticket.email_label', 'Email address')}
+            placeholder={t('support_ticket.email_placeholder', 'Enter your email')}
             value={email}
             onChangeText={setEmail}
             keyboardType="email-address"
@@ -149,18 +187,18 @@ const SupportTicketScreen = () => {
           />
 
           <FormDropdown
-            label={t("support_ticket.category_label", "Select Issue Category")}
-            placeholder={t("support_ticket.category_placeholder", "App Issue")}
+            label={t('support_ticket.category_label', 'Select Issue Category')}
+            placeholder={t('support_ticket.category_placeholder', 'App Issue')}
             options={ISSUE_CATEGORIES}
             value={category}
             onValueChange={setCategory}
           />
 
           <FormInput
-            label={t("support_ticket.description_label", "Description")}
+            label={t('support_ticket.description_label', 'Description')}
             placeholder={t(
-              "support_ticket.description_placeholder",
-              "Describe your issue in detail.."
+              'support_ticket.description_placeholder',
+              'Describe your issue in detail..'
             )}
             value={description}
             onChangeText={setDescription}
@@ -169,35 +207,42 @@ const SupportTicketScreen = () => {
           />
 
           <ImageUploader
-            label={t(
-              "support_ticket.screenshot_label",
-              "Upload Screenshots (Optional)"
-            )}
+            label={t('support_ticket.screenshot_label', 'Upload Screenshots (Optional)')}
             images={images}
             onImagesChange={setImages}
             maxImages={3}
           />
 
+          {errorMessage ? (
+            <View style={styles.errorContainer}>
+              <GlobalText style={[styles.errorText, { color: colors.status.error }]}>
+                {errorMessage}
+              </GlobalText>
+            </View>
+          ) : null}
+
           {/* Submit Button */}
           <TouchableOpacity
             style={[
               styles.submitButton,
-              !isFormValid() && styles.submitButtonDisabled,
+              (!isFormValid() || isSubmitting) && styles.submitButtonDisabled,
             ]}
             onPress={handleSubmit}
             activeOpacity={0.8}
-            disabled={!isFormValid()}
+            disabled={!isFormValid() || isSubmitting}
           >
             <LinearGradient
               colors={
-                isFormValid() ? ["#CF2E4E", "#FF6B35"] : ["#4A4A4A", "#3A3A3A"]
+                isFormValid() && !isSubmitting ? ['#CF2E4E', '#FF6B35'] : ['#4A4A4A', '#3A3A3A']
               }
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 0 }}
               style={styles.submitGradient}
             >
-              <GlobalText style={styles.submitButtonText}>
-                {t("support_ticket.submit_button", "Submit Ticket")}
+              <GlobalText style={[styles.submitButtonText, { color: colors.text.primary }]}>
+                {isSubmitting
+                  ? t('support_ticket.submitting_button', 'Submitting...')
+                  : t('support_ticket.submit_button', 'Submit Ticket')}
               </GlobalText>
             </LinearGradient>
           </TouchableOpacity>
@@ -207,74 +252,87 @@ const SupportTicketScreen = () => {
       {/* Success Popup */}
       <SuccessPopup
         isVisible={showSuccessPopup}
-        title={t("support_ticket.success_title", "Thank you")}
+        title={t('support_ticket.success_title', 'Thank you')}
         message={t(
-          "support_ticket.success_message",
-          "for your feedback and we will get back to you as soon as possible"
+          'support_ticket.success_message',
+          'for your feedback and we will get back to you as soon as possible'
         )}
-        buttonText={t("support_ticket.success_button", "Confirm")}
+        buttonText={t('support_ticket.success_button', 'Confirm')}
         onConfirm={handleSuccessConfirm}
       />
     </View>
   );
 };
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: "#0f0f0f",
-    paddingVertical: scaleSize(30),
-    paddingHorizontal: scaleSize(20),
-  },
-  keyboardAvoid: {
-    flex: 1,
-  },
-  logoContainer: {
-    alignSelf: "flex-start",
-    marginBottom: scaleSize(16),
-  },
-  header: {
-    marginBottom: scaleSize(24),
-  },
-  headerRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: scaleSize(8),
-  },
-  title: {
-    color: "#FFFFFF",
-  },
-  subtitle: {
-    color: "#929596",
-    fontSize: scaleSize(14),
-    marginTop: scaleSize(8),
-    marginLeft: scaleSize(16),
-  },
-  scrollView: {
-    flex: 1,
-  },
-  scrollContent: {
-    paddingTop: scaleSize(10),
-    paddingBottom: scaleSize(40),
-  },
-  submitButton: {
-    marginTop: scaleSize(16),
-    borderRadius: scaleSize(8),
-    overflow: "hidden",
-  },
-  submitButtonDisabled: {
-    opacity: 0.7,
-  },
-  submitGradient: {
-    paddingVertical: scaleSize(16),
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  submitButtonText: {
-    color: "#FFFFFF",
-    fontSize: scaleSize(16),
-    fontFamily: "Roboto_600SemiBold",
-  },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    container: {
+      flex: 1,
+      paddingVertical: scaleSize(30),
+      paddingHorizontal: scaleSize(20),
+      backgroundColor: colors.background.primary,
+    },
+    keyboardAvoid: {
+      flex: 1,
+    },
+    logoContainer: {
+      alignSelf: 'flex-start',
+      marginBottom: scaleSize(16),
+    },
+    header: {
+      marginBottom: scaleSize(24),
+    },
+    headerRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: scaleSize(8),
+    },
+    title: {
+      color: '#FFFFFF',
+    },
+    subtitle: {
+      fontSize: scaleSize(14),
+      marginTop: scaleSize(8),
+      marginLeft: scaleSize(16),
+    },
+    scrollView: {
+      flex: 1,
+    },
+    scrollContent: {
+      paddingTop: scaleSize(10),
+      paddingBottom: scaleSize(40),
+    },
+    submitButton: {
+      marginTop: scaleSize(16),
+      borderRadius: scaleSize(8),
+      overflow: 'hidden',
+    },
+    submitButtonDisabled: {
+      opacity: 0.7,
+    },
+    submitGradient: {
+      paddingVertical: scaleSize(16),
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    submitButtonText: {
+      color: '#FFFFFF',
+      fontSize: scaleSize(16),
+      fontFamily: 'Roboto_600SemiBold',
+    },
+    errorContainer: {
+      marginTop: scaleSize(12),
+      padding: scaleSize(12),
+      backgroundColor: 'rgba(207, 46, 78, 0.1)',
+      borderRadius: scaleSize(8),
+      borderWidth: 1,
+      borderColor: 'rgba(207, 46, 78, 0.3)',
+    },
+    errorText: {
+      color: '#CF2E4E',
+      fontSize: scaleSize(14),
+      textAlign: 'center',
+    },
+  });
 
 export default SupportTicketScreen;

@@ -13,8 +13,8 @@ from .serializers import (
     CoinBalanceUpdateSerializer,
     CoinSpendSerializer,
     CoinTransactionSerializer,
-    UserCoinSerializer,
     ConsumptionRecordSerializer,
+    UserCoinSerializer,
 )
 
 
@@ -113,6 +113,7 @@ class UserCoinViewSet(viewsets.ModelViewSet):
             episode_id = serializer.validated_data["episode_id"]
             try:
                 from user_progress.services import EpisodeUnlockService
+
                 episode = get_object_or_404(Episode, id=episode_id)
                 unlock = EpisodeUnlockService.unlock_episode(
                     user=request.user,
@@ -231,7 +232,7 @@ class UserCoinViewSet(viewsets.ModelViewSet):
             return Response(
                 {"error": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
-        
+
     @action(detail=False, methods=["get"], url_path="consumption-records")
     def consumption_records(self, request):
         """
@@ -246,4 +247,3 @@ class UserCoinViewSet(viewsets.ModelViewSet):
 
         serializer = ConsumptionRecordSerializer(queryset, many=True)
         return Response(serializer.data)
-

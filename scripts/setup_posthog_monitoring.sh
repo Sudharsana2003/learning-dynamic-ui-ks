@@ -30,7 +30,7 @@ if [ -z "$POSTHOG_PROJECT_ID" ]; then
     echo "     export POSTHOG_PROJECT_ID='your_project_id_here'"
     echo ""
     read -p "Enter your PostHog Project ID now (or press Enter to skip): " PROJECT_ID
-    
+
     if [ -n "$PROJECT_ID" ]; then
         export POSTHOG_PROJECT_ID="$PROJECT_ID"
         echo "✅ Project ID set for this session"

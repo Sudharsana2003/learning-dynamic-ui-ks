@@ -1,7 +1,7 @@
 {% extends 'admin_dashboard/base.html' %}
 {% load static %}
 
-{% block title %}My Profile - KadhaiShorts Admin{% endblock %}
+{% block title %}My Profile - Kadhai Shorts Admin{% endblock %}
 
 {% block extra_css %}
 <style>
@@ -163,7 +163,7 @@
                         <span><strong>Last Login:</strong></span>
                         <span>{{ user.last_login|date:"M d, Y H:i"|default:"Never" }}</span>
                     </div>
-                    
+
                     <div class="mt-3">
                         <a href="{% url 'admin_dashboard:change_password' %}" class="btn btn-primary w-100">
                             <i class="fas fa-lock me-2"></i>Change Password

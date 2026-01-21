@@ -3,13 +3,15 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}KathaiShorts Admin Dashboard{% endblock %}</title>
-    
+    <title>{% block title %}Kadhai Shorts Admin Dashboard{% endblock %}</title>
+
+
     <!-- Bootstrap CSS -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <!-- Font Awesome -->
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
-    
+
+
     <style>
         /* Z-index management for proper layering */
         :root {
@@ -32,7 +34,7 @@
             box-shadow: inset -1px 0 0 rgba(0, 0, 0, .1);
             overflow: visible;
         }
-        
+
         .sidebar-sticky {
             position: relative;
             top: 0;
@@ -41,12 +43,12 @@
             overflow-x: visible;
             overflow-y: auto;
         }
-        
+
         .navbar-brand {
             padding-top: .75rem;
             padding-bottom: .75rem;
         }
-        
+
         .main {
             margin-left: 240px;
             padding: 20px;
@@ -54,12 +56,12 @@
             position: relative;
             z-index: 1;
         }
-        
+
         .container-fluid {
             overflow: visible !important;
             position: relative;
         }
-        
+
         /* Enhanced navbar/sticky header styling */
         .navbar.sticky-top {
             position: fixed;
@@ -100,11 +102,11 @@
             font-size: 0.75em;
             padding: 0.25em 0.5em;
         }
-        
+
         .upload-progress {
             display: none;
         }
-        
+
         .video-upload-section {
             border: 2px dashed #dee2e6;
             border-radius: 0.375rem;
@@ -112,64 +114,64 @@
             text-align: center;
             background-color: #f8f9fa;
         }
-        
+
         .drag-active {
             border-color: #0d6efd;
             background-color: #e7f1ff;
         }
-        
+
         @media (max-width: 767.98px) {
             body {
                 padding-top: 76px; /* Slightly larger for mobile navbar */
             }
-            
+
             .navbar.sticky-top {
                 height: 76px;
             }
-            
+
             .sidebar {
                 top: 76px;
                 height: calc(100vh - 76px);
             }
-            
+
             .main {
                 margin-left: 0;
                 padding-top: 20px;
                 min-height: calc(100vh - 76px);
             }
         }
-        
+
         /* Additional layout enhancements */
-        
+
         /* Ensure all Bootstrap alerts work properly with fixed navbar */
         .alert.position-fixed {
             z-index: calc(var(--z-sticky-header) + 10);
         }
-        
+
         /* Make sure all modals appear above everything */
         .modal.fade .modal-dialog {
             transform: translateY(-50px);
         }
-        
+
         .modal.show .modal-dialog {
             transform: translateY(0);
         }
-        
+
         /* Fix for any overlay issues - prevent parent containers from interfering with modals */
         .container-fluid {
             position: relative;
             z-index: 1;
         }
-        
+
         /* When modal is open, ensure parent containers don't create stacking context issues */
         body.modal-open .container-fluid {
             z-index: auto;
         }
-        
+
         body.modal-open .main {
             z-index: auto;
         }
-        
+
         .container-fluid > .row {
             position: relative;
         }
@@ -186,13 +188,13 @@
         body.modal-open .modal-backdrop {
             pointer-events: auto !important;
         }
-        
+
         /* Enhanced navbar brand styling */
         .navbar-brand {
             font-weight: 600;
             font-size: 1.1rem;
         }
-        
+
         .navbar-brand:hover {
             color: #fff !important;
             text-decoration: none;
@@ -202,16 +204,16 @@
             background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
             color: white;
         }
-        
+
         .card-stats .card-body {
             padding: 1.5rem;
         }
-        
+
         .stats-icon {
             font-size: 2rem;
             opacity: 0.8;
         }
-        
+
         /* Disabled menu item styles */
         .nav-link.disabled-menu-item {
             color: #adb5bd !important;
@@ -220,23 +222,23 @@
             pointer-events: auto !important;
             position: relative;
         }
-        
+
         .nav-link.disabled-menu-item:hover {
             background-color: transparent !important;
             color: #adb5bd !important;
         }
-        
+
         .nav-link.disabled-menu-item i {
             opacity: 0.5;
         }
-        
+
         /* Tooltip styling - Fixed to prevent clipping with highest z-index */
         .permission-tooltip {
             position: relative;
             display: inline-block;
             width: 100%;
         }
-        
+
         .permission-tooltip .tooltip-content {
             visibility: hidden;
             width: 280px;
@@ -256,7 +258,7 @@
             white-space: normal;
             word-wrap: break-word;
         }
-        
+
         .permission-tooltip .tooltip-content::after {
             content: "";
             position: absolute;
@@ -266,23 +268,23 @@
             border-style: solid;
             transition: all 0.2s ease;
         }
-        
+
         .permission-tooltip .tooltip-content.position-top::after {
             top: 100%;
             border-color: #2c3e50 transparent transparent transparent;
         }
-        
+
         .permission-tooltip .tooltip-content.position-bottom::after {
             bottom: 100%;
             top: auto;
             border-color: transparent transparent #2c3e50 transparent;
         }
-        
+
         .permission-tooltip:hover .tooltip-content {
             visibility: visible;
             opacity: 1;
         }
-        
+
         .tooltip-content .tooltip-header {
             font-weight: 600;
             margin-bottom: 8px;
@@ -292,12 +294,12 @@
             align-items: center;
             gap: 8px;
         }
-        
+
         .tooltip-content .tooltip-body {
             font-size: 0.8125rem;
             color: #e8eaed;
         }
-        
+
         .tooltip-content .required-role {
             display: inline-flex;
             align-items: center;
@@ -309,12 +311,12 @@
             font-weight: 500;
             margin-top: 6px;
         }
-        
+
         .lock-icon {
             font-size: 0.875rem;
             color: #e74c3c;
         }
-        
+
         @media (max-width: 767.98px) {
             .permission-tooltip .tooltip-content {
                 width: 240px;
@@ -382,7 +384,7 @@
 
         /* Modal header, body, and footer must be clickable */
         .modal-header,
-        .modal-body, 
+        .modal-body,
         .modal-footer {
             pointer-events: auto !important;
             position: relative;
@@ -498,7 +500,7 @@
         .sidebar-section-items .nav-link.disabled-menu-item {
             padding: 0.6rem 1rem 0.6rem 1.5rem;
         }
-        
+
         /* Global Toast Notification System */
         .toast-container {
             position: fixed !important;
@@ -509,7 +511,7 @@
             max-width: 520px !important;
             width: auto !important;
         }
-        
+
         .admin-toast {
             position: relative !important;
             z-index: var(--z-toast) !important;
@@ -530,63 +532,63 @@
             border-radius: 0.5rem !important;
             line-height: 1.4 !important;
         }
-        
+
         .admin-toast.removing {
             animation: slideOutToRight 0.3s ease-in forwards;
         }
-        
+
         .admin-toast.alert-success {
             background-color: rgba(212, 237, 218, 0.95);
             border-left: 4px solid #198754;
             color: #0f5132;
         }
-        
+
         .admin-toast-success {
             background-color: rgba(212, 237, 218, 0.95);
             border-left: 4px solid #198754;
             color: #0f5132;
             font-weight: 500;
         }
-        
+
         .admin-toast.alert-danger {
             background-color: rgba(248, 215, 218, 0.95);
             border-left: 4px solid #dc3545;
             color: #842029;
         }
-        
+
         .admin-toast-danger {
             background-color: rgba(248, 215, 218, 0.95);
             border-left: 4px solid #dc3545;
             color: #842029;
             font-weight: 500;
         }
-        
+
         .admin-toast.alert-warning {
             background-color: rgba(255, 243, 205, 0.95);
             border-left: 4px solid #ffc107;
             color: #664d03;
         }
-        
+
         .admin-toast-warning {
             background-color: rgba(255, 243, 205, 0.95);
             border-left: 4px solid #ffc107;
             color: #664d03;
             font-weight: 500;
         }
-        
+
         .admin-toast.alert-info {
             background-color: rgba(207, 244, 252, 0.95);
             border-left: 4px solid #0dcaf0;
             color: #055160;
         }
-        
+
         .admin-toast-info {
             background-color: rgba(207, 244, 252, 0.95);
             border-left: 4px solid #0dcaf0;
             color: #055160;
             font-weight: 500;
         }
-        
+
         .admin-toast .btn-close {
             position: absolute;
             top: 1rem;
@@ -607,12 +609,12 @@
             cursor: pointer;
             border-radius: 50%;
         }
-        
+
         .admin-toast .btn-close:hover {
             opacity: 1;
             background-color: rgba(0, 0, 0, 0.1);
         }
-        
+
         @keyframes slideInFromRight {
             from {
                 transform: translateX(100%);
@@ -623,7 +625,7 @@
                 opacity: 1;
             }
         }
-        
+
         @keyframes slideOutToRight {
             from {
                 transform: translateX(0);
@@ -634,7 +636,7 @@
                 opacity: 0;
             }
         }
-        
+
         /* Responsive toast positioning */
         @media (max-width: 767.98px) {
             .toast-container {
@@ -643,7 +645,7 @@
                 left: 10px !important;
                 max-width: none !important;
             }
-            
+
             .admin-toast {
                 min-width: auto !important;
                 max-width: none !important;
@@ -651,7 +653,7 @@
                 font-size: 0.9rem !important;
                 padding: 1rem 2.5rem 1rem 1rem !important;
             }
-            
+
             .admin-toast .btn-close {
                 top: 0.75rem;
                 right: 0.75rem;
@@ -662,20 +664,20 @@
             }
         }
     </style>
-    
+
     {% block extra_css %}{% endblock %}
 </head>
 <body>
     <!-- Top Navigation -->
     <nav class="navbar navbar-dark sticky-top bg-dark flex-md-nowrap p-0 shadow">
         <a class="navbar-brand col-md-3 col-lg-2 me-0 px-3" href="{% url 'admin_dashboard:dashboard_home' %}">
-            <i class="fas fa-video me-2"></i>KathaiShorts Admin
+            <i class="fas fa-video me-2"></i>Kadhai Shorts Admin
         </a>
-        
+
         <button class="navbar-toggler position-absolute d-md-none collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#sidebarMenu">
             <span class="navbar-toggler-icon"></span>
         </button>
-        
+
         <div class="navbar-nav ms-auto">
             <div class="nav-item dropdown">
                 <a class="nav-link dropdown-toggle px-3" href="#" id="userDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false" style="cursor: pointer;">
@@ -707,7 +709,7 @@
                     <!-- Dashboard - Always visible at top -->
                     <ul class="nav flex-column mb-3">
                         <li class="nav-item">
-                            <a class="nav-link {% if request.resolver_match.url_name == 'dashboard_home' %}active{% endif %}" 
+                            <a class="nav-link {% if request.resolver_match.url_name == 'dashboard_home' %}active{% endif %}"
                                href="{% url 'admin_dashboard:dashboard_home' %}">
                                 <i class="fas fa-tachometer-alt me-2"></i>Dashboard
                             </a>
@@ -728,7 +730,7 @@
                                 <!-- Browse Content -->
                                 <li class="nav-item">
                                     {% if user_permissions.content.can_read %}
-                                        <a class="nav-link {% if 'show_list' in request.resolver_match.url_name or 'show_detail' in request.resolver_match.url_name or 'show_edit' in request.resolver_match.url_name or 'episode' in request.resolver_match.url_name %}active{% endif %}" 
+                                        <a class="nav-link {% if 'show_list' in request.resolver_match.url_name or 'show_detail' in request.resolver_match.url_name or 'show_edit' in request.resolver_match.url_name or 'episode' in request.resolver_match.url_name %}active{% endif %}"
                                            href="{% url 'admin_dashboard:show_list' %}">
                                             <i class="fas fa-tv me-2"></i>Browse Content
                                         </a>
@@ -787,7 +789,7 @@
                                 <!-- Genre Management -->
                                 <li class="nav-item">
                                     {% if user_permissions.content.can_read %}
-                                        <a class="nav-link {% if 'genre' in request.resolver_match.url_name %}active{% endif %}" 
+                                        <a class="nav-link {% if 'genre' in request.resolver_match.url_name %}active{% endif %}"
                                            href="{% url 'admin_dashboard:genre_list' %}">
                                             <i class="fas fa-tags me-2"></i>Genres
                                         </a>
@@ -817,7 +819,7 @@
                                 <!-- CDN Settings -->
                                 <li class="nav-item">
                                     {% if is_super_admin or user_permissions.content.can_delete %}
-                                        <a class="nav-link {% if 'cdn_settings' in request.resolver_match.url_name %}active{% endif %}" 
+                                        <a class="nav-link {% if 'cdn_settings' in request.resolver_match.url_name %}active{% endif %}"
                                            href="{% url 'admin_dashboard:cdn_settings' %}">
                                             <i class="fas fa-server me-2"></i>CDN Settings
                                         </a>
@@ -847,7 +849,7 @@
                                 <!-- Language Management -->
                                 <li class="nav-item">
                                     {% if user_permissions.content.can_read %}
-                                        <a class="nav-link {% if 'language' in request.resolver_match.url_name %}active{% endif %}" 
+                                        <a class="nav-link {% if 'language' in request.resolver_match.url_name %}active{% endif %}"
                                            href="{% url 'admin_dashboard:language_list' %}">
                                             <i class="fas fa-language me-2"></i>Languages
                                         </a>
@@ -891,7 +893,7 @@
                             <ul class="nav flex-column sidebar-section-items">
                                 <!-- App Users -->
                                 <li class="nav-item">
-                                    <a class="nav-link {% if 'user' in request.resolver_match.url_name %}active{% endif %}" 
+                                    <a class="nav-link {% if 'user' in request.resolver_match.url_name and 'notification' not in request.resolver_match.url_name %}active{% endif %}"
                                        href="{% url 'admin_dashboard:user_list' %}">
                                         <i class="fas fa-users me-2"></i>App Users
                                     </a>
@@ -901,6 +903,13 @@
                                 <li class="nav-item">
                                     <a class="nav-link" href="#" data-bs-toggle="modal" data-bs-target="#quickUserModal">
                                         <i class="fas fa-search me-2"></i>Find User
+                                    </a>
+                                </li>
+
+                                <li class="nav-item">
+                                    <a class="nav-link {% if 'notification' in request.resolver_match.url_name %}active{% endif %}"
+                                       href="{% url 'admin_dashboard:notification_center' %}">
+                                        <i class="fas fa-bell me-2"></i>Push Notifications
                                     </a>
                                 </li>
                             </ul>
@@ -922,7 +931,7 @@
                                 <!-- Orders -->
                                 {% if user_permissions.revenue.can_read %}
                                 <li class="nav-item">
-                                    <a class="nav-link {% if 'purchase' in request.resolver_match.url_name %}active{% endif %}" 
+                                    <a class="nav-link {% if 'purchase' in request.resolver_match.url_name %}active{% endif %}"
                                        href="{% url 'admin_dashboard:purchase_list' %}">
                                         <i class="fas fa-shopping-cart me-2"></i>Orders
                                     </a>
@@ -932,7 +941,7 @@
                                 <!-- Order Summary Report -->
                                 {% if user_permissions.revenue.can_read %}
                                 <li class="nav-item">
-                                    <a class="nav-link {% if 'order_summary' in request.resolver_match.url_name %}active{% endif %}" 
+                                    <a class="nav-link {% if 'order_summary' in request.resolver_match.url_name %}active{% endif %}"
                                        href="{% url 'admin_dashboard:order_summary_report' %}">
                                         <i class="fas fa-file-invoice-dollar me-2"></i>Order Summary
                                     </a>
@@ -942,7 +951,7 @@
                                 <!-- Revenue -->
                                 {% if user_permissions.revenue.can_read %}
                                 <li class="nav-item">
-                                    <a class="nav-link {% if 'revenue' in request.resolver_match.url_name %}active{% endif %}" 
+                                    <a class="nav-link {% if 'revenue' in request.resolver_match.url_name %}active{% endif %}"
                                        href="{% url 'admin_dashboard:revenue_dashboard' %}">
                                         <i class="fas fa-rupee-sign me-2"></i>Revenue
                                     </a>
@@ -952,7 +961,7 @@
                                 <!-- Analytics -->
                                 {% if user_permissions.revenue.can_read %}
                                 <li class="nav-item">
-                                    <a class="nav-link {% if 'analytics' in request.resolver_match.url_name %}active{% endif %}" 
+                                    <a class="nav-link {% if 'analytics' in request.resolver_match.url_name %}active{% endif %}"
                                        href="{% url 'admin_dashboard:analytics_dashboard' %}">
                                         <i class="fas fa-chart-bar me-2"></i>Analytics
                                     </a>
@@ -962,19 +971,19 @@
                                 <!-- Coin Management -->
                                 {% if user_permissions.coin.can_read %}
                                 <li class="nav-item">
-                                    <a class="nav-link {% if 'coin_package_management' in request.resolver_match.url_name %}active{% endif %}" 
+                                    <a class="nav-link {% if 'coin_package_management' in request.resolver_match.url_name %}active{% endif %}"
                                        href="{% url 'admin_dashboard:coin_package_management' %}">
                                         <i class="fas fa-coins me-2"></i>Coin Management
                                     </a>
                                 </li>
                                 <li class="nav-item">
-                                    <a class="nav-link {% if 'coin_grant_report' in request.resolver_match.url_name %}active{% endif %}" 
+                                    <a class="nav-link {% if 'coin_grant_report' in request.resolver_match.url_name %}active{% endif %}"
                                        href="{% url 'admin_dashboard:coin_grant_report' %}">
                                         <i class="fas fa-gift me-2"></i>Coin Grant Report
                                     </a>
                                 </li>
                                 <li class="nav-item">
-                                    <a class="nav-link {% if 'coins_unlock_dashboard' in request.resolver_match.url_name %}active{% endif %}" 
+                                    <a class="nav-link {% if 'coins_unlock_dashboard' in request.resolver_match.url_name %}active{% endif %}"
                                        href="{% url 'admin_dashboard:coins_unlock_dashboard' %}">
                                         <i class="fas fa-unlock-alt me-2"></i>Coins Unlock Dashboard
                                     </a>
@@ -1022,7 +1031,7 @@
                             <ul class="nav flex-column sidebar-section-items">
                                 <!-- Access Control -->
                                 <li class="nav-item">
-                                    <a class="nav-link {% if 'access' in request.resolver_match.url_name or 'cms_user' in request.resolver_match.url_name %}active{% endif %}" 
+                                    <a class="nav-link {% if 'access' in request.resolver_match.url_name or 'cms_user' in request.resolver_match.url_name %}active{% endif %}"
                                        href="{% url 'admin_dashboard:access_management' %}">
                                         <i class="fas fa-key me-2"></i>Access Control
                                     </a>
@@ -1037,7 +1046,7 @@
             <!-- Main content -->
             <main class="col-md-9 ms-sm-auto col-lg-10 px-md-4 main">
                 <!-- Django messages are now handled by toast system via JavaScript -->
-                
+
                 {% block content %}
                 {% endblock %}
             </main>
@@ -1058,10 +1067,39 @@
                 <div class="modal-body">
                     <div class="mb-3">
                         <label for="quickUserSearch" class="form-label">Search Users</label>
-                        <input type="text" class="form-control" id="quickUserSearch" 
+                        <input type="text" class="form-control" id="quickUserSearch"
                                placeholder="Name, email, phone..." autocomplete="off" autofocus>
                     </div>
                     <div id="quickUserResults" class="list-group" style="max-height: 300px; overflow-y: auto;"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Unsaved Changes Modal -->
+    <div class="modal fade" id="unsavedChangesModal" tabindex="-1" aria-labelledby="unsavedChangesModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header bg-warning text-dark">
+                    <h5 class="modal-title" id="unsavedChangesModalLabel">
+                        <i class="fas fa-exclamation-triangle me-2"></i>Unsaved Changes
+                    </h5>
+                </div>
+                <div class="modal-body">
+                    <p class="mb-0">
+                        <strong>You have unsaved changes.</strong> Please save or discard them before leaving this page.
+                    </p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-action="cancel">
+                        <i class="fas fa-times me-1"></i>Stay on Page
+                    </button>
+                    <button type="button" class="btn btn-danger" data-action="discard">
+                        <i class="fas fa-trash me-1"></i>Discard Changes
+                    </button>
+                    <button type="button" class="btn btn-primary" data-action="save">
+                        <i class="fas fa-save me-1"></i>Save Changes
+                    </button>
                 </div>
             </div>
         </div>
@@ -1073,7 +1111,7 @@
     <script>
         const csrfTokenElement = document.querySelector('[name=csrfmiddlewaretoken]');
         const csrftoken = csrfTokenElement ? csrfTokenElement.value : null;
-        
+
         // Setup AJAX defaults
         function getCookie(name) {
             let cookieValue = null;
@@ -1089,9 +1127,9 @@
             }
             return cookieValue;
         }
-        
+
         const csrfToken = getCookie('csrftoken');
-    
+
     // Global Toast Notification System
     function showAlert(type, message, duration = 5000) {
         const toastContainer = document.getElementById('globalToastContainer');
@@ -1099,10 +1137,10 @@
             console.warn('Global toast container not found');
             return;
         }
-        
+
         // Create unique ID for this toast
         const toastId = 'toast_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
-        
+
         // Determine alert class and icon
         const alertClass = type === 'error' ? 'danger' : type;
         let icon = '';
@@ -1113,7 +1151,7 @@
             case 'info': icon = 'fas fa-info-circle'; break;
             default: icon = 'fas fa-bell';
         }
-        
+
         // Create toast HTML
         const toastHtml = `
             <div class="admin-toast admin-toast-${alertClass} fade show" role="alert" id="${toastId}">
@@ -1124,29 +1162,29 @@
                 </div>
             </div>
         `;
-        
+
         // Add toast to container
         toastContainer.insertAdjacentHTML('afterbegin', toastHtml);
-        
+
         // Get the newly created toast element
         const toastElement = document.getElementById(toastId);
-        
+
         // Auto-remove after specified duration
         const autoRemoveTimer = setTimeout(() => {
             removeToast(toastElement);
         }, duration);
-        
+
         // Handle manual close button
         const closeButton = toastElement.querySelector('.btn-close');
         closeButton.addEventListener('click', () => {
             clearTimeout(autoRemoveTimer);
             removeToast(toastElement);
         });
-        
+
         // Remove toast function
         function removeToast(element) {
             if (!element || !element.parentElement) return;
-            
+
             element.classList.add('removing');
             setTimeout(() => {
                 if (element && element.parentElement) {
@@ -1154,7 +1192,7 @@
                 }
             }, 300); // Match animation duration
         }
-        
+
         // Clean up old toasts if too many
         const maxToasts = 5;
         const allToasts = toastContainer.querySelectorAll('.admin-toast');
@@ -1164,7 +1202,7 @@
             }
         }
     }
-    
+
     // Convert Django messages to toast notifications
     document.addEventListener('DOMContentLoaded', function() {
         {% if messages %}
@@ -1175,36 +1213,36 @@
         {% endif %}
     });
     </script>
-    
+
     <!-- HLS.js for video streaming -->
     <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
-    
+
     <!-- Quick User Search functionality -->
     <script>
     // Quick user search functionality
     document.addEventListener('DOMContentLoaded', function() {
         const quickUserSearch = document.getElementById('quickUserSearch');
         const quickUserResults = document.getElementById('quickUserResults');
-        
+
         if (quickUserSearch) {
             let searchTimeout;
-            
+
             quickUserSearch.addEventListener('input', function() {
                 const query = this.value.trim();
-                
+
                 clearTimeout(searchTimeout);
-                
+
                 if (query.length < 2) {
                     quickUserResults.innerHTML = '';
                     return;
                 }
-                
+
                 searchTimeout = setTimeout(() => {
                     fetch(`/dashboard/users/search/?q=${encodeURIComponent(query)}`)
                         .then(response => response.json())
                         .then(data => {
                             quickUserResults.innerHTML = '';
-                            
+
                             if (data.users && data.users.length > 0) {
                                 data.users.forEach(user => {
                                     const resultItem = document.createElement('a');
@@ -1233,15 +1271,15 @@
                         });
                 }, 300);
             });
-            
+
             // Auto-focus search input when modal opens
             document.getElementById('quickUserModal').addEventListener('shown.bs.modal', function() {
                 const searchInput = document.getElementById('quickUserSearch');
-                
+
                 requestAnimationFrame(() => {
                     searchInput.focus();
                     searchInput.setSelectionRange(0, 0);
-                    
+
                     // Verification and fallback
                     requestAnimationFrame(() => {
                         if (document.activeElement !== searchInput) {
@@ -1251,7 +1289,7 @@
                     });
                 });
             });
-            
+
             // Enter key submits search (already handled by input event, but ensures cursor)
             quickUserSearch.addEventListener('keydown', function(event) {
                 if (event.key === 'Enter') {
@@ -1260,28 +1298,28 @@
                     this.dispatchEvent(new Event('input'));
                 }
             });
-            
+
             // Clear results when modal is hidden
             document.getElementById('quickUserModal').addEventListener('hidden.bs.modal', function() {
                 quickUserSearch.value = '';
                 quickUserResults.innerHTML = '';
             });
         }
-        
+
         // Handle clicks on disabled menu items
         document.addEventListener('DOMContentLoaded', function() {
             const disabledMenuItems = document.querySelectorAll('.disabled-menu-item');
-            
+
             disabledMenuItems.forEach(item => {
                 item.addEventListener('click', function(e) {
                     e.preventDefault();
                     e.stopPropagation();
-                    
+
                     // Get the permission requirement text
                     const tooltipContent = this.nextElementSibling;
                     const requiredRole = tooltipContent.querySelector('.required-role span');
                     const roleText = requiredRole ? requiredRole.textContent : 'appropriate permissions';
-                    
+
                     // Create a styled alert
                     const alertDiv = document.createElement('div');
                     alertDiv.className = 'alert alert-warning alert-dismissible fade show position-fixed';
@@ -1296,9 +1334,9 @@
                         </div>
                         <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
                     `;
-                    
+
                     document.body.appendChild(alertDiv);
-                    
+
                     // Auto-dismiss after 4 seconds
                     setTimeout(() => {
                         if (alertDiv && alertDiv.parentElement) {
@@ -1308,29 +1346,29 @@
                     }, 4000);
                 });
             });
-            
+
             // Global handler for disabled permission buttons (click-to-show tooltip)
             document.addEventListener('click', function(e) {
                 const disabledBtn = e.target.closest('.disabled-permission-btn');
                 const permissionTooltip = e.target.closest('.permission-tooltip');
-                
+
                 if (disabledBtn || permissionTooltip) {
                     // Find the tooltip container (could be nested structure)
                     const tooltipContainer = disabledBtn || permissionTooltip;
-                    
+
                     // Toggle show-tooltip class
                     const wasActive = tooltipContainer.classList.contains('show-tooltip');
-                    
+
                     // Close all other tooltips
                     document.querySelectorAll('.permission-tooltip.show-tooltip, .disabled-permission-btn.show-tooltip').forEach(t => {
                         t.classList.remove('show-tooltip');
                     });
-                    
+
                     // Toggle this tooltip
                     if (!wasActive) {
                         tooltipContainer.classList.add('show-tooltip');
                     }
-                    
+
                     e.stopPropagation();
                     e.preventDefault();
                 } else {
@@ -1340,41 +1378,41 @@
                     });
                 }
             });
-            
+
             // Position tooltip dynamically to avoid clipping
             const tooltips = document.querySelectorAll('.permission-tooltip');
-            
+
             tooltips.forEach(tooltip => {
                 const trigger = tooltip.querySelector('.disabled-permission-btn, .disabled-permission-link') || tooltip;
                 const content = tooltip.querySelector('.tooltip-content');
-                
+
                 if (!content) return;
-                
+
                 const positionTooltip = () => {
                     // Make sure content is rendered to get dimensions
                     content.style.visibility = 'hidden';
                     content.style.display = 'block';
                     content.style.opacity = '0';
-                    
+
                     const rect = trigger.getBoundingClientRect();
                     const tooltipHeight = content.offsetHeight;
                     const tooltipWidth = content.offsetWidth;
                     const scrollY = window.scrollY || window.pageYOffset;
                     const scrollX = window.scrollX || window.pageXOffset;
-                    
+
                     const spaceAbove = rect.top;
                     const spaceBelow = window.innerHeight - rect.bottom;
                     const padding = 12;
-                    
+
                     let top, left;
                     let positionClass = 'position-top';
-                    
+
                     // Decide whether to show above or below
                     if (spaceAbove >= tooltipHeight + padding || spaceAbove > spaceBelow) {
                         // Position above
                         top = rect.top + scrollY - tooltipHeight - padding;
                         positionClass = 'position-top';
-                        
+
                         // If still going off-screen at top, force it down
                         if (rect.top - tooltipHeight - padding < 0) {
                             top = scrollY + padding;
@@ -1383,48 +1421,48 @@
                         // Position below
                         top = rect.bottom + scrollY + padding;
                         positionClass = 'position-bottom';
-                        
+
                         // If going off-screen at bottom, move it up
                         if (rect.bottom + tooltipHeight + padding > window.innerHeight) {
                             top = scrollY + window.innerHeight - tooltipHeight - padding;
                         }
                     }
-                    
+
                     // Center horizontally
                     left = rect.left + scrollX + (rect.width / 2) - (tooltipWidth / 2);
-                    
+
                     // Check if tooltip goes off left side
                     if (left < scrollX + 10) {
                         left = scrollX + 10;
                     }
-                    
+
                     // Check if tooltip goes off right side
                     const rightEdge = left + tooltipWidth;
                     const viewportRight = scrollX + window.innerWidth;
                     if (rightEdge > viewportRight - 10) {
                         left = viewportRight - tooltipWidth - 10;
                     }
-                    
+
                     content.style.top = top + 'px';
                     content.style.left = left + 'px';
-                    
+
                     // Update arrow direction
                     content.classList.remove('position-top', 'position-bottom');
                     content.classList.add(positionClass);
-                    
+
                     // Reset display
                     content.style.display = '';
                 };
-                
+
                 trigger.addEventListener('mouseenter', function() {
                     positionTooltip();
                 });
-                
+
                 trigger.addEventListener('click', function(e) {
                     e.stopPropagation();
                     positionTooltip();
                 });
-                
+
                 // Reposition on scroll
                 let scrollTimeout;
                 window.addEventListener('scroll', function() {
@@ -1456,11 +1494,11 @@
 
             const storageKey = `sidebar_${sectionId}`;
             const isCollapsed = localStorage.getItem(storageKey) === 'false';
-            
+
             if (isCollapsed) {
                 // Remove 'show' class to collapse the section
                 section.classList.remove('show');
-                
+
                 // Update aria-expanded attribute on header
                 const header = document.querySelector(`[data-bs-target="#${sectionId}"]`);
                 if (header) {
@@ -1494,23 +1532,23 @@
         // Fix modal z-index and interaction issues
         document.addEventListener('show.bs.modal', function(event) {
             const modal = event.target;
-            
+
             // Ensure modal has proper z-index (higher than any page content)
             modal.style.zIndex = '10055';
-            
+
             // Force pointer events
             modal.style.pointerEvents = 'auto';
-            
+
             // Find and fix modal content
             const modalDialog = modal.querySelector('.modal-dialog');
             const modalContent = modal.querySelector('.modal-content');
-            
+
             if (modalDialog) {
                 modalDialog.style.zIndex = '10056';
                 modalDialog.style.pointerEvents = 'auto';
                 modalDialog.style.position = 'relative';
             }
-            
+
             if (modalContent) {
                 modalContent.style.zIndex = '10057';
                 modalContent.style.pointerEvents = 'auto';
@@ -1518,18 +1556,18 @@
                 modalContent.style.backgroundColor = '#fff';
             }
         });
-        
+
         // Ensure backdrop doesn't block modal content
         document.addEventListener('shown.bs.modal', function(event) {
             const modal = event.target;
             const backdrop = document.querySelector('.modal-backdrop');
-            
+
             if (backdrop) {
                 backdrop.style.zIndex = '10050';
                 backdrop.style.backgroundColor = 'rgba(0, 0, 0, 0.5)';
                 backdrop.style.pointerEvents = 'auto';
             }
-            
+
             // Ensure all modal interactive elements work
             const interactiveElements = modal.querySelectorAll('button, input, select, textarea, a, [tabindex]');
             interactiveElements.forEach(element => {
@@ -1537,11 +1575,11 @@
                 element.style.position = 'relative';
                 element.style.zIndex = '1';
             });
-            
+
             // Force focus on the modal
             modal.focus();
         });
-        
+
         // Handle modal backdrop clicks properly
         document.addEventListener('click', function(event) {
             if (event.target.classList.contains('modal')) {
@@ -1549,7 +1587,7 @@
                 const rect = event.target.querySelector('.modal-dialog').getBoundingClientRect();
                 const x = event.clientX;
                 const y = event.clientY;
-                
+
                 if (x < rect.left || x > rect.right || y < rect.top || y > rect.bottom) {
                     // Clicked outside modal content, close it
                     const modal = bootstrap.Modal.getInstance(event.target);
@@ -1559,16 +1597,16 @@
                 }
             }
         });
-        
+
         // Debug: log modal state changes
         document.addEventListener('show.bs.modal', function(event) {
             console.log('Modal opening:', event.target.id);
         });
-        
+
         document.addEventListener('shown.bs.modal', function(event) {
             console.log('Modal opened:', event.target.id);
             console.log('Modal z-index:', window.getComputedStyle(event.target).zIndex);
-            
+
             const backdrop = document.querySelector('.modal-backdrop');
             if (backdrop) {
                 console.log('Backdrop z-index:', window.getComputedStyle(backdrop).zIndex);
@@ -1576,7 +1614,11 @@
         });
     });
     </script>
-    
+
+    <!-- Unsaved Changes Guard -->
+    {% load static %}
+    <script src="{% static 'admin_dashboard/js/unsaved_changes.js' %}"></script>
+
     {% block extra_js %}
     {% endblock %}
 </body>

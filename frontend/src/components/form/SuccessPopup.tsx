@@ -1,9 +1,10 @@
-import React from "react";
-import { View, StyleSheet, TouchableOpacity } from "react-native";
-import GlobalText from "../common/GlobalText";
-import { LinearGradient } from "expo-linear-gradient";
-import Modal from "react-native-modal";
-import { scaleSize } from "../../utils/responsiveUtils";
+import React from 'react';
+import { View, StyleSheet, TouchableOpacity } from 'react-native';
+import GlobalText from '../common/GlobalText';
+import { LinearGradient } from 'expo-linear-gradient';
+import Modal from 'react-native-modal';
+import { scaleSize } from '../../utils/responsiveUtils';
+import { useTheme } from '@/contexts/ThemeContext';
 
 interface SuccessPopupProps {
   isVisible: boolean;
@@ -15,11 +16,13 @@ interface SuccessPopupProps {
 
 const SuccessPopup: React.FC<SuccessPopupProps> = ({
   isVisible,
-  title = "Thank you",
-  message = "for your feedback and we will get back to you as soon as possible",
-  buttonText = "Confirm",
+  title = 'Thank you',
+  message = 'for your feedback and we will get back to you as soon as possible',
+  buttonText = 'Confirm',
   onConfirm,
 }) => {
+  const { colors } = useTheme();
+
   return (
     <Modal
       isVisible={isVisible}
@@ -31,13 +34,13 @@ const SuccessPopup: React.FC<SuccessPopupProps> = ({
       useNativeDriverForBackdrop={true}
       hideModalContentWhileAnimating={true}
     >
-      <View style={styles.container}>
+      <View style={[styles.container, { backgroundColor: colors.background.card }]}>
         {/* Green Checkmark Icon */}
         <View style={styles.iconContainer}>
           <View style={styles.checkCircle}>
             <View style={styles.checkmark}>
-              <View style={styles.checkmarkShort} />
-              <View style={styles.checkmarkLong} />
+              <View style={[styles.checkmarkShort, { backgroundColor: colors.text.primary }]} />
+              <View style={[styles.checkmarkLong, { backgroundColor: colors.text.primary }]} />
             </View>
           </View>
         </View>
@@ -46,16 +49,12 @@ const SuccessPopup: React.FC<SuccessPopupProps> = ({
         <GlobalText style={styles.title}>{title}</GlobalText>
 
         {/* Message */}
-        <GlobalText style={styles.message}>{message}</GlobalText>
+        <GlobalText style={[styles.message, { color: colors.text.muted }]}>{message}</GlobalText>
 
         {/* Confirm Button with Gradient */}
-        <TouchableOpacity
-          style={styles.buttonContainer}
-          onPress={onConfirm}
-          activeOpacity={0.8}
-        >
+        <TouchableOpacity style={styles.buttonContainer} onPress={onConfirm} activeOpacity={0.8}>
           <LinearGradient
-            colors={["#CF2E4E", "#FF6B35"]}
+            colors={['#CF2E4E', '#FF6B35']}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 0 }}
             style={styles.button}
@@ -70,18 +69,17 @@ const SuccessPopup: React.FC<SuccessPopupProps> = ({
 
 const styles = StyleSheet.create({
   modal: {
-    justifyContent: "center",
-    alignItems: "center",
+    justifyContent: 'center',
+    alignItems: 'center',
     margin: scaleSize(20),
   },
   container: {
-    backgroundColor: "#2A2A2A",
     borderRadius: scaleSize(10),
     padding: scaleSize(24),
-    width: "100%",
+    width: '100%',
     maxWidth: scaleSize(320),
-    alignItems: "center",
-    shadowColor: "#000",
+    alignItems: 'center',
+    shadowColor: '#000',
     shadowOffset: {
       width: 0,
       height: 1,
@@ -97,64 +95,60 @@ const styles = StyleSheet.create({
     width: scaleSize(56),
     height: scaleSize(56),
     borderRadius: scaleSize(28),
-    backgroundColor: "#22C55E",
-    justifyContent: "center",
-    alignItems: "center",
+    backgroundColor: '#22C55E',
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   checkmark: {
     width: scaleSize(24),
     height: scaleSize(18),
-    position: "relative",
+    position: 'relative',
   },
   checkmarkShort: {
-    position: "absolute",
+    position: 'absolute',
     width: scaleSize(8),
     height: scaleSize(3),
-    backgroundColor: "#FFFFFF",
     borderRadius: 1,
-    transform: [{ rotate: "45deg" }],
+    transform: [{ rotate: '45deg' }],
     left: scaleSize(2),
     top: scaleSize(10),
   },
   checkmarkLong: {
-    position: "absolute",
+    position: 'absolute',
     width: scaleSize(16),
     height: scaleSize(3),
-    backgroundColor: "#FFFFFF",
     borderRadius: 1,
-    transform: [{ rotate: "-45deg" }],
+    transform: [{ rotate: '-45deg' }],
     left: scaleSize(6),
     top: scaleSize(8),
   },
   title: {
-    color: "#FFFFFF",
     fontSize: scaleSize(18),
-    fontFamily: "Roboto_600SemiBold",
-    textAlign: "center",
+    fontFamily: 'Roboto_600SemiBold',
+    textAlign: 'center',
     marginBottom: scaleSize(8),
   },
   message: {
-    color: "#CCCCCC",
     fontSize: scaleSize(14),
-    fontFamily: "Roboto_400Regular",
-    textAlign: "center",
+    fontFamily: 'Roboto_400Regular',
+    textAlign: 'center',
     lineHeight: scaleSize(20),
     marginBottom: scaleSize(24),
   },
   buttonContainer: {
-    width: "100%",
+    width: '100%',
   },
   button: {
     borderRadius: scaleSize(25),
     paddingVertical: scaleSize(12),
     paddingHorizontal: scaleSize(40),
-    alignItems: "center",
-    justifyContent: "center",
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   buttonText: {
-    color: "#FFFFFF",
+    color: '#FFFFFF', // Always white on gradient button
     fontSize: scaleSize(14),
-    fontFamily: "Roboto_500Medium",
+    fontFamily: 'Roboto_500Medium',
   },
 });
 

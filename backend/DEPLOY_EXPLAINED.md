@@ -7,7 +7,7 @@
 1. **`--preload`** - Load application once before forking workers
    - Saves: ~30% memory per worker
    - Faster: App loads once, not N times per worker
-   
+
 2. **`--worker-tmp-dir=/dev/shm`** - Use RAM for worker temp files
    - Benefit: 100x faster than disk I/O
    - Cost: None (temp files are small)
@@ -75,7 +75,7 @@ The entire script is **44 lines** with these smart defaults:
 
 ### 💡 Why These Settings Matter
 
-**`--preload`**: 
+**`--preload`**:
 - Without: 5 workers × 150MB = 750MB RAM
 - With: 1 load × 150MB + 5 forks × 50MB = 400MB RAM
 - **Saves 350MB on a 5-worker setup**

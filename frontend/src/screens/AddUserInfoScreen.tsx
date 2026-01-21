@@ -1,50 +1,52 @@
-import GlobalText from "../components/common/GlobalText";
-import React, { useState } from "react";
-import { View, TextInput, TouchableOpacity } from "react-native";
+import GlobalText from '../components/common/GlobalText';
+import React, { useState } from 'react';
+import { View, TextInput, TouchableOpacity } from 'react-native';
 
-import StyledSolidButton from "../components/StyledSolidButton";
-import KeyboardAwareContainer from "../components/KeyboardAwareContainer";
-import { useNavigation, useRoute } from "@react-navigation/native";
-import SecondaryLogo from "@assets/loginVerification/Secondary-logo.svg";
-import { typography } from "theme/typography";
-import { sendOtp } from "api/auth";
-import { getErrorMessage } from "utils/error.";
-import { addUserInfoSchema } from "../schemas/validationSchemas";
-import InfoIcon from "@assets/videoPlayer/episodeDrawerIcons/InfoIcon";
-import CalendarIcon from "@assets/loginVerification/calendarMonth.svg";
-import StyledCalendar from "../components/StyledCalendar";
-import { useTranslation } from "react-i18next";
-import { useScreenAnalytics, useAuthAnalytics } from "../hooks/useAnalytics";
-import AnalyticsService from "../services/AnalyticsService";
-import { scaleSize } from "../utils/responsiveUtils";
+import StyledSolidButton from '../components/StyledSolidButton';
+import KeyboardAwareContainer from '../components/KeyboardAwareContainer';
+import { useNavigation, useRoute } from '@react-navigation/native';
+import SecondaryLogo from '@assets/loginVerification/Secondary-logo.svg';
+import SecondaryLogoLightMode from '@assets/loginVerification/Secondary-logo-lightmode.svg';
+import { typography } from 'theme/typography';
+import { sendOtp } from 'api/auth';
+import { getErrorMessage } from 'utils/error.';
+import { addUserInfoSchema } from '../schemas/validationSchemas';
+import InfoIcon from '@assets/videoPlayer/episodeDrawerIcons/InfoIcon';
+import CalendarIcon from '@assets/loginVerification/calendarMonth.svg';
+import StyledCalendar from '../components/StyledCalendar';
+import { useTranslation } from 'react-i18next';
+import { useScreenAnalytics, useAuthAnalytics } from '../hooks/useAnalytics';
+import AnalyticsService from '../services/AnalyticsService';
+import { scaleSize } from '../utils/responsiveUtils';
+import { useTheme } from '../contexts/ThemeContext';
 
 const AddUserInfoScreen: React.FC = () => {
   const navigation = useNavigation<any>();
   const route = useRoute<any>();
   const { phoneNumber, countryCode } = route.params;
   const { t } = useTranslation();
+  const { colors, isDark } = useTheme();
 
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState<{ fullName?: string; dob?: string }>({});
   const [apiError, setApiError] = useState<string | null>(null);
 
   // Initialize analytics
-  useScreenAnalytics("AddUserInfoScreen", { from_phone_verification: true });
+  useScreenAnalytics('AddUserInfoScreen', { from_phone_verification: true });
   const { logRegistration } = useAuthAnalytics();
 
-  const [fullName, setFullName] = useState("");
-  const [dob, setDob] = useState("");
+  const [fullName, setFullName] = useState('');
+  const [dob, setDob] = useState('');
   const [calendarVisible, setCalendarVisible] = useState(false);
+
+  const Logo = isDark ? SecondaryLogo : SecondaryLogoLightMode;
 
   const handleContinue = async () => {
     setErrors({});
     setApiError(null);
     try {
       // Frontend validation
-      await addUserInfoSchema.validate(
-        { fullName, dob },
-        { abortEarly: false }
-      );
+      await addUserInfoSchema.validate({ fullName, dob }, { abortEarly: false });
     } catch (err: any) {
       const fieldErrors: Record<string, string> = {};
       err.inner.forEach((e: any) => {
@@ -59,31 +61,23 @@ const AddUserInfoScreen: React.FC = () => {
     setLoading(true);
     try {
       // Track registration info completion
-      AnalyticsService.logEvent("registration_info_completed", {
-        registration_method: "phone",
+      AnalyticsService.logEvent('registration_info_completed', {
+        registration_method: 'phone',
         has_name: !!fullName,
         has_dob: !!dob,
-        flow_step: "user_info_collection",
+        flow_step: 'user_info_collection',
       });
 
       // Backend request
-      const SendOTPRes = await sendOtp(
-        countryCode.replace("+", ""),
-        phoneNumber,
-        fullName,
-        dob
-      );
-      navigation.navigate("OtpVerificationScreen", {
+      const SendOTPRes = await sendOtp(countryCode.replace('+', ''), phoneNumber, fullName, dob);
+      navigation.navigate('OtpVerificationScreen', {
         verificationId: String(SendOTPRes?.data?.data?.verificationId),
         phoneNumber,
         countryCode,
       });
     } catch (err) {
       // API error displayed above the button
-      setApiError(
-        getErrorMessage(err) ||
-          t("add_user_info_screen.something_went_wrong")
-      );
+      setApiError(getErrorMessage(err) || t('add_user_info_screen.something_went_wrong'));
     } finally {
       setLoading(false);
     }
@@ -98,7 +92,7 @@ const AddUserInfoScreen: React.FC = () => {
 
   return (
     <KeyboardAwareContainer
-      style={{ flex: 1, backgroundColor: "#121212" }}
+      style={{ flex: 1, backgroundColor: colors.background.primary }}
       contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 60 }}
       initialScrollToBottom
       stickToBottomOnKeyboard
@@ -110,8 +104,8 @@ const AddUserInfoScreen: React.FC = () => {
               style={[
                 typography.smallText,
                 {
-                  color: "#FF2D55",
-                  textAlign: "center",
+                  color: colors.status.error,
+                  textAlign: 'center',
                   marginBottom: 12,
                 },
               ]}
@@ -120,7 +114,7 @@ const AddUserInfoScreen: React.FC = () => {
             </GlobalText>
           )}
           <StyledSolidButton
-            title={t("add_user_info_screen.continue_button")}
+            title={t('add_user_info_screen.continue_button')}
             onPress={handleContinue}
             loading={loading}
             disabled={!fullName || !dob}
@@ -130,70 +124,75 @@ const AddUserInfoScreen: React.FC = () => {
     >
       <View>
         <View>
-          <View style={{ marginBottom: 16, alignItems: "center" }}>
-            <SecondaryLogo width={480} height={80} />
+          <View style={{ marginBottom: 16, alignItems: 'center' }}>
+            <Logo width={480} height={80} />
           </View>
 
           <View
             style={{
               height: 1,
-              backgroundColor: "#929596",
+              backgroundColor: colors.border.primary,
               marginBottom: 32,
             }}
           />
 
-          <GlobalText style={[typography.heading1, { marginBottom: 12 }]}>
-            {t("add_user_info_screen.title")}
+          <GlobalText
+            style={[typography.heading1, { color: colors.text.primary, marginBottom: 12 }]}
+          >
+            {t('add_user_info_screen.title')}
           </GlobalText>
-          <GlobalText style={[typography.bodyText, { marginBottom: 24 }]}>
-            {t("add_user_info_screen.subtitle")}
+          <GlobalText
+            style={[typography.bodyText, { color: colors.text.secondary, marginBottom: 24 }]}
+          >
+            {t('add_user_info_screen.subtitle')}
           </GlobalText>
 
           {/* Full Name */}
-          <GlobalText style={[typography.heading2, { marginBottom: 8 }]}>
-            {t("add_user_info_screen.full_name_label")}
+          <GlobalText
+            style={[typography.heading2, { color: colors.text.primary, marginBottom: 8 }]}
+          >
+            {t('add_user_info_screen.full_name_label')}
           </GlobalText>
           <TextInput
             style={{
-              backgroundColor: "#fff",
+              backgroundColor: colors.background.input,
               borderRadius: 6,
               padding: 12,
               marginBottom: errors.fullName ? 5 : 20,
               fontSize: 16,
-              color: "#1E1E1E",
-              borderWidth: errors.fullName ? 1 : 0,
-              borderColor: errors.fullName ? "red" : "transparent",
+              color: colors.text.primary,
+              borderWidth: 1,
+              borderColor: errors.fullName ? colors.status.error : colors.border.input,
             }}
-            placeholder={t("add_user_info_screen.full_name_placeholder")}
-            placeholderTextColor="#5C5C5C"
+            placeholder={t('add_user_info_screen.full_name_placeholder')}
+            placeholderTextColor={colors.text.disabled}
             value={fullName}
             onChangeText={(text) => setFullName(text)}
           />
           {errors.fullName && (
             <GlobalText
-              style={[
-                typography.smallText,
-                { color: "#FF2D55", marginBottom: 15 },
-              ]}
+              style={[typography.smallText, { color: colors.status.error, marginBottom: 15 }]}
             >
               {errors.fullName}
             </GlobalText>
           )}
 
           {/* DOB */}
-          <GlobalText style={[typography.heading2, { marginBottom: 8 }]}>
-            {t("add_user_info_screen.dob_label")}
+          <GlobalText
+            style={[typography.heading2, { color: colors.text.primary, marginBottom: 8 }]}
+          >
+            {t('add_user_info_screen.dob_label')}
           </GlobalText>
           <TouchableOpacity
             activeOpacity={0.8}
             onPress={() => setCalendarVisible(true)}
             style={{
-              flexDirection: "row",
-              alignItems: "center",
-              backgroundColor: "#fff",
+              flexDirection: 'row',
+              alignItems: 'center',
+              backgroundColor: colors.background.input,
               borderRadius: 6,
               borderWidth: 1,
-              borderColor: errors.dob ? "red" : "#ddd",
+              borderColor: errors.dob ? colors.status.error : colors.border.input,
               height: 50,
               marginBottom: 12,
               paddingHorizontal: 12,
@@ -203,38 +202,38 @@ const AddUserInfoScreen: React.FC = () => {
               style={{
                 flex: 1,
                 fontSize: 16,
-                color: dob ? "#1E1E1E" : "#5C5C5C",
+                color: dob ? colors.text.primary : colors.text.disabled,
               }}
             >
-              {dob || t("add_user_info_screen.dob_placeholder")}
+              {dob || t('add_user_info_screen.dob_placeholder')}
             </GlobalText>
-            <CalendarIcon width={18} height={18} color="#212121" />
+            <CalendarIcon width={18} height={18} color={colors.text.primary} />
           </TouchableOpacity>
 
           <View
             style={{
-              flexDirection: "row",
-              alignItems: "center",
-              justifyContent: "flex-start",
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'flex-start',
             }}
           >
             <InfoIcon
               size={12}
-              color={errors.dob ? "#FF2D55" : "#fff"}
-              style={{ marginRight: 6, alignSelf: "center" }}
+              color={errors.dob ? colors.status.error : colors.text.primary}
+              style={{ marginRight: 6, alignSelf: 'center' }}
             />
             <GlobalText
               style={[
                 typography.smallText,
                 {
-                  color: errors.dob ? "#FF2D55" : "#fff",
+                  color: errors.dob ? colors.status.error : colors.text.primary,
                   fontSize: 12,
-                  textAlign: "left",
+                  textAlign: 'left',
                   flex: 1,
                 },
               ]}
             >
-              {errors.dob || t("add_user_info_screen.dob_info")}
+              {errors.dob || t('add_user_info_screen.dob_info')}
             </GlobalText>
           </View>
 

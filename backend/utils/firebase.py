@@ -1,11 +1,10 @@
-import os
 import json
-import base64
+import logging
+
 import firebase_admin
 from firebase_admin import credentials
+
 from django.conf import settings
-import logging
-from google.oauth2.service_account import Credentials
 
 logger = logging.getLogger(__name__)
 
@@ -115,4 +114,3 @@ def reinitialize_firebase():
     except Exception as e:
         logger.error(f"Failed to reinitialize Firebase: {e}")
         raise
-

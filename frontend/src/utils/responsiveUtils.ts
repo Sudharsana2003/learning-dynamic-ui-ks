@@ -1,6 +1,7 @@
 /**
  * Responsive Design Utilities
- * 
+ *
+ *
  * Provides responsive font scaling and dimension utilities for consistent
  * typography and layout across different screen sizes and accessibility settings.
  */
@@ -17,7 +18,7 @@ const BASE_HEIGHT = 844;
 /**
  * Scales font size responsively based on screen width and pixel density
  * Ensures fonts are readable across different device sizes while respecting accessibility
- * 
+ *
  * @param fontSize - Base font size from design
  * @param factor - Scaling factor (default: 0.5 for moderate scaling)
  * @returns Scaled font size that adapts to screen size
@@ -25,17 +26,17 @@ const BASE_HEIGHT = 844;
 export const scaleFontSize = (fontSize: number, factor: number = 0.5): number => {
   const scale = SCREEN_WIDTH / BASE_WIDTH;
   const newSize = fontSize + (scale - 1) * fontSize * factor;
-  
+
   // Ensure minimum readable size and maximum reasonable size
   const minSize = fontSize * 0.85;
   const maxSize = fontSize * 1.3;
-  
+
   return Math.max(minSize, Math.min(maxSize, newSize));
 };
 
 /**
  * Scales dimensions (width, height, margins, paddings) responsively
- * 
+ *
  * @param size - Base size value
  * @returns Scaled size value
  */
@@ -46,7 +47,7 @@ export const scaleSize = (size: number): number => {
 
 /**
  * Gets responsive spacing values for consistent margins and paddings
- * 
+ *
  * @param baseSpacing - Base spacing value
  * @returns Scaled spacing value
  */
@@ -57,7 +58,7 @@ export const getResponsiveSpacing = (baseSpacing: number): number => {
 /**
  * Determines if the current device should use compact layout
  * Useful for adjusting UI density on smaller screens
- * 
+ *
  * @returns True if device should use compact layout
  */
 export const isCompactDevice = (): boolean => {
@@ -66,7 +67,7 @@ export const isCompactDevice = (): boolean => {
 
 /**
  * Determines if the current device is a tablet/large screen
- * 
+ *
  * @returns True if device is considered large screen
  */
 export const isLargeScreen = (): boolean => {
@@ -76,26 +77,29 @@ export const isLargeScreen = (): boolean => {
 /**
  * Gets responsive card dimensions for show cards
  * Adjusts card sizes based on screen width while maintaining aspect ratios
- * 
+ *
+ *
  * @param variant - Card variant type
  * @returns Responsive card dimensions
  */
-export const getResponsiveCardDimensions = (variant: 'default' | 'comingSoon' | 'wide' | 'small') => {
+export const getResponsiveCardDimensions = (
+  variant: 'default' | 'comingSoon' | 'wide' | 'small'
+) => {
   const baseMetrics = {
-    default: { W: 133, H: 272, IMAGE_H: 191, GAP: 10 },
-    comingSoon: { W: 133, H: 272, IMAGE_H: 191, GAP: 10 },
+    default: { W: 133, H: 250, IMAGE_H: 191, GAP: 10 },
+    comingSoon: { W: 133, H: 230, IMAGE_H: 191, GAP: 10 },
     wide: { W: 208, H: 253, IMAGE_H: 130, GAP: 10 },
     small: { W: 110, H: 205, IMAGE_H: 145, GAP: 8 },
   };
 
   const base = baseMetrics[variant];
-  
+
   // Smart extra height - only add what's needed based on actual scaling
   const currentGenreFontSize = scaleFontSize(14);
   const currentTitleFontSize = scaleFontSize(20);
-  const extraTextSpace = Math.max(0, (currentGenreFontSize - 14) + (currentTitleFontSize - 20));
+  const extraTextSpace = Math.max(0, currentGenreFontSize - 14 + (currentTitleFontSize - 20));
   const adjustedHeight = base.H + Math.max(15, extraTextSpace * 1.5);
-  
+
   return {
     W: scaleSize(base.W),
     H: scaleSize(adjustedHeight),
@@ -120,32 +124,27 @@ export const FONT_SCALING_PROPS = {
  */
 export const getResponsiveTypography = () => ({
   heading1: {
-    color: "#fff",
     fontSize: scaleFontSize(24),
-    fontFamily: "Roboto_700Bold",
+    fontFamily: 'Roboto_700Bold',
     ...FONT_SCALING_PROPS,
   },
   heading2: {
-    color: "#fff", 
     fontSize: scaleFontSize(20),
-    fontFamily: "Roboto_600SemiBold",
+    fontFamily: 'Roboto_600SemiBold',
     ...FONT_SCALING_PROPS,
   },
   smallText: {
-    color: "#fff",
-    fontFamily: "Roboto_400Regular",
+    fontFamily: 'Roboto_400Regular',
     fontSize: scaleFontSize(14),
     ...FONT_SCALING_PROPS,
   },
   bodyText: {
-    color: "#fff",
-    fontFamily: "Roboto_400Regular", 
+    fontFamily: 'Roboto_400Regular',
     fontSize: scaleFontSize(16),
     ...FONT_SCALING_PROPS,
   },
   caption: {
-    color: "#666",
-    fontFamily: "Roboto_400Regular",
+    fontFamily: 'Roboto_400Regular',
     fontSize: scaleFontSize(12),
     ...FONT_SCALING_PROPS,
   },
@@ -179,7 +178,7 @@ export const BREAKPOINTS = {
  */
 export const getLayoutMetrics = () => {
   const { width } = SCREEN_DIMENSIONS;
-  
+
   if (width >= BREAKPOINTS.tablet) {
     return {
       columns: 3,
@@ -189,7 +188,7 @@ export const getLayoutMetrics = () => {
   } else if (width >= BREAKPOINTS.large) {
     return {
       columns: 2,
-      spacing: getResponsiveSpacing(12),  
+      spacing: getResponsiveSpacing(12),
       cardWidth: (width - getResponsiveSpacing(36)) / 2, // 2 columns with spacing
     };
   } else {

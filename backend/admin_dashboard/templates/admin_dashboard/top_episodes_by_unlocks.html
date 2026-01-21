@@ -1,7 +1,7 @@
 {% extends 'admin_dashboard/base.html' %}
 {% load static %}
 
-{% block title %}Top Episodes by Unlocks - KadhaiShorts Admin{% endblock %}
+{% block title %}Top Episodes by Unlocks - Kadhai Shorts Admin{% endblock %}
 
 {% block extra_css %}
 <style>
@@ -68,7 +68,7 @@
                 <div class="col-12">
                     {% include 'admin_dashboard/components/date_filter.html' with filter_id='top_episodes' %}
                 </div>
-                
+
                 <!-- Show Filter -->
                 <div class="col-md-6">
                     <label class="form-label"><i class="fas fa-tv"></i> Show</label>
@@ -81,7 +81,7 @@
                         {% endfor %}
                     </select>
                 </div>
-                
+
                 <!-- Apply Button -->
                 <div class="col-md-6">
                     <button type="submit" class="btn btn-primary w-100">
@@ -124,7 +124,7 @@
                             <div class="fw-bold text-success" style="font-size: 1.25rem;">{{ episode.unique_users }}</div>
                         </div>
                         <div class="col-md-2 text-end">
-                            <a href="{% url 'admin_dashboard:episode_detail' episode.episode__id %}" 
+                            <a href="{% url 'admin_dashboard:episode_detail' episode.episode__id %}"
                                class="btn btn-sm btn-primary" title="View Episode Details">
                                 <i class="fas fa-arrow-right me-1"></i> View
                             </a>

@@ -9,18 +9,20 @@ This implementation provides:
 - Production-ready key management
 """
 
-import os
+import logging
 import time
-import jwt
 from typing import Dict, Optional, Tuple
+
+import jwt
+from cloudflare import Cloudflare
+from cryptography.hazmat.backends import default_backend
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
-from cryptography.hazmat.backends import default_backend
+
 from django.conf import settings
 from django.core.cache import cache
-from cloudflare import Cloudflare
-from core.cloudflare_settings import get_cloudflare_config, CloudflareResponse
-import logging
+
+from core.cloudflare_settings import get_cloudflare_config
 
 logger = logging.getLogger(__name__)
 
@@ -53,7 +55,8 @@ class StreamKeyManager:
         else:
             self.cloudflare_client = None
             logger.warning(
-                "Cloudflare credentials not found. Key registration will be skipped.")
+                "Cloudflare credentials not found. Key registration will be skipped."
+            )
 
     def validate_key_environment(self) -> Tuple[bool, str]:
         """
@@ -79,9 +82,7 @@ class StreamKeyManager:
         """
         # Generate private key
         private_key = rsa.generate_private_key(
-            public_exponent=65537,
-            key_size=2048,
-            backend=default_backend()
+            public_exponent=65537, key_size=2048, backend=default_backend()
         )
 
         # Get public key
@@ -91,18 +92,15 @@ class StreamKeyManager:
         private_pem = private_key.private_bytes(
             encoding=serialization.Encoding.PEM,
             format=serialization.PrivateFormat.PKCS8,
-            encryption_algorithm=serialization.NoEncryption()
-        ).decode('utf-8')
+            encryption_algorithm=serialization.NoEncryption(),
+        ).decode("utf-8")
 
         public_pem = public_key.public_bytes(
             encoding=serialization.Encoding.PEM,
-            format=serialization.PublicFormat.SubjectPublicKeyInfo
-        ).decode('utf-8')
+            format=serialization.PublicFormat.SubjectPublicKeyInfo,
+        ).decode("utf-8")
 
-        return {
-            'private_key': private_pem,
-            'public_key': public_pem
-        }
+        return {"private_key": private_pem, "public_key": public_pem}
 
     def register_public_key_with_cloudflare(self, public_key_pem: str) -> Optional[str]:
         """
@@ -125,17 +123,18 @@ class StreamKeyManager:
             # Create signing key with Cloudflare Stream API
             # The body should contain the PEM-formatted public key
             result = self.cloudflare_client.stream.keys.create(
-                account_id=self.account_id,
-                body=public_key_pem
+                account_id=self.account_id, body=public_key_pem
             )
 
             key_id = result.id
             logger.info(
-                f"Successfully registered public key with Cloudflare. Key ID: {key_id}")
+                f"Successfully registered public key with Cloudflare. Key ID: {key_id}"
+            )
 
             # Log key registration for audit purposes
             logger.info(
-                f"Key registration details - Account: {self.account_id[:8]}..., Key ID: {key_id}")
+                f"Key registration details - Account: {self.account_id[:8]}..., Key ID: {key_id}"
+            )
 
             return key_id
 
@@ -144,7 +143,8 @@ class StreamKeyManager:
             # Log more details about the error for debugging
             logger.debug(f"Public key format (first 100 chars): {public_key_pem[:100]}")
             logger.debug(
-                f"Account ID: {self.account_id[:8]}... (truncated for security)")
+                f"Account ID: {self.account_id[:8]}... (truncated for security)"
+            )
             return None
 
     def get_or_create_signing_keys(self) -> Dict[str, str]:
@@ -160,28 +160,30 @@ class StreamKeyManager:
             return cached_keys
 
         # Try to get from environment variables (for production)
-        env_key_id = getattr(settings, 'CLOUDFLARE_SIGNING_KEY_ID', None)
-        env_private_key = getattr(settings, 'CLOUDFLARE_SIGNING_PRIVATE_KEY', None)
+        env_key_id = getattr(settings, "CLOUDFLARE_SIGNING_KEY_ID", None)
+        env_private_key = getattr(settings, "CLOUDFLARE_SIGNING_PRIVATE_KEY", None)
 
         if env_key_id and env_private_key:
 
             # The private key from Cloudflare is base64-encoded, decode it
             try:
                 import base64
+
                 # Check if it's base64 encoded (doesn't start with -----BEGIN)
-                if not env_private_key.strip().startswith('-----BEGIN'):
-                    decoded_key = base64.b64decode(env_private_key).decode('utf-8')
+                if not env_private_key.strip().startswith("-----BEGIN"):
+                    decoded_key = base64.b64decode(env_private_key).decode("utf-8")
                     env_private_key = decoded_key
                     logger.info("Decoded base64-encoded private key from environment")
             except Exception as decode_error:
                 logger.warning(
-                    f"Could not decode private key as base64: {decode_error}")
+                    f"Could not decode private key as base64: {decode_error}"
+                )
                 # Continue with original key - might already be in PEM format
 
             keys = {
-                'key_id': env_key_id,
-                'private_key': env_private_key,
-                'public_key': None  # Not needed for signing
+                "key_id": env_key_id,
+                "private_key": env_private_key,
+                "public_key": None,  # Not needed for signing
             }
             # Cache the keys
             cache.set(f"{self.cache_prefix}_signing_keys", keys, self.key_cache_timeout)
@@ -193,21 +195,22 @@ class StreamKeyManager:
         keypair = self.generate_rsa_keypair()
 
         # Try to register the public key with Cloudflare Stream API
-        key_id = self.register_public_key_with_cloudflare(keypair['public_key'])
+        key_id = self.register_public_key_with_cloudflare(keypair["public_key"])
 
         if not key_id:
             # Generate development key ID for local testing when Cloudflare registration fails
             key_id = "dev_key_" + str(int(time.time()))
             logger.warning(f"Using development key ID: {key_id}")
             logger.warning(
-                "For production, ensure CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN are set")
+                "For production, ensure CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN are set"
+            )
         else:
             logger.info(f"Registered new signing key with Cloudflare. Key ID: {key_id}")
 
         keys = {
-            'key_id': key_id,
-            'private_key': keypair['private_key'],
-            'public_key': keypair['public_key']
+            "key_id": key_id,
+            "private_key": keypair["private_key"],
+            "public_key": keypair["public_key"],
         }
 
         # Cache the keys
@@ -229,7 +232,7 @@ class StreamKeyManager:
         expires_in: int = 1800,
         downloadable: bool = False,
         access_rules: Optional[list] = None,
-        **kwargs
+        **kwargs,
     ) -> str:
         """
         Create a JWT token signed with our private key for Cloudflare Stream.
@@ -254,7 +257,7 @@ class StreamKeyManager:
             # Cloudflare Stream JWT payload format (minimal required fields)
             payload = {
                 "sub": video_id,  # Subject (video ID) - required
-                "kid": keys['key_id'],  # Key ID - required
+                "kid": keys["key_id"],  # Key ID - required
                 "exp": current_time + expires_in,  # Expiration time - required
             }
 
@@ -271,18 +274,16 @@ class StreamKeyManager:
             # Create JWT token with proper headers
             token = jwt.encode(
                 payload=payload,
-                key=keys['private_key'],
-                algorithm='RS256',
-                headers={
-                    'kid': keys['key_id'],
-                    'alg': 'RS256'
-                }
+                key=keys["private_key"],
+                algorithm="RS256",
+                headers={"kid": keys["key_id"], "alg": "RS256"},
             )
-            
+
             logger.info(
-                f"Created JWT token for video {video_id}, expires in {expires_in}s")
+                f"Created JWT token for video {video_id}, expires in {expires_in}s"
+            )
             logger.debug(f"JWT payload: {payload}")
-            
+
             return token
         except Exception as e:
             logger.error(f"Failed to create JWT token: {e}")
@@ -312,73 +313,77 @@ def get_signing_keys() -> Dict[str, str]:
     keys = manager.get_or_create_signing_keys()
 
     return {
-        'key_id': keys['key_id'],
-        'private_key': keys['private_key'],
-        'jwk': keys.get('public_key', '')  # For backward compatibility
+        "key_id": keys["key_id"],
+        "private_key": keys["private_key"],
+        "jwk": keys.get("public_key", ""),  # For backward compatibility
     }
 
 
-def create_signed_token_optimized(video_id: str, expires_in: int = 1800, **kwargs) -> str:
+def create_signed_token_optimized(
+    video_id: str, expires_in: int = 1800, **kwargs
+) -> str:
     """
     Creates signed JWT token using environment keys for optimal performance.
-    
+
     Fetches keys directly from environment and creates signed JWT token.
     Falls back to StreamKeyManager if environment keys unavailable.
-    
+
     Args:
         video_id: Cloudflare video identifier for episode streaming
         expires_in: Token validity duration in seconds (default: 30 minutes)
         **kwargs: Additional parameters for token creation
-        
+
     Returns:
         Signed JWT token string for secure video streaming access
     """
     import base64
-    
+
     try:
         # Try to get keys directly from environment
-        key_id = getattr(settings, 'CLOUDFLARE_SIGNING_KEY_ID', None)
-        private_key_raw = getattr(settings, 'CLOUDFLARE_SIGNING_PRIVATE_KEY', None)
-        
+        key_id = getattr(settings, "CLOUDFLARE_SIGNING_KEY_ID", None)
+        private_key_raw = getattr(settings, "CLOUDFLARE_SIGNING_PRIVATE_KEY", None)
+
         if key_id and private_key_raw:
             # Handle base64-encoded private key
             private_key = private_key_raw
-            if not private_key_raw.strip().startswith('-----BEGIN'):
-                private_key = base64.b64decode(private_key_raw).decode('utf-8')
-            
+            if not private_key_raw.strip().startswith("-----BEGIN"):
+                private_key = base64.b64decode(private_key_raw).decode("utf-8")
+
             # Build JWT payload
             current_time = int(time.time())
             payload = {
                 "sub": video_id,
                 "kid": key_id,
                 "exp": current_time + expires_in,
-                "downloadable": kwargs.get('downloadable', False),
+                "downloadable": kwargs.get("downloadable", False),
             }
-            
-            if 'access_rules' in kwargs:
-                payload["accessRules"] = kwargs['access_rules']
-            
+
+            if "access_rules" in kwargs:
+                payload["accessRules"] = kwargs["access_rules"]
+
             for key, value in kwargs.items():
-                if key not in ['downloadable', 'access_rules']:
+                if key not in ["downloadable", "access_rules"]:
                     payload[key] = value
-            
+
             # Sign JWT token
             token = jwt.encode(
                 payload=payload,
                 key=private_key,
-                algorithm='RS256',
-                headers={'kid': key_id, 'alg': 'RS256'}
+                algorithm="RS256",
+                headers={"kid": key_id, "alg": "RS256"},
             )
-            
+
             return token
         else:
             # Environment keys not available, use StreamKeyManager
             raise ValueError("Environment keys not configured")
-            
+
     except Exception:
         # Fallback to StreamKeyManager
         manager = get_key_manager()
-        return manager.create_signed_jwt_token(video_id, expires_in=expires_in, **kwargs)
+        return manager.create_signed_jwt_token(
+            video_id, expires_in=expires_in, **kwargs
+        )
 
 
 def create_signed_token(video_id: str, expires_in: int = 1800, **kwargs) -> str:

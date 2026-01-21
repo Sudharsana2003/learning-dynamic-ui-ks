@@ -12,20 +12,21 @@ Usage: python test_performance.py
 """
 
 import json
-from django.contrib.auth.models import AnonymousUser
-from django.test import RequestFactory
-from user_progress.views import EpisodeVideoStreamView
-from contents.models import Episode
-from django.contrib.auth import get_user_model
 import os
 import sys
-import django
 import time
-from unittest.mock import patch, MagicMock
+from unittest.mock import patch
+
+import django
+from django.contrib.auth import get_user_model
+from django.test import RequestFactory
+
+from contents.models import Episode
+from user_progress.views import EpisodeVideoStreamView
 
 # Setup Django
-sys.path.append('/Users/nishalsingh/Documents/sources/kadhaishorts/backend')
-os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'core.settings')
+sys.path.append("/Users/nishalsingh/Documents/sources/kadhaishorts/backend")
+os.environ.setdefault("DJANGO_SETTINGS_MODULE", "core.settings")
 django.setup()
 
 
@@ -65,13 +66,15 @@ def test_stream_performance():
         # Setup request
         factory = RequestFactory()
         request_data = {
-            'episode_id': episode.id,
-            'duration_seconds': 7200,  # 2 hours
+            "episode_id": episode.id,
+            "duration_seconds": 7200,  # 2 hours
         }
 
-        request = factory.post('/api/video-stream/',
-                               data=json.dumps(request_data),
-                               content_type='application/json')
+        request = factory.post(
+            "/api/video-stream/",
+            data=json.dumps(request_data),
+            content_type="application/json",
+        )
         request.user = user
 
         view = EpisodeVideoStreamView()
@@ -80,7 +83,7 @@ def test_stream_performance():
         # Test 1: First request (might do metadata sync)
         print("🔄 Test 1: First stream request (potential metadata sync)")
 
-        with patch('threading.Thread') as mock_thread:
+        with patch("threading.Thread") as mock_thread:
             # Mock background thread to see if it's called
             response, duration = time_function(view.post, request)
 
@@ -102,11 +105,14 @@ def test_stream_performance():
         if response.status_code == 200:
             try:
                 data = json.loads(response.content)
-                stream_data = data.get('stream_data', {})
-                print(f"   🎯 Token duration: {stream_data.get('duration_seconds', 0)}s")
+                stream_data = data.get("stream_data", {})
                 print(
-                    f"   🔒 Stream URL generated: {'Yes' if stream_data.get('stream_url') else 'No'}")
-            except:
+                    f"   🎯 Token duration: {stream_data.get('duration_seconds', 0)}s"
+                )
+                print(
+                    f"   🔒 Stream URL generated: {'Yes' if stream_data.get('stream_url') else 'No'}"
+                )
+            except Exception:
                 pass
 
         # Test 3: Multiple rapid requests (simulate mobile app behavior)
@@ -137,11 +143,11 @@ def test_stream_performance():
         else:
             print("🔴 NEEDS OPTIMIZATION: Average response time over 1s")
 
-        print(f"   Target: < 500ms for good mobile experience")
+        print("   Target: < 500ms for good mobile experience")
         print(f"   Actual: {avg_time:.1f}ms average")
 
         # Check if background sync is working
-        if hasattr(episode, 'metadata_synced') and episode.metadata_synced:
+        if hasattr(episode, "metadata_synced") and episode.metadata_synced:
             print("✅ Metadata already synced - future requests will be faster")
         else:
             print("⚡ Background metadata sync will improve future performance")
@@ -149,6 +155,7 @@ def test_stream_performance():
     except Exception as e:
         print(f"❌ Error during testing: {e}")
         import traceback
+
         traceback.print_exc()
 
 

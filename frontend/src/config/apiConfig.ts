@@ -1,16 +1,15 @@
-import Constants from "expo-constants";
+import Constants from 'expo-constants';
 
 export const ENV = {
-  PRODUCTION: "production",
-  STAGING: "staging",
-  DEVELOPMENT: "development",
+  PRODUCTION: 'production',
+  STAGING: 'staging',
+  DEVELOPMENT: 'development',
 } as const;
 
-export type Environment = typeof ENV[keyof typeof ENV];
+export type Environment = (typeof ENV)[keyof typeof ENV];
 
 // --- Read from .env ---
-const CURRENT_ENV = (process.env.EXPO_PUBLIC_ENV ??
-  ENV.DEVELOPMENT) as Environment;
+const CURRENT_ENV = (process.env.EXPO_PUBLIC_ENV ?? ENV.DEVELOPMENT) as Environment;
 
 const RAW = {
   DEV: process.env.EXPO_PUBLIC_API_URL_DEV,
@@ -23,10 +22,10 @@ const RAW = {
 const getLocalApiBaseUrl = () => {
   const hostUri = Constants.expoConfig?.hostUri;
   if (hostUri) {
-    const host = hostUri.split(":")[0];
+    const host = hostUri.split(':')[0];
     return `http://${host}:8000`;
   }
-  return RAW.DEV ?? "http://127.0.0.1:8000";
+  return RAW.DEV ?? 'http://127.0.0.1:8000';
 };
 
 // --- Decide URL based on ENV ---
@@ -41,10 +40,7 @@ switch (CURRENT_ENV) {
     break;
   case ENV.DEVELOPMENT:
   default:
-    API_BASE_URL =
-      RAW.DEV_AUTODETECT?.toLowerCase() === "true"
-        ? getLocalApiBaseUrl()
-        : RAW.DEV!;
+    API_BASE_URL = RAW.DEV_AUTODETECT?.toLowerCase() === 'true' ? getLocalApiBaseUrl() : RAW.DEV!;
     break;
 }
 

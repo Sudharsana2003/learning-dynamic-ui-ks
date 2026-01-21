@@ -2,7 +2,7 @@ import { useState, useCallback } from 'react';
 
 /**
  * Modal State Machine Hook
- * 
+ *
  * Provides deterministic modal sequencing without timing dependencies.
  * Eliminates React Native modal stacking issues by ensuring only one modal
  * is active at a time and proper state transitions via lifecycle callbacks.
@@ -25,18 +25,21 @@ export const useModalStateMachine = () => {
   /**
    * Request to show a modal. If another modal is active, queues the request.
    */
-  const showModal = useCallback((modal: ModalState, data?: any) => {
-    if (activeModal !== 'none') {
-      // Queue the transition: close current, then open requested
-      setPendingModal(modal);
-      setPendingData(data);
-      setActiveModal('none'); // This will trigger onModalHide of current modal
-    } else {
-      // Open immediately
-      setActiveModal(modal);
-      setModalData(data);
-    }
-  }, [activeModal]);
+  const showModal = useCallback(
+    (modal: ModalState, data?: any) => {
+      if (activeModal !== 'none') {
+        // Queue the transition: close current, then open requested
+        setPendingModal(modal);
+        setPendingData(data);
+        setActiveModal('none'); // This will trigger onModalHide of current modal
+      } else {
+        // Open immediately
+        setActiveModal(modal);
+        setModalData(data);
+      }
+    },
+    [activeModal]
+  );
 
   /**
    * Close the currently active modal
@@ -66,11 +69,14 @@ export const useModalStateMachine = () => {
   /**
    * Get props for a specific modal component
    */
-  const getModalProps = useCallback((modal: ModalState) => ({
-    visible: activeModal === modal,
-    onModalHide: handleModalClosed,
-    data: activeModal === modal ? modalData : null,
-  }), [activeModal, modalData, handleModalClosed]);
+  const getModalProps = useCallback(
+    (modal: ModalState) => ({
+      visible: activeModal === modal,
+      onModalHide: handleModalClosed,
+      data: activeModal === modal ? modalData : null,
+    }),
+    [activeModal, modalData, handleModalClosed]
+  );
 
   /**
    * Transition directly between modals (for chained flows)
@@ -90,10 +96,10 @@ export const useModalStateMachine = () => {
     transitionToModal,
     handleModalClosed,
     getModalProps,
-    
+
     // Convenience getters for specific modals
     isEpisodesOpen: activeModal === 'episodes',
-    isUnlockOpen: activeModal === 'unlock', 
+    isUnlockOpen: activeModal === 'unlock',
     isSuccessOpen: activeModal === 'success',
     isBuyCoinsOpen: activeModal === 'buyCoins',
   };
@@ -106,8 +112,8 @@ export const createModalFlow = (transitions: ModalTransition[]) => {
   return {
     transitions,
     getNextModal: (currentModal: ModalState) => {
-      const transition = transitions.find(t => t.from === currentModal);
+      const transition = transitions.find((t) => t.from === currentModal);
       return transition?.to || 'none';
-    }
+    },
   };
 };

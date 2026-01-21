@@ -1,9 +1,9 @@
 /**
  * API Error Manager
- * 
+ *
  * Centralized error handling and cache invalidation for API requests.
  * Handles error categorization, retry logic, and automatic cache cleanup.
- * 
+ *
  * @version 1.0.0
  * @created 2025-10-01
  */
@@ -152,7 +152,7 @@ class ApiErrorManager {
    */
   private extractErrorMessage(error: AxiosError): string | null {
     const data = error.response?.data as any;
-    
+
     if (!data) return null;
 
     // Try common error message fields
@@ -178,7 +178,7 @@ class ApiErrorManager {
   private async invalidateRelevantCache(error: any): Promise<void> {
     try {
       const url = error.config?.url || '';
-      
+
       if (__DEV__) {
         console.log('[ApiErrorManager] Invalidating cache for error on:', url);
       }
@@ -204,10 +204,7 @@ class ApiErrorManager {
   /**
    * Calculate delay for retry attempt with exponential backoff
    */
-  public calculateRetryDelay(
-    attemptNumber: number,
-    config: Partial<RetryConfig> = {}
-  ): number {
+  public calculateRetryDelay(attemptNumber: number, config: Partial<RetryConfig> = {}): number {
     const finalConfig = { ...this.DEFAULT_RETRY_CONFIG, ...config };
     const delay = Math.min(
       finalConfig.initialDelay * Math.pow(finalConfig.backoffMultiplier, attemptNumber),
@@ -220,7 +217,11 @@ class ApiErrorManager {
   /**
    * Determine if an error should be retried
    */
-  public shouldRetry(error: ApiError, attemptNumber: number, config: Partial<RetryConfig> = {}): boolean {
+  public shouldRetry(
+    error: ApiError,
+    attemptNumber: number,
+    config: Partial<RetryConfig> = {}
+  ): boolean {
     const finalConfig = { ...this.DEFAULT_RETRY_CONFIG, ...config };
 
     if (attemptNumber >= finalConfig.maxRetries) {

@@ -1,6 +1,6 @@
 /**
  * Native Module Guards
- * 
+ *
  * This utility provides safe access to native modules that may not be available
  * in Expo Go development environment. All native module calls should go through
  * these guards to prevent runtime errors.
@@ -9,18 +9,21 @@
 // Safe Sentry wrapper
 export const safeSentry = {
   init: (config: any) => {
-    if (__DEV__) {
-      console.log('Sentry initialization skipped in development mode');
-      return;
-    }
     try {
       const Sentry = require('@sentry/react-native');
-      Sentry.init(config);
-      console.log('Sentry initialized successfully');
+      Sentry.init({
+        ...config,
+        environment: __DEV__ ? 'development' : config.environment || 'production',
+      });
+      console.log(
+        'Sentry initialized successfully in',
+        __DEV__ ? 'development' : 'production',
+        'mode'
+      );
     } catch (error) {
       console.log('Sentry not available:', error);
     }
-  }
+  },
 };
 
 // Safe RevenueCat wrapper
@@ -43,10 +46,10 @@ export const safePurchases = {
     try {
       const Purchases = require('react-native-purchases').default;
       const logLevelMap: { [key: string]: any } = {
-        'DEBUG': Purchases.LOG_LEVEL.DEBUG,
-        'INFO': Purchases.LOG_LEVEL.INFO,
-        'WARN': Purchases.LOG_LEVEL.WARN,
-        'ERROR': Purchases.LOG_LEVEL.ERROR
+        DEBUG: Purchases.LOG_LEVEL.DEBUG,
+        INFO: Purchases.LOG_LEVEL.INFO,
+        WARN: Purchases.LOG_LEVEL.WARN,
+        ERROR: Purchases.LOG_LEVEL.ERROR,
       };
       Purchases.setLogLevel(logLevelMap[level] || Purchases.LOG_LEVEL.DEBUG);
     } catch (error) {
@@ -89,10 +92,10 @@ export const safePurchases = {
       console.log('RevenueCat not available:', error);
       throw error;
     }
-  }
+  },
 };
 
-// Safe Clarity wrapper  
+// Safe Clarity wrapper
 export const safeClarity = {
   setOnSessionStartedCallback: (callback: (sessionId: string) => void) => {
     if (__DEV__) return;
@@ -120,7 +123,7 @@ export const safeClarity = {
     } catch (error) {
       console.log('Clarity not available:', error);
     }
-  }
+  },
 };
 
 // Safe Haptics wrapper
@@ -152,5 +155,5 @@ export const safeHaptics = {
     } catch (error) {
       console.log('Haptics not available:', error);
     }
-  }
+  },
 };

@@ -1,14 +1,11 @@
-import { useState, useEffect, useRef, useCallback } from "react";
-import { FlatList, ViewToken, Dimensions } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import * as Haptics from "expo-haptics";
-import type { Episode } from "./useEpisodeData";
-import { useScrollRestriction } from "./useScrollRestriction";
+import { useState, useEffect, useRef, useCallback } from 'react';
+import { FlatList, ViewToken, Dimensions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import * as Haptics from 'expo-haptics';
+import type { Episode } from './useEpisodeData';
+import { useScrollRestriction } from './useScrollRestriction';
 
-export const useVideoFeedNavigation = (
-  episodes: Episode[],
-  selectedEpisodeId?: number
-) => {
+export const useVideoFeedNavigation = (episodes: Episode[], selectedEpisodeId?: number) => {
   // Calculate initial index synchronously to prevent flickering
   const getInitialIndex = () => {
     if (episodes.length === 0 || !selectedEpisodeId) return 0;
@@ -40,15 +37,15 @@ export const useVideoFeedNavigation = (
     if (selectedIndex !== -1) {
       // Mark as initialized IMMEDIATELY to prevent metadata fetch for wrong episode
       hasInitialized.current = true;
-      
+
       // Only update if different to prevent unnecessary re-render
       if (activeIndex !== selectedIndex) {
         setActiveIndex(selectedIndex);
       }
-      
+
       // Enable interactions immediately so metadata fetch can proceed with correct index
       setIsReadyForInteraction(true);
-      
+
       // Scroll to it after a short delay for UI stability
       setTimeout(() => {
         flatListRef.current?.scrollToIndex({
@@ -107,13 +104,14 @@ export const useVideoFeedNavigation = (
   // Use scroll restriction hook:
   // 1. Prevent multi-episode swiping for ALL episodes (one swipe = one episode max)
   // 2. Block forward navigation completely if current episode is locked
-  const { onScroll, onScrollBeginDrag, onScrollEndDrag, onMomentumScrollEnd } = useScrollRestriction(
-    episodes,
-    activeIndex,
-    flatListRef,
-    (episode) => episode.locked === true, // Only restrict forward for locked episodes
-    itemHeight
-  );
+  const { onScroll, onScrollBeginDrag, onScrollEndDrag, onMomentumScrollEnd } =
+    useScrollRestriction(
+      episodes,
+      activeIndex,
+      flatListRef,
+      (episode) => episode.locked === true, // Only restrict forward for locked episodes
+      itemHeight
+    );
 
   return {
     activeIndex,

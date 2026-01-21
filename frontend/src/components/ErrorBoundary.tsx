@@ -1,20 +1,14 @@
 /**
  * Error Boundary Component
- * 
+ *
  * React Error Boundary that catches JavaScript errors anywhere in the component tree,
  * logs them to analytics, and displays a fallback UI.
- * 
+ *
  * Provides graceful degradation for unhandled errors with recovery options.
  */
 
 import React, { Component, ReactNode } from 'react';
-import {
-  View,
-  Text,
-  TouchableOpacity,
-  StyleSheet,
-  ScrollView,
-} from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import AnalyticsService from '../services/AnalyticsService';
@@ -98,14 +92,8 @@ export class ErrorBoundary extends Component<Props, State> {
       // Default fallback UI
       return (
         <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
-          <LinearGradient
-            colors={['#000000', '#1a0000', '#000000']}
-            style={styles.gradient}
-          >
-            <ScrollView
-              contentContainerStyle={styles.content}
-              showsVerticalScrollIndicator={false}
-            >
+          <LinearGradient colors={['#000000', '#1a0000', '#000000']} style={styles.gradient}>
+            <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
               {/* Error Icon */}
               <View style={styles.iconContainer}>
                 <Text style={styles.icon}>⚠️</Text>
@@ -116,7 +104,8 @@ export class ErrorBoundary extends Component<Props, State> {
 
               {/* Error Message */}
               <Text style={styles.message}>
-                We encountered an unexpected error. Don't worry, we've been notified and are working on it.
+                We encountered an unexpected error. Don't worry, we've been notified and are working
+                on it.
               </Text>
 
               {/* Debug Info (Dev Mode Only) */}
@@ -127,9 +116,7 @@ export class ErrorBoundary extends Component<Props, State> {
                     {this.state.error.name}: {this.state.error.message}
                   </Text>
                   {this.state.error.stack && (
-                    <Text style={styles.debugText}>
-                      {this.state.error.stack.substring(0, 500)}
-                    </Text>
+                    <Text style={styles.debugText}>{this.state.error.stack.substring(0, 500)}</Text>
                   )}
                   {this.state.errorInfo?.componentStack && (
                     <Text style={styles.debugText}>
@@ -141,18 +128,13 @@ export class ErrorBoundary extends Component<Props, State> {
 
               {/* Action Buttons */}
               <View style={styles.buttonContainer}>
-                <TouchableOpacity
-                  style={styles.primaryButton}
-                  onPress={this.resetError}
-                >
+                <TouchableOpacity style={styles.primaryButton} onPress={this.resetError}>
                   <Text style={styles.primaryButtonText}>Try Again</Text>
                 </TouchableOpacity>
               </View>
 
               {/* Help Text */}
-              <Text style={styles.helpText}>
-                If the problem persists, please restart the app.
-              </Text>
+              <Text style={styles.helpText}>If the problem persists, please restart the app.</Text>
             </ScrollView>
           </LinearGradient>
         </SafeAreaView>

@@ -1,4 +1,5 @@
 import random
+
 from django.core.management.base import BaseCommand
 from django.utils import timezone
 
@@ -71,7 +72,7 @@ class Command(BaseCommand):
         # Create Episodes
         for show in shows:
             for i in range(10):
-                episode = Episode.objects.create(
+                Episode.objects.create(
                     show=show,
                     title=f"Episode {i+1} for {show.title}",
                     episode_number=i + 1,
@@ -79,9 +80,8 @@ class Command(BaseCommand):
                     video_upload_url=None,
                     processing_status="ready",
                     coin_cost=random.randint(0, 100),
-                    unlock_time=timezone.now() + timezone.timedelta(
-                        days=random.randint(0, 10)
-                    ),
+                    unlock_time=timezone.now()
+                    + timezone.timedelta(days=random.randint(0, 10)),
                     genre=show.genre,
                     is_active=True,
                     created_at=timezone.now(),

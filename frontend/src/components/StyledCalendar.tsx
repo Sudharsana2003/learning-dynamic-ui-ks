@@ -1,19 +1,9 @@
-import React, { useMemo, useState, useEffect, useRef } from "react";
-import {
-  Modal,
-  View,
-  TouchableOpacity,
-  Text,
-  ScrollView,
-  Animated,
-} from "react-native";
-import { typography } from "theme/typography";
-import { useTranslation } from "react-i18next";
-import {
-  scaleSize,
-  scaleFontSize,
-  getResponsiveSpacing,
-} from "../utils/responsiveUtils";
+import React, { useMemo, useState, useEffect, useRef } from 'react';
+import { Modal, View, TouchableOpacity, Text, ScrollView, Animated } from 'react-native';
+import { typography } from 'theme/typography';
+import { useTranslation } from 'react-i18next';
+import { scaleSize, scaleFontSize, getResponsiveSpacing } from '../utils/responsiveUtils';
+import { useTheme } from '@/contexts/ThemeContext';
 
 interface StyledCalendarProps {
   visible: boolean;
@@ -27,7 +17,7 @@ interface StyledCalendarProps {
 
 const parseDob = (dob?: string): Date | null => {
   if (!dob) return null;
-  const parts = dob.split("/");
+  const parts = dob.split('/');
   if (parts.length !== 3) return null;
   const [dd, mm, yyyy] = parts.map(Number);
   const d = new Date(yyyy, mm - 1, dd);
@@ -35,8 +25,8 @@ const parseDob = (dob?: string): Date | null => {
 };
 
 const formatDob = (d: Date) => {
-  const dd = String(d.getDate()).padStart(2, "0");
-  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  const dd = String(d.getDate()).padStart(2, '0');
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
   const yyyy = d.getFullYear();
   return `${dd}/${mm}/${yyyy}`;
 };
@@ -50,36 +40,23 @@ const StyledCalendar: React.FC<StyledCalendarProps> = ({
   maxYearsAgo = 13,
 }) => {
   const { t } = useTranslation();
+  const { colors } = useTheme();
   const today = useMemo(() => new Date(), []);
 
   const maxSelectable = useMemo(
-    () =>
-      new Date(
-        today.getFullYear() - maxYearsAgo,
-        today.getMonth(),
-        today.getDate()
-      ),
+    () => new Date(today.getFullYear() - maxYearsAgo, today.getMonth(), today.getDate()),
     [today, maxYearsAgo]
   );
 
   const minSelectable = useMemo(
-    () =>
-      new Date(
-        today.getFullYear() - minYearsAgo,
-        today.getMonth(),
-        today.getDate()
-      ),
+    () => new Date(today.getFullYear() - minYearsAgo, today.getMonth(), today.getDate()),
     [today, minYearsAgo]
   );
 
   const initial = parseDob(value) || maxSelectable;
-  const [selectedMonth, setSelectedMonth] = useState<number>(
-    initial.getMonth()
-  );
+  const [selectedMonth, setSelectedMonth] = useState<number>(initial.getMonth());
   const [selectedDay, setSelectedDay] = useState<number>(initial.getDate());
-  const [selectedYear, setSelectedYear] = useState<number>(
-    initial.getFullYear()
-  );
+  const [selectedYear, setSelectedYear] = useState<number>(initial.getFullYear());
 
   useEffect(() => {
     const parsed = parseDob(value);
@@ -91,27 +68,23 @@ const StyledCalendar: React.FC<StyledCalendarProps> = ({
   }, [value]);
 
   const monthNames = [
-    t("styled_calendar.months.january"),
-    t("styled_calendar.months.february"),
-    t("styled_calendar.months.march"),
-    t("styled_calendar.months.april"),
-    t("styled_calendar.months.may"),
-    t("styled_calendar.months.june"),
-    t("styled_calendar.months.july"),
-    t("styled_calendar.months.august"),
-    t("styled_calendar.months.september"),
-    t("styled_calendar.months.october"),
-    t("styled_calendar.months.november"),
-    t("styled_calendar.months.december"),
+    t('styled_calendar.months.january'),
+    t('styled_calendar.months.february'),
+    t('styled_calendar.months.march'),
+    t('styled_calendar.months.april'),
+    t('styled_calendar.months.may'),
+    t('styled_calendar.months.june'),
+    t('styled_calendar.months.july'),
+    t('styled_calendar.months.august'),
+    t('styled_calendar.months.september'),
+    t('styled_calendar.months.october'),
+    t('styled_calendar.months.november'),
+    t('styled_calendar.months.december'),
   ];
 
   const years = useMemo(() => {
     const arr: number[] = [];
-    for (
-      let y = minSelectable.getFullYear();
-      y <= maxSelectable.getFullYear();
-      y++
-    ) {
+    for (let y = minSelectable.getFullYear(); y <= maxSelectable.getFullYear(); y++) {
       arr.push(y);
     }
     return arr;
@@ -143,16 +116,16 @@ const StyledCalendar: React.FC<StyledCalendarProps> = ({
         style={[
           typography.heading2,
           {
-            color: isSelected ? "#fff" : "#5C5C5C",
+            color: isSelected ? colors.text.primary : colors.text.muted,
             fontSize: scaleFontSize(18),
-            fontWeight: isSelected ? "600" : "400",
+            fontWeight: isSelected ? '600' : '400',
           },
         ]}
       >
         {monthName.slice(0, 3)}
       </Text>
     ),
-    []
+    [colors]
   );
 
   const renderDayItem = useMemo(
@@ -161,16 +134,16 @@ const StyledCalendar: React.FC<StyledCalendarProps> = ({
         style={[
           typography.heading2,
           {
-            color: isSelected ? "#fff" : "#5C5C5C",
+            color: isSelected ? colors.text.primary : colors.text.muted,
             fontSize: scaleFontSize(18),
-            fontWeight: isSelected ? "600" : "400",
+            fontWeight: isSelected ? '600' : '400',
           },
         ]}
       >
         {day}
       </Text>
     ),
-    []
+    [colors]
   );
 
   const renderYearItem = useMemo(
@@ -179,16 +152,16 @@ const StyledCalendar: React.FC<StyledCalendarProps> = ({
         style={[
           typography.heading2,
           {
-            color: isSelected ? "#fff" : "#5C5C5C",
+            color: isSelected ? colors.text.primary : colors.text.muted,
             fontSize: scaleFontSize(18),
-            fontWeight: isSelected ? "600" : "400",
+            fontWeight: isSelected ? '600' : '400',
           },
         ]}
       >
         {year}
       </Text>
     ),
-    []
+    [colors]
   );
 
   const handleMonthSelect = (monthName: string) => {
@@ -222,7 +195,7 @@ const StyledCalendar: React.FC<StyledCalendarProps> = ({
     renderItem: (
       item: any,
       isSelected: boolean,
-      position: "top" | "center" | "bottom"
+      position: 'top' | 'center' | 'bottom'
     ) => React.ReactNode;
   }) => {
     const scrollViewRef = useRef<ScrollView>(null);
@@ -236,7 +209,7 @@ const StyledCalendar: React.FC<StyledCalendarProps> = ({
     const gapHeight = scaleSize(36);
     const totalRowHeight = rowHeight + gapHeight; // scaleSize(84)
     const verticalPadding = columnHeight / 2 - rowHeight / 2; // Center the selected item properly
-    
+
     // Calculate max scroll position to prevent scrolling past last item
     const maxScrollY = (data.length - 1) * totalRowHeight;
 
@@ -257,14 +230,14 @@ const StyledCalendar: React.FC<StyledCalendarProps> = ({
           flex: 1,
           height: columnHeight,
           marginHorizontal: scaleSize(8),
-          position: "relative",
+          position: 'relative',
         }}
       >
         {/* Border lines - behind the ScrollView */}
         <View
           pointerEvents="none"
           style={{
-            position: "absolute",
+            position: 'absolute',
             top: 0,
             left: 0,
             right: 0,
@@ -275,25 +248,25 @@ const StyledCalendar: React.FC<StyledCalendarProps> = ({
           {/* Top border line */}
           <View
             style={{
-              position: "absolute",
+              position: 'absolute',
               top: totalRowHeight,
               left: 0,
               right: 0,
               height: 2,
-              backgroundColor: "#FFFFFF",
-              opacity: 1
+              backgroundColor: colors.text.primary,
+              opacity: 1,
             }}
           />
 
           {/* Bottom border line */}
           <View
             style={{
-              position: "absolute",
+              position: 'absolute',
               top: totalRowHeight * 2,
               left: 0,
               right: 0,
               height: 2,
-              backgroundColor: "#FFFFFF",
+              backgroundColor: colors.text.primary,
               opacity: 1,
             }}
           />
@@ -327,7 +300,7 @@ const StyledCalendar: React.FC<StyledCalendarProps> = ({
           onScroll={(event) => {
             // Update current scroll index in real-time for immediate visual feedback
             let offsetY = event.nativeEvent.contentOffset.y;
-            
+
             // Actively prevent scrolling past maxScrollY
             if (offsetY > maxScrollY + 1) {
               scrollViewRef.current?.scrollTo({ y: maxScrollY, animated: false });
@@ -336,22 +309,22 @@ const StyledCalendar: React.FC<StyledCalendarProps> = ({
               scrollViewRef.current?.scrollTo({ y: 0, animated: false });
               offsetY = 0;
             }
-            
+
             // Clamp offset to valid range
             if (offsetY < 0) offsetY = 0;
             if (offsetY > maxScrollY) offsetY = maxScrollY;
-            
+
             const index = Math.round(offsetY / totalRowHeight);
             const clampedIndex = Math.max(0, Math.min(index, data.length - 1));
-            
+
             if (clampedIndex !== currentScrollIndex) {
               setCurrentScrollIndex(clampedIndex);
             }
           }}
           onScrollEndDrag={(event) => {
             // Immediately clamp if user dragged past bounds
-            let offsetY = event.nativeEvent.contentOffset.y;
-            
+            const offsetY = event.nativeEvent.contentOffset.y;
+
             if (offsetY < 0) {
               scrollViewRef.current?.scrollTo({ y: 0, animated: false });
               setCurrentScrollIndex(0);
@@ -363,7 +336,7 @@ const StyledCalendar: React.FC<StyledCalendarProps> = ({
           onMomentumScrollBegin={(event) => {
             // Prevent momentum scroll if already at bounds
             const offsetY = event.nativeEvent.contentOffset.y;
-            
+
             if (offsetY <= 0) {
               scrollViewRef.current?.scrollTo({ y: 0, animated: false });
               setCurrentScrollIndex(0);
@@ -374,17 +347,17 @@ const StyledCalendar: React.FC<StyledCalendarProps> = ({
           }}
           onMomentumScrollEnd={(event) => {
             let offsetY = event.nativeEvent.contentOffset.y;
-            
+
             // Hard clamp to valid range
             if (offsetY < 0) {
               offsetY = 0;
             } else if (offsetY > maxScrollY) {
               offsetY = maxScrollY;
             }
-            
+
             const index = Math.round(offsetY / totalRowHeight);
             const clampedIndex = Math.max(0, Math.min(index, data.length - 1));
-            
+
             // Ensure we're at the exact target offset
             const targetOffset = clampedIndex * totalRowHeight;
             if (Math.abs(offsetY - targetOffset) > 2) {
@@ -393,15 +366,15 @@ const StyledCalendar: React.FC<StyledCalendarProps> = ({
                 animated: false,
               });
             }
-            
+
             // Update scroll index
             setCurrentScrollIndex(clampedIndex);
-            
+
             // Notify parent component of selection change
             if (data[clampedIndex] !== selectedValue) {
               onSelect(data[clampedIndex]);
             }
-            
+
             isScrolling.current = false;
           }}
         >
@@ -409,20 +382,20 @@ const StyledCalendar: React.FC<StyledCalendarProps> = ({
             // Use currentScrollIndex for immediate visual feedback during scroll
             const isSelected = index === currentScrollIndex;
             const relativePosition = index - currentScrollIndex;
-            let position: "top" | "center" | "bottom";
+            let position: 'top' | 'center' | 'bottom';
 
-            if (relativePosition === -1) position = "top";
-            else if (relativePosition === 0) position = "center";
-            else if (relativePosition === 1) position = "bottom";
-            else position = "center";
+            if (relativePosition === -1) position = 'top';
+            else if (relativePosition === 0) position = 'center';
+            else if (relativePosition === 1) position = 'bottom';
+            else position = 'center';
 
             return (
               <TouchableOpacity
                 key={`${index}-${item}`}
                 style={{
                   height: totalRowHeight,
-                  justifyContent: "center",
-                  alignItems: "center",
+                  justifyContent: 'center',
+                  alignItems: 'center',
                 }}
                 onPress={() => {
                   onSelect(item);
@@ -436,8 +409,8 @@ const StyledCalendar: React.FC<StyledCalendarProps> = ({
                 <View
                   style={{
                     height: rowHeight,
-                    justifyContent: "center",
-                    alignItems: "center",
+                    justifyContent: 'center',
+                    alignItems: 'center',
                     opacity: isSelected ? 1 : 0.5,
                   }}
                 >
@@ -452,33 +425,25 @@ const StyledCalendar: React.FC<StyledCalendarProps> = ({
   };
 
   return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="fade"
-      onRequestClose={onClose}
-    >
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <TouchableOpacity
         style={{
           flex: 1,
-          backgroundColor: "rgba(0,0,0,0.8)",
-          justifyContent: "center",
+          backgroundColor: 'rgba(0,0,0,0.8)',
+          justifyContent: 'center',
           padding: getResponsiveSpacing(20),
         }}
         activeOpacity={1}
         onPress={onClose}
       >
-        <TouchableOpacity
-          activeOpacity={1}
-          onPress={(e) => e.stopPropagation()}
-        >
+        <TouchableOpacity activeOpacity={1} onPress={(e) => e.stopPropagation()}>
           <View
             style={{
-              backgroundColor: "#000000",
+              backgroundColor: colors.background.primary,
               borderRadius: scaleSize(8),
               padding: getResponsiveSpacing(24),
               borderWidth: 0.3,
-              borderColor: "#FFFFFF",
+              borderColor: colors.text.primary,
               minHeight: scaleSize(240),
             }}
           >
@@ -487,7 +452,7 @@ const StyledCalendar: React.FC<StyledCalendarProps> = ({
               style={[
                 typography.heading1,
                 {
-                  color: "#fff",
+                  color: colors.text.primary,
                   marginBottom: getResponsiveSpacing(24),
                 },
               ]}
@@ -498,7 +463,7 @@ const StyledCalendar: React.FC<StyledCalendarProps> = ({
             {/* Spinner Container */}
             <View
               style={{
-                flexDirection: "row",
+                flexDirection: 'row',
                 height: scaleSize(216),
                 marginBottom: getResponsiveSpacing(24),
                 marginHorizontal: -scaleSize(8), // Compensate for column margins
@@ -532,13 +497,13 @@ const StyledCalendar: React.FC<StyledCalendarProps> = ({
             {/* Info Text */}
             <Text
               style={{
-                color: "#666",
+                color: colors.text.muted,
                 fontSize: scaleFontSize(12),
-                textAlign: "center",
+                textAlign: 'center',
                 marginBottom: getResponsiveSpacing(24),
               }}
             >
-              {t("styled_calendar.date_range_info", {
+              {t('styled_calendar.date_range_info', {
                 minYear: minSelectable.getFullYear(),
                 maxYear: maxSelectable.getFullYear(),
                 maxYearsAgo,
@@ -548,8 +513,8 @@ const StyledCalendar: React.FC<StyledCalendarProps> = ({
             {/* Buttons */}
             <View
               style={{
-                flexDirection: "row",
-                justifyContent: "flex-end",
+                flexDirection: 'row',
+                justifyContent: 'flex-end',
                 gap: getResponsiveSpacing(24),
               }}
             >
@@ -558,7 +523,7 @@ const StyledCalendar: React.FC<StyledCalendarProps> = ({
                   style={[
                     typography.bodyText,
                     {
-                      color: "#929596",
+                      color: colors.text.muted,
                       fontSize: scaleFontSize(16),
                     },
                   ]}
@@ -571,9 +536,9 @@ const StyledCalendar: React.FC<StyledCalendarProps> = ({
                   style={[
                     typography.bodyText,
                     {
-                      color: "#CF2E4E",
+                      color: colors.brand.primary,
                       fontSize: scaleFontSize(16),
-                      fontWeight: "600",
+                      fontWeight: '600',
                     },
                   ]}
                 >

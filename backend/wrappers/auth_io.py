@@ -1,9 +1,9 @@
-import base64
 import logging
 
-from django.conf import settings
 import requests
 from rest_framework_simplejwt.tokens import RefreshToken
+
+from django.conf import settings
 
 logger = logging.getLogger(__name__)
 
@@ -13,12 +13,13 @@ MESSAGE_CENTRAL_BASE_URL = "https://cpaas.messagecentral.com"
 class MessageCentralError(Exception):
     """
     Exception for Message Central API errors.
-    
+
     Attributes:
         message: User-friendly error message
         status_code: HTTP status code to return to client
         internal_message: Detailed error for logging (hidden from users)
     """
+
     def __init__(self, message, status_code=500, internal_message=None):
         self.message = message
         self.status_code = status_code
@@ -61,7 +62,7 @@ SERVER_ERROR_MESSAGES = [
 def classify_message_central_error(response):
     """
     Classifies a Message Central error response and returns appropriate error info.
-    
+
     Returns:
         tuple: (user_message, status_code, internal_message)
     """
@@ -69,7 +70,7 @@ def classify_message_central_error(response):
         data = response.json()
         response_code = data.get("responseCode")
         message = data.get("message", "")
-        
+
         # Check for server-side errors first (hide from user)
         message_lower = message.lower() if message else ""
         for server_error in SERVER_ERROR_MESSAGES:
@@ -77,70 +78,70 @@ def classify_message_central_error(response):
                 return (
                     "Internal server error.",
                     500,
-                    f"Message Central server issue: {message}"
+                    f"Message Central server issue: {message}",
                 )
-        
+
         # Check if it's a known user error by response code
         if response_code in USER_ERROR_CODES:
             return (
                 USER_ERROR_CODES[response_code],
                 400,
-                f"Message Central error code {response_code}: {message}"
+                f"Message Central error code {response_code}: {message}",
             )
-        
+
         # Check if it's a known user error by message
         if message in USER_ERROR_MESSAGES:
             return (
                 USER_ERROR_MESSAGES[message],
                 400,
-                f"Message Central message: {message}"
+                f"Message Central message: {message}",
             )
-        
+
         # 4xx from Message Central typically means client/auth error
         if 400 <= response.status_code < 500:
             user_message = message if message else "Request failed. Please try again."
             return (
                 user_message,
                 response.status_code,
-                f"Message Central 4xx error: {response.status_code} - {message}"
+                f"Message Central 4xx error: {response.status_code} - {message}",
             )
-        
+
         # 5xx or unknown errors - internal server error (hide details)
         return (
             "Internal server error.",
             500,
-            f"Message Central server error: {response.status_code} - {response.text[:200]}"
+            f"Message Central server error: {response.status_code} - {response.text[:200]}",
         )
-        
+
     except Exception as e:
         # JSON parsing failed - treat as server error
         return (
             "Internal server error.",
             500,
-            f"Failed to parse Message Central response: {str(e)}"
+            f"Failed to parse Message Central response: {str(e)}",
         )
 
 
 def get_otp_from_message_central(country_code, phone_number):
     """
     Requests OTP from Message Central API.
-    
+
     Returns:
         Response object on success
-        
+
     Raises:
         MessageCentralError: On network or configuration errors
     """
     auth_token = getattr(settings, "MSG_CENTRAL_AUTH_TOKEN", None)
-    
+
     if not auth_token:
         logger.error("MSG_CENTRAL_AUTH_TOKEN not configured")
         raise MessageCentralError(
             message="Internal server error.",
             status_code=500,
-            internal_message="MSG_CENTRAL_AUTH_TOKEN not configured in settings"
+            internal_message="MSG_CENTRAL_AUTH_TOKEN not configured in settings",
         )
-    
+
     url = f"{MESSAGE_CENTRAL_BASE_URL}/verification/v3/send"
 
     params = {
@@ -153,7 +154,7 @@ def get_otp_from_message_central(country_code, phone_number):
     headers = {
         "authToken": auth_token,
     }
-    
+
     try:
         response = requests.post(url, data=params, headers=headers)
         return response
@@ -162,30 +163,30 @@ def get_otp_from_message_central(country_code, phone_number):
         raise MessageCentralError(
             message="Internal server error.",
             status_code=500,
-            internal_message=f"Message Central request exception: {str(e)}"
+            internal_message=f"Message Central request exception: {str(e)}",
         )
 
 
 def validate_otp_by_message_central(verification_id, otp_code):
     """
     Validates OTP with Message Central API.
-    
+
     Returns:
         Response object on success
-        
+
     Raises:
         MessageCentralError: On network or configuration errors
     """
     auth_token = getattr(settings, "MSG_CENTRAL_AUTH_TOKEN", None)
-    
+
     if not auth_token:
         logger.error("MSG_CENTRAL_AUTH_TOKEN not configured")
         raise MessageCentralError(
             message="Internal server error.",
             status_code=500,
-            internal_message="MSG_CENTRAL_AUTH_TOKEN not configured in settings"
+            internal_message="MSG_CENTRAL_AUTH_TOKEN not configured in settings",
         )
-    
+
     url = f"{MESSAGE_CENTRAL_BASE_URL}/verification/v3/validateOtp"
 
     params = {
@@ -195,7 +196,7 @@ def validate_otp_by_message_central(verification_id, otp_code):
     headers = {
         "authToken": auth_token,
     }
-    
+
     try:
         response = requests.get(url, params=params, headers=headers)
         return response
@@ -204,7 +205,7 @@ def validate_otp_by_message_central(verification_id, otp_code):
         raise MessageCentralError(
             message="Internal server error.",
             status_code=500,
-            internal_message=f"Message Central request exception: {str(e)}"
+            internal_message=f"Message Central request exception: {str(e)}",
         )
 
 

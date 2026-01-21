@@ -1,7 +1,7 @@
 {% extends 'admin_dashboard/base.html' %}
 {% load static %}
 
-{% block title %}Top Users by Coins Spent - KadhaiShorts Admin{% endblock %}
+{% block title %}Top Users by Coins Spent - Kadhai Shorts Admin{% endblock %}
 
 {% block extra_css %}
 <style>
@@ -102,7 +102,7 @@
                 </div>
                 <div class="col-md-3">
                     <label class="form-label"><i class="fas fa-search"></i> Search User</label>
-                    <input type="text" name="user_search" class="form-control" 
+                    <input type="text" name="user_search" class="form-control"
                            placeholder="Username or email" value="{{ user_search }}">
                 </div>
                 <div class="col-md-3 d-flex align-items-end">
@@ -153,7 +153,7 @@
                             <div class="fw-bold text-success" style="font-size: 1.25rem;">{{ user.unique_episodes }}</div>
                         </div>
                         <div class="col-md-2 text-end">
-                            <a href="{% url 'admin_dashboard:user_detail' user.user__id %}" 
+                            <a href="{% url 'admin_dashboard:user_detail' user.user__id %}"
                                class="btn btn-sm btn-primary" title="View User Profile">
                                 <i class="fas fa-arrow-right me-1"></i> View
                             </a>

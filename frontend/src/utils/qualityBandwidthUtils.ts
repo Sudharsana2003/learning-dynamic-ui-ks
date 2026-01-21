@@ -1,6 +1,6 @@
 /**
  * Video Quality and Bandwidth Utilities
- * 
+ *
  * Provides static quality-to-bandwidth mappings for video player.
  * Quality selection is handled entirely in frontend; backend receives analytics only.
  * Cloudflare Stream handles adaptive bitrate streaming based on client hints.
@@ -8,12 +8,12 @@
 
 // Quality levels with bandwidth hints for frontend-managed adaptive streaming
 export const QUALITY_BANDWIDTH_MAP: { [key: string]: number | null } = {
-  "auto": null,     // Automatic quality selection
-  "1080p": 3.0,     // 3.0 Mbps for 1080p HD
-  "720p": 1.8,      // 1.8 Mbps for 720p HD  
-  "480p": 1.0,      // 1.0 Mbps for 480p SD
-  "360p": 0.6,      // 0.6 Mbps for 360p low
-  "240p": 0.3,      // 0.3 Mbps for 240p very low
+  auto: null, // Automatic quality selection
+  '1080p': 3.0, // 3.0 Mbps for 1080p HD
+  '720p': 1.8, // 1.8 Mbps for 720p HD
+  '480p': 1.0, // 1.0 Mbps for 480p SD
+  '360p': 0.6, // 0.6 Mbps for 360p low
+  '240p': 0.3, // 0.3 Mbps for 240p very low
 };
 
 /**
@@ -31,7 +31,7 @@ export const getBandwidthHint = (quality: string): number | null => {
  * @returns Valid quality or "auto" as fallback
  */
 export const validateQuality = (quality: string): string => {
-  return quality in QUALITY_BANDWIDTH_MAP ? quality : "auto";
+  return quality in QUALITY_BANDWIDTH_MAP ? quality : 'auto';
 };
 
 /**
@@ -39,10 +39,10 @@ export const validateQuality = (quality: string): string => {
  * @returns Array of quality objects with key and bandwidth
  */
 export const getAvailableQualities = () => {
-  return Object.keys(QUALITY_BANDWIDTH_MAP).map(key => ({
+  return Object.keys(QUALITY_BANDWIDTH_MAP).map((key) => ({
     key,
     bandwidth: QUALITY_BANDWIDTH_MAP[key],
-    isAuto: key === "auto"
+    isAuto: key === 'auto',
   }));
 };
 
@@ -52,7 +52,7 @@ export const getAvailableQualities = () => {
  * @returns True if quality needs bandwidth parameter
  */
 export const requiresBandwidthHint = (quality: string): boolean => {
-  return quality !== "auto" && quality in QUALITY_BANDWIDTH_MAP;
+  return quality !== 'auto' && quality in QUALITY_BANDWIDTH_MAP;
 };
 
 /**
@@ -62,7 +62,7 @@ export const requiresBandwidthHint = (quality: string): boolean => {
  */
 export const getQualityDisplayLabel = (quality: string): string => {
   const bandwidth = getBandwidthHint(quality);
-  if (quality === "auto") return "Auto";
+  if (quality === 'auto') return 'Auto';
   if (bandwidth) return `${quality} (${bandwidth} Mbps)`;
   return quality;
 };
@@ -87,14 +87,17 @@ export const applyCloudflareQuality = (baseUrl: string, quality: string): string
   if (!baseUrl) return baseUrl;
 
   // Strip any existing clientBandwidthHint param
-  const cleaned = baseUrl.replace(/([?&])clientBandwidthHint=\d+(\.\d+)?(&|$)/, (match, sep, _dec, tail) => {
-    // If there was a trailing & and it's end, remove dangling separators
-    if (tail === '&' || tail === '') {
-      // Remove the matched segment entirely, but ensure we don't leave ?& or &&
-      return sep === '?' ? '?' : ''; // We'll tidy redundant '?' later
-    }
-    return sep; // fallback
-  }).replace(/\?&/, '?').replace(/\?$/, '');
+  const cleaned = baseUrl
+    .replace(/([?&])clientBandwidthHint=\d+(\.\d+)?(&|$)/, (match, sep, _dec, tail) => {
+      // If there was a trailing & and it's end, remove dangling separators
+      if (tail === '&' || tail === '') {
+        // Remove the matched segment entirely, but ensure we don't leave ?& or &&
+        return sep === '?' ? '?' : ''; // We'll tidy redundant '?' later
+      }
+      return sep; // fallback
+    })
+    .replace(/\?&/, '?')
+    .replace(/\?$/, '');
 
   const normalizedQuality = validateQuality(quality);
   const bandwidth = getBandwidthHint(normalizedQuality);
@@ -116,21 +119,24 @@ export const applyCloudflareQuality = (baseUrl: string, quality: string): string
  * @param expiresAt ISO timestamp when current stream URL expires (optional)
  * @param bufferMinutes Minutes before expiry to treat as "expiring soon"
  */
-export const shouldRefreshBeforeQualityChange = (expiresAt?: string, bufferMinutes: number = 5): boolean => {
+export const shouldRefreshBeforeQualityChange = (
+  expiresAt?: string,
+  bufferMinutes: number = 5
+): boolean => {
   if (!expiresAt) return false;
   const now = Date.now();
   const exp = new Date(expiresAt).getTime();
-  return (exp - now) < bufferMinutes * 60 * 1000;
+  return exp - now < bufferMinutes * 60 * 1000;
 };
 
 /**
  * Applies quality selection to a Bunny CDN video URL by replacing the
  * filename pattern (e.g., playlist.m3u8 -> play_720p.mp4) while preserving
  * the signed token parameters.
- * 
+ *
  * Bunny URL pattern:
  * https://pull-zone.b-cdn.net/bcdn_token=...&expires=...&token_path=.../VIDEO_ID/playlist.m3u8
- * 
+ *
  * Quality variants:
  * - "auto" or adaptive -> playlist.m3u8 (HLS adaptive)
  * - "1080p" -> play_1080p.mp4
@@ -138,7 +144,7 @@ export const shouldRefreshBeforeQualityChange = (expiresAt?: string, bufferMinut
  * - "480p" -> play_480p.mp4
  * - "360p" -> play_360p.mp4
  * - "240p" -> play_240p.mp4
- * 
+ *
  * @param baseUrl Existing Bunny CDN URL with signed token
  * @param quality Desired quality level
  * @returns Updated URL with quality-specific filename
@@ -147,16 +153,17 @@ export const applyQualityToBunnyUrl = (baseUrl: string, quality: string): string
   if (!baseUrl) return baseUrl;
 
   const normalizedQuality = validateQuality(quality);
-  
+
   // For "auto", use adaptive HLS playlist
-  if (normalizedQuality === "auto") {
-    return baseUrl.replace(/\/play_\d+p\.mp4$/, '/playlist.m3u8')
-                  .replace(/\/playlist\.m3u8$/, '/playlist.m3u8'); // idempotent
+  if (normalizedQuality === 'auto') {
+    return baseUrl
+      .replace(/\/play_\d+p\.mp4$/, '/playlist.m3u8')
+      .replace(/\/playlist\.m3u8$/, '/playlist.m3u8'); // idempotent
   }
-  
+
   // For specific quality, use direct MP4 file
   const qualityFile = `play_${normalizedQuality}.mp4`;
-  
+
   // Replace existing filename with quality-specific one
   // Handles both clean URLs and URLs with query parameters
   return baseUrl.replace(/\/(playlist\.m3u8|play_\d+p\.mp4)(\?.*)?$/, (match, filename, query) => {

@@ -1,5 +1,5 @@
-import { Show } from "@/screens/SearchScreen";
-import apiClient from "api/apiClient";
+import { Show } from '@/screens/SearchScreen';
+import apiClient from 'api/apiClient';
 
 export interface SearchPaginationInfo {
   has_next_page: boolean;
@@ -16,15 +16,11 @@ export interface SearchResponse {
   query: string;
 }
 
-export const searchUserProgress = (
-  query: string, 
-  page: number = 1, 
-  limit: number = 20
-) => {
+export const searchUserProgress = (query: string, page: number = 1, limit: number = 20) => {
   const params = new URLSearchParams();
   if (query) params.append('q', query);
   params.append('page', page.toString());
   params.append('limit', limit.toString());
-  
+
   return apiClient.get<SearchResponse>(`/user_progress/search/?${params}`);
 };

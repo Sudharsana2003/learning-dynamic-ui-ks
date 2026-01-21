@@ -1,7 +1,10 @@
 from rest_framework import serializers
+
 from django.utils import timezone
-from .models import FCMDeviceToken, ExpoDeviceToken
-from contents.models import Show, Episode
+
+from contents.models import Episode, Show
+
+from .models import ExpoDeviceToken, FCMDeviceToken
 
 
 class FCMTokenSerializer(serializers.ModelSerializer):
@@ -69,7 +72,7 @@ class ExpoTokenSerializer(serializers.ModelSerializer):
 
     def validate_token(self, value):
         """Validate that the token is a proper Expo push token format"""
-        if not (value.startswith('ExponentPushToken[') and value.endswith(']')):
+        if not (value.startswith("ExponentPushToken[") and value.endswith("]")):
             raise serializers.ValidationError(
                 "Invalid Expo push token format. Must start with 'ExponentPushToken[' and end with ']'"
             )
@@ -146,9 +149,10 @@ class BulkNotificationSerializer(serializers.Serializer):
     title = serializers.CharField(max_length=100)
     body = serializers.CharField(max_length=200)
     data = serializers.JSONField(
-        required=False, help_text="Optional custom data payload")
+        required=False, help_text="Optional custom data payload"
+    )
     notification_type = serializers.ChoiceField(
-        choices=[('fcm', 'FCM'), ('expo', 'Expo Push API')],
-        default='expo',
-        help_text="Which notification service to use"
+        choices=[("fcm", "FCM"), ("expo", "Expo Push API")],
+        default="expo",
+        help_text="Which notification service to use",
     )

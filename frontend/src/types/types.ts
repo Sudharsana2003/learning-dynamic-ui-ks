@@ -10,6 +10,7 @@ export interface Show {
   tags: string;
   genre: Genre;
   episodes: Episode[];
+  trailers?: Trailer[];
 }
 
 export interface Episode {
@@ -25,6 +26,19 @@ export interface Episode {
   show: number;
   genre: number;
   locked?: boolean;
+}
+
+export interface Trailer {
+  id: number;
+  title: string;
+  show: number;
+  order: number;
+  primary_provider: string;
+  is_streamable: boolean;
+  is_active: boolean;
+  video_duration: number | null;
+  available_languages: string[];
+  created_at: string;
 }
 
 export interface Genre {

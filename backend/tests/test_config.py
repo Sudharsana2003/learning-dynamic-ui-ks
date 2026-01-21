@@ -3,9 +3,10 @@ Test configuration and utilities for KadhaiShorts backend tests.
 """
 
 import os
+
 import django
-from django.test.utils import get_runner
 from django.conf import settings
+from django.test.utils import get_runner
 
 
 class TestConfig:
@@ -13,27 +14,27 @@ class TestConfig:
 
     # Test discovery patterns
     TEST_PATTERNS = {
-        'unit': 'tests.unit.*',
-        'integration': 'tests.integration.*',
-        'functional': 'tests.functional.*'
+        "unit": "tests.unit.*",
+        "integration": "tests.integration.*",
+        "functional": "tests.functional.*",
     }
 
     # Module-specific test patterns
     MODULE_PATTERNS = {
-        'user_management': 'tests.unit.user_management.*',
-        'contents': 'tests.unit.contents.*',
-        'payment': 'tests.unit.payment_integration.*',
-        'coin_management': 'tests.unit.coin_management.*',
-        'video_streaming': 'tests.unit.video_streaming.*',
-        'api': 'tests.integration.api.*',
-        'cloudflare': 'tests.integration.cloudflare.*',
-        'security': 'tests.integration.security.*',
+        "user_management": "tests.unit.user_management.*",
+        "contents": "tests.unit.contents.*",
+        "payment": "tests.unit.payment_integration.*",
+        "coin_management": "tests.unit.coin_management.*",
+        "video_streaming": "tests.unit.video_streaming.*",
+        "api": "tests.integration.api.*",
+        "cloudflare": "tests.integration.cloudflare.*",
+        "security": "tests.integration.security.*",
     }
 
 
 def setup_test_environment():
     """Setup Django test environment"""
-    os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'core.settings')
+    os.environ.setdefault("DJANGO_SETTINGS_MODULE", "core.settings")
     django.setup()
 
 
@@ -59,12 +60,12 @@ def run_tests(pattern=None, verbosity=2, keepdb=False):
         else:
             test_labels = [pattern]
     else:
-        test_labels = ['tests']
+        test_labels = ["tests"]
 
     return test_runner.run_tests(test_labels)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     import sys
 
     if len(sys.argv) > 1:

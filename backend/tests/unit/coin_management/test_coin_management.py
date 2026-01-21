@@ -3,12 +3,11 @@ from decimal import Decimal
 from django.contrib.auth import get_user_model
 from django.db import transaction as db_transaction
 from django.test import TestCase, TransactionTestCase
-from django.utils import timezone
 
+from coin_management.models import CoinTransaction, UserCoin
 from contents.models import Episode, Genre, Show
 from payment_integration.models import CoinPackage
 from user_progress.models import UserEpisodeUnlock
-from coin_management.models import CoinTransaction, UserCoin
 
 User = get_user_model()
 

@@ -1,6 +1,6 @@
 /**
  * Continue Watching API Service
- * 
+ *
  * Provides API calls for continue watching functionality including
  * episode resume, series progress tracking, and watch position updates.
  */
@@ -78,7 +78,10 @@ export const continueWatchingAPI = {
   /**
    * Get episodes with partial progress for continue watching section
    */
-  getContinueWatchingEpisodes: async (limit = 10, genreId?: number): Promise<ContinueWatchingEpisode[]> => {
+  getContinueWatchingEpisodes: async (
+    limit = 10,
+    genreId?: number
+  ): Promise<ContinueWatchingEpisode[]> => {
     const params = new URLSearchParams({ limit: limit.toString() });
     if (genreId) {
       params.append('genre_id', genreId.toString());
@@ -90,7 +93,10 @@ export const continueWatchingAPI = {
   /**
    * Get series with their resume episode for carousel display
    */
-  getContinueWatchingSeries: async (limit = 6, genreId?: number): Promise<ContinueWatchingSeries[]> => {
+  getContinueWatchingSeries: async (
+    limit = 6,
+    genreId?: number
+  ): Promise<ContinueWatchingSeries[]> => {
     const params = new URLSearchParams({ limit: limit.toString() });
     if (genreId) {
       params.append('genre_id', genreId.toString());
@@ -107,7 +113,7 @@ export const continueWatchingAPI = {
       episode_id: data.episode_id,
       position_seconds: data.position_seconds,
       duration_seconds: data.duration_seconds,
-      device_type: data.device_type || 'mobile'
+      device_type: data.device_type || 'mobile',
     });
     return response.data;
   },
@@ -134,9 +140,12 @@ export const continueWatchingAPI = {
   },
 
   /**
-   * Get completed episodes that can be watched again  
+   * Get completed episodes that can be watched again
    */
-  getWatchAgainEpisodes: async (limit: number = 10, genreId?: number): Promise<WatchAgainEpisode[]> => {
+  getWatchAgainEpisodes: async (
+    limit: number = 10,
+    genreId?: number
+  ): Promise<WatchAgainEpisode[]> => {
     const params = new URLSearchParams({ limit: limit.toString() });
     if (genreId) {
       params.append('genre_id', genreId.toString());

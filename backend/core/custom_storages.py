@@ -1,9 +1,9 @@
-import os
 import logging
+import os
 from datetime import datetime, timedelta
 
+from azure.storage.blob import BlobSasPermissions, generate_blob_sas
 from storages.backends.azure_storage import AzureStorage
-from azure.storage.blob import generate_blob_sas, BlobSasPermissions
 
 logger = logging.getLogger(__name__)
 
@@ -38,11 +38,13 @@ class MediaStorage(AzureStorage):
                 blob_name=self._normalize_name(name),
                 account_key=self.account_key,
                 permission=BlobSasPermissions(read=True),
-                expiry=expiry_time
+                expiry=expiry_time,
             )
 
             # Construct complete signed URL with SAS token
-            return f"https://{self.account_name}.blob.core.windows.net/{self.azure_container}/{self._normalize_name(name)}?{sas_token}"
+            base_url = f"https://{self.account_name}.blob.core.windows.net"
+            blob_path = f"{self.azure_container}/{self._normalize_name(name)}"
+            return f"{base_url}/{blob_path}?{sas_token}"
 
         except Exception as e:
             logger.error(f"Failed to generate signed URL for {name}: {e}")
@@ -51,10 +53,14 @@ class MediaStorage(AzureStorage):
 
 
 class StaticStorage(AzureStorage):
-    account_name = os.environ.get("AZURE_STATIC_STORAGE_ACCOUNT_NAME",
-                                  os.environ.get("AZURE_STORAGE_ACCOUNT_NAME"))
-    account_key = os.environ.get("AZURE_STATIC_STORAGE_ACCOUNT_KEY",
-                                 os.environ.get("AZURE_STORAGE_ACCOUNT_KEY"))
+    account_name = os.environ.get(
+        "AZURE_STATIC_STORAGE_ACCOUNT_NAME",
+        os.environ.get("AZURE_STORAGE_ACCOUNT_NAME"),
+    )
+    account_key = os.environ.get(
+        "AZURE_STATIC_STORAGE_ACCOUNT_KEY", os.environ.get("AZURE_STORAGE_ACCOUNT_KEY")
+    )
     azure_container = os.environ.get(
-        "AZURE_STATIC_STORAGE_CONTAINER", "kadhaishortsstatic")
+        "AZURE_STATIC_STORAGE_CONTAINER", "kadhaishortsstatic"
+    )
     file_overwrite = True  # Static files can be overwritten

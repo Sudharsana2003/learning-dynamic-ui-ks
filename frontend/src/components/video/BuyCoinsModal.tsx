@@ -1,18 +1,13 @@
-import React, { useEffect, useState, useCallback } from "react";
-import {
-  View,
-  Text,
-  TouchableOpacity,
-  FlatList,
-  StyleSheet,
-} from "react-native";
-import Modal from "react-native-modal";
-import CoinIcon from "@assets/videoPlayer/episodeDrawerIcons/CoinIcon.svg";
-import { getCoinPackages } from "../../api/payment";
-import { PurchaseService, CoinPackage } from "../../services/PurchaseService";
-import { LinearGradient } from "expo-linear-gradient";
-import { typography } from "theme/typography";
-import { useTranslation } from "react-i18next";
+import React, { useEffect, useState, useCallback } from 'react';
+import { View, Text, TouchableOpacity, FlatList, StyleSheet } from 'react-native';
+import Modal from 'react-native-modal';
+import CoinIcon from '@assets/videoPlayer/episodeDrawerIcons/CoinIcon.svg';
+import { getCoinPackages } from '../../api/payment';
+import { PurchaseService, CoinPackage } from '../../services/PurchaseService';
+import { LinearGradient } from 'expo-linear-gradient';
+import { typography } from 'theme/typography';
+import { useTranslation } from 'react-i18next';
+import { useTheme } from '../../contexts/ThemeContext';
 
 interface BuyCoinsModalProps {
   visible: boolean;
@@ -32,6 +27,7 @@ const BuyCoinsModal: React.FC<BuyCoinsModalProps> = ({
   onModalHide,
 }) => {
   const { t } = useTranslation();
+  const { colors } = useTheme();
   const [packages, setPackages] = useState<CoinPackage[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -43,8 +39,8 @@ const BuyCoinsModal: React.FC<BuyCoinsModalProps> = ({
       const response = await getCoinPackages();
       setPackages(response.data);
     } catch (error) {
-      console.error("Failed to fetch coin packages:", error);
-      setError(t("buy_coins_modal.failed_to_load_packages"));
+      console.error('Failed to fetch coin packages:', error);
+      setError(t('buy_coins_modal.failed_to_load_packages'));
     } finally {
       setLoading(false);
     }
@@ -64,7 +60,7 @@ const BuyCoinsModal: React.FC<BuyCoinsModalProps> = ({
         // Trigger success callback and close modal
         onPurchaseSuccess();
         onClose();
-      }
+      },
     });
   };
 
@@ -77,48 +73,38 @@ const BuyCoinsModal: React.FC<BuyCoinsModalProps> = ({
         onClose();
         setError(null);
       }}
-      swipeDirection={["down"]}
+      swipeDirection={['down']}
       backdropOpacity={0.5}
       animationInTiming={500}
       animationOutTiming={500}
-      style={{ justifyContent: "flex-end", margin: 0 }}
-      accessibilityLabel={t("buy_coins_modal.accessibility_label")}
+      style={{ justifyContent: 'flex-end', margin: 0 }}
+      accessibilityLabel={t('buy_coins_modal.accessibility_label')}
       onModalHide={onModalHide}
     >
-      <View style={styles.container}>
+      <View style={[styles.container, { backgroundColor: colors.background.secondary }]}>
         {/* Drag Handle */}
-        <View style={styles.dragHandle} />
+        <View style={[styles.dragHandle, { backgroundColor: colors.border.primary }]} />
         <Text style={[typography.heading1, { marginBottom: 20 }]}>
-          {t("buy_coins_modal.title")}
+          {t('buy_coins_modal.title')}
         </Text>
 
         {/* Episode & Balance Info */}
         <View style={styles.infoRowWrapper}>
           <View style={[styles.infoRow, { marginRight: 20 }]}>
             <Text style={[typography.smallText, { marginRight: 4 }]}>
-              {t("buy_coins_modal.this_episode")}{" "}
+              {t('buy_coins_modal.this_episode')}{' '}
             </Text>
             <CoinIcon style={{ marginTop: 3 }} width={16} height={16} />
-            <Text
-              style={[
-                typography.smallText,
-                { fontWeight: "bold", marginLeft: 4 },
-              ]}
-            >
+            <Text style={[typography.smallText, { fontWeight: 'bold', marginLeft: 4 }]}>
               {episodeCost}
             </Text>
           </View>
           <View style={styles.infoRow}>
             <Text style={[typography.smallText, { marginRight: 4 }]}>
-              {t("buy_coins_modal.balance")}{" "}
+              {t('buy_coins_modal.balance')}{' '}
             </Text>
             <CoinIcon style={{ marginTop: 3 }} width={16} height={16} />
-            <Text
-              style={[
-                typography.smallText,
-                { fontWeight: "bold", marginLeft: 4 },
-              ]}
-            >
+            <Text style={[typography.smallText, { fontWeight: 'bold', marginLeft: 4 }]}>
               {userBalance}
             </Text>
           </View>
@@ -129,19 +115,14 @@ const BuyCoinsModal: React.FC<BuyCoinsModalProps> = ({
           <Text
             style={[
               typography.smallText,
-              { color: "#bbb", textAlign: "center", marginBottom: 8 },
+              { color: colors.text.muted, textAlign: 'center', marginBottom: 8 },
             ]}
           >
-            {t("buy_coins_modal.loading")}
+            {t('buy_coins_modal.loading')}
           </Text>
         )}
         {error ? (
-          <Text
-            style={[
-              typography.smallText,
-              { color: "#E23D3D", marginBottom: 8 },
-            ]}
-          >
+          <Text style={[typography.smallText, { color: colors.status.error, marginBottom: 8 }]}>
             {error}
           </Text>
         ) : null}
@@ -160,16 +141,14 @@ const BuyCoinsModal: React.FC<BuyCoinsModalProps> = ({
               disabled={loading}
             >
               <LinearGradient
-                colors={["#484445", "#8F8D83"]}
+                colors={['#484445', '#8F8D83']}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 1 }}
                 style={styles.packageCard}
               >
                 <View style={styles.coinRow}>
                   <CoinIcon style={{ marginTop: 4 }} width={20} height={20} />
-                  <Text style={[typography.heading2, { marginLeft: 6 }]}>
-                    {item.coins}
-                  </Text>
+                  <Text style={[typography.heading2, { marginLeft: 6 }]}>{item.coins}</Text>
                   {item.bonus_coins ? (
                     <Text style={[typography.smallText, { marginLeft: 6 }]}>
                       +{item.bonus_coins}
@@ -177,7 +156,7 @@ const BuyCoinsModal: React.FC<BuyCoinsModalProps> = ({
                   ) : null}
                 </View>
                 <Text style={typography.smallText}>
-                  {item.currency === "INR" ? "₹" : "$"} {item.price}
+                  {item.currency === 'INR' ? '₹' : '$'} {item.price}
                 </Text>
               </LinearGradient>
             </TouchableOpacity>
@@ -190,42 +169,29 @@ const BuyCoinsModal: React.FC<BuyCoinsModalProps> = ({
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: "#1C1C1C",
     borderTopLeftRadius: 16,
     borderTopRightRadius: 16,
     paddingHorizontal: 20,
     paddingTop: 12,
-    maxHeight: "70%",
+    maxHeight: '70%',
   },
   dragHandle: {
-    alignSelf: "center",
+    alignSelf: 'center',
     width: 40,
     height: 4,
     borderRadius: 2,
-    backgroundColor: "#555",
     marginBottom: 12,
   },
   infoRowWrapper: {
-    flexDirection: "row",
+    flexDirection: 'row',
     marginBottom: 16,
   },
-  infoRow: { flexDirection: "row" },
-  loading: {
-    color: "#bbb",
-    fontSize: 15,
-    marginBottom: 8,
-    textAlign: "center",
-  },
-  error: {
-    color: "#E23D3D",
-    fontSize: 15,
-    marginBottom: 8,
-  },
+  infoRow: { flexDirection: 'row' },
   row: {
-    justifyContent: "space-between",
+    justifyContent: 'space-between',
   },
   packageWrapper: {
-    width: "48%",
+    width: '48%',
     marginVertical: 2,
     marginHorizontal: 2,
   },
@@ -234,7 +200,7 @@ const styles = StyleSheet.create({
     marginVertical: 2,
     padding: 8,
   },
-  coinRow: { flexDirection: "row", alignItems: "center", marginBottom: 6 },
+  coinRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 6 },
 });
 
 export default BuyCoinsModal;

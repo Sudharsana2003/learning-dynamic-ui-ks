@@ -14,7 +14,7 @@ Then use like:
 USAGE EXAMPLES:
 
 1. Button with permission check:
-   {% include 'admin_dashboard/includes/permission_button_macro.html' with 
+   {% include 'admin_dashboard/includes/permission_button_macro.html' with
        has_permission=user_permissions.content.can_create
        url='admin_dashboard:show_create'
        text='Create New Show'
@@ -24,9 +24,9 @@ USAGE EXAMPLES:
    %}
 
 2. Link with permission check:
-   {% include 'admin_dashboard/includes/permission_link_macro.html' with 
+   {% include 'admin_dashboard/includes/permission_link_macro.html' with
        has_permission=user_permissions.content.can_update
-       url='admin_dashboard:show_edit' 
+       url='admin_dashboard:show_edit'
        url_id=show.id
        text='Edit'
        icon='fa-edit'
@@ -34,7 +34,7 @@ USAGE EXAMPLES:
    %}
 
 3. Icon button (small):
-   {% include 'admin_dashboard/includes/permission_icon_button.html' with 
+   {% include 'admin_dashboard/includes/permission_icon_button.html' with
        has_permission=user_permissions.content.can_delete
        url='admin_dashboard:show_delete'
        url_id=show.id

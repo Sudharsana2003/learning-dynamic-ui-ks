@@ -1,7 +1,7 @@
 {% extends 'admin_dashboard/base.html' %}
 {% load static %}
 
-{% block title %}{% if is_edit %}Edit Genre{% else %}Create Genre{% endif %} - KathaiShorts Admin{% endblock %}
+{% block title %}{% if is_edit %}Edit Genre{% else %}Create Genre{% endif %} - Kadhai Shorts Admin{% endblock %}
 
 {% block content %}
 <div class="mb-4">
@@ -21,29 +21,100 @@
 <div class="row">
     <div class="col-md-8">
         <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">Genre Information</h5>
+                <!-- Language Navigation Pills -->
+                <ul class="nav nav-pills" id="languageTabs" role="tablist">
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link active" id="en-tab" data-bs-toggle="pill" data-bs-target="#en-content" type="button" role="tab">
+                            EN <span class="translation-indicator" data-lang="en">✓</span>
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="ta-tab" data-bs-toggle="pill" data-bs-target="#ta-content" type="button" role="tab">
+                            TA <span class="translation-indicator" data-lang="ta">✓</span>
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="te-tab" data-bs-toggle="pill" data-bs-target="#te-content" type="button" role="tab">
+                            TE <span class="translation-indicator" data-lang="te">✓</span>
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="kn-tab" data-bs-toggle="pill" data-bs-target="#kn-content" type="button" role="tab">
+                            KN <span class="translation-indicator" data-lang="kn">✓</span>
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="ml-tab" data-bs-toggle="pill" data-bs-target="#ml-content" type="button" role="tab">
+                            ML <span class="translation-indicator" data-lang="ml">✓</span>
+                        </button>
+                    </li>
+                </ul>
+            </div>
             <div class="card-body">
-                <form method="post" enctype="multipart/form-data">
+                <form method="post" enctype="multipart/form-data" id="genreForm" data-unsaved-guard>
                     {% csrf_token %}
-                    
-                    <!-- Genre Name -->
-                    <div class="mb-3">
-                        <label for="name" class="form-label">
-                            Genre Name <span class="text-danger">*</span>
-                        </label>
-                        <input type="text" class="form-control" id="name" name="name" 
-                               value="{% if is_edit %}{{ genre.name }}{% elif form_data %}{{ form_data.name }}{% endif %}" 
-                               required maxlength="50" autofocus
-                               {% if is_edit and not user_permissions.content.can_update %}disabled readonly{% elif not is_edit and not user_permissions.content.can_create %}disabled readonly{% endif %}>
-                        <small class="form-text text-muted">
-                            Enter a unique genre name (e.g., "Action", "Drama", "Comedy")
-                        </small>
+
+                    <!-- Multi-Language Content Section -->
+                    <div class="mb-4">
+                        <h6 class="mb-3">
+                            <i class="fas fa-language"></i> Genre Name (Multi-Language)
+                        </h6>
+
+                        <div class="tab-content" id="languageTabContent">
+                            {% for lang_code, lang_name in languages %}
+                            <div class="tab-pane fade {% if lang_code == 'en' %}show active{% endif %}"
+                                 id="{{ lang_code }}-content"
+                                 role="tabpanel">
+
+                                <h5 class="mb-3">{{ lang_name }} Version</h5>
+
+                                <div class="mb-3">
+                                    <label for="name{% if lang_code != 'en' %}_{{ lang_code }}{% endif %}" class="form-label">
+                                        Genre Name {% if lang_code == 'en' %}<span class="text-danger">*</span>{% endif %}
+                                    </label>
+                                    <input type="text"
+                                           class="form-control name-field"
+                                           id="name{% if lang_code != 'en' %}_{{ lang_code }}{% endif %}"
+                                           name="name{% if lang_code != 'en' %}_{{ lang_code }}{% endif %}"
+                                           data-lang="{{ lang_code }}"
+                                           maxlength="50"
+                                           {% if lang_code == 'en' %}required autofocus{% endif %}
+                                           {% if is_edit and genre %}
+                                               {% if lang_code == 'en' %}value="{{ genre.name|default:'' }}"
+                                               {% elif lang_code == 'ta' %}value="{{ genre.name_ta|default:'' }}"
+                                               {% elif lang_code == 'te' %}value="{{ genre.name_te|default:'' }}"
+                                               {% elif lang_code == 'kn' %}value="{{ genre.name_kn|default:'' }}"
+                                               {% elif lang_code == 'ml' %}value="{{ genre.name_ml|default:'' }}"{% endif %}
+                                           {% endif %}
+                                           placeholder="Enter genre name in {{ lang_name }}..."
+                                           {% if is_edit and not user_permissions.content.can_update %}disabled readonly{% elif not is_edit and not user_permissions.content.can_create %}disabled readonly{% endif %}>
+                                    <div class="form-text">
+                                        {% if lang_code == 'en' %}
+                                            Enter a unique genre name (e.g., "Action", "Drama", "Comedy") - Required
+                                        {% else %}
+                                            Translated genre name for {{ lang_name }} speakers (optional)
+                                        {% endif %}
+                                    </div>
+                                </div>
+                            </div>
+                            {% endfor %}
+                        </div>
                     </div>
+
+                    <hr class="my-4">
+
+                    <!-- Other Genre Settings -->
+                    <h6 class="mb-3">
+                        <i class="fas fa-cog"></i> Genre Settings
+                    </h6>
 
                     <!-- Display Order -->
                     <div class="mb-3">
                         <label for="display_order" class="form-label">Display Order</label>
-                        <input type="number" class="form-control" id="display_order" name="display_order" 
-                               value="{% if is_edit %}{{ genre.display_order }}{% elif form_data %}{{ form_data.display_order }}{% else %}0{% endif %}" 
+                        <input type="number" class="form-control" id="display_order" name="display_order"
+                               value="{% if is_edit %}{{ genre.display_order }}{% elif form_data %}{{ form_data.display_order }}{% else %}0{% endif %}"
                                min="0"
                                {% if is_edit and not user_permissions.content.can_update %}disabled readonly{% elif not is_edit and not user_permissions.content.can_create %}disabled readonly{% endif %}>
                         <small class="form-text text-muted">
@@ -56,12 +127,12 @@
                         <label for="tag_image" class="form-label">Genre Image</label>
                         {% if is_edit and genre.tag_image %}
                         <div class="mb-2">
-                            <img src="{{ genre.tag_image.url }}" alt="{{ genre.name }}" 
+                            <img src="{{ genre.tag_image.url }}" alt="{{ genre.name }}"
                                  style="max-width: 200px; max-height: 200px; object-fit: cover; border-radius: 8px;">
                             <p class="text-muted small mt-1">Current image{% if user_permissions.content.can_update %} (upload a new one to replace){% endif %}</p>
                         </div>
                         {% endif %}
-                        <input type="file" class="form-control" id="tag_image" name="tag_image" 
+                        <input type="file" class="form-control" id="tag_image" name="tag_image"
                                accept="image/*"
                                {% if is_edit and not user_permissions.content.can_update %}disabled{% elif not is_edit and not user_permissions.content.can_create %}disabled{% endif %}>
                         <small class="form-text text-muted">
@@ -72,7 +143,7 @@
                     <!-- Active Status -->
                     <div class="mb-3">
                         <div class="form-check">
-                            <input type="checkbox" class="form-check-input" id="is_active" name="is_active" 
+                            <input type="checkbox" class="form-check-input" id="is_active" name="is_active"
                                    {% if is_edit %}{% if genre.is_active %}checked{% endif %}{% else %}checked{% endif %}
                                    {% if is_edit and not user_permissions.content.can_update %}disabled{% elif not is_edit and not user_permissions.content.can_create %}disabled{% endif %}>
                             <label class="form-check-label" for="is_active">
@@ -86,7 +157,7 @@
 
                     <!-- Actions -->
                     <div class="d-flex gap-2">
-                        <button type="submit" class="btn btn-primary" 
+                        <button type="submit" class="btn btn-primary"
                                 {% if is_edit and not user_permissions.content.can_update %}disabled{% elif not is_edit and not user_permissions.content.can_create %}disabled{% endif %}>
                             <i class="fas fa-save me-2"></i>
                             {% if is_edit %}Update Genre{% else %}Create Genre{% endif %}
@@ -144,4 +215,91 @@
         </div>
     </div>
 </div>
+{% endblock %}
+
+{% block extra_js %}
+<style>
+    .translation-indicator {
+        display: inline-block;
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+        text-align: center;
+        line-height: 16px;
+        font-size: 10px;
+        margin-left: 4px;
+        background-color: #28a745;
+        color: white;
+    }
+
+    .translation-indicator.empty {
+        background-color: #6c757d;
+        opacity: 0.5;
+    }
+
+    .nav-pills .nav-link {
+        font-size: 14px;
+        padding: 8px 16px;
+        margin-right: 5px;
+    }
+
+    .tab-content {
+        min-height: auto;
+    }
+</style>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Move cursor to end of input value on autofocus (for edit mode)
+    const autofocusInput = document.querySelector('input[autofocus]');
+    if (autofocusInput && autofocusInput.value) {
+        const len = autofocusInput.value.length;
+        autofocusInput.setSelectionRange(len, len);
+    }
+
+    // Update translation indicators based on field content
+    function updateTranslationIndicators() {
+        document.querySelectorAll('.name-field').forEach(field => {
+            const lang = field.dataset.lang;
+            const indicator = document.querySelector(`.translation-indicator[data-lang="${lang}"]`);
+            if (indicator) {
+                if (field.value.trim()) {
+                    indicator.classList.remove('empty');
+                    indicator.textContent = '✓';
+                } else {
+                    indicator.classList.add('empty');
+                    indicator.textContent = '○';
+                }
+            }
+        });
+    }
+
+    // Initial check on page load
+    updateTranslationIndicators();
+
+    // Listen to input events on all name fields
+    document.querySelectorAll('.name-field').forEach(field => {
+        field.addEventListener('input', updateTranslationIndicators);
+    });
+
+    // Form validation - ensure at least English name is provided
+    const form = document.getElementById('genreForm');
+    if (form) {
+        form.addEventListener('submit', function(e) {
+            const englishName = document.querySelector('input[name="name"]');
+            if (!englishName.value.trim()) {
+                e.preventDefault();
+                alert('English genre name is required!');
+                // Switch to English tab
+                const enTab = document.getElementById('en-tab');
+                if (enTab) {
+                    const tab = new bootstrap.Tab(enTab);
+                    tab.show();
+                }
+                englishName.focus();
+            }
+        });
+    }
+});
+</script>
 {% endblock %}

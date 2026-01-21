@@ -1,32 +1,26 @@
-import { useState, useEffect, useMemo, createContext, useRef } from "react";
-import { Text, StatusBar, Platform } from "react-native";
-import {
-  NavigationContainer,
-  useNavigationContainerRef,
-} from "@react-navigation/native";
-import { createNativeStackNavigator } from "@react-navigation/native-stack";
-import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
-import { safeClarity } from "./src/utils/nativeModuleGuards";
-import { isClarityEnabled } from "./src/utils/clarityUtils";
-import {
-  setNavigationRef,
-  setSignOutFunction,
-  setPopupContextRef,
-} from "./src/utils/sessionUtils";
-import { setPopupContext } from "./src/utils/errorHandlers";
-import {
-  useAnalyticsInitialization,
-  useAppLifecycleAnalytics,
-} from "./src/hooks/useAnalytics";
-import AnalyticsDebugMenu from "./src/components/AnalyticsDebugMenu";
-import { TokenDebugPanel } from "./src/components/TokenDebugPanel";
-import { usePerformanceAnalytics } from "./src/hooks/usePerformanceAnalytics";
-import { useAppInitialization } from "./src/hooks/useAppInitialization";
-import InitializationErrorScreen from "./src/components/InitializationErrorScreen";
-import ErrorBoundary from "./src/components/ErrorBoundary";
-import { authManager } from "./src/utils/AuthManager";
-import { initializePostHog } from "./src/services/posthog";
-import "./src/i18n";
+import { useState, useEffect, useMemo, createContext, useRef } from 'react';
+import { Text, StatusBar, Platform } from 'react-native';
+import { NavigationContainer, useNavigationContainerRef } from '@react-navigation/native';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { safeClarity } from './src/utils/nativeModuleGuards';
+import { isClarityEnabled } from './src/utils/clarityUtils';
+import { setNavigationRef, setSignOutFunction, setPopupContextRef } from './src/utils/sessionUtils';
+import { setPopupContext } from './src/utils/errorHandlers';
+import { useAnalyticsInitialization, useAppLifecycleAnalytics } from './src/hooks/useAnalytics';
+import AnalyticsDebugMenu from './src/components/AnalyticsDebugMenu';
+import { TokenDebugPanel } from './src/components/TokenDebugPanel';
+import ThemeDebugMenu from './src/components/ThemeDebugMenu';
+import { usePerformanceAnalytics } from './src/hooks/usePerformanceAnalytics';
+import { useAppInitialization } from './src/hooks/useAppInitialization';
+import InitializationErrorScreen from './src/components/InitializationErrorScreen';
+import ErrorBoundary from './src/components/ErrorBoundary';
+import { authManager } from './src/utils/AuthManager';
+import { initializePostHog } from './src/services/posthog';
+import { hasCompletedOnboarding } from "./src/utils/onboardingStorage";
+import { useTheme } from "./src/contexts/ThemeContext";
+import './src/i18n';
 
 /**
  * Native Module Development Protection
@@ -46,6 +40,7 @@ import "./src/i18n";
 // Screens
 import PhoneNumberVerifyScreen from "./src/screens/PhoneNumberVerifyScreen";
 import AddUserInfoScreen from "./src/screens/AddUserInfoScreen";
+import OnboardingScreen from "./src/screens/OnboardingScreen";
 import OtpVerificationScreen from "./src/screens/OtpVerificationScreen";
 import VerificationSuccessScreen from "./src/screens/VerificationSuccessScreen";
 import VideoFeedScreen from "./src/screens/VideoFeedScreen";
@@ -54,18 +49,28 @@ import SelectLanguageScreen from "./src/screens/SelectLanguageScreen";
 import BottomTabNavigator from "./src/navigation/BottomTabNavigator";
 import SearchScreen from "./src/screens/SearchScreen";
 import HomeScreen from "./src/screens/HomeScreen";
+import MyWalletScreen from "./src/screens/MyWalletScreen";
 import SplashScreen from "./src/components/SplashScreen";
 import SettingsScreen from "./src/screens/SettingsScreen";
+import ProfilePictureScreen from "./src/screens/ProfilePictureScreen";
 import SupportTicketScreen from "./src/screens/SupportTicketScreen";
 import HelpAndFeedbackScreen from "./src/screens/HelpAndFeedbackScreen";
+import TicketDetailsScreen from "./src/screens/TicketDetailsScreen";
+import ChatScreen from "./src/screens/ChatScreen";
 import FAQScreen from "./src/screens/FAQScreen";
+import MyTicketsScreen from "./src/screens/MyTicketsScreen";
 import ForcedUpdateScreen from "@components/ForcedUpdateScreen";
+import MembershipScreen from "./src/screens/MembershipScreen";
 import { UserPreferencesProvider } from "./src/contexts/UserPreferencesContext";
 import { UserBalanceProvider } from "./src/contexts/UserBalanceContext";
 import { LanguagesProvider } from "./src/contexts/LanguagesContext";
 import { PopupProvider } from "./src/contexts/PopupContext";
+import { ThemeProvider } from "./src/contexts/ThemeContext";
 import { AuthSync } from "./src/components/AuthSync";
+import { ThemeSync } from "./src/components/ThemeSync";
+// @ts-ignore
 import { registerForPushNotificationsAsync } from "./utils/notificationUtils";
+// @ts-ignore
 import { registerAllPushTokens } from "./services/notificationsAPI";
 import { getNotificationPreference } from "./src/utils/notificationPreferences";
 import * as Notifications from "expo-notifications";
@@ -77,7 +82,7 @@ const Stack = createNativeStackNavigator();
 function PopupSetup() {
   const popupContext = (() => {
     try {
-      const { usePopup } = require("./src/contexts/PopupContext");
+      const { usePopup } = require('./src/contexts/PopupContext');
       return usePopup();
     } catch (e) {
       return null;
@@ -107,13 +112,13 @@ export const AuthContext = createContext<AuthContextType>({
 /**
  * A small wrapper to ensure loading/Splash also respect safe areas.
  * You can use this pattern anywhere you render full-screen overlays.
+ * Uses theme background color to match app theme.
  */
 function SafeAreaFullscreen({ children }: { children: React.ReactNode }) {
-  // In case you want manual insets for special views:
-  // const insets = useSafeAreaInsets();
+  const { colors } = useTheme();
   return (
     <SafeAreaView
-      style={{ flex: 1, backgroundColor: "#000" }}
+      style={{ flex: 1, backgroundColor: colors.background.primary }}
       edges={["top", "bottom"]} // protect top & bottom bars
     >
       {children}
@@ -124,6 +129,7 @@ function SafeAreaFullscreen({ children }: { children: React.ReactNode }) {
 export default function App() {
   const navigationRef = useNavigationContainerRef();
   const routeNameRef = useRef<string | undefined>(undefined);
+  const [hasSeenOnboarding, setHasSeenOnboarding] = useState<boolean | null>(null);
 
   // Initialize AuthManager with lifecycle monitoring
   useEffect(() => {
@@ -132,6 +138,14 @@ export default function App() {
     return () => {
       authManager.cleanup();
     };
+  }, []);
+
+  useEffect(() => {
+    const checkOnboardingStatus = async () => {
+      const completed = await hasCompletedOnboarding();
+      setHasSeenOnboarding(completed);
+    };
+    checkOnboardingStatus();
   }, []);
 
   // New centralized initialization hook
@@ -163,8 +177,7 @@ export default function App() {
   useAppLifecycleAnalytics();
 
   // Initialize performance monitoring
-  const { trackMemoryUsage, trackNetworkPerformance } =
-    usePerformanceAnalytics();
+  const { trackMemoryUsage, trackNetworkPerformance } = usePerformanceAnalytics();
 
   // Track periodic performance metrics
   useEffect(() => {
@@ -178,17 +191,18 @@ export default function App() {
 
   // Periodic cache cleanup (every 6 hours)
   useEffect(() => {
-    const cacheCleanupInterval = setInterval(() => {
-      console.log("[App] Running periodic cache cleanup...");
-      performCacheCleanup().catch((err) =>
-        console.error("[App] Cache cleanup failed:", err)
-      );
-    }, 6 * 60 * 60 * 1000); // Every 6 hours
+    const cacheCleanupInterval = setInterval(
+      () => {
+        console.log('[App] Running periodic cache cleanup...');
+        performCacheCleanup().catch((err) => console.error('[App] Cache cleanup failed:', err));
+      },
+      6 * 60 * 60 * 1000
+    ); // Every 6 hours
 
     // Run cleanup on mount (but only after initialization completes)
     if (isInitialized) {
       performCacheCleanup().catch((err) =>
-        console.error("[App] Initial cache cleanup failed:", err)
+        console.error('[App] Initial cache cleanup failed:', err)
       );
     }
 
@@ -200,13 +214,13 @@ export default function App() {
     async function checkForUpdates() {
       try {
         if (__DEV__) {
-          console.log("OTA updates disabled in development");
+          console.log('OTA updates disabled in development');
           return;
         }
 
-        const Updates = await import("expo-updates").catch(() => null);
+        const Updates = await import('expo-updates').catch(() => null);
         if (!Updates || !Updates.isEnabled) {
-          console.log("OTA updates not available or disabled");
+          console.log('OTA updates not available or disabled');
           return;
         }
 
@@ -216,7 +230,7 @@ export default function App() {
           await Updates.reloadAsync();
         }
       } catch (e) {
-        console.log("OTA update check failed:", e);
+        console.log('OTA update check failed:', e);
       }
     }
     checkForUpdates();
@@ -227,9 +241,9 @@ export default function App() {
     const setupPostHog = async () => {
       try {
         await initializePostHog();
-        console.log("[App] PostHog initialized successfully");
+        console.log('[App] PostHog initialized successfully');
       } catch (error) {
-        console.error("[App] Failed to initialize PostHog:", error);
+        console.error('[App] Failed to initialize PostHog:', error);
       }
     };
     setupPostHog();
@@ -253,21 +267,21 @@ export default function App() {
   // Set default font
   (Text as any).defaultProps = {
     ...(Text as any).defaultProps,
-    style: { fontFamily: "Roboto_400Regular" },
+    style: { fontFamily: 'Roboto_400Regular' },
   };
 
   // Global forced update handler
   useEffect(() => {
     const handler = (event: any) => {
-      if (event?.type === "FORCE_UPDATE") {
+      if (event?.type === 'FORCE_UPDATE') {
         setForceUpdate(true);
       }
     };
-    if (typeof window !== "undefined") {
+    if (typeof window !== 'undefined') {
       (window as any).onForceUpdate = handler;
     }
     return () => {
-      if (typeof window !== "undefined") {
+      if (typeof window !== 'undefined') {
         (window as any).onForceUpdate = undefined;
       }
     };
@@ -275,20 +289,19 @@ export default function App() {
 
   // After logout enforce the first unauthenticated screen
   useEffect(() => {
-    if (!isAuthenticated && navigationRef.isReady()) {
+    if (!isAuthenticated && navigationRef.isReady() && hasSeenOnboarding !== null) {
       const current = navigationRef.getCurrentRoute()?.name;
-      if (current !== "PhoneNumber") {
+      const validGuestScreens = ["PhoneNumber", "Onboarding", "AddUserInfoScreen", "OtpVerificationScreen", "VerificationSuccessScreen"];
+      if (current && !validGuestScreens.includes(current)) {
         navigationRef.reset({ index: 0, routes: [{ name: "PhoneNumber" }] });
       }
     }
-  }, [isAuthenticated, navigationRef]);
+  }, [isAuthenticated, navigationRef, hasSeenOnboarding]);
 
   // Register for push notifications (only when authenticated so token can be associated to user)
   useEffect(() => {
     if (!isAuthenticated) {
-      console.log(
-        "Skipping push notification registration – user not authenticated yet."
-      );
+      console.log('Skipping push notification registration – user not authenticated yet.');
       return;
     }
     let mounted = true;
@@ -298,14 +311,12 @@ export default function App() {
         const notificationsEnabled = await getNotificationPreference();
 
         if (!notificationsEnabled) {
-          console.log(
-            "Notifications disabled by user preference - skipping token registration"
-          );
+          console.log('Notifications disabled by user preference - skipping token registration');
           return;
         }
 
         const tokens = await registerForPushNotificationsAsync();
-        console.log("Obtained push tokens:", tokens);
+        console.log('Obtained push tokens:', tokens);
 
         if ((tokens.fcmToken || tokens.expoToken) && mounted) {
           try {
@@ -317,30 +328,26 @@ export default function App() {
             );
 
             if (results.fcm) {
-              console.log(
-                "✓ Push notification setup completed with dual token support"
-              );
+              console.log('✓ Push notification setup completed with dual token support');
             } else if (results.expo) {
-              console.log(
-                "✓ Push notification setup completed with Expo token"
-              );
+              console.log('✓ Push notification setup completed with Expo token');
             }
           } catch (apiErr: any) {
             console.error(
-              "Failed to register FCM/Push token",
+              'Failed to register FCM/Push token',
               apiErr?.response?.data || apiErr.message
             );
           }
         }
       } catch (e) {
-        console.log("Notification setup error", e);
+        console.log('Notification setup error', e);
       }
     };
     setupNotifications();
 
     const notificationListener = Notifications.addNotificationReceivedListener(
       (notification: Notifications.Notification) => {
-        console.log("Notification received:", notification);
+        console.log('Notification received:', notification);
       }
     );
 
@@ -368,92 +375,85 @@ export default function App() {
   }
 
   return (
-    <ErrorBoundary>
-      <SafeAreaProvider>
-        {/* Keep a consistent status bar that doesn't overlap content */}
-        <StatusBar
-          barStyle="light-content"
-          backgroundColor="#000" // Android status bar color
-          translucent={false} // ensure content doesn't go under it
-          animated
-        />
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <ErrorBoundary>
+        <SafeAreaProvider>
+          {/* Keep a consistent status bar that doesn't overlap content */}
+          <StatusBar
+            barStyle="light-content"
+            backgroundColor="#000" // Android status bar color
+            translucent={false} // ensure content doesn't go under it
+            animated
+          />
 
         <AuthContext.Provider value={auth}>
-          <UserBalanceProvider>
-            <UserPreferencesProvider>
-              <LanguagesProvider>
-                <PopupProvider>
-                  <PopupSetup />
+          <ThemeProvider defaultTheme="system" syncToBackend={true}>
+            <UserBalanceProvider>
+              <UserPreferencesProvider>
+                <LanguagesProvider>
+                  <PopupProvider>
+                    <PopupSetup />
                   {/* Sync user preferences from backend after authentication */}
                   <AuthSync isAuthenticated={isAuthenticated} />
+                  <ThemeSync />
 
-                  {/* Show splash while initializing - splash animation covers init time */}
-                  {showSplash || !isInitialized ? (
-                    <SafeAreaFullscreen>
-                      {error ? (
-                        // Show error overlay on splash if initialization failed
-                        <InitializationErrorScreen
-                          error={error}
-                          onRetry={retry}
-                          isRetrying={isCheckingNetwork}
-                        />
-                      ) : (
-                        // Show splash animation (initialization happens in background)
-                        <SplashScreen onAnimationFinish={onSplashFinish} />
-                      )}
-                    </SafeAreaFullscreen>
-                  ) : (
-                    <SafeAreaFullscreen>
-                      <NavigationContainer
-                        ref={navigationRef}
-                        linking={{
-                          // Only using scheme + Azure Static Web App domain now
-                          prefixes: [
-                            "kadhaishorts://",
-                            "https://calm-forest-0dc84d200.1.azurestaticapps.net",
-                          ],
-                          config: {
-                            screens: {
-                              EpisodeEntryScreen: {
-                                // Deep link entry: only episodeId is public; we resolve showId then navigate
-                                path: "video/:episodeId",
-                                parse: {
-                                  episodeId: (episodeId: string) =>
-                                    parseInt(episodeId, 10),
+                    {/* Show splash while initializing - splash animation covers init time */}
+                    {showSplash || !isInitialized || hasSeenOnboarding === null ? (
+                      <SafeAreaFullscreen>
+                        {error ? (
+                          // Show error overlay on splash if initialization failed
+                          <InitializationErrorScreen
+                            error={error}
+                            onRetry={retry}
+                            isRetrying={isCheckingNetwork}
+                          />
+                        ) : (
+                          // Show splash animation (initialization happens in background)
+                          <SplashScreen onAnimationFinish={onSplashFinish} />
+                        )}
+                      </SafeAreaFullscreen>
+                    ) : (
+                      <SafeAreaFullscreen>
+                        <NavigationContainer
+                          ref={navigationRef}
+                          linking={{
+                            // Only using scheme + Azure Static Web App domain now
+                            prefixes: [
+                              'kadhaishorts://',
+                              'https://calm-forest-0dc84d200.1.azurestaticapps.net',
+                            ],
+                            config: {
+                              screens: {
+                                EpisodeEntryScreen: {
+                                  // Deep link entry: only episodeId is public; we resolve showId then navigate
+                                  path: 'video/:episodeId',
+                                  parse: {
+                                    episodeId: (episodeId: string) => parseInt(episodeId, 10),
+                                  },
                                 },
-                              },
-                              CoinPurchaseScreen: "coins",
-                            } as any,
-                          },
-                        }}
-                        onReady={() => {
-                          setNavReady(true);
-                          if (!__DEV__ && isClarityEnabled()) {
-                            const currentRoute =
-                              navigationRef.getCurrentRoute();
-                            if (currentRoute) {
-                              routeNameRef.current = currentRoute.name;
-                              safeClarity.setCurrentScreenName(
-                                currentRoute.name
-                              );
+                                CoinPurchaseScreen: 'coins',
+                              } as any,
+                            },
+                          }}
+                          onReady={() => {
+                            setNavReady(true);
+                            if (!__DEV__ && isClarityEnabled()) {
+                              const currentRoute = navigationRef.getCurrentRoute();
+                              if (currentRoute) {
+                                routeNameRef.current = currentRoute.name;
+                                safeClarity.setCurrentScreenName(currentRoute.name);
+                              }
                             }
-                          }
-                        }}
-                        onStateChange={() => {
-                          if (!__DEV__ && isClarityEnabled()) {
-                            const previousRouteName = routeNameRef.current;
-                            const currentRoute =
-                              navigationRef.getCurrentRoute();
-                            const currentRouteName = currentRoute?.name;
+                          }}
+                          onStateChange={() => {
+                            if (!__DEV__ && isClarityEnabled()) {
+                              const previousRouteName = routeNameRef.current;
+                              const currentRoute = navigationRef.getCurrentRoute();
+                              const currentRouteName = currentRoute?.name;
 
-                            if (
-                              previousRouteName !== currentRouteName &&
-                              currentRouteName
-                            ) {
-                              routeNameRef.current = currentRouteName;
-                              safeClarity.setCurrentScreenName(
-                                currentRouteName
-                              );
+                              if (previousRouteName !== currentRouteName && currentRouteName) {
+                                routeNameRef.current = currentRouteName;
+                                safeClarity.setCurrentScreenName(currentRouteName);
 
                               // Optional: Send custom event for screen navigation
                               safeClarity.sendCustomEvent(
@@ -465,10 +465,18 @@ export default function App() {
                       >
                         {/* Force remount on auth boundary change and explicitly set initial route */}
                         <Stack.Navigator
-                          key={isAuthenticated ? "auth-stack" : "guest-stack"}
+                          key={
+                            isAuthenticated
+                              ? "auth-stack"
+                              : `guest-stack-${hasSeenOnboarding === false ? 'onboarding' : 'auth'}`
+                          }
                           screenOptions={{ headerShown: false }}
                           initialRouteName={
-                            isAuthenticated ? "Root" : "PhoneNumber"
+                            isAuthenticated
+                              ? "Root"
+                              : hasSeenOnboarding === false
+                                ? "Onboarding"
+                                : "PhoneNumber"
                           }
                         >
                           {isAuthenticated ? (
@@ -490,8 +498,20 @@ export default function App() {
                                 component={SettingsScreen}
                               />
                               <Stack.Screen
+                                name="ProfilePictureScreen"
+                                component={ProfilePictureScreen}
+                              />
+                              <Stack.Screen
+                                name="MyWalletScreen"
+                                component={MyWalletScreen}
+                              />
+                              <Stack.Screen
                                 name="HelpAndFeedbackScreen"
                                 component={HelpAndFeedbackScreen}
+                              />
+                              <Stack.Screen
+                                name="MembershipScreen"
+                                component={MembershipScreen}
                               />
                               <Stack.Screen
                                 name="EpisodeEntryScreen"
@@ -526,9 +546,26 @@ export default function App() {
                                 name="FAQScreen"
                                 component={FAQScreen}
                               />
+                              <Stack.Screen
+                                name="MyTicketsScreen"
+                                component={MyTicketsScreen}
+                              />
+                              <Stack.Screen
+                                name="TicketDetailsScreen"
+                                component={TicketDetailsScreen}
+                              />
+                              <Stack.Screen
+                                name="ChatScreen"
+                                component={ChatScreen}
+                              />
+
                             </>
                           ) : (
                             <>
+                              <Stack.Screen
+                                name="Onboarding"
+                                component={OnboardingScreen}
+                              />
                               <Stack.Screen
                                 name="PhoneNumber"
                                 component={PhoneNumberVerifyScreen}
@@ -552,17 +589,22 @@ export default function App() {
                     </SafeAreaFullscreen>
                   )}
 
-                  {/* Analytics Debug Menu - Development Only */}
-                  <AnalyticsDebugMenu />
+                    {/* Analytics Debug Menu - Development Environment */}
+                    <AnalyticsDebugMenu />
+
+                  {/* Theme Debug Menu - Development Only */}
+                  <ThemeDebugMenu />
 
                   {/* Token Debug Panel - Development Only */}
                   <TokenDebugPanel />
-                </PopupProvider>
-              </LanguagesProvider>
-            </UserPreferencesProvider>
-          </UserBalanceProvider>
+                  </PopupProvider>
+                </LanguagesProvider>
+              </UserPreferencesProvider>
+            </UserBalanceProvider>
+          </ThemeProvider>
         </AuthContext.Provider>
       </SafeAreaProvider>
     </ErrorBoundary>
+    </GestureHandlerRootView>
   );
 }

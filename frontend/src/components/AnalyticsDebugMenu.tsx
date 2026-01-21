@@ -1,6 +1,6 @@
 /**
  * Analytics Debug Menu
- * 
+ *
  * Development-only component to test analytics functionality
  * Shows a floating debug button when in development mode
  */
@@ -17,14 +17,18 @@ import {
   SafeAreaView,
 } from 'react-native';
 import AnalyticsService from '../services/AnalyticsService';
-import { runAnalyticsTest, testAnalyticsWithAuth, testOfflineAnalytics } from '../test/analyticsTest';
+import {
+  runAnalyticsTest,
+  testAnalyticsWithAuth,
+  testOfflineAnalytics,
+} from '../test/analyticsTest';
 
 interface AnalyticsDebugMenuProps {
   visible?: boolean;
 }
 
-export const AnalyticsDebugMenu: React.FC<AnalyticsDebugMenuProps> = ({ 
-  visible = __DEV__ // Only show in development
+export const AnalyticsDebugMenu: React.FC<AnalyticsDebugMenuProps> = ({
+  visible = __DEV__, // Only show in development
 }) => {
   const [showModal, setShowModal] = useState(false);
   const [testResults, setTestResults] = useState<string[]>([]);
@@ -32,7 +36,7 @@ export const AnalyticsDebugMenu: React.FC<AnalyticsDebugMenuProps> = ({
   if (!visible) return null;
 
   const addResult = (message: string) => {
-    setTestResults(prev => [...prev, `${new Date().toLocaleTimeString()}: ${message}`]);
+    setTestResults((prev) => [...prev, `${new Date().toLocaleTimeString()}: ${message}`]);
   };
 
   const clearResults = () => {
@@ -93,26 +97,16 @@ export const AnalyticsDebugMenu: React.FC<AnalyticsDebugMenuProps> = ({
   return (
     <>
       {/* Floating Debug Button */}
-      <TouchableOpacity
-        style={styles.debugButton}
-        onPress={() => setShowModal(true)}
-      >
+      <TouchableOpacity style={styles.debugButton} onPress={() => setShowModal(true)}>
         <Text style={styles.debugButtonText}>📊</Text>
       </TouchableOpacity>
 
       {/* Debug Modal */}
-      <Modal
-        visible={showModal}
-        animationType="slide"
-        presentationStyle="pageSheet"
-      >
+      <Modal visible={showModal} animationType="slide" presentationStyle="pageSheet">
         <SafeAreaView style={styles.modalContainer}>
           <View style={styles.header}>
             <Text style={styles.title}>Analytics Debug Menu</Text>
-            <TouchableOpacity
-              style={styles.closeButton}
-              onPress={() => setShowModal(false)}
-            >
+            <TouchableOpacity style={styles.closeButton} onPress={() => setShowModal(false)}>
               <Text style={styles.closeText}>✕</Text>
             </TouchableOpacity>
           </View>
@@ -122,11 +116,7 @@ export const AnalyticsDebugMenu: React.FC<AnalyticsDebugMenuProps> = ({
             <View style={styles.section}>
               <Text style={styles.sectionTitle}>Quick Tests</Text>
               {quickTests.map((test, index) => (
-                <TouchableOpacity
-                  key={index}
-                  style={styles.testButton}
-                  onPress={test.action}
-                >
+                <TouchableOpacity key={index} style={styles.testButton} onPress={test.action}>
                   <Text style={styles.testButtonText}>{test.name}</Text>
                 </TouchableOpacity>
               ))}
@@ -136,18 +126,12 @@ export const AnalyticsDebugMenu: React.FC<AnalyticsDebugMenuProps> = ({
             <View style={styles.section}>
               <View style={styles.resultsHeader}>
                 <Text style={styles.sectionTitle}>Test Results</Text>
-                <TouchableOpacity
-                  style={styles.clearButton}
-                  onPress={clearResults}
-                >
+                <TouchableOpacity style={styles.clearButton} onPress={clearResults}>
                   <Text style={styles.clearText}>Clear</Text>
                 </TouchableOpacity>
               </View>
-              
-              <ScrollView 
-                style={styles.resultsContainer}
-                nestedScrollEnabled
-              >
+
+              <ScrollView style={styles.resultsContainer} nestedScrollEnabled>
                 {testResults.length === 0 ? (
                   <Text style={styles.noResults}>No test results yet</Text>
                 ) : (
@@ -169,9 +153,7 @@ export const AnalyticsDebugMenu: React.FC<AnalyticsDebugMenuProps> = ({
               <Text style={styles.infoText}>
                 • Environment: {__DEV__ ? 'Development' : 'Production'}
               </Text>
-              <Text style={styles.infoText}>
-                • Debug Mode: Enabled
-              </Text>
+              <Text style={styles.infoText}>• Debug Mode: Enabled</Text>
             </View>
           </ScrollView>
         </SafeAreaView>

@@ -1,6 +1,6 @@
 {% extends 'admin_dashboard/base.html' %}
 
-{% block title %}{% if mode == 'edit' %}Edit{% else %}Create{% endif %} Show - KathaiShorts Admin{% endblock %}
+{% block title %}{% if mode == 'edit' %}Edit{% else %}Create{% endif %} Show - Kadhai Shorts Admin{% endblock %}
 
 {% block content %}
 <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
@@ -55,42 +55,42 @@
                 </ul>
             </div>
             <div class="card-body">
-                <form method="post" enctype="multipart/form-data" id="showForm">
+                <form method="post" enctype="multipart/form-data" id="showForm" data-unsaved-guard>
                     {% csrf_token %}
-                    
+
                     <!-- Multi-Language Content Section -->
                     <div class="mb-4">
                         <h6 class="mb-3">
                             <i class="fas fa-language"></i> Show Content (Multi-Language)
                         </h6>
-                        
+
                         <div class="tab-content" id="languageTabContent">
                             {% for lang_code, lang_name in languages %}
-                            <div class="tab-pane fade {% if lang_code == 'en' %}show active{% endif %}" 
-                                 id="{{ lang_code }}-content" 
+                            <div class="tab-pane fade {% if lang_code == 'en' %}show active{% endif %}"
+                                 id="{{ lang_code }}-content"
                                  role="tabpanel">
-                                
+
                                 <h5 class="mb-3">
                                     {% if lang_code == 'en' %}{% elif lang_code == 'ta' %}{% elif lang_code == 'te' %}{% elif lang_code == 'kn' %}{% elif lang_code == 'ml' %}{% endif %}
                                     {{ lang_name }} Version
                                 </h5>
-                                
+
                                 <div class="mb-3">
                                     <label for="title{% if lang_code != 'en' %}_{{ lang_code }}{% endif %}" class="form-label">
                                         Show Title {% if lang_code == 'en' %}*{% endif %}
                                     </label>
-                                    <input type="text" 
-                                           class="form-control title-field" 
-                                           id="title{% if lang_code != 'en' %}_{{ lang_code }}{% endif %}" 
+                                    <input type="text"
+                                           class="form-control title-field"
+                                           id="title{% if lang_code != 'en' %}_{{ lang_code }}{% endif %}"
                                            name="title{% if lang_code != 'en' %}_{{ lang_code }}{% endif %}"
                                            data-lang="{{ lang_code }}"
                                            {% if lang_code == 'en' %}required autofocus{% else %}{% endif %}
                                            {% if mode == 'edit' and show %}
                                                {% if lang_code == 'en' %}value="{{ show.title }}"
-                                               {% elif lang_code == 'ta' %}value="{{ show.title_ta }}"
-                                               {% elif lang_code == 'te' %}value="{{ show.title_te }}"
-                                               {% elif lang_code == 'kn' %}value="{{ show.title_kn }}"
-                                               {% elif lang_code == 'ml' %}value="{{ show.title_ml }}"{% endif %}
+                                               {% elif lang_code == 'ta' %}value="{{ show.title_ta|default:'' }}"
+                                               {% elif lang_code == 'te' %}value="{{ show.title_te|default:'' }}"
+                                               {% elif lang_code == 'kn' %}value="{{ show.title_kn|default:'' }}"
+                                               {% elif lang_code == 'ml' %}value="{{ show.title_ml|default:'' }}"{% endif %}
                                            {% endif %}
                                            placeholder="Enter show title in {{ lang_name }}...">
                                     <div class="form-text">
@@ -101,24 +101,17 @@
                                         {% endif %}
                                     </div>
                                 </div>
-                                
+
                                 <div class="mb-3">
                                     <label for="description{% if lang_code != 'en' %}_{{ lang_code }}{% endif %}" class="form-label">
                                         Description
                                     </label>
-                                    <textarea class="form-control description-field" 
-                                              id="description{% if lang_code != 'en' %}_{{ lang_code }}{% endif %}" 
+                                    <textarea class="form-control description-field"
+                                              id="description{% if lang_code != 'en' %}_{{ lang_code }}{% endif %}"
                                               name="description{% if lang_code != 'en' %}_{{ lang_code }}{% endif %}"
                                               data-lang="{{ lang_code }}"
                                               rows="4"
-                                              {% if mode == 'edit' and show %}
-                                                  {% if lang_code == 'en' %}value="{{ show.description }}"
-                                                  {% elif lang_code == 'ta' %}value="{{ show.description_ta }}"
-                                                  {% elif lang_code == 'te' %}value="{{ show.description_te }}"
-                                                  {% elif lang_code == 'kn' %}value="{{ show.description_kn }}"
-                                                  {% elif lang_code == 'ml' %}value="{{ show.description_ml }}"{% endif %}
-                                              {% endif %}
-                                              placeholder="Describe what your show is about in {{ lang_name }}...">{% if mode == 'edit' and show %}{% if lang_code == 'en' %}{{ show.description }}{% elif lang_code == 'ta' %}{{ show.description_ta }}{% elif lang_code == 'te' %}{{ show.description_te }}{% elif lang_code == 'kn' %}{{ show.description_kn }}{% elif lang_code == 'ml' %}{{ show.description_ml }}{% endif %}{% endif %}</textarea>
+                                              placeholder="Describe what your show is about in {{ lang_name }}...">{% if mode == 'edit' and show %}{% if lang_code == 'en' %}{{ show.description }}{% elif lang_code == 'ta' %}{{ show.description_ta|default:'' }}{% elif lang_code == 'te' %}{{ show.description_te|default:'' }}{% elif lang_code == 'kn' %}{{ show.description_kn|default:'' }}{% elif lang_code == 'ml' %}{{ show.description_ml|default:'' }}{% endif %}{% endif %}</textarea>
                                     <div class="form-text">
                                         {% if lang_code == 'en' %}
                                             Detailed description of the show content
@@ -133,12 +126,12 @@
                     </div>
 
                     <hr class="my-4">
-                    
+
                     <!-- Other Show Settings -->
                     <h6 class="mb-3">
                         <i class="fas fa-cog"></i> Show Settings
                     </h6>
-                    
+
                     <div class="row">
                         <div class="col-md-6 mb-3">
                             <label for="genre" class="form-label">Genre</label>
@@ -153,7 +146,7 @@
                                 {% endfor %}
                             </select>
                         </div>
-                        
+
                         <div class="col-md-6 mb-3">
                             <div class="form-check mt-4">
                                 <input class="form-check-input" type="checkbox" id="is_coming_soon" name="is_coming_soon"
@@ -165,25 +158,32 @@
                             </div>
                         </div>
                     </div>
-                    
+
                     <div class="row">
                         <div class="col-md-6 mb-3">
-                            <label for="thumbnail" class="form-label">Thumbnail URL</label>
-                            <input type="url" class="form-control" id="thumbnail" name="thumbnail" 
-                                   {% if mode == 'edit' and show %}value="{{ show.thumbnail }}"{% endif %}
-                                   placeholder="https://example.com/thumbnail.jpg">
-                            <div class="form-text">Cloudflare or external URL for show thumbnail</div>
+                            <label for="thumbnail" class="form-label">Thumbnail Image</label>
+                            <input type="file" class="form-control" id="thumbnail" accept="image/*">
+                            <input type="hidden" id="thumbnail_url" name="thumbnail_url" value="{% if mode == 'edit' and show.thumbnail %}{{ show.thumbnail }}{% endif %}">
+                            <div class="form-text">Recommended: 1280x720, max 100 MB, JPG/PNG/WebP</div>
+                            <div id="thumbnail-upload-status" class="mt-2"></div>
+
+                            <div id="thumbnail-preview-container" class="mt-2">
+                                {% if mode == 'edit' and show.thumbnail %}
+                                <small class="text-muted">Current thumbnail:</small><br>
+                                <img src="{{ show.thumbnail }}" class="img-thumbnail mt-1" style="max-width: 200px; max-height: 120px;" alt="Current thumbnail">
+                                {% endif %}
+                            </div>
                         </div>
                     </div>
-                    
+
                     <div class="mb-3">
                         <label for="tags" class="form-label">Tags</label>
-                        <input type="text" class="form-control" id="tags" name="tags" 
-                               {% if mode == 'edit' and show %}value="{{ show.tags }}"{% endif %}
+                        <input type="text" class="form-control" id="tags" name="tags"
+                               {% if mode == 'edit' and show %}value="{{ show.tags|default:'' }}"{% endif %}
                                placeholder="comedy, drama, romance">
                         <div class="form-text">Comma-separated tags for better discovery</div>
                     </div>
-                    
+
                     <div class="d-flex justify-content-between">
                         {% if mode == 'edit' %}
                         <a href="{% url 'admin_dashboard:show_detail' show.id %}" class="btn btn-outline-secondary">
@@ -202,7 +202,7 @@
             </div>
         </div>
     </div>
-    
+
     <div class="col-lg-4">
         <div class="card">
             <div class="card-header">
@@ -219,7 +219,7 @@
                         <strong>Description:</strong> Write a compelling summary that hooks viewers
                     </div>
                     <div class="list-group-item px-0">
-                        <strong>Thumbnail:</strong> Use high-quality images (recommended: 1280x720)
+                        <strong>Thumbnail:</strong> Upload high-quality images (recommended: 1280x720, max 100 MB, JPG/PNG/WebP)
                     </div>
                     <div class="list-group-item px-0">
                         <strong>Tags:</strong> Use relevant keywords for better searchability
@@ -227,7 +227,7 @@
                 </div>
             </div>
         </div>
-        
+
         <div class="card mt-3">
             <div class="card-header">
                 <h5 class="card-title mb-0">
@@ -262,18 +262,18 @@
         background-color: #28a745;
         color: white;
     }
-    
+
     .translation-indicator.empty {
         background-color: #6c757d;
         opacity: 0.5;
     }
-    
+
     .nav-pills .nav-link {
         font-size: 14px;
         padding: 8px 16px;
         margin-right: 5px;
     }
-    
+
     .tab-content {
         min-height: 300px;
     }
@@ -287,7 +287,7 @@ document.addEventListener('DOMContentLoaded', function() {
         const len = autofocusInput.value.length;
         autofocusInput.setSelectionRange(len, len);
     }
-    
+
     // Update translation indicators based on field content
     function updateTranslationIndicators() {
         // Check title fields
@@ -304,7 +304,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 }
             }
         });
-        
+
         // Check description fields
         document.querySelectorAll('.description-field').forEach(field => {
             const lang = field.dataset.lang;
@@ -322,32 +322,72 @@ document.addEventListener('DOMContentLoaded', function() {
             }
         });
     }
-    
+
     // Initial check on page load
     updateTranslationIndicators();
-    
+
     // Listen to input events on all title and description fields
     document.querySelectorAll('.title-field, .description-field').forEach(field => {
         field.addEventListener('input', updateTranslationIndicators);
     });
-    
+
     // Preview thumbnail
     const thumbnailInput = document.getElementById('thumbnail');
-    const previewContainer = document.createElement('div');
-    previewContainer.className = 'mt-2';
-    thumbnailInput.parentNode.appendChild(previewContainer);
-    
-    thumbnailInput.addEventListener('input', function() {
-        if (this.value) {
-            previewContainer.innerHTML = `
-                <img src="${this.value}" class="img-thumbnail" style="max-width: 200px; max-height: 120px;" 
-                     onerror="this.style.display='none'" alt="Thumbnail preview">
-            `;
-        } else {
-            previewContainer.innerHTML = '';
+    const thumbnailUrlInput = document.getElementById('thumbnail_url');
+    const uploadStatus = document.getElementById('thumbnail-upload-status');
+    const previewContainer = document.getElementById('thumbnail-preview-container');
+
+    thumbnailInput.addEventListener('change', async function() {
+        const file = this.files[0];
+        if (!file) return;
+
+        const allowedTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/jpg'];
+        if (!allowedTypes.includes(file.type)) {
+            uploadStatus.innerHTML = '<div class="alert alert-danger">Invalid file type. Please upload JPG, PNG, or WebP image.</div>';
+            return;
+        }
+
+        const maxSize = 100 * 1024 * 1024;
+        if (file.size > maxSize) {
+            uploadStatus.innerHTML = `<div class="alert alert-danger">File too large (${(file.size / 1024 / 1024).toFixed(2)}MB). Maximum size is 5MB.</div>`;
+            return;
+        }
+
+        uploadStatus.innerHTML = '<div class="alert alert-info"><i class="fas fa-spinner fa-spin"></i> Uploading to Cloudflare...</div>';
+
+        const formData = new FormData();
+        formData.append('thumbnail', file);
+
+        try {
+            const response = await fetch('{% url "admin_dashboard:api_upload_show_thumbnail" %}', {
+                method: 'POST',
+                body: formData,
+                headers: {
+                    'X-CSRFToken': '{{ csrf_token }}'
+                }
+            });
+
+            const result = await response.json();
+
+            if (result.success) {
+                thumbnailUrlInput.value = result.thumbnail_url;
+                uploadStatus.innerHTML = '<div class="alert alert-success"><i class="fas fa-check-circle"></i> Uploaded to Cloudflare successfully!</div>';
+                previewContainer.innerHTML = `
+                    <small class="text-muted">Uploaded thumbnail:</small><br>
+                    <img src="${result.thumbnail_url}" class="img-thumbnail mt-1" style="max-width: 200px; max-height: 120px;" alt="Uploaded thumbnail">
+                `;
+
+                setTimeout(() => {
+                    uploadStatus.innerHTML = '';
+                }, 3000);
+            } else {
+                uploadStatus.innerHTML = `<div class="alert alert-danger"><i class="fas fa-exclamation-circle"></i> Upload failed: ${result.error}</div>`;
+            }
+        } catch (error) {
+            uploadStatus.innerHTML = `<div class="alert alert-danger"><i class="fas fa-exclamation-circle"></i> Network error: ${error.message}</div>`;
         }
     });
-    
+
     // Form validation - ensure at least English title is provided
     document.getElementById('showForm').addEventListener('submit', function(e) {
         const englishTitle = document.querySelector('input[name="title"]');

@@ -94,13 +94,17 @@ class CoinBalanceUpdateSerializer(serializers.Serializer):
 
 class ConsumptionRecordSerializer(serializers.ModelSerializer):
     """Serializer for episode consumption records related to coin spending"""
-    
+
     episode_title = serializers.CharField(source="episode.title", read_only=True)
     show_title = serializers.CharField(source="episode.show.title", read_only=True)
-    episode_number = serializers.IntegerField(source="episode.episode_number", read_only=True)
+    episode_number = serializers.IntegerField(
+        source="episode.episode_number", read_only=True
+    )
     episode_id = serializers.IntegerField(source="episode.id", read_only=True)
     show_id = serializers.IntegerField(source="episode.show.id", read_only=True)
-    show_thumbnail = serializers.CharField(source="episode.show.thumbnail", read_only=True)
+    show_thumbnail = serializers.CharField(
+        source="episode.show.thumbnail", read_only=True
+    )
     coins_spent = serializers.SerializerMethodField()
 
     class Meta:

@@ -1,6 +1,6 @@
 {% extends 'admin_dashboard/base.html' %}
 
-{% block title %}{{ episode.title }} - Episode Management - KathaiShorts Admin{% endblock %}
+{% block title %}{{ episode.title }} - Episode Management - Kadhai Shorts Admin{% endblock %}
 
 {% block extra_css %}
 {% include 'admin_dashboard/includes/permission_styles.html' %}
@@ -9,22 +9,22 @@
         border: 2px solid #dee2e6;
         transition: all 0.3s ease;
     }
-    
+
     .provider-card.active {
         border-color: #0d6efd;
         box-shadow: 0 0 0 0.25rem rgba(13, 110, 253, 0.15);
     }
-    
+
     .provider-card.cloudflare.active {
         border-color: #0051ff;
         background-color: #f8f9ff;
     }
-    
+
     .provider-card.bunny.active {
         border-color: #ff6b00;
         background-color: #fff8f5;
     }
-    
+
     .provider-status {
         display: inline-flex;
         align-items: center;
@@ -33,27 +33,27 @@
         border-radius: 0.5rem;
         font-weight: 600;
     }
-    
+
     .provider-status.ready {
         background-color: #d1e7dd;
         color: #0a3622;
     }
-    
+
     .provider-status.processing {
         background-color: #fff3cd;
         color: #664d03;
     }
-    
+
     .provider-status.failed {
         background-color: #f8d7da;
         color: #58151c;
     }
-    
+
     .provider-status.pending {
         background-color: #e7e9ed;
         color: #41464b;
     }
-    
+
     .language-track-item {
         border: 1px solid #dee2e6;
         border-radius: 0.5rem;
@@ -61,19 +61,19 @@
         margin-bottom: 1rem;
         background-color: #f8f9fa;
     }
-    
+
     .language-track-item.has-cloudflare {
         border-left: 4px solid #0051ff;
     }
-    
+
     .language-track-item.has-bunny {
         border-left: 4px solid #ff6b00;
     }
-    
+
     .language-track-item.has-both {
         border-left: 4px solid #28a745;
     }
-    
+
     .upload-zone {
         border: 2px dashed #dee2e6;
         border-radius: 0.5rem;
@@ -83,34 +83,34 @@
         cursor: pointer;
         transition: all 0.3s ease;
     }
-    
+
     .upload-zone:hover {
         border-color: #0d6efd;
         background-color: #e7f1ff;
     }
-    
+
     .upload-zone.disabled {
         cursor: not-allowed;
         opacity: 0.6;
         background-color: #e9ecef;
     }
-    
+
     .upload-zone.disabled:hover {
         border-color: #dee2e6;
         background-color: #e9ecef;
     }
-    
+
     .upload-zone.dragging {
         border-color: #0d6efd;
         background-color: #cfe2ff;
     }
-    
+
     .video-preview {
         max-width: 100%;
         border-radius: 0.5rem;
         box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
     }
-    
+
     .preference-selector {
         background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
         color: white;
@@ -118,11 +118,11 @@
         border-radius: 0.5rem;
         margin-bottom: 1.5rem;
     }
-    
+
     .badge.processing-badge {
         animation: pulse 2s ease-in-out infinite;
     }
-    
+
     @keyframes pulse {
         0%, 100% {
             opacity: 1;
@@ -131,11 +131,11 @@
             opacity: 0.7;
         }
     }
-    
+
     .processing-overlay {
         position: relative;
     }
-    
+
     .processing-overlay::after {
         content: '';
         position: absolute;
@@ -147,7 +147,7 @@
         pointer-events: none;
         animation: shimmer 2s ease-in-out infinite;
     }
-    
+
     @keyframes shimmer {
         0% {
             opacity: 0;
@@ -159,7 +159,7 @@
             opacity: 0;
         }
     }
-    
+
     /* Language Tabs Styling */
     #languageTabs .nav-link {
         color: #495057;
@@ -170,23 +170,23 @@
         margin-right: 0.25rem;
         transition: all 0.3s ease;
     }
-    
+
     #languageTabs .nav-link:hover {
         background-color: #f8f9fa;
         border-color: #dee2e6 #dee2e6 transparent;
     }
-    
+
     #languageTabs .nav-link.active {
         color: #0d6efd;
         background-color: #fff;
         border-color: #0d6efd #0d6efd transparent;
         font-weight: 600;
     }
-    
+
     #languageTabs .nav-link i {
         font-size: 0.875rem;
     }
-    
+
     .tab-content {
         border: 2px solid #0d6efd;
         border-top: none;
@@ -195,11 +195,11 @@
         background-color: #fff;
         min-height: 400px;
     }
-    
+
     .tab-pane {
         animation: fadeIn 0.3s ease-in;
     }
-    
+
     @keyframes fadeIn {
         from {
             opacity: 0;
@@ -210,16 +210,16 @@
             transform: translateY(0);
         }
     }
-    
+
     .progress-bar-animated {
         animation: progress-bar-stripes 1s linear infinite;
     }
-    
+
     @keyframes progress-bar-stripes {
         0% { background-position: 1rem 0; }
         100% { background-position: 0 0; }
     }
-    
+
     /* Processing overlay styles */
     .processing-overlay {
         position: absolute;
@@ -227,36 +227,102 @@
         left: 0;
         right: 0;
         bottom: 0;
-        background: rgba(255, 255, 255, 0.95);
+        background: rgba(255, 255, 255, 0.97);
         display: flex;
         align-items: center;
         justify-content: center;
         border-radius: 0.5rem;
         z-index: 10;
-        backdrop-filter: blur(2px);
+        backdrop-filter: blur(3px);
+        animation: fadeIn 0.3s ease;
     }
-    
+
+    /* Progress ring styles - keeping same blue color #0d6efd */
+    .progress-ring-container {
+        position: relative;
+        width: 60px;
+        height: 60px;
+        margin: 0 auto;
+    }
+
+    .progress-ring {
+        transform: rotate(-90deg);
+    }
+
+    .progress-ring-circle-bg {
+        fill: none;
+        stroke: #f3f3f3;
+        stroke-width: 4;
+    }
+
+    .progress-ring-circle {
+        fill: none;
+        stroke: #0d6efd;
+        stroke-width: 4;
+        stroke-linecap: round;
+        stroke-dasharray: 163.36;
+        stroke-dashoffset: 163.36;
+        transition: stroke-dashoffset 0.8s ease;
+    }
+
+    .progress-ring-circle.completed {
+        stroke: #0d6efd;
+    }
+
+    .progress-ring-text {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        font-size: 13px;
+        font-weight: 600;
+        color: #0d6efd;
+    }
+
+    .progress-ring-text.completed::before {
+        content: '✓';
+        font-size: 24px;
+        color: #0d6efd;
+    }
+
+    .progress-ring-text.completed {
+        font-size: 0;
+    }
+
+    .processing-message {
+        font-size: 1rem;
+        font-weight: 600;
+        color: #333;
+        margin-bottom: 0.25rem;
+        transition: opacity 0.3s ease;
+    }
+
+    .processing-submessage {
+        font-size: 0.85rem;
+        transition: opacity 0.3s ease;
+    }
+
     .processing-content {
         text-align: center;
         padding: 1rem;
     }
-    
+
     .processing-content .spinner-border {
         width: 2rem;
         height: 2rem;
     }
-    
+
     .processing-content p {
         font-weight: 600;
         font-size: 1rem;
         margin-bottom: 0.25rem;
     }
-    
+
     .processing-content small {
         font-size: 0.875rem;
         opacity: 0.8;
     }
-    
+
     /* Ensure relative positioning for upload zones */
     .upload-zone.position-relative {
         position: relative;
@@ -296,7 +362,7 @@
                 <p class="mb-2"><small>Choose which provider to use for streaming this episode</small></p>
                 {% if user_permissions.content.can_create %}
                 <div class="btn-group w-100" role="group">
-                    <input type="radio" class="btn-check" name="preferred_provider" id="pref_default" value="default" 
+                    <input type="radio" class="btn-check" name="preferred_provider" id="pref_default" value="default"
                            {% if episode.preferred_provider == 'default' %}checked{% endif %} onchange="updatePreferredProvider('default')">
                     <label class="btn btn-outline-light" for="pref_default">
                         <i class="fas fa-globe"></i> Use Global Default
@@ -317,7 +383,7 @@
                 {% else %}
                 <div class="permission-tooltip">
                     <div class="btn-group w-100 disabled" role="group" style="pointer-events: none; opacity: 0.6;">
-                        <input type="radio" class="btn-check" name="preferred_provider" id="pref_default" value="default" 
+                        <input type="radio" class="btn-check" name="preferred_provider" id="pref_default" value="default"
                                {% if episode.preferred_provider == 'default' %}checked{% endif %} disabled>
                         <label class="btn btn-outline-light" for="pref_default">
                             <i class="fas fa-globe"></i> Use Global Default
@@ -346,13 +412,30 @@
             </div>
             <div class="col-md-6">
                 <div class="alert alert-light mb-0">
-                    <strong>Active Provider:</strong> 
+                    <strong>Active Provider:</strong>
                     <span id="active-provider-display" class="badge bg-light text-dark fs-6">
                         {% if episode.primary_provider == 'cloudflare' %}☁️ Cloudflare{% else %}🐰 Bunny CDN{% endif %}
                     </span>
                     <p class="mb-0 mt-2"><small>This is the provider currently being used for streaming</small></p>
                 </div>
             </div>
+        </div>
+    </div>
+
+    <!-- Note Card -->
+    <div class="card mb-4">
+        <div class="card-header bg-info text-white">
+            <h6 class="mb-0">
+                <i class="fas fa-sticky-note"></i> Note
+            </h6>
+        </div>
+        <div class="card-body">
+            <ul class="small mb-0">
+                <li>Upload the same video to both streaming providers (<strong>Cloudflare Stream and Bunny Stream</strong>). One provider acts as a backup to ensure the video is always available.</li>
+                <li><strong>Processing status</strong> indicates the video is being processed by the streaming provider after upload. Stay on this page and refresh the status to check when the video is ready.</li>
+                <li>While a video is processing, you can continue uploading or updating other episodes from other tabs.</li>
+                <li>Processing may take up to <strong>15 minutes</strong>. Once complete, the status will change to <strong>Ready</strong>, and the video will be available in the mobile app.</li>
+            </ul>
         </div>
     </div>
 
@@ -374,7 +457,7 @@
                             <div>
                                 <p class="mb-1"><strong>Video ID:</strong> <code>{{ episode.cloudflare_video_id }}</code></p>
                                 <p class="mb-1">
-                                    <strong>Status:</strong> 
+                                    <strong>Status:</strong>
                                     <span class="provider-status {{ episode.cloudflare_processing_status }}">
                                         {% if episode.cloudflare_processing_status == 'ready' %}
                                             <i class="fas fa-check-circle"></i> Ready
@@ -413,8 +496,8 @@
                     {% else %}
                         <!-- Cloudflare Upload Interface -->
                         {% if user_permissions.content.can_create %}
-                        <div class="upload-zone" 
-                             id="cloudflare-upload-zone" 
+                        <div class="upload-zone"
+                             id="cloudflare-upload-zone"
                              onclick="document.getElementById('cloudflare-file').click()">
                             <i class="fas fa-cloud-upload-alt fa-3x text-primary mb-3"></i>
                             <h5>Upload to Cloudflare Stream</h5>
@@ -423,7 +506,7 @@
                         </div>
                         {% else %}
                         <div class="permission-tooltip">
-                            <div class="upload-zone disabled" 
+                            <div class="upload-zone disabled"
                                  id="cloudflare-upload-zone">
                                 <i class="fas fa-cloud-upload-alt fa-3x text-primary mb-3"></i>
                                 <h5>Upload to Cloudflare Stream</h5>
@@ -460,8 +543,8 @@
                     <!-- Upload Progress -->
                     <div id="cloudflare-upload-progress" style="display: none;" class="mt-3">
                         <div class="progress" style="height: 25px;">
-                            <div class="progress-bar progress-bar-striped progress-bar-animated" 
-                                 role="progressbar" 
+                            <div class="progress-bar progress-bar-striped progress-bar-animated"
+                                 role="progressbar"
                                  id="cloudflare-progress-bar"
                                  style="width: 0%">
                                 0%
@@ -490,7 +573,7 @@
                             <div>
                                 <p class="mb-1"><strong>Video ID:</strong> <code>{{ episode.bunny_video_id }}</code></p>
                                 <p class="mb-1">
-                                    <strong>Status:</strong> 
+                                    <strong>Status:</strong>
                                     <span class="provider-status {{ episode.bunny_processing_status }}">
                                         {% if episode.bunny_processing_status == 'ready' %}
                                             <i class="fas fa-check-circle"></i> Ready
@@ -529,8 +612,8 @@
                     {% else %}
                         <!-- Bunny Upload Interface -->
                         {% if user_permissions.content.can_create %}
-                        <div class="upload-zone" 
-                             id="bunny-upload-zone" 
+                        <div class="upload-zone"
+                             id="bunny-upload-zone"
                              onclick="document.getElementById('bunny-file').click()">
                             <i class="fas fa-cloud-upload-alt fa-3x text-warning mb-3"></i>
                             <h5>Upload to Bunny CDN</h5>
@@ -539,7 +622,7 @@
                         </div>
                         {% else %}
                         <div class="permission-tooltip">
-                            <div class="upload-zone disabled" 
+                            <div class="upload-zone disabled"
                                  id="bunny-upload-zone">
                                 <i class="fas fa-cloud-upload-alt fa-3x text-warning mb-3"></i>
                                 <h5>Upload to Bunny CDN</h5>
@@ -576,8 +659,8 @@
                     <!-- Upload Progress -->
                     <div id="bunny-upload-progress" style="display: none;" class="mt-3">
                         <div class="progress" style="height: 25px;">
-                            <div class="progress-bar progress-bar-striped progress-bar-animated bg-warning" 
-                                 role="progressbar" 
+                            <div class="progress-bar progress-bar-striped progress-bar-animated bg-warning"
+                                 role="progressbar"
                                  id="bunny-progress-bar"
                                  style="width: 0%">
                                 0%
@@ -611,13 +694,13 @@
             <ul class="nav nav-tabs mb-3" id="languageTabs" role="tablist">
                 {% for track in audio_tracks %}
                 <li class="nav-item" role="presentation">
-                    <button class="nav-link {% if forloop.first %}active{% endif %}" 
-                            id="lang-tab-{{ track.language.code }}" 
-                            data-bs-toggle="tab" 
-                            data-bs-target="#lang-content-{{ track.language.code }}" 
-                            type="button" 
-                            role="tab" 
-                            aria-controls="lang-content-{{ track.language.code }}" 
+                    <button class="nav-link {% if forloop.first %}active{% endif %}"
+                            id="lang-tab-{{ track.language.code }}"
+                            data-bs-toggle="tab"
+                            data-bs-target="#lang-content-{{ track.language.code }}"
+                            type="button"
+                            role="tab"
+                            aria-controls="lang-content-{{ track.language.code }}"
                             aria-selected="{% if forloop.first %}true{% else %}false{% endif %}">
                         {% if track.language.code == 'en' %}
                         {% elif track.language.code == 'hi' %}
@@ -653,18 +736,18 @@
             <!-- Language Tracks Tab Content -->
             <div class="tab-content" id="languageTabContent">
                 {% for track in audio_tracks %}
-                    <div class="tab-pane fade {% if forloop.first %}show active{% endif %}" 
-                         id="lang-content-{{ track.language.code }}" 
-                         role="tabpanel" 
+                    <div class="tab-pane fade {% if forloop.first %}show active{% endif %}"
+                         id="lang-content-{{ track.language.code }}"
+                         role="tabpanel"
                          aria-labelledby="lang-tab-{{ track.language.code }}">
-                        
-                        <div class="language-track-item 
+
+                        <div class="language-track-item
                                     {% if track.cloudflare_video_id and track.bunny_video_id %}has-both
                                     {% elif track.cloudflare_video_id %}has-cloudflare
                                     {% elif track.bunny_video_id %}has-bunny
                                     {% endif %}"
                              data-track-id="{{ track.id }}">
-                            
+
                             <div class="row mb-3">
                                 <div class="col-12">
                                     <div class="d-flex justify-content-between align-items-center mb-2">
@@ -684,7 +767,7 @@
                                     </div>
                                 </div>
                             </div>
-                        
+
                         <!-- Cloudflare Upload Section -->
                         <div class="row g-3 mb-3">
                             <div class="col-md-6">
@@ -693,7 +776,7 @@
                                         <h6 class="card-title">
                                             <i class="fas fa-cloud text-primary"></i> Cloudflare Stream
                                         </h6>
-                                        
+
                                         {% if track.cloudflare_video_id %}
                                             <div class="alert alert-success py-2 mb-2">
                                                 <small><i class="fas fa-check-circle"></i> Video ID: {{ track.cloudflare_video_id }}</small>
@@ -702,20 +785,20 @@
                                                 <small class="text-muted">Status:</small>
                                                 <span id="track-{{ track.id }}-cf-status" class="badge bg-{% if track.cloudflare_processing_status == 'ready' %}success{% elif track.cloudflare_processing_status == 'processing' %}warning processing-badge{% elif track.cloudflare_processing_status == 'uploading' %}info{% else %}danger{% endif %}">
                                                     {% if track.cloudflare_processing_status == 'processing' %}
-                                                        <i class="fas fa-spinner fa-spin"></i> 
+                                                        <i class="fas fa-spinner fa-spin"></i>
                                                     {% endif %}
                                                     {{ track.cloudflare_processing_status|default:'unknown' }}
                                                 </span>
                                             </div>
                                             <div class="btn-group btn-group-sm w-100">
-                                                <button class="btn btn-outline-primary" 
+                                                <button class="btn btn-outline-primary"
                                                         onclick="previewTrackVideo('{{ track.id }}', 'cloudflare', '{{ track.cloudflare_video_id }}')"
                                                         {% if track.cloudflare_processing_status == 'processing' %}disabled{% endif %}>
                                                     <i class="fas fa-play"></i> Preview
                                                 </button>
                                                 {% if user_permissions.content.can_delete %}
-                                                    <button class="btn btn-outline-warning" 
-                                                            onclick="uploadTrackToCloudflare('{{ track.id }}', '{{ track.language.name }}')"
+                                                    <button class="btn btn-outline-warning"
+                                                            onclick="replaceTrackVideo('{{ track.id }}', '{{ track.language.name }}', 'cloudflare')"
                                                             {% if track.cloudflare_processing_status == 'processing' %}disabled{% endif %}>
                                                         <i class="fas fa-sync"></i> Replace
                                                     </button>
@@ -727,7 +810,7 @@
                                                     </span>
                                                 {% endif %}
                                                 {% if user_permissions.content.can_delete %}
-                                                    <button class="btn btn-outline-danger" 
+                                                    <button class="btn btn-outline-danger"
                                                             onclick="removeTrackVideo('{{ track.id }}', 'cloudflare')"
                                                             {% if track.cloudflare_processing_status == 'processing' %}disabled{% endif %}>
                                                         <i class="fas fa-trash"></i> Remove
@@ -742,7 +825,7 @@
                                             </div>
                                         {% else %}
                                             {% if user_permissions.content.can_create %}
-                                            <div class="upload-zone position-relative" 
+                                            <div class="upload-zone position-relative"
                                                  id="track-{{ track.id }}-cloudflare-zone"
                                                  onclick="uploadTrackToCloudflare('{{ track.id }}', '{{ track.language.name }}')">
                                                 <i class="fas fa-cloud-upload-alt fa-2x mb-2"></i>
@@ -751,7 +834,7 @@
                                             </div>
                                             {% else %}
                                             <div class="permission-tooltip">
-                                                <div class="upload-zone position-relative disabled" 
+                                                <div class="upload-zone position-relative disabled"
                                                      id="track-{{ track.id }}-cloudflare-zone">
                                                     <i class="fas fa-cloud-upload-alt fa-2x mb-2"></i>
                                                     <p class="mb-0">Click to upload</p>
@@ -766,17 +849,32 @@
                                             </div>
                                             {% endif %}
                                         {% endif %}
-                                        
+
                                         <!-- Progress bar -->
                                         <div id="track-{{ track.id }}-cloudflare-progress" class="progress mt-2" style="display: none;">
-                                            <div id="track-{{ track.id }}-cloudflare-progress-bar" 
+                                            <div id="track-{{ track.id }}-cloudflare-progress-bar"
                                                  class="progress-bar" role="progressbar" style="width: 0%">0%
+                                            </div>
+                                        </div>
+
+                                        <!-- Processing Overlay -->
+                                        <div id="track-{{ track.id }}-cloudflare-processing-overlay" class="processing-overlay" style="display: none;">
+                                            <div class="processing-content">
+                                                <div class="progress-ring-container mb-3">
+                                                    <svg class="progress-ring" width="60" height="60">
+                                                        <circle class="progress-ring-circle-bg" cx="30" cy="30" r="26" />
+                                                        <circle id="track-{{ track.id }}-cloudflare-progress-circle" class="progress-ring-circle" cx="30" cy="30" r="26" />
+                                                    </svg>
+                                                    <div class="progress-ring-text" id="track-{{ track.id }}-cloudflare-progress-text">0%</div>
+                                                </div>
+                                                <div id="track-{{ track.id }}-cloudflare-status-message" class="processing-message">Preparing video...</div>
+                                                <small id="track-{{ track.id }}-cloudflare-status-submessage" class="processing-submessage text-muted">This may take a few minutes</small>
                                             </div>
                                         </div>
                                     </div>
                                 </div>
                             </div>
-                            
+
                             <!-- Bunny Upload Section -->
                             <div class="col-md-6">
                                 <div class="card">
@@ -784,7 +882,7 @@
                                         <h6 class="card-title">
                                             <i class="fas fa-video text-warning"></i> Bunny CDN
                                         </h6>
-                                        
+
                                         {% if track.bunny_video_id %}
                                             <div class="alert alert-success py-2 mb-2">
                                                 <small><i class="fas fa-check-circle"></i> Video ID: {{ track.bunny_video_id }}</small>
@@ -793,20 +891,20 @@
                                                 <small class="text-muted">Status:</small>
                                                 <span id="track-{{ track.id }}-bunny-status" class="badge bg-{% if track.bunny_processing_status == 'ready' %}success{% elif track.bunny_processing_status == 'processing' %}warning processing-badge{% elif track.bunny_processing_status == 'uploading' %}info{% else %}danger{% endif %}">
                                                     {% if track.bunny_processing_status == 'processing' %}
-                                                        <i class="fas fa-spinner fa-spin"></i> 
+                                                        <i class="fas fa-spinner fa-spin"></i>
                                                     {% endif %}
                                                     {{ track.bunny_processing_status|default:'unknown' }}
                                                 </span>
                                             </div>
                                             <div class="btn-group btn-group-sm w-100">
-                                                <button class="btn btn-outline-primary" 
+                                                <button class="btn btn-outline-primary"
                                                         onclick="previewTrackVideo('{{ track.id }}', 'bunny', '{{ track.bunny_video_id }}')"
                                                         {% if track.bunny_processing_status == 'processing' %}disabled{% endif %}>
                                                     <i class="fas fa-play"></i> Preview
                                                 </button>
                                                 {% if user_permissions.content.can_delete %}
-                                                    <button class="btn btn-outline-warning" 
-                                                            onclick="uploadTrackToBunny('{{ track.id }}', '{{ track.language.name }}')"
+                                                    <button class="btn btn-outline-warning"
+                                                            onclick="replaceTrackVideo('{{ track.id }}', '{{ track.language.name }}', 'bunny')"
                                                             {% if track.bunny_processing_status == 'processing' %}disabled{% endif %}>
                                                         <i class="fas fa-sync"></i> Replace
                                                     </button>
@@ -818,7 +916,7 @@
                                                     </span>
                                                 {% endif %}
                                                 {% if user_permissions.content.can_delete %}
-                                                    <button class="btn btn-outline-danger" 
+                                                    <button class="btn btn-outline-danger"
                                                             onclick="removeTrackVideo('{{ track.id }}', 'bunny')"
                                                             {% if track.bunny_processing_status == 'processing' %}disabled{% endif %}>
                                                         <i class="fas fa-trash"></i> Remove
@@ -833,7 +931,7 @@
                                             </div>
                                         {% else %}
                                             {% if user_permissions.content.can_create %}
-                                            <div class="upload-zone position-relative" 
+                                            <div class="upload-zone position-relative"
                                                  id="track-{{ track.id }}-bunny-zone"
                                                  onclick="uploadTrackToBunny('{{ track.id }}', '{{ track.language.name }}')">
                                                 <i class="fas fa-cloud-upload-alt fa-2x mb-2"></i>
@@ -842,7 +940,7 @@
                                             </div>
                                             {% else %}
                                             <div class="permission-tooltip">
-                                                <div class="upload-zone position-relative disabled" 
+                                                <div class="upload-zone position-relative disabled"
                                                      id="track-{{ track.id }}-bunny-zone">
                                                     <i class="fas fa-cloud-upload-alt fa-2x mb-2"></i>
                                                     <p class="mb-0">Click to upload</p>
@@ -857,19 +955,34 @@
                                             </div>
                                             {% endif %}
                                         {% endif %}
-                                        
+
                                         <!-- Progress bar -->
                                         <div id="track-{{ track.id }}-bunny-progress" class="progress mt-2" style="display: none;">
-                                            <div id="track-{{ track.id }}-bunny-progress-bar" 
-                                                 class="progress-bar progress-bar-striped progress-bar-animated bg-warning" 
+                                            <div id="track-{{ track.id }}-bunny-progress-bar"
+                                                 class="progress-bar progress-bar-striped progress-bar-animated bg-warning"
                                                  role="progressbar" style="width: 0%">0%
+                                            </div>
+                                        </div>
+
+                                        <!-- Processing Overlay -->
+                                        <div id="track-{{ track.id }}-bunny-processing-overlay" class="processing-overlay" style="display: none;">
+                                            <div class="processing-content">
+                                                <div class="progress-ring-container mb-3">
+                                                    <svg class="progress-ring" width="60" height="60">
+                                                        <circle class="progress-ring-circle-bg" cx="30" cy="30" r="26" />
+                                                        <circle id="track-{{ track.id }}-bunny-progress-circle" class="progress-ring-circle" cx="30" cy="30" r="26" />
+                                                    </svg>
+                                                    <div class="progress-ring-text" id="track-{{ track.id }}-bunny-progress-text">0%</div>
+                                                </div>
+                                                <div id="track-{{ track.id }}-bunny-status-message" class="processing-message">Preparing video...</div>
+                                                <small id="track-{{ track.id }}-bunny-status-submessage" class="processing-submessage text-muted">This may take a few minutes</small>
                                             </div>
                                         </div>
                                     </div>
                                 </div>
                             </div>
                         </div>
-                        
+
                         </div><!-- End language-track-item -->
                     </div><!-- End tab-pane -->
                 {% empty %}
@@ -916,6 +1029,34 @@
     </div>
 </div>
 
+<!-- Replace Confirmation Modal -->
+<div class="modal fade" id="replaceConfirmModal" tabindex="-1" aria-labelledby="replaceConfirmModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header bg-warning text-dark">
+                <h5 class="modal-title" id="replaceConfirmModalLabel">
+                    <i class="fas fa-sync"></i> Replace Video
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p id="replaceModalMessage" class="mb-3 fs-6"></p>
+                <div class="alert alert-info mb-0" style="font-size: 0.875rem;">
+                    <i class="fas fa-shield-alt"></i> <strong>Note:</strong> Your existing video will remain active and accessible until the new video upload is successfully completed. This ensures no data loss during the replacement process.
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                    <i class="fas fa-times"></i> Cancel
+                </button>
+                <button type="button" class="btn btn-warning" id="confirmReplaceBtn">
+                    <i class="fas fa-upload"></i> Select New Video
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
 {% endblock %}
 
 {% block extra_js %}
@@ -924,6 +1065,24 @@
 <script>
 const EPISODE_ID = {{ episode.id }};
 const CSRF_TOKEN = '{{ csrf_token }}';
+
+// Pending reload flag for when preview modal is open
+let pendingReload = false;
+
+// Check if preview modal is open
+function isPreviewModal() {
+    const modal = document.getElementById('videoPreviewModal');
+    return modal && modal.classList.contains('show');
+}
+
+// Safe reload that respects preview modal state
+function safeReload(delay = 0) {
+    if (isPreviewModal()) {
+        pendingReload = true;
+        return;
+    }
+    setTimeout(() => location.reload(), delay);
+}
 
 // Helper function for displaying file sizes
 function formatBytes(bytes) {
@@ -951,7 +1110,7 @@ function updatePreferredProvider(provider) {
     .then(response => response.json())
     .then(data => {
         if (data.success) {
-            document.getElementById('active-provider-display').innerHTML = 
+            document.getElementById('active-provider-display').innerHTML =
                 data.active_provider === 'cloudflare' ? '☁️ Cloudflare' : '🐰 Bunny CDN';
             showNotification('Provider preference updated', 'success');
         }
@@ -970,16 +1129,16 @@ function uploadToCloudflare(file) {
         return;
     {% endif %}
     if (!file) return;
-    
+
     const progressDiv = document.getElementById('cloudflare-upload-progress');
     const progressBar = document.getElementById('cloudflare-progress-bar');
     const progressText = document.getElementById('cloudflare-progress-text');
-    
+
     progressDiv.style.display = 'block';
     progressText.textContent = 'Preparing upload...';
     progressBar.style.width = '0%';
     progressBar.textContent = '0%';
-    
+
     // Choose upload method based on file size
     if (file.size <= CLOUDFLARE_BASIC_UPLOAD_LIMIT) {
         // Use basic direct upload for smaller files (faster, no chunk alignment issues)
@@ -1006,17 +1165,17 @@ function uploadToCloudflareBasic(file, progressDiv, progressBar, progressText) {
         if (!data.success) {
             throw new Error(data.error || 'Failed to get upload URL');
         }
-        
+
         progressText.textContent = 'Starting upload...';
         console.log('Starting basic upload to:', data.upload_url);
-        
+
         // Step 2: Upload using XHR for progress tracking
         const formData = new FormData();
         formData.append('file', file);
-        
+
         const xhr = new XMLHttpRequest();
         xhr.open('POST', data.upload_url, true);
-        
+
         xhr.upload.onprogress = function(e) {
             if (e.lengthComputable) {
                 const percentage = ((e.loaded / e.total) * 100).toFixed(1);
@@ -1025,7 +1184,7 @@ function uploadToCloudflareBasic(file, progressDiv, progressBar, progressText) {
                 progressText.textContent = `Uploading... ${percentage}% (${formatBytes(e.loaded)} / ${formatBytes(e.total)})`;
             }
         };
-        
+
         xhr.onload = function() {
             if (xhr.status >= 200 && xhr.status < 300) {
                 console.log('Basic upload completed successfully');
@@ -1040,13 +1199,13 @@ function uploadToCloudflareBasic(file, progressDiv, progressBar, progressText) {
                 progressDiv.style.display = 'none';
             }
         };
-        
+
         xhr.onerror = function() {
             console.error('Upload error');
             showNotification('Upload failed due to network error', 'error');
             progressDiv.style.display = 'none';
         };
-        
+
         xhr.send(formData);
     })
     .catch(error => {
@@ -1072,15 +1231,17 @@ function uploadToCloudfareTUS(file, progressDiv, progressBar, progressText) {
         if (!data.success) {
             throw new Error(data.error || 'Failed to get upload URL');
         }
-        
+
         progressText.textContent = 'Starting upload...';
         console.log('Starting TUS upload to:', data.upload_url);
-        
+
         // Step 2: Upload using TUS protocol for resumable chunked uploads
         const upload = new tus.Upload(file, {
-            endpoint: data.upload_url,
+            endpoint: data.upload_url,  // Endpoint for creating new uploads (fallback if resume fails)
+            uploadUrl: data.upload_url,  // Direct URL for resuming existing upload
             chunkSize: 50 * 1024 * 1024,  // 50 MB chunks (Cloudflare minimum 5MB, must be 256 KiB multiple)
             retryDelays: [0, 3000, 5000, 10000, 20000],  // Retry on failure
+            removeFingerprintOnSuccess: true,  // Clean up after successful upload
             metadata: {
                 filename: file.name,
                 filetype: file.type || 'video/mp4'
@@ -1102,12 +1263,12 @@ function uploadToCloudfareTUS(file, progressDiv, progressBar, progressText) {
                 progressBar.style.width = '100%';
                 progressBar.textContent = '100%';
                 showNotification('Upload successful! Video is being processed.', 'success');
-                
+
                 // Start polling for status updates (video ID already saved by backend)
                 pollCloudflareStatus();
             }
         });
-        
+
         // Start the upload
         upload.start();
     })
@@ -1127,26 +1288,114 @@ function pollCloudflareStatus() {
                 if (data.status === 'ready') {
                     clearInterval(interval);
                     showNotification('Video processing complete!', 'success');
-                    setTimeout(() => location.reload(), 1500);
+                    safeReload(1500);
                 } else if (data.status === 'failed') {
                     clearInterval(interval);
                     showNotification('Video processing failed', 'error');
-                    setTimeout(() => location.reload(), 1500);
+                    safeReload(1500);
                 }
             }
         });
     }, 5000); // Poll every 5 seconds
-    
+
     // Stop polling after 10 minutes
     setTimeout(() => {
         clearInterval(interval);
-        location.reload();
+        safeReload(0);
     }, 600000);
 }
 
 // Poll language version status after upload
 function pollLanguageVersionStatus(trackId, languageName) {
+    const cfMessageEl = document.getElementById(`track-${trackId}-cloudflare-status-message`);
+    const cfSubmessageEl = document.getElementById(`track-${trackId}-cloudflare-status-submessage`);
+    const bunnyMessageEl = document.getElementById(`track-${trackId}-bunny-status-message`);
+    const bunnySubmessageEl = document.getElementById(`track-${trackId}-bunny-status-submessage`);
+
+    const cfProgressCircle = document.getElementById(`track-${trackId}-cloudflare-progress-circle`);
+    const cfProgressText = document.getElementById(`track-${trackId}-cloudflare-progress-text`);
+    const bunnyProgressCircle = document.getElementById(`track-${trackId}-bunny-progress-circle`);
+    const bunnyProgressText = document.getElementById(`track-${trackId}-bunny-progress-text`);
+
+    const circumference = 2 * Math.PI * 26; // 163.36
+    let currentProgress = 0;
+
+    // Status messages with incremental progress (only grows, never shrinks)
+    const statusMessages = [
+        { message: 'Processing video...', submessage: 'Analyzing video format', targetProgress: 25 },
+        { message: 'Encoding video...', submessage: 'Creating optimized versions', targetProgress: 55 },
+        { message: 'Optimizing quality...', submessage: 'Preparing multiple resolutions', targetProgress: 80 },
+        { message: 'Almost ready...', submessage: 'Finalizing video processing', targetProgress: 95 }
+    ];
+
+    let messageIndex = 0;
+    let pollCount = 0;
+
+    // Function to update progress ring (only allows forward progress)
+    function setProgress(percent) {
+        // Only update if new progress is greater than current (prevents backwards movement)
+        if (percent > currentProgress) {
+            const offset = circumference - (percent / 100) * circumference;
+            if (cfProgressCircle) {
+                cfProgressCircle.style.strokeDashoffset = offset;
+            }
+            if (bunnyProgressCircle) {
+                bunnyProgressCircle.style.strokeDashoffset = offset;
+            }
+            if (cfProgressText) {
+                cfProgressText.textContent = Math.round(percent) + '%';
+            }
+            if (bunnyProgressText) {
+                bunnyProgressText.textContent = Math.round(percent) + '%';
+            }
+            currentProgress = percent;
+        }
+    }
+
+    // Initial progress (start from 0)
+    setProgress(0);
+
+    // Update message with fade effect and incremental progress
+    function updateStatusMessage() {
+        const currentMsg = statusMessages[messageIndex % statusMessages.length];
+
+        // Animate progress to target (only if greater than current)
+        setProgress(currentMsg.targetProgress);
+
+        // Update both Cloudflare and Bunny overlays
+        if (cfMessageEl) {
+            cfMessageEl.style.opacity = '0.5';
+            cfSubmessageEl.style.opacity = '0.5';
+            setTimeout(() => {
+                cfMessageEl.textContent = currentMsg.message;
+                cfSubmessageEl.textContent = currentMsg.submessage;
+                cfMessageEl.style.opacity = '1';
+                cfSubmessageEl.style.opacity = '1';
+            }, 300);
+        }
+
+        if (bunnyMessageEl) {
+            bunnyMessageEl.style.opacity = '0.5';
+            bunnySubmessageEl.style.opacity = '0.5';
+            setTimeout(() => {
+                bunnyMessageEl.textContent = currentMsg.message;
+                bunnySubmessageEl.textContent = currentMsg.submessage;
+                bunnyMessageEl.style.opacity = '1';
+                bunnySubmessageEl.style.opacity = '1';
+            }, 300);
+        }
+
+        messageIndex++;
+    }
+
+    // Initial message
+    updateStatusMessage();
+
+    // Update message every 4 seconds
+    const messageInterval = setInterval(updateStatusMessage, 4000);
+
     const interval = setInterval(() => {
+        pollCount++;
         fetch(`/dashboard/api/audio-tracks/${trackId}/refresh-status/`, {
             method: 'POST',
             headers: {
@@ -1156,29 +1405,54 @@ function pollLanguageVersionStatus(trackId, languageName) {
         .then(response => response.json())
         .then(data => {
             if (data.success) {
-                // API returns 'current_status' not 'status'
                 const status = data.current_status || data.status;
-                console.log(`Polling ${languageName} status:`, status);
-                
+                console.log(`Polling ${languageName} status (${pollCount}):`, status);
+
                 if (status === 'ready') {
                     clearInterval(interval);
-                    
-                    // Don't hide overlays - reload immediately to go directly to final state
+                    clearInterval(messageInterval);
+
+                    // Animate to 100% completion
+                    setProgress(100);
+
+                    // Add completed styling (green)
+                    if (cfProgressCircle) cfProgressCircle.classList.add('completed');
+                    if (cfProgressText) {
+                        cfProgressText.classList.add('completed');
+                        cfProgressText.textContent = '';
+                    }
+                    if (bunnyProgressCircle) bunnyProgressCircle.classList.add('completed');
+                    if (bunnyProgressText) {
+                        bunnyProgressText.classList.add('completed');
+                        bunnyProgressText.textContent = '';
+                    }
+
+                    // Show final success message
+                    if (cfMessageEl) {
+                        cfMessageEl.textContent = 'Complete!';
+                        cfSubmessageEl.textContent = 'Video is ready';
+                    }
+                    if (bunnyMessageEl) {
+                        bunnyMessageEl.textContent = 'Complete!';
+                        bunnySubmessageEl.textContent = 'Video is ready';
+                    }
+
                     showNotification(`${languageName} video processing complete!`, 'success');
-                    // Reload immediately without delay to prevent empty state
-                    location.reload();
+                    // Reload after brief delay to show success message
+                    safeReload(1000);
                 } else if (status === 'failed' || status === 'error') {
                     clearInterval(interval);
-                    
-                    // Hide processing overlays on failure only
+                    clearInterval(messageInterval);
+
+                    // Hide processing overlays on failure
                     const cfProcessingOverlay = document.getElementById(`track-${trackId}-cloudflare-processing-overlay`);
                     const bunnyProcessingOverlay = document.getElementById(`track-${trackId}-bunny-processing-overlay`);
-                    
+
                     if (cfProcessingOverlay) cfProcessingOverlay.style.display = 'none';
                     if (bunnyProcessingOverlay) bunnyProcessingOverlay.style.display = 'none';
-                    
+
                     showNotification(`${languageName} video processing failed`, 'error');
-                    setTimeout(() => location.reload(), 1500);
+                    safeReload(1500);
                 }
             }
         })
@@ -1186,11 +1460,12 @@ function pollLanguageVersionStatus(trackId, languageName) {
             console.error('Error polling status:', error);
         });
     }, 5000); // Poll every 5 seconds
-    
+
     // Stop polling after 10 minutes
     setTimeout(() => {
         clearInterval(interval);
-        location.reload();
+        clearInterval(messageInterval);
+        safeReload(0);
     }, 600000);
 }
 
@@ -1198,14 +1473,25 @@ function pollLanguageVersionStatus(trackId, languageName) {
 function refreshAllTracksStatus() {
     const trackElements = document.querySelectorAll('.language-track-item');
     const trackIds = Array.from(trackElements).map(el => el.getAttribute('data-track-id'));
-    
+
     if (trackIds.length === 0) {
         showNotification('No language tracks to refresh', 'info');
         return;
     }
-    
+
+    // Store previous status for each track before refresh
+    const previousStatuses = {};
+    trackIds.forEach(trackId => {
+        const cfStatusBadge = document.getElementById(`track-${trackId}-cf-status`);
+        const bunnyStatusBadge = document.getElementById(`track-${trackId}-bunny-status`);
+        previousStatuses[trackId] = {
+            cloudflare: cfStatusBadge ? cfStatusBadge.textContent.trim().toLowerCase() : null,
+            bunny: bunnyStatusBadge ? bunnyStatusBadge.textContent.trim().toLowerCase() : null
+        };
+    });
+
     showNotification(`Refreshing status for ${trackIds.length} track(s)...`, 'info');
-    
+
     // Refresh all tracks in parallel
     const promises = trackIds.map(trackId => {
         return fetch(`/dashboard/api/audio-tracks/${trackId}/refresh-status/`, {
@@ -1220,20 +1506,49 @@ function refreshAllTracksStatus() {
             return { success: false, error: error.message };
         });
     });
-    
+
     Promise.all(promises)
         .then(results => {
             const successCount = results.filter(r => r.success).length;
             const failedCount = results.length - successCount;
-            
-            if (failedCount === 0) {
-                showNotification(`All ${successCount} track(s) refreshed successfully!`, 'success');
-            } else {
-                showNotification(`${successCount} succeeded, ${failedCount} failed`, 'warning');
+
+            // Check if any status actually changed
+            let statusChanged = false;
+            let stillProcessing = false;
+
+            results.forEach((result, index) => {
+                if (result.success) {
+                    const trackId = trackIds[index];
+                    const prevStatus = previousStatuses[trackId];
+
+                    // Get current status from response
+                    const currentCfStatus = result.cloudflare_processing_status ? result.cloudflare_processing_status.toLowerCase() : null;
+                    const currentBunnyStatus = result.bunny_processing_status ? result.bunny_processing_status.toLowerCase() : null;
+
+                    // Check if status changed
+                    if ((prevStatus.cloudflare && currentCfStatus !== prevStatus.cloudflare) ||
+                        (prevStatus.bunny && currentBunnyStatus !== prevStatus.bunny)) {
+                        statusChanged = true;
+                    }
+
+                    // Check if any track is still processing
+                    if (currentCfStatus === 'processing' || currentBunnyStatus === 'processing') {
+                        stillProcessing = true;
+                    }
+                }
+            });
+
+            // Only show notification and reload if status changed AND nothing is processing
+            if (statusChanged && !stillProcessing) {
+                if (failedCount === 0) {
+                    showNotification(`All ${successCount} track(s) refreshed successfully!`, 'success');
+                } else {
+                    showNotification(`${successCount} succeeded, ${failedCount} failed`, 'warning');
+                }
+
+                // Reload to show updated statuses
+                safeReload(1000);
             }
-            
-            // Reload to show updated statuses
-            setTimeout(() => location.reload(), 1000);
         })
         .catch(error => {
             console.error('Error in batch refresh:', error);
@@ -1247,7 +1562,7 @@ function uploadCloudflareFromUrl() {
         showAlert('warning', 'Please enter a URL');
         return;
     }
-    
+
     fetch(`/dashboard/api/episodes/${EPISODE_ID}/upload-cloudflare-url/`, {
         method: 'POST',
         headers: {
@@ -1260,7 +1575,7 @@ function uploadCloudflareFromUrl() {
     .then(data => {
         if (data.success) {
             showNotification('URL import started!', 'success');
-            setTimeout(() => location.reload(), 2000);
+            safeReload(2000);
         } else {
             showNotification('Import failed: ' + data.error, 'error');
         }
@@ -1274,14 +1589,14 @@ function uploadToBunny(file) {
         return;
     {% endif %}
     if (!file) return;
-    
+
     const progressDiv = document.getElementById('bunny-upload-progress');
     const progressBar = document.getElementById('bunny-progress-bar');
-    
+
     progressDiv.style.display = 'block';
     progressBar.style.width = '0%';
     progressBar.textContent = '0%';
-    
+
     // Step 1: Get upload URL from backend
     fetch(`/dashboard/api/episodes/${EPISODE_ID}/upload-bunny/`, {
         method: 'POST',
@@ -1296,23 +1611,23 @@ function uploadToBunny(file) {
             progressDiv.style.display = 'none';
             return;
         }
-        
+
         // Step 2: Upload directly to Bunny CDN
         const xhr = new XMLHttpRequest();
-        
+
         xhr.upload.addEventListener('progress', (e) => {
             if (e.lengthComputable) {
                 const percentComplete = (e.loaded / e.total) * 100;
                 progressBar.style.width = percentComplete + '%';
-                progressBar.textContent = Math.round(percentComplete) + '%';
+                progressBar.textContent = `Uploading: ${Math.round(percentComplete)}% (${formatBytes(e.loaded)} / ${formatBytes(e.total)})`;
             }
         });
-        
+
         xhr.addEventListener('load', () => {
             if (xhr.status === 200 || xhr.status === 201) {
                 showNotification('Upload successful! Processing video...', 'success');
                 progressBar.textContent = 'Upload complete - Processing...';
-                
+
                 // Step 3: Start polling for status
                 pollBunnyStatus();
             } else {
@@ -1320,12 +1635,12 @@ function uploadToBunny(file) {
                 progressDiv.style.display = 'none';
             }
         });
-        
+
         xhr.addEventListener('error', () => {
             showNotification('Upload failed: Network error', 'error');
             progressDiv.style.display = 'none';
         });
-        
+
         // Upload to Bunny CDN with AccessKey authentication
         xhr.open('PUT', data.upload_url);
         xhr.setRequestHeader('AccessKey', data.access_key);
@@ -1341,24 +1656,24 @@ function uploadToBunny(file) {
 function pollBunnyStatus() {
     let pollCount = 0;
     const maxPolls = 120; // 10 minutes (5 seconds * 120)
-    
+
     const pollInterval = setInterval(() => {
         fetch(`/dashboard/api/episodes/${EPISODE_ID}/refresh-bunny-status/`)
             .then(response => response.json())
             .then(data => {
                 pollCount++;
-                
+
                 if (data.success) {
                     if (data.status === 'ready') {
                         clearInterval(pollInterval);
                         showNotification('Video processing complete!', 'success');
-                        setTimeout(() => location.reload(), 1500);
+                        safeReload(1500);
                     } else if (data.status === 'failed') {
                         clearInterval(pollInterval);
                         showNotification('Video processing failed', 'error');
                     }
                 }
-                
+
                 if (pollCount >= maxPolls) {
                     clearInterval(pollInterval);
                     showNotification('Processing timeout - please refresh manually', 'warning');
@@ -1417,7 +1732,7 @@ function uploadTrackToCloudflare(trackId, languageName) {
     const fileInput = document.createElement('input');
     fileInput.type = 'file';
     fileInput.accept = 'video/*';
-    
+
     fileInput.onchange = (e) => {
         const file = e.target.files[0];
         if (file) {
@@ -1425,20 +1740,20 @@ function uploadTrackToCloudflare(trackId, languageName) {
             const progressBar = document.getElementById(`track-${trackId}-cloudflare-progress-bar`);
             const uploadZone = document.getElementById(`track-${trackId}-cloudflare-zone`);
             const statusBadge = document.getElementById(`track-${trackId}-cf-status`);
-            
+
             // Show initializing state
             progressDiv.style.display = 'block';
             progressBar.style.width = '0%';
             progressBar.classList.add('progress-bar-striped', 'progress-bar-animated');
             progressBar.textContent = 'Initializing upload...';
             showNotification(`Preparing to upload ${languageName} video...`, 'info');
-            
+
             // Disable upload zone if it exists
             if (uploadZone) {
                 uploadZone.style.pointerEvents = 'none';
                 uploadZone.style.opacity = '0.6';
             }
-            
+
             // Choose upload method based on file size
             if (file.size <= CLOUDFLARE_BASIC_UPLOAD_LIMIT) {
                 // Use basic direct upload for smaller files (faster, no chunk alignment issues)
@@ -1449,7 +1764,7 @@ function uploadTrackToCloudflare(trackId, languageName) {
             }
         }
     };
-    
+
     // Trigger file picker dialog
     fileInput.click();
 }
@@ -1476,20 +1791,20 @@ function uploadTrackToCloudflareBasic(file, trackId, languageName, progressDiv, 
             }
             return;
         }
-        
+
         progressBar.textContent = 'Starting upload...';
         progressBar.style.width = '0%';
         progressBar.classList.remove('progress-bar-striped', 'progress-bar-animated');
-        
+
         console.log(`Starting basic upload for ${languageName} track to:`, data.upload_url);
-        
+
         // Step 2: Upload using XHR for progress tracking
         const formData = new FormData();
         formData.append('file', file);
-        
+
         const xhr = new XMLHttpRequest();
         xhr.open('POST', data.upload_url, true);
-        
+
         xhr.upload.onprogress = function(e) {
             if (e.lengthComputable) {
                 const percentage = ((e.loaded / e.total) * 100).toFixed(1);
@@ -1497,23 +1812,23 @@ function uploadTrackToCloudflareBasic(file, trackId, languageName, progressDiv, 
                 progressBar.textContent = `Uploading: ${Math.round(percentage)}% (${formatBytes(e.loaded)} / ${formatBytes(e.total)})`;
             }
         };
-        
+
         xhr.onload = function() {
             if (xhr.status >= 200 && xhr.status < 300) {
                 console.log(`Basic upload completed for ${languageName} track`);
                 progressBar.style.width = '100%';
                 progressBar.classList.add('progress-bar-striped', 'progress-bar-animated', 'bg-warning');
                 progressBar.textContent = 'Upload complete - Processing...';
-                
+
                 if (statusBadge) {
                     statusBadge.className = 'badge bg-warning processing-badge';
                     statusBadge.innerHTML = '<i class="fas fa-spinner fa-spin"></i> processing';
                 }
-                
+
                 showNotification(`${languageName} uploaded successfully! Video is now processing...`, 'success');
-                
+
                 const processingOverlay = document.getElementById(`track-${trackId}-cloudflare-processing-overlay`);
-                
+
                 setTimeout(() => {
                     progressDiv.style.display = 'none';
                     if (processingOverlay) {
@@ -1531,7 +1846,7 @@ function uploadTrackToCloudflareBasic(file, trackId, languageName, progressDiv, 
                 }
             }
         };
-        
+
         xhr.onerror = function() {
             console.error('Upload error');
             showNotification(`Upload failed for ${languageName} due to network error`, 'error');
@@ -1541,7 +1856,7 @@ function uploadTrackToCloudflareBasic(file, trackId, languageName, progressDiv, 
                 uploadZone.style.opacity = '1';
             }
         };
-        
+
         xhr.send(formData);
     })
     .catch(error => {
@@ -1577,17 +1892,19 @@ function uploadTrackToCloudfareTUS(file, trackId, languageName, progressDiv, pro
             }
             return;
         }
-        
+
         progressBar.textContent = 'Starting upload...';
         progressBar.style.width = '0%';
         progressBar.classList.remove('progress-bar-striped', 'progress-bar-animated');
-        
+
         console.log(`Starting TUS upload for ${languageName} track to:`, data.upload_url);
-        
+
         const upload = new tus.Upload(file, {
-            endpoint: data.upload_url,
+            endpoint: data.upload_url,  // Endpoint for creating new uploads (fallback if resume fails)
+            uploadUrl: data.upload_url,  // Direct URL for resuming existing upload
             chunkSize: 50 * 1024 * 1024,  // 50 MB chunks (Cloudflare minimum 5MB, must be 256 KiB multiple)
             retryDelays: [0, 3000, 5000, 10000, 20000],
+            removeFingerprintOnSuccess: true,  // Clean up after successful upload
             metadata: {
                 filename: file.name,
                 filetype: file.type || 'video/mp4'
@@ -1611,16 +1928,16 @@ function uploadTrackToCloudfareTUS(file, trackId, languageName, progressDiv, pro
                 progressBar.style.width = '100%';
                 progressBar.classList.add('progress-bar-striped', 'progress-bar-animated', 'bg-warning');
                 progressBar.textContent = 'Upload complete - Processing...';
-                
+
                 if (statusBadge) {
                     statusBadge.className = 'badge bg-warning processing-badge';
                     statusBadge.innerHTML = '<i class="fas fa-spinner fa-spin"></i> processing';
                 }
-                
+
                 showNotification(`${languageName} uploaded successfully! Video is now processing...`, 'success');
-                
+
                 const processingOverlay = document.getElementById(`track-${trackId}-cloudflare-processing-overlay`);
-                
+
                 setTimeout(() => {
                     progressDiv.style.display = 'none';
                     if (processingOverlay) {
@@ -1630,7 +1947,7 @@ function uploadTrackToCloudfareTUS(file, trackId, languageName, progressDiv, pro
                 }, 2000);
             }
         });
-        
+
         upload.start();
     })
     .catch(error => {
@@ -1642,7 +1959,7 @@ function uploadTrackToCloudfareTUS(file, trackId, languageName, progressDiv, pro
             uploadZone.style.opacity = '1';
         }
     });
-    
+
     fileInput.click();
 }
 
@@ -1654,7 +1971,7 @@ function uploadTrackToBunny(trackId, languageName) {
     const fileInput = document.createElement('input');
     fileInput.type = 'file';
     fileInput.accept = 'video/*';
-    
+
     fileInput.onchange = (e) => {
         const file = e.target.files[0];
         if (file) {
@@ -1662,20 +1979,20 @@ function uploadTrackToBunny(trackId, languageName) {
             const progressBar = document.getElementById(`track-${trackId}-bunny-progress-bar`);
             const uploadZone = document.getElementById(`track-${trackId}-bunny-zone`);
             const statusBadge = document.getElementById(`track-${trackId}-bunny-status`);
-            
+
             // Show initializing state
             progressDiv.style.display = 'block';
             progressBar.style.width = '100%';
             progressBar.classList.add('progress-bar-striped', 'progress-bar-animated');
             progressBar.textContent = 'Initializing upload...';
             showNotification(`Preparing to upload ${languageName} video to Bunny CDN...`, 'info');
-            
+
             // Disable upload zone if it exists
             if (uploadZone) {
                 uploadZone.style.pointerEvents = 'none';
                 uploadZone.style.opacity = '0.6';
             }
-            
+
             // Step 1: Get upload URL for THIS LANGUAGE TRACK (not main episode)
             fetch(`/dashboard/api/audio-tracks/${trackId}/upload-bunny/`, {
                 method: 'POST',
@@ -1692,49 +2009,49 @@ function uploadTrackToBunny(trackId, languageName) {
                     }
                     return;
                 }
-                
+
                 // Step 2: Upload directly to Bunny CDN
                 progressBar.textContent = 'Uploading to Bunny CDN...';
                 progressBar.style.width = '0%';
                 progressBar.classList.remove('progress-bar-striped', 'progress-bar-animated');
-                
+
                 const xhr = new XMLHttpRequest();
-                
+
                 xhr.upload.addEventListener('progress', (e) => {
                     if (e.lengthComputable) {
                         const percent = Math.round((e.loaded / e.total) * 100);
                         progressBar.style.width = percent + '%';
-                        progressBar.textContent = `Uploading: ${percent}%`;
+                        progressBar.textContent = `Uploading: ${percent}% (${formatBytes(e.loaded)} / ${formatBytes(e.total)})`;
                     }
                 });
-                
+
                 xhr.addEventListener('load', () => {
                     if (xhr.status === 200 || xhr.status === 201) {
                         // Video ID already saved by backend - no need to update again
                         progressBar.style.width = '100%';
                         progressBar.classList.add('progress-bar-striped', 'progress-bar-animated', 'bg-warning');
                         progressBar.textContent = 'Upload complete - Processing...';
-                        
+
                         // Update status badge to show processing
                         if (statusBadge) {
                             statusBadge.className = 'badge bg-warning processing-badge';
                             statusBadge.innerHTML = '<i class="fas fa-spinner fa-spin"></i> processing';
                         }
-                        
+
                         showNotification(`${languageName} uploaded to Bunny CDN! Video is now processing...`, 'success');
-                        
+
                         // Show processing overlay on empty upload zone only
                         const processingOverlay = document.getElementById(`track-${trackId}-bunny-processing-overlay`);
-                        
+
                         // Keep progress bar visible with processing animation
                         setTimeout(() => {
                             progressDiv.style.display = 'none';
-                            
+
                             // Show processing overlay only for empty upload zones
                             if (processingOverlay) {
                                 processingOverlay.style.display = 'flex';
                             }
-                            
+
                             // Start polling for status updates
                             pollLanguageVersionStatus(trackId, languageName);
                         }, 2000);
@@ -1747,14 +2064,14 @@ function uploadTrackToBunny(trackId, languageName) {
                         }
                     }
                 });
-                
+
                 xhr.open('PUT', data.upload_url);
                 xhr.setRequestHeader('AccessKey', data.access_key);
                 xhr.send(file);
             });
         }
     };
-    
+
     fileInput.click();
 }
 
@@ -1763,15 +2080,15 @@ function previewTrackVideo(trackId, provider, videoId) {
         showAlert('warning', 'No video uploaded yet');
         return;
     }
-    
-    const endpoint = provider === 'cloudflare' 
+
+    const endpoint = provider === 'cloudflare'
         ? `/dashboard/api/episodes/${EPISODE_ID}/cloudflare-preview-url/`
         : `/dashboard/api/episodes/${EPISODE_ID}/bunny-preview-url/`;
-    
+
     // For tracks, we need to temporarily set the video ID to preview
     // Or create a new endpoint for track preview
     showNotification('Generating preview URL...', 'info');
-    
+
     if (provider === 'cloudflare') {
         // Get signed URL from backend for track video
         fetch(`${endpoint}?video_id=${videoId}`)
@@ -1810,9 +2127,9 @@ function updateTrackVideoId(trackId, provider, videoId) {
             'Content-Type': 'application/json',
             'X-CSRFToken': CSRF_TOKEN
         },
-        body: JSON.stringify({ 
+        body: JSON.stringify({
             provider: provider,
-            video_id: videoId 
+            video_id: videoId
         })
     })
     .then(response => response.json())
@@ -1829,14 +2146,337 @@ function updateTrackVideoId(trackId, provider, videoId) {
     });
 }
 
+function replaceTrackVideo(trackId, languageName, provider) {
+    {% if not user_permissions.content.can_delete %}
+        showNotification('Admin permission required to replace videos', 'error');
+        return;
+    {% endif %}
+
+    // Show custom confirmation modal
+    const modalEl = document.getElementById('replaceConfirmModal');
+    const modal = new bootstrap.Modal(modalEl);
+    const messageEl = document.getElementById('replaceModalMessage');
+    messageEl.innerHTML = `You are about to replace the <strong>${languageName} (${provider.toUpperCase()})</strong> video. The current video will be removed and replaced with a new upload.`;
+
+    // Get confirm button and remove any existing listeners
+    const confirmBtn = document.getElementById('confirmReplaceBtn');
+    const newConfirmBtn = confirmBtn.cloneNode(true);
+    confirmBtn.parentNode.replaceChild(newConfirmBtn, confirmBtn);
+
+    // Set up click handler for confirm button
+    newConfirmBtn.addEventListener('click', () => {
+        // Hide modal first
+        modal.hide();
+
+        // Wait for modal to fully close before opening file picker
+        modalEl.addEventListener('hidden.bs.modal', function onModalHidden() {
+            modalEl.removeEventListener('hidden.bs.modal', onModalHidden);
+
+            // Now create and trigger file input
+            const fileInput = document.createElement('input');
+            fileInput.type = 'file';
+            fileInput.accept = 'video/*';
+
+            fileInput.onchange = (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+
+                const progressDiv = document.getElementById(`track-${trackId}-${provider}-progress`);
+                const progressBar = document.getElementById(`track-${trackId}-${provider}-progress-bar`);
+                const uploadZone = document.getElementById(`track-${trackId}-${provider}-zone`);
+                const statusBadge = document.getElementById(`track-${trackId}-${provider === 'cloudflare' ? 'cf' : 'bunny'}-status`);
+
+                // Show initializing state
+                progressDiv.style.display = 'block';
+                progressBar.style.width = '0%';
+                progressBar.classList.add('progress-bar-striped', 'progress-bar-animated');
+                progressBar.textContent = 'Generating upload URL...';
+                showNotification(`Replacing ${languageName} video...`, 'info');
+
+                // Disable upload zone
+                if (uploadZone) {
+                    uploadZone.style.pointerEvents = 'none';
+                    uploadZone.style.opacity = '0.6';
+                }
+
+                // Step 1: Call replace endpoint (generates new upload URL)
+                const use_basic = provider === 'cloudflare' && file.size <= CLOUDFLARE_BASIC_UPLOAD_LIMIT;
+
+                fetch(`/dashboard/api/audio-tracks/${trackId}/replace-video/`, {
+                    method: 'PUT',
+                    headers: {
+                        'X-CSRFToken': CSRF_TOKEN,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        provider: provider,
+                        file_size: file.size,
+                        use_basic: use_basic
+                    })
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (!data.success) {
+                        showNotification('Replace failed: ' + (data.error || 'Unknown error'), 'error');
+                        progressDiv.style.display = 'none';
+                        if (uploadZone) {
+                            uploadZone.style.pointerEvents = 'auto';
+                            uploadZone.style.opacity = '1';
+                        }
+                        return;
+                    }
+
+                    console.log(`Replace started - uploading to new video ID: ${data.video_id}, old: ${data.old_video_id}`);
+                    progressBar.textContent = 'Uploading new video...';
+                    progressBar.style.width = '0%';
+
+                    const newVideoId = data.video_id;
+                    const oldVideoId = data.old_video_id;
+
+                    // Step 2: Upload file to new video URL
+                    const onUploadComplete = () => {
+                        // Step 3: Confirm replace (update DB + delete old video)
+                        progressBar.textContent = 'Finalizing replace...';
+                        progressBar.classList.add('progress-bar-striped', 'progress-bar-animated');
+
+                        fetch(`/dashboard/api/audio-tracks/${trackId}/replace-video/`, {
+                            method: 'POST',
+                            headers: {
+                                'X-CSRFToken': CSRF_TOKEN,
+                                'Content-Type': 'application/json'
+                            },
+                            body: JSON.stringify({
+                                provider: provider,
+                                new_video_id: newVideoId,
+                                old_video_id: oldVideoId
+                            })
+                        })
+                        .then(response => response.json())
+                        .then(confirmData => {
+                            if (confirmData.success) {
+                                console.log(`Replace confirmed - old deleted: ${confirmData.old_deleted}`);
+                                showNotification(`${languageName} replaced successfully!`, 'success');
+
+                                if (statusBadge) {
+                                    statusBadge.className = 'badge bg-warning processing-badge';
+                                    statusBadge.innerHTML = '<i class="fas fa-spinner fa-spin"></i> processing';
+                                }
+
+                                const processingOverlay = document.getElementById(`track-${trackId}-${provider}-processing-overlay`);
+                                setTimeout(() => {
+                                    progressDiv.style.display = 'none';
+                                    if (processingOverlay) {
+                                        processingOverlay.style.display = 'flex';
+                                    }
+                                    pollLanguageVersionStatus(trackId, languageName);
+                                }, 2000);
+                            } else {
+                                showNotification('Replace confirmation failed: ' + confirmData.error, 'error');
+                                progressDiv.style.display = 'none';
+                                if (uploadZone) {
+                                    uploadZone.style.pointerEvents = 'auto';
+                                    uploadZone.style.opacity = '1';
+                                }
+                            }
+                        })
+                        .catch(error => {
+                            console.error('Replace confirmation error:', error);
+                            showNotification('Replace confirmation failed', 'error');
+                            progressDiv.style.display = 'none';
+                            if (uploadZone) {
+                                uploadZone.style.pointerEvents = 'auto';
+                                uploadZone.style.opacity = '1';
+                            }
+                        });
+                    };
+
+                    // Upload file
+                    if (provider === 'cloudflare') {
+                        uploadFileToCloudflare(file, data.upload_url, progressBar, progressDiv, statusBadge, uploadZone, trackId, languageName, onUploadComplete);
+                    } else {
+                        uploadFileToBunny(file, data.upload_url, data.access_key, progressBar, progressDiv, statusBadge, uploadZone, trackId, languageName, onUploadComplete);
+                    }
+                })
+                .catch(error => {
+                    console.error('Replace error:', error);
+                    showNotification(`Replace failed: ${error.message}`, 'error');
+                    progressDiv.style.display = 'none';
+                    if (uploadZone) {
+                        uploadZone.style.pointerEvents = 'auto';
+                        uploadZone.style.opacity = '1';
+                    }
+                });
+            };
+
+            // Trigger file picker
+            fileInput.click();
+        }, { once: true });
+    });
+
+    // Show modal
+    modal.show();
+}
+
+function uploadFileToCloudflare(file, uploadUrl, progressBar, progressDiv, statusBadge, uploadZone, trackId, languageName, onComplete) {
+    const formData = new FormData();
+    formData.append('file', file);
+
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', uploadUrl, true);
+
+    xhr.upload.onprogress = function(e) {
+        if (e.lengthComputable) {
+            const percentage = ((e.loaded / e.total) * 100).toFixed(1);
+            progressBar.style.width = percentage + '%';
+            progressBar.textContent = `Uploading: ${Math.round(percentage)}% (${formatBytes(e.loaded)} / ${formatBytes(e.total)})`;
+        }
+    };
+
+    xhr.onload = function() {
+        if (xhr.status >= 200 && xhr.status < 300) {
+            console.log(`Upload completed for ${languageName}`);
+            progressBar.style.width = '100%';
+
+            // Call completion callback if provided (for replace flow)
+            if (onComplete) {
+                onComplete();
+            } else {
+                // Normal upload flow
+                progressBar.classList.add('bg-warning');
+                progressBar.textContent = 'Upload complete - Processing...';
+
+                if (statusBadge) {
+                    statusBadge.className = 'badge bg-warning processing-badge';
+                    statusBadge.innerHTML = '<i class="fas fa-spinner fa-spin"></i> processing';
+                }
+
+                showNotification(`${languageName} replaced successfully! Video is now processing...`, 'success');
+
+                const processingOverlay = document.getElementById(`track-${trackId}-cloudflare-processing-overlay`);
+                setTimeout(() => {
+                    progressDiv.style.display = 'none';
+                    if (processingOverlay) {
+                        processingOverlay.style.display = 'flex';
+                    }
+                    pollLanguageVersionStatus(trackId, languageName);
+                }, 2000);
+            }
+        } else {
+            console.error('Upload failed:', xhr.status, xhr.responseText);
+            showNotification(`Upload failed: ${xhr.statusText}`, 'error');
+            progressDiv.style.display = 'none';
+            if (uploadZone) {
+                uploadZone.style.pointerEvents = 'auto';
+                uploadZone.style.opacity = '1';
+            }
+        }
+    };
+
+    xhr.onerror = function() {
+        showNotification('Upload failed due to network error', 'error');
+        progressDiv.style.display = 'none';
+        if (uploadZone) {
+            uploadZone.style.pointerEvents = 'auto';
+            uploadZone.style.opacity = '1';
+        }
+    };
+
+    xhr.send(formData);
+}
+
+function uploadFileToBunny(file, uploadUrl, accessKey, progressBar, progressDiv, statusBadge, uploadZone, trackId, languageName, onComplete) {
+    const xhr = new XMLHttpRequest();
+    xhr.open('PUT', uploadUrl, true);
+    xhr.setRequestHeader('AccessKey', accessKey);
+
+    xhr.upload.onprogress = function(e) {
+        if (e.lengthComputable) {
+            const percentage = ((e.loaded / e.total) * 100).toFixed(1);
+            progressBar.style.width = percentage + '%';
+            progressBar.textContent = `Uploading: ${Math.round(percentage)}% (${formatBytes(e.loaded)} / ${formatBytes(e.total)})`;
+        }
+    };
+
+    xhr.onload = function() {
+        if (xhr.status >= 200 && xhr.status < 300) {
+            console.log(`Bunny upload completed for ${languageName}`);
+            progressBar.style.width = '100%';
+
+            // Call completion callback if provided (for replace flow)
+            if (onComplete) {
+                onComplete();
+            } else {
+                // Normal upload flow
+                progressBar.classList.add('bg-warning');
+                progressBar.textContent = 'Upload complete - Processing...';
+
+                if (statusBadge) {
+                    statusBadge.className = 'badge bg-warning processing-badge';
+                    statusBadge.innerHTML = '<i class="fas fa-spinner fa-spin"></i> processing';
+                }
+
+                showNotification(`${languageName} replaced successfully! Video is now processing...`, 'success');
+
+                const processingOverlay = document.getElementById(`track-${trackId}-bunny-processing-overlay`);
+                setTimeout(() => {
+                    progressDiv.style.display = 'none';
+                    if (processingOverlay) {
+                        processingOverlay.style.display = 'flex';
+                    }
+                    pollLanguageVersionStatus(trackId, languageName);
+                }, 2000);
+            }
+        } else {
+            console.error('Bunny upload failed:', xhr.status, xhr.responseText);
+            showNotification(`Upload failed: ${xhr.statusText}`, 'error');
+            progressDiv.style.display = 'none';
+            if (uploadZone) {
+                uploadZone.style.pointerEvents = 'auto';
+                uploadZone.style.opacity = '1';
+            }
+        }
+    };
+
+    xhr.onerror = function() {
+        showNotification('Bunny upload failed due to network error', 'error');
+        progressDiv.style.display = 'none';
+        if (uploadZone) {
+            uploadZone.style.pointerEvents = 'auto';
+            uploadZone.style.opacity = '1';
+        }
+    };
+
+    xhr.send(file);
+}
+
 function removeTrackVideo(trackId, provider) {
-    if (!confirm(`Remove ${provider} video from this language track?`)) {
+    if (!confirm('Are you sure you want to delete this video? This will be deleted from all sources and cannot be undone.')) {
         return;
     }
-    
-    updateTrackVideoId(trackId, provider, '');
-    showNotification('Video removed', 'success');
-    setTimeout(() => location.reload(), 1000);
+
+    fetch(`/dashboard/api/audio-tracks/${trackId}/remove-video/`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': CSRF_TOKEN
+        },
+        body: JSON.stringify({
+            provider: provider
+        })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            showNotification(data.message || 'Video removed successfully', 'success');
+            safeReload(1000);
+        } else {
+            showNotification('Failed to remove video: ' + data.error, 'error');
+        }
+    })
+    .catch(error => {
+        console.error('Error removing video:', error);
+        showNotification('Error: ' + error.message, 'error');
+    });
 }
 
 // Preview video functions
@@ -1848,7 +2488,7 @@ function previewCloudflareVideo() {
         showAlert('warning', 'No Cloudflare video uploaded yet');
         return;
     }
-    
+
     // Fetch signed preview URL from backend
     fetch(`/dashboard/api/episodes/${EPISODE_ID}/cloudflare-preview-url/`)
         .then(response => response.json())
@@ -1870,7 +2510,7 @@ function previewBunnyVideo() {
         showAlert('warning', 'No Bunny video uploaded yet');
         return;
     }
-    
+
     // Fetch preview URL from backend
     fetch(`/dashboard/api/episodes/${EPISODE_ID}/bunny-preview-url/`)
         .then(response => response.json())
@@ -1894,7 +2534,7 @@ function refreshCloudflareStatus() {
     .then(data => {
         if (data.success) {
             showNotification(`Cloudflare status: ${data.status}`, 'success');
-            setTimeout(() => location.reload(), 1000);
+            safeReload(1000);
         } else {
             showNotification('Failed to refresh status', 'error');
         }
@@ -1922,10 +2562,10 @@ function refreshBunnyStatus() {
 
 // Remove video functions
 function removeCloudflareVideo() {
-    if (!confirm('Are you sure you want to remove the Cloudflare video? This cannot be undone.')) {
+    if (!confirm('Are you sure you want to delete this video? This will be deleted from all sources and cannot be undone.')) {
         return;
     }
-    
+
     fetch(`/dashboard/api/episodes/${EPISODE_ID}/remove-cloudflare-video/`, {
         method: 'POST',
         headers: {
@@ -1936,7 +2576,7 @@ function removeCloudflareVideo() {
     .then(response => response.json())
     .then(data => {
         if (data.success) {
-            showNotification('Cloudflare video removed', 'success');
+            showNotification(data.message || 'Cloudflare video removed', 'success');
             setTimeout(() => location.reload(), 1000);
         } else {
             showNotification('Failed to remove video: ' + data.error, 'error');
@@ -1948,10 +2588,10 @@ function removeCloudflareVideo() {
 }
 
 function removeBunnyVideo() {
-    if (!confirm('Are you sure you want to remove the Bunny CDN video? This cannot be undone.')) {
+    if (!confirm('Are you sure you want to delete this video? This will be deleted from all sources and cannot be undone.')) {
         return;
     }
-    
+
     fetch(`/dashboard/api/episodes/${EPISODE_ID}/remove-bunny-video/`, {
         method: 'POST',
         headers: {
@@ -1962,7 +2602,7 @@ function removeBunnyVideo() {
     .then(response => response.json())
     .then(data => {
         if (data.success) {
-            showNotification('Bunny video removed', 'success');
+            showNotification(data.message || 'Bunny video removed', 'success');
             setTimeout(() => location.reload(), 1000);
         } else {
             showNotification('Failed to remove video: ' + data.error, 'error');
@@ -1988,9 +2628,9 @@ function showVideoPreviewModal(title, iframeUrl) {
                     </div>
                     <div class="modal-body p-0">
                         <div style="position: relative; padding-bottom: 56.25%; height: 0; overflow: hidden;">
-                            <iframe src="${iframeUrl}" 
+                            <iframe src="${iframeUrl}"
                                     style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: 0;"
-                                    allow="accelerometer; gyroscope; autoplay; encrypted-media; picture-in-picture;" 
+                                    allow="accelerometer; gyroscope; autoplay; encrypted-media; picture-in-picture;"
                                     allowfullscreen="true">
                             </iframe>
                         </div>
@@ -1999,23 +2639,29 @@ function showVideoPreviewModal(title, iframeUrl) {
             </div>
         </div>
     `;
-    
+
     // Remove existing modal if any
     const existingModal = document.getElementById('videoPreviewModal');
     if (existingModal) {
         existingModal.remove();
     }
-    
+
     // Add modal to page
     document.body.insertAdjacentHTML('beforeend', modalHtml);
-    
+
     // Show modal
     const modal = new bootstrap.Modal(document.getElementById('videoPreviewModal'));
     modal.show();
-    
+
     // Clean up when modal is closed
     document.getElementById('videoPreviewModal').addEventListener('hidden.bs.modal', function() {
         this.remove();
+
+        // Trigger pending reload if one was deferred
+        if (pendingReload) {
+            pendingReload = false;
+            location.reload();
+        }
     });
 }
 
@@ -2035,7 +2681,7 @@ document.addEventListener('DOMContentLoaded', function() {
     tooltipTriggerList.map(function (tooltipTriggerEl) {
         return new bootstrap.Tooltip(tooltipTriggerEl);
     });
-    
+
     // Restore active tab from localStorage
     const savedTab = localStorage.getItem('activeLanguageTab');
     if (savedTab) {
@@ -2046,10 +2692,10 @@ document.addEventListener('DOMContentLoaded', function() {
             console.log('Restored active tab:', savedTab);
         }
     }
-    
+
     // Find all tracks with processing status
     const processingTracks = [];
-    
+
     {% for track in audio_tracks %}
         {% if track.cloudflare_processing_status == 'processing' or track.bunny_processing_status == 'processing' %}
             processingTracks.push({
@@ -2059,12 +2705,12 @@ document.addEventListener('DOMContentLoaded', function() {
             });
         {% endif %}
     {% endfor %}
-    
+
     // Start polling for each processing track
     if (processingTracks.length > 0) {
         console.log(`Found ${processingTracks.length} track(s) currently processing`);
         showNotification(`Monitoring ${processingTracks.length} video(s) currently processing...`, 'info');
-        
+
         processingTracks.forEach(track => {
             console.log(`Auto-polling status for ${track.languageName} (${track.languageCode})`);
             pollLanguageVersionStatus(track.trackId, track.languageName);

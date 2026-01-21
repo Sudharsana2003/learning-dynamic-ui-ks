@@ -3,10 +3,11 @@ Expo Push Notification Service for sending notifications via Expo Push API.
 Provides bulk notification capabilities and integration with ExpoDeviceToken model.
 """
 
-import requests
 import logging
-from typing import List, Dict, Optional, Union
-from django.conf import settings
+from typing import Dict, List, Optional, Union
+
+import requests
+
 from .models import ExpoDeviceToken
 
 logger = logging.getLogger(__name__)
@@ -29,7 +30,7 @@ class ExpoPushService:
         body: str,
         data: Optional[Dict] = None,
         sound: str = "default",
-        priority: str = "default"
+        priority: str = "default",
     ) -> Dict:
         """
         Send push notification(s) via Expo Push API.
@@ -61,7 +62,7 @@ class ExpoPushService:
             return {
                 "success": False,
                 "error": "No valid Expo tokens provided",
-                "sent_count": 0
+                "sent_count": 0,
             }
 
         # Prepare notification payload
@@ -70,7 +71,7 @@ class ExpoPushService:
             "title": title,
             "body": body,
             "sound": sound,
-            "priority": priority
+            "priority": priority,
         }
 
         if data:
@@ -84,7 +85,7 @@ class ExpoPushService:
                     "Accept": "application/json",
                     "Accept-encoding": "gzip, deflate",
                     "Content-Type": "application/json",
-                }
+                },
             )
 
             response.raise_for_status()
@@ -95,21 +96,18 @@ class ExpoPushService:
                 for i, receipt in enumerate(result["data"]):
                     if receipt.get("status") == "error":
                         logger.error(
-                            f"Expo push error for token {valid_tokens[i]}: {receipt.get('message', 'Unknown error')}")
+                            f"Expo push error for token {valid_tokens[i]}: {receipt.get('message', 'Unknown error')}"
+                        )
 
             return {
                 "success": True,
                 "response": result,
-                "sent_count": len(valid_tokens)
+                "sent_count": len(valid_tokens),
             }
 
         except requests.exceptions.RequestException as e:
             logger.error(f"Failed to send Expo push notification: {e}")
-            return {
-                "success": False,
-                "error": str(e),
-                "sent_count": 0
-            }
+            return {"success": False, "error": str(e), "sent_count": 0}
 
     @staticmethod
     def send_to_all_users(title: str, body: str, data: Optional[Dict] = None) -> Dict:
@@ -127,8 +125,7 @@ class ExpoPushService:
         # Get all active Expo tokens for users with notifications enabled
         active_tokens = list(
             ExpoDeviceToken.objects.filter(
-                is_active=True,
-                user__notifications_enabled=True
+                is_active=True, user__notifications_enabled=True
             ).values_list("token", flat=True)
         )
 
@@ -137,7 +134,7 @@ class ExpoPushService:
                 "success": False,
                 "error": "No active Expo tokens found",
                 "sent_count": 0,
-                "total_tokens": 0
+                "total_tokens": 0,
             }
 
         # Send in batches (Expo recommends max 100 tokens per request)
@@ -146,12 +143,9 @@ class ExpoPushService:
         errors = []
 
         for i in range(0, len(active_tokens), batch_size):
-            batch = active_tokens[i:i + batch_size]
+            batch = active_tokens[i : i + batch_size]
             result = ExpoPushService.send_notification(
-                to=batch,
-                title=title,
-                body=body,
-                data=data
+                to=batch, title=title, body=body, data=data
             )
 
             if result["success"]:
@@ -163,11 +157,13 @@ class ExpoPushService:
             "success": len(errors) == 0,
             "sent_count": total_sent,
             "total_tokens": len(active_tokens),
-            "errors": errors
+            "errors": errors,
         }
 
     @staticmethod
-    def send_to_users(user_ids: List[int], title: str, body: str, data: Optional[Dict] = None) -> Dict:
+    def send_to_users(
+        user_ids: List[int], title: str, body: str, data: Optional[Dict] = None
+    ) -> Dict:
         """
         Send notification to specific users.
 
@@ -183,8 +179,7 @@ class ExpoPushService:
         # Get tokens for specified users
         tokens = list(
             ExpoDeviceToken.objects.filter(
-                user_id__in=user_ids,
-                is_active=True
+                user_id__in=user_ids, is_active=True
             ).values_list("token", flat=True)
         )
 
@@ -193,14 +188,11 @@ class ExpoPushService:
                 "success": False,
                 "error": "No active Expo tokens found for specified users",
                 "sent_count": 0,
-                "target_users": len(user_ids)
+                "target_users": len(user_ids),
             }
 
         result = ExpoPushService.send_notification(
-            to=tokens,
-            title=title,
-            body=body,
-            data=data
+            to=tokens, title=title, body=body, data=data
         )
 
         result["target_users"] = len(user_ids)
@@ -218,8 +210,8 @@ class ExpoPushService:
             True if token format is valid
         """
         return (
-            isinstance(token, str) and
-            token.startswith('ExponentPushToken[') and
-            token.endswith(']') and
-            len(token) > 20  # Basic length check
+            isinstance(token, str)
+            and token.startswith("ExponentPushToken[")
+            and token.endswith("]")
+            and len(token) > 20  # Basic length check
         )

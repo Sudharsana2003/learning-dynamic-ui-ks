@@ -4,9 +4,9 @@
  * Global context for managing popup state and displaying popups from anywhere in the app
  */
 
-import React, { createContext, useContext, useState, useCallback } from "react";
-import StyledPopup from "../components/StyledPopup";
-import { ShowPopupOptions } from "../utils/popupUtils";
+import React, { createContext, useContext, useState, useCallback } from 'react';
+import StyledPopup from '../components/StyledPopup';
+import { ShowPopupOptions } from '../utils/popupUtils';
 
 interface PopupContextType {
   showPopup: (options: ShowPopupOptions) => void;
@@ -104,7 +104,7 @@ export const PopupProvider: React.FC<PopupProviderProps> = ({ children }) => {
 export const usePopup = (): PopupContextType => {
   const context = useContext(PopupContext);
   if (context === undefined) {
-    throw new Error("usePopup must be used within a PopupProvider");
+    throw new Error('usePopup must be used within a PopupProvider');
   }
   return context;
 };

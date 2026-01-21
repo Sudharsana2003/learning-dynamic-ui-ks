@@ -51,4 +51,3 @@ stages:
         package: '$(Build.ArtifactStagingDirectory)/build/*.zip'
         runtimeStack: 'PYTHON|3.10'
         startUpCommand: "./deploy.sh"
-

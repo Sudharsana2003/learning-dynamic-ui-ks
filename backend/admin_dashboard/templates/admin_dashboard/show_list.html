@@ -1,6 +1,6 @@
 {% extends 'admin_dashboard/base.html' %}
 
-{% block title %}Shows - KathaiShorts Admin{% endblock %}
+{% block title %}Shows - Kadhai Shorts Admin{% endblock %}
 
 {% block extra_css %}
 {% include 'admin_dashboard/includes/permission_styles.html' %}
@@ -61,7 +61,7 @@
         <form method="get" class="row g-3">
             <div class="col-md-4">
                 <label for="search" class="form-label">Search Shows</label>
-                <input type="text" class="form-control" id="search" name="search" 
+                <input type="text" class="form-control" id="search" name="search"
                        value="{% if search_query and search_query != 'None' %}{{ search_query }}{% endif %}" placeholder="Search by show title, episode name, or genre...">
             </div>
             <div class="col-md-3">
@@ -100,7 +100,7 @@
 <div class="card">
     <div class="card-header">
         <h5 class="card-title mb-0">
-            Shows 
+            Shows
             <span class="badge bg-secondary">{{ shows.paginator.count }} total</span>
         </h5>
     </div>
@@ -111,30 +111,30 @@
                 <div class="col-lg-4 col-md-6 mb-4">
                     <div class="card h-100">
                         {% if show.thumbnail %}
-                            <img src="{{ show.thumbnail }}" class="card-img-top" 
+                            <img src="{{ show.thumbnail }}" class="card-img-top"
                                  alt="{{ show.title }}" style="height: 200px; object-fit: cover;">
                         {% else %}
-                            <div class="card-img-top bg-light d-flex align-items-center justify-content-center" 
+                            <div class="card-img-top bg-light d-flex align-items-center justify-content-center"
                                  style="height: 200px;">
                                 <i class="fas fa-tv fa-3x text-muted"></i>
                             </div>
                         {% endif %}
-                        
+
                         <div class="card-body d-flex flex-column">
                             <h5 class="card-title">{{ show.title }}</h5>
-                            
+
                             {% if show.genre %}
                                 <p class="card-text">
                                     <span class="badge bg-info">{{ show.genre.name }}</span>
                                 </p>
                             {% endif %}
-                            
+
                             {% if show.description %}
                                 <p class="card-text text-muted">
                                     {{ show.description|truncatechars:100 }}
                                 </p>
                             {% endif %}
-                            
+
                             <div class="mt-auto">
                                 <div class="d-flex justify-content-between align-items-center">
                                     <small class="text-muted">
@@ -143,15 +143,15 @@
                                             <span class="badge bg-warning ms-1">Coming Soon</span>
                                         {% endif %}
                                     </small>
-                                    
+
                                     <div class="btn-group" role="group">
-                                        <a href="{% url 'admin_dashboard:show_detail' show.id %}" 
+                                        <a href="{% url 'admin_dashboard:show_detail' show.id %}"
                                            class="btn btn-sm btn-outline-primary" title="View Details">
                                             <i class="fas fa-eye"></i>
                                         </a>
-                                        
+
                                         {% if is_super_admin or user_permissions.content.can_create %}
-                                            <a href="{% url 'admin_dashboard:episode_create' show.id %}" 
+                                            <a href="{% url 'admin_dashboard:episode_create' show.id %}"
                                                class="btn btn-sm btn-outline-success" title="Add Episode">
                                                 <i class="fas fa-plus"></i>
                                             </a>
@@ -183,7 +183,7 @@
                 </div>
                 {% endfor %}
             </div>
-            
+
             <!-- Pagination -->
             {% if shows.has_other_pages %}
                 <nav aria-label="Shows pagination">
@@ -196,13 +196,13 @@
                                 <a class="page-link" href="?page={{ shows.previous_page_number }}{% if search_query %}&search={{ search_query }}{% endif %}{% if genre_filter %}&genre={{ genre_filter }}{% endif %}">Previous</a>
                             </li>
                         {% endif %}
-                        
+
                         <li class="page-item active">
                             <span class="page-link">
                                 Page {{ shows.number }} of {{ shows.paginator.num_pages }}
                             </span>
                         </li>
-                        
+
                         {% if shows.has_next %}
                             <li class="page-item">
                                 <a class="page-link" href="?page={{ shows.next_page_number }}{% if search_query %}&search={{ search_query }}{% endif %}{% if genre_filter %}&genre={{ genre_filter }}{% endif %}">Next</a>
@@ -245,13 +245,13 @@ document.addEventListener('DOMContentLoaded', function() {
         element.addEventListener('click', function(e) {
             e.preventDefault();
             e.stopPropagation();
-            
+
             // Find the tooltip within this container
             const tooltip = this.querySelector('.permission-tooltip');
             if (tooltip) {
                 // Add a visible class temporarily
                 tooltip.classList.add('show-tooltip');
-                
+
                 // Remove the class after 2 seconds
                 setTimeout(function() {
                     tooltip.classList.remove('show-tooltip');

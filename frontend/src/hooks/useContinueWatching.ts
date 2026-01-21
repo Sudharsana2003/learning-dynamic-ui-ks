@@ -1,13 +1,17 @@
 /**
  * Continue Watching Hook
- * 
+ *
  * Manages state and data fetching for continue watching functionality.
  * Provides automatic refresh and error handling for resume data.
  */
 
 import { useState, useEffect, useCallback } from 'react';
 import { AppState } from 'react-native';
-import { continueWatchingAPI, ContinueWatchingEpisode, ContinueWatchingSeries } from '../api/continueWatching';
+import {
+  continueWatchingAPI,
+  ContinueWatchingEpisode,
+  ContinueWatchingSeries,
+} from '../api/continueWatching';
 
 interface UseContinueWatchingResult {
   episodes: ContinueWatchingEpisode[];
@@ -39,7 +43,7 @@ export const useContinueWatching = (
       const genreIdParam = genreId ?? undefined;
       const [episodesData, seriesData] = await Promise.all([
         continueWatchingAPI.getContinueWatchingEpisodes(limit, genreIdParam),
-        continueWatchingAPI.getContinueWatchingSeries(seriesLimit, genreIdParam)
+        continueWatchingAPI.getContinueWatchingSeries(seriesLimit, genreIdParam),
       ]);
 
       setEpisodes(episodesData || []);
@@ -93,6 +97,6 @@ export const useContinueWatching = (
     isLoading,
     error,
     refreshContinueWatching,
-    clearError
+    clearError,
   };
 };

@@ -5,15 +5,11 @@
  * management across the application with graceful degradation.
  */
 
-import { Platform } from "react-native";
-import ApiErrorManager from "./ApiErrorManager";
-import AnalyticsService from "../services/AnalyticsService";
-import { authManager } from "./AuthManager";
-import {
-  showErrorPopup,
-  showConfirmationPopup,
-  ShowPopupOptions,
-} from "./popupUtils";
+import { Platform } from 'react-native';
+import ApiErrorManager from './ApiErrorManager';
+import AnalyticsService from '../services/AnalyticsService';
+import { authManager } from './AuthManager';
+import { showErrorPopup, showConfirmationPopup, ShowPopupOptions } from './popupUtils';
 
 // Global reference to popup context for direct access
 let globalPopupContext: any = null;
@@ -42,7 +38,7 @@ export const handleApiError = (
   const {
     showAlert = true,
     logToAnalytics = true,
-    fallbackMessage = "Something went wrong. Please try again.",
+    fallbackMessage = 'Something went wrong. Please try again.',
     retryCallback,
     onError,
   } = options;
@@ -53,7 +49,7 @@ export const handleApiError = (
 
   // Log to analytics
   if (logToAnalytics) {
-    AnalyticsService.logEvent("api_error_handled", {
+    AnalyticsService.logEvent('api_error_handled', {
       context,
       error_category: apiError.category,
       error_message: userMessage,
@@ -69,29 +65,29 @@ export const handleApiError = (
   if (showAlert) {
     if (retryCallback && apiError.shouldRetry) {
       const popupOptions = showConfirmationPopup(
-        "Error",
+        'Error',
         userMessage,
         retryCallback,
         undefined, // No cancel callback needed
-        "Retry",
-        "Cancel"
+        'Retry',
+        'Cancel'
       );
 
       // Use provided popup callback or fallback to console
       if (options.showPopupCallback) {
         options.showPopupCallback(popupOptions);
       } else {
-        console.warn("Error (with retry):", userMessage);
+        console.warn('Error (with retry):', userMessage);
       }
     } else {
       // Create error popup with auto-close functionality
-      const popupOptions = showErrorPopup("Error", userMessage);
+      const popupOptions = showErrorPopup('Error', userMessage);
 
       // Use provided popup callback or fallback to console
       if (options.showPopupCallback) {
         options.showPopupCallback(popupOptions);
       } else {
-        console.warn("Error:", userMessage);
+        console.warn('Error:', userMessage);
       }
     }
   }
@@ -108,11 +104,11 @@ export const handleNetworkError = (
   retryCallback?: () => void,
   showPopupCallback?: (options: any) => void
 ): void => {
-  const isOnline = typeof navigator !== "undefined" ? navigator.onLine : true;
+  const isOnline = typeof navigator !== 'undefined' ? navigator.onLine : true;
 
   const message = isOnline
-    ? "Unable to connect to the server. Please check your internet connection and try again."
-    : "You appear to be offline. Please check your internet connection.";
+    ? 'Unable to connect to the server. Please check your internet connection and try again.'
+    : 'You appear to be offline. Please check your internet connection.';
 
   handleApiError(error, context, {
     showAlert: true,
@@ -137,7 +133,7 @@ export const handleAuthError = async (
   const { retryCallback, signOutCallback, showPopupCallback } = options;
   const apiError = ApiErrorManager.categorizeError(error);
 
-  if (apiError.category === "AUTHENTICATION") {
+  if (apiError.category === 'AUTHENTICATION') {
     // Try to recover authentication automatically
     const isAuthenticated = await authManager.isAuthenticated();
 
@@ -147,17 +143,17 @@ export const handleAuthError = async (
 
       // Create popup options with proper button actions that work with PopupContext
       const popupOptions: ShowPopupOptions = {
-        title: "Session Expired",
-        message: "Your session has expired. Please sign in again.",
-        type: "warning",
+        title: 'Session Expired',
+        message: 'Your session has expired. Please sign in again.',
+        type: 'warning',
         primaryAction: {
-          text: "Sign In",
+          text: 'Sign In',
           onPress: () => {
             signOutCallback?.();
           },
         },
         secondaryAction: {
-          text: "Cancel",
+          text: 'Cancel',
           onPress: () => {
             // Popup will auto-close, no additional action needed
           },
@@ -170,9 +166,7 @@ export const handleAuthError = async (
       } else if (showPopupCallback) {
         showPopupCallback(popupOptions);
       } else {
-        console.warn(
-          "Session Expired: Your session has expired. Please sign in again."
-        );
+        console.warn('Session Expired: Your session has expired. Please sign in again.');
         signOutCallback?.(); // Still call signOut if no popup available
       }
     } else if (retryCallback) {
@@ -189,15 +183,12 @@ export const handleAuthError = async (
 /**
  * Handle service unavailable errors with graceful degradation
  */
-export const handleServiceUnavailable = (
-  serviceName: string,
-  fallbackData?: any
-): any => {
+export const handleServiceUnavailable = (serviceName: string, fallbackData?: any): any => {
   if (__DEV__) {
     console.warn(`[${serviceName}] Service unavailable, using fallback`);
   }
 
-  AnalyticsService.logEvent("service_degraded", {
+  AnalyticsService.logEvent('service_degraded', {
     service_name: serviceName,
     fallback_used: !!fallbackData,
     timestamp: new Date().toISOString(),
@@ -276,7 +267,7 @@ export const handleComponentError = (
     console.error(`[${componentName}] Component error:`, error, errorInfo);
   }
 
-  AnalyticsService.logEvent("component_error", {
+  AnalyticsService.logEvent('component_error', {
     component_name: componentName,
     error_name: error.name,
     error_message: error.message,
@@ -300,7 +291,7 @@ export const safeCallback = <T extends (...args: any[]) => any>(
         console.error(`[safeCallback] ${context}:`, error);
       }
 
-      AnalyticsService.logEvent("callback_error", {
+      AnalyticsService.logEvent('callback_error', {
         context,
         error_message: error instanceof Error ? error.message : String(error),
         timestamp: new Date().toISOString(),

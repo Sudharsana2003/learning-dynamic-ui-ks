@@ -1,27 +1,28 @@
 import React from 'react';
 import { Text as RNText, TextProps as RNTextProps, TextStyle } from 'react-native';
 import { FONT_SCALING_PROPS } from '../../utils/responsiveUtils';
+import { useTheme } from '../../contexts/ThemeContext';
 
 /**
  * Responsive Text Component
- * 
+ *
  * Wraps React Native's Text component with consistent font scaling behavior.
  * Automatically applies accessibility font scaling with reasonable limits.
  */
 
 export interface ResponsiveTextProps extends RNTextProps {
-  /** 
+  /**
    * Override allowFontScaling (default: true)
    * Set to false for UI elements that shouldn't scale with system font size
    */
   allowFontScaling?: boolean;
-  
-  /** 
+
+  /**
    * Override maxFontSizeMultiplier (default: 1.3)
    * Maximum scale factor for font size accessibility
    */
   maxFontSizeMultiplier?: number;
-  
+
   /**
    * Typography variant - applies predefined responsive styles
    */
@@ -30,7 +31,7 @@ export interface ResponsiveTextProps extends RNTextProps {
 
 /**
  * ResponsiveText component that handles font scaling properly
- * 
+ *
  * Usage:
  * <ResponsiveText variant="heading1">Main Title</ResponsiveText>
  * <ResponsiveText style={{fontSize: 16}} allowFontScaling={false}>Fixed Size</ResponsiveText>
@@ -42,6 +43,8 @@ export const ResponsiveText: React.FC<ResponsiveTextProps> = ({
   style,
   ...props
 }) => {
+  const { colors } = useTheme();
+
   // Get variant styles if specified
   const getVariantStyle = (): TextStyle => {
     switch (variant) {
@@ -49,31 +52,31 @@ export const ResponsiveText: React.FC<ResponsiveTextProps> = ({
         return {
           fontSize: 24,
           fontFamily: 'Roboto_700Bold',
-          color: '#fff',
+          color: colors.text.primary,
         };
       case 'heading2':
         return {
           fontSize: 20,
           fontFamily: 'Roboto_600SemiBold',
-          color: '#fff',
+          color: colors.text.primary,
         };
       case 'body':
         return {
           fontSize: 16,
           fontFamily: 'Roboto_400Regular',
-          color: '#fff',
+          color: colors.text.primary,
         };
       case 'small':
         return {
           fontSize: 14,
           fontFamily: 'Roboto_400Regular',
-          color: '#fff',
+          color: colors.text.secondary,
         };
       case 'caption':
         return {
           fontSize: 12,
           fontFamily: 'Roboto_400Regular',
-          color: '#929596',
+          color: colors.text.secondary,
         };
       default:
         return {};

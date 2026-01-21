@@ -1,6 +1,6 @@
 /**
  * Watch Again Section Component
- * 
+ *
  * Main section component that combines carousel and list views.
  * Handles data fetching and provides consistent interface for home screen.
  */
@@ -10,6 +10,7 @@ import { View, StyleSheet } from 'react-native';
 import GlobalText from '../components/common/GlobalText';
 import { WatchAgainCarousel } from './WatchAgainCarousel';
 import { useWatchAgain } from '../hooks/useWatchAgain';
+import { useTheme } from '@/contexts/ThemeContext';
 
 interface WatchAgainSectionProps {
   onEpisodePress?: (episodeId: number) => void;
@@ -21,15 +22,10 @@ interface WatchAgainSectionProps {
 export const WatchAgainSection: React.FC<WatchAgainSectionProps> = ({
   onEpisodePress,
   onSeriesPress,
-  genreId
+  genreId,
 }) => {
-  const { 
-    episodes, 
-    series, 
-    loading, 
-    error, 
-    refetch 
-  } = useWatchAgain(genreId);
+  const { colors } = useTheme();
+  const { episodes, series, loading, error, refetch } = useWatchAgain(genreId);
 
   // Don't render if no content and not loading
   if (!loading && !series.length && !episodes.length) {
@@ -46,15 +42,13 @@ export const WatchAgainSection: React.FC<WatchAgainSectionProps> = ({
 
   return (
     <View style={styles.container}>
-      <WatchAgainCarousel
-        series={series}
-        onSeriesPress={handleSeriesPress}
-        isLoading={loading}
-      />
-      
+      <WatchAgainCarousel series={series} onSeriesPress={handleSeriesPress} isLoading={loading} />
+
       {error && (
         <View style={styles.errorContainer}>
-          <GlobalText style={styles.errorText}>Failed to load watch again data</GlobalText>
+          <GlobalText style={[styles.errorText, { color: colors.status.error }]}>
+            Failed to load watch again data
+          </GlobalText>
         </View>
       )}
     </View>
@@ -70,7 +64,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   errorText: {
-    color: '#FF6B6B',
     fontSize: 14,
     textAlign: 'center',
   },

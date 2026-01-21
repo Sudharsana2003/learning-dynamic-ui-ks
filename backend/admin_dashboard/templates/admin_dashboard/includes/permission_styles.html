@@ -12,26 +12,26 @@ Usage: {% include 'admin_dashboard/includes/permission_styles.html' %}
         pointer-events: auto !important;
         position: relative;
     }
-    
+
     .disabled-permission-link {
         color: #adb5bd !important;
         text-decoration: none;
     }
-    
+
     .disabled-permission-link:hover {
         color: #adb5bd !important;
         background-color: transparent !important;
     }
-    
+
     /* Tooltip container */
     .permission-tooltip {
         position: relative;
         display: inline-block;
     }
-    
+
     /* Inline tooltip content is now just a source; hidden (portal renders actual tooltip) */
     .permission-tooltip .tooltip-content { display: none !important; }
-    
+
     /* Portal tooltip styles */
     #permission-tooltip-portal.portal-permission-tooltip {
         position: absolute;
@@ -57,12 +57,12 @@ Usage: {% include 'admin_dashboard/includes/permission_styles.html' %}
     #permission-tooltip-portal::after { content:""; position:absolute; left:50%; margin-left:-7px; border-width:7px; border-style:solid; }
     #permission-tooltip-portal[data-arrow="down"]::after { top:100%; border-color:#2c3e50 transparent transparent transparent; }
     #permission-tooltip-portal[data-arrow="up"]::after { bottom:100%; top:auto; border-color:transparent transparent #2c3e50 transparent; }
-    
+
     /* Hover display now handled by portal script */
-    
+
     /* Show tooltip on click (triggered by JavaScript) */
     /* Legacy compatibility removed: .disabled-permission-btn.show-tooltip now handled by wrapper */
-    
+
     /* Tooltip header */
     .tooltip-content .tooltip-header {
         font-weight: 600;
@@ -73,13 +73,13 @@ Usage: {% include 'admin_dashboard/includes/permission_styles.html' %}
         align-items: center;
         gap: 8px;
     }
-    
+
     /* Tooltip body */
     .tooltip-content .tooltip-body {
         font-size: 0.8125rem;
         color: #e8eaed;
     }
-    
+
     /* Required role badge */
     .tooltip-content .required-role {
         display: inline-flex;
@@ -92,24 +92,24 @@ Usage: {% include 'admin_dashboard/includes/permission_styles.html' %}
         font-weight: 500;
         margin-top: 6px;
     }
-    
+
     /* Lock icon */
     .lock-icon {
         font-size: 0.875rem;
         color: #e74c3c;
     }
-    
+
     /* Inline permissions (for table rows, cards, etc.) */
     .permission-indicator {
         position: relative;
         display: inline-block;
     }
-    
+
     .permission-indicator.disabled {
         opacity: 0.5;
         cursor: not-allowed;
     }
-    
+
     /* Responsive adjustments */
     @media (max-width: 767.98px) {
         .permission-tooltip .tooltip-content {
@@ -117,7 +117,7 @@ Usage: {% include 'admin_dashboard/includes/permission_styles.html' %}
             max-width: calc(100vw - 20px);
         }
     }
-    
+
     /* Tooltip positioning variants */
     /* Horizontal variants no longer used (portal handles positioning) */
 </style>
@@ -188,4 +188,3 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 });
 </script>
-

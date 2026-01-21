@@ -1,5 +1,4 @@
 from django.db import models
-from django.utils import timezone
 
 from contents.models import Episode, Show
 from user_management.models import CustomUser
@@ -61,19 +60,25 @@ class Reservation(models.Model):
         return f"{self.user.username} reserved {self.show.title}"
 
 
-class SavedEpisode(models.Model):
-    user = models.ForeignKey(CustomUser, on_delete=models.CASCADE,
-                             related_name="saved_episodes")
-    episode = models.ForeignKey(
-        Episode, on_delete=models.CASCADE, related_name="saved_by_users")
+class SavedShow(models.Model):
+    user = models.ForeignKey(
+        CustomUser, on_delete=models.CASCADE, related_name="saved_shows"
+    )
+    show = models.ForeignKey(
+        Show, on_delete=models.CASCADE, related_name="saved_by_users"
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        unique_together = ("user", "episode")
+        unique_together = ("user", "show")
         ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["user", "-created_at"]),
+            models.Index(fields=["show", "-created_at"]),
+        ]
 
     def __str__(self):
-        return f"{self.user_id} saved episode {self.episode_id}"
+        return f"{self.user_id} bookmarked show {self.show_id}"
 
 
 class VideoWatchHistory(models.Model):
@@ -84,10 +89,12 @@ class VideoWatchHistory(models.Model):
     a new session is created.
     """
 
-    user = models.ForeignKey(CustomUser, on_delete=models.CASCADE,
-                             related_name="watch_history")  # Keep old name for compatibility
+    user = models.ForeignKey(
+        CustomUser, on_delete=models.CASCADE, related_name="watch_history"
+    )  # Keep old name for compatibility
     episode = models.ForeignKey(
-        Episode, on_delete=models.CASCADE, related_name="watch_history")
+        Episode, on_delete=models.CASCADE, related_name="watch_history"
+    )
 
     # Session tracking
     session_start = models.DateTimeField(auto_now_add=True)
@@ -95,16 +102,18 @@ class VideoWatchHistory(models.Model):
 
     # Watch analytics
     watch_duration_seconds = models.FloatField(
-        default=0)  # How long they actually watched
+        default=0
+    )  # How long they actually watched
     # Furthest position reached in this session
     position_reached = models.FloatField(default=0)
     total_video_duration = models.FloatField(
-        default=0)  # Video duration at time of watch
+        default=0
+    )  # Video duration at time of watch
     # How much they watched in this session
     completion_percentage = models.FloatField(default=0)
 
     # Device and context
-    device_type = models.CharField(max_length=20, blank=True, default='mobile')
+    device_type = models.CharField(max_length=20, blank=True, default="mobile")
     device_id = models.CharField(max_length=100, blank=True)
     # For grouping related actions
     session_id = models.CharField(max_length=100, blank=True)
@@ -126,7 +135,10 @@ class VideoWatchHistory(models.Model):
         ]
 
     def __str__(self):
-        return f"{self.user.username} watched {self.episode.title} ({self.completion_percentage:.1f}%) on {self.session_start.date()}"
+        return (
+            f"{self.user.username} watched {self.episode.title} "
+            f"({self.completion_percentage:.1f}%) on {self.session_start.date()}"
+        )
 
     @property
     def completed(self):
@@ -142,10 +154,12 @@ class EpisodeResumeState(models.Model):
     while preserving detailed analytics.
     """
 
-    user = models.ForeignKey(CustomUser, on_delete=models.CASCADE,
-                             related_name="resume_states")
+    user = models.ForeignKey(
+        CustomUser, on_delete=models.CASCADE, related_name="resume_states"
+    )
     episode = models.ForeignKey(
-        Episode, on_delete=models.CASCADE, related_name="resume_states")
+        Episode, on_delete=models.CASCADE, related_name="resume_states"
+    )
 
     # Resume functionality
     resume_position_seconds = models.FloatField(default=0)  # Where to resume from
@@ -159,7 +173,7 @@ class EpisodeResumeState(models.Model):
     total_watch_count = models.PositiveIntegerField(default=1)  # How many times watched
 
     # Device info for cross-device resume
-    last_device_type = models.CharField(max_length=20, blank=True, default='mobile')
+    last_device_type = models.CharField(max_length=20, blank=True, default="mobile")
     last_device_id = models.CharField(max_length=100, blank=True)
 
     class Meta:
@@ -181,7 +195,8 @@ class EpisodeResumeState(models.Model):
         if watch_session.total_video_duration > 0:
             self.total_duration_seconds = watch_session.total_video_duration
             self.watch_percentage = (
-                self.resume_position_seconds / self.total_duration_seconds) * 100
+                self.resume_position_seconds / self.total_duration_seconds
+            ) * 100
             self.is_completed = self.watch_percentage >= 95.0
 
         # Update device info
@@ -189,7 +204,7 @@ class EpisodeResumeState(models.Model):
         self.last_device_id = watch_session.device_id
 
         # Increment watch count if this is a new session
-        self.total_watch_count = models.F('total_watch_count') + 1
+        self.total_watch_count = models.F("total_watch_count") + 1
 
         self.save()
 
@@ -210,4 +225,7 @@ class EpisodeResumeState(models.Model):
         return f"{minutes}:{seconds:02d}"
 
     def __str__(self):
-        return f"{self.user.username} resume state for {self.episode.title} at {self.resume_time_formatted} ({self.watch_percentage:.1f}%)"
+        return (
+            f"{self.user.username} resume state for {self.episode.title} "
+            f"at {self.resume_time_formatted} ({self.watch_percentage:.1f}%)"
+        )

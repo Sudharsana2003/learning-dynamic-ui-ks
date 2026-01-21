@@ -1,12 +1,13 @@
-import React from "react";
-import { View, TouchableOpacity, FlatList } from "react-native";
-import GlobalText from "../common/GlobalText";
-import BottomSheet from "../common/BottomSheet";
-import * as Haptics from "expo-haptics";
-import TickIcon from "@assets/videoPlayer/SettingsDrawerIcons/Selected tick-icon.svg";
-import PlaybackSpeedIconWhite from "@assets/videoPlayer/SettingsDrawerIcons/playback-speed-icon-white.svg";
-import { typography } from "theme/typography";
-import { useTranslation } from "react-i18next";
+import React from 'react';
+import { View, TouchableOpacity, FlatList } from 'react-native';
+import GlobalText from '../common/GlobalText';
+import BottomSheet from '../common/BottomSheet';
+import * as Haptics from 'expo-haptics';
+import TickIcon from '@assets/videoPlayer/SettingsDrawerIcons/Selected tick-icon.svg';
+import PlaybackSpeedIconWhite from '@assets/videoPlayer/SettingsDrawerIcons/playback-speed-icon-white.svg';
+import { typography } from 'theme/typography';
+import { useTranslation } from 'react-i18next';
+import { useTheme } from '../../contexts/ThemeContext';
 
 type Props = {
   visible: boolean;
@@ -23,13 +24,15 @@ const SpeedSelectionModal: React.FC<Props> = ({
   selectedSpeed,
   onSelectSpeed,
 }) => {
+  const { colors } = useTheme();
+
   return (
     <BottomSheet visible={visible} onClose={onClose} height={350}>
       {/* Header */}
       <View
         style={{
-          flexDirection: "row",
-          alignItems: "center",
+          flexDirection: 'row',
+          alignItems: 'center',
           marginBottom: 20,
         }}
       >
@@ -37,8 +40,11 @@ const SpeedSelectionModal: React.FC<Props> = ({
           width={22}
           height={22}
           style={{ marginRight: 8 }}
+          color={colors.icon.primary}
         />
-        <GlobalText style={typography.heading2}>Playback Speed</GlobalText>
+        <GlobalText style={[typography.heading2, { color: colors.text.primary }]}>
+          Playback Speed
+        </GlobalText>
       </View>
 
       {/* Speed options */}
@@ -50,12 +56,12 @@ const SpeedSelectionModal: React.FC<Props> = ({
           return (
             <TouchableOpacity
               style={{
-                flexDirection: "row",
-                alignItems: "center",
+                flexDirection: 'row',
+                alignItems: 'center',
                 paddingVertical: 14,
                 paddingHorizontal: 8,
                 borderRadius: 8,
-                backgroundColor: isSelected ? "rgba(255, 255, 255, 0.1)" : "transparent",
+                backgroundColor: isSelected ? 'rgba(255, 255, 255, 0.1)' : 'transparent',
               }}
               onPress={() => {
                 Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
@@ -66,15 +72,20 @@ const SpeedSelectionModal: React.FC<Props> = ({
               accessibilityLabel={`Select playback speed ${item}x`}
             >
               {isSelected ? (
-                <TickIcon width={20} height={20} style={{ marginRight: 8 }} />
+                <TickIcon
+                  width={20}
+                  height={20}
+                  style={{ marginRight: 8 }}
+                  color={colors.ui.accent}
+                />
               ) : (
                 <View style={{ width: 20, marginRight: 10 }} />
               )}
               <GlobalText
                 style={[
                   typography.bodyText,
-                  { color: "#929596" },
-                  isSelected && { fontWeight: "bold", color: "#FFF" },
+                  { color: colors.text.muted },
+                  isSelected && { fontWeight: 'bold', color: colors.text.primary },
                 ]}
               >
                 {item}x

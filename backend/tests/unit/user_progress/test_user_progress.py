@@ -4,9 +4,9 @@ from unittest.mock import patch
 from rest_framework.test import APITestCase
 
 from django.contrib.auth import get_user_model
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError
 from django.db.models import Sum
-from django.test import TestCase, TransactionTestCase
+from django.test import TestCase
 from django.utils import timezone
 
 from contents.models import Episode, Genre, Show
@@ -163,7 +163,7 @@ class UserEpisodeUnlockModelTest(TestCase):
         episode2 = Episode.objects.create(
             show=self.show, title="Episode 2", episode_number=2, language=self.language
         )
-        episode3 = Episode.objects.create(
+        Episode.objects.create(
             show=self.show, title="Episode 3", episode_number=3, language=self.language
         )
 
@@ -1020,8 +1020,8 @@ class VideoStreamingAPITest(APITestCase):
         data = {"episode_id": self.episode.id, "quality": "hls", "language_code": "hi"}
 
         # Make multiple rapid requests to test throttling
-        for i in range(35):  # Exceed the 30/min limit
-            response = self.client.post(
+        for _ in range(35):  # Exceed the 30/min limit
+            self.client.post(
                 url,
                 data,
                 HTTP_USER_AGENT="Mozilla/5.0 (iPhone; CPU iPhone OS 14_0 like Mac OS X)",

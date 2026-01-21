@@ -1,39 +1,44 @@
-import React from "react";
-import { View } from "react-native";
-import GlobalText from "../components/common/GlobalText";
-import { useNavigation } from "@react-navigation/native";
-import StyledSolidButton from "../components/StyledSolidButton";
-import KeyboardAwareContainer from "../components/KeyboardAwareContainer";
-import SecondaryLogo from "@assets/loginVerification/Secondary-logo.svg";
-import VerifiedLogo from "@assets/loginVerification/Verified-shield-icon.svg";
-import { typography } from "theme/typography";
-import AsyncStorage from "@react-native-async-storage/async-storage";
-import { CommonActions } from "@react-navigation/native";
-import { useTranslation } from "react-i18next";
-import { scaleSize } from "../utils/responsiveUtils";
+import React from 'react';
+import { View } from 'react-native';
+import GlobalText from '../components/common/GlobalText';
+import { useNavigation } from '@react-navigation/native';
+import StyledSolidButton from '../components/StyledSolidButton';
+import KeyboardAwareContainer from '../components/KeyboardAwareContainer';
+import SecondaryLogo from '@assets/loginVerification/Secondary-logo.svg';
+import SecondaryLogoLightMode from '@assets/loginVerification/Secondary-logo-lightmode.svg';
+import VerifiedLogo from '@assets/loginVerification/Verified-shield-icon.svg';
+import { typography } from 'theme/typography';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { CommonActions } from '@react-navigation/native';
+import { useTranslation } from 'react-i18next';
+import { scaleSize } from '../utils/responsiveUtils';
+import { useTheme } from '../contexts/ThemeContext';
 
 const VerificationSuccessScreen: React.FC = () => {
   const { t } = useTranslation();
   const navigation = useNavigation<any>();
+  const { colors, isDark } = useTheme();
+
+  const Logo = isDark ? SecondaryLogo : SecondaryLogoLightMode;
 
   const handleExplorePress = async () => {
     try {
-      const isNewUser = await AsyncStorage.getItem("isNewUser");
-      if (isNewUser === "true") {
+      const isNewUser = await AsyncStorage.getItem('isNewUser');
+      if (isNewUser === 'true') {
         // New user - show audio language selection first
         navigation.dispatch(
           CommonActions.reset({
             index: 0,
-            routes: [{ name: "SelectLanguageScreen" }],
+            routes: [{ name: 'SelectLanguageScreen' }],
           })
         );
-        await AsyncStorage.removeItem("isNewUser");
+        await AsyncStorage.removeItem('isNewUser');
       } else {
         // Existing user - go directly to main app
         navigation.dispatch(
           CommonActions.reset({
             index: 0,
-            routes: [{ name: "Root" }],
+            routes: [{ name: 'Root' }],
           })
         );
       }
@@ -42,7 +47,7 @@ const VerificationSuccessScreen: React.FC = () => {
       navigation.dispatch(
         CommonActions.reset({
           index: 0,
-          routes: [{ name: "SelectLanguageScreen" }],
+          routes: [{ name: 'SelectLanguageScreen' }],
         })
       );
     }
@@ -50,7 +55,7 @@ const VerificationSuccessScreen: React.FC = () => {
 
   return (
     <KeyboardAwareContainer
-      style={{ flex: 1, backgroundColor: "#121212" }}
+      style={{ flex: 1, backgroundColor: colors.background.primary }}
       contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 60 }}
       initialScrollToBottom
       stickToBottomOnKeyboard
@@ -58,26 +63,26 @@ const VerificationSuccessScreen: React.FC = () => {
       footer={
         <View style={{ marginBottom: scaleSize(54) }}>
           <StyledSolidButton
-            title={t("verification_success_screen.button")}
+            title={t('verification_success_screen.button')}
             onPress={handleExplorePress}
           />
         </View>
       }
     >
       {/* Main content */}
-      <View style={{ alignItems: "center" }}>
+      <View style={{ alignItems: 'center' }}>
         {/* Logo */}
-        <View style={{ marginBottom: 30, alignItems: "center" }}>
-          <SecondaryLogo width={480} height={80} />
+        <View style={{ marginBottom: 30, alignItems: 'center' }}>
+          <Logo width={480} height={80} />
         </View>
 
         {/* Horizontal line */}
         <View
           style={{
             height: 1,
-            backgroundColor: "#929596",
+            backgroundColor: colors.border.primary,
             marginBottom: 30,
-            alignSelf: "stretch",
+            alignSelf: 'stretch',
           }}
         />
 
@@ -87,16 +92,16 @@ const VerificationSuccessScreen: React.FC = () => {
         </View>
 
         {/* Title */}
-        <GlobalText style={[typography.heading1, { marginBottom: 16 }]}>
-          {t("verification_success_screen.title")}
+        <GlobalText style={[typography.heading1, { marginBottom: 16, color: colors.text.primary }]}>
+          {t('verification_success_screen.title')}
         </GlobalText>
         <GlobalText
           style={[
             typography.heading2,
-            { marginBottom: 10, textAlign: "center" },
+            { marginBottom: 10, textAlign: 'center', color: colors.text.primary },
           ]}
         >
-          {t("verification_success_screen.message")}
+          {t('verification_success_screen.message')}
         </GlobalText>
       </View>
     </KeyboardAwareContainer>

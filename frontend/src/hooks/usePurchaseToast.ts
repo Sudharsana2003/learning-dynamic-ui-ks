@@ -1,9 +1,9 @@
-import { useState, useRef } from "react";
-import { Animated } from "react-native";
+import { useState, useRef } from 'react';
+import { Animated } from 'react-native';
 
 export const usePurchaseToast = () => {
-  const [toastMessage, setToastMessage] = useState("");
-  const [toastSubMessage, setToastSubMessage] = useState("");
+  const [toastMessage, setToastMessage] = useState('');
+  const [toastSubMessage, setToastSubMessage] = useState('');
   const toastOpacity = useRef(new Animated.Value(0)).current;
 
   const showToast = (message: string, subMessage: string) => {
@@ -22,8 +22,8 @@ export const usePurchaseToast = () => {
         duration: 300,
         useNativeDriver: true,
       }).start(() => {
-        setToastMessage("");
-        setToastSubMessage("");
+        setToastMessage('');
+        setToastSubMessage('');
       });
     }, 3000);
   };

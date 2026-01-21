@@ -1,16 +1,16 @@
 /**
  * useVideoStream Hook
- * 
+ *
  * Manages video stream URL fetching, caching, and expiration handling.
  * Single responsibility: Provide valid stream data for video playback.
- * 
+ *
  * Features:
  * - Automatic fetching when needed
  * - Cache integration
  * - Expiration handling
  * - Error handling with retry
  * - Loading states
- * 
+ *
  * @example
  * const { streamData, isLoading, error, refetch } = useVideoStream({
  *   episodeId: 123,
@@ -27,19 +27,19 @@ import { getVideoStream } from '@/api/video';
 export interface UseVideoStreamOptions {
   /** Episode ID to fetch stream for */
   episodeId: number;
-  
+
   /** Only fetch when episode is active/visible */
   isActive: boolean;
-  
+
   /** Pre-fetched stream data from parent cache */
   cachedStream?: StreamData | null;
-  
+
   /** Optional expiration-aware fetcher from parent */
   getValidStreamData?: (id: number) => Promise<StreamData>;
-  
+
   /** Callback to cache fetched data */
   onCache?: (episodeId: number, data: StreamData) => void;
-  
+
   /** Has user unlocked this episode? */
   hasAccess?: boolean;
 }
@@ -58,16 +58,16 @@ export interface StreamData {
 export interface UseVideoStreamReturn {
   /** Current stream data (null if not fetched) */
   streamData: StreamData | null;
-  
+
   /** Is stream data being fetched? */
   isLoading: boolean;
-  
+
   /** Error if fetch failed */
   error: Error | null;
-  
+
   /** Manually trigger refetch */
   refetch: () => Promise<StreamData | null>;
-  
+
   /** Is stream expired and needs refresh? */
   isExpired: boolean;
 }
@@ -78,12 +78,12 @@ export const useVideoStream = ({
   cachedStream,
   getValidStreamData,
   onCache,
-  hasAccess = true
+  hasAccess = true,
 }: UseVideoStreamOptions): UseVideoStreamReturn => {
   const [streamData, setStreamData] = useState<StreamData | null>(cachedStream ?? null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<Error | null>(null);
-  
+
   // Track if we've fetched for this episode already
   const fetchedEpisodesRef = useRef(new Set<number>());
   const abortControllerRef = useRef<AbortController | null>(null);
@@ -93,11 +93,11 @@ export const useVideoStream = ({
    */
   const checkExpiration = useCallback((data: StreamData | null): boolean => {
     if (!data?.expires_at) return false;
-    
+
     const expiresAt = new Date(data.expires_at);
     const now = new Date();
     const bufferMs = 5 * 60 * 1000; // 5 minute buffer before expiry
-    
+
     return expiresAt.getTime() - now.getTime() < bufferMs;
   }, []);
 
@@ -119,7 +119,7 @@ export const useVideoStream = ({
     }
 
     abortControllerRef.current = new AbortController();
-    
+
     setIsLoading(true);
     setError(null);
 
@@ -134,8 +134,8 @@ export const useVideoStream = ({
         data = await getValidStreamData(episodeId);
       } else {
         // Fallback to direct API call
-        const response = await getVideoStream({ 
-          episode_id: episodeId 
+        const response = await getVideoStream({
+          episode_id: episodeId,
         });
         data = response.data.stream_data;
       }
@@ -145,10 +145,10 @@ export const useVideoStream = ({
 
       setStreamData(data);
       fetchedEpisodesRef.current.add(episodeId);
-      
+
       // Cache the result
       onCache?.(episodeId, data);
-      
+
       return data;
     } catch (err) {
       // Ignore abort errors
@@ -173,7 +173,7 @@ export const useVideoStream = ({
   useEffect(() => {
     // Don't fetch if not active
     if (!isActive) return;
-    
+
     // Don't fetch if we already have valid data
     if (streamData?.stream_url && !checkExpiration(streamData)) {
       console.log(`⚡ Using cached stream for episode ${episodeId}`);
@@ -216,6 +216,6 @@ export const useVideoStream = ({
     isLoading,
     error,
     refetch: fetchStream,
-    isExpired
+    isExpired,
   };
 };

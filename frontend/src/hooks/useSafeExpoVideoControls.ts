@@ -1,5 +1,5 @@
-import { useEffect, useRef, useCallback, useState } from "react";
-import { InteractionManager } from "react-native";
+import { useEffect, useRef, useCallback, useState } from 'react';
+import { InteractionManager } from 'react-native';
 
 type QueuedCommand = () => void;
 
@@ -50,7 +50,7 @@ export const useSafeExpoVideoControls = (player: any): SafeVideoControls => {
         try {
           // Verify player still exists and hasn't been released
           const currentPlayer = playerRef.current;
-          if (currentPlayer && typeof currentPlayer.play === "function") {
+          if (currentPlayer && typeof currentPlayer.play === 'function') {
             // Additional check to ensure player is not in a released state
             try {
               // Try to access a property - if player is released, this will throw
@@ -58,7 +58,7 @@ export const useSafeExpoVideoControls = (player: any): SafeVideoControls => {
               command();
             } catch (accessError) {
               // Player is in released/invalid state, skip command
-              console.log("Player in invalid state, skipping command");
+              console.log('Player in invalid state, skipping command');
             }
           }
         } catch (error: any) {
@@ -88,7 +88,7 @@ export const useSafeExpoVideoControls = (player: any): SafeVideoControls => {
       try {
         // Check if player has essential properties available
         // A ready player should have duration available (or at least not throw)
-        if (player && typeof player.play === "function") {
+        if (player && typeof player.play === 'function') {
           // Try to safely access a player property to verify it's not released
           const _ = player.playing; // Just accessing, not using
 
@@ -146,11 +146,7 @@ export const useSafeExpoVideoControls = (player: any): SafeVideoControls => {
   const safePlay = useCallback(() => {
     enqueueOrExecute(() => {
       const currentPlayer = playerRef.current;
-      if (
-        currentPlayer &&
-        typeof currentPlayer.play === "function" &&
-        !currentPlayer.playing
-      ) {
+      if (currentPlayer && typeof currentPlayer.play === 'function' && !currentPlayer.playing) {
         // Additional check: try to verify player has valid content
         try {
           // Attempt to access player properties to ensure it's in valid state
@@ -170,11 +166,7 @@ export const useSafeExpoVideoControls = (player: any): SafeVideoControls => {
   const safePause = useCallback(() => {
     enqueueOrExecute(() => {
       const currentPlayer = playerRef.current;
-      if (
-        currentPlayer &&
-        typeof currentPlayer.pause === "function" &&
-        currentPlayer.playing
-      ) {
+      if (currentPlayer && typeof currentPlayer.pause === 'function' && currentPlayer.playing) {
         currentPlayer.pause();
       }
     });
@@ -190,11 +182,7 @@ export const useSafeExpoVideoControls = (player: any): SafeVideoControls => {
 
       const attemptFallback = () => {
         try {
-          if (
-            currentPlayer &&
-            typeof currentPlayer.play === "function" &&
-            !currentPlayer.playing
-          ) {
+          if (currentPlayer && typeof currentPlayer.play === 'function' && !currentPlayer.playing) {
             // Force seek + play as a reliable restart
             try {
               currentPlayer.currentTime = 0;
@@ -202,7 +190,7 @@ export const useSafeExpoVideoControls = (player: any): SafeVideoControls => {
             currentPlayer.play();
           }
         } catch (e) {
-          console.error("Replay fallback failed", e);
+          console.error('Replay fallback failed', e);
         }
       };
 
@@ -239,7 +227,7 @@ export const useSafeExpoVideoControls = (player: any): SafeVideoControls => {
         const currentPlayer = playerRef.current;
         if (
           currentPlayer &&
-          typeof currentPlayer.currentTime !== "undefined" &&
+          typeof currentPlayer.currentTime !== 'undefined' &&
           currentPlayer.duration &&
           currentPlayer.duration > 0 &&
           timeInSeconds >= 0 &&

@@ -1,19 +1,20 @@
-import React, { useState, useEffect, useMemo } from "react";
-import { View, TouchableOpacity, FlatList, Image } from "react-native";
-import GlobalText from "../common/GlobalText";
-import BottomSheet from "../common/BottomSheet";
-import { useTranslation } from "react-i18next";
-import UnlockEpisodeModal from "./UnlockEpisodeModal";
-import UnlockSuccessModal from "./UnlockSuccessModal";
-import BuyCoinsModal from "./BuyCoinsModal";
-import UnlockTooltip from "./UnlockTooltip";
-import { spendCoins } from "../../api/coin";
-import { useUserBalance } from "../../contexts/UserBalanceContext";
+import React, { useState, useEffect, useMemo } from 'react';
+import { View, TouchableOpacity, FlatList, Image } from 'react-native';
+import GlobalText from '../common/GlobalText';
+import BottomSheet from '../common/BottomSheet';
+import { useTranslation } from 'react-i18next';
+import UnlockEpisodeModal from './UnlockEpisodeModal';
+import UnlockSuccessModal from './UnlockSuccessModal';
+import BuyCoinsModal from './BuyCoinsModal';
+import UnlockTooltip from './UnlockTooltip';
+import { spendCoins } from '../../api/coin';
+import { useUserBalance } from '../../contexts/UserBalanceContext';
 
-import CoinIcon from "@assets/videoPlayer/episodeDrawerIcons/CoinIcon.svg";
-import DurationIcon from "@assets/videoPlayer/episodeDrawerIcons/Duration-icon.svg";
-import LockIcon from "@assets/videoPlayer/episodeDrawerIcons/Lock-icon.svg";
-import { typography } from "theme/typography";
+import CoinIcon from '@assets/videoPlayer/episodeDrawerIcons/CoinIcon.svg';
+import DurationIcon from '@assets/videoPlayer/episodeDrawerIcons/Duration-icon.svg';
+import LockIcon from '@assets/videoPlayer/episodeDrawerIcons/Lock-icon.svg';
+import { typography } from 'theme/typography';
+import { useTheme } from '../../contexts/ThemeContext';
 
 type Episode = {
   id: number;
@@ -49,24 +50,17 @@ const EpisodesModal: React.FC<Props> = ({
   refreshPlaybackData,
 }) => {
   const { t } = useTranslation();
-  const [selectedLockedEpisode, setSelectedLockedEpisode] =
-    useState<Episode | null>(null);
+  const { colors } = useTheme();
+  const [selectedLockedEpisode, setSelectedLockedEpisode] = useState<Episode | null>(null);
   const [showUnlockModal, setShowUnlockModal] = useState(false);
   const [showUnlockSuccessModal, setShowUnlockSuccessModal] = useState(false);
   const [showBuyCoinsModal, setShowBuyCoinsModal] = useState(false);
   const [showUnlockTooltip, setShowUnlockTooltip] = useState(false);
 
   // Get user balance from context (replaces manual API calls)
-  const {
-    balance: userBalance,
-    refreshBalance,
-    spendCoins: deductCoins,
-  } = useUserBalance();
+  const { balance: userBalance, refreshBalance, spendCoins: deductCoins } = useUserBalance();
 
-  const earliestLockedEpisode = useMemo(
-    () => episodes.find((e) => e.locked),
-    [episodes]
-  );
+  const earliestLockedEpisode = useMemo(() => episodes.find((e) => e.locked), [episodes]);
 
   // Refresh user coin balance when modal opens (uses cache if fresh)
   useEffect(() => {
@@ -88,10 +82,7 @@ const EpisodesModal: React.FC<Props> = ({
         // Optimistically deduct coins (instant UI feedback)
         deductCoins(coinCost);
 
-        await spendCoins(
-          unlockedEpisodeId,
-          selectedLockedEpisode.coin_cost || 0
-        );
+        await spendCoins(unlockedEpisodeId, selectedLockedEpisode.coin_cost || 0);
 
         // Refresh episodes data to update locked status - wait for completion
         await onRefreshEpisodes?.();
@@ -115,7 +106,7 @@ const EpisodesModal: React.FC<Props> = ({
           setShowUnlockSuccessModal(true);
         }, 300);
       } catch (e) {
-        console.error("Failed to unlock episode:", e);
+        console.error('Failed to unlock episode:', e);
       }
     }
   };
@@ -135,14 +126,12 @@ const EpisodesModal: React.FC<Props> = ({
   };
 
   const formatDuration = (seconds?: string | number) => {
-    if (!seconds) return "0:00";
+    if (!seconds) return '0:00';
     // Convert to number, then floor to drop decimals
-    const totalSeconds = Math.floor(
-      typeof seconds === "string" ? parseFloat(seconds) : seconds
-    );
+    const totalSeconds = Math.floor(typeof seconds === 'string' ? parseFloat(seconds) : seconds);
     const minutes = Math.floor(totalSeconds / 60);
     const remainingSeconds = totalSeconds % 60;
-    return `${minutes}:${remainingSeconds.toString().padStart(2, "0")}`;
+    return `${minutes}:${remainingSeconds.toString().padStart(2, '0')}`;
   };
 
   const handleEpisodePress = (item: Episode) => {
@@ -152,9 +141,7 @@ const EpisodesModal: React.FC<Props> = ({
     const currentIndex = episodes.findIndex((ep) => ep.id === item.id);
 
     // Check if there are any locked episodes before the current one
-    const hasBlockingLockedEpisodes = episodes
-      .slice(0, currentIndex)
-      .some((ep) => ep.locked);
+    const hasBlockingLockedEpisodes = episodes.slice(0, currentIndex).some((ep) => ep.locked);
 
     // Block access if there are previous locked episodes (even for free episodes)
     if (hasBlockingLockedEpisodes) {
@@ -184,34 +171,32 @@ const EpisodesModal: React.FC<Props> = ({
         containerStyle={{ padding: 16, paddingBottom: 30 }}
       >
         {/* Title + Category + Episode count */}
-        <GlobalText style={[typography.heading2, { marginBottom: 4 }]}>
+        <GlobalText style={[typography.heading2, { marginBottom: 4, color: colors.text.primary }]}>
           {showTitle}
         </GlobalText>
         <View
           style={{
-            flexDirection: "row",
-            alignItems: "center",
+            flexDirection: 'row',
+            alignItems: 'center',
             marginBottom: 15,
             marginTop: 4,
-            flexWrap: "wrap",
+            flexWrap: 'wrap',
             gap: 8,
           }}
         >
-          <GlobalText
-            style={[typography.bodyText, { color: "#929596", marginRight: 8 }]}
-          >
+          <GlobalText style={[typography.bodyText, { color: colors.text.muted, marginRight: 8 }]}>
             {genre}
           </GlobalText>
           <View
             style={{
-              backgroundColor: "#5C5C5C",
+              backgroundColor: colors.border.primary,
               borderRadius: 12,
               paddingHorizontal: 8,
               paddingVertical: 2,
             }}
           >
-            <GlobalText style={typography.bodyText}>
-              {t("episodes_modal.all_episodes", { count: episodes.length })}
+            <GlobalText style={[typography.bodyText, { color: colors.text.primary }]}>
+              {t('episodes_modal.all_episodes', { count: episodes.length })}
             </GlobalText>
           </View>
         </View>
@@ -225,21 +210,20 @@ const EpisodesModal: React.FC<Props> = ({
             return (
               <TouchableOpacity
                 style={{
-                  flexDirection: "row",
-                  alignItems: "center",
+                  flexDirection: 'row',
+                  alignItems: 'center',
                   paddingVertical: 12,
                   opacity: locked ? 0.6 : 1,
                 }}
                 onPress={() => handleEpisodePress(item)}
                 accessibilityRole="button"
-                accessibilityLabel={t(
-                  "episodes_modal.open_episode_accessibility_label",
-                  { name: item?.name }
-                )}
+                accessibilityLabel={t('episodes_modal.open_episode_accessibility_label', {
+                  name: item?.name,
+                })}
               >
                 {/* Thumbnail */}
                 <Image
-                  source={{ uri: item?.show?.thumbnail || "" }}
+                  source={{ uri: item?.show?.thumbnail || '' }}
                   style={{
                     width: 60,
                     height: 60,
@@ -250,7 +234,7 @@ const EpisodesModal: React.FC<Props> = ({
 
                 {/* Title & Info */}
                 <View style={{ flex: 1 }}>
-                  <GlobalText style={typography.bodyText}>
+                  <GlobalText style={[typography.bodyText, { color: colors.text.primary }]}>
                     {`Ep ${item?.episode_number} - "${item?.name}"`}
                   </GlobalText>
 
@@ -258,20 +242,14 @@ const EpisodesModal: React.FC<Props> = ({
                   {locked ? (
                     <View
                       style={{
-                        flexDirection: "row",
-                        alignItems: "center",
+                        flexDirection: 'row',
+                        alignItems: 'center',
                         marginTop: 2,
                       }}
                     >
-                      <CoinIcon
-                        width={12}
-                        height={12}
-                        style={{ marginRight: 4 }}
-                      />
-                      <GlobalText
-                        style={[typography.smallText, { color: "#929596" }]}
-                      >
-                        {t("episodes_modal.unlock_now_message", {
+                      <CoinIcon width={12} height={12} style={{ marginRight: 4 }} />
+                      <GlobalText style={[typography.smallText, { color: colors.text.muted }]}>
+                        {t('episodes_modal.unlock_now_message', {
                           cost: item.coin_cost,
                         })}
                       </GlobalText>
@@ -279,19 +257,13 @@ const EpisodesModal: React.FC<Props> = ({
                   ) : (
                     <View
                       style={{
-                        flexDirection: "row",
-                        alignItems: "center",
+                        flexDirection: 'row',
+                        alignItems: 'center',
                         marginTop: 2,
                       }}
                     >
-                      <DurationIcon
-                        width={14}
-                        height={14}
-                        style={{ marginRight: 4 }}
-                      />
-                      <GlobalText
-                        style={[typography.smallText, { color: "#929596" }]}
-                      >
+                      <DurationIcon width={14} height={14} style={{ marginRight: 4 }} />
+                      <GlobalText style={[typography.smallText, { color: colors.text.muted }]}>
                         {formatDuration(item?.video_duration)}
                       </GlobalText>
                     </View>

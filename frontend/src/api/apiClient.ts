@@ -1,12 +1,17 @@
-import axios, { AxiosError, AxiosRequestConfig, AxiosResponse, InternalAxiosRequestConfig } from "axios";
-import { API_BASE_URL } from "../config/apiConfig";
-import * as SecureStore from "expo-secure-store";
-import { handleSessionExpired } from "../utils/sessionUtils";
-import Constants from "expo-constants";
-import ApiErrorManager from "../utils/ApiErrorManager";
-import i18n from "../i18n";
-import { authManager } from "../utils/AuthManager";
-import { ErrorType } from "../types/tokenManager";
+import axios, {
+  AxiosError,
+  AxiosRequestConfig,
+  AxiosResponse,
+  InternalAxiosRequestConfig,
+} from 'axios';
+import { API_BASE_URL } from '../config/apiConfig';
+import * as SecureStore from 'expo-secure-store';
+import { handleSessionExpired } from '../utils/sessionUtils';
+import Constants from 'expo-constants';
+import ApiErrorManager from '../utils/ApiErrorManager';
+import i18n from '../i18n';
+import { authManager } from '../utils/AuthManager';
+import { ErrorType } from '../types/tokenManager';
 
 // ============================================================================
 // ERROR CLASSIFICATION
@@ -22,28 +27,30 @@ function classifyErrorType(error: AxiosError): ErrorType {
   if (error.response?.status === 401 || error.response?.status === 403) {
     return ErrorType.AUTH_ERROR;
   }
-  
+
   // Network errors (no response from server)
   if (!error.response) {
     // Check specific network error codes
-    if (error.code === 'ECONNABORTED' || 
-        error.code === 'ETIMEDOUT' ||
-        error.message?.includes('Network Error') ||
-        error.message?.includes('timeout')) {
+    if (
+      error.code === 'ECONNABORTED' ||
+      error.code === 'ETIMEDOUT' ||
+      error.message?.includes('Network Error') ||
+      error.message?.includes('timeout')
+    ) {
       return ErrorType.NETWORK_ERROR;
     }
   }
-  
+
   // Server errors (5xx)
   if (error.response?.status && error.response.status >= 500) {
     return ErrorType.SERVER_ERROR;
   }
-  
+
   // Client errors (4xx except 401/403)
   if (error.response?.status && error.response.status >= 400 && error.response.status < 500) {
     return ErrorType.CLIENT_ERROR;
   }
-  
+
   return ErrorType.UNKNOWN_ERROR;
 }
 
@@ -53,11 +60,11 @@ function classifyErrorType(error: AxiosError): ErrorType {
 
 // Centralized list of endpoints that don't require authentication
 const PUBLIC_ENDPOINTS = [
-  "/user/send_otp",
-  "/user/verify_otp",
-  "/user/check_user_exists", 
-  "/user/token/refresh",
-  "/user/validate_token"
+  '/user/send_otp',
+  '/user/verify_otp',
+  '/user/check_user_exists',
+  '/user/token/refresh',
+  '/user/validate_token',
 ];
 
 // Request tracking for retries
@@ -80,7 +87,7 @@ const apiClient = axios.create({
   baseURL: `${API_BASE_URL.replace(/\/$/, '')}/api`, // Remove trailing slash to prevent double slashes
   timeout: 30000, // 30 sec - longer timeout for video operations
   headers: {
-    "Content-Type": "application/json",
+    'Content-Type': 'application/json',
   },
 });
 
@@ -101,28 +108,28 @@ apiClient.interceptors.request.use(
       // Get valid authentication token (industry standard approach)
       // This ensures token is fresh before making any API call
       const token = await authManager.getValidToken();
-      
+
       // Check if this is a public endpoint that doesn't require authentication
-      const isPublicEndpoint = PUBLIC_ENDPOINTS.some(endpoint => config.url?.includes(endpoint));
-      
+      const isPublicEndpoint = PUBLIC_ENDPOINTS.some((endpoint) => config.url?.includes(endpoint));
+
       if (token && config.headers) {
         config.headers.Authorization = `Bearer ${token}`;
       } else if (config.url && !isPublicEndpoint) {
         if (__DEV__) {
-          console.warn("No valid token for authenticated endpoint:", config.url);
+          console.warn('No valid token for authenticated endpoint:', config.url);
         }
       }
 
       // Add app version header for forced update support
       try {
-        const version = Constants?.expoConfig?.version || "1.0.0";
+        const version = Constants?.expoConfig?.version || '1.0.0';
         if (config.headers) {
-          config.headers["X-App-Version"] = version;
+          config.headers['X-App-Version'] = version;
         }
       } catch (e) {
         // Fallback version if Constants fails
         if (config.headers) {
-          config.headers["X-App-Version"] = "1.0.0";
+          config.headers['X-App-Version'] = '1.0.0';
         }
       }
 
@@ -131,12 +138,12 @@ apiClient.interceptors.request.use(
       try {
         const appLanguage = i18n.language || 'en';
         if (config.headers) {
-          config.headers["Accept-Language"] = appLanguage;
+          config.headers['Accept-Language'] = appLanguage;
         }
       } catch (e) {
         // Silently fail - translation will use default language
         if (__DEV__) {
-          console.warn("Failed to get app language for API header:", e);
+          console.warn('Failed to get app language for API header:', e);
         }
       }
 
@@ -149,8 +156,8 @@ apiClient.interceptors.request.use(
         // Remove sensitive headers from logs
         delete safeHeaders.Authorization;
         delete safeHeaders.authorization;
-        
-        console.log("API Request:", {
+
+        console.log('API Request:', {
           url: `${config.baseURL}${config.url}`,
           method: config.method?.toUpperCase(),
           headers: safeHeaders,
@@ -162,14 +169,14 @@ apiClient.interceptors.request.use(
       return config;
     } catch (error) {
       if (__DEV__) {
-        console.error("Request interceptor error:", error);
+        console.error('Request interceptor error:', error);
       }
       return config;
     }
   },
   (error: AxiosError) => {
     if (__DEV__) {
-      console.error("Request interceptor rejection:", error);
+      console.error('Request interceptor rejection:', error);
     }
     return Promise.reject(error);
   }
@@ -193,7 +200,9 @@ apiClient.interceptors.response.use(
       const requestStartTime = (response.config as any).requestStartTime;
       if (requestStartTime) {
         const duration = Date.now() - requestStartTime;
-        console.log(`API Response: ${response.config.method?.toUpperCase()} ${response.config.url} - ${duration}ms`);
+        console.log(
+          `API Response: ${response.config.method?.toUpperCase()} ${response.config.url} - ${duration}ms`
+        );
       }
     }
 
@@ -208,13 +217,13 @@ apiClient.interceptors.response.use(
 
     // Classify error type for proper handling
     const errorType = classifyErrorType(error);
-    
+
     // Categorize the error using ApiErrorManager
     const apiError = ApiErrorManager.categorizeError(error);
 
     // Log error in development mode
     if (__DEV__) {
-      console.error("API Error:", {
+      console.error('API Error:', {
         url: originalConfig?.url,
         method: originalConfig?.method,
         status: error.response?.status,
@@ -234,54 +243,57 @@ apiClient.interceptors.response.use(
       // If already handling an auth error globally, reject silently to prevent duplicate alerts
       if (isHandlingAuthError) {
         if (__DEV__) {
-          console.log("Auth error already being handled globally, skipping duplicate handling");
+          console.log('Auth error already being handled globally, skipping duplicate handling');
         }
         return Promise.reject(error);
       }
-      
+
       // Check if this is a deactivated account error
       const errorData = error.response?.data as any;
-      const isDeactivated = errorData?.code === 'account_deactivated' || 
-                           errorData?.detail?.includes('deactivated');
-      
+      const isDeactivated =
+        errorData?.code === 'account_deactivated' || errorData?.detail?.includes('deactivated');
+
       if (isDeactivated) {
         if (__DEV__) {
-          console.warn("Account deactivated error detected:", errorData?.detail);
+          console.warn('Account deactivated error detected:', errorData?.detail);
         }
-        
+
         // Set flag to prevent concurrent auth error handling
         isHandlingAuthError = true;
-        
+
         // Clear user session and show deactivation alert (only once)
-        await handleSessionExpired(errorData?.detail || 'Your account has been deactivated. Please contact support for assistance.');
-        
+        await handleSessionExpired(
+          errorData?.detail ||
+            'Your account has been deactivated. Please contact support for assistance.'
+        );
+
         // Keep flag set - user must login again to reset
         return Promise.reject(error);
       }
-      
+
       // Avoid handling session expiry for public/auth endpoints
-      const url = originalConfig?.url || "";
+      const url = originalConfig?.url || '';
       const isAuthEndpoint = PUBLIC_ENDPOINTS.some((endpoint) => url.includes(endpoint));
 
       if (!isAuthEndpoint && originalConfig && !originalConfig._retry) {
         if (__DEV__) {
-          console.log("Authentication error - attempting token recovery for:", originalConfig.url);
+          console.log('Authentication error - attempting token recovery for:', originalConfig.url);
         }
-        
+
         try {
           // Check if we have tokens before attempting refresh
           const hasAccessToken = await SecureStore.getItemAsync('accessToken');
           const hasRefreshToken = await SecureStore.getItemAsync('refreshToken');
-          
+
           // If no tokens exist at all, this is likely a fresh install or already logged out
           // Don't trigger session expired alert - just reject silently
           if (!hasAccessToken && !hasRefreshToken) {
             if (__DEV__) {
-              console.log("No tokens found - likely fresh install or already logged out");
+              console.log('No tokens found - likely fresh install or already logged out');
             }
             return Promise.reject(error);
           }
-          
+
           // Use auth manager for safe token refresh
           let newToken: string | null = null;
           try {
@@ -290,52 +302,52 @@ apiClient.interceptors.response.use(
             // If network error during refresh, keep user logged in
             if (refreshError.isNetworkError) {
               if (__DEV__) {
-                console.log("Network error during token refresh - keeping user logged in");
+                console.log('Network error during token refresh - keeping user logged in');
               }
               return Promise.reject(refreshError);
             }
             // Other errors, let it fall through
             throw refreshError;
           }
-          
+
           if (newToken) {
             if (__DEV__) {
-              console.log("Token recovery successful, retrying request");
+              console.log('Token recovery successful, retrying request');
             }
-            
+
             // Update the failed request with new token
             if (originalConfig.headers) {
               originalConfig.headers.Authorization = `Bearer ${newToken}`;
             }
-            
+
             // Mark as retry to prevent infinite loops
             originalConfig._retry = true;
-            
+
             // Retry the original request
             return await apiClient.request(originalConfig);
           } else {
             if (__DEV__) {
-              console.warn("Token recovery failed - no valid token available");
+              console.warn('Token recovery failed - no valid token available');
             }
           }
         } catch (refreshError) {
           if (__DEV__) {
-            console.error("Token recovery failed:", refreshError);
+            console.error('Token recovery failed:', refreshError);
           }
           // If refresh fails, proceed to session expiry handling
         }
-        
+
         // If we reach here, token refresh failed - trigger logout (only once)
         if (!isHandlingAuthError) {
           isHandlingAuthError = true;
-          
+
           if (__DEV__) {
-            console.log("Auth error unrecoverable - handling session expiry...");
+            console.log('Auth error unrecoverable - handling session expiry...');
           }
           await handleSessionExpired();
         }
       }
-      
+
       return Promise.reject(error);
     }
 
@@ -351,7 +363,7 @@ apiClient.interceptors.response.use(
 
         // Check if we should retry (max 3 attempts for network errors)
         const maxRetries = errorType === ErrorType.NETWORK_ERROR ? 3 : 2;
-        
+
         if (retryInfo.retryCount < maxRetries) {
           retryInfo.retryCount += 1;
           retryInfo.lastRetryTime = Date.now();
@@ -364,11 +376,14 @@ apiClient.interceptors.response.use(
           const delay = Math.min(1000 * Math.pow(2, retryInfo.retryCount - 1), 4000);
 
           if (__DEV__) {
-            console.log(`Network/Server error - retrying request (attempt ${retryInfo.retryCount}/${maxRetries}) after ${delay}ms:`, requestKey);
+            console.log(
+              `Network/Server error - retrying request (attempt ${retryInfo.retryCount}/${maxRetries}) after ${delay}ms:`,
+              requestKey
+            );
           }
 
           // Wait before retrying
-          await new Promise(resolve => setTimeout(resolve, delay));
+          await new Promise((resolve) => setTimeout(resolve, delay));
 
           try {
             // Retry the request
@@ -376,14 +391,17 @@ apiClient.interceptors.response.use(
           } catch (retryError) {
             // If retry also fails, continue to rejection
             if (__DEV__) {
-              console.error("Retry failed:", retryError);
+              console.error('Retry failed:', retryError);
             }
           }
         } else {
           // Max retries reached
           requestRetryMap.delete(requestKey);
           if (__DEV__) {
-            console.log(`Max retries (${maxRetries}) reached for network/server error:`, requestKey);
+            console.log(
+              `Max retries (${maxRetries}) reached for network/server error:`,
+              requestKey
+            );
           }
         }
       }
@@ -412,11 +430,14 @@ apiClient.interceptors.response.use(
         const delay = ApiErrorManager.calculateRetryDelay(retryInfo.retryCount - 1);
 
         if (__DEV__) {
-          console.log(`Retrying request (attempt ${retryInfo.retryCount}) after ${delay}ms:`, requestKey);
+          console.log(
+            `Retrying request (attempt ${retryInfo.retryCount}) after ${delay}ms:`,
+            requestKey
+          );
         }
 
         // Wait before retrying
-        await new Promise(resolve => setTimeout(resolve, delay));
+        await new Promise((resolve) => setTimeout(resolve, delay));
 
         try {
           // Retry the request
@@ -424,14 +445,14 @@ apiClient.interceptors.response.use(
         } catch (retryError) {
           // If retry also fails, continue to rejection
           if (__DEV__) {
-            console.error("Retry failed:", retryError);
+            console.error('Retry failed:', retryError);
           }
         }
       } else {
         // Max retries reached
         requestRetryMap.delete(requestKey);
         if (__DEV__) {
-          console.log("Max retries reached for:", requestKey);
+          console.log('Max retries reached for:', requestKey);
         }
       }
     }
@@ -503,7 +524,7 @@ export const shouldRetryRequest = (error: any): boolean => {
 export const resetAuthErrorHandling = () => {
   isHandlingAuthError = false;
   if (__DEV__) {
-    console.log("Auth error handling flag reset");
+    console.log('Auth error handling flag reset');
   }
 };
 

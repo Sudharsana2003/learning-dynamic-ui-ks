@@ -1,31 +1,36 @@
-import React, { useEffect } from "react";
-import { View, StyleSheet, ScrollView, Pressable } from "react-native";
-import GlobalText from "../components/common/GlobalText";
-import { useNavigation } from "@react-navigation/native";
-import { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import { RootStackParamList } from "../types/navigation";
-import { useTranslation } from "react-i18next";
-import { typography } from "../theme/typography";
-import { scaleSize } from "../utils/responsiveUtils";
-import HelpCard from "@/components/helpScreen/HelpCard";
-import { trackScreenView } from "@/services/posthog";
+import React, { useEffect, useMemo, useState } from 'react';
+import { View, StyleSheet, ScrollView, Pressable } from 'react-native';
+import GlobalText from '../components/common/GlobalText';
+import ComingSoonPopup from '../components/common/ComingSoonPopup';
+import { useNavigation } from '@react-navigation/native';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { RootStackParamList } from '../types/navigation';
+import { useTranslation } from 'react-i18next';
+import { typography } from '../theme/typography';
+import { scaleSize } from '../utils/responsiveUtils';
+import HelpCard from '@/components/helpScreen/HelpCard';
+import { trackScreenView } from '@/services/posthog';
+import { useTheme } from '../contexts/ThemeContext';
+import { ThemeColors } from '../theme/colors';
 
 // Icons
-import FaqIcon from "@/assets/helpPage/faq.svg";
-import SupportTicketIcon from "@/assets/helpPage/support-ticket.svg";
-import MyTicketsIcon from "@/assets/helpPage/my-tickets.svg";
-import LeftArrow from "@/assets/profilePage/LeftArrow.svg";
-import Logo from "@/assets/topBar/Logo.svg";
+import FaqIcon from '@/assets/helpPage/faq.svg';
+import SupportTicketIcon from '@/assets/helpPage/support-ticket.svg';
+import MyTicketsIcon from '@/assets/helpPage/my-tickets.svg';
+import LeftArrow from '@/assets/profilePage/LeftArrow.svg';
+import Logo from '@/assets/topBar/Logo.svg';
 
-type HelpAndFeedbackScreenNavigationProp =
-  NativeStackNavigationProp<RootStackParamList>;
+type HelpAndFeedbackScreenNavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
 const HelpAndFeedbackScreen = () => {
   const { t } = useTranslation();
   const navigation = useNavigation<HelpAndFeedbackScreenNavigationProp>();
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
+  const [isComingSoonPopupVisible, setIsComingSoonPopupVisible] = useState(false);
 
   useEffect(() => {
-    trackScreenView("Help and Feedback");
+    trackScreenView('Help and Feedback');
   }, []);
 
   const handleGoBack = () => {
@@ -33,15 +38,15 @@ const HelpAndFeedbackScreen = () => {
   };
 
   const handleFAQPress = () => {
-    navigation.navigate("FAQScreen");
+    navigation.navigate('FAQScreen');
   };
 
   const handleCreateTicketPress = () => {
-    navigation.navigate("SupportTicketScreen");
+    navigation.navigate('SupportTicketScreen');
   };
 
   const handleMyTicketsPress = () => {
-    console.log("My Ticket Pressed");
+    setIsComingSoonPopupVisible(true);
   };
 
   return (
@@ -53,12 +58,12 @@ const HelpAndFeedbackScreen = () => {
       <Pressable style={styles.header} onPress={handleGoBack}>
         <View style={styles.headerRow}>
           <LeftArrow width={scaleSize(8)} height={scaleSize(14)} />
-          <GlobalText style={[typography.heading1, styles.title]}>
-            {t("help_feedback.title", "Help and Feedback")}
+          <GlobalText style={[typography.heading1, { color: colors.text.primary }]}>
+            {t('help_feedback.title', 'Help and Feedback')}
           </GlobalText>
         </View>
-        <GlobalText style={styles.subtitle}>
-          {t("help_feedback.subtitle", "We're here to assist you.")}
+        <GlobalText style={[styles.subtitle, { color: colors.text.secondary }]}>
+          {t('help_feedback.subtitle', "We're here to assist you.")}
         </GlobalText>
       </Pressable>
 
@@ -70,84 +75,78 @@ const HelpAndFeedbackScreen = () => {
         <View style={styles.cardsColumn}>
           <HelpCard
             icon={<FaqIcon width={scaleSize(24)} height={scaleSize(24)} />}
-            title={t("help_feedback.faqs_title", "FAQs")}
-            subtitle={t(
-              "help_feedback.faqs_subtitle",
-              "Quick answers to common questions"
-            )}
+            title={t('help_feedback.faqs_title', 'FAQs')}
+            subtitle={t('help_feedback.faqs_subtitle', 'Quick answers to common questions')}
             onPress={handleFAQPress}
           />
 
           <HelpCard
-            icon={
-              <SupportTicketIcon width={scaleSize(24)} height={scaleSize(24)} />
-            }
-            title={t(
-              "help_feedback.create_ticket_title",
-              "Create Support Ticket"
-            )}
+            icon={<SupportTicketIcon width={scaleSize(24)} height={scaleSize(24)} />}
+            title={t('help_feedback.create_ticket_title', 'Create Support Ticket')}
             subtitle={t(
-              "help_feedback.create_ticket_subtitle",
-              "Get personalized help from our team"
+              'help_feedback.create_ticket_subtitle',
+              'Get personalized help from our team'
             )}
             onPress={handleCreateTicketPress}
           />
 
           <HelpCard
-            icon={
-              <MyTicketsIcon width={scaleSize(24)} height={scaleSize(24)} />
-            }
-            title={t("help_feedback.my_tickets_title", "My Tickets")}
-            subtitle={t(
-              "help_feedback.my_tickets_subtitle",
-              "View your support history"
-            )}
+            icon={<MyTicketsIcon width={scaleSize(24)} height={scaleSize(24)} />}
+            title={t('help_feedback.my_tickets_title', 'My Tickets')}
+            subtitle={t('help_feedback.my_tickets_subtitle', 'View your support history')}
             onPress={handleMyTicketsPress}
           />
         </View>
+        {/*Temp My-Tickets Listing Page UI + Ticket Details Page + Conversation UI*/}
+        {/* <Pressable onPress={() => navigation.navigate('TicketDetailsScreen')}>
+          <GlobalText style={{ color: '#FFFFFF', marginTop: 20 }}>Go to Ticket Details</GlobalText>
+        </Pressable> */}
       </ScrollView>
+
+      <ComingSoonPopup
+        visible={isComingSoonPopupVisible}
+        message={t('common.coming_soon_popup.message')}
+        onClose={() => setIsComingSoonPopupVisible(false)}
+      />
     </View>
   );
 };
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: "#0f0f0f",
-    paddingVertical: scaleSize(30),
-    paddingHorizontal: scaleSize(20),
-  },
-  logoContainer: {
-    alignSelf: "flex-start",
-    marginBottom: scaleSize(16),
-  },
-  header: {
-    marginBottom: scaleSize(30),
-  },
-  headerRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: scaleSize(8),
-  },
-  title: {
-    color: "#FFFFFF",
-  },
-  subtitle: {
-    color: "#929596",
-    fontSize: scaleSize(14),
-    marginTop: scaleSize(8),
-    marginLeft: scaleSize(16),
-  },
-  scrollView: {
-    flex: 1,
-  },
-  scrollContent: {
-    paddingTop: scaleSize(10),
-  },
-  cardsColumn: {
-    flexDirection: "column",
-    gap: scaleSize(16),
-  },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    container: {
+      flex: 1,
+      paddingVertical: scaleSize(30),
+      paddingHorizontal: scaleSize(20),
+      backgroundColor: colors.background.primary,
+    },
+    logoContainer: {
+      alignSelf: 'flex-start',
+      marginBottom: scaleSize(16),
+    },
+    header: {
+      marginBottom: scaleSize(30),
+    },
+    headerRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: scaleSize(8),
+    },
+    subtitle: {
+      fontSize: scaleSize(14),
+      marginTop: scaleSize(8),
+      marginLeft: scaleSize(16),
+    },
+    scrollView: {
+      flex: 1,
+    },
+    scrollContent: {
+      paddingTop: scaleSize(10),
+    },
+    cardsColumn: {
+      flexDirection: 'column',
+      gap: scaleSize(16),
+    },
+  });
 
 export default HelpAndFeedbackScreen;

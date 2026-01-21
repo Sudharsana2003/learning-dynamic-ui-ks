@@ -76,7 +76,7 @@
     "pk": 1,
     "fields": {
       "episode": 1,
-      "duration_seconds": 1800,
+      "duration_seconds": 1800
     }
   }
 ]

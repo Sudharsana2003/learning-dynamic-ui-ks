@@ -2,8 +2,8 @@
 """
 Test the actual video streaming endpoint
 """
+
 import requests
-import json
 
 
 def test_video_streaming_endpoint():

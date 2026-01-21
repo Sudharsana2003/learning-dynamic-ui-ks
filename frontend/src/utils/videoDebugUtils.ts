@@ -31,11 +31,11 @@ export class VideoDebugLogger {
     const logEntry = {
       timestamp: new Date(),
       state: { ...state },
-      action
+      action,
     };
-    
+
     this.logs.push(logEntry);
-    
+
     // Keep only last 50 logs to prevent memory issues
     if (this.logs.length > 50) {
       this.logs = this.logs.slice(-50);
@@ -43,13 +43,13 @@ export class VideoDebugLogger {
 
     // Log audio-only conditions
     if (state.playerExists && state.playerPlaying && (!state.hasSource || state.loadingStream)) {
-      console.warn("🚨 AUDIO-ONLY DETECTED:", {
+      console.warn('🚨 AUDIO-ONLY DETECTED:', {
         action,
         episodeId: state.episodeId,
         hasSource: state.hasSource,
         source: state.source,
         loadingStream: state.loadingStream,
-        isActive: state.isActive
+        isActive: state.isActive,
       });
     }
 
@@ -59,7 +59,7 @@ export class VideoDebugLogger {
       isActive: state.isActive,
       playerPlaying: state.playerPlaying,
       hasSource: state.hasSource,
-      loadingStream: state.loadingStream
+      loadingStream: state.loadingStream,
     });
   }
 
@@ -96,13 +96,13 @@ export const useVideoPlayerDebug = (
       episodeId,
       isActive,
       isPlaying,
-      hasSource: !!(streamData?.stream_url), // Check stream data instead of player.source
+      hasSource: !!streamData?.stream_url, // Check stream data instead of player.source
       source: streamData?.stream_url || null,
       loadingStream,
       userPaused,
       isLocked,
       playerExists: !!player,
-      playerPlaying: player?.playing ?? false
+      playerPlaying: player?.playing ?? false,
     };
 
     logger.logPlayerState(action, state);

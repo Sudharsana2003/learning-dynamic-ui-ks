@@ -169,7 +169,8 @@
     "remove_button": "Remove",
     "remove_videos_modal_title": "Remove Videos",
     "remove_videos_modal_body": "Are you sure you want to remove the selected content from the list?",
-    "ep_prefix": "Ep."
+    "ep_prefix": "EP.",
+    "discover_more_button": "Discover More"
   },
   "profile_screen": {
     "default_user_name": "User",
@@ -179,8 +180,10 @@
     "get_more_coins": "Get More Coins",
     "current_coin_balance": "Current coin balance",
     "settings": "Settings",
-    "help_feedback": "Helps & feedback",
+    "help_feedback": "Help & feedback",
     "logout": "Logout",
+    "my_wallet": "My Wallet",
+    "earn_rewards": "Earn Rewards",
     "purchase_successful": "Purchase Successful!",
     "purchase_successful_message": "You've successfully purchased {{coinAmount}} coins for {{currencySymbol}}{{price}}",
     "logout_title": "Logout",
@@ -196,7 +199,7 @@
   },
   "settings_modal": {
     "title": "Settings",
-    "audio_language": "Audio Language",
+    "audio_language": "Language",
     "video_quality": "Video Quality",
     "playback_speed": "Playback Speed",
     "audio_language_accessibility": "Audio language {{language}}",
@@ -267,7 +270,10 @@
     "my_list": "My List",
     "added": "Added",
     "episodes": "Episodes",
-    "share": "Share"
+    "share": "Share",
+    "like": "Like",
+    "liked": "Liked",
+    "watch_show": "Watch Show"
   },
   "unlock_episode_modal": {
     "title": "Unlock Episode",
@@ -280,5 +286,77 @@
     "results_title": "Results",
     "trending_searches_title": "Trending Searches",
     "views_suffix": "views"
-  }
+  },
+
+  "coins": {
+    "header": {
+      "title": "Kadhai Shorts",
+      "restore": "Restore"
+    },
+
+    "membership": {
+      "title": "Membership",
+
+      "weekly": {
+        "title": "Weekly Subscription",
+        "description": "Unlock all series for 7 days"
+      },
+      "monthly": {
+        "title": "Monthly Subscription",
+        "description": "Unlock all series for 30 days"
+      },
+      "annual": {
+        "title": "Annual Subscription",
+        "description": "Unlock all series for 1 year"
+      },
+
+      "auto_renew": "Auto renew · Cancel anytime"
+    },
+
+    "tips": {
+      "title": "Tips",
+      "items": [
+        "After successful subscription, you can watch all episodes for free during the subscription period.",
+        "The subscription fee will be automatically deducted from the selected payment channel at the beginning of each subscription period. Your subscription will automatically renew for the same plan at the same price until you cancel it in Google Play.",
+        "If you need to cancel your subscription, please go to Google Play → Account → Payment & Subscription → Subscription to cancel it at least 24 hours before the end of the current subscription period.",
+        "If you have any other questions, please go to [Profile] > [Contact Us] to get relevant help."
+      ]
+    },
+  "my_tickets": {
+    "title": "My Tickets",
+    "subtitle": "View your support history",
+    "submitted": "Submitted",
+    "status": {
+      "OPEN": "Open",
+      "IN_PROGRESS": "In Progress",
+      "RESOLVED": "Resolved",
+      "CLOSED": "Closed"
+    }
+  },
+  "onboarding": {
+  "slide_1": {
+    "title": "Watch Engaging\nDramas",
+    "subtitle": "Discover short, emotional drama stories anytime, anywhere"
+  },
+  "slide_2": {
+    "title": "Earn Coins as You\nWatch",
+    "subtitle": "Watch dramas and earn coins for every minute you enjoy"
+  },
+  "slide_3": {
+    "title": "Enjoy HD Quality with\nSubscription",
+    "subtitle": "Upgrade to premium and watch your favorite stories in HD quality"
+  },
+  "skip": "Skip",
+  "next": "Next",
+  "get_started": "Get Started"
+},
+"my_wallet_screen": {
+  "title": "My Wallet",
+  "reward_coins": "Reward Coins",
+  "top_up": "Top Up",
+  "transaction_history": "Transaction History",
+  "consumption_records": "Consumption Records",
+  "autoplay_next_video": "Autoplay next video"
 }
+}
+  }

@@ -1,6 +1,6 @@
 /**
  * Language utilities for audio content preferences
- * 
+ *
  * Note: UI language is automatically handled by device locale.
  * This file is for future audio language utility functions if needed.
  */

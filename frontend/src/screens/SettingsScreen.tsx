@@ -1,86 +1,81 @@
-import React, { useState, useEffect, useCallback } from "react";
-import { View, StyleSheet, Pressable, Switch, Platform } from "react-native";
-import GlobalText from "../components/common/GlobalText";
-import { useNavigation, useFocusEffect } from "@react-navigation/native";
-import { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import { RootStackParamList } from "../types/navigation";
-import { useTranslation } from "react-i18next";
-import { typography } from "../theme/typography";
-import RightArrow from "../assets/profilePage/RightArrow.svg";
-import { scaleSize } from "../utils/responsiveUtils";
-import BackButton from "@/components/StyledBackButton";
-import NotificationIcon from "@/assets/settingsPage/notification.svg";
-import LanguageIcon from "@/assets/settingsPage/globe.svg";
-import ThemeIcon from "@/assets/settingsPage/theme.svg";
-import DocumentIcon from "@/assets/settingsPage/document.svg";
-import PrivacyIcon from "@/assets/settingsPage/privacyPolicy.svg";
-import DeleteIcon from "@/assets/settingsPage/delete.svg";
-import CacheIcon from "@/assets/settingsPage/clearCache.svg";
-import { useUserPreferences } from "../contexts/UserPreferencesContext";
-import { useLanguages } from "../contexts/LanguagesContext";
-import AppLanguageSelectionModal from "@/components/settings/AppLanguageSelectionModal";
-import { getSystemLanguageCode } from "@/utils/systemLanguage";
-import openExternalLink from "@/utils/externalLinking";
-import {
-  getCacheSize,
-  clearAllCache,
-  performCacheCleanup,
-} from "@/utils/cacheManager";
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { View, StyleSheet, Pressable, Switch, Platform } from 'react-native';
+import GlobalText from '../components/common/GlobalText';
+import { useNavigation, useFocusEffect } from '@react-navigation/native';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { RootStackParamList } from '../types/navigation';
+import { useTranslation } from 'react-i18next';
+import { typography } from '../theme/typography';
+import RightArrow from '../assets/profilePage/RightArrow.svg';
+import { scaleSize } from '../utils/responsiveUtils';
+import BackButton from '@/components/StyledBackButton';
+import NotificationIcon from '@/assets/settingsPage/notification.svg';
+import LanguageIcon from '@/assets/settingsPage/globe.svg';
+import ThemeIcon from '@/assets/settingsPage/theme.svg';
+import DocumentIcon from '@/assets/settingsPage/document.svg';
+import PrivacyIcon from '@/assets/settingsPage/privacyPolicy.svg';
+import DeleteIcon from '@/assets/settingsPage/delete.svg';
+import CacheIcon from '@/assets/settingsPage/clearCache.svg';
+import { useUserPreferences } from '../contexts/UserPreferencesContext';
+import { useLanguages } from '../contexts/LanguagesContext';
+import { useTheme } from '../contexts/ThemeContext';
+import AppLanguageSelectionModal from '@/components/settings/AppLanguageSelectionModal';
+import { getSystemLanguageCode } from '@/utils/systemLanguage';
+import openExternalLink from '@/utils/externalLinking';
+import { getCacheSize, clearAllCache, performCacheCleanup } from '@/utils/cacheManager';
 import {
   getNotificationPreference,
   setNotificationPreference,
   toggleNotificationPreference,
   getNotificationPreferenceFromServer,
-} from "@/utils/notificationPreferences";
-import { useErrorHandling } from "../hooks/useErrorHandling";
-import NetworkErrorFallback from "../components/NetworkErrorFallback";
-import ErrorBoundary from "../components/ErrorBoundary";
-import { trackEvent, trackScreenView } from "@/services/posthog";
-import { ThemePreference, updateThemePreference } from "@/utils/themeUtils";
+} from '@/utils/notificationPreferences';
+import { useErrorHandling } from '../hooks/useErrorHandling';
+import NetworkErrorFallback from '../components/NetworkErrorFallback';
+import ErrorBoundary from '../components/ErrorBoundary';
+import { trackEvent, trackScreenView } from '@/services/posthog';
+import { ThemePreference, getThemeDisplayName } from '@/utils/themeUtils';
+import Constants from 'expo-constants';
+import { ThemeColors } from '../theme/colors';
 
-import ClearCacheModal from "@/components/settingsScreen/ClearCacheModal";
-import DeleteAccountModal from "@/components/settingsScreen/DeleteAccountModal";
-import ThemeSelectionModal from "@/components/settingsScreen/ThemeSelectionModal";
-type SettingsScreenNavigationProp =
-  NativeStackNavigationProp<RootStackParamList>;
+import ClearCacheModal from '@/components/settingsScreen/ClearCacheModal';
+import DeleteAccountModal from '@/components/settingsScreen/DeleteAccountModal';
+import ThemeSelectionModal from '@/components/settingsScreen/ThemeSelectionModal';
+type SettingsScreenNavigationProp = NativeStackNavigationProp<RootStackParamList>;
+
+const APP_VERSION = Constants.expoConfig?.version ?? '0.0.0';
 
 const SettingsScreen = () => {
   const { t } = useTranslation();
   const navigation = useNavigation<SettingsScreenNavigationProp>();
-  const [notificationsEnabled, setNotificationsEnabled] = useState<
-    boolean | null
-  >(null);
+  const [notificationsEnabled, setNotificationsEnabled] = useState<boolean | null>(null);
   const [clearCacheModalVisible, setClearCacheModalVisible] = useState(false);
-  const [deleteAccountModalVisible, setDeleteAccountModalVisible] =
-    useState(false);
+  const [deleteAccountModalVisible, setDeleteAccountModalVisible] = useState(false);
   const [themeModalVisible, setThemeModalVisible] = useState(false);
-  const [selectedTheme, setSelectedTheme] = useState<ThemePreference>("dark");
-  const [cacheSize, setCacheSize] = useState<string>("568 MB");
+  const [cacheSize, setCacheSize] = useState<string>('568 MB');
   const [appLanguageModalVisible, setAppLanguageModalVisible] = useState(false);
 
   // Get cached language data from contexts
   const { appUiLanguage, setAppUiLanguage, translationLanguages, userProfile } =
     useUserPreferences();
   const { languages } = useLanguages();
+  const { themeMode, setThemeMode, colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
 
   // Get system language info
   const systemLangCode = getSystemLanguageCode();
-  const isSystemSupported = translationLanguages.some(
-    (lang) => lang.code === systemLangCode
-  );
+  const isSystemSupported = translationLanguages.some((lang) => lang.code === systemLangCode);
   const systemLanguageName =
-    translationLanguages.find((lang) => lang.code === systemLangCode)?.name ||
-    "English";
+    translationLanguages.find((lang) => lang.code === systemLangCode)?.name || 'English';
 
   const systemDefaultSettingsDisplayName = `System Default (${systemLanguageName})`;
 
   const systemDefaultModalDisplayName = isSystemSupported
     ? `System Default (Using ${systemLanguageName})`
-    : "System Default (Not supported, using English)";
+    : 'System Default (Not supported, using English)';
 
   // Get display name for current app language in Settings
   const getAppLanguageDisplayName = () => {
-    if (appUiLanguage === null || appUiLanguage === "system_default") {
+    if (appUiLanguage === null || appUiLanguage === 'system_default') {
       return systemDefaultSettingsDisplayName;
     }
     return (
@@ -96,51 +91,35 @@ const SettingsScreen = () => {
   const handleThemePress = () => {
     setThemeModalVisible(true);
   };
-  //function to get display name for selected theme
-  const getThemeDisplayName = () => {
-    const themeNames: Record<ThemePreference, string> = {
-      system: t("settings_screen.theme_system", "System Default"),
-      light: t("settings_screen.theme_light", "Light"),
-      dark: t("settings_screen.theme_dark", "Dark"),
-    };
-    return themeNames[selectedTheme];
-  };
   //function to update user theme preference
   const handleThemeSelect = async (theme: ThemePreference) => {
-    const previousTheme = selectedTheme;
-    setSelectedTheme(theme);
+    const previousTheme = themeMode;
     try {
-      await updateThemePreference(theme);
-      await trackEvent("theme_changed", {
+      await setThemeMode(theme);
+      await trackEvent('theme_changed', {
         previous_theme: previousTheme,
         new_theme: theme,
         platform: Platform.OS,
       });
     } catch (error) {
-      console.error("Error updating theme:", error);
-      setSelectedTheme(previousTheme);
+      console.error('Error updating theme:', error);
     }
   };
 
   const handleAppLanguageSelect = async (languageCode: string | null) => {
     try {
       await setAppUiLanguage(languageCode);
-      await trackEvent("app_language_changed_from_settings", {
-        new_language: languageCode === null ? "system_default" : languageCode,
+      await trackEvent('app_language_changed_from_settings', {
+        new_language: languageCode === null ? 'system_default' : languageCode,
         platform: Platform.OS,
       });
     } catch (error) {
-      console.error("Error updating app language:", error);
+      console.error('Error updating app language:', error);
     }
   };
 
   // Initialize error handling
-  const {
-    handleError,
-    error: settingsError,
-    hasError,
-    clearError,
-  } = useErrorHandling();
+  const { handleError, error: settingsError, hasError, clearError } = useErrorHandling();
 
   // Load cache size and notification preference on component mount
   useEffect(() => {
@@ -148,23 +127,13 @@ const SettingsScreen = () => {
     loadNotificationPreference();
     performCacheCleanup().catch(() => {}); // Silent fail
   }, []);
-  // Load theme preference from cached user profile
-  useEffect(() => {
-    if (
-      userProfile?.theme_preference &&
-      ["system", "light", "dark"].includes(userProfile.theme_preference)
-    ) {
-      setSelectedTheme(userProfile.theme_preference);
-    }
-  }, [userProfile]);
 
   // Track screen view
   useEffect(() => {
     const trackScreen = async () => {
-      await trackScreenView("Settings", {
+      await trackScreenView('Settings', {
         notifications_enabled: notificationsEnabled,
-        current_app_language:
-          appUiLanguage === null ? "system_default" : appUiLanguage,
+        current_app_language: appUiLanguage === null ? 'system_default' : appUiLanguage,
         cache_size: cacheSize,
         platform: Platform.OS,
       });
@@ -177,8 +146,8 @@ const SettingsScreen = () => {
       const size = await getCacheSize();
       setCacheSize(size);
     } catch (error) {
-      setCacheSize("0 MB");
-      handleError(error, "SettingsScreen.loadCacheSize", {
+      setCacheSize('0 MB');
+      handleError(error, 'SettingsScreen.loadCacheSize', {
         showAlert: false, // Silent failure - show 0 MB
       });
     }
@@ -187,7 +156,7 @@ const SettingsScreen = () => {
   const loadNotificationPreference = async () => {
     try {
       // First try to get from local storage
-      let enabled = await getNotificationPreference();
+      const enabled = await getNotificationPreference();
       setNotificationsEnabled(enabled);
 
       // Then sync from server to ensure consistency
@@ -199,13 +168,13 @@ const SettingsScreen = () => {
           setNotificationsEnabled(serverEnabled);
         }
       } catch (serverError) {
-        handleError(serverError, "SettingsScreen.syncNotificationPreference", {
+        handleError(serverError, 'SettingsScreen.syncNotificationPreference', {
           showAlert: false, // Silent failure - use local preference
         });
       }
     } catch (error) {
       setNotificationsEnabled(true); // Default to enabled
-      handleError(error, "SettingsScreen.loadNotificationPreference", {
+      handleError(error, 'SettingsScreen.loadNotificationPreference', {
         showAlert: false, // Silent failure - default to enabled
       });
     }
@@ -230,7 +199,7 @@ const SettingsScreen = () => {
       // API call succeeded
 
       // Track notification preference change
-      await trackEvent("notification_preference_changed", {
+      await trackEvent('notification_preference_changed', {
         enabled: value,
         previous_value: previousValue,
         platform: Platform.OS,
@@ -238,10 +207,9 @@ const SettingsScreen = () => {
     } catch (error) {
       // API call failed - revert UI state
       setNotificationsEnabled(previousValue);
-      handleError(error, "SettingsScreen.handleNotificationToggle", {
+      handleError(error, 'SettingsScreen.handleNotificationToggle', {
         showAlert: true,
-        fallbackMessage:
-          "Failed to update notification preference. Please try again.",
+        fallbackMessage: 'Failed to update notification preference. Please try again.',
         retryCallback: () => handleNotificationToggle(value),
       });
     }
@@ -252,15 +220,11 @@ const SettingsScreen = () => {
   };
 
   const handleTermsPress = () => {
-    openExternalLink(
-      "https://calm-forest-0dc84d200.1.azurestaticapps.net/terms"
-    );
+    openExternalLink('https://calm-forest-0dc84d200.1.azurestaticapps.net/terms');
   };
 
   const handlePrivacyPress = () => {
-    openExternalLink(
-      "https://calm-forest-0dc84d200.1.azurestaticapps.net/privacy"
-    );
+    openExternalLink('https://calm-forest-0dc84d200.1.azurestaticapps.net/privacy');
   };
 
   const handleDeleteAccountPress = () => {
@@ -274,14 +238,14 @@ const SettingsScreen = () => {
       await loadCacheSize(); // Refresh cache size display
 
       // Track cache clearing
-      await trackEvent("cache_cleared", {
+      await trackEvent('cache_cleared', {
         previous_size: previousCacheSize,
         platform: Platform.OS,
       });
     } catch (error) {
-      handleError(error, "SettingsScreen.handleClearCacheConfirm", {
+      handleError(error, 'SettingsScreen.handleClearCacheConfirm', {
         showAlert: true,
-        fallbackMessage: "Failed to clear cache. Please try again.",
+        fallbackMessage: 'Failed to clear cache. Please try again.',
         retryCallback: handleClearCacheConfirm,
       });
     }
@@ -294,7 +258,7 @@ const SettingsScreen = () => {
         <BackButton
           onPress={handleGoBack}
           color="#FFFFFF"
-          label={t("settings_screen.title")}
+          label={t('settings_screen.title')}
           labelStyle={[typography.heading1]}
         />
         <NetworkErrorFallback
@@ -315,16 +279,16 @@ const SettingsScreen = () => {
       <View style={styles.body}>
         <BackButton
           onPress={handleGoBack}
-          color="#FFFFFF"
-          label={t("settings_screen.title")}
+          color={colors.text.primary}
+          label={t('settings_screen.title')}
           labelStyle={[typography.heading1]} // label styles not applied
         />
         <View style={styles.menuContainer}>
           <View style={styles.menuItem}>
             <View style={styles.menuItemText}>
-              <NotificationIcon />
+              <NotificationIcon color={colors.text.primary} />
               <GlobalText style={[typography.bodyText, styles.menuText]}>
-                {t("settings_screen.notification")}
+                {t('settings_screen.notification')}
               </GlobalText>
             </View>
             <View style={styles.switchContainer}>
@@ -332,10 +296,10 @@ const SettingsScreen = () => {
                 value={notificationsEnabled ?? true}
                 onValueChange={handleNotificationToggle}
                 trackColor={{
-                  false: "#929596",
-                  true: "#CF2E4E",
+                  false: '#929596',
+                  true: '#CF2E4E',
                 }}
-                thumbColor={notificationsEnabled ? "#FFFFFF" : "#f4f3f4"}
+                thumbColor={notificationsEnabled ? '#FFFFFF' : '#f4f3f4'}
               />
             </View>
           </View>
@@ -343,77 +307,76 @@ const SettingsScreen = () => {
           {/* App Language (UI language) - moved from audio language */}
           <Pressable style={styles.menuItem} onPress={handleAppLanguagePress}>
             <View style={styles.menuItemText}>
-              <LanguageIcon />
+              <LanguageIcon color={colors.text.primary} />
               <GlobalText style={[typography.bodyText, styles.menuText]}>
-                {t("settings_screen.app_language", "App Language")}
+                {t('settings_screen.app_language', 'App Language')}
               </GlobalText>
             </View>
             <View style={styles.menuItemRight}>
               <GlobalText style={[typography.bodyText, styles.menuValue]}>
                 {getAppLanguageDisplayName()}
               </GlobalText>
-              <RightArrow width={scaleSize(6)} height={scaleSize(10)} />
+              <RightArrow width={scaleSize(6)} height={scaleSize(10)} color={colors.text.primary} />
             </View>
           </Pressable>
 
-          {/* Theme Selection Disabled Until Logic is implemented*/}
-          {/* <Pressable style={styles.menuItem} onPress={handleThemePress}>
+          {/* Theme Selection */}
+          <Pressable style={styles.menuItem} onPress={handleThemePress}>
             <View style={styles.menuItemText}>
-              <ThemeIcon />
-              <View style={styles.themeTextContainer}>
-                <GlobalText style={typography.bodyText}>
-                  {t("settings_screen.theme", "Theme")}
-                </GlobalText>
-                <GlobalText style={[typography.bodyText, styles.themeValue]}>
-                  {getThemeDisplayName()}
-                </GlobalText>
-              </View>
-            </View>
-          </Pressable> */}
-
-          <Pressable style={styles.menuItem} onPress={handleClearCachePress}>
-            <View style={styles.menuItemText}>
-              <CacheIcon />
+              <ThemeIcon color={colors.text.primary} />
               <GlobalText style={[typography.bodyText, styles.menuText]}>
-                {t("settings_screen.clear_cache")}
+                {t('settings_screen.theme', 'Theme')}
               </GlobalText>
             </View>
             <View style={styles.menuItemRight}>
               <GlobalText style={[typography.bodyText, styles.menuValue]}>
-                {cacheSize}
+                {getThemeDisplayName(themeMode)}
               </GlobalText>
-              <RightArrow width={scaleSize(6)} height={scaleSize(10)} />
+              <RightArrow width={scaleSize(6)} height={scaleSize(10)} color={colors.text.primary} />
+            </View>
+          </Pressable>
+
+          <Pressable style={styles.menuItem} onPress={handleClearCachePress}>
+            <View style={styles.menuItemText}>
+              <CacheIcon color={colors.text.primary} />
+              <GlobalText style={[typography.bodyText, styles.menuText]}>
+                {t('settings_screen.clear_cache')}
+              </GlobalText>
+            </View>
+            <View style={styles.menuItemRight}>
+              <GlobalText style={[typography.bodyText, styles.menuValue]}>{cacheSize}</GlobalText>
+              <RightArrow width={scaleSize(6)} height={scaleSize(10)} color={colors.text.primary} />
             </View>
           </Pressable>
 
           <Pressable style={styles.menuItem} onPress={handleTermsPress}>
             <View style={styles.menuItemText}>
-              <DocumentIcon />
+              <DocumentIcon color={colors.text.primary} />
               <GlobalText style={[typography.bodyText, styles.menuText]}>
-                {t("settings_screen.terms_conditions")}
+                {t('settings_screen.terms_conditions')}
               </GlobalText>
             </View>
-            <RightArrow width={scaleSize(6)} height={scaleSize(10)} />
+            <RightArrow width={scaleSize(6)} height={scaleSize(10)} color={colors.text.primary} />
           </Pressable>
 
           <Pressable style={styles.menuItem} onPress={handlePrivacyPress}>
             <View style={styles.menuItemText}>
-              <PrivacyIcon />
+              <PrivacyIcon color={colors.text.primary} />
               <GlobalText style={[typography.bodyText, styles.menuText]}>
-                {t("settings_screen.privacy_policy")}
+                {t('settings_screen.privacy_policy')}
               </GlobalText>
             </View>
-            <RightArrow width={scaleSize(6)} height={scaleSize(10)} />
+            <RightArrow width={scaleSize(6)} height={scaleSize(10)} color={colors.text.primary} />
           </Pressable>
 
           <Pressable style={styles.menuItem} onPress={handleDeleteAccountPress}>
             <View style={styles.menuItemText}>
-              <DeleteIcon />
+              <DeleteIcon color={colors.text.primary} />
               <GlobalText style={[typography.bodyText, styles.menuText]}>
-                {t("settings_screen.delete_account")}
+                {t('settings_screen.delete_account')}
               </GlobalText>
             </View>
-            <RightArrow width={scaleSize(6)} height={scaleSize(10)} />
+            <RightArrow width={scaleSize(6)} height={scaleSize(10)} color={colors.text.primary} />
           </Pressable>
         </View>
 
@@ -433,9 +396,7 @@ const SettingsScreen = () => {
           onClose={() => setAppLanguageModalVisible(false)}
           languages={translationLanguages.map((lang) => ({
             ...lang,
-            native_name:
-              languages.find((l) => l.code === lang.code)?.native_name ||
-              lang.name,
+            native_name: languages.find((l) => l.code === lang.code)?.native_name || lang.name,
           }))}
           selectedLanguage={appUiLanguage}
           onSelectLanguage={handleAppLanguageSelect}
@@ -445,67 +406,90 @@ const SettingsScreen = () => {
         <ThemeSelectionModal
           visible={themeModalVisible}
           onClose={() => setThemeModalVisible(false)}
-          selectedTheme={selectedTheme}
+          selectedTheme={themeMode}
           onSelectTheme={handleThemeSelect}
         />
+        <View style={styles.versionContainer}>
+          <GlobalText style={styles.versionText}>App Version {APP_VERSION}</GlobalText>
+        </View>
       </View>
     </ErrorBoundary>
   );
 };
 
-const styles = StyleSheet.create({
-  body: {
-    paddingVertical: scaleSize(30),
-    paddingHorizontal: scaleSize(20),
-    flex: 1,
-    backgroundColor: "#0f0f0f",
-  },
-  menuContainer: {
-    marginTop: scaleSize(50),
-    flexDirection: "column",
-    gap: scaleSize(35),
-  },
-  menuItem: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
-  menuItemText: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: scaleSize(8),
-    flex: 1,
-    flexShrink: 1,
-  },
-  menuItemRight: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    flexShrink: 0,
-  },
-  menuText: {
-    marginLeft: scaleSize(10),
-    flex: 1,
-    flexShrink: 1,
-  },
-  menuValue: {
-    color: "#929596",
-    marginRight: scaleSize(15),
-    flexShrink: 1,
-  },
-  themeTextContainer: {
-    flexDirection: "column",
-    marginLeft: scaleSize(10),
-  },
-  themeValue: {
-    color: "#929596",
-    marginTop: scaleSize(2),
-  },
-  switchContainer: {
-    justifyContent: "center",
-    alignItems: "center",
-    height: scaleSize(18),
-  },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    body: {
+      paddingVertical: scaleSize(30),
+      paddingHorizontal: scaleSize(20),
+      flex: 1,
+      backgroundColor: colors.background.primary,
+    },
+    menuContainer: {
+      marginTop: scaleSize(50),
+      flexDirection: 'column',
+      gap: scaleSize(35),
+    },
+    menuItem: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+    },
+    menuItemText: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: scaleSize(8),
+      flex: 1,
+      flexShrink: 1,
+    },
+    menuItemRight: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      flexShrink: 0,
+    },
+    menuText: {
+      marginLeft: scaleSize(10),
+      flex: 1,
+      flexShrink: 1,
+      color: colors.text.primary,
+    },
+    menuValue: {
+      color: '#929596',
+      marginRight: scaleSize(15),
+      flexShrink: 1,
+    },
+    themeTextContainer: {
+      flexDirection: 'column',
+      marginLeft: scaleSize(10),
+    },
+    themeValue: {
+      color: '#929596',
+      marginTop: scaleSize(2),
+    },
+    switchContainer: {
+      justifyContent: 'center',
+      alignItems: 'center',
+      height: scaleSize(18),
+    },
+    versionContainer: {
+      position: 'absolute',
+      left: 0,
+      right: 0,
+      bottom: scaleSize(30),
+      alignItems: 'center',
+    },
+
+    versionText: {
+      fontFamily: 'Roboto',
+      fontWeight: '400',
+      fontSize: 16,
+      lineHeight: 16,
+      letterSpacing: 0,
+      textAlign: 'center',
+      color: '#929596',
+      opacity: 1,
+    },
+  });
 
 export default SettingsScreen;

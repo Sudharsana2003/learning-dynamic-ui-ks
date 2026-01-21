@@ -5,7 +5,7 @@ import { TokenManagerEvent, TokenManagerEventListener } from '@/types/tokenManag
 
 /**
  * Authentication Manager - Industry standard token management
- * 
+ *
  * Enhanced features:
  * 1. Pre-validation of tokens before API calls
  * 2. Request queuing during refresh operations
@@ -24,16 +24,16 @@ class AuthManager {
   private isRefreshing = false;
   private refreshPromise: Promise<string | null> | null = null;
   private requestQueue: QueuedRequest[] = [];
-  
+
   // Proactive refresh management
   private proactiveRefreshTimer: NodeJS.Timeout | null = null;
   private lastRefreshTime: number = 0;
   private isProactiveRefreshEnabled = true;
-  
+
   // App lifecycle management
   private appStateSubscription: any = null;
   private currentAppState: AppStateStatus = 'active';
-  
+
   // Event listeners
   private eventListeners: Map<TokenManagerEvent, Set<TokenManagerEventListener>> = new Map();
 
@@ -42,29 +42,32 @@ class AuthManager {
    */
   initialize() {
     // Set up app state listener for lifecycle awareness
-    this.appStateSubscription = AppState.addEventListener('change', (nextAppState: AppStateStatus) => {
-      const previousState = this.currentAppState;
-      this.currentAppState = nextAppState;
-      
-      // When app comes to foreground, check if token needs refresh
-      if (previousState.match(/inactive|background/) && nextAppState === 'active') {
-        console.log('[AuthManager] App became active - checking token');
-        this.checkAndRefreshToken();
+    this.appStateSubscription = AppState.addEventListener(
+      'change',
+      (nextAppState: AppStateStatus) => {
+        const previousState = this.currentAppState;
+        this.currentAppState = nextAppState;
+
+        // When app comes to foreground, check if token needs refresh
+        if (previousState.match(/inactive|background/) && nextAppState === 'active') {
+          console.log('[AuthManager] App became active - checking token');
+          this.checkAndRefreshToken();
+        }
       }
-    });
-    
+    );
+
     // Start proactive monitoring
     this.startProactiveRefresh();
-    
+
     console.log('[AuthManager] Initialized with lifecycle monitoring');
   }
-  
+
   /**
    * Cleanup resources
    */
   cleanup() {
     this.stopProactiveRefresh();
-    
+
     if (this.appStateSubscription) {
       this.appStateSubscription.remove();
       this.appStateSubscription = null;
@@ -100,7 +103,7 @@ class AuthManager {
         console.error('[AuthManager] Network error during token validation');
         throw error;
       }
-      
+
       console.error('[AuthManager] Error getting valid token:', error);
       return null;
     }
@@ -123,10 +126,10 @@ class AuthManager {
 
     try {
       const result = await this.refreshPromise;
-      
+
       // Process queued requests
       this.processQueue(result);
-      
+
       return result;
     } catch (error: any) {
       // If network error, propagate it
@@ -149,7 +152,7 @@ class AuthManager {
   private async performRefresh(refreshToken: string): Promise<string | null> {
     try {
       const newToken = await refreshAccessToken(refreshToken);
-      
+
       if (newToken) {
         return newToken;
       } else {
@@ -162,7 +165,7 @@ class AuthManager {
         console.error('[AuthManager] Network error during refresh - keeping user logged in');
         throw error; // Propagate network error
       }
-      
+
       console.error('[AuthManager] Token refresh failed:', error);
       return null;
     }
@@ -175,7 +178,7 @@ class AuthManager {
     this.requestQueue.forEach(({ resolve }) => {
       resolve(token);
     });
-    
+
     this.requestQueue = [];
   }
 
@@ -187,7 +190,7 @@ class AuthManager {
       this.requestQueue.push({ resolve, reject });
     });
   }
-  
+
   /**
    * Start proactive token refresh monitoring
    * Checks every 60 seconds if token needs refresh
@@ -196,12 +199,12 @@ class AuthManager {
     if (this.proactiveRefreshTimer) {
       return;
     }
-    
+
     console.log('[AuthManager] Starting proactive refresh monitoring (60s intervals)');
-    
+
     // Initial check
     this.checkAndRefreshToken();
-    
+
     // Check every 60 seconds
     this.proactiveRefreshTimer = setInterval(() => {
       if (this.currentAppState === 'active' && this.isProactiveRefreshEnabled) {
@@ -209,7 +212,7 @@ class AuthManager {
       }
     }, 60000); // 60 seconds
   }
-  
+
   /**
    * Stop proactive refresh monitoring
    */
@@ -219,7 +222,7 @@ class AuthManager {
       this.proactiveRefreshTimer = null;
     }
   }
-  
+
   /**
    * Check if token needs refresh and refresh proactively
    * Only refreshes if token expires within 5 minutes and hasn't been refreshed recently
@@ -228,22 +231,22 @@ class AuthManager {
     try {
       const accessToken = await SecureStore.getItemAsync('accessToken');
       const refreshToken = await SecureStore.getItemAsync('refreshToken');
-      
+
       if (!accessToken || !refreshToken) {
         return;
       }
-      
+
       // Don't refresh if recently refreshed (within last minute)
       const timeSinceLastRefresh = Date.now() - this.lastRefreshTime;
       if (timeSinceLastRefresh < 60000) {
         return;
       }
-      
+
       // Check if token needs refresh (expires within 5 minutes)
       if (shouldRefreshToken(accessToken) && !isTokenExpired(accessToken)) {
         console.log('[AuthManager] Proactive refresh triggered (token expiring soon)');
         this.emit(TokenManagerEvent.TOKEN_EXPIRING_SOON);
-        
+
         const newToken = await this.refreshTokenSafely(refreshToken);
         if (newToken) {
           this.lastRefreshTime = Date.now();
@@ -259,7 +262,7 @@ class AuthManager {
       console.error('[AuthManager] Error checking token:', error);
     }
   }
-  
+
   /**
    * Event listener management
    */
@@ -269,18 +272,18 @@ class AuthManager {
     }
     this.eventListeners.get(event)!.add(listener);
   }
-  
+
   off(event: TokenManagerEvent, listener: TokenManagerEventListener) {
     const listeners = this.eventListeners.get(event);
     if (listeners) {
       listeners.delete(listener);
     }
   }
-  
+
   private emit(event: TokenManagerEvent, data?: any) {
     const listeners = this.eventListeners.get(event);
     if (listeners) {
-      listeners.forEach(listener => listener(event, data));
+      listeners.forEach((listener) => listener(event, data));
     }
   }
 
@@ -291,7 +294,7 @@ class AuthManager {
     try {
       // Stop monitoring
       this.stopProactiveRefresh();
-      
+
       // Clear tokens
       await SecureStore.deleteItemAsync('accessToken');
       await SecureStore.deleteItemAsync('refreshToken');
@@ -308,7 +311,7 @@ class AuthManager {
     const token = await this.getValidToken();
     return token !== null;
   }
-  
+
   /**
    * Enable/disable proactive refresh
    */
@@ -316,7 +319,7 @@ class AuthManager {
     this.isProactiveRefreshEnabled = enabled;
     console.log(`[AuthManager] Proactive refresh ${enabled ? 'enabled' : 'disabled'}`);
   }
-  
+
   /**
    * Manually trigger a token check and refresh if needed
    */
@@ -326,13 +329,13 @@ class AuthManager {
       if (!refreshToken) {
         return false;
       }
-      
+
       const newToken = await this.refreshTokenSafely(refreshToken);
       if (newToken) {
         this.lastRefreshTime = Date.now();
         return true;
       }
-      
+
       return false;
     } catch (error) {
       console.error('[AuthManager] Manual refresh failed:', error);

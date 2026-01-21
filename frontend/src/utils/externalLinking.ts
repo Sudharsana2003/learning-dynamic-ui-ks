@@ -1,5 +1,5 @@
-import { Linking } from "react-native";
-import { showErrorPopup } from "./popupUtils";
+import { Linking } from 'react-native';
+import { showErrorPopup } from './popupUtils';
 
 /**
  * Open an external URL safely with basic validation and optional error alerting.
@@ -17,16 +17,16 @@ export const openExternalLink = async (
 ): Promise<boolean> => {
   const { alertOnFail = true, showPopupCallback } = options;
   try {
-    if (!url || typeof url !== "string") {
+    if (!url || typeof url !== 'string') {
       if (alertOnFail) {
         if (showPopupCallback) {
           const popupOptions = showErrorPopup(
-            "Invalid link",
-            "The link is not available right now."
+            'Invalid link',
+            'The link is not available right now.'
           );
           showPopupCallback(popupOptions);
         } else {
-          console.warn("Invalid link: The link is not available right now.");
+          console.warn('Invalid link: The link is not available right now.');
         }
       }
       return false;
@@ -37,12 +37,12 @@ export const openExternalLink = async (
       if (alertOnFail) {
         if (showPopupCallback) {
           const popupOptions = showErrorPopup(
-            "Unsupported link",
-            "This link format is not supported."
+            'Unsupported link',
+            'This link format is not supported.'
           );
           showPopupCallback(popupOptions);
         } else {
-          console.warn("Unsupported link: This link format is not supported.");
+          console.warn('Unsupported link: This link format is not supported.');
         }
       }
       return false;
@@ -56,14 +56,12 @@ export const openExternalLink = async (
       if (alertOnFail) {
         if (showPopupCallback) {
           const popupOptions = showErrorPopup(
-            "Unable to open link",
-            "Your device cannot open this URL."
+            'Unable to open link',
+            'Your device cannot open this URL.'
           );
           showPopupCallback(popupOptions);
         } else {
-          console.warn(
-            "Unable to open link: Your device cannot open this URL."
-          );
+          console.warn('Unable to open link: Your device cannot open this URL.');
         }
       }
       return false;
@@ -72,12 +70,12 @@ export const openExternalLink = async (
     if (alertOnFail) {
       if (showPopupCallback) {
         const popupOptions = showErrorPopup(
-          "Error",
-          "Something went wrong trying to open the link."
+          'Error',
+          'Something went wrong trying to open the link.'
         );
         showPopupCallback(popupOptions);
       } else {
-        console.warn("Error: Something went wrong trying to open the link.");
+        console.warn('Error: Something went wrong trying to open the link.');
       }
     }
     return false;

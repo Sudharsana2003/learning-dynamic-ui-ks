@@ -7,7 +7,7 @@
  * Get the Clarity project ID from environment variables
  */
 export const getClarityProjectId = (): string | undefined => {
-  return process.env.EXPO_PUBLIC_CLARITY_PROJECT_ID ?? "t1ued0amxu";
+  return process.env.EXPO_PUBLIC_CLARITY_PROJECT_ID ?? 't1ued0amxu';
 };
 
 /**
@@ -31,23 +31,27 @@ export const initializeClarity = (additionalConfig?: Partial<any>) => {
 
   // Check if Clarity is enabled in environment
   if (!isClarityEnabled()) {
-    console.log('Clarity is disabled in environment (EXPO_PUBLIC_CLARITY_ENABLED=false). Skipping initialization.');
+    console.log(
+      'Clarity is disabled in environment (EXPO_PUBLIC_CLARITY_ENABLED=false). Skipping initialization.'
+    );
     return false;
   }
 
   const projectId = getClarityProjectId();
-  
+
   if (!projectId) {
-    console.warn('Clarity project ID not found in environment variables. Please set EXPO_PUBLIC_CLARITY_PROJECT_ID in your .env file.');
+    console.warn(
+      'Clarity project ID not found in environment variables. Please set EXPO_PUBLIC_CLARITY_PROJECT_ID in your .env file.'
+    );
     return false;
   }
 
   try {
     // Dynamic import to avoid loading native module in Expo Go
     const Clarity = require('@microsoft/react-native-clarity');
-    
+
     const defaultConfig = {
-      logLevel: !__DEV__ ? Clarity.LogLevel.None : Clarity.LogLevel.Verbose
+      logLevel: !__DEV__ ? Clarity.LogLevel.None : Clarity.LogLevel.Verbose,
     };
 
     const config = { ...defaultConfig, ...additionalConfig };
@@ -67,7 +71,7 @@ export const initializeClarity = (additionalConfig?: Partial<any>) => {
  */
 export const setClarityUserId = (userId: string) => {
   if (__DEV__ || !isClarityEnabled()) return;
-  
+
   try {
     const Clarity = require('@microsoft/react-native-clarity');
     Clarity.setCustomUserId(userId);
@@ -83,7 +87,7 @@ export const setClarityUserId = (userId: string) => {
  */
 export const setClarityTag = (key: string, value: string) => {
   if (__DEV__ || !isClarityEnabled()) return;
-  
+
   try {
     const Clarity = require('@microsoft/react-native-clarity');
     Clarity.setCustomTag(key, value);
@@ -99,7 +103,7 @@ export const setClarityTag = (key: string, value: string) => {
  */
 export const sendClarityEvent = (eventName: string) => {
   if (__DEV__ || !isClarityEnabled()) return;
-  
+
   try {
     const Clarity = require('@microsoft/react-native-clarity');
     Clarity.sendCustomEvent(eventName);
@@ -114,7 +118,7 @@ export const sendClarityEvent = (eventName: string) => {
  */
 export const getClaritySessionId = async (): Promise<string | null> => {
   if (__DEV__ || !isClarityEnabled()) return null;
-  
+
   try {
     const Clarity = require('@microsoft/react-native-clarity');
     const sessionId = await Clarity.getCurrentSessionId();
@@ -130,7 +134,7 @@ export const getClaritySessionId = async (): Promise<string | null> => {
  */
 export const getClaritySessionUrl = async (): Promise<string | null> => {
   if (__DEV__ || !isClarityEnabled()) return null;
-  
+
   try {
     const Clarity = require('@microsoft/react-native-clarity');
     const sessionUrl = await Clarity.getCurrentSessionUrl();
@@ -147,7 +151,7 @@ export const getClaritySessionUrl = async (): Promise<string | null> => {
  */
 export const setClarityAuthStatus = (isAuthenticated: boolean, userId?: string) => {
   if (__DEV__ || !isClarityEnabled()) return;
-  
+
   try {
     setClarityTag('authenticated', isAuthenticated.toString());
     if (isAuthenticated && userId) {

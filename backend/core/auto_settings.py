@@ -9,9 +9,9 @@ import os
 ENVIRONMENT = os.environ.get("DJANGO_ENVIRONMENT", "development").lower()
 
 if ENVIRONMENT == "production":
-    from .production import *
+    from .production import *  # noqa: F401, F403
 elif ENVIRONMENT == "testing":
-    from .settings import *
+    from .settings import *  # noqa: F401, F403
 
     # Override for testing
     DATABASES = {
@@ -25,4 +25,4 @@ elif ENVIRONMENT == "testing":
     EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
 else:
     # Development settings (default)
-    from .settings import *
+    from .settings import *  # noqa: F401, F403

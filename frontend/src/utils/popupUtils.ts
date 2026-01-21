@@ -4,12 +4,12 @@
  * Utility functions to show common popups using the StyledPopup component
  */
 
-import React from "react";
+import React from 'react';
 
 interface PopupAction {
   text: string;
   onPress: () => void;
-  style?: "primary" | "secondary";
+  style?: 'primary' | 'secondary';
   disabled?: boolean;
 }
 
@@ -18,7 +18,7 @@ export interface ShowPopupOptions {
   message?: string;
   primaryAction?: PopupAction;
   secondaryAction?: PopupAction;
-  type?: "normal" | "error" | "success" | "warning";
+  type?: 'normal' | 'error' | 'success' | 'warning';
   onBackdropPress?: () => void;
   showCloseButton?: boolean;
 }
@@ -36,7 +36,7 @@ export const showPopup = (options: ShowPopupOptions) => {
  * Show an error popup with retry option
  */
 export const showErrorPopup = (
-  title: string = "Error",
+  title: string = 'Error',
   message: string,
   retryCallback?: () => void,
   dismissCallback?: () => void
@@ -48,16 +48,16 @@ export const showErrorPopup = (
 
   if (retryCallback) {
     actions.primaryAction = {
-      text: "Retry",
+      text: 'Retry',
       onPress: retryCallback,
     };
     actions.secondaryAction = {
-      text: "Cancel",
+      text: 'Cancel',
       onPress: dismissCallback || (() => {}),
     };
   } else {
     actions.primaryAction = {
-      text: "OK",
+      text: 'OK',
       onPress: dismissCallback || (() => {}), // Simple function that does nothing
     };
   }
@@ -65,7 +65,7 @@ export const showErrorPopup = (
   return {
     title,
     message,
-    type: "error",
+    type: 'error',
     ...actions,
   };
 };
@@ -74,16 +74,16 @@ export const showErrorPopup = (
  * Show a success popup
  */
 export const showSuccessPopup = (
-  title: string = "Success",
+  title: string = 'Success',
   message: string,
   onOk?: () => void
 ): ShowPopupOptions => {
   return {
     title,
     message,
-    type: "success",
+    type: 'success',
     primaryAction: {
-      text: "OK",
+      text: 'OK',
       onPress: onOk || (() => {}),
     },
   };
@@ -97,13 +97,13 @@ export const showConfirmationPopup = (
   message: string,
   onConfirm: () => void,
   onCancel?: () => void,
-  confirmText: string = "Confirm",
-  cancelText: string = "Cancel"
+  confirmText: string = 'Confirm',
+  cancelText: string = 'Cancel'
 ): ShowPopupOptions => {
   return {
     title,
     message,
-    type: "normal",
+    type: 'normal',
     primaryAction: {
       text: confirmText,
       onPress: onConfirm,
@@ -119,16 +119,16 @@ export const showConfirmationPopup = (
  * Show a warning popup
  */
 export const showWarningPopup = (
-  title: string = "Warning",
+  title: string = 'Warning',
   message: string,
   onOk?: () => void
 ): ShowPopupOptions => {
   return {
     title,
     message,
-    type: "warning",
+    type: 'warning',
     primaryAction: {
-      text: "OK",
+      text: 'OK',
       onPress: onOk || (() => {}),
     },
   };

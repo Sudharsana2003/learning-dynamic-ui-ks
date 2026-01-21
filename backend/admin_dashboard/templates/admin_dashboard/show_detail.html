@@ -1,6 +1,6 @@
 {% extends 'admin_dashboard/base.html' %}
 
-{% block title %}{{ show.title }} - KathaiShorts Admin{% endblock %}
+{% block title %}{{ show.title }} - Kadhai Shorts Admin{% endblock %}
 
 {% block content %}
 <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
@@ -13,6 +13,9 @@
                 </a>
                 <a href="{% url 'admin_dashboard:episode_create' show.id %}" class="btn btn-sm btn-primary">
                     <i class="fas fa-plus"></i> Add Episode
+                </a>
+                <a href="{% url 'admin_dashboard:trailer_list' show.id %}" class="btn btn-sm btn-info">
+                    <i class="fas fa-video"></i> Manage Trailers
                 </a>
             {% endif %}
             <a href="{% url 'admin_dashboard:show_list' %}" class="btn btn-sm btn-outline-secondary">
@@ -37,30 +40,30 @@
         <div class="card">
             <div class="card-body">
                 <h5 class="card-title">Show Details</h5>
-                
+
                 {% if show.genre %}
-                    <p><strong>Genre:</strong> 
+                    <p><strong>Genre:</strong>
                         <span class="badge bg-info">{{ show.genre.name }}</span>
                     </p>
                 {% endif %}
-                
+
                 {% if show.description %}
                     <p><strong>Description:</strong></p>
                     <p class="text-muted">{{ show.description }}</p>
                 {% endif %}
-                
+
                 {% if show.tags %}
                     <p><strong>Tags:</strong> {{ show.tags }}</p>
                 {% endif %}
-                
-                <p><strong>Status:</strong>
+
+<p><strong>Status:</strong>
                     {% if show.is_coming_soon %}
                         <span class="badge bg-warning">Coming Soon</span>
                     {% else %}
                         <span class="badge bg-success">Available</span>
                     {% endif %}
                 </p>
-                
+
                 <p><strong>Visibility:</strong>
                     <span id="show-status-badge">
                         {% if show.is_active %}
@@ -77,43 +80,12 @@
                                 <i class="fas fa-eye"></i> Enable Show
                             {% endif %}
                         </button>
+
                     {% endif %}
                 </p>
-                
+
                 <p><strong>Created:</strong> {{ show.created_at|date:"M d, Y" }}</p>
                 <p><strong>Episodes:</strong> {{ episodes.paginator.count }} total</p>
-            </div>
-        </div>
-        
-        <!-- Language Availability Card -->
-        <div class="card mt-3">
-            <div class="card-header">
-                <h5 class="card-title mb-0">
-                    <i class="fas fa-language"></i> Language Availability
-                </h5>
-            </div>
-            <div class="card-body">
-                <p class="text-muted mb-3">Control which languages this show is available in. Disabled languages will also affect all episodes in this show.</p>
-                <div class="row" id="language-availability-container">
-                    {% for language in all_languages %}
-                        <div class="col-md-4 col-sm-6 mb-2">
-                            <div class="form-check form-switch">
-                                <input 
-                                    class="form-check-input language-toggle" 
-                                    type="checkbox" 
-                                    id="lang-{{ language.code }}"
-                                    data-language-code="{{ language.code }}"
-                                    {% if user_role == 'Read Only' %}disabled{% endif %}
-                                    {% if language not in show.disabled_languages.all %}checked{% endif %}
-                                >
-                                <label class="form-check-label" for="lang-{{ language.code }}">
-                                    {{ language.native_name|default:language.name }}
-                                    <small class="text-muted">({{ language.code }})</small>
-                                </label>
-                            </div>
-                        </div>
-                    {% endfor %}
-                </div>
             </div>
         </div>
     </div>
@@ -136,36 +108,42 @@
                 <div class="d-flex justify-content-between align-items-center mb-3">
                     <h6 class="mb-0"><i class="fas fa-chart-bar"></i> Video Provider Distribution</h6>
                     <div>
-                        <span class="badge" style="background-color: #ff9500; color: white;">
+                        <span class="badge" style="background-color: #ff9500; color: white;"
+                              data-bs-toggle="tooltip"
+                              title="Episodes using Cloudflare Stream for video delivery">
                             <i class="fas fa-cloud"></i> Cloudflare
                         </span>
-                        <span class="badge" style="background-color: #ff6b35; color: white;">
+                        <span class="badge" style="background-color: #ff6b35; color: white;"
+                              data-bs-toggle="tooltip"
+                              title="Episodes using Bunny CDN for video delivery">
                             <i class="fas fa-rabbit-fast"></i> Bunny CDN
                         </span>
-                        <span class="badge bg-info">
+                        <span class="badge bg-info"
+                              data-bs-toggle="tooltip"
+                              title="Total videos using global default">
                             <i class="fas fa-globe"></i> Global Default
                         </span>
                     </div>
                 </div>
-                
+
                 <!-- Provider Chart Grid -->
                 <div class="provider-chart-container">
                     <div class="d-flex flex-wrap gap-1" style="max-width: 100%;">
                         {% for episode in episodes %}
                             {% if episode.primary_provider == 'cloudflare' %}
-                                <div class="provider-box cloudflare-provider {% if not episode.is_streamable %}processing{% endif %}{% if episode.preferred_provider == 'default' %} global-choice{% endif %}{% if not episode.is_active %} inactive-episode{% endif %}" 
+                                <div class="provider-box cloudflare-provider {% if not episode.is_streamable %}processing{% endif %}{% if episode.preferred_provider == 'default' %} global-choice{% endif %}{% if not episode.is_active %} inactive-episode{% endif %}"
                                      title="Episode {{ episode.episode_number }}: {{ episode.title|truncatechars:30 }} - Cloudflare{% if episode.preferred_provider == 'default' %} (via Global){% endif %}{% if episode.is_streamable %} ✓ Ready{% else %} ({{ episode.current_processing_status }}){% endif %}{% if not episode.is_active %} ⚠️ INACTIVE{% endif %}"
                                      data-bs-toggle="tooltip">
                                     <span class="episode-num">{{ episode.episode_number }}</span>
                                 </div>
                             {% elif episode.primary_provider == 'bunny' %}
-                                <div class="provider-box bunny-provider {% if not episode.is_streamable %}processing{% endif %}{% if episode.preferred_provider == 'default' %} global-choice{% endif %}{% if not episode.is_active %} inactive-episode{% endif %}" 
+                                <div class="provider-box bunny-provider {% if not episode.is_streamable %}processing{% endif %}{% if episode.preferred_provider == 'default' %} global-choice{% endif %}{% if not episode.is_active %} inactive-episode{% endif %}"
                                      title="Episode {{ episode.episode_number }}: {{ episode.title|truncatechars:30 }} - Bunny CDN{% if episode.preferred_provider == 'default' %} (via Global){% endif %}{% if episode.is_streamable %} ✓ Ready{% else %} ({{ episode.current_processing_status }}){% endif %}{% if not episode.is_active %} ⚠️ INACTIVE{% endif %}"
                                      data-bs-toggle="tooltip">
                                     <span class="episode-num">{{ episode.episode_number }}</span>
                                 </div>
                             {% else %}
-                                <div class="provider-box global-default{% if not episode.is_active %} inactive-episode{% endif %}" 
+                                <div class="provider-box global-default{% if not episode.is_active %} inactive-episode{% endif %}"
                                      title="Episode {{ episode.episode_number }}: {{ episode.title|truncatechars:30 }} - No video yet (will use {{ global_default_provider|title }}){% if not episode.is_active %} ⚠️ INACTIVE{% endif %}"
                                      data-bs-toggle="tooltip">
                                     <span class="episode-num">{{ episode.episode_number }}</span>
@@ -174,7 +152,7 @@
                         {% endfor %}
                     </div>
                 </div>
-                
+
                 <!-- Provider Statistics -->
                 <div class="mt-3 d-flex justify-content-around text-center">
                     <div>
@@ -256,7 +234,7 @@
                                             <i class="fas fa-times-circle"></i> Inactive
                                         </span>
                                     {% endif %}
-                                    
+
                                     {% if episode.is_streamable %}
                                         <span class="badge bg-primary">
                                             <i class="fas fa-video"></i> Ready
@@ -294,7 +272,7 @@
                             <td>{{ episode.total_views|default:0 }}</td>
                             <td>{{ episode.created_at|date:"M d" }}</td>
                             <td>
-                                <a href="{% url 'admin_dashboard:episode_detail' episode.id %}" 
+                                <a href="{% url 'admin_dashboard:episode_detail' episode.id %}"
                                    class="btn btn-sm btn-outline-primary" title="View Details">
                                     <i class="fas fa-eye"></i>
                                 </a>
@@ -304,7 +282,7 @@
                     </tbody>
                 </table>
             </div>
-            
+
             <!-- Pagination -->
             {% if episodes.has_other_pages %}
                 <nav aria-label="Episodes pagination">
@@ -317,13 +295,13 @@
                                 <a class="page-link" href="?page={{ episodes.previous_page_number }}">Previous</a>
                             </li>
                         {% endif %}
-                        
+
                         <li class="page-item active">
                             <span class="page-link">
                                 Page {{ episodes.number }} of {{ episodes.paginator.num_pages }}
                             </span>
                         </li>
-                        
+
                         {% if episodes.has_next %}
                             <li class="page-item">
                                 <a class="page-link" href="?page={{ episodes.next_page_number }}">Next</a>
@@ -357,7 +335,7 @@
     .provider-chart-container {
         overflow-x: auto;
     }
-    
+
     .provider-box {
         width: 42px;
         height: 42px;
@@ -371,61 +349,61 @@
         font-weight: 600;
         font-size: 11px;
     }
-    
+
     .provider-box:hover {
         transform: scale(1.15);
         box-shadow: 0 4px 8px rgba(0,0,0,0.2);
         z-index: 10;
     }
-    
+
     .cloudflare-provider {
         background-color: #ff9500;
         color: white;
     }
-    
+
     .cloudflare-provider:hover {
         border-color: #cc7700;
         background-color: #ffad33;
     }
-    
+
     .bunny-provider {
         background-color: #ff6b35;
         color: white;
     }
-    
+
     .bunny-provider:hover {
         border-color: #cc5529;
         background-color: #ff854f;
     }
-    
+
     .global-default {
         background-color: #17a2b8;
         color: white;
     }
-    
+
     .global-default:hover {
         border-color: #117a8b;
         background-color: #1ab6cf;
     }
-    
+
     .no-video {
         background-color: #e9ecef;
         color: #6c757d;
         border: 2px dashed #ced4da;
     }
-    
+
     .no-video:hover {
         background-color: #dee2e6;
         border-color: #adb5bd;
     }
-    
+
     /* Processing state (not ready yet) */
     .provider-box.processing {
         opacity: 0.6;
         border: 2px dashed currentColor;
         animation: pulse 2s ease-in-out infinite;
     }
-    
+
     /* Episodes using global default choice */
     .provider-box.global-choice::after {
         content: '🌐';
@@ -442,11 +420,11 @@
         justify-content: center;
         box-shadow: 0 2px 4px rgba(0,0,0,0.2);
     }
-    
+
     .provider-box {
         position: relative;
     }
-    
+
     /* Inactive episodes - grayscale with diagonal stripes */
     .provider-box.inactive-episode {
         filter: grayscale(100%);
@@ -459,12 +437,12 @@
             rgba(0, 0, 0, 0.1) 6px
         );
     }
-    
+
     .provider-box.inactive-episode:hover {
         filter: grayscale(80%);
         opacity: 0.7;
     }
-    
+
     .provider-box.inactive-episode::before {
         content: '⚠️';
         position: absolute;
@@ -482,7 +460,7 @@
         box-shadow: 0 2px 4px rgba(0,0,0,0.3);
         z-index: 1;
     }
-    
+
     @keyframes pulse {
         0%, 100% {
             opacity: 0.6;
@@ -491,12 +469,12 @@
             opacity: 0.9;
         }
     }
-    
+
     .episode-num {
         font-size: 10px;
         font-weight: 600;
     }
-    
+
     /* Responsive adjustments */
     @media (max-width: 768px) {
         .provider-box {
@@ -517,13 +495,13 @@ document.addEventListener('DOMContentLoaded', function() {
     var tooltipList = tooltipTriggerList.map(function (tooltipTriggerEl) {
         return new bootstrap.Tooltip(tooltipTriggerEl);
     });
-    
+
     // Count and display provider statistics
     const cloudflareCount = document.querySelectorAll('.cloudflare-provider').length;
     const bunnyCount = document.querySelectorAll('.bunny-provider').length;
     const globalDefaultCount = document.querySelectorAll('.global-default').length;
     const globalChoiceCount = document.querySelectorAll('.global-choice').length;
-    
+
     document.getElementById('cloudflare-count').textContent = cloudflareCount;
     document.getElementById('bunny-count').textContent = bunnyCount;
     document.getElementById('global-default-count').textContent = globalDefaultCount + globalChoiceCount;
@@ -533,10 +511,10 @@ function toggleShowActive() {
     const showId = {{ show.id }};
     const btn = document.getElementById('toggle-show-btn');
     const badgeContainer = document.getElementById('show-status-badge');
-    
+
     // Disable button during request
     btn.disabled = true;
-    
+
     fetch(`/dashboard/shows/${showId}/toggle-active/`, {
         method: 'POST',
         headers: {
@@ -551,14 +529,14 @@ function toggleShowActive() {
             const badgeClass = data.is_active ? 'badge bg-success' : 'badge bg-secondary';
             const badgeText = data.is_active ? 'Active' : 'Inactive';
             badgeContainer.innerHTML = `<span class="${badgeClass}">${badgeText}</span>`;
-            
+
             // Update button
             const btnClass = data.is_active ? 'btn btn-sm btn-warning ms-2' : 'btn btn-sm btn-success ms-2';
             const btnIcon = data.is_active ? '<i class="fas fa-eye-slash"></i>' : '<i class="fas fa-eye"></i>';
             const btnText = data.is_active ? ' Disable Show' : ' Enable Show';
             btn.className = btnClass;
             btn.innerHTML = btnIcon + btnText;
-            
+
             // Show success message
             showAlert('success', data.message);
         } else {
@@ -577,17 +555,17 @@ function toggleShowActive() {
 // Language availability toggle
 document.addEventListener('DOMContentLoaded', function() {
     const languageToggles = document.querySelectorAll('.language-toggle');
-    
+
     languageToggles.forEach(toggle => {
         toggle.addEventListener('change', function() {
             const languageCode = this.dataset.languageCode;
             const showId = {{ show.id }};
             const checkbox = this;
             const originalState = checkbox.checked;
-            
+
             // Disable checkbox during request
             checkbox.disabled = true;
-            
+
             fetch(`/dashboard/shows/${showId}/toggle-language/`, {
                 method: 'POST',
                 headers: {

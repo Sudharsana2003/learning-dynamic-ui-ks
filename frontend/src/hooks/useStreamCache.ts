@@ -35,58 +35,61 @@ export const useStreamCache = () => {
   }, []);
 
   // Check if a cached stream URL has expired
-  const isStreamExpiredLocal = useCallback(
-    (cacheEntry: StreamCacheEntry): boolean => {
-      return isStreamExpired(cacheEntry, 5); // 5 minute buffer
-    },
-    []
-  );
+  const isStreamExpiredLocal = useCallback((cacheEntry: StreamCacheEntry): boolean => {
+    return isStreamExpired(cacheEntry, 5); // 5 minute buffer
+  }, []);
 
-  const getValidStreamData = useCallback(async (episodeId: number) => {
-    const cacheEntry = streamCache[episodeId];
-    
-    if (!cacheEntry || isStreamExpiredLocal(cacheEntry)) {
-      console.log(`🔄 Refreshing expired/missing stream for episode ${episodeId}`);
-      try {
-        const streamData = await refreshStreamUrl(episodeId.toString());
-        if (streamData) {
-          const newCacheEntry = createCacheEntry(episodeId, streamData);
-          setStreamCache((prev) => ({ ...prev, [episodeId]: newCacheEntry }));
-          return streamData;
+  const getValidStreamData = useCallback(
+    async (episodeId: number) => {
+      const cacheEntry = streamCache[episodeId];
+
+      if (!cacheEntry || isStreamExpiredLocal(cacheEntry)) {
+        console.log(`🔄 Refreshing expired/missing stream for episode ${episodeId}`);
+        try {
+          const streamData = await refreshStreamUrl(episodeId.toString());
+          if (streamData) {
+            const newCacheEntry = createCacheEntry(episodeId, streamData);
+            setStreamCache((prev) => ({ ...prev, [episodeId]: newCacheEntry }));
+            return streamData;
+          }
+        } catch (error) {
+          console.error(`Failed to refresh stream URL for episode ${episodeId}:`, error);
+          setStreamCache((prev) => {
+            const newCache = { ...prev };
+            delete newCache[episodeId];
+            return newCache;
+          });
+          throw error;
         }
-      } catch (error) {
-        console.error(`Failed to refresh stream URL for episode ${episodeId}:`, error);
-        setStreamCache((prev) => {
-          const newCache = { ...prev };
-          delete newCache[episodeId];
-          return newCache;
-        });
-        throw error;
       }
-    }
-    
-    return cacheEntry.stream_data;
-  }, [streamCache, isStreamExpiredLocal]);
+
+      return cacheEntry.stream_data;
+    },
+    [streamCache, isStreamExpiredLocal]
+  );
 
   const cacheStream = useCallback((episodeId: number, streamData: any) => {
     const cacheEntry = createCacheEntry(episodeId, streamData);
     setStreamCache((prev) => ({ ...prev, [episodeId]: cacheEntry }));
   }, []);
 
-  const getCachedStream = useCallback((episodeId: number) => {
-    const cacheEntry = streamCache[episodeId];
-    if (!cacheEntry || isStreamExpiredLocal(cacheEntry)) {
-      return null;
-    }
-    return cacheEntry.stream_data;
-  }, [streamCache, isStreamExpiredLocal]);
+  const getCachedStream = useCallback(
+    (episodeId: number) => {
+      const cacheEntry = streamCache[episodeId];
+      if (!cacheEntry || isStreamExpiredLocal(cacheEntry)) {
+        return null;
+      }
+      return cacheEntry.stream_data;
+    },
+    [streamCache, isStreamExpiredLocal]
+  );
 
   // Clean up cache entries for episodes that are no longer in the list
   const cleanupObsoleteEntries = useCallback((episodeIds: Set<number>) => {
     setStreamCache((prevCache) => {
       const currentEpisodeIds = episodeIds;
       const cleaned: StreamCache = {};
-      
+
       Object.entries(prevCache).forEach(([episodeId, cacheEntry]) => {
         if (currentEpisodeIds.has(parseInt(episodeId))) {
           cleaned[parseInt(episodeId)] = cacheEntry;
@@ -96,7 +99,7 @@ export const useStreamCache = () => {
       // Log stats after cleaning
       const stats = getCacheStats(cleaned);
       if (stats.totalEntries > 0) {
-        console.log("📊 Stream cache stats:", stats);
+        console.log('📊 Stream cache stats:', stats);
       }
 
       return cleaned;

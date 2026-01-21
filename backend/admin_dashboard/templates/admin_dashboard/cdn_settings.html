@@ -1,6 +1,6 @@
 {% extends 'admin_dashboard/base.html' %}
 
-{% block title %}CDN Settings - KathaiShorts Admin{% endblock %}
+{% block title %}CDN Settings - Kadhai Shorts Admin{% endblock %}
 
 {% block extra_css %}
 <style>
@@ -9,12 +9,12 @@
     .btn-check:checked + .btn-outline-warning .text-muted {
         color: rgba(255, 255, 255, 0.85) !important;
     }
-    
+
     .btn-check:checked + .btn-outline-primary h5,
     .btn-check:checked + .btn-outline-warning h5 {
         color: white !important;
     }
-    
+
     .btn-check:checked + .btn-outline-primary .text-primary,
     .btn-check:checked + .btn-outline-warning .text-warning {
         color: white !important;
@@ -44,14 +44,14 @@
                     </h5>
                 </div>
                 <div class="card-body">
-                    <form method="post">
+                    <form method="post" data-unsaved-guard>
                         {% csrf_token %}
-                        
+
                         <div class="alert alert-info">
                             <i class="fas fa-info-circle"></i>
                             <strong>What does this setting do?</strong>
                             <p class="mb-0 mt-2">
-                                This is the default CDN provider used for episodes that have their preference set to "Use Global Default". 
+                                This is the default CDN provider used for episodes that have their preference set to "Use Global Default".
                                 Episodes with specific provider preferences (Cloudflare or Bunny) will override this setting.
                             </p>
                         </div>
@@ -60,14 +60,14 @@
                             <label class="form-label">
                                 <strong>Default CDN Provider</strong>
                             </label>
-                            
+
                             <div class="row g-3">
                                 <!-- Cloudflare Option -->
                                 <div class="col-md-6">
-                                    <input type="radio" 
-                                           class="btn-check" 
-                                           name="default_provider" 
-                                           id="provider_cloudflare" 
+                                    <input type="radio"
+                                           class="btn-check"
+                                           name="default_provider"
+                                           id="provider_cloudflare"
                                            value="cloudflare"
                                            {% if settings.default_provider == 'cloudflare' %}checked{% endif %}>
                                     <label class="btn btn-outline-primary w-100 h-100 text-start p-4" for="provider_cloudflare">
@@ -87,10 +87,10 @@
 
                                 <!-- Bunny CDN Option -->
                                 <div class="col-md-6">
-                                    <input type="radio" 
-                                           class="btn-check" 
-                                           name="default_provider" 
-                                           id="provider_bunny" 
+                                    <input type="radio"
+                                           class="btn-check"
+                                           name="default_provider"
+                                           id="provider_bunny"
                                            value="bunny"
                                            {% if settings.default_provider == 'bunny' %}checked{% endif %}>
                                     <label class="btn btn-outline-warning w-100 h-100 text-start p-4" for="provider_bunny">
@@ -130,7 +130,7 @@
                     <p class="text-muted">
                         Changing the global default provider will affect the following episodes:
                     </p>
-                    
+
                     <div class="table-responsive">
                         <table class="table table-sm">
                             <thead>
@@ -180,7 +180,7 @@
 
                     <div class="alert alert-warning">
                         <i class="fas fa-exclamation-triangle"></i>
-                        <strong>Important:</strong> Episodes with specific provider preferences (Cloudflare or Bunny) 
+                        <strong>Important:</strong> Episodes with specific provider preferences (Cloudflare or Bunny)
                         will continue using their chosen provider regardless of this global setting.
                     </div>
                 </div>
@@ -206,10 +206,10 @@
                                 <span class="badge bg-warning">🐰 Bunny CDN</span>
                             {% endif %}
                         </dd>
-                        
+
                         <dt class="mt-3">Last Updated:</dt>
                         <dd>{{ settings.updated_at|date:"M d, Y H:i" }}</dd>
-                        
+
                         <dt class="mt-3">Updated By:</dt>
                         <dd>
                             {% if settings.updated_by %}
@@ -239,13 +239,13 @@
 
                     <h6 class="text-success mt-3">Multi-Provider Support</h6>
                     <p class="small mb-3">
-                        Episodes can have videos on both Cloudflare and Bunny CDN simultaneously. 
+                        Episodes can have videos on both Cloudflare and Bunny CDN simultaneously.
                         The preferred provider setting determines which one is used for streaming.
                     </p>
 
                     <h6 class="text-info mt-3">Per-Language Videos</h6>
                     <p class="small mb-0">
-                        Each language can have separate video IDs on both providers, enabling 
+                        Each language can have separate video IDs on both providers, enabling
                         flexible multi-language content management.
                     </p>
                 </div>

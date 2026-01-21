@@ -24,77 +24,94 @@ interface VideoFeedItemProps {
   getCachedStream: (episodeId: number) => any | null;
   getMetadata: (episodeId: number) => Promise<any>;
   getCachedMetadata: (episodeId: number) => any | null;
-  prefetchNextEpisodes: (currentEpisodeId: number, allEpisodes: any[], count?: number, delayMs?: number) => void;
+  prefetchNextEpisodes: (
+    currentEpisodeId: number,
+    allEpisodes: any[],
+    count?: number,
+    delayMs?: number
+  ) => void;
   prefetchStreamForNextEpisode: (currentEpisodeId: number, allEpisodes: any[]) => Promise<void>;
+  showBookmarkState: { showId: number; isBookmarked: boolean } | null;
+  setShowBookmarkState: React.Dispatch<
+    React.SetStateAction<{ showId: number; isBookmarked: boolean } | null>
+  >;
 }
 
-const VideoFeedItem: React.FC<VideoFeedItemProps> = React.memo(({
-  episode,
-  index,
-  activeIndex,
-  episodes,
-  onSelectEpisode,
-  onRefreshEpisodes,
-  onModalStateChange,
-  episodePlayback,
-  refreshPlaybackData,
-  isLoadingEpisodes = false,
-  isLoadingPlayback = false,
-  isInitializing = false,
-  getStreamData,
-  getCachedStream,
-  getMetadata,
-  getCachedMetadata,
-  prefetchNextEpisodes,
-  prefetchStreamForNextEpisode,
-}) => {
-  const insets = useSafeAreaInsets();
-  const safeHeight = height - insets.top - insets.bottom;
-  // Don't mark as active during initialization to prevent showing loading state for wrong episode
-  const isActive = !isInitializing && index === activeIndex;
+const VideoFeedItem: React.FC<VideoFeedItemProps> = React.memo(
+  ({
+    episode,
+    index,
+    activeIndex,
+    episodes,
+    onSelectEpisode,
+    onRefreshEpisodes,
+    onModalStateChange,
+    episodePlayback,
+    refreshPlaybackData,
+    isLoadingEpisodes = false,
+    isLoadingPlayback = false,
+    isInitializing = false,
+    getStreamData,
+    getCachedStream,
+    getMetadata,
+    getCachedMetadata,
+    prefetchNextEpisodes,
+    prefetchStreamForNextEpisode,
+    showBookmarkState,
+    setShowBookmarkState,
+  }) => {
+    const insets = useSafeAreaInsets();
+    const safeHeight = height - insets.top - insets.bottom;
+    // Don't mark as active during initialization to prevent showing loading state for wrong episode
+    const isActive = !isInitializing && index === activeIndex;
 
-
-  return (
-    <View style={{ 
-      height: safeHeight, 
-      backgroundColor: 'black', 
-      overflow: 'hidden' 
-    }}>
-      <VideoScreen
-        episodeId={episode.id}
-        episodePlayback={episodePlayback}
-        isActive={isActive}
-        currentEpisodeNumber={episode?.episode_number || index + 1}
-        episodesLength={episodes.length}
-        episodes={episodes}
-        onSelectEpisode={onSelectEpisode}
-        onRefreshEpisodes={onRefreshEpisodes}
-        refreshPlaybackData={refreshPlaybackData}
-        onModalStateChange={onModalStateChange}
-        isLoadingEpisodes={isLoadingEpisodes}
-        isLoadingPlayback={isLoadingPlayback}
-        getStreamData={getStreamData}
-        getCachedStream={getCachedStream}
-        getMetadata={getMetadata}
-        getCachedMetadata={getCachedMetadata}
-        prefetchNextEpisodes={prefetchNextEpisodes}
-        prefetchStreamForNextEpisode={prefetchStreamForNextEpisode}
-      />
-    </View>
-  );
-}, (prevProps, nextProps) => {
-  // Custom comparison for optimal re-render prevention
-  return (
-    prevProps.episode.id === nextProps.episode.id &&
-    prevProps.index === nextProps.index &&
-    prevProps.activeIndex === nextProps.activeIndex &&
-    prevProps.episodePlayback === nextProps.episodePlayback &&
-    prevProps.episodes.length === nextProps.episodes.length &&
-    prevProps.isLoadingEpisodes === nextProps.isLoadingEpisodes &&
-    prevProps.isLoadingPlayback === nextProps.isLoadingPlayback &&
-    prevProps.isInitializing === nextProps.isInitializing
-  );
-});
+    return (
+      <View
+        style={{
+          height: safeHeight,
+          backgroundColor: 'black',
+          overflow: 'hidden',
+        }}
+      >
+        <VideoScreen
+          episodeId={episode.id}
+          episodePlayback={episodePlayback}
+          isActive={isActive}
+          currentEpisodeNumber={episode?.episode_number || index + 1}
+          episodesLength={episodes.length}
+          episodes={episodes}
+          onSelectEpisode={onSelectEpisode}
+          onRefreshEpisodes={onRefreshEpisodes}
+          refreshPlaybackData={refreshPlaybackData}
+          onModalStateChange={onModalStateChange}
+          isLoadingEpisodes={isLoadingEpisodes}
+          isLoadingPlayback={isLoadingPlayback}
+          getStreamData={getStreamData}
+          getCachedStream={getCachedStream}
+          getMetadata={getMetadata}
+          getCachedMetadata={getCachedMetadata}
+          prefetchNextEpisodes={prefetchNextEpisodes}
+          prefetchStreamForNextEpisode={prefetchStreamForNextEpisode}
+          showBookmarkState={showBookmarkState}
+          setShowBookmarkState={setShowBookmarkState}
+        />
+      </View>
+    );
+  },
+  (prevProps, nextProps) => {
+    // Custom comparison for optimal re-render prevention
+    return (
+      prevProps.episode.id === nextProps.episode.id &&
+      prevProps.index === nextProps.index &&
+      prevProps.activeIndex === nextProps.activeIndex &&
+      prevProps.episodePlayback === nextProps.episodePlayback &&
+      prevProps.episodes.length === nextProps.episodes.length &&
+      prevProps.isLoadingEpisodes === nextProps.isLoadingEpisodes &&
+      prevProps.isLoadingPlayback === nextProps.isLoadingPlayback &&
+      prevProps.isInitializing === nextProps.isInitializing
+    );
+  }
+);
 
 VideoFeedItem.displayName = 'VideoFeedItem';
 

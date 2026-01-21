@@ -1,10 +1,10 @@
-from django.contrib import admin
-from django.utils.html import format_html
-from django.urls import reverse, path
-from django.http import JsonResponse, HttpResponseRedirect
-from django.contrib import messages
-from django.shortcuts import get_object_or_404
 import logging
+
+from django.contrib import admin, messages
+from django.http import HttpResponseRedirect
+from django.shortcuts import get_object_or_404
+from django.urls import path
+from django.utils.html import format_html
 
 # Import translation module first to register models
 try:
@@ -12,10 +12,10 @@ try:
 except ImportError:
     pass
 
-from modeltranslation.admin import TranslationAdmin, TranslationTabularInline
+from modeltranslation.admin import TranslationAdmin
 
-from .models import Episode, EpisodeMetadata, Genre, Show
 from .cloudflare_utils import CloudflareStreamClient, update_episode_from_cloudflare
+from .models import Episode, EpisodeMetadata, Genre, Season, Show, Trailer
 
 
 class ShowAdmin(TranslationAdmin):
@@ -25,71 +25,69 @@ class ShowAdmin(TranslationAdmin):
 
     class Media:
         js = (
-            'http://ajax.googleapis.com/ajax/libs/jquery/1.9.1/jquery.min.js',
-            'http://ajax.googleapis.com/ajax/libs/jqueryui/1.10.2/jquery-ui.min.js',
-            'modeltranslation/js/tabbed_translation_fields.js',
+            "http://ajax.googleapis.com/ajax/libs/jquery/1.9.1/jquery.min.js",
+            "http://ajax.googleapis.com/ajax/libs/jqueryui/1.10.2/jquery-ui.min.js",
+            "modeltranslation/js/tabbed_translation_fields.js",
         )
         css = {
-            'screen': ('modeltranslation/css/tabbed_translation_fields.css',),
+            "screen": ("modeltranslation/css/tabbed_translation_fields.css",),
         }
 
 
 class EpisodeAdmin(TranslationAdmin):
-    inlines = [] 
+    inlines = []
     list_display = (
         "title",
         "show",
         "episode_number",
         "preferred_provider",
         "active_provider_display",
-        "cloudflare_video_status",
-        "bunny_video_status",
-        "metadata_sync_status",
-        "cache_status",
-        "audio_tracks_summary",
         "coin_cost",
-        "is_active"
+        "is_active",
     )
-    list_filter = ("show", "is_active", "cloudflare_processing_status", "bunny_processing_status", "metadata_synced")
+    list_filter = (
+        "show",
+        "is_active",
+        "cloudflare_processing_status",
+        "bunny_processing_status",
+        "metadata_synced",
+    )
     search_fields = ("title", "show__title")
-    readonly_fields = ("created_at", "upload_action_buttons", "audio_tracks_summary")
+    readonly_fields = ("created_at",)
 
     class Media:
         js = (
-            'http://ajax.googleapis.com/ajax/libs/jquery/1.9.1/jquery.min.js',
-            'http://ajax.googleapis.com/ajax/libs/jqueryui/1.10.2/jquery-ui.min.js',
-            'modeltranslation/js/tabbed_translation_fields.js',
+            "http://ajax.googleapis.com/ajax/libs/jquery/1.9.1/jquery.min.js",
+            "http://ajax.googleapis.com/ajax/libs/jqueryui/1.10.2/jquery-ui.min.js",
+            "modeltranslation/js/tabbed_translation_fields.js",
         )
         css = {
-            'screen': ('modeltranslation/css/tabbed_translation_fields.css',),
+            "screen": ("modeltranslation/css/tabbed_translation_fields.css",),
         }
 
     fieldsets = (
-        ("Episode Information", {
-            "fields": ("show", "title", "episode_number")
-        }),
-        ("Video Management", {
-            "fields": (
-                "preferred_provider",
-                "cloudflare_video_id",
-                "bunny_video_id",
-                "upload_action_buttons",
-                "cloudflare_processing_status",
-                "bunny_processing_status",
-                "video_duration"
-            )
-        }),
-        ("Audio Tracks Summary", {
-            "fields": ("audio_tracks_summary",),
-            "classes": ("collapse",)
-        }),
-        ("Access Control", {
-            "fields": ("coin_cost", "unlock_time", "is_active")
-        }),
-        ("Metadata", {
-            "fields": ("metadata_synced", "created_at", "total_views"),
-            "classes": ("collapse",)
-        })
+        ("Episode Information", {"fields": ("show", "title", "episode_number")}),
+        (
+            "Video Management",
+            {
+                "fields": (
+                    "preferred_provider",
+                    "cloudflare_video_id",
+                    "bunny_video_id",
+                    "cloudflare_processing_status",
+                    "bunny_processing_status",
+                    "video_duration",
+                )
+            },
+        ),
+        ("Access Control", {"fields": ("coin_cost", "unlock_time", "is_active")}),
+        (
+            "Metadata",
+            {
+                "fields": ("metadata_synced", "created_at", "total_views"),
+                "classes": ("collapse",),
+            },
+        ),
     )
 
     actions = [
@@ -100,7 +98,7 @@ class EpisodeAdmin(TranslationAdmin):
         "sync_metadata_from_cloudflare",
         "force_metadata_sync",
         "clear_all_caches",
-        "warm_metadata_cache"
+        "warm_metadata_cache",
     ]
 
     @admin.action(description="Invalidate metadata cache for selected episodes")
@@ -108,7 +106,8 @@ class EpisodeAdmin(TranslationAdmin):
         for episode in queryset:
             episode.invalidate_metadata()
             self.message_user(
-                request, f"Invalidated metadata cache for '{episode.title}'.")
+                request, f"Invalidated metadata cache for '{episode.title}'."
+            )
 
     @admin.action(description="Sync metadata from Cloudflare for selected episodes")
     def sync_metadata_from_cloudflare(self, request, queryset):
@@ -119,40 +118,30 @@ class EpisodeAdmin(TranslationAdmin):
         for episode in queryset:
             if not episode.cloudflare_video_id:
                 messages.warning(
-                    request,
-                    f"Episode '{episode.title}' has no Cloudflare video ID"
+                    request, f"Episode '{episode.title}' has no Cloudflare video ID"
                 )
                 continue
 
             try:
                 if episode.sync_metadata_from_cloudflare():
                     synced_count += 1
-                    messages.success(
-                        request,
-                        f"Synced metadata for '{episode.title}'"
-                    )
+                    messages.success(request, f"Synced metadata for '{episode.title}'")
                 else:
                     failed_count += 1
                     messages.error(
-                        request,
-                        f"Failed to sync metadata for '{episode.title}'"
+                        request, f"Failed to sync metadata for '{episode.title}'"
                     )
             except Exception as e:
                 failed_count += 1
-                messages.error(
-                    request,
-                    f"Error syncing '{episode.title}': {str(e)}"
-                )
+                messages.error(request, f"Error syncing '{episode.title}': {str(e)}")
 
         if synced_count > 0:
             messages.success(
-                request,
-                f"Successfully synced metadata for {synced_count} episodes"
+                request, f"Successfully synced metadata for {synced_count} episodes"
             )
         if failed_count > 0:
             messages.error(
-                request,
-                f"Failed to sync metadata for {failed_count} episodes"
+                request, f"Failed to sync metadata for {failed_count} episodes"
             )
 
     @admin.action(description="Force metadata re-sync for selected episodes")
@@ -164,8 +153,7 @@ class EpisodeAdmin(TranslationAdmin):
         for episode in queryset:
             if not episode.cloudflare_video_id:
                 messages.warning(
-                    request,
-                    f"Episode '{episode.title}' has no Cloudflare video ID"
+                    request, f"Episode '{episode.title}' has no Cloudflare video ID"
                 )
                 continue
 
@@ -176,31 +164,27 @@ class EpisodeAdmin(TranslationAdmin):
                 if episode.sync_metadata_from_cloudflare():
                     synced_count += 1
                     messages.success(
-                        request,
-                        f"Force-synced metadata for '{episode.title}'"
+                        request, f"Force-synced metadata for '{episode.title}'"
                     )
                 else:
                     failed_count += 1
                     messages.error(
-                        request,
-                        f"Failed to force-sync metadata for '{episode.title}'"
+                        request, f"Failed to force-sync metadata for '{episode.title}'"
                     )
             except Exception as e:
                 failed_count += 1
                 messages.error(
-                    request,
-                    f"Error force-syncing '{episode.title}': {str(e)}"
+                    request, f"Error force-syncing '{episode.title}': {str(e)}"
                 )
 
         if synced_count > 0:
             messages.success(
                 request,
-                f"Successfully force-synced metadata for {synced_count} episodes"
+                f"Successfully force-synced metadata for {synced_count} episodes",
             )
         if failed_count > 0:
             messages.error(
-                request,
-                f"Failed to force-sync metadata for {failed_count} episodes"
+                request, f"Failed to force-sync metadata for {failed_count} episodes"
             )
 
     @admin.action(description="Clear all caches for selected episodes")
@@ -214,14 +198,12 @@ class EpisodeAdmin(TranslationAdmin):
                 cleared_count += 1
             except Exception as e:
                 messages.error(
-                    request,
-                    f"Failed to clear cache for '{episode.title}': {str(e)}"
+                    request, f"Failed to clear cache for '{episode.title}': {str(e)}"
                 )
 
         if cleared_count > 0:
             messages.success(
-                request,
-                f"Successfully cleared caches for {cleared_count} episodes"
+                request, f"Successfully cleared caches for {cleared_count} episodes"
             )
 
     @admin.action(description="Warm metadata cache for selected episodes")
@@ -233,8 +215,7 @@ class EpisodeAdmin(TranslationAdmin):
         for episode in queryset:
             if not episode.cloudflare_video_id:
                 messages.warning(
-                    request,
-                    f"Episode '{episode.title}' has no Cloudflare video ID"
+                    request, f"Episode '{episode.title}' has no Cloudflare video ID"
                 )
                 continue
 
@@ -243,202 +224,199 @@ class EpisodeAdmin(TranslationAdmin):
                 if episode.sync_metadata_from_cloudflare():
                     # Also warm the metadata URLs cache
                     from contents.cloudflare_utils import get_stream_urls
+
                     get_stream_urls(episode)  # This will cache the URLs
 
                     warmed_count += 1
-                    messages.success(
-                        request,
-                        f"Warmed cache for '{episode.title}'"
-                    )
+                    messages.success(request, f"Warmed cache for '{episode.title}'")
                 else:
                     failed_count += 1
                     messages.error(
-                        request,
-                        f"Failed to warm cache for '{episode.title}'"
+                        request, f"Failed to warm cache for '{episode.title}'"
                     )
             except Exception as e:
                 failed_count += 1
                 messages.error(
-                    request,
-                    f"Error warming cache for '{episode.title}': {str(e)}"
+                    request, f"Error warming cache for '{episode.title}': {str(e)}"
                 )
 
         if warmed_count > 0:
             messages.success(
-                request,
-                f"Successfully warmed caches for {warmed_count} episodes"
+                request, f"Successfully warmed caches for {warmed_count} episodes"
             )
         if failed_count > 0:
             messages.error(
-                request,
-                f"Failed to warm caches for {failed_count} episodes"
+                request, f"Failed to warm caches for {failed_count} episodes"
             )
 
     def get_form(self, request, obj=None, **kwargs):
         """Customize form to show default values and help text for all language versions"""
         form = super().get_form(request, obj, **kwargs)
-        
+
         # Get all available language codes from settings
         from django.conf import settings
-        languages = [settings.LANGUAGE_CODE] + [lang[0] for lang in getattr(settings, 'LANGUAGES', [])]
-        
+
+        languages = [settings.LANGUAGE_CODE] + [
+            lang[0] for lang in getattr(settings, "LANGUAGES", [])
+        ]
+
         # Add help text for all language-specific video ID fields
         for lang_code in set(languages):
-            cf_field = f'cloudflare_video_id_{lang_code}'
-            bunny_field = f'bunny_video_id_{lang_code}'
-            cf_status_field = f'cloudflare_processing_status_{lang_code}'
-            bunny_status_field = f'bunny_processing_status_{lang_code}'
-            
+            cf_field = f"cloudflare_video_id_{lang_code}"
+            bunny_field = f"bunny_video_id_{lang_code}"
+            cf_status_field = f"cloudflare_processing_status_{lang_code}"
+            bunny_status_field = f"bunny_processing_status_{lang_code}"
+
             if cf_field in form.base_fields:
                 form.base_fields[cf_field].help_text = (
                     f"Cloudflare Stream video ID for {lang_code.upper()}. Default: Empty (no video)"
                 )
-                form.base_fields[cf_field].widget.attrs['placeholder'] = 'No video ID'
-            
+                form.base_fields[cf_field].widget.attrs["placeholder"] = "No video ID"
+
             if bunny_field in form.base_fields:
                 form.base_fields[bunny_field].help_text = (
                     f"Bunny CDN video ID for {lang_code.upper()}. Default: Empty (no video)"
                 )
-                form.base_fields[bunny_field].widget.attrs['placeholder'] = 'No video ID'
-            
+                form.base_fields[bunny_field].widget.attrs[
+                    "placeholder"
+                ] = "No video ID"
+
             if cf_status_field in form.base_fields:
                 form.base_fields[cf_status_field].help_text = (
                     f"Cloudflare status for {lang_code.upper()}. Default: 'Pending Upload'"
                 )
                 # Set initial value to 'pending' for new objects or when no video exists
                 if not obj:
-                    form.base_fields[cf_status_field].initial = 'pending'
-            
+                    form.base_fields[cf_status_field].initial = "pending"
+
             if bunny_status_field in form.base_fields:
                 form.base_fields[bunny_status_field].help_text = (
                     f"Bunny CDN status for {lang_code.upper()}. Default: 'Pending Upload'"
                 )
                 # Set initial value to 'pending' for new objects or when no video exists
                 if not obj:
-                    form.base_fields[bunny_status_field].initial = 'pending'
-        
+                    form.base_fields[bunny_status_field].initial = "pending"
+
         # Also handle base fallback fields if they exist
-        if 'cloudflare_video_id' in form.base_fields:
-            form.base_fields['cloudflare_video_id'].help_text = (
+        if "cloudflare_video_id" in form.base_fields:
+            form.base_fields["cloudflare_video_id"].help_text = (
                 "Cloudflare Stream video ID (fallback/default). Default: Empty"
             )
-            form.base_fields['cloudflare_video_id'].widget.attrs['placeholder'] = 'No video ID (empty)'
-        
-        if 'bunny_video_id' in form.base_fields:
-            form.base_fields['bunny_video_id'].help_text = (
+            form.base_fields["cloudflare_video_id"].widget.attrs[
+                "placeholder"
+            ] = "No video ID (empty)"
+
+        if "bunny_video_id" in form.base_fields:
+            form.base_fields["bunny_video_id"].help_text = (
                 "Bunny CDN video ID (fallback/default). Default: Empty"
             )
-            form.base_fields['bunny_video_id'].widget.attrs['placeholder'] = 'No video ID (empty)'
-        
-        if 'cloudflare_processing_status' in form.base_fields:
-            form.base_fields['cloudflare_processing_status'].help_text = (
+            form.base_fields["bunny_video_id"].widget.attrs[
+                "placeholder"
+            ] = "No video ID (empty)"
+
+        if "cloudflare_processing_status" in form.base_fields:
+            form.base_fields["cloudflare_processing_status"].help_text = (
                 "Cloudflare processing status (fallback). Default: 'Pending Upload'"
             )
             if not obj:
-                form.base_fields['cloudflare_processing_status'].initial = 'pending'
-        
-        if 'bunny_processing_status' in form.base_fields:
-            form.base_fields['bunny_processing_status'].help_text = (
+                form.base_fields["cloudflare_processing_status"].initial = "pending"
+
+        if "bunny_processing_status" in form.base_fields:
+            form.base_fields["bunny_processing_status"].help_text = (
                 "Bunny CDN processing status (fallback). Default: 'Pending Upload'"
             )
             if not obj:
-                form.base_fields['bunny_processing_status'].initial = 'pending'
-        
+                form.base_fields["bunny_processing_status"].initial = "pending"
+
         return form
 
     @admin.display(description="Active Provider")
     def active_provider_display(self, obj):
         """Display which provider is currently active for streaming"""
         active = obj.primary_provider
-        
-        provider_icons = {
-            "cloudflare": "☁️",
-            "bunny": "🐰"
-        }
-        
-        provider_colors = {
-            "cloudflare": "#0051ff",
-            "bunny": "#ff6b00"
-        }
-        
+
+        provider_icons = {"cloudflare": "☁️", "bunny": "🐰"}
+
+        provider_colors = {"cloudflare": "#0051ff", "bunny": "#ff6b00"}
+
         icon = provider_icons.get(active, "❓")
         color = provider_colors.get(active, "gray")
-        
+
         return format_html(
             '<span style="color: {}; font-weight: bold;">{} {}</span>',
             color,
             icon,
-            active.title()
+            active.title(),
         )
 
     @admin.display(description="Cloudflare")
     def cloudflare_video_status(self, obj):
         """Display Cloudflare video status with action buttons"""
         if not obj.cloudflare_video_id:
-            return format_html(
-                '<span style="color: red;">No Video</span>'
-            )
+            return format_html('<span style="color: red;">No Video</span>')
 
         status_colors = {
             "pending": "orange",
             "uploading": "blue",
             "processing": "blue",
             "ready": "green",
-            "failed": "red"
+            "failed": "red",
         }
 
         color = status_colors.get(obj.cloudflare_processing_status, "gray")
 
         return format_html(
-            '<span style="color: {};">{}</span><br>'
-            '<small>ID: {}</small>',
+            '<span style="color: {};">{}</span><br>' "<small>ID: {}</small>",
             color,
             obj.cloudflare_processing_status.title(),
-            obj.cloudflare_video_id[:20] + "..." if len(
-                obj.cloudflare_video_id) > 20 else obj.cloudflare_video_id
+            (
+                obj.cloudflare_video_id[:20] + "..."
+                if len(obj.cloudflare_video_id) > 20
+                else obj.cloudflare_video_id
+            ),
         )
-    
+
     @admin.display(description="Bunny CDN")
     def bunny_video_status(self, obj):
         """Display Bunny CDN video status"""
         if not obj.bunny_video_id:
-            return format_html(
-                '<span style="color: red;">No Video</span>'
-            )
+            return format_html('<span style="color: red;">No Video</span>')
 
         status_colors = {
             "pending": "orange",
             "uploading": "blue",
             "processing": "blue",
             "ready": "green",
-            "failed": "red"
+            "failed": "red",
         }
 
         color = status_colors.get(obj.bunny_processing_status, "gray")
 
         return format_html(
-            '<span style="color: {};">{}</span><br>'
-            '<small>ID: {}</small>',
+            '<span style="color: {};">{}</span><br>' "<small>ID: {}</small>",
             color,
             obj.bunny_processing_status.title(),
-            obj.bunny_video_id[:20] + "..." if len(
-                obj.bunny_video_id) > 20 else obj.bunny_video_id
+            (
+                obj.bunny_video_id[:20] + "..."
+                if len(obj.bunny_video_id) > 20
+                else obj.bunny_video_id
+            ),
         )
 
     @admin.display(description="Metadata Sync")
     def metadata_sync_status(self, obj):
         """Display metadata sync status with visual indicators"""
         if not obj.cloudflare_video_id:
-            return format_html(
-                '<span style="color: #6c757d;">❌ No Video ID</span>'
-            )
+            return format_html('<span style="color: #6c757d;">❌ No Video ID</span>')
 
         if obj.metadata_synced:
-            duration_text = f" ({obj.video_duration:.0f}s)" if obj.video_duration else ""
+            duration_text = (
+                f" ({obj.video_duration:.0f}s)" if obj.video_duration else ""
+            )
             return format_html(
                 '<span style="color: green;">✅ Synced{}</span><br>'
                 '<small style="color: #6c757d;">Ready for streaming</small>',
-                duration_text
+                duration_text,
             )
         else:
             return format_html(
@@ -478,11 +456,10 @@ class EpisodeAdmin(TranslationAdmin):
             color = "green" if (metadata_cached or sync_cached) else "#6c757d"
 
             return format_html(
-                '<div style="color: {};">{}</div>'
-                '<small>{}</small>',
+                '<div style="color: {};">{}</div>' "<small>{}</small>",
                 color,
                 cache_summary,
-                ' | '.join(status_parts)
+                " | ".join(status_parts),
             )
         except Exception:
             return format_html('<span style="color: red;">❌ Cache Error</span>')
@@ -497,42 +474,42 @@ class EpisodeAdmin(TranslationAdmin):
         if not tracks.exists():
             return format_html(
                 '<span style="color: #6c757d;">No audio tracks</span><br>'
-                '<small>Use the Audio Tracks section below to add tracks</small>'
+                "<small>Use the Audio Tracks section below to add tracks</small>"
             )
 
         summary_parts = []
         for track in tracks:
             # Handle both dict and model instance formats
             if isinstance(track, dict):
-                processing_status = track.get('processing_status', 'unknown')
-                is_default = track.get('is_default', False)
-                language_code = track['language'].code
+                processing_status = track.get("processing_status", "unknown")
+                is_default = track.get("is_default", False)
+                language_code = track["language"].code
             else:
                 processing_status = track.processing_status
                 is_default = track.is_default
                 language_code = track.language.code
-            
-            status_icon = {
-                'pending': '⏳',
-                'uploading': '📤',
-                'processing': '⚙️',
-                'ready': '✅',
-                'error': '❌',
-                'failed': '❌',
-                'deleted': '🗑️',
-            }.get(processing_status, '❓')
 
-            default_badge = ' <strong>[DEFAULT]</strong>' if is_default else ''
+            status_icon = {
+                "pending": "⏳",
+                "uploading": "📤",
+                "processing": "⚙️",
+                "ready": "✅",
+                "error": "❌",
+                "failed": "❌",
+                "deleted": "🗑️",
+            }.get(processing_status, "❓")
+
+            default_badge = " <strong>[DEFAULT]</strong>" if is_default else ""
 
             summary_parts.append(
-                f'{status_icon} {language_code.upper()}: {processing_status}{default_badge}'
+                f"{status_icon} {language_code.upper()}: {processing_status}{default_badge}"
             )
 
         return format_html(
             '<div style="line-height: 1.4;">{}</div>'
             '<small style="color: #6c757d;">Available languages: {}</small>',
-            '<br>'.join(summary_parts),
-            ', '.join(obj.available_languages) if obj.available_languages else 'None'
+            "<br>".join(summary_parts),
+            ", ".join(obj.available_languages) if obj.available_languages else "None",
         )
 
     @admin.display(description="Upload Actions")
@@ -544,8 +521,12 @@ class EpisodeAdmin(TranslationAdmin):
         buttons = []
 
         # Episode status information for debugging
-        status_info = f'''
-        <div style="background-color: #e3f2fd; padding: 10px; margin-bottom: 10px; border-radius: 4px; font-family: monospace; font-size: 12px;">
+        status_style = (
+            "background-color: #e3f2fd; padding: 10px; margin-bottom: 10px; "
+            "border-radius: 4px; font-family: monospace; font-size: 12px;"
+        )
+        status_info = f"""
+        <div style="{status_style}">
             <strong>Episode Status:</strong><br>
             Episode ID: {obj.pk}<br>
             Cloudflare Video ID: {obj.cloudflare_video_id or "None"}<br>
@@ -553,63 +534,75 @@ class EpisodeAdmin(TranslationAdmin):
             Bunny Video ID: {obj.bunny_video_id or "None"}<br>
             Bunny Status: {obj.bunny_processing_status}<br>
         </div>
-        '''
+        """
         buttons.append(status_info)
 
+        btn_style = (
+            "margin-right: 10px; padding: 8px 12px; "
+            "text-decoration: none; border-radius: 4px;"
+        )
         if not obj.cloudflare_video_id:
             # Generate upload URL button
+            style = f"background-color: #417690; color: white; {btn_style}"
             buttons.append(
                 f'<a href="/admin/contents/episode/{obj.pk}/generate-upload/" '
-                f'class="button" style="margin-right: 10px; background-color: #417690; color: white; padding: 8px 12px; text-decoration: none; border-radius: 4px;">'
-                f'🔗 Generate Upload URL</a>'
+                f'class="button" style="{style}">🔗 Generate Upload URL</a>'
             )
         else:
             # Refresh status button
+            style = f"background-color: #28a745; color: white; {btn_style}"
             buttons.append(
                 f'<a href="/admin/contents/episode/{obj.pk}/refresh-status/" '
-                f'class="button" style="margin-right: 10px; background-color: #28a745; color: white; padding: 8px 12px; text-decoration: none; border-radius: 4px;">'
-                f'🔄 Refresh Status</a>'
+                f'class="button" style="{style}">🔄 Refresh Status</a>'
             )
 
-            if obj.cloudflare_processing_status == "ready" or obj.bunny_processing_status == "ready":
+            if (
+                obj.cloudflare_processing_status == "ready"
+                or obj.bunny_processing_status == "ready"
+            ):
                 # Test streaming button
+                style = f"background-color: #ffc107; color: black; {btn_style}"
                 buttons.append(
                     f'<a href="/admin/contents/episode/{obj.pk}/test-stream/" '
-                    f'class="button" style="background-color: #ffc107; color: black; padding: 8px 12px; text-decoration: none; border-radius: 4px;">'
-                    f'🎬 Test Stream</a>'
+                    f'class="button" style="{style}">🎬 Test Stream</a>'
                 )
 
         # Video upload note
         if not obj.cloudflare_video_id and not obj.bunny_video_id:
+            div_style = (
+                "margin-top: 15px; padding: 20px; border: 2px solid #417690; "
+                "border-radius: 8px; background-color: #f0f8ff;"
+            )
             buttons.append(
-                '<div style="margin-top: 15px; padding: 20px; border: 2px solid #417690; border-radius: 8px; background-color: #f0f8ff;">'
+                f'<div style="{div_style}">'
                 '<h3 style="margin-top: 0; color: #417690;">📹 Video Upload</h3>'
                 '<p style="margin: 10px 0; color: #666;">'
-                'Use the <a href="/dashboard/" style="color: #417690; font-weight: bold;">Admin Dashboard</a> to upload videos for this episode.'
-                '</p>'
-                '</div>'
+                'Use the <a href="/dashboard/" style="color: #417690; '
+                'font-weight: bold;">Admin Dashboard</a> to upload videos for this episode.'
+                "</p>"
+                "</div>"
             )
 
-        return format_html(''.join(buttons))
+        return format_html("".join(buttons))
 
     def get_urls(self):
         """Add custom URLs for individual episode actions"""
         urls = super().get_urls()
         custom_urls = [
             path(
-                '<int:episode_id>/generate-upload/',
+                "<int:episode_id>/generate-upload/",
                 self.admin_site.admin_view(self.generate_upload_for_episode),
-                name='contents_episode_generate_upload',
+                name="contents_episode_generate_upload",
             ),
             path(
-                '<int:episode_id>/refresh-status/',
+                "<int:episode_id>/refresh-status/",
                 self.admin_site.admin_view(self.refresh_status_for_episode),
-                name='contents_episode_refresh_status',
+                name="contents_episode_refresh_status",
             ),
             path(
-                '<int:episode_id>/test-stream/',
+                "<int:episode_id>/test-stream/",
                 self.admin_site.admin_view(self.test_stream_for_episode),
-                name='contents_episode_test_stream',
+                name="contents_episode_test_stream",
             ),
         ]
         return custom_urls + urls
@@ -620,13 +613,15 @@ class EpisodeAdmin(TranslationAdmin):
 
         if episode.cloudflare_video_id:
             messages.error(
-                request, f"Episode '{episode.title}' already has a Cloudflare video ID")
+                request, f"Episode '{episode.title}' already has a Cloudflare video ID"
+            )
         else:
             try:
-                result = episode.generate_upload_url()
+                episode.generate_upload_url()
                 messages.success(
                     request,
-                    f"Generated upload URL for '{episode.title}'. Video ID: {episode.cloudflare_video_id}"
+                    f"Generated upload URL for '{episode.title}'. "
+                    f"Video ID: {episode.cloudflare_video_id}",
                 )
             except Exception as e:
                 messages.error(request, f"Failed to generate upload URL: {str(e)}")
@@ -639,18 +634,21 @@ class EpisodeAdmin(TranslationAdmin):
 
         if not episode.cloudflare_video_id:
             messages.error(
-                request, f"Episode '{episode.title}' has no Cloudflare video ID")
+                request, f"Episode '{episode.title}' has no Cloudflare video ID"
+            )
         else:
             try:
                 old_status = episode.processing_status
                 if episode.refresh_cloudflare_status():
                     messages.success(
                         request,
-                        f"Updated '{episode.title}': {old_status} → {episode.processing_status}"
+                        f"Updated '{episode.title}': {old_status} → {episode.processing_status}",
                     )
                 else:
                     messages.info(
-                        request, f"No status change for '{episode.title}': {episode.processing_status}")
+                        request,
+                        f"No status change for '{episode.title}': {episode.processing_status}",
+                    )
             except Exception as e:
                 messages.error(request, f"Failed to refresh status: {str(e)}")
 
@@ -662,17 +660,21 @@ class EpisodeAdmin(TranslationAdmin):
 
         if not episode.is_streamable:
             messages.error(
-                request, f"Episode '{episode.title}' is not ready for streaming")
+                request, f"Episode '{episode.title}' is not ready for streaming"
+            )
         else:
             try:
                 from .cloudflare_utils import get_stream_urls
+
                 stream_urls = get_stream_urls(episode)
                 if stream_urls and stream_urls.get("thumbnail"):
                     messages.success(
-                        request, f"Episode '{episode.title}' is ready for streaming!")
+                        request, f"Episode '{episode.title}' is ready for streaming!"
+                    )
                 else:
                     messages.warning(
-                        request, f"Episode '{episode.title}' may have streaming issues")
+                        request, f"Episode '{episode.title}' may have streaming issues"
+                    )
             except Exception as e:
                 messages.error(request, f"Failed to test streaming: {str(e)}")
 
@@ -687,34 +689,35 @@ class EpisodeAdmin(TranslationAdmin):
             if episode.cloudflare_video_id:
                 messages.info(
                     request,
-                    f"Episode '{episode.title}' already has a Cloudflare video ID"
+                    f"Episode '{episode.title}' already has a Cloudflare video ID",
                 )
                 continue
 
             try:
                 # Use the episode's generate_upload_url method
-                result = episode.generate_upload_url()
+                episode.generate_upload_url()
                 generated_count += 1
 
                 messages.success(
                     request,
                     f"Generated upload URL for '{episode.title}'. "
-                    f"Video ID: {episode.cloudflare_video_id}"
+                    f"Video ID: {episode.cloudflare_video_id}",
                 )
 
             except Exception as e:
                 logging.error(
-                    f"Failed to generate upload URL for episode {episode.id}: {e}")
+                    f"Failed to generate upload URL for episode {episode.id}: {e}"
+                )
                 messages.error(
                     request,
-                    f"Failed to generate upload URL for '{episode.title}': {str(e)}"
+                    f"Failed to generate upload URL for '{episode.title}': {str(e)}",
                 )
 
         if generated_count > 0:
             messages.success(
                 request,
                 f"Successfully generated upload URLs for {generated_count} episodes. "
-                f"Check the 'Video Upload URL' field for upload links."
+                f"Check the 'Video Upload URL' field for upload links.",
             )
 
     generate_upload_urls.short_description = "Generate Cloudflare Upload URLs"
@@ -730,8 +733,7 @@ class EpisodeAdmin(TranslationAdmin):
 
         if updated_count > 0:
             messages.success(
-                request,
-                f"Updated status for {updated_count} episodes from Cloudflare."
+                request, f"Updated status for {updated_count} episodes from Cloudflare."
             )
         else:
             messages.info(request, "No status updates were needed.")
@@ -754,7 +756,7 @@ class EpisodeAdmin(TranslationAdmin):
 
         messages.info(
             request,
-            f"Tested {tested_count} episodes. {ready_count} are ready for streaming."
+            f"Tested {tested_count} episodes. {ready_count} are ready for streaming.",
         )
 
     test_stream_access.short_description = "Test Streaming Access"
@@ -766,45 +768,210 @@ class EpisodeMetadataAdmin(admin.ModelAdmin):
 
 
 class GenreAdmin(TranslationAdmin):
-    list_display = ('name', 'is_active', 'display_order')
-    list_filter = ('is_active',)
-    search_fields = ('name',)
+    list_display = ("name", "is_active", "display_order")
+    list_filter = ("is_active",)
+    search_fields = ("name",)
 
     class Media:
         js = (
-            'http://ajax.googleapis.com/ajax/libs/jquery/1.9.1/jquery.min.js',
-            'http://ajax.googleapis.com/ajax/libs/jqueryui/1.10.2/jquery-ui.min.js',
-            'modeltranslation/js/tabbed_translation_fields.js',
+            "http://ajax.googleapis.com/ajax/libs/jquery/1.9.1/jquery.min.js",
+            "http://ajax.googleapis.com/ajax/libs/jqueryui/1.10.2/jquery-ui.min.js",
+            "modeltranslation/js/tabbed_translation_fields.js",
         )
         css = {
-            'screen': ('modeltranslation/css/tabbed_translation_fields.css',),
+            "screen": ("modeltranslation/css/tabbed_translation_fields.css",),
         }
 
 
-from .models import VideoStreamingSettings
+from .models import VideoStreamingSettings  # noqa: E402
 
 
 @admin.register(VideoStreamingSettings)
 class VideoStreamingSettingsAdmin(admin.ModelAdmin):
     """Admin for global video streaming settings"""
-    list_display = ('__str__', 'default_provider', 'updated_at', 'updated_by')
-    readonly_fields = ('updated_at', 'updated_by')
-    
+
+    list_display = ("__str__", "default_provider", "updated_at", "updated_by")
+    readonly_fields = ("updated_at", "updated_by")
+
     def has_add_permission(self, request):
         """Only allow one instance"""
         return not VideoStreamingSettings.objects.exists()
-    
+
     def has_delete_permission(self, request, obj=None):
         """Prevent deletion"""
         return False
-    
+
     def save_model(self, request, obj, form, change):
         """Track who updated the settings"""
         obj.updated_by = request.user
         super().save_model(request, obj, form, change)
 
 
+class EpisodeInline(admin.TabularInline):
+    model = Episode
+    fields = ("title", "is_active")  # no episode_number field
+    extra = 0
+    readonly_fields = ("created_at",)
+    show_change_link = True
+
+
+class SeasonAdmin(admin.ModelAdmin):
+    inlines = [EpisodeInline]
+
+    def save_formset(self, request, form, formset, change):
+        instances = formset.save(commit=False)
+        for obj in instances:
+            # automatically set the show from the parent Season
+            obj.show = form.instance.show
+
+            # automatically assign episode_number
+            # get max episode_number for this show
+            last_episode = (
+                Episode.objects.filter(show=obj.show)
+                .order_by("-episode_number")
+                .first()
+            )
+            obj.episode_number = last_episode.episode_number + 1 if last_episode else 1
+
+            obj.save()
+        formset.save_m2m()
+
+
+class TrailerAdmin(TranslationAdmin):
+    """Admin interface for Trailer model with dual CDN support"""
+
+    list_display = (
+        "title",
+        "show",
+        "order",
+        "preferred_provider",
+        "active_provider_display",
+        "is_active",
+        "is_streamable",
+    )
+    list_filter = (
+        "show",
+        "is_active",
+        "preferred_provider",
+        "cloudflare_processing_status",
+        "bunny_processing_status",
+        "metadata_synced",
+    )
+    search_fields = ("title", "show__title")
+    readonly_fields = ("created_at", "metadata_synced")
+    list_editable = ("order", "is_active")
+    ordering = ("show", "order")
+
+    class Media:
+        js = (
+            "http://ajax.googleapis.com/ajax/libs/jquery/1.9.1/jquery.min.js",
+            "http://ajax.googleapis.com/ajax/libs/jqueryui/1.10.2/jquery-ui.min.js",
+            "modeltranslation/js/tabbed_translation_fields.js",
+        )
+        css = {
+            "screen": ("modeltranslation/css/tabbed_translation_fields.css",),
+        }
+
+    fieldsets = (
+        (
+            "Trailer Information",
+            {
+                "fields": ("show", "title", "order", "is_active"),
+                "description": "Basic trailer information and display order",
+            },
+        ),
+        (
+            "Video Management",
+            {
+                "fields": (
+                    "preferred_provider",
+                    "cloudflare_video_id",
+                    "bunny_video_id",
+                    "cloudflare_processing_status",
+                    "bunny_processing_status",
+                    "video_duration",
+                ),
+                "description": "Dual CDN provider video management",
+            },
+        ),
+        (
+            "Metadata",
+            {
+                "fields": ("metadata_synced", "created_at"),
+                "classes": ("collapse",),
+                "description": "System metadata and sync status",
+            },
+        ),
+    )
+
+    actions = [
+        "refresh_status",
+        "sync_metadata",
+        "activate_trailers",
+        "deactivate_trailers",
+    ]
+
+    @admin.display(description="Active Provider")
+    def active_provider_display(self, obj):
+        """Display which provider is currently active"""
+        provider = obj.primary_provider
+        if provider == "cloudflare":
+            return format_html('<span style="color: #1e88e5;">☁️ Cloudflare</span>')
+        elif provider == "bunny":
+            return format_html('<span style="color: #ff6f00;">🐰 Bunny</span>')
+        return "None"
+
+    @admin.action(description="Refresh video status from providers")
+    def refresh_status(self, request, queryset):
+        """Refresh processing status from CDN providers"""
+        updated_count = 0
+        for trailer in queryset:
+            try:
+                if trailer.primary_provider == "cloudflare":
+                    trailer.refresh_language_status("en", "cloudflare")
+                elif trailer.primary_provider == "bunny":
+                    trailer.refresh_language_status("en", "bunny")
+                updated_count += 1
+            except Exception as e:
+                logging.error(f"Error refreshing trailer {trailer.id}: {e}")
+
+        self.message_user(
+            request,
+            f"Refreshed status for {updated_count} trailer(s)",
+            messages.SUCCESS,
+        )
+
+    @admin.action(description="Sync metadata from CDN")
+    def sync_metadata(self, request, queryset):
+        """Sync video metadata (duration, etc.) from CDN"""
+        synced_count = 0
+        for trailer in queryset:
+            try:
+                trailer.sync_metadata()
+                synced_count += 1
+            except Exception as e:
+                logging.error(f"Error syncing metadata for trailer {trailer.id}: {e}")
+
+        self.message_user(
+            request, f"Synced metadata for {synced_count} trailer(s)", messages.SUCCESS
+        )
+
+    @admin.action(description="Activate selected trailers")
+    def activate_trailers(self, request, queryset):
+        """Activate selected trailers"""
+        count = queryset.update(is_active=True)
+        self.message_user(request, f"Activated {count} trailer(s)", messages.SUCCESS)
+
+    @admin.action(description="Deactivate selected trailers")
+    def deactivate_trailers(self, request, queryset):
+        """Deactivate selected trailers"""
+        count = queryset.update(is_active=False)
+        self.message_user(request, f"Deactivated {count} trailer(s)", messages.SUCCESS)
+
+
 admin.site.register(Genre, GenreAdmin)
 admin.site.register(Show, ShowAdmin)
 admin.site.register(Episode, EpisodeAdmin)
 admin.site.register(EpisodeMetadata, EpisodeMetadataAdmin)
+admin.site.register(Season, SeasonAdmin)
+admin.site.register(Trailer, TrailerAdmin)

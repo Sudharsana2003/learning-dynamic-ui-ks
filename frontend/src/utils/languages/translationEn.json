@@ -141,6 +141,7 @@
   },
   "bottom_tabs": {
     "home": "Home",
+    "explore": "Explore",
     "my_list": "My List",
     "profile": "Profile"
   },
@@ -166,9 +167,10 @@
     "remove_button": "Remove",
     "remove_videos_modal_title": "Remove Videos",
     "remove_videos_modal_body": "Are you sure you want to remove the selected content from the list?",
-    "ep_prefix": "Ep.",
+    "ep_prefix": "EP.",
     "empty_state_title": "You haven't saved any videos yet",
     "explore_more_button": "Explore More",
+    "discover_more_button": "Discover More",
     "most_trending_title": "Most Trending",
     "no_upcoming_videos_reserved": "No upcoming videos reserved",
     "no_items_to_select": "No items to select"
@@ -195,6 +197,23 @@
     "copy_error": "Failed to copy ID",
     "profile_error": "Profile Error",
     "profile_error_message": "Unable to load profile. Please try logging out and back in."
+  },
+  "profile_picture": {
+    "title": "Profile Photo",
+    "edit_photo": "Profile Photo",
+    "camera": "Camera",
+    "gallery": "Gallery",
+    "delete": "Delete",
+    "permission_required": "Permission Required",
+    "camera_permission_message": "Camera permission is required to take a photo.",
+    "gallery_permission_message": "Photo library permission is required to select a photo.",
+    "error": "Error",
+    "camera_error": "Failed to open camera. Please try again.",
+    "gallery_error": "Failed to open gallery. Please try again.",
+    "update_error": "Failed to update profile photo. Please try again.",
+    "delete_title": "Delete Photo",
+    "delete_message": "Are you sure you want to delete your profile photo?",
+    "delete_error": "Failed to delete profile photo. Please try again."
   },
   "settings_modal": {
     "title": "Settings",
@@ -279,7 +298,10 @@
     "my_list": "My List",
     "added": "Added",
     "episodes": "Episodes",
-    "share": "Share"
+    "share": "Share",
+    "like": "Like",
+    "liked": "Liked",
+    "watch_show": "Watch Show"
   },
   "unlock_episode_modal": {
     "title": "Unlock Episode",
@@ -348,5 +370,87 @@
     "search_placeholder": "Search your question...",
     "no_results": "No FAQs found matching your search",
     "try_different_search": "Try a different search term or browse categories"
+  },
+  "membership_card": {
+    "title": "Join Membership",
+    "subtitle": "Enjoy these exclusive benefits",
+    "join_button": "Join",
+    "benefit_unlimited": "Unlimited viewing",
+    "benefit_hd": "1080p quality",
+    "benefit_download": "Offline download",
+    "benefit_points": "Daily points reward",
+    "discount_off": "{{percent}}% off"
+  },
+
+  "coins": {
+    "header": {
+      "title": "Kadhai Shorts",
+      "restore": "Restore"
+    },
+
+    "membership": {
+      "title": "Membership",
+
+      "weekly": {
+        "title": "Weekly Subscription",
+        "description": "Unlock all series for 7 days"
+      },
+      "monthly": {
+        "title": "Monthly Subscription",
+        "description": "Unlock all series for 30 days"
+      },
+      "annual": {
+        "title": "Annual Subscription",
+        "description": "Unlock all series for 1 year"
+      },
+
+      "auto_renew": "Auto renew · Cancel anytime"
+    },
+
+    "tips": {
+      "title": "Tips",
+      "items": [
+        "After successful subscription, you can watch all episodes for free during the subscription period.",
+        "The subscription fee will be automatically deducted from the selected payment channel at the beginning of each subscription period. Your subscription will automatically renew for the same plan at the same price until you cancel it in Google Play.",
+        "If you need to cancel your subscription, please go to Google Play → Account → Payment & Subscription → Subscription to cancel it at least 24 hours before the end of the current subscription period.",
+        "If you have any other questions, please go to [Profile] > [Contact Us] to get relevant help."
+      ]
+    },
+    "my_tickets": {
+      "title": "My Tickets",
+      "subtitle": "View your support history",
+      "submitted": "Submitted",
+      "status": {
+        "OPEN": "Open",
+        "IN_PROGRESS": "In Progress",
+        "RESOLVED": "Resolved",
+        "CLOSED": "Closed"
+      }
+    }
+  },
+  "onboarding": {
+    "slide_1": {
+      "title": "Watch Engaging\nDramas",
+      "subtitle": "Discover short, emotional drama stories anytime, anywhere"
+    },
+    "slide_2": {
+      "title": "Earn Coins as You\nWatch",
+      "subtitle": "Watch dramas and earn coins for every minute you enjoy"
+    },
+    "slide_3": {
+      "title": "Enjoy HD Quality with\nSubscription",
+      "subtitle": "Upgrade to premium and watch your favorite stories in HD quality"
+    },
+    "skip": "Skip",
+    "next": "Next",
+    "get_started": "Get Started"
+  },
+  "my_wallet_screen": {
+    "title": "My Wallet",
+    "reward_coins": "Reward Coins",
+    "top_up": "Top Up",
+    "transaction_history": "Transaction History",
+    "consumption_records": "Consumption Records",
+    "autoplay_next_video": "Autoplay next video"
   }
 }

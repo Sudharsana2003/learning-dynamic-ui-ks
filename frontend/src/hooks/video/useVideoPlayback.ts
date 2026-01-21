@@ -1,15 +1,15 @@
 /**
  * useVideoPlayback Hook
- * 
+ *
  * Orchestrates video playback based on multiple conditions.
  * Single source of truth for "should the video be playing?"
- * 
+ *
  * Features:
  * - Memoized playback decision (performance)
  * - Automatic play/pause based on conditions
  * - Detailed blocking reason (for debugging)
  * - Safe player command execution
- * 
+ *
  * @example
  * const { shouldPlay, isPlaying, blockReason } = useVideoPlayback({
  *   player,
@@ -27,45 +27,45 @@ import type { VideoPlayer } from 'expo-video';
 export interface PlaybackConditions {
   /** expo-video player instance */
   player: VideoPlayer | null;
-  
+
   /** Is this episode visible in viewport? */
   isActive: boolean;
-  
+
   /** Is player ready and audio track selected? */
   isReady: boolean;
-  
+
   /** Has user manually paused? */
   userPaused: boolean;
-  
+
   /** Is episode locked/requires unlock? */
   isLocked: boolean;
-  
+
   /** Is stream URL available? */
   streamAvailable: boolean;
-  
+
   /** Is stream currently loading? */
   isLoading?: boolean;
 }
 
-type BlockReason = 
-  | 'not_active' 
-  | 'not_ready' 
-  | 'user_paused' 
-  | 'locked' 
-  | 'no_stream' 
+type BlockReason =
+  | 'not_active'
+  | 'not_ready'
+  | 'user_paused'
+  | 'locked'
+  | 'no_stream'
   | 'loading'
   | null;
 
 export interface UseVideoPlaybackReturn {
   /** Should video be playing based on all conditions? */
   shouldPlay: boolean;
-  
+
   /** Is video currently playing? */
   isPlaying: boolean;
-  
+
   /** Reason why playback is blocked (null if should play) */
   blockReason: BlockReason;
-  
+
   /** Human-readable explanation of block reason */
   blockReasonText: string;
 }
@@ -77,9 +77,8 @@ export const useVideoPlayback = ({
   userPaused,
   isLocked,
   streamAvailable,
-  isLoading = false
+  isLoading = false,
 }: PlaybackConditions): UseVideoPlaybackReturn => {
-  
   const [isPlaying, setIsPlaying] = useState(false);
 
   /**
@@ -87,14 +86,7 @@ export const useVideoPlayback = ({
    * Memoized for performance - only recalculates when dependencies change
    */
   const shouldPlay = useMemo(() => {
-    return (
-      isActive &&
-      isReady &&
-      !userPaused &&
-      !isLocked &&
-      streamAvailable &&
-      !isLoading
-    );
+    return isActive && isReady && !userPaused && !isLocked && streamAvailable && !isLoading;
   }, [isActive, isReady, userPaused, isLocked, streamAvailable, isLoading]);
 
   /**
@@ -185,6 +177,6 @@ export const useVideoPlayback = ({
     shouldPlay,
     isPlaying,
     blockReason,
-    blockReasonText
+    blockReasonText,
   };
 };

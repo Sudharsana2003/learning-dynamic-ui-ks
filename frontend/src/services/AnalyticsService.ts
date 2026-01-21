@@ -87,7 +87,7 @@ class AnalyticsService {
       await this.restoreQueuedEvents();
 
       if (this.config.enableDebugLogging) {
-        console.log("[Analytics] Service initialized", {
+        console.log('[Analytics] Service initialized', {
           sessionId: this.sessionId,
           userId: this.userId,
           queueSize: this.eventQueue.length,
@@ -95,7 +95,7 @@ class AnalyticsService {
       }
 
       // Log service initialization
-      this.logEvent("analytics_service_init", {
+      this.logEvent('analytics_service_init', {
         app_version: Constants.expoConfig?.version,
         platform: Platform.OS,
         platform_version: Platform.Version,
@@ -116,7 +116,7 @@ class AnalyticsService {
     this.userId = userId;
 
     if (userId) {
-      this.logEvent("user_identified", {
+      this.logEvent('user_identified', {
         user_id: userId,
         identification_timestamp: new Date().toISOString(),
       });
@@ -144,10 +144,7 @@ class AnalyticsService {
       }
 
       if (!this.sessionId) {
-        console.warn(
-          "[Analytics] Session not initialized, skipping event:",
-          eventType
-        );
+        console.warn('[Analytics] Session not initialized, skipping event:', eventType);
         return;
       }
 
@@ -177,7 +174,7 @@ class AnalyticsService {
       this.eventQueue.push(eventData);
 
       if (this.config.enableDebugLogging) {
-        console.log("[Analytics] Event logged:", eventType, metadata);
+        console.log('[Analytics] Event logged:', eventType, metadata);
       }
 
       // Auto-flush if queue is full or if we're online
@@ -196,21 +193,21 @@ class AnalyticsService {
    * App Lifecycle Events
    */
   public logAppOpen(): void {
-    this.logEvent("app_open", {
+    this.logEvent('app_open', {
       launch_timestamp: new Date().toISOString(),
       device_info: this.getDeviceInfo(),
     });
   }
 
   public logAppBackground(sessionDuration?: number): void {
-    this.logEvent("app_background", {
+    this.logEvent('app_background', {
       session_duration: sessionDuration,
       background_timestamp: new Date().toISOString(),
     });
   }
 
   public logAppTerminate(): void {
-    this.logEvent("app_terminate", {
+    this.logEvent('app_terminate', {
       terminate_timestamp: new Date().toISOString(),
     });
     // Force flush on app terminate
@@ -222,7 +219,7 @@ class AnalyticsService {
    */
   public logUserRegistration(method: string, userId: string): void {
     this.setUserId(userId);
-    this.logEvent("user_registration", {
+    this.logEvent('user_registration', {
       registration_method: method,
       user_id: userId,
       registration_timestamp: new Date().toISOString(),
@@ -231,7 +228,7 @@ class AnalyticsService {
 
   public logUserLogin(method: string, userId: string): void {
     this.setUserId(userId);
-    this.logEvent("user_login", {
+    this.logEvent('user_login', {
       login_method: method,
       user_id: userId,
       login_timestamp: new Date().toISOString(),
@@ -239,7 +236,7 @@ class AnalyticsService {
   }
 
   public logUserLogout(): void {
-    this.logEvent("user_logout", {
+    this.logEvent('user_logout', {
       logout_timestamp: new Date().toISOString(),
     });
     this.setUserId(null);
@@ -249,7 +246,7 @@ class AnalyticsService {
    * Content Discovery Events
    */
   public logShowView(showId: string, showTitle: string, genre?: string): void {
-    this.logEvent("show_viewed", {
+    this.logEvent('show_viewed', {
       show_id: showId,
       show_title: showTitle,
       show_genre: genre,
@@ -261,9 +258,9 @@ class AnalyticsService {
     episodeId: string,
     showId: string,
     episodeTitle: string,
-    source: string = "direct"
+    source: string = 'direct'
   ): void {
-    this.logEvent("episode_view", {
+    this.logEvent('episode_view', {
       episode_id: episodeId,
       show_id: showId,
       episode_title: episodeTitle,
@@ -273,7 +270,7 @@ class AnalyticsService {
   }
 
   public logSearch(query: string, resultsCount: number = 0): void {
-    this.logEvent("search_performed", {
+    this.logEvent('search_performed', {
       search_query: query,
       results_count: resultsCount,
       search_timestamp: new Date().toISOString(),
@@ -283,12 +280,8 @@ class AnalyticsService {
   /**
    * Video Player Events
    */
-  public logEpisodeStart(
-    episodeId: string,
-    quality?: string,
-    audioTrack?: string
-  ): void {
-    this.logEvent("episode_start", {
+  public logEpisodeStart(episodeId: string, quality?: string, audioTrack?: string): void {
+    this.logEvent('episode_start', {
       episode_id: episodeId,
       quality: quality,
       audio_track: audioTrack,
@@ -296,12 +289,8 @@ class AnalyticsService {
     });
   }
 
-  public logEpisodePause(
-    episodeId: string,
-    position: number,
-    watchDuration: number
-  ): void {
-    this.logEvent("episode_pause", {
+  public logEpisodePause(episodeId: string, position: number, watchDuration: number): void {
+    this.logEvent('episode_pause', {
       episode_id: episodeId,
       position_seconds: position,
       watch_duration: watchDuration,
@@ -310,20 +299,16 @@ class AnalyticsService {
   }
 
   public logEpisodeResume(episodeId: string, position: number): void {
-    this.logEvent("episode_resume", {
+    this.logEvent('episode_resume', {
       episode_id: episodeId,
       position_seconds: position,
       resume_timestamp: new Date().toISOString(),
     });
   }
 
-  public logEpisodeComplete(
-    episodeId: string,
-    totalDuration: number,
-    watchDuration: number
-  ): void {
+  public logEpisodeComplete(episodeId: string, totalDuration: number, watchDuration: number): void {
     const completionPercentage = (watchDuration / totalDuration) * 100;
-    this.logEvent("episode_complete", {
+    this.logEvent('episode_complete', {
       episode_id: episodeId,
       total_duration: totalDuration,
       watch_duration: watchDuration,
@@ -332,16 +317,12 @@ class AnalyticsService {
     });
   }
 
-  public logEpisodeSeek(
-    episodeId: string,
-    fromPosition: number,
-    toPosition: number
-  ): void {
-    this.logEvent("episode_seek", {
+  public logEpisodeSeek(episodeId: string, fromPosition: number, toPosition: number): void {
+    this.logEvent('episode_seek', {
       episode_id: episodeId,
       from_position: fromPosition,
       to_position: toPosition,
-      seek_direction: toPosition > fromPosition ? "forward" : "backward",
+      seek_direction: toPosition > fromPosition ? 'forward' : 'backward',
       seek_distance: Math.abs(toPosition - fromPosition),
       seek_timestamp: new Date().toISOString(),
     });
@@ -353,7 +334,7 @@ class AnalyticsService {
     newQuality: string,
     position: number
   ): void {
-    this.logEvent("episode_quality_change", {
+    this.logEvent('episode_quality_change', {
       episode_id: episodeId,
       old_quality: oldQuality,
       new_quality: newQuality,
@@ -368,7 +349,7 @@ class AnalyticsService {
     newTrack: string,
     position: number
   ): void {
-    this.logEvent("episode_audio_change", {
+    this.logEvent('episode_audio_change', {
       episode_id: episodeId,
       old_track: oldTrack,
       new_track: newTrack,
@@ -380,12 +361,8 @@ class AnalyticsService {
   /**
    * Commerce Events
    */
-  public logCoinPurchaseStart(
-    packageId: string,
-    coinAmount: number,
-    price: number
-  ): void {
-    this.logEvent("coin_purchase_start", {
+  public logCoinPurchaseStart(packageId: string, coinAmount: number, price: number): void {
+    this.logEvent('coin_purchase_start', {
       package_id: packageId,
       coin_amount: coinAmount,
       price_usd: price,
@@ -399,7 +376,7 @@ class AnalyticsService {
     price: number,
     paymentMethod: string
   ): void {
-    this.logEvent("coin_purchase", {
+    this.logEvent('coin_purchase', {
       package_id: packageId,
       coin_amount: coinAmount,
       price_usd: price,
@@ -409,19 +386,15 @@ class AnalyticsService {
   }
 
   public logCoinPurchaseFailed(packageId: string, errorReason: string): void {
-    this.logEvent("coin_purchase_failed", {
+    this.logEvent('coin_purchase_failed', {
       package_id: packageId,
       error_reason: errorReason,
       failure_timestamp: new Date().toISOString(),
     });
   }
 
-  public logEpisodeUnlock(
-    episodeId: string,
-    coinsSpent: number,
-    unlockMethod: string
-  ): void {
-    this.logEvent("episode_unlock", {
+  public logEpisodeUnlock(episodeId: string, coinsSpent: number, unlockMethod: string): void {
+    this.logEvent('episode_unlock', {
       episode_id: episodeId,
       coins_spent: coinsSpent,
       unlock_method: unlockMethod,
@@ -433,7 +406,7 @@ class AnalyticsService {
    * Navigation Events
    */
   public logScreenView(screenName: string, params?: Record<string, any>): void {
-    this.logEvent("screen_view", {
+    this.logEvent('screen_view', {
       screen_name: screenName,
       screen_params: params,
       view_timestamp: new Date().toISOString(),
@@ -445,16 +418,16 @@ class AnalyticsService {
    */
   private async getOrCreateSessionId(): Promise<string> {
     try {
-      let sessionId = await AsyncStorage.getItem("analytics_session_id");
+      let sessionId = await AsyncStorage.getItem('analytics_session_id');
 
       if (!sessionId) {
         sessionId = this.generateSessionId();
-        await AsyncStorage.setItem("analytics_session_id", sessionId);
+        await AsyncStorage.setItem('analytics_session_id', sessionId);
       }
 
       return sessionId;
     } catch (error) {
-      console.warn("[Analytics] Failed to get session ID:", error);
+      console.warn('[Analytics] Failed to get session ID:', error);
       return this.generateSessionId();
     }
   }
@@ -466,7 +439,7 @@ class AnalyticsService {
   }
 
   private getDeviceInfo(): Record<string, any> {
-    const { width, height } = Dimensions.get("window");
+    const { width, height } = Dimensions.get('window');
 
     return {
       platform: Platform.OS,
@@ -475,19 +448,19 @@ class AnalyticsService {
       screen_height: height,
       app_version: Constants.expoConfig?.version,
       expo_version: Constants.expoVersion,
-      device_name: Constants.deviceName || "Unknown",
+      device_name: Constants.deviceName || 'Unknown',
     };
   }
 
   private getScreenDimensions(): string {
-    const { width, height } = Dimensions.get("window");
+    const { width, height } = Dimensions.get('window');
     return `${width}x${height}`;
   }
 
   private initializeNetworkListener(): void {
     if (!__DEV__) {
       // Lazy import NetInfo to improve startup performance and only in production
-      const NetInfo = require("@react-native-community/netinfo").default;
+      const NetInfo = require('@react-native-community/netinfo').default;
 
       // Initialize network state listener
       NetInfo.addEventListener((state: any) => {
@@ -523,9 +496,9 @@ class AnalyticsService {
 
     try {
       const response = await fetch(this.config.apiEndpoint, {
-        method: "POST",
+        method: 'POST',
         headers: {
-          "Content-Type": "application/json",
+          'Content-Type': 'application/json',
         },
         body: JSON.stringify({
           events: eventsToSend,
@@ -537,9 +510,7 @@ class AnalyticsService {
       }
 
       if (this.config.enableDebugLogging) {
-        console.log(
-          `[Analytics] Successfully sent ${eventsToSend.length} events`
-        );
+        console.log(`[Analytics] Successfully sent ${eventsToSend.length} events`);
       }
 
       // Save remaining events to storage
@@ -549,7 +520,7 @@ class AnalyticsService {
       if (this.config.enableDebugLogging) {
         console.warn('[Analytics] Failed to send events:', error);
       }
-      
+
       // Add events back to the beginning of the queue for retry
       this.eventQueue.unshift(...eventsToSend);
 
@@ -567,36 +538,29 @@ class AnalyticsService {
   private async saveQueuedEvents(): Promise<void> {
     try {
       if (this.eventQueue.length > 0) {
-        await AsyncStorage.setItem(
-          "analytics_queued_events",
-          JSON.stringify(this.eventQueue)
-        );
+        await AsyncStorage.setItem('analytics_queued_events', JSON.stringify(this.eventQueue));
       } else {
-        await AsyncStorage.removeItem("analytics_queued_events");
+        await AsyncStorage.removeItem('analytics_queued_events');
       }
     } catch (error) {
-      console.warn("[Analytics] Failed to save queued events:", error);
+      console.warn('[Analytics] Failed to save queued events:', error);
     }
   }
 
   private async restoreQueuedEvents(): Promise<void> {
     try {
-      const queuedEventsJson = await AsyncStorage.getItem(
-        "analytics_queued_events"
-      );
+      const queuedEventsJson = await AsyncStorage.getItem('analytics_queued_events');
 
       if (queuedEventsJson) {
         const queuedEvents: AnalyticsEventData[] = JSON.parse(queuedEventsJson);
         this.eventQueue.push(...queuedEvents);
 
         if (this.config.enableDebugLogging) {
-          console.log(
-            `[Analytics] Restored ${queuedEvents.length} queued events`
-          );
+          console.log(`[Analytics] Restored ${queuedEvents.length} queued events`);
         }
       }
     } catch (error) {
-      console.warn("[Analytics] Failed to restore queued events:", error);
+      console.warn('[Analytics] Failed to restore queued events:', error);
     }
   }
 

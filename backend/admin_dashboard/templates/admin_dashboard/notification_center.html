@@ -1,0 +1,245 @@
+{% extends 'admin_dashboard/base.html' %} {% block title %}Notification Center -
+KathaiShorts Admin{% endblock %} {% block content %}
+<div
+  class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom"
+>
+  <h1 class="h2"><i class="fas fa-bell me-2"></i>Notification Center</h1>
+</div>
+
+<div class="row">
+  <div class="col-lg-8 mb-4">
+    <div class="card">
+      <div class="card-header">
+        <h5 class="mb-0">
+          <i class="fas fa-broadcast-tower me-2"></i>Push Notification to All Users
+        </h5>
+      </div>
+
+      <div class="card-body">
+        <form id="broadcastForm">
+          {% csrf_token %}
+          <div class="mb-3">
+            <label for="broadcast_title" class="form-label"
+              >Title <span class="text-danger">*</span></label
+            >
+            <input
+              type="text"
+              class="form-control"
+              id="broadcast_title"
+              name="title"
+              required
+              maxlength="100"
+              placeholder="Enter notification title..."
+            />
+            <div class="form-text">Maximum 100 characters</div>
+          </div>
+          <div class="mb-3">
+            <label for="broadcast_subtitle" class="form-label"
+              >Message <span class="text-danger">*</span></label
+            >
+            <textarea
+              class="form-control"
+              id="broadcast_subtitle"
+              name="subtitle"
+              rows="3"
+              required
+              maxlength="200"
+              placeholder="Enter notification message..."
+            ></textarea>
+            <div class="form-text">Maximum 200 characters</div>
+          </div>
+          <div class="mb-3">
+            <label for="image_link" class="form-label"
+              >Image URL (Optional)</label
+            >
+            <input
+              type="url"
+              class="form-control"
+              id="image_link"
+              name="image_link"
+              placeholder="https://example.com/image.jpg"
+            />
+            <div class="form-text">
+              Optional preview image for the notification
+            </div>
+          </div>
+
+          <div id="imagePreview" class="card mb-3 d-none bg-light">
+            <div class="card-body">
+              <h6 class="card-subtitle mb-2 text-muted">
+                <i class="fas fa-image me-2"></i>Image Preview
+              </h6>
+              <div class="text-center">
+                <img
+                  id="previewImage"
+                  src=""
+                  alt="Notification preview"
+                  class="img-fluid rounded"
+                  style="
+                    max-height: 200px;
+                    max-width: 100%;
+                    object-fit: contain;
+                  "
+                  onerror="document.getElementById('imagePreview').classList.add('d-none'); document.getElementById('imageError').classList.remove('d-none');"
+                />
+              </div>
+            </div>
+          </div>
+          <div id="imageError" class="alert alert-warning d-none">
+            <i class="fas fa-exclamation-triangle me-2"></i>Failed to load
+            image. Please check the URL.
+          </div>
+
+          <button type="submit" class="btn btn-primary btn-lg w-100">
+            <i class="fas fa-paper-plane me-2"></i>Send Broadcast
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-4 mb-4">
+    <div class="card">
+      <div class="card-header bg-info text-white">
+        <h5 class="mb-0">
+          <i class="fas fa-info-circle me-2"></i>Guidelines & Best Practices
+        </h5>
+      </div>
+      <div class="card-body">
+        <h6 class="mb-3">Broadcast Notifications</h6>
+        <ul class="small">
+          <li>Reaches all users with notifications enabled</li>
+          <li>Keep messages clear and concise</li>
+          <li>Optional image enhances engagement</li>
+        </ul>
+
+        <h6 class="mb-3 mt-4">Security & Privacy</h6>
+        <ul class="small">
+          <li>Users can opt-out of notifications in app settings</li>
+          <li>All notifications respect user preferences</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+
+<style>
+  .card {
+    box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
+    transition: transform 0.2s, box-shadow 0.2s;
+  }
+
+  .card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15);
+  }
+
+  .alert-dismissible {
+    padding-right: 3rem;
+  }
+
+  .spinner-border-sm {
+    width: 1rem;
+    height: 1rem;
+  }
+
+  #showPreview img {
+    background-color: #f8f9fa;
+  }
+
+  .nav-tabs .nav-link {
+    color: #495057;
+    font-weight: 500;
+  }
+
+  .nav-tabs .nav-link:hover {
+    color: #0d6efd;
+  }
+
+  .nav-tabs .nav-link.active {
+    color: #0d6efd;
+    font-weight: 600;
+  }
+
+  .btn-lg {
+    padding: 0.75rem 1.5rem;
+    font-size: 1.1rem;
+  }
+
+  .tab-content {
+    padding-top: 1rem;
+  }
+</style>
+
+<script>
+  // Image Preview Handler
+  document.getElementById("image_link").addEventListener("input", function () {
+    const imageUrl = this.value.trim();
+    const previewCard = document.getElementById("imagePreview");
+    const previewImage = document.getElementById("previewImage");
+    const errorAlert = document.getElementById("imageError");
+
+    // Hide error alert when user types
+    errorAlert.classList.add("d-none");
+
+    if (imageUrl && imageUrl.startsWith("http")) {
+      previewImage.src = imageUrl;
+      previewCard.classList.remove("d-none");
+    } else {
+      previewCard.classList.add("d-none");
+    }
+  });
+
+  // Broadcast Form Handler
+  document
+    .getElementById("broadcastForm")
+    .addEventListener("submit", async function (e) {
+      e.preventDefault();
+      const submitBtn = this.querySelector('button[type="submit"]');
+      const originalBtnText = submitBtn.innerHTML;
+
+      submitBtn.disabled = true;
+      submitBtn.innerHTML =
+        '<span class="spinner-border spinner-border-sm me-2"></span>Sending...';
+
+      const formData = new FormData(this);
+      const data = Object.fromEntries(formData.entries());
+      // Force expo notification type
+      data.notification_type = "expo";
+
+      try {
+        const response = await fetch("/api/notifications/send-general/", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-CSRFToken": formData.get("csrfmiddlewaretoken"),
+          },
+          body: JSON.stringify(data),
+        });
+
+        const result = await response.json();
+
+        if (response.ok) {
+          const sentCount = result.sent_count || result.total_tokens || 0;
+          showAlert(
+            "success",
+            `Notification sent to ${sentCount} users successfully!`
+          );
+          this.reset();
+          document.getElementById("imagePreview").classList.add("d-none");
+          document.getElementById("imageError").classList.add("d-none");
+        } else {
+          throw new Error(
+            result.error || result.detail || "Failed to send notification"
+          );
+        }
+      } catch (error) {
+        showAlert("error", error.message);
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = originalBtnText;
+      }
+    });
+</script>
+
+{% endblock %}

@@ -1,6 +1,7 @@
+import uuid
+
 from django.contrib.auth.models import AbstractUser, BaseUserManager
 from django.db import models
-import uuid
 from django.utils import timezone
 
 from language.models import Language
@@ -23,11 +24,11 @@ class CustomUserManager(BaseUserManager):
     def create_user(self, username, password=None, **extra_fields):
         """Create and save a regular user"""
         if not username:
-            raise ValueError('Username must be set')
+            raise ValueError("Username must be set")
 
-        extra_fields.setdefault('is_staff', False)
-        extra_fields.setdefault('is_superuser', False)
-        extra_fields.setdefault('is_active', True)
+        extra_fields.setdefault("is_staff", False)
+        extra_fields.setdefault("is_superuser", False)
+        extra_fields.setdefault("is_active", True)
 
         user = self.model(username=username, **extra_fields)
         if password:
@@ -37,14 +38,14 @@ class CustomUserManager(BaseUserManager):
 
     def create_superuser(self, username, password=None, **extra_fields):
         """Create and save a superuser"""
-        extra_fields.setdefault('is_staff', True)
-        extra_fields.setdefault('is_superuser', True)
-        extra_fields.setdefault('is_active', True)
+        extra_fields.setdefault("is_staff", True)
+        extra_fields.setdefault("is_superuser", True)
+        extra_fields.setdefault("is_active", True)
 
-        if extra_fields.get('is_staff') is not True:
-            raise ValueError('Superuser must have is_staff=True.')
-        if extra_fields.get('is_superuser') is not True:
-            raise ValueError('Superuser must have is_superuser=True.')
+        if extra_fields.get("is_staff") is not True:
+            raise ValueError("Superuser must have is_staff=True.")
+        if extra_fields.get("is_superuser") is not True:
+            raise ValueError("Superuser must have is_superuser=True.")
 
         return self.create_user(username, password, **extra_fields)
 
@@ -54,7 +55,11 @@ class CustomUser(AbstractUser):
     image = models.ImageField(upload_to="profile_images/", blank=True, null=True)
     full_name = models.CharField(null=True, blank=True, max_length=100)
     audio_language = models.ForeignKey(
-        Language, null=True, blank=True, related_name="preferred_by_users", on_delete=models.SET_NULL
+        Language,
+        null=True,
+        blank=True,
+        related_name="preferred_by_users",
+        on_delete=models.SET_NULL,
     )
     app_language = models.ForeignKey(
         Language,
@@ -62,35 +67,34 @@ class CustomUser(AbstractUser):
         blank=True,
         related_name="ui_preferred_by_users",
         on_delete=models.SET_NULL,
-        help_text="Preferred app interface (UI) language separate from audio playback language"
+        help_text="Preferred app interface (UI) language separate from audio playback language",
     )
     date_of_birth = models.DateField(null=True, blank=True)
     notifications_enabled = models.BooleanField(default=True)
 
     # User Type - distinguishes app users from CMS users
     USER_TYPE_CHOICES = [
-        ('app_user', 'App User'),
-        ('cms_user', 'CMS User'),
+        ("app_user", "App User"),
+        ("cms_user", "CMS User"),
     ]
     user_type = models.CharField(
         max_length=20,
         choices=USER_TYPE_CHOICES,
-        default='app_user',
-        help_text="Type of user - App User for mobile app or CMS User for admin dashboard"
+        default="app_user",
+        help_text="Type of user - App User for mobile app or CMS User for admin dashboard",
     )
 
     # CMS Access Control (only applies to cms_user type)
     allow_cms_login = models.BooleanField(
-        default=False,
-        help_text="Enable/disable CMS dashboard access for CMS users"
+        default=False, help_text="Enable/disable CMS dashboard access for CMS users"
     )
 
     # Theme preference
     theme_preference = models.CharField(
         max_length=10,
-        choices=[('system', 'System'), ('light', 'Light'), ('dark', 'Dark')],
-        default='system',
-        help_text="User's preferred app theme (light/dark/system)"
+        choices=[("system", "System"), ("light", "Light"), ("dark", "Dark")],
+        default="system",
+        help_text="User's preferred app theme (light/dark/system)",
     )
 
     # Soft delete fields
@@ -104,19 +108,21 @@ class CustomUser(AbstractUser):
     @property
     def is_cms_user(self):
         """Check if user is a CMS user type"""
-        return self.user_type == 'cms_user'
+        return self.user_type == "cms_user"
 
     @property
     def is_app_user(self):
         """Check if user is an app user type"""
-        return self.user_type == 'app_user'
+        return self.user_type == "app_user"
 
     @property
     def can_access_cms(self):
         """Check if user can currently access CMS.
         Superusers always have access, CMS users need allow_cms_login=True.
         """
-        return self.is_superuser or (self.user_type == 'cms_user' and self.allow_cms_login)
+        return self.is_superuser or (
+            self.user_type == "cms_user" and self.allow_cms_login
+        )
 
     def __str__(self):
         return self.email or self.phone_number or self.username
@@ -152,11 +158,9 @@ class CustomUser(AbstractUser):
 
 class LoginHistory(models.Model):
     """Track user login activities for security and analytics"""
-    
+
     user = models.ForeignKey(
-        CustomUser, 
-        on_delete=models.CASCADE, 
-        related_name='login_history'
+        CustomUser, on_delete=models.CASCADE, related_name="login_history"
     )
     login_time = models.DateTimeField(auto_now_add=True)
     ip_address = models.GenericIPAddressField(null=True, blank=True)
@@ -167,84 +171,91 @@ class LoginHistory(models.Model):
     location = models.CharField(max_length=255, blank=True)  # City, Country
     success = models.BooleanField(default=True)
     failure_reason = models.CharField(max_length=255, blank=True)
-    
+
     # Extended Device Information
     device_make = models.CharField(max_length=100, blank=True)  # Apple, Samsung, Google
-    device_model = models.CharField(max_length=100, blank=True)  # iPhone 14 Pro, Galaxy S23
+    device_model = models.CharField(
+        max_length=100, blank=True
+    )  # iPhone 14 Pro, Galaxy S23
     device_model_id = models.CharField(max_length=100, blank=True)  # Internal model ID
     device_year = models.IntegerField(null=True, blank=True)  # Device release year
-    
+
     # Operating System Details
     os_version = models.CharField(max_length=50, blank=True)  # 17.1, 14, etc.
     os_build_id = models.CharField(max_length=100, blank=True)  # Build identifier
-    
+
     # Screen Properties
     screen_width = models.IntegerField(null=True, blank=True)
     screen_height = models.IntegerField(null=True, blank=True)
     screen_scale = models.FloatField(null=True, blank=True)  # 1x, 2x, 3x
     screen_ppi = models.IntegerField(null=True, blank=True)  # Pixels per inch
-    screen_density_bucket = models.CharField(max_length=20, blank=True)  # hdpi, xhdpi, etc.
-    
+    screen_density_bucket = models.CharField(
+        max_length=20, blank=True
+    )  # hdpi, xhdpi, etc.
+
     # App Context
     app_version = models.CharField(max_length=20, blank=True)
     app_build_number = models.CharField(max_length=20, blank=True)
     platform = models.CharField(max_length=20, blank=True)  # ios, android
-    
+
     # Device Capabilities
     is_device = models.BooleanField(default=True)  # vs simulator/emulator
     total_memory = models.BigIntegerField(null=True, blank=True)  # in bytes
-    
+
     # User Preferences
     notifications_enabled = models.BooleanField(null=True, blank=True)
     user_locale = models.CharField(max_length=20, blank=True)  # en-US, hi-IN
     user_timezone = models.CharField(max_length=50, blank=True)  # Asia/Kolkata
-    
+
     # Network Information at Login
-    network_type = models.CharField(max_length=20, blank=True)  # wifi, cellular, ethernet
+    network_type = models.CharField(
+        max_length=20, blank=True
+    )  # wifi, cellular, ethernet
     cellular_generation = models.CharField(max_length=10, blank=True)  # 4g, 5g
     is_connection_expensive = models.BooleanField(default=False)  # cellular = expensive
-    
+
     class Meta:
-        ordering = ['-login_time']
-        verbose_name = 'Login History'
-        verbose_name_plural = 'Login Histories'
+        ordering = ["-login_time"]
+        verbose_name = "Login History"
+        verbose_name_plural = "Login Histories"
         indexes = [
-            models.Index(fields=['user', '-login_time']),
-            models.Index(fields=['login_time']),
-            models.Index(fields=['device_make']),
-            models.Index(fields=['platform']),
-            models.Index(fields=['os']),
+            models.Index(fields=["user", "-login_time"]),
+            models.Index(fields=["login_time"]),
+            models.Index(fields=["device_make"]),
+            models.Index(fields=["platform"]),
+            models.Index(fields=["os"]),
         ]
-    
+
     def __str__(self):
         return f"{self.user.username} - {self.login_time_ist.strftime('%Y-%m-%d %H:%M:%S IST')}"
-    
+
     @property
     def login_time_ist(self):
         """Convert login time to IST (UTC+5:30)"""
         from datetime import timedelta
+
         from django.utils import timezone
-        
+
         if timezone.is_aware(self.login_time):
             # Convert to IST (UTC+5:30)
             ist_offset = timedelta(hours=5, minutes=30)
             return self.login_time + ist_offset
         return self.login_time
-    
+
     @property
     def device_full_name(self):
         """Get full device name (Make + Model)"""
         if self.device_make and self.device_model:
             return f"{self.device_make} {self.device_model}"
         return self.device_model or self.device_make or "Unknown Device"
-    
+
     @property
     def os_full_version(self):
         """Get full OS with version"""
         if self.os and self.os_version:
             return f"{self.os} {self.os_version}"
         return self.os or "Unknown OS"
-    
+
     @property
     def screen_resolution(self):
         """Get screen resolution string"""
@@ -252,3 +263,67 @@ class LoginHistory(models.Model):
             return f"{self.screen_width}x{self.screen_height}"
         return "Unknown"
 
+
+class UserTicket(models.Model):
+    """User support ticket tracking system for customer service"""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+
+    user = models.ForeignKey(
+        CustomUser, on_delete=models.CASCADE, related_name="support_tickets"
+    )
+
+    email = models.EmailField()
+
+    ticket_description = models.CharField(max_length=1000)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    resolved_at = models.DateTimeField(null=True, blank=True)
+
+    class TicketStatus(models.TextChoices):
+        OPEN = "OPEN", "Open"
+        IN_PROGRESS = "IN_PROGRESS", "In Progress"
+        RESOLVED = "RESOLVED", "Resolved"
+        CLOSED = "CLOSED", "Closed"
+
+    status = models.CharField(
+        max_length=20, choices=TicketStatus.choices, default=TicketStatus.OPEN
+    )
+
+    issue_category = models.CharField(max_length=255)
+
+    class Meta:
+        ordering = ["-created_at"]
+        verbose_name = "User Ticket"
+        verbose_name_plural = "User Tickets"
+        indexes = [
+            models.Index(fields=["user", "-created_at"]),
+            models.Index(fields=["status"]),
+            models.Index(fields=["issue_category"]),
+        ]
+
+    def __str__(self):
+        return f"Ticket {self.id}"
+
+
+class UserSupportTicketImage(models.Model):
+    """Images attached to user support tickets for issue documentation"""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+
+    ticket = models.ForeignKey(
+        UserTicket, on_delete=models.CASCADE, related_name="images"
+    )
+
+    image = models.ImageField(upload_to="ticket_images/", blank=True, null=True)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        verbose_name = "Ticket Image"
+        verbose_name_plural = "Ticket Images"
+
+    def __str__(self):
+        return f"Image {self.id} for Ticket {self.ticket.id}"

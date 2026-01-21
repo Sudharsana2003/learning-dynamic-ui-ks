@@ -20,7 +20,11 @@ class RevenueCatService:
         }
 
     def verify_purchase(
-        self, app_user_id: str, receipt_data: str,product_id: str, platform: str = "ios"
+        self,
+        app_user_id: str,
+        receipt_data: str,
+        product_id: str,
+        platform: str = "ios",
     ) -> Optional[Dict[str, Any]]:
         """
         Verify a purchase receipt with RevenueCat
@@ -39,9 +43,9 @@ class RevenueCatService:
             payload = {
                 "app_user_id": app_user_id,
                 "fetch_token": receipt_data,
-                "product_id": product_id
+                "product_id": product_id,
             }
-            
+
             headers = {**self.headers, "X-Platform": platform}
 
             response = requests.post(url, json=payload, headers=headers)

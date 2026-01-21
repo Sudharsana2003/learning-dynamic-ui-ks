@@ -1,6 +1,6 @@
 /**
  * Resume Position Hook
- * 
+ *
  * Manages resume position state and automatic video position restoration.
  * Handles progress updates and cross-device synchronization.
  */
@@ -25,7 +25,7 @@ export const useResumePosition = (
   const [watchPercentage, setWatchPercentage] = useState(0);
   const [isLoading, setIsLoading] = useState(false);
   const [canResume, setCanResume] = useState(false);
-  
+
   // Debounce progress updates to avoid too many API calls
   const updateTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const lastUpdateRef = useRef<number>(0);
@@ -36,50 +36,50 @@ export const useResumePosition = (
     setCanResume(percentage > 5 && percentage < 95);
   }, []);
 
-  const updateProgress = useCallback(async (
-    position: number, 
-    duration?: number
-  ): Promise<void> => {
-    // Clear any pending update
-    if (updateTimeoutRef.current) {
-      clearTimeout(updateTimeoutRef.current);
-    }
-
-    // Calculate percentage if duration is available
-    const percentage = duration ? (position / duration) * 100 : watchPercentage;
-
-    // Update local state immediately for responsive UI
-    setResumePosition(position);
-    setWatchPercentage(percentage);
-    setCanResume(percentage > 5 && percentage < 95);
-
-    // Debounce API calls - only send if position changed significantly
-    const positionDiff = Math.abs(position - lastUpdateRef.current);
-    const shouldUpdate = positionDiff >= 10; // Update every 10 seconds of progress
-
-    if (!shouldUpdate) return;
-
-    updateTimeoutRef.current = setTimeout(async () => {
-      try {
-        setIsLoading(true);
-        
-        const updateData: WatchProgressUpdate = {
-          episode_id: episodeId,
-          position_seconds: Math.round(position),
-          duration_seconds: duration ? Math.round(duration) : undefined,
-          device_type: deviceType
-        };
-
-        await continueWatchingAPI.updateWatchProgress(updateData);
-        lastUpdateRef.current = position;
-      } catch (error) {
-        console.error('Failed to update watch progress:', error);
-        // Could show a toast notification here
-      } finally {
-        setIsLoading(false);
+  const updateProgress = useCallback(
+    async (position: number, duration?: number): Promise<void> => {
+      // Clear any pending update
+      if (updateTimeoutRef.current) {
+        clearTimeout(updateTimeoutRef.current);
       }
-    }, 2000); // Wait 2 seconds before sending update
-  }, [episodeId, deviceType, watchPercentage]);
+
+      // Calculate percentage if duration is available
+      const percentage = duration ? (position / duration) * 100 : watchPercentage;
+
+      // Update local state immediately for responsive UI
+      setResumePosition(position);
+      setWatchPercentage(percentage);
+      setCanResume(percentage > 5 && percentage < 95);
+
+      // Debounce API calls - only send if position changed significantly
+      const positionDiff = Math.abs(position - lastUpdateRef.current);
+      const shouldUpdate = positionDiff >= 10; // Update every 10 seconds of progress
+
+      if (!shouldUpdate) return;
+
+      updateTimeoutRef.current = setTimeout(async () => {
+        try {
+          setIsLoading(true);
+
+          const updateData: WatchProgressUpdate = {
+            episode_id: episodeId,
+            position_seconds: Math.round(position),
+            duration_seconds: duration ? Math.round(duration) : undefined,
+            device_type: deviceType,
+          };
+
+          await continueWatchingAPI.updateWatchProgress(updateData);
+          lastUpdateRef.current = position;
+        } catch (error) {
+          console.error('Failed to update watch progress:', error);
+          // Could show a toast notification here
+        } finally {
+          setIsLoading(false);
+        }
+      }, 2000); // Wait 2 seconds before sending update
+    },
+    [episodeId, deviceType, watchPercentage]
+  );
 
   // Cleanup timeout on unmount
   useEffect(() => {
@@ -96,6 +96,6 @@ export const useResumePosition = (
     isLoading,
     updateProgress,
     setInitialPosition,
-    canResume
+    canResume,
   };
 };
