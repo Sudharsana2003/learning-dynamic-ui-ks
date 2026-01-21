@@ -25,6 +25,8 @@ export type RootStackParamList = {
   HelpAndFeedback: undefined;
   FAQScreen: undefined;
   SupportTicketScreen: undefined;
+  MyTicketsScreen: undefined;
+  TicketDetailsScreen: undefined;
 };
 
 export type TabParamList = {

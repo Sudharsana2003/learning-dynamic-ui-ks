@@ -415,6 +415,17 @@
         "If you need to cancel your subscription, please go to Google Play → Account → Payment & Subscription → Subscription to cancel it at least 24 hours before the end of the current subscription period.",
         "If you have any other questions, please go to [Profile] > [Contact Us] to get relevant help."
       ]
+    },
+    "my_tickets": {
+      "title": "My Tickets",
+      "subtitle": "View your support history",
+      "submitted": "Submitted",
+      "status": {
+        "OPEN": "Open",
+        "IN_PROGRESS": "In Progress",
+        "RESOLVED": "Resolved",
+        "CLOSED": "Closed"
+      }
     }
   },
   "onboarding": {

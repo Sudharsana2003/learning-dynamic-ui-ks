@@ -54,7 +54,10 @@ import SettingsScreen from "./src/screens/SettingsScreen";
 import ProfilePictureScreen from "./src/screens/ProfilePictureScreen";
 import SupportTicketScreen from "./src/screens/SupportTicketScreen";
 import HelpAndFeedbackScreen from "./src/screens/HelpAndFeedbackScreen";
+import TicketDetailsScreen from "./src/screens/TicketDetailsScreen";
+import ChatScreen from "./src/screens/ChatScreen";
 import FAQScreen from "./src/screens/FAQScreen";
+import MyTicketsScreen from "./src/screens/MyTicketsScreen";
 import ForcedUpdateScreen from "@components/ForcedUpdateScreen";
 import MembershipScreen from "./src/screens/MembershipScreen";
 import { UserPreferencesProvider } from "./src/contexts/UserPreferencesContext";
@@ -542,6 +545,19 @@ export default function App() {
                                 name="FAQScreen"
                                 component={FAQScreen}
                               />
+                              <Stack.Screen
+                                name="MyTicketsScreen"
+                                component={MyTicketsScreen}
+                              />
+                              <Stack.Screen
+                                name="TicketDetailsScreen"
+                                component={TicketDetailsScreen}
+                              />
+                              <Stack.Screen
+                                name="ChatScreen"
+                                component={ChatScreen}
+                              />
+
                             </>
                           ) : (
                             <>

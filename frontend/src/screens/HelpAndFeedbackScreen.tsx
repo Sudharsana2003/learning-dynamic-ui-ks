@@ -44,7 +44,7 @@ const HelpAndFeedbackScreen = () => {
   };
 
   const handleMyTicketsPress = () => {
-    console.log('My Ticket Pressed');
+    navigation.navigate('MyTicketsScreen');
   };
 
   return (
@@ -95,6 +95,10 @@ const HelpAndFeedbackScreen = () => {
             onPress={handleMyTicketsPress}
           />
         </View>
+        {/*Temp My-Tickets Listing Page UI + Ticket Details Page + Conversation UI*/}
+        {/*<Pressable onPress={() => navigation.navigate('TicketDetailsScreen')}>
+          <GlobalText style={{ color: '#FFFFFF', marginTop: 20 }}>Go to Ticket Details</GlobalText>
+        </Pressable>*/}
       </ScrollView>
     </View>
   );
