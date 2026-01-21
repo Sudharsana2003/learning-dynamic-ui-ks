@@ -16,7 +16,7 @@ function addCaptureProtection(contents) {
       .replace(
         /\bdefaultConfig\s*\{/,
         `defaultConfig {
-            missingDimensionStrategy "react-native-capture-protection", "fullMediaCapture"`
+            missingDimensionStrategy "react-native-capture-protection", "base"`
       )
   );
 }
