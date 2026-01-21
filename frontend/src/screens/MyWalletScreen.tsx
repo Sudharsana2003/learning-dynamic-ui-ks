@@ -15,9 +15,11 @@ import LeftArrowIcon from '../assets/profilePage/LeftArrow.svg';
 import RightArrowIcon from '../assets/profilePage/RightArrow.svg';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '../contexts/ThemeContext';
+import ComingSoonPopup from '../components/common/ComingSoonPopup';
 
 const MyWalletScreen: React.FC = () => {
   const [autoplay, setAutoplay] = useState(true);
+  const [isComingSoonPopupVisible, setIsComingSoonPopupVisible] = useState(false);
   const navigation = useNavigation();
   const { t } = useTranslation();
   const { colors } = useTheme();
@@ -66,7 +68,11 @@ const MyWalletScreen: React.FC = () => {
           </View>
         </View>
 
-        <TouchableOpacity activeOpacity={0.8} style={styles.btnContainer}>
+        <TouchableOpacity
+          activeOpacity={0.8}
+          style={styles.btnContainer}
+          onPress={() => navigation.navigate('MembershipScreen' as never)}
+        >
           <LinearGradient
             colors={['#CF2E4E', '#FF9500']}
             start={{ x: 0.5395, y: 0 }}
@@ -85,11 +91,17 @@ const MyWalletScreen: React.FC = () => {
         <MenuRow
           label={t('my_wallet_screen.transaction_history')}
           textColor={colors.text.primary}
+          onPress={() => setIsComingSoonPopupVisible(true)}
         />
-        <MenuRow label={t('my_wallet_screen.reward_coins')} textColor={colors.text.primary} />
+        <MenuRow
+          label={t('my_wallet_screen.reward_coins')}
+          textColor={colors.text.primary}
+          onPress={() => setIsComingSoonPopupVisible(true)}
+        />
         <MenuRow
           label={t('my_wallet_screen.consumption_records')}
           textColor={colors.text.primary}
+          onPress={() => setIsComingSoonPopupVisible(true)}
         />
 
         {/* Toggle Switch Row */}
@@ -108,13 +120,28 @@ const MyWalletScreen: React.FC = () => {
           </TouchableOpacity>
         </View>
       </View>
+
+      {/* Coming Soon Popup */}
+      <ComingSoonPopup
+        visible={isComingSoonPopupVisible}
+        message={t('common.coming_soon_popup.message')}
+        onClose={() => setIsComingSoonPopupVisible(false)}
+      />
     </SafeAreaView>
   );
 };
 
-const MenuRow = ({ label, textColor }: { label: string; textColor: string }) => {
+const MenuRow = ({
+  label,
+  textColor,
+  onPress,
+}: {
+  label: string;
+  textColor: string;
+  onPress?: () => void;
+}) => {
   return (
-    <TouchableOpacity style={styles.listItem} activeOpacity={0.6}>
+    <TouchableOpacity style={styles.listItem} activeOpacity={0.6} onPress={onPress}>
       <Text style={[styles.listItemText, { color: textColor }]}>{label}</Text>
       <RightArrowIcon width={6} height={10} fill={textColor} color={textColor} />
     </TouchableOpacity>

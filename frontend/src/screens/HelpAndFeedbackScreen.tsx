@@ -1,6 +1,7 @@
-import React, { useEffect, useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { View, StyleSheet, ScrollView, Pressable } from 'react-native';
 import GlobalText from '../components/common/GlobalText';
+import ComingSoonPopup from '../components/common/ComingSoonPopup';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../types/navigation';
@@ -26,6 +27,7 @@ const HelpAndFeedbackScreen = () => {
   const navigation = useNavigation<HelpAndFeedbackScreenNavigationProp>();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const [isComingSoonPopupVisible, setIsComingSoonPopupVisible] = useState(false);
 
   useEffect(() => {
     trackScreenView('Help and Feedback');
@@ -44,7 +46,7 @@ const HelpAndFeedbackScreen = () => {
   };
 
   const handleMyTicketsPress = () => {
-    navigation.navigate('MyTicketsScreen');
+    setIsComingSoonPopupVisible(true);
   };
 
   return (
@@ -96,10 +98,16 @@ const HelpAndFeedbackScreen = () => {
           />
         </View>
         {/*Temp My-Tickets Listing Page UI + Ticket Details Page + Conversation UI*/}
-        {/*<Pressable onPress={() => navigation.navigate('TicketDetailsScreen')}>
+        {/* <Pressable onPress={() => navigation.navigate('TicketDetailsScreen')}>
           <GlobalText style={{ color: '#FFFFFF', marginTop: 20 }}>Go to Ticket Details</GlobalText>
-        </Pressable>*/}
+        </Pressable> */}
       </ScrollView>
+
+      <ComingSoonPopup
+        visible={isComingSoonPopupVisible}
+        message={t('common.coming_soon_popup.message')}
+        onClose={() => setIsComingSoonPopupVisible(false)}
+      />
     </View>
   );
 };

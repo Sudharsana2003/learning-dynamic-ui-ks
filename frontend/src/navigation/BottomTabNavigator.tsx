@@ -81,13 +81,13 @@ export default function BottomTabNavigator() {
           tabBarLabel: makeLabel(t('bottom_tabs.home')),
         }}
       />
-      {/* <Tab.Screen
+      <Tab.Screen
         name="Explore"
         component={ExploreScreen}
         options={{
           tabBarLabel: makeLabel(t('bottom_tabs.explore')),
         }}
-      /> */}
+      />
       <Tab.Screen
         name="My List"
         component={MyListScreen}

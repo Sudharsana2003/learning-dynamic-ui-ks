@@ -1,8 +1,9 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { View, StyleSheet, Pressable } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTranslation } from 'react-i18next'; // Added for translation
 import GlobalText from './GlobalText';
+import ComingSoonPopup from './ComingSoonPopup';
 import { typography } from '../../theme/typography';
 import { scaleSize, scaleFontSize } from '../../utils/responsiveUtils';
 import { useTheme } from '../../contexts/ThemeContext';
@@ -23,6 +24,12 @@ const JoinMembershipCard: React.FC<JoinMembershipCardProps> = ({
 }) => {
   const { t } = useTranslation(); // Initialize translation hook
   const { colors } = useTheme();
+  const [isComingSoonPopupVisible, setIsComingSoonPopupVisible] = useState(false);
+
+  const handleJoinPress = () => {
+    onJoinPress();
+    setIsComingSoonPopupVisible(true);
+  };
 
   return (
     <View style={styles.wrapper}>
@@ -47,7 +54,7 @@ const JoinMembershipCard: React.FC<JoinMembershipCardProps> = ({
             <GlobalText style={styles.subtitle}>{t('membership_card.subtitle')}</GlobalText>
           </View>
 
-          <Pressable style={styles.joinButton} onPress={onJoinPress}>
+          <Pressable style={styles.joinButton} onPress={handleJoinPress}>
             <GlobalText style={styles.joinButtonText}>
               {t('membership_card.join_button')}
             </GlobalText>
@@ -86,6 +93,12 @@ const JoinMembershipCard: React.FC<JoinMembershipCardProps> = ({
           </View>
         </View>
       </LinearGradient>
+
+      <ComingSoonPopup
+        visible={isComingSoonPopupVisible}
+        message={t('common.coming_soon_popup.message')}
+        onClose={() => setIsComingSoonPopupVisible(false)}
+      />
     </View>
   );
 };
@@ -93,7 +106,6 @@ const JoinMembershipCard: React.FC<JoinMembershipCardProps> = ({
 const styles = StyleSheet.create({
   wrapper: {
     width: '100%',
-    marginBottom: scaleSize(8),
   },
   container: {
     width: '100%',

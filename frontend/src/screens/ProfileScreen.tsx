@@ -52,6 +52,7 @@ import ErrorBoundary from '../components/ErrorBoundary';
 import JoinMembershipCard from '../components/common/JoinMembershipCard';
 import { ScrollView } from 'react-native';
 import ThemeIcon from '../assets/settingsPage/theme.svg';
+import ComingSoonPopup from '../components/common/ComingSoonPopup';
 
 import { useScreenAnalytics, useEngagementAnalytics } from '../hooks/useAnalytics';
 import { trackEvent, trackScreenView } from '@/services/posthog';
@@ -68,6 +69,7 @@ const ProfileScreen = () => {
   const [isLogoutPopupVisible, setIsLogoutPopupVisible] = useState(false);
   const [isAuthCheckPopupVisible, setIsAuthCheckPopupVisible] = useState(false);
   const [isThemeModalVisible, setIsThemeModalVisible] = useState(false);
+  const [isComingSoonPopupVisible, setIsComingSoonPopupVisible] = useState(false);
 
   // Get cached profile data from UserPreferencesContext (no API call needed)
   const { userProfile, isProfileLoading, selectedLanguage } = useUserPreferences();
@@ -144,12 +146,7 @@ const ProfileScreen = () => {
     navigation.navigate('SettingsScreen');
   };
 
-  const handleMembershipPress = () => {
-    navigation.navigate('MembershipScreen');
-  };
-
   const handleHelpAndFeedback = () => {
-    openExternalLink('https://calm-forest-0dc84d200.1.azurestaticapps.net/help');
     navigation.navigate('HelpAndFeedbackScreen');
   };
 
@@ -200,7 +197,7 @@ const ProfileScreen = () => {
   };
 
   const handleEarnRewards = () => {
-    navigation.navigate('EarnRewardsScreen' as never);
+    setIsComingSoonPopupVisible(true);
   };
 
   // Show error fallback if profile failed to load
@@ -281,17 +278,17 @@ const ProfileScreen = () => {
           </View>
 
           {/* Join Membership Section — temporarily disabled as per review */}
-          {false && (
-            <JoinMembershipCard
-              discountPercent={16}
-              onJoinPress={() => {
-                trackEvent('membership_join_clicked', {
-                  source: 'profile_screen',
-                  platform: Platform.OS,
-                });
-              }}
-            />
-          )}
+
+          <JoinMembershipCard
+            discountPercent={16}
+            onJoinPress={() => {
+              trackEvent('membership_join_clicked', {
+                source: 'profile_screen',
+                platform: Platform.OS,
+              });
+            }}
+          />
+
           {/* My Coins Section */}
           <View style={styles.coinsSection}>
             <View style={styles.coinsContainer}>
@@ -339,15 +336,6 @@ const ProfileScreen = () => {
 
           {/* Menu Options */}
           <View style={styles.menuSection}>
-            {/* <TouchableOpacity style={styles.menuItem} onPress={handleMembershipPress}>
-              <View style={styles.menuItemLeft}>
-                <View style={styles.menuIcon}>
-                  <CoinIcon width={scaleSize(22)} height={scaleSize(22)} />
-                </View>
-                <GlobalText style={[typography.bodyText, styles.menuText]}>Coins page</GlobalText>
-              </View>
-              <RightArrow width={scaleSize(6)} height={scaleSize(10)} stroke="#FFFFFF" />
-            </TouchableOpacity> */}
             <TouchableOpacity style={styles.menuItem} onPress={handleWatchHistory}>
               <View style={styles.menuItemLeft}>
                 <View style={styles.menuIcon}>
@@ -369,70 +357,70 @@ const ProfileScreen = () => {
             </TouchableOpacity>
 
             {/* Wallet — temporarily disabled as per review */}
-            {/* Kindly enable to review the wallet screen design*/}
-            {false && (
-              <TouchableOpacity style={styles.menuItem} onPress={handleMyWallet}>
-                <View style={styles.menuItemLeft}>
-                  <View style={styles.menuIcon}>
-                    <WalletIcon
-                      width={scaleSize(24)}
-                      height={scaleSize(24)}
-                      color={colors.icon.primary}
-                    />
-                  </View>
-
-                  <GlobalText
-                    style={[typography.bodyText, styles.menuText, { color: colors.text.primary }]}
-                  >
-                    {t('profile_screen.my_wallet')}
-                  </GlobalText>
-                </View>
-
-                {/* Right side: balance + coin + arrow */}
-                <View style={styles.walletRight}>
-                  <View style={styles.walletBalance}>
-                    <GlobalText style={[styles.walletAmount, { color: colors.text.primary }]}>
-                      30
-                    </GlobalText>
-
-                    <SingleCoinIcon
-                      width={scaleSize(17)}
-                      height={scaleSize(17)}
-                      color={colors.icon.accent}
-                    />
-                  </View>
-
-                  <RightArrow
-                    width={scaleSize(6)}
-                    height={scaleSize(10)}
-                    stroke={colors.icon.primary}
+            <TouchableOpacity style={styles.menuItem} onPress={handleMyWallet}>
+              <View style={styles.menuItemLeft}>
+                <View style={styles.menuIcon}>
+                  <WalletIcon
+                    width={scaleSize(24)}
+                    height={scaleSize(24)}
+                    color={colors.icon.primary}
                   />
                 </View>
-              </TouchableOpacity>
-            )}
+
+                <GlobalText
+                  style={[typography.bodyText, styles.menuText, { color: colors.text.primary }]}
+                >
+                  {t('profile_screen.my_wallet')}
+                </GlobalText>
+              </View>
+
+              {/* Right side: balance + coin + arrow */}
+              <View style={styles.walletRight}>
+                <View style={styles.walletBalance}>
+                  <GlobalText style={[styles.walletAmount, { color: colors.text.primary }]}>
+                    30
+                  </GlobalText>
+
+                  <SingleCoinIcon
+                    width={scaleSize(17)}
+                    height={scaleSize(17)}
+                    color={colors.icon.accent}
+                  />
+                </View>
+
+                <RightArrow
+                  width={scaleSize(6)}
+                  height={scaleSize(10)}
+                  stroke={colors.icon.primary}
+                />
+              </View>
+            </TouchableOpacity>
 
             {/* Earn Rewards — temporarily disabled as per review */}
-            {false && (
-              <TouchableOpacity style={styles.menuItem} onPress={handleEarnRewards}>
-                <View style={styles.menuItemLeft}>
-                  <View style={styles.menuIcon}>
-                    <RewardsIcon width={scaleSize(24)} height={scaleSize(24)} />
-                  </View>
-                  <GlobalText style={[typography.bodyText, styles.menuText]}>
-                    {t('profile_screen.earn_rewards')}
-                  </GlobalText>
+
+            <TouchableOpacity style={styles.menuItem} onPress={handleEarnRewards}>
+              <View style={styles.menuItemLeft}>
+                <View style={styles.menuIcon}>
+                  <RewardsIcon
+                    width={scaleSize(24)}
+                    height={scaleSize(24)}
+                    color={colors.text.primary}
+                  />
+                </View>
+                <GlobalText style={[typography.bodyText, styles.menuText]}>
+                  {t('profile_screen.earn_rewards')}
+                </GlobalText>
+              </View>
+
+              <View style={styles.earnRewardsRight}>
+                <View style={styles.rewardsBadge}>
+                  <GlobalText style={styles.rewardsBadgeText}>+120</GlobalText>
                 </View>
 
-                <View style={styles.earnRewardsRight}>
-                  <View style={styles.rewardsBadge}>
-                    <GlobalText style={styles.rewardsBadgeText}>+120</GlobalText>
-                  </View>
-
-                  <GiftIcon width={scaleSize(24)} height={scaleSize(24)} />
-                  <RightArrow width={scaleSize(6)} height={scaleSize(10)} stroke="#FFFFFF" />
-                </View>
-              </TouchableOpacity>
-            )}
+                <GiftIcon width={scaleSize(24)} height={scaleSize(24)} />
+                <RightArrow width={scaleSize(6)} height={scaleSize(10)} stroke="#FFFFFF" />
+              </View>
+            </TouchableOpacity>
 
             <TouchableOpacity style={styles.menuItem} onPress={handleAudioLanguagePress}>
               <View style={styles.menuItemLeft}>
@@ -589,6 +577,13 @@ const ProfileScreen = () => {
             subMessage={toastSubMessage}
           />
         )}
+
+        {/* Coming Soon Popup */}
+        <ComingSoonPopup
+          visible={isComingSoonPopupVisible}
+          message={t('common.coming_soon_popup.message')}
+          onClose={() => setIsComingSoonPopupVisible(false)}
+        />
       </SafeAreaView>
     </ErrorBoundary>
   );

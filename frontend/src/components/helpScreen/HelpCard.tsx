@@ -23,9 +23,7 @@ const HelpCard: React.FC<HelpCardProps> = ({ icon, title, subtitle, onPress }) =
         <GlobalText style={[typography.bodyText, styles.title, { color: colors.text.primary }]}>
           {title}
         </GlobalText>
-        <GlobalText
-          style={[typography.smallText, styles.subtitle, { color: colors.border.primary }]}
-        >
+        <GlobalText style={[typography.smallText, styles.subtitle, { color: colors.text.primary }]}>
           {subtitle}
         </GlobalText>
       </View>

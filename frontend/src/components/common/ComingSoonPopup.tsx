@@ -89,7 +89,7 @@ const ComingSoonPopup: React.FC<ComingSoonPopupProps> = ({ visible, message, onC
 
               {/* Message */}
               <GlobalText
-                style={[typography.bodyText, styles.message, { color: colors.border.primary }]}
+                style={[typography.bodyText, styles.message, { color: colors.text.secondary }]}
               >
                 {message}
               </GlobalText>
