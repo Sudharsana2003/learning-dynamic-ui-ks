@@ -20,6 +20,7 @@ import CoinPurchaseModal from '../components/home/CoinPurchaseModal';
 import { useNavigation, useIsFocused } from '@react-navigation/native';
 import { usePurchaseToast } from '../hooks/usePurchaseToast';
 import StyledPurchaseSuccessfulToast from '../components/common/StyledPurchaseSuccessfulToast';
+import DailyCheckInPopUp from '../components/home/DailyCheckInPopUp';
 import { useTranslation } from 'react-i18next';
 import i18n from '../i18n';
 import {
@@ -59,6 +60,7 @@ interface GenreTab {
 
 const HomeScreen = () => {
   const navigation = useNavigation<any>();
+  const [dailyCheckInVisible, setDailyCheckInVisible] = useState(false);
   const isFocused = useIsFocused();
   const flatListRef = useRef<FlatList<Section>>(null);
   const { t } = useTranslation();
@@ -468,6 +470,11 @@ const HomeScreen = () => {
 
       return (
         <View>
+          {/* TEMP DAILY CHECK-IN BUTTON */}
+          {/* <TouchableOpacity style={styles.tempButton} onPress={() => setDailyCheckInVisible(true)}>
+            <Text style={styles.tempButtonText}>Daily Check-In</Text>
+          </TouchableOpacity>*/}
+
           {/* Continue Watching Section - available in all genres */}
           <ContinueWatchingSection
             key="home-continue-watching"
@@ -639,6 +646,10 @@ const HomeScreen = () => {
           onConfirm={popupConfig.onConfirm}
           onCancel={hidePopup}
         />
+        <DailyCheckInPopUp
+          visible={dailyCheckInVisible}
+          onClose={() => setDailyCheckInVisible(false)}
+        />
       </View>
     </ErrorBoundary>
   );
@@ -651,6 +662,18 @@ const createStyles = (colors: ThemeColors) =>
       backgroundColor: colors.background.primary,
     },
     content: { paddingBottom: 24 },
+    tempButton: {
+      marginHorizontal: 16,
+      marginTop: 8,
+      paddingVertical: 12,
+      backgroundColor: '#FF6A00',
+      borderRadius: 8,
+      alignItems: 'center',
+    },
+    tempButtonText: {
+      color: '#fff',
+      fontWeight: '600',
+    },
   });
 
 export default HomeScreen;
