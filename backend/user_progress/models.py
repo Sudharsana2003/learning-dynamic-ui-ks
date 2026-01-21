@@ -60,21 +60,25 @@ class Reservation(models.Model):
         return f"{self.user.username} reserved {self.show.title}"
 
 
-class SavedEpisode(models.Model):
+class SavedShow(models.Model):
     user = models.ForeignKey(
-        CustomUser, on_delete=models.CASCADE, related_name="saved_episodes"
+        CustomUser, on_delete=models.CASCADE, related_name="saved_shows"
     )
-    episode = models.ForeignKey(
-        Episode, on_delete=models.CASCADE, related_name="saved_by_users"
+    show = models.ForeignKey(
+        Show, on_delete=models.CASCADE, related_name="saved_by_users"
     )
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        unique_together = ("user", "episode")
+        unique_together = ("user", "show")
         ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["user", "-created_at"]),
+            models.Index(fields=["show", "-created_at"]),
+        ]
 
     def __str__(self):
-        return f"{self.user_id} saved episode {self.episode_id}"
+        return f"{self.user_id} bookmarked show {self.show_id}"
 
 
 class VideoWatchHistory(models.Model):

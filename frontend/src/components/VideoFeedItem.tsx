@@ -31,6 +31,10 @@ interface VideoFeedItemProps {
     delayMs?: number
   ) => void;
   prefetchStreamForNextEpisode: (currentEpisodeId: number, allEpisodes: any[]) => Promise<void>;
+  showBookmarkState: { showId: number; isBookmarked: boolean } | null;
+  setShowBookmarkState: React.Dispatch<
+    React.SetStateAction<{ showId: number; isBookmarked: boolean } | null>
+  >;
 }
 
 const VideoFeedItem: React.FC<VideoFeedItemProps> = React.memo(
@@ -53,6 +57,8 @@ const VideoFeedItem: React.FC<VideoFeedItemProps> = React.memo(
     getCachedMetadata,
     prefetchNextEpisodes,
     prefetchStreamForNextEpisode,
+    showBookmarkState,
+    setShowBookmarkState,
   }) => {
     const insets = useSafeAreaInsets();
     const safeHeight = height - insets.top - insets.bottom;
@@ -86,6 +92,8 @@ const VideoFeedItem: React.FC<VideoFeedItemProps> = React.memo(
           getCachedMetadata={getCachedMetadata}
           prefetchNextEpisodes={prefetchNextEpisodes}
           prefetchStreamForNextEpisode={prefetchStreamForNextEpisode}
+          showBookmarkState={showBookmarkState}
+          setShowBookmarkState={setShowBookmarkState}
         />
       </View>
     );

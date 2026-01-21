@@ -7,9 +7,9 @@ from .views import (
     EpisodePlaybackView,
     EpisodeUnlockViewSet,
     EpisodeVideoStreamView,
+    FollowingShowsActionsViewSet,
+    FollowingShowsView,
     HomeScreenView,
-    MyListActionsViewSet,
-    MyListView,
     ReserveShowView,
     SearchView,
     TrailerPlaybackView,
@@ -32,13 +32,15 @@ from .views import (
 # DRF Router for ViewSet-based endpoints
 router = DefaultRouter()
 router.register(r"unlocks", EpisodeUnlockViewSet, basename="episode-unlock")
-router.register(r"mylist/actions", MyListActionsViewSet, basename="mylist-actions")
+router.register(
+    r"following/actions", FollowingShowsActionsViewSet, basename="following-actions"
+)
 
 urlpatterns = [
     # API endpoints for episode unlocks (ViewSet)
     path("", include(router.urls)),
-    # MyList main endpoint (APIView for GET/DELETE)
-    path("mylist/episodes/", MyListView.as_view(), name="mylist_episodes"),
+    # Following shows endpoint
+    path("following/shows/", FollowingShowsView.as_view(), name="following_shows"),
     # User-facing content discovery endpoints
     path("home/", HomeScreenView.as_view(), name="home_screen"),
     path("home/section/", HomeScreenView.as_view(), name="home_section"),

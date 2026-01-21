@@ -5,7 +5,7 @@ from django.contrib.auth import get_user_model
 from contents.models import Episode
 from contents.serializers import EpisodeSerializer, ShowSerializer
 
-from .models import Reservation, SavedEpisode, UserEpisodeUnlock, VideoWatchHistory
+from .models import Reservation, SavedShow, UserEpisodeUnlock, VideoWatchHistory
 
 User = get_user_model()
 
@@ -88,6 +88,18 @@ class ReservationSerializer(serializers.ModelSerializer):
         fields = ["id", "show", "created_at"]
 
 
+class SavedShowSerializer(serializers.ModelSerializer):
+    show = ShowSerializer()
+
+    class Meta:
+        model = SavedShow
+        fields = ["id", "show", "created_at"]
+
+
+class ShowBookmarkRequestSerializer(serializers.Serializer):
+    show_id = serializers.IntegerField(min_value=1)
+
+
 class VideoStreamSerializer(serializers.Serializer):
     """Serializer for video streaming URLs and metadata with multi-language support"""
 
@@ -140,12 +152,16 @@ class EpisodePlaybackSerializer(serializers.Serializer):
     """Serializer for episode playback data with access control"""
 
     episode_id = serializers.IntegerField()
+    show_id = serializers.IntegerField()
     episode_title = serializers.CharField()
     show_title = serializers.CharField()
 
     # Access control
     has_access = serializers.BooleanField()
     access_reason = serializers.CharField()
+    is_show_saved = serializers.BooleanField(
+        required=False,
+    )
 
     # Video streaming data
     stream_data = VideoStreamSerializer(allow_null=True)
@@ -257,14 +273,6 @@ class EpisodeListFollowRequestSerializer(serializers.Serializer):
 class EpisodeInListStatusSerializer(serializers.Serializer):
     episode_id = serializers.IntegerField()
     in_list = serializers.BooleanField()
-
-
-class UserEpisodeListItemSerializer(serializers.ModelSerializer):
-    episode = EpisodeListSerializer(read_only=True)
-
-    class Meta:
-        model = SavedEpisode
-        fields = ("id", "episode", "created_at")
 
 
 class VideoWatchHistorySerializer(serializers.ModelSerializer):

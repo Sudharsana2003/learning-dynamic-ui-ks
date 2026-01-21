@@ -40,6 +40,11 @@ const VideoFeedScreen: React.FC = () => {
     clearError,
   } = useErrorHandling('VideoFeedScreen');
 
+  const [showBookmarkState, setShowBookmarkState] = React.useState<{
+    showId: number;
+    isBookmarked: boolean;
+  } | null>(null);
+
   // Data management hooks
   const {
     episodes,
@@ -240,6 +245,8 @@ const VideoFeedScreen: React.FC = () => {
         getCachedMetadata={getCachedMetadata}
         prefetchNextEpisodes={prefetchNextEpisodes}
         prefetchStreamForNextEpisode={prefetchStreamForNextEpisode}
+        showBookmarkState={showBookmarkState}
+        setShowBookmarkState={setShowBookmarkState}
       />
     );
   };

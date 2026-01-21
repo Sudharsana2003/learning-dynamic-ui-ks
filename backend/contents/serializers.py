@@ -19,6 +19,7 @@ class GenreSerializer(serializers.ModelSerializer):
 
 class ShowSerializer(serializers.ModelSerializer):
     genre = GenreSerializer(read_only=True)
+    episode_count = serializers.SerializerMethodField(read_only=True)
     title = serializers.SerializerMethodField()
     description = serializers.SerializerMethodField()
     trailers = serializers.SerializerMethodField()
@@ -26,6 +27,9 @@ class ShowSerializer(serializers.ModelSerializer):
     class Meta:
         model = Show
         fields = "__all__"
+
+    def get_episode_count(self, obj):
+        return obj.episodes.filter(is_active=True).count()
 
     def get_title(self, obj):
         """Return translated show title based on current language"""

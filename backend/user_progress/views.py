@@ -26,7 +26,7 @@ from core.posthog_client import capture_event
 from .models import (
     EpisodeResumeState,
     Reservation,
-    SavedEpisode,
+    SavedShow,
     UserEpisodeUnlock,
     VideoWatchHistory,
 )
@@ -39,7 +39,8 @@ from .serializers import (
     EpisodeUnlockRequestSerializer,
     LanguageSwitchRequestSerializer,
     ReservationSerializer,
-    UserEpisodeListItemSerializer,
+    SavedShowSerializer,
+    ShowBookmarkRequestSerializer,
     UserEpisodeUnlockSerializer,
     UserProgressStatsSerializer,
     VideoAccessRequestSerializer,
@@ -1067,9 +1068,17 @@ class EpisodePlaybackView(APIView):
                 user=request.user, episode=episode
             ).first()
 
+            is_show_saved = False
+            if episode.show:
+                is_show_saved = SavedShow.objects.filter(
+                    user=request.user, show=episode.show
+                ).exists()
+
             # Prepare comprehensive response (includes everything from metadata API)
             playback_data = {
                 "episode_id": episode.id,
+                "show_id": episode.show.id,
+                "is_show_saved": is_show_saved,
                 "episode_title": episode.title,
                 "show_title": episode.show.title,
                 "has_access": has_access,
@@ -2530,140 +2539,135 @@ def get_trailers_list(request, show_id):
     return Response(serializer.data)
 
 
-class MyListView(APIView):
+class FollowingShowsView(APIView):
     """
-    Manage 'My List' entries for EPISODES.
-    Base URL suggestion: /api/user_progress/mylist/episodes/
+    Manage Following Shows (user's bookmarked shows)
+    Base URL: /api/user_progress/following/shows/
     """
 
     permission_classes = [IsAuthenticated]
 
-    # GET /mylist/episodes/
+    # GET /following/shows/
     def get(self, request):
         saved_qs = (
-            SavedEpisode.objects.filter(user=request.user)
-            .select_related("episode", "episode__show")
+            SavedShow.objects.filter(user=request.user)
+            .select_related("show")
             .order_by("-created_at")
         )
 
-        if saved_qs.exists():
-            following_serializer = UserEpisodeListItemSerializer(
-                saved_qs, many=True, context={"request": request}
-            )
-            return Response(
-                {
-                    "following": following_serializer.data,
-                    "trending": [],  # Empty when user has following content
-                },
-                status=status.HTTP_200_OK,
-            )
+        following_serializer = SavedShowSerializer(
+            saved_qs, many=True, context={"request": request}
+        )
 
         trending_qs = (
             Show.objects.filter(is_active=True)
-            .annotate(saved_count=Count("episodes__saved_by_users"))
-            .order_by("-saved_count")[:9]
+            .annotate(total_show_views=Sum("episodes__total_views"))
+            .order_by("-total_show_views")[:9]
         )
+        from contents.serializers import ShowListSerializer
+
         trending_serializer = ShowListSerializer(
             trending_qs, many=True, context={"request": request}
         )
 
         return Response(
             {
-                "following": [],  # Empty when no following content
+                "following": following_serializer.data,
                 "trending": trending_serializer.data,
             },
             status=status.HTTP_200_OK,
         )
 
-    # DELETE /mylist/episodes/ (bulk removal)
+    # DELETE /following/shows/ (bulk removal)
     def delete(self, request):
-        """
-        Bulk remove episodes from user's list.
-        Expected request body: {"episode_ids": [1, 2, 3, ...]}
-        """
-        episode_ids = request.data.get("episode_ids", [])
+        show_ids = request.data.get("show_ids", [])
 
-        if not episode_ids or not isinstance(episode_ids, list):
+        if not show_ids or not isinstance(show_ids, list):
             return Response(
-                {"error": "episode_ids array is required"},
+                {"error": "show_ids array is required"},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
         try:
-            # Convert to integers and validate
-            episode_ids = [int(eid) for eid in episode_ids]
+            show_ids = [int(sid) for sid in show_ids]
         except (ValueError, TypeError):
             return Response(
-                {"error": "episode_ids must be an array of integers"},
+                {"error": "show_ids must be an array of integers"},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        # Find existing saved episodes before deletion
-        existing = set(
-            SavedEpisode.objects.filter(
-                user=request.user, episode_id__in=episode_ids
-            ).values_list("episode_id", flat=True)
-        )
-
-        # Perform bulk deletion
-        deleted_count, _ = SavedEpisode.objects.filter(
-            user=request.user, episode_id__in=episode_ids
+        deleted_count, _ = SavedShow.objects.filter(
+            user=request.user, show_id__in=show_ids
         ).delete()
 
-        removed_ids = sorted(existing)
-
         return Response(
-            {"message": f"Removed {len(removed_ids)} episodes from My List"},
+            {"message": f"Removed {len(show_ids)} shows from Following"},
             status=status.HTTP_200_OK,
         )
 
 
-class MyListActionsViewSet(viewsets.ViewSet):
-    """
-    Action-based endpoints for MyList operations (add, remove, status)
-    """
-
+class FollowingShowsActionsViewSet(viewsets.GenericViewSet):
     permission_classes = [IsAuthenticated]
+    queryset = SavedShow.objects.all()
 
-    # POST /mylist/episodes/add/
+    # POST /following/actions/add/
     @action(detail=False, methods=["post"], url_path="add")
     def add(self, request):
-        ser = EpisodeListFollowRequestSerializer(data=request.data)
+        ser = ShowBookmarkRequestSerializer(data=request.data)
         ser.is_valid(raise_exception=True)
-        episode_id = ser.validated_data["episode_id"]
+        show_id = ser.validated_data["show_id"]
 
-        episode = get_object_or_404(Episode, id=episode_id, is_active=True)
-        obj, created = SavedEpisode.objects.get_or_create(
-            user=request.user, episode=episode
-        )
+        show = get_object_or_404(Show, id=show_id, is_active=True)
+        obj, created = SavedShow.objects.get_or_create(user=request.user, show=show)
 
-        # Track episode saved/bookmarked
         if created:
             capture_event(
-                "episode_saved",
+                "show_bookmarked",
                 request.user.id,
                 {
-                    "episode_id": episode.id,
-                    "episode_title": episode.title,
-                    "show_name": episode.show.title if episode.show else "Unknown",
+                    "show_id": show.id,
+                    "show_title": show.title,
+                    "genre": show.genre.name if show.genre else "Unknown",
                 },
             )
 
         return Response(
-            {"episode_id": episode.id, "in_list": True, "created": created},
+            {"show_id": show.id, "bookmarked": True, "created": created},
             status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
         )
 
-    # GET /mylist/episodes/status/<episode_id>/
-    @action(detail=False, methods=["get"], url_path=r"status/(?P<episode_id>\d+)")
-    def status(self, request, episode_id=None):
-        in_list = SavedEpisode.objects.filter(
-            user=request.user, episode_id=episode_id
-        ).exists()
-        ser = EpisodeInListStatusSerializer(
-            {"episode_id": int(episode_id), "in_list": in_list}
+    # DELETE /following/actions/remove/<show_id>/
+    @action(detail=False, methods=["delete"], url_path=r"remove/(?P<show_id>\d+)")
+    def remove(self, request, show_id=None):
+        show = get_object_or_404(Show, id=show_id, is_active=True)
+
+        deleted_count, _ = SavedShow.objects.filter(
+            user=request.user, show=show
+        ).delete()
+
+        if deleted_count > 0:
+            capture_event(
+                "show_unbookmarked",
+                request.user.id,
+                {
+                    "show_id": show.id,
+                    "show_title": show.title,
+                    "genre": show.genre.name if show.genre else "Unknown",
+                },
+            )
+            return Response(
+                {
+                    "show_id": show.id,
+                    "bookmarked": False,
+                    "message": "Show removed from Following",
+                },
+                status=status.HTTP_200_OK,
+            )
+
+        return Response(
+            {"error": "Show not found in Following"},
+            status=status.HTTP_404_NOT_FOUND,
         )
-        return Response(ser.data)
 
 
 # Continue Watching API Views

@@ -30,14 +30,16 @@ import ReservedEmptyIcon from '@assets/MyList/ReservedEmpty.svg';
 import FollowingIllustration from '@assets/emptyStates/followingIllustration.svg';
 
 import { LinearGradient } from 'expo-linear-gradient';
+import AddToListIcon from '@assets/MyList/Add to list.svg';
 
 import {
   deleteReservedShows,
-  getMyListEpisodes,
+  getFollowingShows,
   getReservedShows,
-  removeEpisodesFromMyList,
   getWatchHistory,
   deleteWatchHistory,
+  unbookmarkShow,
+  removeShowsFromFollowing,
 } from 'api/mylist';
 
 import { useNavigation, useRoute, RouteProp, useFocusEffect } from '@react-navigation/native';
@@ -54,20 +56,22 @@ import { ThemeColors } from '../theme/colors';
 
 type TabKey = 'following' | 'history' | 'reserved';
 
-type FollowingItem = {
-  id: number;
-  episode: {
+type FollowingShow = {
+  id?: number;
+  title?: string;
+  thumbnail?: string | null;
+  genre?: { name?: string } | null;
+  description?: string;
+  episode_count?: number;
+  show?: {
     id: number;
     title: string;
-    episode_number: number;
-    show?: {
-      id: number;
-      title: string;
-      thumbnail?: string | null;
-      genre?: { name?: string } | null;
-    } | null;
+    thumbnail?: string | null;
+    genre?: { name?: string } | null;
+    description?: string;
+    episode_count?: number;
   };
-  created_at: string;
+  created_at?: string;
 };
 
 type HistoryItem = {
@@ -181,62 +185,74 @@ const FollowingListItem = React.memo(
     t,
     colors,
     styles,
+    onBookmarkPress,
+    navigation,
   }: any) => {
     const ep = item.episode;
+    const showId = item.show?.id || item.id;
     return (
       <TouchableOpacity
-        onPressIn={onPressIn}
-        onPressOut={onPressOut}
         onPress={() => {
           if (inChoose) {
-            onToggleSelect(ep.id, 'item_press');
+            onToggleSelect(showId);
           } else {
-            const showId = ep.show?.id;
-            if (showId) {
-              onNavigate('VideoFeedScreen', { showId, episodeId: ep.id });
-            }
+            navigation.navigate('VideoFeedScreen', { showId });
           }
         }}
-        onLongPress={onLongPress}
+        style={styles.rowContainer}
         activeOpacity={0.8}
-        style={styles?.row}
       >
         {inChoose && (
-          <TouchableOpacity
-            onPress={() => onToggleSelect(ep.id, 'checkbox')}
-            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-          >
-            {isChecked ? (
-              <CircleTickIcon width={scaleSize(22)} height={scaleSize(22)} />
-            ) : (
-              <UnTickIcon
-                width={scaleSize(22)}
-                height={scaleSize(22)}
-                color={colors?.icon?.secondary}
-              />
-            )}
+          <TouchableOpacity onPress={() => onToggleSelect(item.id)}>
+            {isChecked ? <CircleTickIcon /> : <UnTickIcon />}
           </TouchableOpacity>
         )}
+
         <View style={[styles?.poster, { backgroundColor: colors?.background?.tertiary }]}>
           <Image
-            source={{ uri: ep.show?.thumbnail || '' }}
-            style={styles?.image}
-            resizeMode="cover"
+            source={{ uri: item.show?.thumbnail || item.thumbnail || '' }}
+            style={styles.image}
           />
         </View>
+
         <View style={{ flex: 1 }}>
-          <GlobalText style={[typography.bodyText, { color: colors?.text?.primary }]}>
-            {ep.show?.title ?? t('my_list_screen.untitled_show')}
+          <GlobalText style={styles.titleText} numberOfLines={1}>
+            {item.show?.title || item.title}
           </GlobalText>
-          <GlobalText style={[typography.bodyText, { color: colors?.text?.muted }]}>
-            {ep.title
-              ? `${t('my_list_screen.ep_prefix')}${ep.episode_number}: ${ep.title}`
-              : `${t('my_list_screen.ep_prefix')}${ep.episode_number}`}
-          </GlobalText>
-          <GlobalText style={[typography.bodyText, { color: colors?.text?.muted }]}>
-            {ep.show?.genre?.name || '—'}
-          </GlobalText>
+
+          {(item.show?.description || item.description) && (
+            <GlobalText style={styles.descriptionText} numberOfLines={2}>
+              {item.show?.description || item.description}
+            </GlobalText>
+          )}
+
+          <View style={styles.metaRow}>
+            {(item.show?.genre?.name || item.genre?.name) && (
+              <GlobalText style={styles.genreText}>
+                {item.show?.genre?.name || item.genre?.name}
+              </GlobalText>
+            )}
+
+            {(item.show?.episode_count > 0 || item.episode_count > 0) && (
+              <View style={styles.episodeBadge}>
+                <GlobalText style={styles.episodeText}>
+                  {item.show?.episode_count || item.episode_count} episodes
+                </GlobalText>
+              </View>
+            )}
+          </View>
         </View>
+        <TouchableOpacity
+          onPress={(e) => {
+            e.stopPropagation?.();
+            onBookmarkPress(item.show?.id || item.id);
+            Haptics.selectionAsync();
+          }}
+          style={styles.addToListIcon}
+          activeOpacity={0.7}
+        >
+          <AddToListIcon width={18} height={23} fill="#CF2E4E" />
+        </TouchableOpacity>
       </TouchableOpacity>
     );
   }
@@ -249,9 +265,10 @@ const FollowingTabContent = React.memo(
     refreshing,
     trending,
     isChoosing,
-    selectedEpisodes,
+    selectedShows,
     onRefresh,
     onToggleSelect,
+    onBookmarkPress,
     enterChoose,
     navigation,
     t,
@@ -263,44 +280,22 @@ const FollowingTabContent = React.memo(
     const ItemSeparator = useCallback(() => <View style={{ height: scaleSize(35) }} />, []);
 
     const renderItem = useCallback(
-      ({ item }: { item: FollowingItem }) => {
-        const isChecked = selectedEpisodes.includes(item.episode.id);
-        const ep = item.episode;
+      ({ item }: { item: FollowingShow }) => {
+        const isChecked = selectedShows.includes(item.id || item.show?.id);
 
         return (
           <FollowingListItem
             item={item}
             inChoose={isChoosing}
             isChecked={isChecked}
-            onToggleSelect={onToggleSelect}
-            onNavigate={navigation.navigate}
-            t={t}
-            colors={colors}
+            onToggleSelect={() => onToggleSelect(item.id || item.show?.id)}
+            onBookmarkPress={onBookmarkPress}
+            navigation={navigation}
             styles={styles}
-            onLongPress={() => {
-              if (!isChoosing) {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-                enterChoose();
-                activePressRef.current = { id: ep.id, ts: Date.now() };
-                requestAnimationFrame(() => {
-                  onToggleSelect(ep.id, 'long_press');
-                });
-              }
-            }}
-            onPressIn={(event: any) => {
-              event?.stopPropagation?.();
-              activePressRef.current = { id: ep.id, ts: Date.now() };
-            }}
-            onPressOut={(event: any) => {
-              event?.stopPropagation?.();
-              setTimeout(() => {
-                activePressRef.current = null;
-              }, 50);
-            }}
           />
         );
       },
-      [isChoosing, selectedEpisodes, navigation, enterChoose, onToggleSelect, t, colors]
+      [isChoosing, selectedShows, onToggleSelect, onBookmarkPress, navigation]
     );
 
     const navigateToHome = () => {
@@ -319,6 +314,27 @@ const FollowingTabContent = React.memo(
       // In choose mode with no data - show simple empty state
       if (isChoosing) {
         return <EmptySelectionState message={t('my_list_screen.no_items_to_select')} />;
+      }
+
+      if (trending.length > 0) {
+        return (
+          <ScrollView
+            style={{ backgroundColor: colors?.background?.primary, flex: 1 }}
+            contentContainerStyle={{
+              paddingTop: scaleSize(8),
+              paddingBottom: scaleSize(80),
+            }}
+            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+          >
+            <TrendingSection
+              title={t('my_list_screen.most_trending_title')}
+              data={trending}
+              onPressCard={(show) => {
+                navigation.navigate('VideoFeedScreen', { showId: show.id });
+              }}
+            />
+          </ScrollView>
+        );
       }
 
       return (
@@ -348,15 +364,6 @@ const FollowingTabContent = React.memo(
               </LinearGradient>
             </TouchableOpacity>
           </View>
-          {trending.length > 0 && (
-            <TrendingSection
-              title={t('my_list_screen.most_trending_title')}
-              data={trending}
-              onPressCard={(show) => {
-                navigation.navigate('VideoFeedScreen', { showId: show.id });
-              }}
-            />
-          )}
         </ScrollView>
       );
     }
@@ -365,8 +372,8 @@ const FollowingTabContent = React.memo(
       <FlatList
         ref={listRef}
         data={data}
-        extraData={selectedEpisodes}
-        keyExtractor={(i) => `episode:${i.episode.id}`}
+        extraData={selectedShows}
+        keyExtractor={(i) => `show:${i.id}`}
         renderItem={renderItem}
         ItemSeparatorComponent={ItemSeparator}
         removeClippedSubviews={false}
@@ -382,11 +389,19 @@ const FollowingTabContent = React.memo(
         refreshing={false}
         onRefresh={onRefresh}
         ListFooterComponent={
-          <View style={{ alignItems: 'center', paddingVertical: scaleSize(24) }}>
-            <GlobalText style={[typography.bodyText, { color: colors?.text?.disabled }]}>
-              {t('my_list_screen.no_more_content')}
-            </GlobalText>
-          </View>
+          <>
+            {trending.length > 0 && (
+              <View style={{ marginTop: scaleSize(16), marginHorizontal: -scaleSize(16) }}>
+                <TrendingSection
+                  title={t('my_list_screen.most_trending_title')}
+                  data={trending}
+                  onPressCard={(show) => {
+                    navigation.navigate('VideoFeedScreen', { showId: show.id });
+                  }}
+                />
+              </View>
+            )}
+          </>
         }
       />
     );
@@ -755,7 +770,7 @@ export default function MyListScreen() {
   const initialTab = route.params?.initialTab || 'following';
 
   const [tabKey, setTabKey] = useState<TabKey>(initialTab);
-  const [following, setFollowing] = useState<FollowingItem[]>([]);
+  const [following, setFollowing] = useState<FollowingShow[]>([]);
   const [loadingFollowing, setLoadingFollowing] = useState(false);
   const [trending, setTrending] = useState<TrendingShow[]>([]);
   const [reserved, setReserved] = useState<ReservationItem[]>([]);
@@ -767,7 +782,6 @@ export default function MyListScreen() {
   const [loadingMoreHistory, setLoadingMoreHistory] = useState(false);
   const [isChoosing, setChoosing] = useState(false);
 
-  const [selectedEpisodes, setSelectedEpisodes] = useState<number[]>([]);
   const [selectedShows, setSelectedShows] = useState<number[]>([]);
   const [selectedHistory, setSelectedHistory] = useState<number[]>([]);
 
@@ -777,7 +791,7 @@ export default function MyListScreen() {
     [key: string]: number;
   }>({});
 
-  const followingListRef = useRef<FlatList<FollowingItem>>(null);
+  const followingListRef = useRef<FlatList<FollowingShow>>(null);
   const activePress = useRef<{ id: number; ts: number } | null>(null);
   const lastToggleCall = useRef<{ id: number; timestamp: number } | null>(null);
   const frameProcessedIds = useRef<Set<number>>(new Set());
@@ -832,21 +846,13 @@ export default function MyListScreen() {
   const fetchFollowing = useCallback(async () => {
     setLoadingFollowing(true);
     try {
-      const res = await getMyListEpisodes();
-      if (res.data && Array.isArray(res.data)) {
-        setFollowing(res.data);
-        setTrending([]);
-      } else if (res.data && typeof res.data === 'object' && res.data.following !== undefined) {
-        setFollowing(res.data.following || []);
-        setTrending(res.data.trending || []);
-      } else {
-        setFollowing([]);
-        setTrending([]);
-      }
+      const res = await getFollowingShows();
+      setFollowing(res.data?.following || []);
+      setTrending(res.data?.trending || []);
     } catch (error) {
       handleError(error, 'fetchFollowing', {
         showAlert: true,
-        fallbackMessage: t('my_list_screen.failed_to_load_saved_episodes'),
+        fallbackMessage: t('my_list_screen.failed_to_load_following'),
       });
     } finally {
       setLoadingFollowing(false);
@@ -946,7 +952,7 @@ export default function MyListScreen() {
       lastToggleCall.current = { id, timestamp: now };
 
       if (tabKey === 'following') {
-        setSelectedEpisodes((prev) =>
+        setSelectedShows((prev) =>
           prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
         );
       } else if (tabKey === 'reserved') {
@@ -964,14 +970,12 @@ export default function MyListScreen() {
 
   const enterChoose = useCallback(() => {
     setChoosing(true);
-    setSelectedEpisodes([]);
     setSelectedShows([]);
     setSelectedHistory([]);
   }, []);
 
   const exitChoose = useCallback(() => {
     setChoosing(false);
-    setSelectedEpisodes([]);
     setSelectedShows([]);
     setSelectedHistory([]);
   }, []);
@@ -990,11 +994,11 @@ export default function MyListScreen() {
   const onRemoveConfirmed = async () => {
     try {
       if (tabKey === 'following') {
-        if (!selectedEpisodes.length) return;
-        await removeEpisodesFromMyList(selectedEpisodes);
-        await trackEvent('episodes_removed_from_mylist', {
-          count: selectedEpisodes.length,
-          episode_ids: selectedEpisodes,
+        if (!selectedShows.length) return;
+        await removeShowsFromFollowing(selectedShows);
+        await trackEvent('shows_removed_from_following', {
+          count: selectedShows.length,
+          show_ids: selectedShows,
           platform: Platform.OS,
         });
         await fetchFollowing();
@@ -1027,9 +1031,29 @@ export default function MyListScreen() {
     }
   };
 
+  const handleBookmarkShow = useCallback(
+    async (showId: number) => {
+      try {
+        await unbookmarkShow(showId);
+        await trackEvent('show_unbookmarked', {
+          show_id: showId,
+          from: 'my_list_following',
+          platform: Platform.OS,
+        });
+        setFollowing((prev) => prev.filter((item) => (item.show?.id || item.id) !== showId));
+      } catch (error) {
+        handleError(error, 'handleBookmarkShow', {
+          showAlert: true,
+          fallbackMessage: t('my_list_screen.failed_to_unbookmark_show'),
+        });
+      }
+    },
+    [handleError, t]
+  );
+
   const removeDisabled = () => {
     if (!isChoosing) return true;
-    if (tabKey === 'following') return selectedEpisodes.length === 0;
+    if (tabKey === 'following') return selectedShows.length === 0;
     else if (tabKey === 'reserved') return selectedShows.length === 0;
     else return selectedHistory.length === 0;
   };
@@ -1196,9 +1220,10 @@ export default function MyListScreen() {
               refreshing={refreshing}
               trending={trending}
               isChoosing={isChoosing}
-              selectedEpisodes={selectedEpisodes}
+              selectedShows={selectedShows}
               onRefresh={onRefresh}
               onToggleSelect={toggleSelect}
+              onBookmarkPress={handleBookmarkShow}
               enterChoose={enterChoose}
               navigation={navigation}
               t={t}
@@ -1329,12 +1354,11 @@ const createStyles = (colors: ThemeColors) =>
     },
     row: { flexDirection: 'row', gap: scaleSize(12), alignItems: 'center' },
     poster: {
-      width: scaleSize(58),
-      height: scaleSize(78),
-      borderRadius: scaleSize(8),
+      width: 81.48,
+      height: 113.83,
+      borderRadius: 8,
       backgroundColor: '#202020',
-      alignItems: 'center',
-      justifyContent: 'center',
+      overflow: 'hidden',
     },
     genre: { color: '#929596', marginTop: scaleSize(2) },
     ep: { color: '#929596', marginTop: scaleSize(4) },
@@ -1453,4 +1477,72 @@ const createStyles = (colors: ThemeColors) =>
       justifyContent: 'center',
     },
     exploreButtonText: { ...typography.bodyText, color: 'white' },
+    textBox: {
+      width: 284.52,
+      height: 100,
+      gap: 8,
+    },
+    titleText: {
+      fontFamily: 'Roboto',
+      fontWeight: '400',
+      fontSize: 16,
+      lineHeight: 16,
+      color: '#FFFFFF',
+    },
+    descriptionText: {
+      fontFamily: 'Roboto',
+      fontWeight: '400',
+      fontSize: 16,
+      lineHeight: 16,
+      color: '#929596',
+      marginTop: 8,
+    },
+    metaRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      marginTop: 8,
+    },
+
+    genreText: {
+      fontFamily: 'Roboto',
+      fontWeight: '400',
+      fontSize: 16,
+      lineHeight: 16,
+      color: '#5C5C5C',
+    },
+
+    episodeBadge: {
+      backgroundColor: '#2A2A2A',
+      borderRadius: 5,
+      paddingTop: scaleSize(2),
+      paddingRight: scaleSize(6),
+      paddingBottom: scaleSize(2),
+      paddingLeft: scaleSize(6),
+      gap: scaleSize(4),
+    },
+
+    episodeText: {
+      fontFamily: 'Roboto',
+      fontWeight: '400',
+      fontSize: 16,
+      lineHeight: 16,
+      color: '#929596',
+    },
+    rowContainer: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      position: 'relative', // ✅ anchor for absolute icon
+      gap: 12,
+      width: '100%',
+      paddingRight: 60,
+    },
+
+    addToListIcon: {
+      position: 'absolute',
+      right: 24,
+      top: 0, // ✅ start from top of row
+      marginTop: 2, // ✅ fine-tune to match title baseline
+      opacity: 1,
+    },
   });

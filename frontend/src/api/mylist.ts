@@ -1,16 +1,7 @@
 import apiClient from 'api/apiClient';
 
-// Get user's my list episodes
-export const getMyListEpisodes = () => apiClient.get('/user_progress/mylist/episodes/');
-
 // Get user's reserved shows
 export const getReservedShows = () => apiClient.get('/user_progress/reserve/');
-
-// Remove episode(s) from my list - handles both single episode and arrays
-export const removeEpisodesFromMyList = (episodeIds: number[]) =>
-  apiClient.delete('/user_progress/mylist/episodes/', {
-    data: { episode_ids: episodeIds },
-  });
 
 // Delete reserved shows
 export const deleteReservedShows = (showIds: number[]) =>
@@ -28,3 +19,18 @@ export const deleteWatchHistory = async (watchHistoryIds: number[]) => {
     data: { watch_history_ids: watchHistoryIds },
   });
 };
+
+export const getFollowingShows = () => apiClient.get('/user_progress/following/shows/');
+
+export const bookmarkShow = (showId: number) =>
+  apiClient.post('/user_progress/following/actions/add/', {
+    show_id: showId,
+  });
+
+export const unbookmarkShow = (showId: number) =>
+  apiClient.delete(`/user_progress/following/actions/remove/${showId}/`);
+
+export const removeShowsFromFollowing = (showIds: number[]) =>
+  apiClient.delete('/user_progress/following/shows/', {
+    data: { show_ids: showIds },
+  });

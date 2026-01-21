@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { View, Share, BackHandler, Platform, Animated } from 'react-native';
 import GlobalText from '../components/common/GlobalText';
 import { useNavigation } from '@react-navigation/native'; // 1. Add useNavigation
@@ -10,7 +10,6 @@ import { useVideoPlayer } from 'expo-video';
 import * as Haptics from 'expo-haptics';
 import Slider from '@react-native-community/slider';
 import { spendCoins } from '../api/coin';
-import { MyListStatusManager } from '../utils/myListStatusManager';
 import { useUserPreferences } from '../contexts/UserPreferencesContext';
 import { useUserBalance } from '../contexts/UserBalanceContext';
 import { useLanguages } from '../contexts/LanguagesContext';
@@ -32,14 +31,8 @@ import UnlockSuccessModal from '@components/video/UnlockSuccessModal';
 import BuyCoinsModal from '@components/video/BuyCoinsModal';
 import VideoProgressTracker from '../components/video/VideoProgressTracker';
 import { typography } from 'theme/typography';
-import {
-  addEpisodeToMyList,
-  getMyListEpisodeStatus,
-  getVideoStream,
-  switchVideoLanguage,
-  sendQualityAnalytics,
-} from 'api/video';
-import { removeEpisodesFromMyList } from 'api/mylist';
+import { getVideoStream, switchVideoLanguage, sendQualityAnalytics } from 'api/video';
+import { bookmarkShow, unbookmarkShow } from 'api/mylist';
 import { PLAYBACK_SPEEDS, DEFAULT_QUALITY } from 'manualData/VideoPlayer';
 import {
   QUALITY_BANDWIDTH_MAP,
@@ -50,6 +43,7 @@ import {
 } from '../utils/qualityBandwidthUtils';
 import { useVideoAnalytics } from '../hooks/useAnalytics';
 import AnalyticsService from '../services/AnalyticsService';
+import { trackEvent } from '../services/posthog';
 import { usePerformanceAnalytics } from '../hooks/usePerformanceAnalytics';
 import { useErrorHandling } from '../hooks/useErrorHandling';
 import { useSafeExpoVideoControls } from '../hooks/useSafeExpoVideoControls';
@@ -100,6 +94,10 @@ type VideoScreenProps = {
     delayMs?: number
   ) => void;
   prefetchStreamForNextEpisode: (currentEpisodeId: number, allEpisodes: any[]) => Promise<void>;
+  showBookmarkState: { showId: number; isBookmarked: boolean } | null;
+  setShowBookmarkState: React.Dispatch<
+    React.SetStateAction<{ showId: number; isBookmarked: boolean } | null>
+  >;
 };
 
 import { LANGUAGE_NAMES } from '../manualData/VideoPlayer';
@@ -123,6 +121,8 @@ const VideoScreen = ({
   getCachedMetadata,
   prefetchNextEpisodes,
   prefetchStreamForNextEpisode,
+  showBookmarkState,
+  setShowBookmarkState,
 }: VideoScreenProps) => {
   const navigation = useNavigation(); // Get navigation object
   const { showPopupWithAutoClose } = usePopup();
@@ -187,9 +187,16 @@ const VideoScreen = ({
   // Get user balance from context (replaces manual state management)
   const { balance: userBalance, refreshBalance, spendCoins: deductCoins } = useUserBalance();
 
-  // --- My List state (server-backed) ---
-  const [isInList, setIsInList] = useState(false);
+  const [showId, setShowId] = useState<number | null>(null);
+  const [localIsInList, setLocalIsInList] = useState(false);
 
+  useEffect(() => {
+    if (showBookmarkState?.showId === showId) {
+      setLocalIsInList(showBookmarkState.isBookmarked);
+    }
+  }, [showBookmarkState, showId]);
+
+  const isInList = localIsInList;
   const [streamData, setStreamData] = useState<any>(episodePlayback?.stream_data ?? null);
   const [loadingStream, setLoadingStream] = useState(false);
 
@@ -395,41 +402,32 @@ const VideoScreen = ({
     initializePlayerSource();
   }, [player, streamData?.stream_url, episodeId, isActive, loadingStream, safePause]);
 
-  // Non-blocking MyList status management with smart caching
   useEffect(() => {
-    if (!episodeId || !isActive) return;
-    const statusManager = MyListStatusManager.getInstance();
-    let cancelled = false;
+    if (!isActive) return;
 
-    const { immediate, update } = statusManager.getStatus(episodeId.toString(), (id) =>
-      getMyListEpisodeStatus(parseInt(id))
-    );
+    const newShowId = episodePlayback?.show_id;
 
-    // Use immediate cached value if available
-    if (immediate !== null) {
-      setIsInList(immediate);
+    if (!newShowId) {
+      setShowId(null);
+      return;
     }
 
-    // Update with fresh data in background
-    const startTime = Date.now();
-    update
-      .then((isInList) => {
-        if (!cancelled) {
-          const fetchTime = Date.now() - startTime;
-          setIsInList(isInList);
-        }
-      })
-      .catch((error) => {
-        const fetchTime = Date.now() - startTime;
-        if (!cancelled) {
-          setIsInList(false);
-        }
-      });
+    if (newShowId === showId) {
+      return;
+    }
+    setShowId(newShowId);
 
-    return () => {
-      cancelled = true;
-    };
-  }, [episodeId]);
+    if (showBookmarkState?.showId === newShowId) {
+      setLocalIsInList(showBookmarkState?.isBookmarked ?? false);
+      return;
+    }
+
+    const bookmarkStatus = episodePlayback?.is_show_saved === true;
+    setLocalIsInList(bookmarkStatus);
+    if (setShowBookmarkState) {
+      setShowBookmarkState({ showId: newShowId, isBookmarked: bookmarkStatus });
+    }
+  }, [isActive, episodePlayback?.show_id, episodePlayback?.is_show_saved, showId]);
 
   // Notify parent component about modal state changes to control FlatList scrolling
   useEffect(() => {
@@ -460,39 +458,76 @@ const VideoScreen = ({
   }, [playerInitialized, pendingPlaybackResumption, userPaused, isLocked]);
 
   const addToList = async () => {
-    // Optimistic update: change UI immediately
-    setIsInList(true);
-    MyListStatusManager.getInstance().updateCache(episodeId.toString(), true);
+    if (!showId) {
+      handleError(new Error('Show ID not available'), 'VideoScreen.addToList', {
+        showAlert: true,
+        fallbackMessage: 'Unable to bookmark show. Please try again.',
+      });
+      return;
+    }
+
+    // Optimistic update: update local state immediately for instant UI feedback
+    setLocalIsInList(true);
+
+    // Also update shared parent state (applies to all episodes)
+    if (setShowBookmarkState) {
+      setShowBookmarkState({ showId, isBookmarked: true });
+    }
 
     // Call API in background
     try {
-      await addEpisodeToMyList(episodeId);
+      await bookmarkShow(showId);
+      await trackEvent('show_bookmarked_from_video', {
+        show_id: showId,
+        episode_id: episodeId,
+      });
     } catch (e) {
       // Revert on failure
-      setIsInList(false);
-      MyListStatusManager.getInstance().updateCache(episodeId.toString(), false);
+      setLocalIsInList(false);
+      if (setShowBookmarkState) {
+        setShowBookmarkState({ showId, isBookmarked: false });
+      }
       handleError(e, 'VideoScreen.addToList', {
         showAlert: true,
-        fallbackMessage: 'Failed to add episode to My List. Please try again.',
+        fallbackMessage: 'Failed to bookmark show. Please try again.',
         retryCallback: addToList,
       });
     }
   };
 
   const removeFromList = async () => {
-    setIsInList(false);
-    MyListStatusManager.getInstance().updateCache(episodeId.toString(), false);
+    if (!showId) {
+      handleError(new Error('Show ID not available'), 'VideoScreen.removeFromList', {
+        showAlert: true,
+        fallbackMessage: 'Unable to remove bookmark. Please try again.',
+      });
+      return;
+    }
+
+    // Optimistic update: update local state immediately for instant UI feedback
+    setLocalIsInList(false);
+
+    // Also update shared parent state (applies to all episodes)
+    if (setShowBookmarkState) {
+      setShowBookmarkState({ showId, isBookmarked: false });
+    }
 
     // Call API in background
     try {
-      await removeEpisodesFromMyList([episodeId]);
+      await unbookmarkShow(showId);
+      await trackEvent('show_unbookmarked_from_video', {
+        show_id: showId,
+        episode_id: episodeId,
+      });
     } catch (e) {
       // Revert on failure
-      setIsInList(true);
-      MyListStatusManager.getInstance().updateCache(episodeId.toString(), true);
+      setLocalIsInList(true);
+      if (setShowBookmarkState) {
+        setShowBookmarkState({ showId, isBookmarked: true });
+      }
       handleError(e, 'VideoScreen.removeFromList', {
         showAlert: true,
-        fallbackMessage: 'Failed to remove episode from My List. Please try again.',
+        fallbackMessage: 'Failed to remove bookmark. Please try again.',
         retryCallback: removeFromList,
       });
     }
