@@ -2564,7 +2564,6 @@ class FollowingShowsView(APIView):
             .annotate(total_show_views=Sum("episodes__total_views"))
             .order_by("-total_show_views")[:9]
         )
-        from contents.serializers import ShowListSerializer
 
         trending_serializer = ShowListSerializer(
             trending_qs, many=True, context={"request": request}

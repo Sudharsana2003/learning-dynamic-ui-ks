@@ -25,7 +25,6 @@ import MenuIcon from '@assets/MyList/MultiselectIcon.svg';
 import CircleTickIcon from '@assets/MyList/CircleTickIcon.svg';
 import UnTickIcon from '@assets/MyList/CircleUncheckIcon.svg';
 import RightArrowIcon from '@assets/videoPlayer/RightFullArrowIcon.svg';
-import WatchHistoryEmptyIcon from '@assets/MyList/watchHistory.svg';
 import ReservedEmptyIcon from '@assets/MyList/ReservedEmpty.svg';
 import FollowingIllustration from '@assets/emptyStates/followingIllustration.svg';
 
@@ -52,67 +51,16 @@ import { scaleSize, scaleFontSize, getResponsiveSpacing } from '../utils/respons
 
 import { trackEvent, trackScreenView } from '@/services/posthog';
 import TrendingSection from '../components/myList/TrendingSection';
+import HistoryTabContent from '../components/myList/HistoryTabContent';
 import { ThemeColors } from '../theme/colors';
-
-type TabKey = 'following' | 'history' | 'reserved';
-
-type FollowingShow = {
-  id?: number;
-  title?: string;
-  thumbnail?: string | null;
-  genre?: { name?: string } | null;
-  description?: string;
-  episode_count?: number;
-  show?: {
-    id: number;
-    title: string;
-    thumbnail?: string | null;
-    genre?: { name?: string } | null;
-    description?: string;
-    episode_count?: number;
-  };
-  created_at?: string;
-};
-
-type HistoryItem = {
-  id: number;
-  episode: {
-    id: number;
-    title: string;
-    episode_number: number;
-    show?: {
-      id: number;
-      title: string;
-      thumbnail?: string | null;
-      genre?: { name?: string } | null;
-    } | null;
-  };
-  last_position: number;
-  total_duration: number;
-  watch_percentage: number;
-  completed: boolean;
-  watched_at: string;
-};
-
-type ReservationItem = {
-  id: number;
-  show: {
-    id: number;
-    title: string;
-    thumbnail?: string | null;
-    genre?: { name?: string } | null;
-    is_coming_soon?: boolean;
-  };
-  created_at: string;
-};
-
-type TrendingShow = {
-  id: number;
-  title: string;
-  thumbnail?: string | null;
-  genre?: { name?: string } | null;
-  is_coming_soon?: boolean;
-};
+import {
+  TabKey,
+  FollowingItem,
+  HistoryItem,
+  ReservationItem,
+  TrendingShow,
+  FollowingShow,
+} from '../types/myList';
 
 const Tab = createMaterialTopTabNavigator<{
   following: undefined;
@@ -209,10 +157,9 @@ const FollowingListItem = React.memo(
         )}
 
         <View style={[styles?.poster, { backgroundColor: colors?.background?.tertiary }]}>
-          <Image
-            source={{ uri: item.show?.thumbnail || item.thumbnail || '' }}
-            style={styles.image}
-          />
+          {(item.show?.thumbnail || item.thumbnail) && (
+            <Image source={{ uri: item.show?.thumbnail || item.thumbnail }} style={styles.image} />
+          )}
         </View>
 
         <View style={{ flex: 1 }}>
@@ -336,36 +283,6 @@ const FollowingTabContent = React.memo(
           </ScrollView>
         );
       }
-
-      return (
-        <ScrollView
-          style={{ backgroundColor: colors?.background?.primary, flex: 1 }}
-          contentContainerStyle={{
-            paddingTop: scaleSize(8),
-            paddingBottom: scaleSize(80),
-          }}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
-        >
-          <View style={styles?.emptyStateContainer}>
-            <FollowingIllustration width={scaleSize(150)} height={scaleSize(150)} />
-            <GlobalText style={[styles?.emptyStateTitle, { color: colors?.text?.secondary }]}>
-              {t('my_list_screen.empty_state_title')}
-            </GlobalText>
-            <TouchableOpacity style={styles?.exploreButtonContainer} onPress={navigateToHome}>
-              <LinearGradient
-                colors={[colors?.brand?.gradientStart, colors?.brand?.gradientEnd]}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 0 }}
-                style={styles?.exploreButton}
-              >
-                <GlobalText style={styles?.exploreButtonText}>
-                  {t('my_list_screen.explore_more_button')}
-                </GlobalText>
-              </LinearGradient>
-            </TouchableOpacity>
-          </View>
-        </ScrollView>
-      );
     }
 
     return (
@@ -402,171 +319,6 @@ const FollowingTabContent = React.memo(
               </View>
             )}
           </>
-        }
-      />
-    );
-  }
-);
-
-const HistoryTabContent = React.memo(
-  ({
-    loading,
-    data,
-    refreshing,
-    loadMore,
-    isChoosing,
-    selectedHistory,
-    onRefresh,
-    onToggleSelect,
-    enterChoose,
-    navigation,
-    t,
-    activePressRef,
-    colors,
-    styles,
-  }: any) => {
-    const ItemSeparator = useCallback(() => <View style={{ height: scaleSize(35) }} />, []);
-
-    const renderItem = useCallback(
-      ({ item }: { item: HistoryItem }) => {
-        const ep = item.episode;
-        const isChecked = selectedHistory.includes(item.id);
-        return (
-          <TouchableOpacity
-            onPressIn={() => {
-              activePressRef.current = { id: item.id, ts: Date.now() };
-            }}
-            onPressOut={() => {
-              activePressRef.current = null;
-            }}
-            onPress={() => {
-              if (isChoosing) {
-                onToggleSelect(item.id, 'history_item_press');
-              } else {
-                const showId = ep.show?.id;
-                if (showId)
-                  navigation.navigate('VideoFeedScreen', {
-                    showId,
-                    episodeId: ep.id,
-                  });
-              }
-            }}
-            onLongPress={() => {
-              if (!isChoosing) {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-                enterChoose();
-                activePressRef.current = { id: item.id, ts: Date.now() };
-                requestAnimationFrame(() => onToggleSelect(item.id, 'history_long_press'));
-              }
-            }}
-            activeOpacity={0.8}
-            style={styles?.row}
-          >
-            {isChoosing && (
-              <TouchableOpacity onPress={() => onToggleSelect(item.id, 'history_checkbox')}>
-                {isChecked ? (
-                  <CircleTickIcon width={scaleSize(22)} height={scaleSize(22)} />
-                ) : (
-                  <UnTickIcon
-                    width={scaleSize(22)}
-                    height={scaleSize(22)}
-                    color={colors?.icon?.secondary}
-                  />
-                )}
-              </TouchableOpacity>
-            )}
-            <View style={[styles?.poster, { backgroundColor: colors?.background?.tertiary }]}>
-              <Image
-                source={{ uri: ep.show?.thumbnail || '' }}
-                style={styles?.image}
-                resizeMode="cover"
-              />
-            </View>
-            <View style={{ flex: 1 }}>
-              <GlobalText style={[typography.bodyText, { color: colors?.text?.primary }]}>
-                {ep.show?.title ?? t('my_list_screen.untitled_show')}
-              </GlobalText>
-              <GlobalText style={[typography.bodyText, { color: colors?.text?.muted }]}>
-                {ep.title
-                  ? `${t('my_list_screen.ep_prefix')}${ep.episode_number}: ${ep.title}`
-                  : `${t('my_list_screen.ep_prefix')}${ep.episode_number}`}
-              </GlobalText>
-              <GlobalText style={[typography.bodyText, { color: colors?.text?.muted }]}>
-                {ep.show?.genre?.name || '—'}
-              </GlobalText>
-            </View>
-          </TouchableOpacity>
-        );
-      },
-      [isChoosing, selectedHistory, t, navigation, enterChoose, onToggleSelect, colors]
-    );
-
-    if (loading && data.length === 0) return <SkeletonLoader count={6} colors={colors} />;
-
-    if (data.length === 0) {
-      // In choose mode with no data - show simple empty state
-      if (isChoosing) {
-        return <EmptySelectionState message={t('my_list_screen.no_items_to_select')} />;
-      }
-
-      return (
-        <ScrollView
-          style={{ backgroundColor: colors?.background?.primary, flex: 1 }}
-          contentContainerStyle={{
-            paddingTop: scaleSize(8),
-            paddingBottom: scaleSize(80),
-          }}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
-        >
-          <View style={styles?.emptyStateContainer}>
-            <WatchHistoryEmptyIcon width={scaleSize(150)} height={scaleSize(150)} />
-            <GlobalText style={[styles?.emptyStateTitle, { color: colors?.text?.secondary }]}>
-              No watch history found
-            </GlobalText>
-            <TouchableOpacity
-              style={styles?.exploreButtonContainer}
-              onPress={() => navigation.navigate('Home')}
-            >
-              <LinearGradient
-                colors={[colors?.brand?.gradientStart, colors?.brand?.gradientEnd]}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 0 }}
-                style={styles?.exploreButton}
-              >
-                <GlobalText style={styles?.exploreButtonText}>
-                  {t('my_list_screen.explore_more_button')}
-                </GlobalText>
-              </LinearGradient>
-            </TouchableOpacity>
-          </View>
-        </ScrollView>
-      );
-    }
-
-    return (
-      <FlatList
-        data={data}
-        extraData={selectedHistory}
-        keyExtractor={(i) => `history:${i.id}-${i.watched_at}`}
-        renderItem={renderItem}
-        ItemSeparatorComponent={ItemSeparator}
-        removeClippedSubviews={data.length > 10}
-        contentContainerStyle={{
-          paddingHorizontal: scaleSize(16),
-          paddingTop: scaleSize(8),
-          paddingBottom: scaleSize(80),
-        }}
-        style={{ backgroundColor: colors?.background?.primary }}
-        refreshing={false}
-        onRefresh={onRefresh}
-        onEndReached={loadMore}
-        onEndReachedThreshold={0.5}
-        ListFooterComponent={
-          <View style={{ alignItems: 'center', paddingVertical: scaleSize(24) }}>
-            <GlobalText style={[typography.bodyText, { color: colors?.text?.disabled }]}>
-              {t('my_list_screen.no_more_content')}
-            </GlobalText>
-          </View>
         }
       />
     );
@@ -636,11 +388,9 @@ const ReservedTabContent = React.memo(
               </TouchableOpacity>
             )}
             <View style={[styles?.poster, { backgroundColor: colors?.background?.tertiary }]}>
-              <Image
-                source={{ uri: show?.thumbnail || '' }}
-                style={styles?.image}
-                resizeMode="cover"
-              />
+              {show?.thumbnail && (
+                <Image source={{ uri: show?.thumbnail }} style={styles?.image} resizeMode="cover" />
+              )}
             </View>
             <View style={{ flex: 1 }}>
               <GlobalText style={[typography.bodyText, { color: colors?.text?.primary }]}>
@@ -1062,19 +812,13 @@ export default function MyListScreen() {
     if (isChoosing) {
       return (
         <View style={[styles.header, { backgroundColor: colors.background.primary }]}>
-          <GlobalText
-            style={[
-              typography.heading2,
-              { textAlign: 'center', flex: 1, color: colors.text.primary },
-            ]}
-          >
-            {t('my_list_screen.choose_header')}
-          </GlobalText>
-          <TouchableOpacity style={{ position: 'absolute', right: 16 }} onPress={exitChoose}>
-            <GlobalText style={[typography.heading2, { color: colors.text.primary }]}>
-              {t('common.close')}
-            </GlobalText>
-          </TouchableOpacity>
+          <View style={styles.headerSpacer} />
+          <GlobalText style={styles.chooseText}>{t('my_list_screen.choose_header')}</GlobalText>
+          <View style={styles.headerRightContainer}>
+            <TouchableOpacity onPress={exitChoose}>
+              <GlobalText style={styles.cancelText}>{t('common.close')}</GlobalText>
+            </TouchableOpacity>
+          </View>
         </View>
       );
     }
@@ -1248,6 +992,7 @@ export default function MyListScreen() {
               onToggleSelect={toggleSelect}
               enterChoose={enterChoose}
               navigation={navigation}
+              trending={trending}
               t={t}
               activePressRef={activePress}
               colors={colors}
@@ -1279,10 +1024,7 @@ export default function MyListScreen() {
 
       {isChoosing && !removeDisabled() && (
         <View style={styles.removeBarWrap}>
-          <TouchableOpacity
-            style={[styles.removeBarBtn, { backgroundColor: colors.background.tertiary }]}
-            onPress={() => setShowConfirm(true)}
-          >
+          <TouchableOpacity style={styles.removeBarBtn} onPress={() => setShowConfirm(true)}>
             <RemoveIcon width={scaleSize(24)} height={scaleSize(20)} color={colors.text.primary} />
             <GlobalText style={[typography.bodyText, { color: colors.text.primary }]}>
               {t('my_list_screen.remove_button')}
@@ -1352,11 +1094,30 @@ const createStyles = (colors: ThemeColors) =>
       alignItems: 'center',
       justifyContent: 'space-between',
     },
+    headerSpacer: {
+      flex: 1,
+    },
+    chooseText: {
+      ...typography.heading2,
+      textAlign: 'center',
+      flex: 1,
+      fontSize: scaleFontSize(16),
+      color: colors.text.primary,
+    },
+    headerRightContainer: {
+      flex: 1,
+      alignItems: 'flex-end',
+    },
+    cancelText: {
+      ...typography.heading2,
+      fontSize: scaleFontSize(16),
+      color: colors.text.primary,
+    },
     row: { flexDirection: 'row', gap: scaleSize(12), alignItems: 'center' },
     poster: {
-      width: 81.48,
-      height: 113.83,
-      borderRadius: 8,
+      width: scaleSize(81),
+      height: scaleSize(113),
+      borderRadius: scaleSize(8),
       backgroundColor: '#202020',
       overflow: 'hidden',
     },
@@ -1370,10 +1131,8 @@ const createStyles = (colors: ThemeColors) =>
     removeBarBtn: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: scaleSize(6),
-      paddingVertical: scaleSize(12),
-      paddingHorizontal: scaleSize(14),
-      borderColor: '#2a2a2a',
+      marginBottom: scaleSize(-72),
+      marginRight: scaleSize(24),
     },
     onlineContainer: {
       flexDirection: 'row',
@@ -1429,8 +1188,6 @@ const createStyles = (colors: ThemeColors) =>
       borderRadius: scaleSize(30),
       alignItems: 'center',
     },
-    cancelText: { color: '#CF2E4E' },
-    confirmText: { color: 'white' },
     image: { width: '100%', height: '100%', borderRadius: scaleSize(8) },
     skeletonPoster: { backgroundColor: colors.background.skeleton },
     skeletonLine: {
@@ -1468,15 +1225,26 @@ const createStyles = (colors: ThemeColors) =>
       fontSize: scaleFontSize(16),
       fontWeight: '600',
     },
-    exploreButtonContainer: { marginBottom: scaleSize(40) },
+    exploreButtonContainer: {
+      marginBottom: scaleSize(40),
+      alignItems: 'center',
+    },
     exploreButton: {
+      width: scaleSize(151),
+      height: scaleSize(35),
       paddingHorizontal: scaleSize(24),
-      paddingVertical: scaleSize(12),
+      paddingVertical: scaleSize(8),
       borderRadius: scaleSize(25),
+      borderWidth: 1,
+      borderColor: '#CF2E4E',
       alignItems: 'center',
       justifyContent: 'center',
     },
-    exploreButtonText: { ...typography.bodyText, color: 'white' },
+    exploreButtonText: {
+      ...typography.bodyText,
+      color: 'white',
+      fontWeight: '400',
+    },
     textBox: {
       width: 284.52,
       height: 100,

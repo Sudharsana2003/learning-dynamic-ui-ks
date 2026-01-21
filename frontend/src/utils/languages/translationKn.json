@@ -184,7 +184,8 @@
   },
   "empty_state": {
     "empty_state_title": "ನೀವು ಇನ್ನೂ ಯಾವುದೇ ವೀಡಿಯೋಗಳನ್ನು ಉಳಿಸಿಲ್ಲ",
-    "explore_more_button": "ಹೆಚ್ಚು ಅನ್ವೇಷಿಸಿ"
+    "explore_more_button": "ಹೆಚ್ಚು ಅನ್ವೇಷಿಸಿ",
+    "discover_more_button": "ಹೆಚ್ಚು ಅನ್ವೇಷಿಸಿ"
   },
   "my_list_screen": {
     "my_list_alert_title": "ನನ್ನ ಪಟ್ಟಿ",

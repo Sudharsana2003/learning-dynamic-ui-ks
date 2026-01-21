@@ -167,9 +167,10 @@
     "remove_button": "Remove",
     "remove_videos_modal_title": "Remove Videos",
     "remove_videos_modal_body": "Are you sure you want to remove the selected content from the list?",
-    "ep_prefix": "Ep.",
+    "ep_prefix": "EP.",
     "empty_state_title": "You haven't saved any videos yet",
     "explore_more_button": "Explore More",
+    "discover_more_button": "Discover More",
     "most_trending_title": "Most Trending",
     "no_upcoming_videos_reserved": "No upcoming videos reserved",
     "no_items_to_select": "No items to select"

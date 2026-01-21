@@ -1,20 +1,12 @@
 import React from 'react';
-import { View, StyleSheet, Dimensions } from 'react-native';
+import { View, StyleSheet } from 'react-native';
 import GlobalText from '../common/GlobalText';
-import ShowCard, { cardMetrics } from '../home/ShowCard';
+import ShowCard from '../home/ShowCard';
 import { Show } from '../../types/types';
-import { cardTypography } from 'theme/typography';
+import { TrendingShow } from '../../types/myList';
+import { typography } from '../../theme/typography';
 import { scaleSize, scaleFontSize } from '../../utils/responsiveUtils';
-import EnhancedShowCard from '../home/EnhancedShowCard';
 import { useTheme } from '../../contexts/ThemeContext';
-
-type TrendingShow = {
-  id: number;
-  title: string;
-  thumbnail?: string | null;
-  genre?: { name?: string } | null;
-  is_coming_soon?: boolean;
-};
 
 type Props = {
   title: string;
@@ -67,26 +59,23 @@ const TrendingSection = React.memo(function TrendingSection({ title, data, onPre
 
 const styles = StyleSheet.create({
   container: {
-    paddingHorizontal: scaleSize(16),
     marginTop: scaleSize(8),
+    paddingHorizontal: scaleSize(16),
   },
   title: {
-    ...cardTypography.showTitle,
-    fontWeight: 'bold',
+    ...typography.bodyText,
     fontSize: scaleFontSize(18),
+    fontWeight: '600',
     marginBottom: scaleSize(16),
-    textAlign: 'left',
   },
   gridContainer: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: scaleSize(12),
     justifyContent: 'flex-start',
-    paddingBottom: scaleSize(8),
   },
   cardWrapper: {
     width: '31%',
-    marginBottom: scaleSize(8),
   },
 });
 

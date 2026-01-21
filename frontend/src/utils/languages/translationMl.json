@@ -184,7 +184,8 @@
   },
   "empty_state": {
     "empty_state_title": "നിങ്ങൾ ഇതുവരെ വീഡിയോകൾ സേവ് ചെയ്തിട്ടില്ല",
-    "explore_more_button": "കൂടുതൽ അന്വേഷിക്കുക"
+    "explore_more_button": "കൂടുതൽ അന്വേഷിക്കുക",
+    "discover_more_button": "കൂടുതൽ കണ്ടെത്തുക"
   },
   "my_list_screen": {
     "my_list_alert_title": "എന്റെ ലിസ്റ്റ്",

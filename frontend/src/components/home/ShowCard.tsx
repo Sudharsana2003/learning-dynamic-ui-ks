@@ -48,9 +48,11 @@ const ShowCard = React.memo(function ShowCard({
       }}
     >
       <View style={[styles.imageWrap, { height: IMAGE_H }]}>
-        <Image source={{ uri: show.thumbnail }} style={styles.image} resizeMode="cover" />
+        {show.thumbnail && (
+          <Image source={{ uri: show.thumbnail }} style={styles.image} resizeMode="cover" />
+        )}
         {/* Top-left genre tag*/}
-        {show.genre.tag_image && (
+        {show.genre?.tag_image && (
           <View style={styles.genreTag}>
             <Image
               source={{ uri: show.genre.tag_image }}

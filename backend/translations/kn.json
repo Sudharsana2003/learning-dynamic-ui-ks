@@ -144,6 +144,9 @@
     "buy_more_coins": "ಹೆಚ್ಚು ಕಾಯಿನ್‌ಗಳನ್ನು ಖರೀದಿಸಿ",
     "need_more_coins": "ಈ ಎಪಿಸೋಡ್ ಅನ್‌ಲಾಕ್ ಮಾಡಲು ನಿಮಗೆ ಹೆಚ್ಚು ಕಾಯಿನ್‌ಗಳು ಬೇಕು"
   },
+  "my_list_screen": {
+    "discover_more_button": "ಹೆಚ್ಚು ಅನ್ವೇಷಿಸಿ"
+  },
 
   "coins": {
     "header": {

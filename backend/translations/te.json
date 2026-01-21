@@ -169,7 +169,8 @@
     "remove_button": "తీసివేయండి",
     "remove_videos_modal_title": "వీడియోలను తీసివేయండి",
     "remove_videos_modal_body": "ఎంచుకున్న కంటెంట్ను జాబితా నుండి తీసివేయాలని మీరు ఖచ్చితంగా అనుకుంటున్నారా?",
-    "ep_prefix": "ఎపి."
+    "ep_prefix": "ఎపి.",
+    "discover_more_button": "మరిన్ని కనుగొనండి"
   },
   "profile_screen": {
     "default_user_name": "వినియోగదారు",

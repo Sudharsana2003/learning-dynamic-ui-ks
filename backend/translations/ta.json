@@ -169,7 +169,8 @@
     "remove_button": "நீக்கவும்",
     "remove_videos_modal_title": "வீடியோக்களை நீக்கவும்",
     "remove_videos_modal_body": "தேர்ந்தெடுக்கப்பட்ட உள்ளடக்கத்தை பட்டியலிலிருந்து நீக்க விரும்புகிறீர்களா?",
-    "ep_prefix": "அத்."
+    "ep_prefix": "அத.",
+    "discover_more_button": "மேலும் கண்டறியுங்கள்"
   },
   "profile_screen": {
     "default_user_name": "பயனர்",

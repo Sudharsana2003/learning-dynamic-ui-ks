@@ -169,7 +169,8 @@
     "remove_button": "Remove",
     "remove_videos_modal_title": "Remove Videos",
     "remove_videos_modal_body": "Are you sure you want to remove the selected content from the list?",
-    "ep_prefix": "Ep."
+    "ep_prefix": "EP.",
+    "discover_more_button": "Discover More"
   },
   "profile_screen": {
     "default_user_name": "User",
