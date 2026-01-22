@@ -196,7 +196,9 @@
     "id_copied": "ID copied to clipboard",
     "copy_error": "Failed to copy ID",
     "profile_error": "Profile Error",
-    "profile_error_message": "Unable to load profile. Please try logging out and back in."
+    "profile_error_message": "Unable to load profile. Please try logging out and back in.",
+    "transaction_history": "Transaction History",
+    "no_transactions": "No transactions yet"
   },
   "profile_picture": {
     "title": "Profile Photo",
