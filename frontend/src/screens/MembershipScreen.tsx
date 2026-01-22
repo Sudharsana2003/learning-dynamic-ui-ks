@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { View, StyleSheet, ScrollView, SafeAreaView, TouchableOpacity } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useNavigation } from '@react-navigation/native';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import GlobalText from '@/components/common/GlobalText';
 import BackButton from '@/components/StyledBackButton';
 import { scaleSize } from '@/utils/responsiveUtils';
@@ -10,6 +11,12 @@ import { LinearGradient } from 'expo-linear-gradient';
 import MaskedView from '@react-native-masked-view/masked-view';
 import { useTheme } from '../contexts/ThemeContext';
 import { ThemeColors } from '../theme/colors';
+import { RootStackParamList } from '@/types/navigation';
+
+type MembershipScreenNavigationProp = NativeStackNavigationProp<
+  RootStackParamList,
+  'MembershipScreen'
+>;
 
 const GAP = scaleSize(24);
 
@@ -20,9 +27,40 @@ const COIN_PACKS = [
   { amount: '1000', price: '₹950.00' },
 ];
 
+const MEMBERSHIP_PLANS = [
+  {
+    id: 'weekly',
+    title: 'Weekly Subscription',
+    desc: 'Unlock all series for 7 days',
+    price: '₹410.00/week',
+    priceValue: '₹410.00',
+    duration: 'week',
+    strike: '₹620.00',
+    autoRenew: 'Auto renew- Cancel anytime',
+  },
+  {
+    id: 'monthly',
+    title: 'Monthly Subscription',
+    desc: 'Unlock all series for 30 days',
+    price: '₹1500.00/month',
+    priceValue: '₹1500.00',
+    duration: 'month',
+    autoRenew: 'Auto renew- Cancel anytime',
+  },
+  {
+    id: 'annual',
+    title: 'Annual Subscription',
+    desc: 'Unlock all series for 1 year',
+    price: '₹10,000/year',
+    priceValue: '₹10,000',
+    duration: 'year',
+    autoRenew: 'Auto renew- Cancel anytime',
+  },
+];
+
 const MembershipScreen = () => {
   const { t } = useTranslation();
-  const navigation = useNavigation();
+  const navigation = useNavigation<MembershipScreenNavigationProp>();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
@@ -107,28 +145,14 @@ const MembershipScreen = () => {
           <GlobalText style={[styles.membershipTitle, { color: colors.text.primary }]}>
             Membership
           </GlobalText>
-          <SubscriptionCard
-            title="Weekly Subscription"
-            desc="Unlock all series for 7 days"
-            price="₹410.00/week"
-            strike="₹620.00"
-            autoRenew="Auto renew- Cancel anytime"
-            styles={styles}
-          />
-          <SubscriptionCard
-            title="Monthly Subscription"
-            desc="Unlock all series for 30 days"
-            price="₹1500.00/month"
-            autoRenew="Auto renew- Cancel anytime"
-            styles={styles}
-          />
-          <SubscriptionCard
-            title="Annual Subscription"
-            desc="Unlock all series for 1 year"
-            price="₹10,000/year"
-            autoRenew="Auto renew- Cancel anytime"
-            styles={styles}
-          />
+          {MEMBERSHIP_PLANS.map((plan) => (
+            <SubscriptionCard
+              key={plan.id}
+              plan={plan}
+              styles={styles}
+              onPress={() => navigation.navigate('DetailedMembershipScreen', { plan })}
+            />
+          ))}
         </View>
 
         {/* TIPS */}
@@ -151,35 +175,43 @@ const MembershipScreen = () => {
 
 /* ---------------- SUBSCRIPTION CARD ---------------- */
 
-const SubscriptionCard = ({ title, desc, price, strike, autoRenew, styles }: any) => {
+const SubscriptionCard = ({ plan, styles, onPress }: any) => {
   const { colors } = useTheme();
   return (
-    <LinearGradient
-      // Your exact requested background: rgba(251, 215, 133, 0.2) to rgba(34, 25, 5, 0.2)
-      colors={['rgba(251, 215, 133, 0.2)', 'rgba(34, 25, 5, 0.2)']}
-      // Logic for 98.77deg: roughly horizontal with a slight downward tilt
-      start={{ x: 0, y: 0 }}
-      end={{ x: 1, y: 0.15 }}
-      // CSS stops: -30.46% translates to 0, and 134.08% translates to 1 in RN
-      locations={[0, 1]}
-      style={styles?.subscriptionCard}
-    >
-      <View style={styles?.cardContentRow}>
-        <View style={styles?.leftColumn}>
-          <GlobalText style={styles?.subTitle}>{title}</GlobalText>
-          <GlobalText style={[styles?.subDesc, { color: colors.text.primary }]}>{desc}</GlobalText>
-          <GlobalText style={[styles?.subAuto, { color: colors.text.muted }]}>
-            {autoRenew}
-          </GlobalText>
+    <TouchableOpacity onPress={onPress} activeOpacity={0.8}>
+      <LinearGradient
+        // Your exact requested background: rgba(251, 215, 133, 0.2) to rgba(34, 25, 5, 0.2)
+        colors={['rgba(251, 215, 133, 0.2)', 'rgba(34, 25, 5, 0.2)']}
+        // Logic for 98.77deg: roughly horizontal with a slight downward tilt
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 0.15 }}
+        // CSS stops: -30.46% translates to 0, and 134.08% translates to 1 in RN
+        locations={[0, 1]}
+        style={styles?.subscriptionCard}
+      >
+        <View style={styles?.cardContentRow}>
+          <View style={styles?.leftColumn}>
+            <GlobalText style={styles?.subTitle}>{plan.title}</GlobalText>
+            <GlobalText style={[styles?.subDesc, { color: colors.text.primary }]}>
+              {plan.desc}
+            </GlobalText>
+            <GlobalText style={[styles?.subAuto, { color: colors.text.muted }]}>
+              {plan.autoRenew}
+            </GlobalText>
+          </View>
+          <View style={styles?.rightColumn}>
+            <GlobalText style={[styles?.price, { color: colors.text.primary }]}>
+              {plan.price}
+            </GlobalText>
+            {plan.strike && (
+              <GlobalText style={[styles?.strike, { color: colors.text.muted }]}>
+                {plan.strike}
+              </GlobalText>
+            )}
+          </View>
         </View>
-        <View style={styles?.rightColumn}>
-          <GlobalText style={[styles?.price, { color: colors.text.primary }]}>{price}</GlobalText>
-          {strike && (
-            <GlobalText style={[styles?.strike, { color: colors.text.muted }]}>{strike}</GlobalText>
-          )}
-        </View>
-      </View>
-    </LinearGradient>
+      </LinearGradient>
+    </TouchableOpacity>
   );
 };
 const createStyles = (colors: ThemeColors) =>

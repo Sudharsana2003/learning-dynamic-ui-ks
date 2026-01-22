@@ -61,6 +61,8 @@ import FAQScreen from "./src/screens/FAQScreen";
 import MyTicketsScreen from "./src/screens/MyTicketsScreen";
 import ForcedUpdateScreen from "@components/ForcedUpdateScreen";
 import MembershipScreen from "./src/screens/MembershipScreen";
+import MembershipList from "./src/screens/MembershipList";
+import DetailedMembershipScreen from "./src/screens/DetailedMembershipScreen";
 import RewardsScreen from './src/screens/RewardsScreen';
 import { UserPreferencesProvider } from "./src/contexts/UserPreferencesContext";
 import { UserBalanceProvider } from "./src/contexts/UserBalanceContext";
@@ -513,6 +515,14 @@ export default function App() {
                               <Stack.Screen
                                 name="MembershipScreen"
                                 component={MembershipScreen}
+                              />
+                              <Stack.Screen
+                                name="MembershipList"
+                                component={MembershipList}
+                              />
+                              <Stack.Screen
+                                name="DetailedMembershipScreen"
+                                component={DetailedMembershipScreen}
                               />
                               <Stack.Screen
                                 name="EpisodeEntryScreen"

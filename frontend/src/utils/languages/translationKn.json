@@ -262,7 +262,16 @@
     "no_results": "ನಿಮ್ಮ ಹುಡುಕಾಟಕ್ಕೆ ಹೊಂದಿಕೆಯಾಗುವ ಪ್ರಶ್ನೆಗಳು ಕಂಡುಬಂದಿಲ್ಲ",
     "try_different_search": "ಬೇರೆ ಹುಡುಕಾಟ ಪದವನ್ನು ಪ್ರಯತ್ನಿಸಿ ಅಥವಾ ವರ್ಗಗಳನ್ನು ಬ್ರೌಸ್ ಮಾಡಿ"
   },
-
+  "membership_card": {
+    "title": "ಸದಸ್ಯತ್ವಕ್ಕೆ ಸೇರಿ",
+    "subtitle": "ಈ ವಿಶೇಷ ಪ್ರಯೋಜನಗಳನ್ನು ಆನಂದಿಸಿ",
+    "join_button": "ಸೇರಿ",
+    "benefit_unlimited": "ಅನಿಯಮಿತ ವೀಕ್ಷಣೆ",
+    "benefit_hd": "1080p ಗುಣಮಟ್ಟ",
+    "benefit_download": "ಆಫ್‌ಲೈನ್ ಡೌನ್‌ಲೋಡ್",
+    "benefit_points": "ದೈನಂದಿನ ಪಾಯಿಂಟ್‌ಗಳ ಪ್ರತಿಫಲ",
+    "discount_off": "{{percent}}% ರಿಯಾಯಿತಿ"
+  },
   "coins": {
     "header": {
       "title": "ಕಡಾಯಿ ಶಾರ್ಟ್ಸ್",
@@ -271,6 +280,8 @@
 
     "membership": {
       "title": "ಸದಸ್ಯತ್ವ",
+      "unlock_all_episodes": "ಎಲ್ಲಾ ಎಪಿಸೋಡ್‌ಗಳನ್ನು ಅನ್‌ಲಾಕ್ ಮಾಡಿ",
+      "join_now": "ಈಗ ಸೇರಿ",
 
       "weekly": {
         "title": "ವಾರದ ಚಂದಾದಾರಿಕೆ",
@@ -286,6 +297,14 @@
       },
 
       "auto_renew": "ಸ್ವಯಂ ನವೀಕರಣ · ಯಾವುದೇ ಸಮಯದಲ್ಲಿ ರದ್ದುಮಾಡಬಹುದು"
+    },
+    "benefits": {
+      "title": "ಪ್ರಯೋಜನಗಳು",
+      "unlimited_viewing": "ಅನಿಯಮಿತ ವೀಕ್ಷಣೆ",
+      "hd_quality": "1080p HD",
+      "ad_free": "ಜಾಹೀರಾತು ಮುಕ್ತ",
+      "priority_support": "ಆದ್ಯತೆಯ ಬೆಂಬಲ",
+      "download": "ಡೌನ್‌ಲೋಡ್"
     },
 
     "tips": {

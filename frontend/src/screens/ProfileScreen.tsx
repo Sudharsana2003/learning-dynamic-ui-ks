@@ -278,7 +278,6 @@ const ProfileScreen = () => {
           </View>
 
           {/* Join Membership Section — temporarily disabled as per review */}
-
           <JoinMembershipCard
             discountPercent={16}
             onJoinPress={() => {
@@ -286,6 +285,7 @@ const ProfileScreen = () => {
                 source: 'profile_screen',
                 platform: Platform.OS,
               });
+              navigation.navigate('MembershipList');
             }}
           />
 

@@ -371,6 +371,16 @@
     "no_results": "మీ శోధనకు సరిపోలే ప్రశ్నలు కనుగొనబడలేదు",
     "try_different_search": "వేరే శోధన పదాన్ని ప్రయత్నించండి లేదా వర్గాలను బ్రౌజ్ చేయండి"
   },
+  "membership_card": {
+    "title": "సభ్యత్వంలో చేరండి",
+    "subtitle": "ఈ ప్రత్యేక ప్రయోజనాలను ఆస్వదించండి",
+    "join_button": "చేరండి",
+    "benefit_unlimited": "అపరిమిత వీక్షణ",
+    "benefit_hd": "1080p నాణ్యత",
+    "benefit_download": "ఆఫ్‌లైన్ డౌన్‌లోడ్",
+    "benefit_points": "రోజువారీ పాయింట్ల రివార్డ్",
+    "discount_off": "{{percent}}% తగ్గింపు"
+  },
 
   "coins": {
     "header": {
@@ -380,6 +390,8 @@
 
     "membership": {
       "title": "సభ్యత్వం",
+      "unlock_all_episodes": "అన్ని ఎపిసోడ్‌లను అన్‌లాక్ చేయండి",
+      "join_now": "ఇప్పుడు చేరండి",
 
       "weekly": {
         "title": "వారపు సభ్యత్వం",
@@ -396,7 +408,14 @@
 
       "auto_renew": "స్వయంచాలక పునరుద్ధరణ · ఎప్పుడైనా రద్దు చేయవచ్చు"
     },
-
+    "benefits": {
+      "title": "ప్రయోజనాలు",
+      "unlimited_viewing": "అపరిమిత వీక్షణ",
+      "hd_quality": "1080p HD",
+      "ad_free": "ప్రకటన రహిత",
+      "priority_support": "ప్రాధాన్యత మద్దతు",
+      "download": "డౌన్‌లోడ్"
+    },
     "tips": {
       "title": "సూచనలు",
       "items": [

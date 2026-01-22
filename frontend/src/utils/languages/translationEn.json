@@ -390,6 +390,8 @@
 
     "membership": {
       "title": "Membership",
+      "unlock_all_episodes": "Unlock all episodes",
+      "join_now": "Join Now",
 
       "weekly": {
         "title": "Weekly Subscription",
@@ -405,6 +407,14 @@
       },
 
       "auto_renew": "Auto renew · Cancel anytime"
+    },
+    "benefits": {
+      "title": "Benefits",
+      "unlimited_viewing": "Unlimited Viewing",
+      "hd_quality": "1080p HD",
+      "ad_free": "Ad-Free",
+      "priority_support": "Priority Support",
+      "download": "Download"
     },
 
     "tips": {
