@@ -357,6 +357,38 @@
   "transaction_history": "Transaction History",
   "consumption_records": "Consumption Records",
   "autoplay_next_video": "Autoplay next video"
-}
+},
+"rewards_screen": {
+  "header": {
+    "title": "Reward Coins",
+    "balance": "Balance"
+  },
+"check_in": {
+  "checked_in_text": "You’ve checked in for {{count}} days!",
+  "today": "Today",
+  "day": "Day",
+  "cta_prefix": "Check in to earn"
+},
+  "earn_rewards": {
+    "title": "Earn Rewards",
+    "tasks": {
+      "login_google": "Login With Google",
+      "notifications": "Turn On Notifications",
+      "youtube": "Follow Us On YouTube",
+      "instagram": "Follow Us On Instagram",
+      "facebook": "Follow Us On Facebook",
+      "twitter": "Follow Us On Twitter"
+    },
+    "buttons": {
+      "login": "Login",
+      "turn_on": "Turn On",
+      "follow": "Follow"
+    }
+  },
+        "rewards_popup": {
+    "rewards_claimed": "Rewards Claimed",
+    "daily_check_in": "Check in daily to earn more!"
+  }
 }
   }
+}

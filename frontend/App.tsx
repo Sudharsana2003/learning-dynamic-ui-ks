@@ -61,6 +61,7 @@ import FAQScreen from "./src/screens/FAQScreen";
 import MyTicketsScreen from "./src/screens/MyTicketsScreen";
 import ForcedUpdateScreen from "@components/ForcedUpdateScreen";
 import MembershipScreen from "./src/screens/MembershipScreen";
+import RewardsScreen from './src/screens/RewardsScreen';
 import { UserPreferencesProvider } from "./src/contexts/UserPreferencesContext";
 import { UserBalanceProvider } from "./src/contexts/UserBalanceContext";
 import { LanguagesProvider } from "./src/contexts/LanguagesContext";
@@ -559,6 +560,10 @@ export default function App() {
                                 component={ChatScreen}
                               />
 
+                              <Stack.Screen
+                                name="RewardsScreen"
+                                component={RewardsScreen}
+                              />
                             </>
                           ) : (
                             <>
