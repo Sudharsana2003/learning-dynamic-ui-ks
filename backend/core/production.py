@@ -268,6 +268,7 @@ MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",  # For static files
     "django.contrib.sessions.middleware.SessionMiddleware",
+    "corsheaders.middleware.CorsMiddleware",  # CORS for web support form - must be before CommonMiddleware
     "core.admin_locale_middleware.AdminDashboardLocaleMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -293,10 +294,12 @@ if os.environ.get("APPLICATIONINSIGHTS_CONNECTION_STRING"):
         "connection_string": os.environ.get("APPLICATIONINSIGHTS_CONNECTION_STRING"),
     }
 
-# CORS Settings (if you have a separate frontend)
+# CORS Settings for frontend and web support form
 if "FRONTEND_URL" in os.environ:
+    # Supports comma-separated multiple origins
+    # Example: "https://kadhaishorts.com,https://www.kadhaishorts.com"
     CORS_ALLOWED_ORIGINS = [
-        os.environ.get("FRONTEND_URL"),
+        url.strip() for url in os.environ.get("FRONTEND_URL").split(",")
     ]
     CORS_ALLOW_CREDENTIALS = True
 
