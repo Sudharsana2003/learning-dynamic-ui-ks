@@ -28,7 +28,6 @@ const JoinMembershipCard: React.FC<JoinMembershipCardProps> = ({
 
   const handleJoinPress = () => {
     onJoinPress();
-    setIsComingSoonPopupVisible(true);
   };
 
   return (

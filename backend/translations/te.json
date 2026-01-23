@@ -193,7 +193,9 @@
     "id_copied": "ID క్లిప్బోర్డ్కు కాపీ చేయబడింది",
     "copy_error": "ID కాపీ చేయడంలో విఫలమైంది",
     "profile_error": "ప్రొఫైల్ లోపం",
-    "profile_error_message": "ప్రొఫైల్ లోడ్ చేయలేకపోయింది. దయచేసి లాగ్ అవుట్ చేసి మళ్లీ లాగిన్ చేయండి."
+    "profile_error_message": "ప్రొఫైల్‌ను లోడ్ చేయడం సాధ్యం కాలేదు. దయచేసి లాగ్అవుట్ చేసి మళ్లీ లాగిన్ చేయండి.",
+    "transaction_history": "లావాదేవీల చరిత్ర",
+    "no_transactions": "ఇంకా లావాదేవీలు లేవు"
   },
   "settings_modal": {
     "title": "సెట్టింగ్లు",
@@ -285,6 +287,16 @@
     "trending_searches_title": "ట్రెండింగ్ సెర్చ్లు",
     "views_suffix": "వీక్షణలు"
   },
+  "membership_card": {
+    "title": "సభ్యత్వంలో చేరండి",
+    "subtitle": "ఈ ప్రత్యేక ప్రయోజనాలను ఆస్వదించండి",
+    "join_button": "చేరండి",
+    "benefit_unlimited": "అపరిమిత వీక్షణ",
+    "benefit_hd": "1080p నాణ్యత",
+    "benefit_download": "ఆఫ్‌లైన్ డౌన్‌లోడ్",
+    "benefit_points": "రోజువారీ పాయింట్ల రివార్డ్",
+    "discount_off": "{{percent}}% తగ్గింపు"
+  },
   "coins": {
     "header": {
       "title": "కథై షార్ట్స్",
@@ -293,6 +305,8 @@
 
     "membership": {
       "title": "సభ్యత్వం",
+      "unlock_all_episodes": "అన్ని ఎపిసోడ్‌లను అన్‌లాక్ చేయండి",
+      "join_now": "ఇప్పుడు చేరండి",
 
       "weekly": {
         "title": "వారపు సభ్యత్వం",
@@ -308,6 +322,14 @@
       },
 
       "auto_renew": "స్వయంచాలక పునరుద్ధరణ · ఎప్పుడైనా రద్దు చేయవచ్చు"
+    },
+    "benefits": {
+      "title": "ప్రయోజనాలు",
+      "unlimited_viewing": "అపరిమిత వీక్షణ",
+      "hd_quality": "1080p HD",
+      "ad_free": "ప్రకటన రహిత",
+      "priority_support": "ప్రాధాన్యత మద్దతు",
+      "download": "డౌన్‌లోడ్"
     },
 
     "tips": {
@@ -355,7 +377,39 @@
   "transaction_history": "లావాదేవీల చరిత్ర",
   "consumption_records": "వినియోగ రికార్డులు",
   "autoplay_next_video": "తదుపరి వీడియోను స్వయంచాలకంగా ప్లే చేయి"
+},
+ "rewards_screen": {
+  "header": {
+    "title": "రివార్డ్ నాణ్యాలు",
+    "balance": "బ్యాలెన్స్"
+  },
+"check_in": {
+  "checked_in_text": "మీరు {{count}} రోజులు చెక్ ఇన్ చేసారు!",
+  "today": "ఈ రోజు",
+  "day": "రోజు",
+  "cta_prefix": "చెక్ ఇన్ చేసి పొందండి"
+},
+  "earn_rewards": {
+    "title": "రివార్డ్స్ పొందండి",
+    "tasks": {
+      "login_google": "గూగుల్ ద్వారా లాగిన్ చేయండి",
+      "notifications": "నోటిఫికేషన్లు ఆన్ చేయండి",
+      "youtube": "యూట్యూబ్‌లో మమ్మల్ని ఫాలో చేయండి",
+      "instagram": "ఇన్‌స్టాగ్రామ్‌లో మమ్మల్ని ఫాలో చేయండి",
+      "facebook": "ఫేస్‌బుక్‌లో మమ్మల్ని ఫాలో చేయండి",
+      "twitter": "ట్విట్టర్‌లో మమ్మల్ని ఫాలో చేయండి"
+    },
+    "buttons": {
+      "login": "లాగిన్",
+      "turn_on": "ఆన్ చేయండి",
+      "follow": "ఫాలో చేయండి"
+    }
+  },
+  "rewards_popup": {
+  "rewards_claimed": "బహుమతులు పొందారు",
+  "daily_check_in": "మరిన్ని పొందేందుకు ప్రతిరోజూ చెక్-ఇన్ చేయండి!"
 }
 
+}
 }
   }

@@ -302,8 +302,9 @@ class UserTicketAdmin(admin.ModelAdmin):
 
     list_display = (
         "id",
-        "user",
+        "name",
         "email",
+        "source",
         "status",
         "issue_category",
         "created_at",
@@ -311,29 +312,42 @@ class UserTicketAdmin(admin.ModelAdmin):
     )
     list_filter = (
         "status",
+        "source",
         "issue_category",
         "created_at",
         "resolved_at",
     )
     search_fields = (
         "id",
+        "name",
+        "phone",
         "user__username",
         "user__email",
         "email",
         "ticket_description",
     )
-    readonly_fields = ("id", "created_at")
+    readonly_fields = ("id", "created_at", "updated_at", "ip_address")
     date_hierarchy = "created_at"
     ordering = ("-created_at",)
     inlines = [UserSupportTicketImageInline]
 
     fieldsets = (
-        ("Ticket Information", {"fields": ("id", "user", "email")}),
+        (
+            "Contact Information",
+            {"fields": ("name", "phone", "email", "user")},
+        ),
         (
             "Issue Details",
             {"fields": ("ticket_description", "issue_category", "status")},
         ),
-        ("Timeline", {"fields": ("created_at", "resolved_at")}),
+        (
+            "Metadata",
+            {
+                "fields": ("source", "ip_address", "created_at", "updated_at"),
+                "classes": ("collapse",),
+            },
+        ),
+        ("Timeline", {"fields": ("resolved_at",)}),
     )
 
     def has_add_permission(self, request):

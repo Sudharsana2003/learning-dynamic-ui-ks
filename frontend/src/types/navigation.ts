@@ -20,6 +20,20 @@ export type RootStackParamList = {
   CoinPurchase: undefined;
   ProfilePictureScreen: { imageUri?: string };
   MembershipScreen: undefined;
+  TransactionHistoryScreen: undefined;
+  MembershipList: undefined;
+  DetailedMembershipScreen: {
+    plan: {
+      id: string;
+      title: string;
+      desc: string;
+      price: string;
+      priceValue: string;
+      duration: string;
+      strike?: string;
+      autoRenew: string;
+    };
+  };
 
   // Help & Support Screens
   HelpAndFeedback: undefined;

@@ -91,7 +91,7 @@ const MyWalletScreen: React.FC = () => {
         <MenuRow
           label={t('my_wallet_screen.transaction_history')}
           textColor={colors.text.primary}
-          onPress={() => setIsComingSoonPopupVisible(true)}
+          onPress={() => navigation.navigate('TransactionHistoryScreen' as never)}
         />
         <MenuRow
           label={t('my_wallet_screen.reward_coins')}

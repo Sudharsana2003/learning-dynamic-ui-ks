@@ -93,6 +93,40 @@ class UserProfileSerializer(serializers.ModelSerializer):
 # ============= Support Ticket Serializers =============
 
 
+class WebSupportTicketSerializer(serializers.ModelSerializer):
+    """Serializer for anonymous web form support ticket submissions"""
+
+    class Meta:
+        model = UserTicket
+        fields = ["id", "name", "phone", "email", "ticket_description", "created_at"]
+        read_only_fields = ["id", "created_at"]
+
+    def validate_phone(self, value):
+        """Validate phone number format"""
+        import re
+
+        # Basic validation for international phone numbers
+        phone_pattern = re.compile(r"^\+?1?\d{9,15}$")
+        cleaned_phone = value.replace(" ", "").replace("-", "")
+        if not phone_pattern.match(cleaned_phone):
+            raise serializers.ValidationError("Invalid phone number format")
+        return value
+
+    def validate_ticket_description(self, value):
+        """Ensure message has minimum length"""
+        if len(value.strip()) < 10:
+            raise serializers.ValidationError(
+                "Message must be at least 10 characters long"
+            )
+        return value.strip()
+
+    def validate_name(self, value):
+        """Ensure name is provided"""
+        if not value or not value.strip():
+            raise serializers.ValidationError("Name is required")
+        return value.strip()
+
+
 class TicketImageSerializer(serializers.ModelSerializer):
     """Serializer for ticket image attachments"""
 

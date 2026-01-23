@@ -4,10 +4,11 @@ import GlobalText from '../common/GlobalText';
 import SearchIcon from '../../assets/topBar/Search.svg';
 import CoinsPurchaseIcon from '../../assets/topBar/CoinsPurchaseIcon.svg';
 import GiftIcon from '../../assets/searchScreen/gift.svg';
-import ComingSoonPopup from '../common/ComingSoonPopup';
 import { scaleSize, getResponsiveSpacing } from '../../utils/responsiveUtils';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '../../contexts/ThemeContext';
+import { useNavigation } from '@react-navigation/native';
+import ComingSoonPopup from '../common/ComingSoonPopup';
 
 type Props = {
   onPressSearch: () => void;
@@ -18,6 +19,12 @@ const Topbar = React.memo(({ onPressSearch, onPressCoinPurchase }: Props) => {
   const { t } = useTranslation();
   const { colors } = useTheme();
   const [showComingSoon, setShowComingSoon] = useState(false);
+
+  const navigation = useNavigation<any>();
+
+  // const handleGiftPress = useCallback(() => {
+  //   navigation.navigate('RewardsScreen');
+  // }, [navigation]);
 
   const handleGiftPress = useCallback(() => {
     setShowComingSoon(true);

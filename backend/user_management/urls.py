@@ -15,6 +15,7 @@ from user_management.views.auth_viewset import (
     verify_otp_view,
 )
 from user_management.views.ticket_viewset import UserTicketViewSet
+from user_management.views.web_support_views import create_web_support_ticket
 
 # Router for ViewSets
 router = DefaultRouter()
@@ -31,6 +32,8 @@ urlpatterns = [
     path("validate_token/", validate_token_view, name="validate-token"),
     path("delete_account/", delete_account_view, name="delete-account"),
     path("token/refresh/", TokenRefreshView.as_view(), name="token-refresh"),
+    # Web support form (anonymous, rate-limited)
+    path("support/web/", create_web_support_ticket, name="create-web-support-ticket"),
     # Include router URLs
     path("", include(router.urls)),
 ]

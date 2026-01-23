@@ -51,7 +51,9 @@
     "id_copied": "ಐಡಿ ಕ್ಲಿಪ್‌ಬೋರ್ಡ್‌ಗೆ ನಕಲಿಸಲಾಗಿದೆ",
     "copy_error": "ಐಡಿ ನಕಲಿಸಲು ವಿಫಲವಾಗಿದೆ",
     "profile_error": "ಪ್ರೊಫೈಲ್ ದೋಷ",
-    "profile_error_message": "ಪ್ರೊಫೈಲ್ ಲೋಡ್ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ದಯವಿಟ್ಟು ಲಾಗ್ಔಟ್ ಮಾಡಿ ಮತ್ತೆ ಲಾಗಿನ್ ಮಾಡಿ."
+    "profile_error_message": "ಪ್ರೊಫೈಲ್ ಲೋಡ್ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ದಯವಿಟ್ಟು ಲಾಗ್ಔಟ್ ಮಾಡಿ ಮತ್ತೆ ಲಾಗಿನ್ ಮಾಡಿ.",
+    "transaction_history": "ವಹಿವಾಟು ಇತಿಹಾಸ",
+    "no_transactions": "ಇನ್ನೂ ಯಾವುದೇ ವಹಿವಾಟುಗಳಿಲ್ಲ"
   },
   "settings_modal": {
     "title": "ಸೆಟ್ಟಿಂಗ್‌ಗಳು",
@@ -147,15 +149,26 @@
   "my_list_screen": {
     "discover_more_button": "ಹೆಚ್ಚು ಅನ್ವೇಷಿಸಿ"
   },
-
+  "membership_card": {
+    "title": "ಸದಸ್ಯತ್ವಕ್ಕೆ ಸೇರಿ",
+    "subtitle": "ಈ ವಿಶೇಷ ಪ್ರಯೋಜನಗಳನ್ನು ಆನಂದಿಸಿ",
+    "join_button": "ಸೇರಿ",
+    "benefit_unlimited": "ಅನಿಯಮಿತ ವೀಕ್ಷಣೆ",
+    "benefit_hd": "1080p ಗುಣಮಟ್ಟ",
+    "benefit_download": "ಆಫ್‌ಲೈನ್ ಡೌನ್‌ಲೋಡ್",
+    "benefit_points": "ದೈನಂದಿನ ಪಾಯಿಂಟ್‌ಗಳ ಪ್ರತಿಫಲ",
+    "discount_off": "{{percent}}% ರಿಯಾಯಿತಿ"
+  },
   "coins": {
     "header": {
       "title": "ಕಡಾಯಿ ಶಾರ್ಟ್ಸ್",
       "restore": "ಮರುಸ್ಥಾಪಿಸಿ"
     },
 
-    "membership": {
-      "title": "ಸದಸ್ಯತ್ವ",
+  "membership": {
+    "title": "ಸದಸ್ಯತ್ವ",
+    "unlock_all_episodes": "ಎಲ್ಲಾ ಎಪಿಸೋಡ್‌ಗಳನ್ನು ಅನ್‌ಲಾಕ್ ಮಾಡಿ",
+    "join_now": "ಈಗ ಸೇರಿ",
 
       "weekly": {
         "title": "ವಾರದ ಚಂದಾದಾರಿಕೆ",
@@ -172,6 +185,14 @@
 
       "auto_renew": "ಸ್ವಯಂ ನವೀಕರಣ · ಯಾವುದೇ ಸಮಯದಲ್ಲಿ ರದ್ದುಮಾಡಬಹುದು"
     },
+  "benefits": {
+    "title": "ಪ್ರಯೋಜನಗಳು",
+    "unlimited_viewing": "ಅನಿಯಮಿತ ವೀಕ್ಷಣೆ",
+    "hd_quality": "1080p HD",
+    "ad_free": "ಜಾಹೀರಾತು ಮುಕ್ತ",
+    "priority_support": "ಆದ್ಯತೆಯ ಬೆಂಬಲ",
+    "download": "ಡೌನ್‌ಲೋಡ್"
+  },
 
     "tips": {
       "title": "ಸಲಹೆಗಳು",
@@ -218,6 +239,37 @@
   "transaction_history": "ವಹಿವಾಟು ಇತಿಹಾಸ",
   "consumption_records": "ಬಳಕೆ ದಾಖಲೆಗಳು",
   "autoplay_next_video": "ಮುಂದಿನ ವೀಡಿಯೊ ಸ್ವಯಂಚಾಲಿತವಾಗಿ ಚಾಲನೆ"
+},
+"rewards_screen": {
+  "header": {
+    "title": "ರಿವಾರ್ಡ್ ನಾಣ್ಯಗಳು",
+    "balance": "ಬ್ಯಾಲೆನ್ಸ್"
+  },
+"check_in": {
+  "checked_in_text": "ನೀವು {{count}} ದಿನಗಳಿಗಾಗಿ ಚೆಕ್ ಇನ್ ಮಾಡಿದ್ದೀರಿ!",
+  "today": "ಇಂದು",
+  "day": "ದಿನ",
+  "cta_prefix": "ಚೆಕ್ ಇನ್ ಮಾಡಿ ಪಡೆಯಿರಿ"
+},
+  "earn_rewards": {
+    "title": "ರಿವಾರ್ಡ್ ಗಳಿಸಿ",
+    "tasks": {
+      "login_google": "ಗೂಗಲ್ ಮೂಲಕ ಲಾಗಿನ್ ಮಾಡಿ",
+      "notifications": "ಅಧಿಸೂಚನೆಗಳನ್ನು ಆನ್ ಮಾಡಿ",
+      "youtube": "ಯೂಟ್ಯೂಬ್‌ನಲ್ಲಿ ನಮ್ಮನ್ನು ಅನುಸರಿಸಿ",
+      "instagram": "ಇನ್‌ಸ್ಟಾಗ್ರಾಮ್‌ನಲ್ಲಿ ನಮ್ಮನ್ನು ಅನುಸರಿಸಿ",
+      "facebook": "ಫೇಸ್‌ಬುಕ್‌ನಲ್ಲಿ ನಮ್ಮನ್ನು ಅನುಸರಿಸಿ",
+      "twitter": "ಟ್ವಿಟರ್‌ನಲ್ಲಿ ನಮ್ಮನ್ನು ಅನುಸರಿಸಿ"
+    },
+    "buttons": {
+      "login": "ಲಾಗಿನ್",
+      "turn_on": "ಆನ್ ಮಾಡಿ",
+      "follow": "ಅನುಸರಿಸಿ"
+    }
+  },
+  "rewards_popup": {
+  "rewards_claimed": "ರಿವಾರ್ಡ್ಸ್ ಕ್ಲೈಮ್ ಆಗಿದೆ",
+  "daily_check_in": "ಪ್ರತಿದಿನ ಲಾಗಿನ್ ಮಾಡಿ ಹೆಚ್ಚು ಗಳಿಸಿ!"
 }
-
+}
 }
