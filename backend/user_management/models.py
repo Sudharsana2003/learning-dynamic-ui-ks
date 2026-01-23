@@ -269,15 +269,36 @@ class UserTicket(models.Model):
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
 
+    # User is optional - for web form submissions without login
     user = models.ForeignKey(
-        CustomUser, on_delete=models.CASCADE, related_name="support_tickets"
+        CustomUser,
+        on_delete=models.CASCADE,
+        related_name="support_tickets",
+        null=True,
+        blank=True,
     )
 
+    # Contact information (required for anonymous web submissions)
+    name = models.CharField(max_length=255, default="Anonymous")
+    phone = models.CharField(max_length=20, blank=True, default="")
     email = models.EmailField()
 
     ticket_description = models.CharField(max_length=1000)
 
+    # Source tracking - web (static site) or app (mobile app)
+    class TicketSource(models.TextChoices):
+        WEB = "WEB", "Web"
+        APP = "APP", "App"
+
+    source = models.CharField(
+        max_length=10, choices=TicketSource.choices, default=TicketSource.APP
+    )
+
+    # IP address for rate limiting and abuse prevention
+    ip_address = models.GenericIPAddressField(null=True, blank=True)
+
     created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
 
     resolved_at = models.DateTimeField(null=True, blank=True)
 
@@ -291,7 +312,7 @@ class UserTicket(models.Model):
         max_length=20, choices=TicketStatus.choices, default=TicketStatus.OPEN
     )
 
-    issue_category = models.CharField(max_length=255)
+    issue_category = models.CharField(max_length=255, blank=True)
 
     class Meta:
         ordering = ["-created_at"]
@@ -301,10 +322,12 @@ class UserTicket(models.Model):
             models.Index(fields=["user", "-created_at"]),
             models.Index(fields=["status"]),
             models.Index(fields=["issue_category"]),
+            models.Index(fields=["source"]),
+            models.Index(fields=["email"]),
         ]
 
     def __str__(self):
-        return f"Ticket {self.id}"
+        return f"Ticket {self.id} - {self.name} ({self.source})"
 
 
 class UserSupportTicketImage(models.Model):

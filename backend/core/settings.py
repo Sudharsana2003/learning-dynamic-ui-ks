@@ -126,6 +126,7 @@ REST_FRAMEWORK = {
         "anon": "100/hour",
         "user": "1000/hour",
         "episode_unlock": "10/min",  # Custom rate for episode unlocks
+        "web_support_ticket": "2/10min",  # Rate limit for web support form (2 requests per 10 minutes)
     },
     # Pagination settings for consistent API responses
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.LimitOffsetPagination",
@@ -140,6 +141,13 @@ SIMPLE_JWT = {
     "BLACKLIST_AFTER_ROTATION": True,
 }
 
+# CORS Configuration for Web Support Form
+CORS_ALLOWED_ORIGINS = [
+    "http://localhost:5173",  # Vite dev server
+    "http://127.0.0.1:5173",
+    "http://localhost:3000",  # React/Next.js dev
+    "http://127.0.0.1:3000",
+]
 
 INSTALLED_APPS = [
     "storages",
@@ -151,6 +159,7 @@ INSTALLED_APPS = [
     "django.contrib.messages",
     "django.contrib.staticfiles",
     # Third-party Apps
+    "corsheaders",  # CORS headers for web support form
     "rest_framework",
     "easyaudit",  # Audit logging for login, CRUD, and request tracking
     "core.apps.CoreConfig",
@@ -171,6 +180,7 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
+    "corsheaders.middleware.CorsMiddleware",  # CORS - must be before CommonMiddleware
     "core.admin_locale_middleware.AdminDashboardLocaleMiddleware",
     "django.middleware.locale.LocaleMiddleware",
     "django.middleware.common.CommonMiddleware",
