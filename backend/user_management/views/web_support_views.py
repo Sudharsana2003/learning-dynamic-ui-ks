@@ -8,18 +8,9 @@ from rest_framework.response import Response
 from user_management.models import UserTicket
 from user_management.serializers import WebSupportTicketSerializer
 from user_management.throttles import WebSupportTicketThrottle
+from utils.request_utils import get_client_ip
 
 logger = logging.getLogger(__name__)
-
-
-def get_client_ip(request):
-    """Extract client IP address from request"""
-    x_forwarded_for = request.META.get("HTTP_X_FORWARDED_FOR")
-    if x_forwarded_for:
-        ip = x_forwarded_for.split(",")[0].strip()
-    else:
-        ip = request.META.get("REMOTE_ADDR")
-    return ip
 
 
 @api_view(["POST"])
