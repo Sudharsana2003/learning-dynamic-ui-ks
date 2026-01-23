@@ -143,6 +143,7 @@ SIMPLE_JWT = {
 
 # CORS Configuration for Web Support Form
 CORS_ALLOWED_ORIGINS = [
+    # Development servers only (production uses FRONTEND_URL env var in production.py)
     "http://localhost:5173",  # Vite dev server
     "http://127.0.0.1:5173",
     "http://localhost:3000",  # React/Next.js dev
