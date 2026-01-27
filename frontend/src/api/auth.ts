@@ -1,5 +1,7 @@
 import apiClient from 'api/apiClient';
 import { getDeviceInfo, getNetworkInfo } from '@/utils/deviceInfo';
+import { prepareAuthWithIntegrity } from '@/utils/authIntegrity';
+import * as Device from 'expo-device';
 
 export const checkUserExists = (phone_number: string) =>
   apiClient.post('/user/check_user_exists/', { phone_number });
@@ -47,6 +49,73 @@ export const verifyOtp = async (verificationId: string, phoneNumber: string, otp
   }
 };
 
+/**
+ * Verify OTP with App Integrity verification
+ * Uses unified endpoint - server decides enforcement based on feature flag
+ */
+export const verifyOtpWithIntegrity = async (
+  verificationId: string,
+  phoneNumber: string,
+  otp_code: string,
+  device_id?: string
+) => {
+  console.log('🔐 [API] verifyOtpWithIntegrity called');
+  console.log('🔐 [API] Phone:', phoneNumber);
+
+  try {
+    // Prepare authentication with integrity
+    const authData = await prepareAuthWithIntegrity({
+      otp_code,
+      verificationId,
+      phoneNumber,
+      device_id: device_id || (await Device.getDeviceTypeAsync()).toString(),
+    });
+
+    console.log('🔐 [API] Auth data prepared:', {
+      hasIntegrityToken: !!authData.integrity_token,
+      platform: authData.integrity_platform,
+      supported: authData.integrity_supported,
+    });
+
+    // Collect device and network information
+    const deviceInfo = await getDeviceInfo();
+    const networkInfo = await getNetworkInfo();
+
+    // Combine all data
+    const device_info = {
+      ...deviceInfo,
+      ...networkInfo,
+    };
+
+    const requestData = {
+      ...authData,
+      device_info,
+    };
+
+    console.log('🔐 [API] Sending request to /user/verify_otp/ (unified endpoint)');
+    console.log('🔐 [API] Request includes:', {
+      otp_code: '***',
+      phoneNumber: authData.phoneNumber,
+      integrity_token: authData.integrity_token ? 'present' : 'missing',
+      integrity_platform: authData.integrity_platform,
+      integrity_supported: authData.integrity_supported,
+    });
+
+    // Use unified endpoint - server enforces integrity based on feature flag
+    const response = await apiClient.post('/user/verify_otp/', requestData);
+
+    console.log('✅ [API] Response received:', {
+      verified: response?.data?.verified,
+      hasAccessToken: !!response?.data?.access,
+    });
+
+    return response;
+  } catch (error) {
+    console.error('[Auth] Failed to verify OTP with integrity:', error);
+    throw error;
+  }
+};
+
 export async function updateUserLanguage(language_code: string): Promise<void> {
   return apiClient.post('/user/update_language/', { language_code });
 }
@@ -69,5 +138,9 @@ export async function getTranslationLanguages(): Promise<any> {
 export const validateToken = () => apiClient.get('/user/validate_token/');
 
 // Token refresh - gets new access token using refresh token
-export const refreshToken = (refresh: string) =>
-  apiClient.post('/user/token/refresh/', { refresh });
+// Server enforces integrity based on feature flag when integrityData is provided
+export const refreshToken = (refresh: string, integrityData?: any) =>
+  apiClient.post('/user/token/refresh/', {
+    refresh,
+    ...integrityData,
+  });

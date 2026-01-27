@@ -14,6 +14,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@expo/app-integrity": "^0.1.9",
     "@expo-google-fonts/roboto": "^0.4.0",
     "@expo/vector-icons": "^15.0.2",
     "@microsoft/react-native-clarity": "^4.3.3",

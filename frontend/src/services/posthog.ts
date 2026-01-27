@@ -367,6 +367,57 @@ export const flushEvents = async (): Promise<void> => {
   }
 };
 
+/**
+ * Track app integrity events
+ */
+export const trackAppIntegrityEvent = async (
+  event:
+    | 'initialization_success'
+    | 'initialization_failed'
+    | 'token_generated'
+    | 'token_generation_failed'
+    | 'service_reset'
+    | 'auth_integrity_skipped'
+    | 'auth_integrity_init_failed'
+    | 'auth_integrity_success',
+  properties?: {
+    platform?: string;
+    context?: string;
+    duration_ms?: number;
+    error?: string;
+  }
+): Promise<void> => {
+  const eventProperties: Record<string, any> = {};
+  if (properties?.platform) eventProperties.platform = properties.platform;
+  if (properties?.context) eventProperties.context = properties.context;
+  if (properties?.duration_ms !== undefined) eventProperties.duration_ms = properties.duration_ms;
+  if (properties?.error) eventProperties.error = properties.error;
+
+  await trackEvent(`app_integrity_${event}`, eventProperties);
+};
+
+/**
+ * Track security violations or suspicious activity
+ */
+export const trackSecurityEvent = async (
+  event: 'integrity_check_failed' | 'tampered_app_detected' | 'suspicious_behavior',
+  properties?: {
+    severity?: 'low' | 'medium' | 'high' | 'critical';
+    details?: string;
+    user_oid?: string;
+    resource?: string;
+  }
+): Promise<void> => {
+  const eventProperties: Record<string, any> = {
+    severity: properties?.severity || 'medium',
+  };
+  if (properties?.details) eventProperties.details = properties.details;
+  if (properties?.user_oid) eventProperties.user_oid = properties.user_oid;
+  if (properties?.resource) eventProperties.resource = properties.resource;
+
+  await trackEvent(`security_${event}`, eventProperties);
+};
+
 // Export client for advanced usage
 export { PostHog };
 

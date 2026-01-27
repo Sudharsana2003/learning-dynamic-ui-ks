@@ -350,3 +350,113 @@ class UserSupportTicketImage(models.Model):
 
     def __str__(self):
         return f"Image {self.id} for Ticket {self.ticket.id}"
+
+
+class DemoAccount(models.Model):
+    """
+    Demo accounts for bypassing OTP validation.
+
+    Used for:
+    - App Store / Play Store review submissions
+    - QA testing without consuming SMS credits
+    - Sales demonstrations
+    - Development testing
+    """
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+
+    phone_number = models.CharField(
+        max_length=20,
+        unique=True,
+        help_text="Phone number in E.164 format (e.g., +919876543210)",
+    )
+    name = models.CharField(
+        max_length=100,
+        help_text="Descriptive label (e.g., 'App Store Reviewer', 'QA Test Account')",
+    )
+    custom_otp = models.CharField(
+        max_length=6,
+        blank=True,
+        default="",
+        help_text="Fixed OTP code. If blank, any OTP is accepted.",
+    )
+    is_active = models.BooleanField(
+        default=True,
+        help_text="Toggle to enable/disable demo behavior",
+    )
+    purpose = models.TextField(
+        blank=True,
+        default="",
+        help_text="Reason for creation (e.g., 'iOS App Store review Jan 2025')",
+    )
+    notes = models.TextField(
+        blank=True,
+        default="",
+        help_text="Internal notes or special instructions",
+    )
+
+    # Audit fields
+    created_by = models.ForeignKey(
+        CustomUser,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="created_demo_accounts",
+        help_text="CMS user who created this account",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_by = models.ForeignKey(
+        CustomUser,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="updated_demo_accounts",
+        help_text="Last CMS user who modified this account",
+    )
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        verbose_name = "Demo Account"
+        verbose_name_plural = "Demo Accounts"
+        indexes = [
+            models.Index(fields=["phone_number"]),
+            models.Index(fields=["is_active"]),
+        ]
+
+    def __str__(self):
+        status = "Active" if self.is_active else "Inactive"
+        return f"{self.name} ({self.phone_number}) - {status}"
+
+    def should_bypass_otp(self):
+        """Check if this demo account should bypass OTP validation."""
+        return self.is_active
+
+    def validate_otp(self, otp_code: str) -> bool:
+        """
+        Validate OTP for this demo account.
+
+        Returns True if:
+        - Account is active AND custom_otp is blank (any OTP accepted)
+        - Account is active AND custom_otp matches provided code
+        """
+        if not self.is_active:
+            return False
+
+        if not self.custom_otp:
+            # No custom OTP set - accept any OTP
+            return True
+
+        return self.custom_otp == otp_code
+
+    @staticmethod
+    def normalize_phone_number(phone_number: str) -> str:
+        """
+        Normalize phone number for comparison.
+        Removes '+' prefix and any spaces/dashes.
+        """
+        if not phone_number:
+            return ""
+        # Remove common formatting characters
+        normalized = phone_number.replace("+", "").replace(" ", "").replace("-", "")
+        return normalized

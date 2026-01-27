@@ -386,4 +386,37 @@ urlpatterns = [
         api_views.upload_show_thumbnail,
         name="api_upload_show_thumbnail",
     ),
+    # Feature Flag Management (Super Admin only)
+    path("feature-flags/", views.feature_flag_list, name="feature_flag_list"),
+    path(
+        "feature-flags/create/", views.feature_flag_create, name="feature_flag_create"
+    ),
+    path(
+        "feature-flags/<int:flag_id>/edit/",
+        views.feature_flag_edit,
+        name="feature_flag_edit",
+    ),
+    path(
+        "feature-flags/<int:flag_id>/toggle/",
+        views.feature_flag_toggle,
+        name="feature_flag_toggle",
+    ),
+    path(
+        "feature-flags/<int:flag_id>/delete/",
+        views.feature_flag_delete,
+        name="feature_flag_delete",
+    ),
+    # Config Rule Management (Super Admin only)
+    path("config-rules/", views.config_rule_list, name="config_rule_list"),
+    path("config-rules/create/", views.config_rule_create, name="config_rule_create"),
+    path(
+        "config-rules/<int:config_id>/edit/",
+        views.config_rule_edit,
+        name="config_rule_edit",
+    ),
+    path(
+        "config-rules/<int:config_id>/delete/",
+        views.config_rule_delete,
+        name="config_rule_delete",
+    ),
 ]

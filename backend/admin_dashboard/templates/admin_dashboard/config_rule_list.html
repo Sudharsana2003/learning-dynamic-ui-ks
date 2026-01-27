@@ -1,0 +1,319 @@
+{% extends 'admin_dashboard/base.html' %}
+{% load static %}
+
+{% block title %}Config Rules - Kadhai Shorts Admin{% endblock %}
+
+{% block content %}
+<style>
+  .page-header-with-action { position:relative; padding-top:0.25rem; }
+  .page-header-with-action .page-action-btn { position:absolute; top:0; right:0; }
+  .page-header-with-action h2 { margin-right:14rem; }
+  @media (max-width: 576px) {
+    .page-header-with-action .page-action-btn { position:static; margin-top:.75rem; }
+    .page-header-with-action h2 { margin-right:0; }
+  }
+</style>
+<div class="page-header-with-action mb-4">
+    <div class="pe-5">
+        <h2><i class="fas fa-sliders-h me-2"></i>Config Rules</h2>
+        <p class="text-muted mb-0">Runtime configuration with typed values</p>
+    </div>
+    <div class="page-action-btn">
+        <a href="{% url 'admin_dashboard:config_rule_create' %}" class="btn btn-primary">
+            <i class="fas fa-plus me-2"></i>Create Config
+        </a>
+    </div>
+</div>
+
+<!-- Stats Cards -->
+<div class="row mb-4">
+    <div class="col-md-3 col-sm-6 mb-3">
+        <div class="card">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="text-muted mb-2">Total Configs</h6>
+                        <h3 class="mb-0">{{ stats.total }}</h3>
+                    </div>
+                    <div class="bg-primary bg-opacity-10 p-3 rounded">
+                        <i class="fas fa-sliders-h fa-2x text-primary"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 col-sm-6 mb-3">
+        <div class="card">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="text-muted mb-2">Integer</h6>
+                        <h3 class="mb-0">{{ stats.by_type.integer }}</h3>
+                    </div>
+                    <div class="bg-info bg-opacity-10 p-3 rounded">
+                        <i class="fas fa-hashtag fa-2x text-info"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 col-sm-6 mb-3">
+        <div class="card">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="text-muted mb-2">Boolean</h6>
+                        <h3 class="mb-0">{{ stats.by_type.boolean }}</h3>
+                    </div>
+                    <div class="bg-success bg-opacity-10 p-3 rounded">
+                        <i class="fas fa-toggle-on fa-2x text-success"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 col-sm-6 mb-3">
+        <div class="card">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="text-muted mb-2">Categories</h6>
+                        <h3 class="mb-0">{{ stats.categories|length }}</h3>
+                    </div>
+                    <div class="bg-warning bg-opacity-10 p-3 rounded">
+                        <i class="fas fa-folder fa-2x text-warning"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Category Filter -->
+{% if categories %}
+<div class="card mb-4">
+    <div class="card-body py-2">
+        <div class="d-flex align-items-center flex-wrap gap-2">
+            <span class="text-muted me-2"><i class="fas fa-filter me-1"></i>Filter:</span>
+            <a href="{% url 'admin_dashboard:config_rule_list' %}"
+               class="btn btn-sm {% if not selected_category %}btn-primary{% else %}btn-outline-secondary{% endif %}">
+                All
+            </a>
+            {% for cat in categories %}
+            <a href="{% url 'admin_dashboard:config_rule_list' %}?category={{ cat }}"
+               class="btn btn-sm {% if selected_category == cat %}btn-primary{% else %}btn-outline-secondary{% endif %}">
+                {{ cat }}
+            </a>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- Config Rules Table -->
+<div class="card">
+    <div class="card-header">
+        <h5 class="mb-0"><i class="fas fa-list me-2"></i>All Config Rules</h5>
+    </div>
+    <div class="card-body">
+        {% if configs %}
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>Key</th>
+                        <th>Value</th>
+                        <th>Type</th>
+                        <th>Scope</th>
+                        <th>Category</th>
+                        <th>Last Updated</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for config in configs %}
+                    <tr>
+                        <td>
+                            <code class="bg-light px-2 py-1 rounded">{{ config.key }}</code>
+                            {% if config.description %}
+                            <br>
+                            <small class="text-muted">{{ config.description|truncatewords:10 }}</small>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if config.value_type == 'boolean' %}
+                                {% if config.value == 'true' or config.value == '1' or config.value == 'yes' or config.value == 'on' %}
+                                <span class="badge bg-success">true</span>
+                                {% else %}
+                                <span class="badge bg-secondary">false</span>
+                                {% endif %}
+                            {% elif config.value_type == 'json' %}
+                                <code class="small">{{ config.value|truncatechars:30 }}</code>
+                            {% else %}
+                                <strong>{{ config.value|truncatechars:20 }}</strong>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if config.value_type == 'integer' %}
+                            <span class="badge bg-info">
+                                <i class="fas fa-hashtag me-1"></i>Integer
+                            </span>
+                            {% elif config.value_type == 'float' %}
+                            <span class="badge bg-info">
+                                <i class="fas fa-percentage me-1"></i>Decimal
+                            </span>
+                            {% elif config.value_type == 'boolean' %}
+                            <span class="badge bg-success">
+                                <i class="fas fa-toggle-on me-1"></i>Boolean
+                            </span>
+                            {% elif config.value_type == 'string' %}
+                            <span class="badge bg-secondary">
+                                <i class="fas fa-font me-1"></i>String
+                            </span>
+                            {% elif config.value_type == 'json' %}
+                            <span class="badge bg-warning text-dark">
+                                <i class="fas fa-code me-1"></i>JSON
+                            </span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if config.scope == 'global' %}
+                            <span class="badge bg-info">
+                                <i class="fas fa-globe me-1"></i>Global
+                            </span>
+                            {% elif config.scope == 'demo_only' %}
+                            <span class="badge bg-warning text-dark">
+                                <i class="fas fa-flask me-1"></i>Demo Only
+                            </span>
+                            {% elif config.scope == 'non_demo' %}
+                            <span class="badge bg-secondary">
+                                <i class="fas fa-users me-1"></i>Non-Demo
+                            </span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if config.category %}
+                            <span class="badge bg-light text-dark">{{ config.category }}</span>
+                            {% else %}
+                            <span class="text-muted">-</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <small class="text-muted">{{ config.updated_at|date:"M d, Y H:i" }}</small>
+                        </td>
+                        <td>
+                            <div class="btn-group" role="group">
+                                <!-- Edit button -->
+                                <a href="{% url 'admin_dashboard:config_rule_edit' config.id %}"
+                                   class="btn btn-sm btn-outline-primary" title="Edit">
+                                    <i class="fas fa-edit"></i>
+                                </a>
+
+                                <!-- Delete button -->
+                                <button type="button" class="btn btn-sm btn-outline-danger"
+                                        data-bs-toggle="modal" data-bs-target="#deleteModal{{ config.id }}"
+                                        title="Delete">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            </div>
+
+                            <!-- Delete Confirmation Modal -->
+                            <div class="modal fade" id="deleteModal{{ config.id }}" tabindex="-1">
+                                <div class="modal-dialog">
+                                    <div class="modal-content">
+                                        <div class="modal-header">
+                                            <h5 class="modal-title">Confirm Delete</h5>
+                                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                        </div>
+                                        <div class="modal-body">
+                                            <p>Are you sure you want to delete the config rule <code>{{ config.key }}</code>?</p>
+                                            <div class="alert alert-warning">
+                                                <i class="fas fa-exclamation-triangle me-2"></i>
+                                                This action cannot be undone. Any code using this config will receive the default value.
+                                            </div>
+                                        </div>
+                                        <div class="modal-footer">
+                                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                                            <form method="post" action="{% url 'admin_dashboard:config_rule_delete' config.id %}"
+                                                  style="display: inline;">
+                                                {% csrf_token %}
+                                                <button type="submit" class="btn btn-danger">
+                                                    <i class="fas fa-trash me-2"></i>Delete
+                                                </button>
+                                            </form>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="text-center py-5">
+            <i class="fas fa-sliders-h fa-3x text-muted mb-3"></i>
+            <p class="text-muted">No config rules configured yet.</p>
+            <a href="{% url 'admin_dashboard:config_rule_create' %}" class="btn btn-primary">
+                <i class="fas fa-plus me-2"></i>Create Your First Config
+            </a>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Usage Info Card -->
+<div class="card mt-4">
+    <div class="card-header">
+        <h5 class="mb-0"><i class="fas fa-info-circle me-2"></i>How to Use</h5>
+    </div>
+    <div class="card-body">
+        <div class="row">
+            <div class="col-md-6">
+                <h6>In Python Code:</h6>
+                <pre class="bg-light p-3 rounded"><code>from core.config_rules import get_config_value
+
+# Get config with default fallback
+threshold = get_config_value(
+    'app_integrity_risk_high_threshold',
+    user,
+    default=3
+)
+
+# Boolean config
+block_high = get_config_value(
+    'app_integrity_block_high_risk',
+    user,
+    default=True
+)</code></pre>
+            </div>
+            <div class="col-md-6">
+                <h6>Value Types:</h6>
+                <ul class="list-unstyled">
+                    <li class="mb-2">
+                        <span class="badge bg-info me-2">Integer</span>
+                        Whole numbers (e.g., 3, 100, -5)
+                    </li>
+                    <li class="mb-2">
+                        <span class="badge bg-info me-2">Decimal</span>
+                        Floating point (e.g., 0.5, 3.14)
+                    </li>
+                    <li class="mb-2">
+                        <span class="badge bg-success me-2">Boolean</span>
+                        true/false, yes/no, 1/0
+                    </li>
+                    <li class="mb-2">
+                        <span class="badge bg-secondary me-2">String</span>
+                        Any text value
+                    </li>
+                    <li class="mb-2">
+                        <span class="badge bg-warning text-dark me-2">JSON</span>
+                        Complex objects or arrays
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

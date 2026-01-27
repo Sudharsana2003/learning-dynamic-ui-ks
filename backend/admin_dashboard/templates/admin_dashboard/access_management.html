@@ -1040,10 +1040,10 @@ if (HAS_USER_CREATE) {
                     if (!document.body.classList.contains('modal-open')) {
                         document.body.classList.add('modal-open');
                     }
-                    
+
                     // Ensure exactly one backdrop exists for main modal
                     const allBackdrops = document.querySelectorAll('.modal-backdrop');
-                    
+
                     if (allBackdrops.length === 0) {
                         // No backdrop exists, create one for main modal
                         const backdrop = document.createElement('div');
@@ -1057,13 +1057,13 @@ if (HAS_USER_CREATE) {
                             }
                         });
                     }
-                    
+
                     // Ensure backdrop is properly styled
                     const backdrop = document.querySelector('.modal-backdrop');
                     if (backdrop) {
                         backdrop.classList.add('show');
                     }
-                    
+
                     // Reset body overflow
                     document.body.style.overflow = '';
                     document.body.style.paddingRight = '';
@@ -1178,10 +1178,10 @@ if (HAS_USER_CREATE) {
     // Confirmation modal actions
     unsavedModal.querySelector('[data-action="stay"]').addEventListener('click', function() {
         pendingModalClose = false;
-        
+
         // Hide the confirmation modal
         unsavedConfirmModal.hide();
-        
+
         // Wait for modal animation to complete, then restore focus
         setTimeout(() => {
             // Ensure main modal is still interactive
@@ -1209,7 +1209,7 @@ if (HAS_USER_CREATE) {
     unsavedModal.querySelector('[data-action="save"]').addEventListener('click', function() {
         // Hide the confirmation modal
         unsavedConfirmModal.hide();
-        
+
         // Wait for modal animation to complete, then trigger submit
         setTimeout(() => {
             // Ensure main modal is still showing before triggering submit
@@ -1290,7 +1290,7 @@ if (HAS_USER_CREATE) {
             if (data.success) {
                 isModalDirty = false;
                 pendingModalClose = true;
-                
+
                 originalHide();
 
                 // Reset form
@@ -1505,7 +1505,7 @@ function resetFilters() {
                 const originalValue = originalValues.cmsAccess.get(userId);
                 toggle.checked = originalValue;
                 toggle.parentElement.classList.remove('changed-input');
-                
+
                 // Update dropdown states
                 const row = document.querySelector(`[data-user-id="${userId}"]`);
                 const dropdowns = row.querySelectorAll('.role-dropdown');
@@ -1625,17 +1625,17 @@ function resetFilters() {
                 const checkSaveComplete = setInterval(() => {
                     if (!isDirty()) {
                         clearInterval(checkSaveComplete);
-                        
+
                         // Save completed successfully
                         btn.disabled = false;
                         btn.innerHTML = originalHtml;
-                        
+
                         // Close the modal
                         const modalInstance = bootstrap.Modal.getInstance(modalElement);
                         if (modalInstance) {
                             modalInstance.hide();
                         }
-                        
+
                         // Navigate after successful save
                         if (pendingNavigationUrl) {
                             setTimeout(() => {

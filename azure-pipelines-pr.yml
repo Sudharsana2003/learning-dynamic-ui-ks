@@ -62,11 +62,14 @@ stages:
               cacheHitVar: VENV_CACHE_HIT
 
           - script: |
-              python -m venv .venv || true
+              set -e
+              python -m venv .venv
               source .venv/bin/activate
               python -m pip install --upgrade pip
               pip install -r requirements.txt
               pip install -r requirements-dev.txt
+              echo "Verifying Django installation..."
+              python -c "import django; print(f'Django {django.__version__} installed successfully')"
             workingDirectory: "$(workingDirectory)"
             displayName: "Install Dependencies"
 
@@ -156,16 +159,14 @@ stages:
               export DJANGO_SETTINGS_MODULE=core.auto_settings
               export DJANGO_SECRET_KEY="test-secret-key-for-pipeline-$(Build.BuildId)-minimum-50-chars"
               export TESTING=true
-              # Run Django tests with coverage (parallel mode with 4 workers)
-              coverage run --parallel-mode --source='.' manage.py test tests --verbosity=2 --keepdb --parallel 4
-              # Combine parallel coverage data
-              coverage combine
+              # Run Django tests with coverage (sequential to ensure accurate coverage)
+              coverage run --source='.' manage.py test tests --verbosity=2 --keepdb
               # Generate coverage reports
               coverage xml --omit="*/migrations/*,*/venv/*,*/site-packages/*,*/tests/*"
               coverage html --omit="*/migrations/*,*/venv/*,*/site-packages/*,*/tests/*"
               coverage report --omit="*/migrations/*,*/venv/*,*/site-packages/*,*/tests/*"
             workingDirectory: "$(workingDirectory)"
-            displayName: "Run Tests (parallel)"
+            displayName: "Run Tests"
 
           - task: PublishTestResults@2
             displayName: "Publish Test Results"
@@ -185,7 +186,7 @@ stages:
           - script: |
               source .venv/bin/activate
               export DJANGO_SETTINGS_MODULE=core.auto_settings
-              coverage report --fail-under=24
+              coverage report --omit="*/migrations/*,*/venv/*,*/site-packages/*,*/tests/*" --fail-under=24
             workingDirectory: "$(workingDirectory)"
             displayName: "Enforce Coverage Threshold (24%)"
 

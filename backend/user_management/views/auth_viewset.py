@@ -4,24 +4,35 @@ from rest_framework import status
 from rest_framework.decorators import (
     api_view,
     authentication_classes,
+    parser_classes,
     permission_classes,
 )
+from rest_framework.parsers import JSONParser
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
+from rest_framework_simplejwt.exceptions import TokenError
+from rest_framework_simplejwt.tokens import RefreshToken
 
 from django.conf import settings
 from django.contrib.auth.signals import user_logged_in
 from django.db import transaction
 from django.http import JsonResponse
+from django.utils import timezone
 
 from core.posthog_client import capture_event, identify_user
 from language.models import Language
+from user_management.app_integrity import verify_request_integrity
 from user_management.models import CustomUser as User
 from user_management.models import LoginHistory
 from user_management.serializers import (
     LanguageUpdateSerializer,
     ThemeUpdateSerializer,
     UserProfileSerializer,
+)
+from user_management.utils.demo_accounts import (
+    get_demo_account_info,
+    is_demo_account,
+    validate_demo_otp,
 )
 from utils.request_utils import get_client_ip
 from wrappers.auth_io import (
@@ -81,16 +92,13 @@ def send_otp_view(request):
 
     phone_number_str = country_code + phone_number
 
-    demo_full_number = (
-        country_code + phone_number if country_code and phone_number else None
-    )
-
-    # Demo phone shortcut: create user if missing and immediately return mock success
-    if demo_full_number and demo_full_number == settings.DEMO_PHONE_NUMBER:
+    # Demo account check: bypass SMS provider for demo accounts
+    if is_demo_account(phone_number_str):
+        demo_info = get_demo_account_info(phone_number_str)
         user, created = User.objects.get_or_create(
-            phone_number=demo_full_number,
+            phone_number=phone_number_str,
             defaults={
-                "username": demo_full_number,
+                "username": phone_number_str,
                 # Provide a safe default DOB 18 years ago if not supplied
                 "date_of_birth": __import__("datetime")
                 .date.today()
@@ -101,7 +109,11 @@ def send_otp_view(request):
         if full_name and user.full_name != full_name:
             user.full_name = full_name
             user.save(update_fields=["full_name"])
+
+        logger.info(f"Demo OTP request for: {demo_info.get('name', phone_number_str)}")
+
         # Return shape consistent with external provider success
+        # No SMS sent - skips SMS provider entirely
         return JsonResponse(
             {
                 "status": "success",
@@ -366,98 +378,156 @@ def track_api_login(request, user, device_info=None):
 @api_view(["POST"])
 @authentication_classes([])
 @permission_classes([AllowAny])
+@parser_classes([JSONParser])
 def verify_otp_view(request):
+    """
+    Unified OTP verification endpoint with server-side integrity enforcement.
+
+    This endpoint handles OTP verification for all platforms. The server decides
+    when to enforce app integrity based on the app_integrity_strict_mode feature flag.
+    """
+    from core.feature_flags import is_feature_enabled
+
+    # Extract request data
     verification_id = request.data.get("verificationId")
     otp_code = request.data.get("otp_code")
     phone_number = request.data.get("phoneNumber")
-    device_info = request.data.get("device_info")  # Get device info from request
+    device_info = request.data.get("device_info")
 
-    # Debug logging
-    import logging
+    # App Integrity fields (optional - sent by newer clients)
+    integrity_token = request.data.get("integrity_token")
+    integrity_platform = request.data.get("integrity_platform")  # 'ios' or 'android'
+    integrity_supported = request.data.get("integrity_supported", False)
 
-    logger = logging.getLogger(__name__)
-    print(f"\n{'='*80}")
-    print(f"[OTP VERIFY DEBUG] Received device_info: {device_info}")
-    print(f"{'='*80}\n")
-    logger.info(f"[OTP Verify] Received device_info: {device_info}")
-    if device_info:
-        logger.info(f"[OTP Verify] Device info type: {type(device_info)}")
-        logger.info(
-            f"[OTP Verify] Device info keys: {device_info.keys() if isinstance(device_info, dict) else 'Not a dict'}"
-        )
+    logger.info(
+        f"[OTP Verify] phone={phone_number}, integrity_supported={integrity_supported}"
+    )
 
+    # Validate required fields
     if not verification_id or not otp_code or not phone_number:
         return JsonResponse(
             {"error": "verificationId, otp_code, and phoneNumber are required."},
             status=400,
         )
 
-    # Demo phone shortcut: accept any OTP
-    if phone_number == settings.DEMO_PHONE_NUMBER:
-        user, created = User.objects.get_or_create(
-            phone_number=phone_number,
-            defaults={
-                "username": phone_number,
-                "date_of_birth": __import__("datetime")
-                .date.today()
-                .replace(year=__import__("datetime").date.today().year - 18),
-                "full_name": "Demo User",
-            },
+    # =========================================================================
+    # App Integrity Verification (Server-side enforcement)
+    # =========================================================================
+    integrity_verification = None
+
+    # Check if integrity verification should be performed
+    if settings.APP_INTEGRITY_ENABLED and (integrity_supported or integrity_token):
+        integrity_data = {
+            "integrity_token": integrity_token,
+            "integrity_platform": integrity_platform,
+            "integrity_supported": integrity_supported,
+            "challenge": f"auth:{phone_number}:{verification_id}",
+            "user_id": None,  # Will be set after user lookup
+        }
+
+        integrity_verification = verify_request_integrity(integrity_data)
+
+        # Log integrity verification result
+        platform_name = integrity_platform or "unknown"
+        logger.info(
+            f"App integrity verification ({platform_name}) for {phone_number}: "
+            f"verified={integrity_verification.get('integrity_verified')}, "
+            f"risk={integrity_verification.get('risk_level')}"
         )
 
-        # Track login in LoginHistory
-        track_api_login(request, user, device_info)
+        # Block high-risk attempts regardless of strict mode
+        if integrity_verification.get(
+            "risk_level"
+        ) == "high" and not integrity_verification.get("integrity_verified"):
+            capture_event(
+                "app_integrity_verification_failed",
+                None,
+                {
+                    "phone_number": phone_number,
+                    "platform": integrity_verification.get("platform", "unknown"),
+                    "risk_level": integrity_verification["risk_level"],
+                    "has_token": integrity_verification["has_integrity_token"],
+                },
+            )
 
-        # Send Django login signal for easyaudit
-        user_logged_in.send(sender=user.__class__, request=request, user=user)
+            return JsonResponse(
+                {
+                    "error": "Security verification failed. Please try again.",
+                    "code": "integrity_high_risk",
+                },
+                status=403,
+            )
 
-        # Identify user in PostHog
-        identify_user(
-            user.id,
-            {
-                "phone": user.phone_number,
-                "full_name": user.full_name,
-                "signup_date": user.date_joined.isoformat(),
-                "is_demo": True,
-            },
-        )
+    # =========================================================================
+    # Strict Mode Enforcement (Server decides, not client)
+    # =========================================================================
 
-        # Track login/registration event
-        capture_event(
-            "user_registered" if created else "user_logged_in",
-            user.id,
-            {
-                "login_method": "phone_otp",
-                "platform": "demo",
-                "is_demo": True,
-            },
-        )
+    # Create a temporary user-like object for scope checking (demo user detection)
+    class TempUser:
+        def __init__(self, phone):
+            self.phone_number = phone
+            self.id = None
+            self.is_authenticated = False
 
-        tokens = get_tokens_for_user(user)
-        return JsonResponse(
-            {
-                "user": user.id,
-                "verified": True,
-                "message": "Demo OTP accepted.",
-                "access": tokens["access"],
-                "refresh": tokens["refresh"],
-                "demo": True,
-            }
-        )
+    temp_user = TempUser(phone_number)
+    strict_mode_enabled = is_feature_enabled("app_integrity_strict_mode", temp_user)
 
-    try:
-        user = User.objects.get(phone_number=phone_number)
-    except User.DoesNotExist:
-        return JsonResponse(
-            {"error": "User with this phone number does not exist."}, status=404
-        )
+    if strict_mode_enabled:
+        # In strict mode, server requires valid integrity verification
+        # Client must provide integrity token - server enforces this
+        if not integrity_verification or not integrity_verification.get(
+            "integrity_verified", False
+        ):
+            logger.warning(
+                f"Strict mode: Blocking login for {phone_number} - "
+                f"integrity_supported={integrity_supported}, "
+                f"has_token={bool(integrity_token)}, "
+                f"verified={integrity_verification.get('integrity_verified') if integrity_verification else None}"
+            )
 
-    # Internal verification path
-    if getattr(settings, "AUTH_USE_INTERNAL_OTP", False):
-        response_data = validate_internal_otp(verification_id, otp_code, phone_number)
-        if response_data.get("responseCode") == 200:
-            # Check if this is a new user (just registered)
-            is_new_user = user.last_login is None
+            capture_event(
+                "app_integrity_strict_mode_blocked",
+                None,
+                {
+                    "phone_number": phone_number,
+                    "integrity_supported": integrity_supported,
+                    "has_token": bool(integrity_token),
+                    "integrity_verified": (
+                        integrity_verification.get("integrity_verified", False)
+                        if integrity_verification
+                        else False
+                    ),
+                },
+            )
+
+            return JsonResponse(
+                {
+                    "error": "App integrity verification required.",
+                    "code": "integrity_strict_mode",
+                },
+                status=403,
+            )
+
+    # =========================================================================
+    # Demo Account Handling
+    # =========================================================================
+    if is_demo_account(phone_number):
+        if validate_demo_otp(phone_number, otp_code):
+            demo_info = get_demo_account_info(phone_number)
+            user, created = User.objects.get_or_create(
+                phone_number=phone_number,
+                defaults={
+                    "username": phone_number,
+                    "date_of_birth": __import__("datetime")
+                    .date.today()
+                    .replace(year=__import__("datetime").date.today().year - 18),
+                    "full_name": "Demo User",
+                },
+            )
+
+            # Update integrity verification with user ID
+            if integrity_verification:
+                integrity_verification["user_id"] = str(user.id)
 
             # Track login in LoginHistory
             track_api_login(request, user, device_info)
@@ -465,53 +535,105 @@ def verify_otp_view(request):
             # Send Django login signal for easyaudit
             user_logged_in.send(sender=user.__class__, request=request, user=user)
 
+            # Track demo account login
+            capture_event(
+                "demo_account_login",
+                user.id,
+                {
+                    "demo_name": demo_info.get("name") if demo_info else None,
+                    "demo_purpose": demo_info.get("purpose") if demo_info else None,
+                    "with_integrity": bool(integrity_verification),
+                },
+            )
+
             # Identify user in PostHog
             identify_user(
                 user.id,
                 {
                     "phone": user.phone_number,
                     "full_name": user.full_name,
-                    "date_of_birth": (
-                        user.date_of_birth.isoformat() if user.date_of_birth else None
-                    ),
                     "signup_date": user.date_joined.isoformat(),
+                    "is_demo": True,
                 },
             )
 
-            # Track login or registration event
+            # Track login/registration event
             capture_event(
-                "user_registered" if is_new_user else "user_logged_in",
+                "user_registered" if created else "user_logged_in",
                 user.id,
                 {
                     "login_method": "phone_otp",
-                    "platform": "internal_otp",
+                    "platform": "demo",
+                    "is_demo": True,
+                    "integrity_verified": (
+                        integrity_verification.get("integrity_verified")
+                        if integrity_verification
+                        else None
+                    ),
                 },
             )
 
             tokens = get_tokens_for_user(user)
-            return JsonResponse(
-                {
-                    "user": user.id,
-                    "verified": True,
-                    "message": response_data.get(
-                        "message", "OTP validated successfully."
-                    ),
-                    "access": tokens["access"],
-                    "refresh": tokens["refresh"],
+
+            response_payload = {
+                "user": user.id,
+                "verified": True,
+                "message": "Demo OTP accepted.",
+                "access": tokens["access"],
+                "refresh": tokens["refresh"],
+                "demo": True,
+            }
+
+            # Add integrity verification info if available
+            if integrity_verification:
+                response_payload["integrity_verification"] = {
+                    "verified": integrity_verification["integrity_verified"],
+                    "risk_level": integrity_verification["risk_level"],
+                    "has_token": integrity_verification["has_integrity_token"],
                 }
+
+            return JsonResponse(response_payload)
+        else:
+            # Demo account exists but OTP is invalid (custom_otp didn't match)
+            return JsonResponse(
+                {"error": "Invalid OTP code for demo account."},
+                status=400,
+            )
+
+    # =========================================================================
+    # Regular User OTP Verification
+    # =========================================================================
+    try:
+        user = User.objects.get(phone_number=phone_number)
+    except User.DoesNotExist:
+        return JsonResponse(
+            {"error": "User with this phone number does not exist."}, status=404
+        )
+
+    # Update integrity verification with user ID
+    if integrity_verification:
+        integrity_verification["user_id"] = str(user.id)
+
+    # Internal verification path
+    if getattr(settings, "AUTH_USE_INTERNAL_OTP", False):
+        response_data = validate_internal_otp(verification_id, otp_code, phone_number)
+        if response_data.get("responseCode") == 200:
+            return _handle_successful_otp_verification(
+                request, user, device_info, integrity_verification, "internal_otp"
             )
         else:
             # Mirror external error handling shape
             code = response_data.get("responseCode")
             message = response_data.get("message", "OTP validation failed.")
-            status = 400 if code in (702, 705, 505) else 400
-            return JsonResponse({"status": code, "message": message}, status=status)
+            http_status = 400 if code in (702, 705, 505) else 400
+            return JsonResponse(
+                {"status": code, "message": message}, status=http_status
+            )
 
     # External provider path (Message Central)
     try:
         response = validate_otp_by_message_central(verification_id, otp_code)
     except MessageCentralError as e:
-        # Log internal details, return user-friendly message
         logger.error(f"Message Central validation error: {e.internal_message}")
         return JsonResponse(
             {"status": "error", "message": e.message}, status=e.status_code
@@ -520,7 +642,6 @@ def verify_otp_view(request):
     try:
         response_data = response.json()
     except ValueError:
-        # JSON parsing failed - internal server error
         logger.error(f"Failed to parse Message Central response: {response.text[:200]}")
         return JsonResponse(
             {
@@ -531,50 +652,10 @@ def verify_otp_view(request):
         )
 
     if response_data.get("responseCode") == 200:
-        # Check if this is a new user (just registered)
-        is_new_user = user.last_login is None
-
-        # Track login in LoginHistory
-        track_api_login(request, user, device_info)
-
-        # Send Django login signal for easyaudit
-        user_logged_in.send(sender=user.__class__, request=request, user=user)
-
-        # Identify user in PostHog
-        identify_user(
-            user.id,
-            {
-                "phone": user.phone_number,
-                "full_name": user.full_name,
-                "date_of_birth": (
-                    user.date_of_birth.isoformat() if user.date_of_birth else None
-                ),
-                "signup_date": user.date_joined.isoformat(),
-            },
-        )
-
-        # Track login or registration event
-        capture_event(
-            "user_registered" if is_new_user else "user_logged_in",
-            user.id,
-            {
-                "login_method": "phone_otp",
-                "platform": "message_central",
-            },
-        )
-
-        tokens = get_tokens_for_user(user)
-        return JsonResponse(
-            {
-                "user": user.id,
-                "verified": True,
-                "message": "OTP validated successfully.",
-                "access": tokens["access"],
-                "refresh": tokens["refresh"],
-            }
+        return _handle_successful_otp_verification(
+            request, user, device_info, integrity_verification, "message_central"
         )
     else:
-        # Classify the error response for proper status code and user message
         user_message, status_code, internal_message = classify_message_central_error(
             response
         )
@@ -582,6 +663,72 @@ def verify_otp_view(request):
         return JsonResponse(
             {"status": "error", "message": user_message}, status=status_code
         )
+
+
+def _handle_successful_otp_verification(
+    request, user, device_info, integrity_verification, platform
+):
+    """
+    Helper function to handle successful OTP verification.
+    Reduces code duplication between internal and external OTP paths.
+    """
+    is_new_user = user.last_login is None
+
+    # Track login in LoginHistory
+    track_api_login(request, user, device_info)
+
+    # Send Django login signal for easyaudit
+    user_logged_in.send(sender=user.__class__, request=request, user=user)
+
+    # Identify user in PostHog
+    identify_user(
+        user.id,
+        {
+            "phone": user.phone_number,
+            "full_name": user.full_name,
+            "date_of_birth": (
+                user.date_of_birth.isoformat() if user.date_of_birth else None
+            ),
+            "signup_date": user.date_joined.isoformat(),
+        },
+    )
+
+    # Track login or registration event
+    event_props = {
+        "login_method": "phone_otp",
+        "platform": platform,
+    }
+    if integrity_verification:
+        event_props["integrity_verified"] = integrity_verification.get(
+            "integrity_verified"
+        )
+        event_props["integrity_risk_level"] = integrity_verification.get("risk_level")
+
+    capture_event(
+        "user_registered" if is_new_user else "user_logged_in",
+        user.id,
+        event_props,
+    )
+
+    tokens = get_tokens_for_user(user)
+
+    response_payload = {
+        "user": user.id,
+        "verified": True,
+        "message": "OTP validated successfully.",
+        "access": tokens["access"],
+        "refresh": tokens["refresh"],
+    }
+
+    # Add integrity verification info if available
+    if integrity_verification:
+        response_payload["integrity_verification"] = {
+            "verified": integrity_verification["integrity_verified"],
+            "risk_level": integrity_verification["risk_level"],
+            "has_token": integrity_verification["has_integrity_token"],
+        }
+
+    return JsonResponse(response_payload)
 
 
 @api_view(["POST"])
@@ -759,3 +906,173 @@ def delete_account_view(request):
             status=status.HTTP_500_INTERNAL_SERVER_ERROR,
         )
     return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+@api_view(["POST"])
+@authentication_classes([])
+@permission_classes([AllowAny])
+@parser_classes([JSONParser])
+def token_refresh_view(request):
+    """
+    Unified JWT token refresh with server-side App Integrity enforcement.
+
+    This endpoint handles token refresh with optional Android Play Integrity
+    verification. The server decides whether to enforce integrity based on
+    the 'app_integrity_strict_mode' feature flag.
+
+    App Integrity verification happens at critical authentication points:
+    1. Login (OTP verification)
+    2. Token refresh (this endpoint)
+
+    Request body:
+    - refresh: JWT refresh token (required)
+    - integrity_token: Platform-specific integrity token (optional)
+    - integrity_platform: 'ios' or 'android' (optional)
+    - integrity_supported: Whether device supports integrity (optional)
+
+    When 'app_integrity_strict_mode' feature flag is enabled:
+    - Integrity verification is REQUIRED
+    - Requests without valid integrity verification are rejected with 403
+
+    When feature flag is disabled:
+    - Integrity verification is optional
+    - High-risk requests are logged but allowed
+    """
+
+    refresh_token = request.data.get("refresh")
+    if not refresh_token:
+        return JsonResponse({"error": "Refresh token is required."}, status=400)
+
+    # App Integrity fields (optional - iOS or Android)
+    integrity_token = request.data.get("integrity_token")
+    integrity_platform = request.data.get("integrity_platform")  # 'ios' or 'android'
+    integrity_supported = request.data.get("integrity_supported", False)
+
+    # Verify app integrity if provided (iOS or Android)
+    integrity_verification = None
+    if integrity_supported and integrity_token:
+        integrity_data = {
+            "integrity_token": integrity_token,
+            "integrity_platform": integrity_platform,
+            "integrity_supported": integrity_supported,
+            "challenge": f"refresh:{refresh_token[:10]}:{timezone.now().isoformat()}",
+            "user_id": None,  # Will be extracted from token
+        }
+
+        integrity_verification = verify_request_integrity(integrity_data)
+
+        # Log integrity verification result
+        platform_name = integrity_platform or "unknown"
+        logger.info(
+            f"App integrity verification ({platform_name}) for token refresh: {integrity_verification}"
+        )
+
+        # For token refresh, we're more permissive - log but don't block high-risk
+        if (
+            integrity_verification["risk_level"] == "high"
+            and not integrity_verification["integrity_verified"]
+        ):
+            # Track security event but allow refresh
+            capture_event(
+                "app_integrity_refresh_high_risk",
+                None,
+                {
+                    "platform": integrity_verification.get("platform", "unknown"),
+                    "risk_level": integrity_verification["risk_level"],
+                    "has_token": integrity_verification["has_integrity_token"],
+                    "details": str(integrity_verification["details"]),
+                },
+            )
+
+    # Use Django REST Framework SimpleJWT for token refresh
+    try:
+        refresh_token_obj = RefreshToken(refresh_token)
+
+        # Get user from token for integrity context
+        user_id = refresh_token_obj.payload.get("user_id")
+        if integrity_verification and user_id:
+            integrity_verification["user_id"] = str(user_id)
+
+        # Check if strict mode is enabled via feature flag
+        # In strict mode, we require valid integrity verification even for token refresh
+        from core.feature_flags import is_feature_enabled
+
+        # Look up user to check demo status for feature flag scoping
+        user = None
+        if user_id:
+            try:
+                user = User.objects.get(id=user_id)
+            except User.DoesNotExist:
+                pass
+
+        strict_mode_enabled = is_feature_enabled("app_integrity_strict_mode", user)
+
+        if strict_mode_enabled:
+            # In strict mode, integrity verification must succeed for token refresh
+            if not integrity_verification or not integrity_verification.get(
+                "integrity_verified", False
+            ):
+                logger.warning(
+                    f"Strict mode: Blocking token refresh for user {user_id} - integrity not verified"
+                )
+
+                # Track strict mode block event
+                capture_event(
+                    "app_integrity_strict_mode_refresh_blocked",
+                    user_id,
+                    {
+                        "integrity_supported": integrity_supported,
+                        "has_token": bool(integrity_token),
+                        "integrity_verified": (
+                            integrity_verification.get("integrity_verified", False)
+                            if integrity_verification
+                            else False
+                        ),
+                    },
+                )
+
+                return JsonResponse(
+                    {
+                        "error": "App integrity verification required.",
+                        "code": "integrity_strict_mode",
+                    },
+                    status=403,
+                )
+
+        # Generate new access token
+        new_access_token = str(refresh_token_obj.access_token)
+
+        # Track successful token refresh
+        if integrity_verification:
+            capture_event(
+                "token_refresh_with_integrity",
+                user_id,
+                {
+                    "integrity_verified": integrity_verification["integrity_verified"],
+                    "risk_level": integrity_verification["risk_level"],
+                    "has_token": integrity_verification["has_integrity_token"],
+                },
+            )
+
+        response_data = {
+            "access": new_access_token,
+            "refresh": str(refresh_token_obj),
+        }
+
+        # Include integrity information in response if verification was performed
+        if integrity_verification:
+            response_data.update(
+                {
+                    "integrity_verified": integrity_verification["integrity_verified"],
+                    "risk_level": integrity_verification["risk_level"],
+                }
+            )
+
+        return JsonResponse(response_data, status=200)
+
+    except TokenError as e:
+        logger.warning(f"Invalid refresh token: {str(e)}")
+        return JsonResponse({"error": "Invalid refresh token."}, status=401)
+    except Exception as e:
+        logger.error(f"Token refresh error: {str(e)}")
+        return JsonResponse({"error": "Token refresh failed."}, status=400)

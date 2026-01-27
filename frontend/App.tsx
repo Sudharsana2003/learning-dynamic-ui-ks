@@ -21,6 +21,7 @@ import { authManager } from './src/utils/AuthManager';
 import { initializePostHog } from './src/services/posthog';
 import { hasCompletedOnboarding } from "./src/utils/onboardingStorage";
 import { useTheme } from "./src/contexts/ThemeContext";
+import { appIntegrityService } from "./src/services/appIntegrity";
 import './src/i18n';
 
 /**
@@ -243,17 +244,30 @@ export default function App() {
     checkForUpdates();
   }, []);
 
-  // Initialize PostHog analytics
+  // Initialize PostHog analytics and App Integrity
   useEffect(() => {
-    const setupPostHog = async () => {
+    const setupServices = async () => {
       try {
+        // Initialize PostHog
         await initializePostHog();
-        console.log('[App] PostHog initialized successfully');
+        console.log("[App] PostHog initialized successfully");
+
+        // Initialize App Integrity
+        try {
+          const integrityInitialized = await appIntegrityService.initialize();
+          if (integrityInitialized) {
+            console.log("[App] App Integrity initialized successfully");
+          } else {
+            console.warn("[App] App Integrity initialization failed - continuing without it");
+          }
+        } catch (integrityError) {
+          console.warn("[App] App Integrity not available:", integrityError);
+        }
       } catch (error) {
-        console.error('[App] Failed to initialize PostHog:', error);
+        console.error("[App] Failed to initialize services:", error);
       }
     };
-    setupPostHog();
+    setupServices();
   }, []);
 
   // Create auth context with hook functions

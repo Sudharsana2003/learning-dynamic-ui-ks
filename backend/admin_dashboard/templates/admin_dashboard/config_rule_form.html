@@ -1,0 +1,348 @@
+{% extends 'admin_dashboard/base.html' %}
+{% load static %}
+
+{% block title %}{% if is_edit %}Edit Config Rule{% else %}Create Config Rule{% endif %} - Kadhai Shorts Admin{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="{% url 'admin_dashboard:dashboard_home' %}">Dashboard</a></li>
+            <li class="breadcrumb-item"><a href="{% url 'admin_dashboard:config_rule_list' %}">Config Rules</a></li>
+            <li class="breadcrumb-item active">{% if is_edit %}Edit Config{% else %}Create Config{% endif %}</li>
+        </ol>
+    </nav>
+    <h2>
+        <i class="fas fa-{% if is_edit %}edit{% else %}plus{% endif %} me-2"></i>
+        {% if is_edit %}Edit Config Rule{% else %}Create Config Rule{% endif %}
+    </h2>
+</div>
+
+<div class="row">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">Config Configuration</h5>
+            </div>
+            <div class="card-body">
+                <form method="post" id="configRuleForm" data-unsaved-guard>
+                    {% csrf_token %}
+
+                    <!-- Key -->
+                    <div class="mb-3">
+                        <label for="key" class="form-label">
+                            Config Key <span class="text-danger">*</span>
+                        </label>
+                        {% if is_edit %}
+                        <input type="text" class="form-control bg-light" id="key"
+                               value="{{ config.key }}" disabled>
+                        <small class="form-text text-muted">
+                            Config keys cannot be changed after creation.
+                        </small>
+                        {% else %}
+                        <input type="text" class="form-control" id="key" name="key"
+                               maxlength="100" required autofocus
+                               pattern="^[a-z][a-z0-9_]*$"
+                               value="{% if form_data %}{{ form_data.key }}{% endif %}"
+                               placeholder="e.g., app_integrity_risk_high_threshold">
+                        <small class="form-text text-muted">
+                            Lowercase letters, numbers, and underscores only. Must start with a letter.
+                        </small>
+                        {% endif %}
+                    </div>
+
+                    <!-- Description -->
+                    <div class="mb-3">
+                        <label for="description" class="form-label">Description</label>
+                        <textarea class="form-control" id="description" name="description"
+                                  rows="2" maxlength="500"
+                                  placeholder="Describe what this config controls...">{% if is_edit %}{{ config.description }}{% elif form_data %}{{ form_data.description }}{% endif %}</textarea>
+                        <small class="form-text text-muted">
+                            A clear description helps team members understand the config's purpose.
+                        </small>
+                    </div>
+
+                    <!-- Category -->
+                    <div class="mb-3">
+                        <label for="category" class="form-label">Category</label>
+                        <input type="text" class="form-control" id="category" name="category"
+                               maxlength="50"
+                               value="{% if is_edit %}{{ config.category }}{% elif form_data %}{{ form_data.category }}{% endif %}"
+                               placeholder="e.g., app_integrity, performance">
+                        <small class="form-text text-muted">
+                            Used to group related configs. Lowercase with underscores.
+                        </small>
+                    </div>
+
+                    <hr class="my-4">
+
+                    <!-- Value Type -->
+                    <div class="mb-3">
+                        <label class="form-label">Value Type <span class="text-danger">*</span></label>
+                        <div class="row">
+                            {% for type_value, type_label in type_choices %}
+                            <div class="col-md-4 mb-2">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="radio" name="value_type"
+                                           id="type_{{ type_value }}" value="{{ type_value }}"
+                                           onchange="updateValuePlaceholder()"
+                                           {% if is_edit %}{% if config.value_type == type_value %}checked{% endif %}
+                                           {% elif form_data %}{% if form_data.value_type == type_value %}checked{% endif %}
+                                           {% elif type_value == 'string' %}checked{% endif %}>
+                                    <label class="form-check-label" for="type_{{ type_value }}">
+                                        {% if type_value == 'integer' %}
+                                        <i class="fas fa-hashtag text-info me-1"></i>
+                                        {% elif type_value == 'float' %}
+                                        <i class="fas fa-percentage text-info me-1"></i>
+                                        {% elif type_value == 'boolean' %}
+                                        <i class="fas fa-toggle-on text-success me-1"></i>
+                                        {% elif type_value == 'string' %}
+                                        <i class="fas fa-font text-secondary me-1"></i>
+                                        {% elif type_value == 'json' %}
+                                        <i class="fas fa-code text-warning me-1"></i>
+                                        {% endif %}
+                                        {{ type_label }}
+                                    </label>
+                                </div>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                    <!-- Value -->
+                    <div class="mb-3">
+                        <label for="value" class="form-label">
+                            Value <span class="text-danger">*</span>
+                        </label>
+                        <textarea class="form-control" id="value" name="value"
+                                  rows="2" required
+                                  placeholder="Enter the value...">{% if is_edit %}{{ config.value }}{% elif form_data %}{{ form_data.value }}{% endif %}</textarea>
+                        <small class="form-text text-muted" id="valueHelp">
+                            Enter the configuration value.
+                        </small>
+                    </div>
+
+                    <hr class="my-4">
+
+                    <!-- Scope -->
+                    <div class="mb-3">
+                        <label class="form-label">Scope <span class="text-danger">*</span></label>
+                        <div class="row">
+                            {% for scope_value, scope_label in scope_choices %}
+                            <div class="col-md-4 mb-2">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="radio" name="scope"
+                                           id="scope_{{ scope_value }}" value="{{ scope_value }}"
+                                           {% if is_edit %}{% if config.scope == scope_value %}checked{% endif %}
+                                           {% elif form_data %}{% if form_data.scope == scope_value %}checked{% endif %}
+                                           {% elif scope_value == 'global' %}checked{% endif %}>
+                                    <label class="form-check-label" for="scope_{{ scope_value }}">
+                                        {% if scope_value == 'global' %}
+                                        <i class="fas fa-globe text-info me-1"></i>
+                                        {% elif scope_value == 'demo_only' %}
+                                        <i class="fas fa-flask text-warning me-1"></i>
+                                        {% elif scope_value == 'non_demo' %}
+                                        <i class="fas fa-users text-secondary me-1"></i>
+                                        {% endif %}
+                                        {{ scope_label }}
+                                    </label>
+                                </div>
+                            </div>
+                            {% endfor %}
+                        </div>
+                        <small class="form-text text-muted">
+                            <strong>Global:</strong> All users |
+                            <strong>Demo only:</strong> Only demo phone users |
+                            <strong>Non-demo:</strong> All except demo users
+                        </small>
+                    </div>
+
+                    <!-- Actions -->
+                    <div class="d-flex gap-2">
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fas fa-save me-2"></i>
+                            {% if is_edit %}Update Config{% else %}Create Config{% endif %}
+                        </button>
+                        <a href="{% url 'admin_dashboard:config_rule_list' %}" class="btn btn-secondary">
+                            <i class="fas fa-times me-2"></i>Cancel
+                        </a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Help Sidebar -->
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header">
+                <h6 class="mb-0"><i class="fas fa-info-circle me-2"></i>Tips</h6>
+            </div>
+            <div class="card-body">
+                <ul class="list-unstyled mb-0">
+                    <li class="mb-2">
+                        <i class="fas fa-check text-success me-2"></i>
+                        <small>Use descriptive, consistent key names</small>
+                    </li>
+                    <li class="mb-2">
+                        <i class="fas fa-check text-success me-2"></i>
+                        <small>Group related configs with categories</small>
+                    </li>
+                    <li class="mb-2">
+                        <i class="fas fa-check text-success me-2"></i>
+                        <small>Provide clear descriptions for documentation</small>
+                    </li>
+                    <li class="mb-2">
+                        <i class="fas fa-check text-success me-2"></i>
+                        <small>Test with demo scope before going global</small>
+                    </li>
+                    {% if is_edit %}
+                    <li class="mb-0 mt-3 pt-3 border-top">
+                        <i class="fas fa-clock text-info me-2"></i>
+                        <small>Created: {{ config.created_at|date:"M d, Y H:i" }}</small>
+                    </li>
+                    <li class="mb-0">
+                        <i class="fas fa-sync text-info me-2"></i>
+                        <small>Updated: {{ config.updated_at|date:"M d, Y H:i" }}</small>
+                    </li>
+                    {% endif %}
+                </ul>
+            </div>
+        </div>
+
+        {% if not is_edit %}
+        <div class="card mt-3">
+            <div class="card-header">
+                <h6 class="mb-0"><i class="fas fa-lightbulb me-2"></i>Suggested Configs</h6>
+            </div>
+            <div class="card-body">
+                <div class="d-grid gap-2">
+                    <button type="button" class="btn btn-outline-secondary btn-sm text-start"
+                            onclick="prefillConfig('app_integrity_risk_high_threshold', '3', 'integer', 'app_integrity', 'Minimum failed checks for high risk')">
+                        <code>app_integrity_risk_high_threshold</code>
+                    </button>
+                    <button type="button" class="btn btn-outline-secondary btn-sm text-start"
+                            onclick="prefillConfig('app_integrity_block_high_risk', 'true', 'boolean', 'app_integrity', 'Block high-risk authentication attempts')">
+                        <code>app_integrity_block_high_risk</code>
+                    </button>
+                    <button type="button" class="btn btn-outline-secondary btn-sm text-start"
+                            onclick="prefillConfig('rate_limit_otp_per_hour', '5', 'integer', 'rate_limiting', 'Max OTP requests per hour per phone')">
+                        <code>rate_limit_otp_per_hour</code>
+                    </button>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+
+        <div class="card mt-3">
+            <div class="card-header">
+                <h6 class="mb-0"><i class="fas fa-code me-2"></i>Value Examples</h6>
+            </div>
+            <div class="card-body">
+                <table class="table table-sm mb-0">
+                    <tbody>
+                        <tr>
+                            <td><strong>Integer</strong></td>
+                            <td><code>3</code>, <code>100</code>, <code>-5</code></td>
+                        </tr>
+                        <tr>
+                            <td><strong>Decimal</strong></td>
+                            <td><code>0.5</code>, <code>3.14</code></td>
+                        </tr>
+                        <tr>
+                            <td><strong>Boolean</strong></td>
+                            <td><code>true</code>, <code>false</code></td>
+                        </tr>
+                        <tr>
+                            <td><strong>String</strong></td>
+                            <td><code>hello world</code></td>
+                        </tr>
+                        <tr>
+                            <td><strong>JSON</strong></td>
+                            <td><code>{"key": "value"}</code></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function prefillConfig(key, value, type, category, description) {
+    document.getElementById('key').value = key;
+    document.getElementById('value').value = value;
+    document.getElementById('description').value = description;
+    document.getElementById('category').value = category;
+
+    // Select the correct type radio
+    const typeRadio = document.getElementById('type_' + type);
+    if (typeRadio) {
+        typeRadio.checked = true;
+    }
+
+    updateValuePlaceholder();
+}
+
+function updateValuePlaceholder() {
+    const selectedType = document.querySelector('input[name="value_type"]:checked');
+    const valueInput = document.getElementById('value');
+    const valueHelp = document.getElementById('valueHelp');
+
+    if (!selectedType) return;
+
+    const type = selectedType.value;
+    let placeholder = 'Enter the value...';
+    let help = 'Enter the configuration value.';
+
+    switch (type) {
+        case 'integer':
+            placeholder = 'e.g., 3';
+            help = 'Enter a whole number (positive or negative).';
+            break;
+        case 'float':
+            placeholder = 'e.g., 0.5';
+            help = 'Enter a decimal number.';
+            break;
+        case 'boolean':
+            placeholder = 'true or false';
+            help = 'Enter true/false, yes/no, 1/0, or on/off.';
+            break;
+        case 'string':
+            placeholder = 'e.g., hello world';
+            help = 'Enter any text value.';
+            break;
+        case 'json':
+            placeholder = 'e.g., {"key": "value"}';
+            help = 'Enter valid JSON (object or array).';
+            break;
+    }
+
+    valueInput.placeholder = placeholder;
+    valueHelp.textContent = help;
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    // Auto-format key input to lowercase with underscores
+    const keyInput = document.getElementById('key');
+    if (keyInput && !keyInput.disabled) {
+        keyInput.addEventListener('input', function() {
+            this.value = this.value.toLowerCase().replace(/[^a-z0-9_]/g, '_').replace(/_+/g, '_');
+        });
+    }
+
+    // Auto-format category input
+    const categoryInput = document.getElementById('category');
+    if (categoryInput) {
+        categoryInput.addEventListener('input', function() {
+            this.value = this.value.toLowerCase().replace(/[^a-z0-9_]/g, '_').replace(/_+/g, '_');
+        });
+    }
+
+    // Initialize placeholder
+    updateValuePlaceholder();
+});
+</script>
+{% endblock %}

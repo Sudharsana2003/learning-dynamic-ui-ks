@@ -32,6 +32,7 @@ from .permissions import (
     requires_content_manager,
     requires_content_reader,
     requires_revenue_reader,
+    requires_super_admin,
     requires_user_manager,
     requires_user_reader,
 )
@@ -5658,3 +5659,493 @@ def notification_center(request):
     }
 
     return render(request, "admin_dashboard/notification_center.html", context)
+
+
+# ============================================================
+# FEATURE FLAG MANAGEMENT VIEWS
+# ============================================================
+
+
+@login_required
+@requires_super_admin
+def feature_flag_list(request):
+    """Display list of all feature flags - Super Admin only"""
+    from core.feature_flags import get_all_feature_flags, get_feature_flag_stats
+    from core.models import FeatureFlag
+
+    flags = get_all_feature_flags()
+    stats = get_feature_flag_stats()
+
+    context = {
+        "flags": flags,
+        "stats": stats,
+        "scope_choices": FeatureFlag.SCOPE_CHOICES,
+        "user_role": get_user_role(request.user),
+    }
+
+    return render(request, "admin_dashboard/feature_flag_list.html", context)
+
+
+@login_required
+@requires_super_admin
+def feature_flag_create(request):
+    """Create new feature flag - Super Admin only"""
+    from core.models import FeatureFlag
+
+    if request.method == "POST":
+        key = request.POST.get("key", "").strip().lower()
+        description = request.POST.get("description", "").strip()
+        scope = request.POST.get("scope", FeatureFlag.SCOPE_GLOBAL)
+        enabled = request.POST.get("enabled") == "on"
+        allow_posthog_override = request.POST.get("allow_posthog_override") == "on"
+
+        # Validate key format (lowercase, underscores only)
+        if not key:
+            messages.error(request, "Flag key is required.")
+            return render(
+                request,
+                "admin_dashboard/feature_flag_form.html",
+                {
+                    "form_data": request.POST,
+                    "scope_choices": FeatureFlag.SCOPE_CHOICES,
+                    "is_edit": False,
+                },
+            )
+
+        if not re.match(r"^[a-z][a-z0-9_]*$", key):
+            messages.error(
+                request,
+                "Key must start with a letter and contain only lowercase letters, "
+                "numbers, and underscores.",
+            )
+            return render(
+                request,
+                "admin_dashboard/feature_flag_form.html",
+                {
+                    "form_data": request.POST,
+                    "scope_choices": FeatureFlag.SCOPE_CHOICES,
+                    "is_edit": False,
+                },
+            )
+
+        # Check if key already exists
+        if FeatureFlag.objects.filter(key=key).exists():
+            messages.error(request, f'Feature flag "{key}" already exists.')
+            return render(
+                request,
+                "admin_dashboard/feature_flag_form.html",
+                {
+                    "form_data": request.POST,
+                    "scope_choices": FeatureFlag.SCOPE_CHOICES,
+                    "is_edit": False,
+                },
+            )
+
+        try:
+            flag = FeatureFlag.objects.create(
+                key=key,
+                description=description,
+                scope=scope,
+                enabled=enabled,
+                allow_posthog_override=allow_posthog_override,
+            )
+
+            messages.success(
+                request, f'Feature flag "{flag.key}" created successfully!'
+            )
+
+            # Track event
+            capture_event(
+                request.user.id,
+                "feature_flag_created",
+                {
+                    "flag_key": flag.key,
+                    "flag_enabled": flag.enabled,
+                    "flag_scope": flag.scope,
+                    "user_id": request.user.id,
+                },
+            )
+
+            return redirect("admin_dashboard:feature_flag_list")
+
+        except Exception as e:
+            logger.error(f"Error creating feature flag: {str(e)}")
+            messages.error(request, f"Error creating feature flag: {str(e)}")
+
+    context = {
+        "is_edit": False,
+        "scope_choices": FeatureFlag.SCOPE_CHOICES,
+    }
+
+    return render(request, "admin_dashboard/feature_flag_form.html", context)
+
+
+@login_required
+@requires_super_admin
+def feature_flag_edit(request, flag_id):
+    """Edit existing feature flag - Super Admin only"""
+    from core.models import FeatureFlag
+
+    flag = get_object_or_404(FeatureFlag, id=flag_id)
+
+    if request.method == "POST":
+        description = request.POST.get("description", "").strip()
+        scope = request.POST.get("scope", FeatureFlag.SCOPE_GLOBAL)
+        enabled = request.POST.get("enabled") == "on"
+        allow_posthog_override = request.POST.get("allow_posthog_override") == "on"
+
+        try:
+            old_enabled = flag.enabled
+            old_scope = flag.scope
+
+            flag.description = description
+            flag.scope = scope
+            flag.enabled = enabled
+            flag.allow_posthog_override = allow_posthog_override
+            flag.save()
+
+            messages.success(
+                request, f'Feature flag "{flag.key}" updated successfully.'
+            )
+
+            # Track event
+            capture_event(
+                request.user.id,
+                "feature_flag_updated",
+                {
+                    "flag_key": flag.key,
+                    "flag_enabled": flag.enabled,
+                    "flag_scope": flag.scope,
+                    "old_enabled": old_enabled,
+                    "old_scope": old_scope,
+                    "user_id": request.user.id,
+                },
+            )
+
+            return redirect("admin_dashboard:feature_flag_list")
+
+        except Exception as e:
+            logger.error(f"Error updating feature flag: {str(e)}")
+            messages.error(request, f"Error updating feature flag: {str(e)}")
+
+    context = {
+        "flag": flag,
+        "is_edit": True,
+        "scope_choices": FeatureFlag.SCOPE_CHOICES,
+    }
+
+    return render(request, "admin_dashboard/feature_flag_form.html", context)
+
+
+@login_required
+@requires_super_admin
+def feature_flag_toggle(request, flag_id):
+    """Toggle feature flag enabled status - Super Admin only"""
+    from core.models import FeatureFlag
+
+    if request.method == "POST":
+        flag = get_object_or_404(FeatureFlag, id=flag_id)
+        old_enabled = flag.enabled
+        flag.enabled = not flag.enabled
+        flag.save()
+
+        status = "enabled" if flag.enabled else "disabled"
+        messages.success(request, f'Feature flag "{flag.key}" {status}.')
+
+        # Track event
+        capture_event(
+            request.user.id,
+            "feature_flag_toggled",
+            {
+                "flag_key": flag.key,
+                "flag_enabled": flag.enabled,
+                "old_enabled": old_enabled,
+                "user_id": request.user.id,
+            },
+        )
+
+    return redirect("admin_dashboard:feature_flag_list")
+
+
+@login_required
+@requires_super_admin
+def feature_flag_delete(request, flag_id):
+    """Delete feature flag - Super Admin only"""
+    from core.models import FeatureFlag
+
+    if request.method == "POST":
+        flag = get_object_or_404(FeatureFlag, id=flag_id)
+        flag_key = flag.key
+
+        try:
+            flag.delete()
+            messages.success(
+                request, f'Feature flag "{flag_key}" deleted successfully.'
+            )
+
+            # Track event
+            capture_event(
+                request.user.id,
+                "feature_flag_deleted",
+                {"flag_key": flag_key, "user_id": request.user.id},
+            )
+
+        except Exception as e:
+            logger.error(f"Error deleting feature flag: {str(e)}")
+            messages.error(request, f"Error deleting feature flag: {str(e)}")
+
+    return redirect("admin_dashboard:feature_flag_list")
+
+
+# ============================================================================
+# CONFIG RULE MANAGEMENT (Super Admin only)
+# ============================================================================
+
+
+@login_required
+@requires_super_admin
+def config_rule_list(request):
+    """Display list of all config rules - Super Admin only"""
+    from core.config_rules import get_all_config_rules, get_config_rule_stats
+    from core.models import ConfigRule
+
+    # Get category filter from query params
+    category_filter = request.GET.get("category", "")
+
+    configs = get_all_config_rules(
+        category=category_filter if category_filter else None
+    )
+    stats = get_config_rule_stats()
+
+    context = {
+        "configs": configs,
+        "stats": stats,
+        "categories": stats.get("categories", []),
+        "selected_category": category_filter,
+        "type_choices": ConfigRule.TYPE_CHOICES,
+        "scope_choices": ConfigRule.SCOPE_CHOICES,
+        "user_role": get_user_role(request.user),
+    }
+
+    return render(request, "admin_dashboard/config_rule_list.html", context)
+
+
+@login_required
+@requires_super_admin
+def config_rule_create(request):
+    """Create new config rule - Super Admin only"""
+    from core.models import ConfigRule
+
+    if request.method == "POST":
+        key = request.POST.get("key", "").strip().lower()
+        value = request.POST.get("value", "").strip()
+        value_type = request.POST.get("value_type", ConfigRule.TYPE_STRING)
+        scope = request.POST.get("scope", ConfigRule.SCOPE_GLOBAL)
+        description = request.POST.get("description", "").strip()
+        category = request.POST.get("category", "").strip().lower()
+
+        # Validate key format (lowercase, underscores only)
+        if not key:
+            messages.error(request, "Config key is required.")
+            return render(
+                request,
+                "admin_dashboard/config_rule_form.html",
+                {
+                    "form_data": request.POST,
+                    "type_choices": ConfigRule.TYPE_CHOICES,
+                    "scope_choices": ConfigRule.SCOPE_CHOICES,
+                    "is_edit": False,
+                },
+            )
+
+        if not re.match(r"^[a-z][a-z0-9_]*$", key):
+            messages.error(
+                request,
+                "Key must start with a letter and contain only lowercase letters, "
+                "numbers, and underscores.",
+            )
+            return render(
+                request,
+                "admin_dashboard/config_rule_form.html",
+                {
+                    "form_data": request.POST,
+                    "type_choices": ConfigRule.TYPE_CHOICES,
+                    "scope_choices": ConfigRule.SCOPE_CHOICES,
+                    "is_edit": False,
+                },
+            )
+
+        # Check if key already exists
+        if ConfigRule.objects.filter(key=key).exists():
+            messages.error(request, f'Config rule "{key}" already exists.')
+            return render(
+                request,
+                "admin_dashboard/config_rule_form.html",
+                {
+                    "form_data": request.POST,
+                    "type_choices": ConfigRule.TYPE_CHOICES,
+                    "scope_choices": ConfigRule.SCOPE_CHOICES,
+                    "is_edit": False,
+                },
+            )
+
+        # Validate value type
+        is_valid, error_msg = ConfigRule.validate_value(value, value_type)
+        if not is_valid:
+            messages.error(request, error_msg)
+            return render(
+                request,
+                "admin_dashboard/config_rule_form.html",
+                {
+                    "form_data": request.POST,
+                    "type_choices": ConfigRule.TYPE_CHOICES,
+                    "scope_choices": ConfigRule.SCOPE_CHOICES,
+                    "is_edit": False,
+                },
+            )
+
+        try:
+            config = ConfigRule.objects.create(
+                key=key,
+                value=value,
+                value_type=value_type,
+                scope=scope,
+                description=description,
+                category=category,
+            )
+
+            messages.success(request, f'Config rule "{key}" created successfully.')
+
+            # Track event
+            capture_event(
+                request.user.id,
+                "config_rule_created",
+                {
+                    "config_key": config.key,
+                    "config_type": config.value_type,
+                    "config_scope": config.scope,
+                    "config_category": config.category,
+                    "user_id": request.user.id,
+                },
+            )
+
+            return redirect("admin_dashboard:config_rule_list")
+
+        except Exception as e:
+            logger.error(f"Error creating config rule: {str(e)}")
+            messages.error(request, f"Error creating config rule: {str(e)}")
+
+    context = {
+        "is_edit": False,
+        "type_choices": ConfigRule.TYPE_CHOICES,
+        "scope_choices": ConfigRule.SCOPE_CHOICES,
+    }
+
+    return render(request, "admin_dashboard/config_rule_form.html", context)
+
+
+@login_required
+@requires_super_admin
+def config_rule_edit(request, config_id):
+    """Edit existing config rule - Super Admin only"""
+    from core.models import ConfigRule
+
+    config = get_object_or_404(ConfigRule, id=config_id)
+
+    if request.method == "POST":
+        value = request.POST.get("value", "").strip()
+        value_type = request.POST.get("value_type", ConfigRule.TYPE_STRING)
+        scope = request.POST.get("scope", ConfigRule.SCOPE_GLOBAL)
+        description = request.POST.get("description", "").strip()
+        category = request.POST.get("category", "").strip().lower()
+
+        # Validate value type
+        is_valid, error_msg = ConfigRule.validate_value(value, value_type)
+        if not is_valid:
+            messages.error(request, error_msg)
+            return render(
+                request,
+                "admin_dashboard/config_rule_form.html",
+                {
+                    "config": config,
+                    "form_data": request.POST,
+                    "type_choices": ConfigRule.TYPE_CHOICES,
+                    "scope_choices": ConfigRule.SCOPE_CHOICES,
+                    "is_edit": True,
+                },
+            )
+
+        try:
+            old_value = config.value
+            old_type = config.value_type
+
+            config.value = value
+            config.value_type = value_type
+            config.scope = scope
+            config.description = description
+            config.category = category
+            config.save()
+
+            messages.success(
+                request, f'Config rule "{config.key}" updated successfully.'
+            )
+
+            # Track event
+            capture_event(
+                request.user.id,
+                "config_rule_updated",
+                {
+                    "config_key": config.key,
+                    "config_type": config.value_type,
+                    "config_scope": config.scope,
+                    "old_value": old_value,
+                    "new_value": config.value,
+                    "old_type": old_type,
+                    "user_id": request.user.id,
+                },
+            )
+
+            return redirect("admin_dashboard:config_rule_list")
+
+        except Exception as e:
+            logger.error(f"Error updating config rule: {str(e)}")
+            messages.error(request, f"Error updating config rule: {str(e)}")
+
+    context = {
+        "config": config,
+        "is_edit": True,
+        "type_choices": ConfigRule.TYPE_CHOICES,
+        "scope_choices": ConfigRule.SCOPE_CHOICES,
+    }
+
+    return render(request, "admin_dashboard/config_rule_form.html", context)
+
+
+@login_required
+@requires_super_admin
+def config_rule_delete(request, config_id):
+    """Delete config rule - Super Admin only"""
+    from core.models import ConfigRule
+
+    if request.method == "POST":
+        config = get_object_or_404(ConfigRule, id=config_id)
+        config_key = config.key
+
+        try:
+            config.delete()
+            messages.success(
+                request, f'Config rule "{config_key}" deleted successfully.'
+            )
+
+            # Track event
+            capture_event(
+                request.user.id,
+                "config_rule_deleted",
+                {"config_key": config_key, "user_id": request.user.id},
+            )
+
+        except Exception as e:
+            logger.error(f"Error deleting config rule: {str(e)}")
+            messages.error(request, f"Error deleting config rule: {str(e)}")
+
+    return redirect("admin_dashboard:config_rule_list")

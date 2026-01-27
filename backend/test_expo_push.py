@@ -23,8 +23,8 @@ def test_expo_push_service():
     print("🚀 Testing Expo Push Service...")
 
     # Test token validation
-    valid_token = "ExponentPushToken[xxxxxxxxxxxxxxxxxxxxxx]"
-    invalid_token = "invalid_token"
+    valid_token = "ExponentPushToken[xxxxxxxxxxxxxxxxxxxxxx]"  # nosec B105
+    invalid_token = "invalid_token"  # nosec B105
 
     print(f"✅ Valid token test: {ExpoPushService._is_valid_expo_token(valid_token)}")
     print(

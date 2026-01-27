@@ -1,7 +1,13 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
 
-from .models import CustomUser, LoginHistory, UserSupportTicketImage, UserTicket
+from .models import (
+    CustomUser,
+    DemoAccount,
+    LoginHistory,
+    UserSupportTicketImage,
+    UserTicket,
+)
 
 
 @admin.register(CustomUser)
@@ -374,3 +380,110 @@ class UserSupportTicketImageAdmin(admin.ModelAdmin):
         ("Ticket Association", {"fields": ("ticket",)}),
         ("Image Details", {"fields": ("image", "created_at")}),
     )
+
+
+@admin.register(DemoAccount)
+class DemoAccountAdmin(admin.ModelAdmin):
+    """
+    Admin interface for Demo Accounts.
+
+    Demo accounts allow certain phone numbers to bypass OTP validation
+    for app review, QA testing, and demonstrations.
+    """
+
+    list_display = (
+        "name",
+        "phone_number",
+        "otp_display",
+        "is_active",
+        "purpose_short",
+        "created_by",
+        "created_at",
+    )
+    list_filter = (
+        "is_active",
+        "created_at",
+    )
+    search_fields = (
+        "name",
+        "phone_number",
+        "purpose",
+        "notes",
+    )
+    readonly_fields = (
+        "id",
+        "created_at",
+        "updated_at",
+        "created_by",
+        "updated_by",
+    )
+    date_hierarchy = "created_at"
+    ordering = ("-created_at",)
+
+    fieldsets = (
+        (
+            "Demo Account Details",
+            {
+                "fields": (
+                    "phone_number",
+                    "name",
+                    "is_active",
+                )
+            },
+        ),
+        (
+            "OTP Configuration",
+            {
+                "fields": ("custom_otp",),
+                "description": (
+                    "Leave blank to accept any OTP code. "
+                    "Set a specific 6-digit code for production demo accounts."
+                ),
+            },
+        ),
+        (
+            "Documentation",
+            {
+                "fields": (
+                    "purpose",
+                    "notes",
+                )
+            },
+        ),
+        (
+            "Audit Information",
+            {
+                "fields": (
+                    "id",
+                    "created_by",
+                    "created_at",
+                    "updated_by",
+                    "updated_at",
+                ),
+                "classes": ("collapse",),
+            },
+        ),
+    )
+
+    def otp_display(self, obj):
+        """Display OTP status"""
+        if obj.custom_otp:
+            return f"Fixed: {obj.custom_otp}"
+        return "Any OTP"
+
+    otp_display.short_description = "OTP"
+
+    def purpose_short(self, obj):
+        """Display truncated purpose"""
+        if obj.purpose:
+            return obj.purpose[:50] + "..." if len(obj.purpose) > 50 else obj.purpose
+        return "-"
+
+    purpose_short.short_description = "Purpose"
+
+    def save_model(self, request, obj, form, change):
+        """Set created_by and updated_by fields"""
+        if not change:
+            obj.created_by = request.user
+        obj.updated_by = request.user
+        super().save_model(request, obj, form, change)

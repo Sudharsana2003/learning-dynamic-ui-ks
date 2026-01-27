@@ -1,0 +1,232 @@
+{% extends 'admin_dashboard/base.html' %}
+{% load static %}
+
+{% block title %}{% if is_edit %}Edit Feature Flag{% else %}Create Feature Flag{% endif %} - Kadhai Shorts Admin{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="{% url 'admin_dashboard:dashboard_home' %}">Dashboard</a></li>
+            <li class="breadcrumb-item"><a href="{% url 'admin_dashboard:feature_flag_list' %}">Feature Flags</a></li>
+            <li class="breadcrumb-item active">{% if is_edit %}Edit Flag{% else %}Create Flag{% endif %}</li>
+        </ol>
+    </nav>
+    <h2>
+        <i class="fas fa-{% if is_edit %}edit{% else %}plus{% endif %} me-2"></i>
+        {% if is_edit %}Edit Feature Flag{% else %}Create Feature Flag{% endif %}
+    </h2>
+</div>
+
+<div class="row">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">Flag Configuration</h5>
+            </div>
+            <div class="card-body">
+                <form method="post" id="featureFlagForm" data-unsaved-guard>
+                    {% csrf_token %}
+
+                    <!-- Key -->
+                    <div class="mb-3">
+                        <label for="key" class="form-label">
+                            Flag Key <span class="text-danger">*</span>
+                        </label>
+                        {% if is_edit %}
+                        <input type="text" class="form-control bg-light" id="key"
+                               value="{{ flag.key }}" disabled>
+                        <small class="form-text text-muted">
+                            Flag keys cannot be changed after creation.
+                        </small>
+                        {% else %}
+                        <input type="text" class="form-control" id="key" name="key"
+                               maxlength="100" required autofocus
+                               pattern="^[a-z][a-z0-9_]*$"
+                               value="{% if form_data %}{{ form_data.key }}{% endif %}"
+                               placeholder="e.g., app_integrity_strict_mode">
+                        <small class="form-text text-muted">
+                            Lowercase letters, numbers, and underscores only. Must start with a letter.
+                        </small>
+                        {% endif %}
+                    </div>
+
+                    <!-- Description -->
+                    <div class="mb-3">
+                        <label for="description" class="form-label">Description</label>
+                        <textarea class="form-control" id="description" name="description"
+                                  rows="3" maxlength="500"
+                                  placeholder="Describe what this flag controls...">{% if is_edit %}{{ flag.description }}{% elif form_data %}{{ form_data.description }}{% endif %}</textarea>
+                        <small class="form-text text-muted">
+                            A clear description helps team members understand the flag's purpose.
+                        </small>
+                    </div>
+
+                    <hr class="my-4">
+
+                    <!-- Scope -->
+                    <div class="mb-3">
+                        <label class="form-label">Scope <span class="text-danger">*</span></label>
+                        <div class="row">
+                            {% for scope_value, scope_label in scope_choices %}
+                            <div class="col-md-4 mb-2">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="radio" name="scope"
+                                           id="scope_{{ scope_value }}" value="{{ scope_value }}"
+                                           {% if is_edit %}{% if flag.scope == scope_value %}checked{% endif %}
+                                           {% elif form_data %}{% if form_data.scope == scope_value %}checked{% endif %}
+                                           {% elif scope_value == 'global' %}checked{% endif %}>
+                                    <label class="form-check-label" for="scope_{{ scope_value }}">
+                                        {% if scope_value == 'global' %}
+                                        <i class="fas fa-globe text-info me-1"></i>
+                                        {% elif scope_value == 'demo_only' %}
+                                        <i class="fas fa-flask text-warning me-1"></i>
+                                        {% elif scope_value == 'non_demo' %}
+                                        <i class="fas fa-users text-secondary me-1"></i>
+                                        {% endif %}
+                                        {{ scope_label }}
+                                    </label>
+                                </div>
+                            </div>
+                            {% endfor %}
+                        </div>
+                        <small class="form-text text-muted">
+                            <strong>Global:</strong> All users |
+                            <strong>Demo only:</strong> Only demo phone users |
+                            <strong>Non-demo:</strong> All except demo users
+                        </small>
+                    </div>
+
+                    <hr class="my-4">
+
+                    <!-- Enabled -->
+                    <div class="mb-3">
+                        <div class="form-check form-switch">
+                            <input class="form-check-input" type="checkbox" id="enabled" name="enabled"
+                                   {% if is_edit %}{% if flag.enabled %}checked{% endif %}
+                                   {% elif form_data %}{% if form_data.enabled == 'on' %}checked{% endif %}{% endif %}>
+                            <label class="form-check-label" for="enabled">
+                                <strong>Enabled</strong>
+                            </label>
+                        </div>
+                        <small class="form-text text-muted">
+                            When enabled, the flag returns <code>True</code> for users matching the scope.
+                        </small>
+                    </div>
+
+                    <!-- PostHog Override -->
+                    <div class="mb-4">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="allow_posthog_override"
+                                   name="allow_posthog_override"
+                                   {% if is_edit %}{% if flag.allow_posthog_override %}checked{% endif %}
+                                   {% elif form_data %}{% if form_data.allow_posthog_override == 'on' %}checked{% endif %}
+                                   {% else %}checked{% endif %}>
+                            <label class="form-check-label" for="allow_posthog_override">
+                                Allow PostHog Override
+                            </label>
+                        </div>
+                        <small class="form-text text-muted">
+                            When enabled, PostHog feature flags can override this value for individual users.
+                            Useful for A/B testing or per-user rollouts.
+                        </small>
+                    </div>
+
+                    <!-- Actions -->
+                    <div class="d-flex gap-2">
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fas fa-save me-2"></i>
+                            {% if is_edit %}Update Flag{% else %}Create Flag{% endif %}
+                        </button>
+                        <a href="{% url 'admin_dashboard:feature_flag_list' %}" class="btn btn-secondary">
+                            <i class="fas fa-times me-2"></i>Cancel
+                        </a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Help Sidebar -->
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header">
+                <h6 class="mb-0"><i class="fas fa-info-circle me-2"></i>Tips</h6>
+            </div>
+            <div class="card-body">
+                <ul class="list-unstyled mb-0">
+                    <li class="mb-2">
+                        <i class="fas fa-check text-success me-2"></i>
+                        <small>Use descriptive, consistent key names</small>
+                    </li>
+                    <li class="mb-2">
+                        <i class="fas fa-check text-success me-2"></i>
+                        <small>Start with <code>demo_only</code> scope for safe testing</small>
+                    </li>
+                    <li class="mb-2">
+                        <i class="fas fa-check text-success me-2"></i>
+                        <small>Add clear descriptions for team clarity</small>
+                    </li>
+                    <li class="mb-2">
+                        <i class="fas fa-check text-success me-2"></i>
+                        <small>Enable PostHog override for gradual rollouts</small>
+                    </li>
+                    {% if is_edit %}
+                    <li class="mb-0 mt-3 pt-3 border-top">
+                        <i class="fas fa-clock text-info me-2"></i>
+                        <small>Created: {{ flag.created_at|date:"M d, Y H:i" }}</small>
+                    </li>
+                    <li class="mb-0">
+                        <i class="fas fa-sync text-info me-2"></i>
+                        <small>Updated: {{ flag.updated_at|date:"M d, Y H:i" }}</small>
+                    </li>
+                    {% endif %}
+                </ul>
+            </div>
+        </div>
+
+        {% if not is_edit %}
+        <div class="card mt-3">
+            <div class="card-header">
+                <h6 class="mb-0"><i class="fas fa-lightbulb me-2"></i>Suggested Flags</h6>
+            </div>
+            <div class="card-body">
+                <div class="d-grid gap-2">
+                    <button type="button" class="btn btn-outline-secondary btn-sm text-start"
+                            onclick="prefillFlag('app_integrity_strict_mode', 'Require valid app integrity tokens for OTP verification')">
+                        <code>app_integrity_strict_mode</code>
+                    </button>
+                    <button type="button" class="btn btn-outline-secondary btn-sm text-start"
+                            onclick="prefillFlag('new_player_ui', 'Enable the new video player UI')">
+                        <code>new_player_ui</code>
+                    </button>
+                    <button type="button" class="btn btn-outline-secondary btn-sm text-start"
+                            onclick="prefillFlag('enhanced_analytics', 'Enable enhanced analytics tracking')">
+                        <code>enhanced_analytics</code>
+                    </button>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function prefillFlag(key, description) {
+    document.getElementById('key').value = key;
+    document.getElementById('description').value = description;
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    // Auto-format key input to lowercase with underscores
+    const keyInput = document.getElementById('key');
+    if (keyInput && !keyInput.disabled) {
+        keyInput.addEventListener('input', function() {
+            this.value = this.value.toLowerCase().replace(/[^a-z0-9_]/g, '_').replace(/_+/g, '_');
+        });
+    }
+});
+</script>
+{% endblock %}

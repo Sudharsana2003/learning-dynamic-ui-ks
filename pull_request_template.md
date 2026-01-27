@@ -17,6 +17,7 @@ Before submitting this PR, please ensure the following checklist is completed:
 - [ ] All **unused variables** are removed.
 - [ ] All **unused or commented-out functions** are removed.
 - [ ] All **unnecessary `console` / `print` logs** are removed.
+- [ ] You have **pre-commit hooks installed** (`pre-commit install` from repo root) and have run **`pre-commit run --all-files`** from the repo root with all checks passing.
 
 ---
 
