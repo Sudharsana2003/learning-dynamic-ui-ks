@@ -418,7 +418,11 @@ const ProfileScreen = () => {
                 </View>
 
                 <GiftIcon width={scaleSize(24)} height={scaleSize(24)} />
-                <RightArrow width={scaleSize(6)} height={scaleSize(10)} stroke="#FFFFFF" />
+                <RightArrow
+                  width={scaleSize(6)}
+                  height={scaleSize(10)}
+                  stroke={colors.icon.primary}
+                />
               </View>
             </TouchableOpacity>
 
@@ -650,8 +654,7 @@ const createStyles = (colors: ThemeColors) =>
     },
 
     userId: {
-      width: scaleSize(310),
-      height: scaleSize(19),
+      flexShrink: 1,
       fontSize: scaleFontSize(14),
       lineHeight: scaleFontSize(19),
       color: '#929596',
