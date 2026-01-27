@@ -285,7 +285,10 @@
   "app_language_bottom_sheet": {
     "title": "ஆப் மொழியைத் தேர்ந்தெடுங்கள்"
   },
-  "membership_card": {
+  "consumption_records": {
+    "title": "நுகர்வு பதிவுகள்",
+    "empty_message": "நுகர்வு பதிவுகள் எதுவும் இல்லை"
+  },  "membership_card": {
     "title": "உறுப்பினர் பதிவில் சேரவும்",
     "subtitle": "இந்த பிரத்யேக நன்மைகளை அனுபவிக்கவும்",
     "join_button": "சேரவும்",

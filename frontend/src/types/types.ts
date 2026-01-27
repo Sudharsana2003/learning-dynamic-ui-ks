@@ -82,3 +82,15 @@ export interface UserProfile {
   image?: string;
   coin_balance: number;
 }
+
+export interface ConsumptionRecord {
+  id: number;
+  episode_title: string;
+  show_title: string;
+  episode_number: number;
+  episode_id: number;
+  show_id: number;
+  show_thumbnail: string;
+  coins_spent: number;
+  created_at: string;
+}

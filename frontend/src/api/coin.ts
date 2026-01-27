@@ -30,3 +30,5 @@ export const adminUpdateBalance = (
     description,
     transaction_type,
   });
+
+export const getConsumptionRecords = () => apiClient.get('/coins/account/consumption-records/');

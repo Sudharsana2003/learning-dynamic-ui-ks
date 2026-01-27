@@ -287,6 +287,10 @@
     "trending_searches_title": "ట్రెండింగ్ సెర్చ్లు",
     "views_suffix": "వీక్షణలు"
   },
+  "consumption_records": {
+    "title": "వినియోగ రికార్డులు",
+    "empty_message": "వినియోగ రికార్డులు లేవు"
+  },
   "membership_card": {
     "title": "సభ్యత్వంలో చేరండి",
     "subtitle": "ఈ ప్రత్యేక ప్రయోజనాలను ఆస్వదించండి",

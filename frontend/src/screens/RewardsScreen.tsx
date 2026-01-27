@@ -47,21 +47,6 @@ const RewardsScreen = () => {
             {t('rewards_screen.header.title')}
           </Text>
         </View>
-        {/* TEMP BUTTON TO SHOW POPUP */}
-        <TouchableOpacity
-          style={{
-            marginVertical: 12,
-            padding: 12,
-            backgroundColor: '#FF9500',
-            borderRadius: 8,
-            alignItems: 'center',
-          }}
-          onPress={showPopup}
-        >
-          <Text style={{ color: 'white', fontWeight: 'bold', fontSize: 16 }}>
-            Show Rewards PopUp
-          </Text>
-        </TouchableOpacity>
 
         {/* Balance Section */}
         <View style={styles.balanceSection}>
@@ -225,8 +210,6 @@ const RewardsScreen = () => {
           bgColor={isDark ? '#212121' : colors.background.secondary}
         />
       </ScrollView>
-      {/* REWARDS CLAIMED POPUP MODAL */}
-      {popupVisible && <RewardsClaimedPopUp onClose={hidePopup} />}
     </SafeAreaView>
   );
 };

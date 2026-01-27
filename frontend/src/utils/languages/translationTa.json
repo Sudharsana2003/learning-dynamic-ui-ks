@@ -373,6 +373,10 @@
     "benefit_points": "தினசரி புள்ளிகள் வெகுமதி",
     "discount_off": "{{percent}}% தள்ளுபடி"
   },
+  "consumption_records": {
+    "title": "நுகர்வு பதிவுகள்",
+    "empty_message": "நுகர்வு பதிவுகள் எதுவும் இல்லை"
+  },
   "coins": {
     "header": {
       "title": "கதை ஷார்ட்ஸ்",

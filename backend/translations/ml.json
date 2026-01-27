@@ -147,6 +147,10 @@
     "buy_more_coins": "കൂടുതൽ കാശുകൾ വാങ്ങുക",
     "need_more_coins": "ഈ എപ്പിസോഡ് അൺലോക്ക് ചെയ്യാൻ നിങ്ങൾക്ക് കൂടുതൽ കാശുകൾ ആവശ്യമാണ്"
   },
+  "consumption_records": {
+    "title": "ഉപഭോഗ രേഖകൾ",
+    "empty_message": "ഉപഭോഗ രേഖകളൊന്നുമില്ല"
+  },
   "my_list_screen": {
     "discover_more_button": "കൂടുതൽ കണ്ടെത്തുക"
   },

@@ -378,7 +378,7 @@ const ProfileScreen = () => {
               <View style={styles.walletRight}>
                 <View style={styles.walletBalance}>
                   <GlobalText style={[styles.walletAmount, { color: colors.text.primary }]}>
-                    30
+                    {coinBalance}
                   </GlobalText>
 
                   <SingleCoinIcon

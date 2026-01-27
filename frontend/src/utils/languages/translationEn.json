@@ -384,6 +384,11 @@
     "discount_off": "{{percent}}% off"
   },
 
+  "consumption_records": {
+    "title": "Consumption Records",
+    "empty_message": "No consumption records yet"
+  },
+
   "coins": {
     "header": {
       "title": "Kadhai Shorts",

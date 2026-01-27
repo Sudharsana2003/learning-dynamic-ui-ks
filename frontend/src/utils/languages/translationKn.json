@@ -274,6 +274,11 @@
     "benefit_points": "ದೈನಂದಿನ ಪಾಯಿಂಟ್‌ಗಳ ಪ್ರತಿಫಲ",
     "discount_off": "{{percent}}% ರಿಯಾಯಿತಿ"
   },
+  "consumption_records": {
+    "title": "ಬಳಕೆ ದಾಖಲೆಗಳು",
+    "empty_message": "ಬಳಕೆ ದಾಖಲೆಗಳಿಲ್ಲ"
+  },
+
   "coins": {
     "header": {
       "title": "ಕಡಾಯಿ ಶಾರ್ಟ್ಸ್",

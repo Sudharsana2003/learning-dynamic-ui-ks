@@ -274,6 +274,10 @@
     "benefit_points": "ദിവസേനയുള്ള പോയിന്റുകൾ റിവാർഡ്",
     "discount_off": "{{percent}}% കിഴിവ്"
   },
+  "consumption_records": {
+    "title": "ഉപഭോഗ രേഖകൾ",
+    "empty_message": "ഉപഭോഗ രേഖകളൊന്നുമില്ല"
+  },
   "coins": {
     "header": {
       "title": "കടായി ഷോർട്സ്",

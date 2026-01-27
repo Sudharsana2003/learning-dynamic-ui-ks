@@ -15,6 +15,7 @@ import LeftArrowIcon from '../assets/profilePage/LeftArrow.svg';
 import RightArrowIcon from '../assets/profilePage/RightArrow.svg';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '../contexts/ThemeContext';
+import { useUserBalance } from '../contexts/UserBalanceContext';
 import ComingSoonPopup from '../components/common/ComingSoonPopup';
 
 const MyWalletScreen: React.FC = () => {
@@ -23,6 +24,7 @@ const MyWalletScreen: React.FC = () => {
   const navigation = useNavigation();
   const { t } = useTranslation();
   const { colors } = useTheme();
+  const { balance: coinBalance } = useUserBalance();
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background.primary }]}>
@@ -58,7 +60,7 @@ const MyWalletScreen: React.FC = () => {
             <Text style={[styles.balanceLabel, { color: colors.text.secondary }]}>
               {t('profile_screen.coins')}
             </Text>
-            <Text style={[styles.balanceValue, { color: colors.text.primary }]}>30</Text>
+            <Text style={[styles.balanceValue, { color: colors.text.primary }]}>{coinBalance}</Text>
           </View>
           <View style={styles.balanceItem}>
             <Text style={[styles.balanceLabel, { color: colors.text.secondary }]}>
@@ -96,12 +98,12 @@ const MyWalletScreen: React.FC = () => {
         <MenuRow
           label={t('my_wallet_screen.reward_coins')}
           textColor={colors.text.primary}
-          onPress={() => setIsComingSoonPopupVisible(true)}
+          onPress={() => navigation.navigate('RewardsScreen' as never)}
         />
         <MenuRow
           label={t('my_wallet_screen.consumption_records')}
           textColor={colors.text.primary}
-          onPress={() => setIsComingSoonPopupVisible(true)}
+          onPress={() => navigation.navigate('ConsumptionRecordsScreen' as never)}
         />
 
         {/* Toggle Switch Row */}

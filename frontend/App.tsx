@@ -65,6 +65,7 @@ import MembershipList from "./src/screens/MembershipList";
 import DetailedMembershipScreen from "./src/screens/DetailedMembershipScreen";
 import RewardsScreen from './src/screens/RewardsScreen';
 import TransactionHistoryScreen from "./src/screens/TransactionHistoryScreen";
+import ConsumptionRecordsScreen from "./src/screens/ConsumptionRecordsScreen";
 import { UserPreferencesProvider } from "./src/contexts/UserPreferencesContext";
 import { UserBalanceProvider } from "./src/contexts/UserBalanceContext";
 import { LanguagesProvider } from "./src/contexts/LanguagesContext";
@@ -578,6 +579,10 @@ export default function App() {
                               <Stack.Screen
                                 name="RewardsScreen"
                                 component={RewardsScreen}
+                              />
+                              <Stack.Screen
+                                name="ConsumptionRecordsScreen"
+                                component={ConsumptionRecordsScreen}
                               />
                             </>
                           ) : (

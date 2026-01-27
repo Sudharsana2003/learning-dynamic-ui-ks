@@ -21,6 +21,7 @@ export type RootStackParamList = {
   ProfilePictureScreen: { imageUri?: string };
   MembershipScreen: undefined;
   TransactionHistoryScreen: undefined;
+  ConsumptionRecordsScreen: undefined;
   MembershipList: undefined;
   DetailedMembershipScreen: {
     plan: {

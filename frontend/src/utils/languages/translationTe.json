@@ -383,7 +383,10 @@
     "benefit_points": "రోజువారీ పాయింట్ల రివార్డ్",
     "discount_off": "{{percent}}% తగ్గింపు"
   },
-
+  "consumption_records": {
+    "title": "వినియోగ రికార్డులు",
+    "empty_message": "వినియోగ రికార్డులు లేవు"
+  },
   "coins": {
     "header": {
       "title": "కథై షార్ట్స్",
