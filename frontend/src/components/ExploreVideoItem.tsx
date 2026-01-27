@@ -13,8 +13,9 @@ import { Show, Trailer, Episode } from '../types/types';
 import { useNavigation } from '@react-navigation/native';
 import { trackEvent } from '../services/posthog';
 import { getVideoStream } from '../api/video';
-import { getTrailerStream } from '../api/trailer';
+import { getTrailerStream, toggleTrailerLike } from '../api/trailer';
 import { useTranslation } from 'react-i18next';
+import { buildSmartShareUrl } from '../utils/deeplink';
 
 import ShareIcon from '@assets/exploreScreen/ShareIcon.svg';
 import LikeIcon from '@assets/exploreScreen/LikeIcon.svg';
@@ -30,6 +31,7 @@ interface ExploreVideoItemProps {
   index: number;
   activeIndex: number;
   isActive: boolean;
+  onLikeUpdate?: (trailerId: number, isLiked: boolean) => void;
 }
 
 const ExploreVideoItem: React.FC<ExploreVideoItemProps> = ({
@@ -37,6 +39,7 @@ const ExploreVideoItem: React.FC<ExploreVideoItemProps> = ({
   index,
   activeIndex,
   isActive,
+  onLikeUpdate,
 }) => {
   const insets = useSafeAreaInsets();
   const tabBarHeight = scaleSize(70);
@@ -55,6 +58,12 @@ const ExploreVideoItem: React.FC<ExploreVideoItemProps> = ({
   // ExploreScreen ONLY shows trailers (no episodes)
   // Shows without trailers are filtered out in ExploreScreen
   const trailer = show.trailers && show.trailers.length > 0 ? show.trailers[0] : null;
+
+  useEffect(() => {
+    if (trailer?.is_liked !== undefined) {
+      setIsLiked(trailer.is_liked);
+    }
+  }, [trailer?.id, trailer?.is_liked]);
 
   // Initialize video player immediately to prevent useEvent errors
   const player = useVideoPlayer('', (player) => {
@@ -112,30 +121,52 @@ const ExploreVideoItem: React.FC<ExploreVideoItemProps> = ({
   };
 
   const handleLikePress = async () => {
+    if (!trailer) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    setIsLiked(!isLiked);
 
-    await trackEvent('explore_like_toggled', {
-      show_id: show.id,
-      show_title: show.title,
-      is_liked: !isLiked,
-      content_type: 'trailer',
-    });
+    const newIsLiked = !isLiked;
+    setIsLiked(newIsLiked);
+
+    try {
+      const response = await toggleTrailerLike(trailer.id);
+
+      if (response.data) {
+        setIsLiked(response.data.is_liked);
+        onLikeUpdate?.(trailer.id, response.data.is_liked);
+      }
+
+      await trackEvent('explore_like_toggled', {
+        show_id: show.id,
+        show_title: show.title,
+        trailer_id: trailer.id,
+        is_liked: response.data?.is_liked ?? newIsLiked,
+        content_type: 'trailer',
+      });
+    } catch (error) {
+      setIsLiked(!newIsLiked);
+      console.error('Failed to toggle like:', error);
+    }
   };
 
   const handleSharePress = async () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
 
     try {
+      if (!trailer) return;
+      const deepLink = buildSmartShareUrl('trailer', { trailerId: trailer.id });
+      const shareMessage = `🎬 ${show.title}\n\n${show.description || 'Watch this amazing show on Kadhai Shorts!'}\n\n${deepLink}`;
+
       await Share.share({
-        message: `Check out ${show.title} on Kadhai Shorts!`,
+        message: shareMessage,
         title: show.title,
       });
 
       await trackEvent('explore_share_initiated', {
         show_id: show.id,
         show_title: show.title,
+        trailer_id: trailer.id,
         content_type: 'trailer',
+        deep_link: deepLink,
       });
     } catch (error) {
       console.error('Share failed:', error);

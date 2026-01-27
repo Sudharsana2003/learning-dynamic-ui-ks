@@ -1,9 +1,14 @@
+from rest_framework import status
+from rest_framework.decorators import api_view, permission_classes
+from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from django.db.models import F
+
 from utils.translation_utils import TranslationMixin, get_translated_field_value
 
-from .models import Episode, Genre, Season, Show
+from .models import Episode, Genre, Season, Show, Trailer, TrailerLike
 from .serializers import (
     EpisodeDetailSerializer,
     GenreSerializer,
@@ -59,3 +64,45 @@ class ShowSeasonsAPIView(APIView):
                 "seasons": serializer.data,
             }
         )
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def toggle_trailer_like(request, trailer_id):
+    """
+    Toggle like status for a trailer.
+    POST /api/contents/trailers/<trailer_id>/like/
+
+    Returns:
+        {
+            "success": true,
+            "is_liked": true/false,
+            "message": "Trailer liked" / "Trailer unliked"
+        }
+    """
+    try:
+        trailer = Trailer.objects.get(id=trailer_id, is_active=True)
+    except Trailer.DoesNotExist:
+        return Response(
+            {"success": False, "error": "Trailer not found"},
+            status=status.HTTP_404_NOT_FOUND,
+        )
+
+    like, created = TrailerLike.objects.get_or_create(
+        trailer=trailer, user=request.user
+    )
+
+    if not created:
+        like.delete()
+        is_liked = False
+    else:
+        is_liked = True
+
+    return Response(
+        {
+            "success": True,
+            "is_liked": is_liked,
+            "message": "Trailer liked" if is_liked else "Trailer unliked",
+        },
+        status=status.HTTP_200_OK,
+    )

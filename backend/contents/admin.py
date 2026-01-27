@@ -15,7 +15,7 @@ except ImportError:
 from modeltranslation.admin import TranslationAdmin
 
 from .cloudflare_utils import CloudflareStreamClient, update_episode_from_cloudflare
-from .models import Episode, EpisodeMetadata, Genre, Season, Show, Trailer
+from .models import Episode, EpisodeMetadata, Genre, Season, Show, Trailer, TrailerLike
 
 
 class ShowAdmin(TranslationAdmin):
@@ -967,6 +967,18 @@ class TrailerAdmin(TranslationAdmin):
         """Deactivate selected trailers"""
         count = queryset.update(is_active=False)
         self.message_user(request, f"Deactivated {count} trailer(s)", messages.SUCCESS)
+
+
+@admin.register(TrailerLike)
+class TrailerLikeAdmin(admin.ModelAdmin):
+    list_display = ("user", "trailer", "created_at")
+    list_filter = ("created_at",)
+    search_fields = ("user__username", "user__email", "trailer__title")
+    readonly_fields = ("created_at",)
+    ordering = ("-created_at",)
+
+    def has_add_permission(self, request):
+        return False
 
 
 admin.site.register(Genre, GenreAdmin)

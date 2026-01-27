@@ -675,6 +675,30 @@ class Trailer(models.Model):
             return self.sync_metadata_from_cloudflare()
 
 
+class TrailerLike(models.Model):
+    trailer = models.ForeignKey(Trailer, on_delete=models.CASCADE, related_name="likes")
+    user = models.ForeignKey(
+        User, on_delete=models.CASCADE, related_name="trailer_likes"
+    )
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        unique_together = ("trailer", "user")
+        indexes = [
+            models.Index(fields=["trailer", "user"], name="trailer_like_idx"),
+            models.Index(fields=["user", "created_at"], name="user_like_time_idx"),
+            models.Index(
+                fields=["trailer", "created_at"], name="trailer_like_time_idx"
+            ),
+        ]
+        ordering = ["-created_at"]
+        verbose_name = "Trailer Like"
+        verbose_name_plural = "Trailer Likes"
+
+    def __str__(self):
+        return f"{self.user.username} likes {self.trailer.title}"
+
+
 class Episode(models.Model):
     show = models.ForeignKey(Show, on_delete=models.CASCADE, related_name="episodes")
     title = models.CharField(max_length=255)

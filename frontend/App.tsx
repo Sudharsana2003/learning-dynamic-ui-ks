@@ -1,9 +1,10 @@
 import { useState, useEffect, useMemo, createContext, useRef } from 'react';
-import { Text, StatusBar, Platform } from 'react-native';
+import { Text, StatusBar, Platform, Linking } from 'react-native';
 import { NavigationContainer, useNavigationContainerRef } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import Constants from 'expo-constants';
 import { safeClarity } from './src/utils/nativeModuleGuards';
 import { isClarityEnabled } from './src/utils/clarityUtils';
 import { setNavigationRef, setSignOutFunction, setPopupContextRef } from './src/utils/sessionUtils';
@@ -45,6 +46,7 @@ import OtpVerificationScreen from "./src/screens/OtpVerificationScreen";
 import VerificationSuccessScreen from "./src/screens/VerificationSuccessScreen";
 import VideoFeedScreen from "./src/screens/VideoFeedScreen";
 import EpisodeEntryScreen from "./src/screens/EpisodeEntryScreen";
+import TrailerEntryScreen from "./src/screens/TrailerEntryScreen";
 import SelectLanguageScreen from "./src/screens/SelectLanguageScreen";
 import BottomTabNavigator from "./src/navigation/BottomTabNavigator";
 import SearchScreen from "./src/screens/SearchScreen";
@@ -426,6 +428,9 @@ export default function App() {
                             prefixes: [
                               'kadhaishorts://',
                               'https://calm-forest-0dc84d200.1.azurestaticapps.net',
+                              ...(__DEV__ && Constants.expoConfig?.hostUri
+                                ? [`exp://${Constants.expoConfig.hostUri.split(':').shift()}:${Constants.expoConfig.hostUri.split(':').pop()}/--/`]
+                                : []),
                             ],
                             config: {
                               screens: {
@@ -436,8 +441,26 @@ export default function App() {
                                     episodeId: (episodeId: string) => parseInt(episodeId, 10),
                                   },
                                 },
+                                TrailerEntryScreen: {
+                                  path: 'trailer/:trailerId',
+                                  parse: {
+                                    trailerId: (trailerId: string) => parseInt(trailerId, 10),
+                                  },
+                                },
                                 CoinPurchaseScreen: 'coins',
                               } as any,
+                            },
+                            async getInitialURL() {
+                              const url = await Linking.getInitialURL();
+                              return url;
+                            },
+                            subscribe(listener) {
+                              const onReceiveURL = ({ url }: { url: string }) => {
+                                listener(url);
+                              };
+
+                              const subscription = Linking.addEventListener('url', onReceiveURL);
+                              return () => subscription.remove();
                             },
                           }}
                           onReady={() => {
@@ -533,6 +556,10 @@ export default function App() {
                               <Stack.Screen
                                 name="EpisodeEntryScreen"
                                 component={EpisodeEntryScreen}
+                              />
+                              <Stack.Screen
+                                name="TrailerEntryScreen"
+                                component={TrailerEntryScreen}
                               />
                               <Stack.Screen
                                 name="VideoFeedScreen"

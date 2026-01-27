@@ -39,6 +39,7 @@ export interface Trailer {
   video_duration: number | null;
   available_languages: string[];
   created_at: string;
+  is_liked?: boolean;
 }
 
 export interface Genre {
@@ -94,3 +95,11 @@ export interface ConsumptionRecord {
   coins_spent: number;
   created_at: string;
 }
+
+export type TrailerEntryRouteParams = {
+  trailerId?: number;
+};
+
+export type ExploreRouteParams = {
+  showId?: number;
+};

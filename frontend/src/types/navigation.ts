@@ -11,6 +11,8 @@ export type RootStackParamList = {
   Home: undefined;
   Search: undefined;
   VideoFeedScreen: { showId: number };
+  EpisodeEntryScreen: { episodeId: number };
+  TrailerEntryScreen: { trailerId: number; showId?: number };
   VerificationSuccessScreen: undefined;
   SelectLanguageScreen: { fromSettings?: boolean };
 
@@ -46,6 +48,7 @@ export type RootStackParamList = {
 
 export type TabParamList = {
   Home: undefined;
+  Explore: { trailerId?: number; showId?: number } | undefined;
   'My List': { initialTab?: 'following' | 'history' | 'reserved' } | undefined;
   Profile: undefined;
 };

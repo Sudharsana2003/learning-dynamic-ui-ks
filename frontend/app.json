@@ -36,6 +36,11 @@
               "scheme": "https",
               "host": "calm-forest-0dc84d200.1.azurestaticapps.net",
               "pathPrefix": "/video"
+            },
+            {
+              "scheme": "https",
+              "host": "calm-forest-0dc84d200.1.azurestaticapps.net",
+              "pathPrefix": "/trailer"
             }
           ],
           "category": [
