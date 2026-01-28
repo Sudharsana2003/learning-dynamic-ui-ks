@@ -386,7 +386,7 @@ const SearchScreen = () => {
       <View style={styles.emptyStateContainer}>
         {/* No Search Results Illustration */}
         <View style={styles.illustrationContainer}>
-          <NoSearchIcon width={scaleSize(111)} height={scaleSize(93)} />
+          <NoSearchIcon width={scaleSize(160)} height={scaleSize(135)} />
         </View>
 
         {/* No Results Message */}

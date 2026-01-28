@@ -414,7 +414,8 @@ const VideoScreen = ({
   useEffect(() => {
     if (!isActive) return;
 
-    const newShowId = episodePlayback?.show_id;
+    // Try playback data first, fallback to episodes array
+    const newShowId = episodePlayback?.show_id || episodes[0]?.show?.id;
 
     if (!newShowId) {
       setShowId(null);
@@ -436,7 +437,7 @@ const VideoScreen = ({
     if (setShowBookmarkState) {
       setShowBookmarkState({ showId: newShowId, isBookmarked: bookmarkStatus });
     }
-  }, [isActive, episodePlayback?.show_id, episodePlayback?.is_show_saved, showId]);
+  }, [isActive, episodePlayback?.show_id, episodePlayback?.is_show_saved, showId, episodes]);
 
   // Notify parent component about modal state changes to control FlatList scrolling
   useEffect(() => {

@@ -242,7 +242,7 @@ const ReservedTabContent: React.FC<Props> = ({
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       >
         <View style={styles?.emptyStateContainer}>
-          <ReservedEmptyIcon width={scaleSize(150)} height={scaleSize(150)} />
+          <ReservedEmptyIcon width={scaleSize(180)} height={scaleSize(180)} />
           <GlobalText style={[styles?.emptyStateTitle, { color: colors?.text?.secondary }]}>
             {t('my_list_screen.no_upcoming_videos_reserved')}
           </GlobalText>

@@ -27,6 +27,7 @@ import UnTickIcon from '@assets/MyList/CircleUncheckIcon.svg';
 
 import { LinearGradient } from 'expo-linear-gradient';
 import AddToListIcon from '@assets/MyList/Add to list.svg';
+import FollowingEmptyIcon from '@assets/emptyStates/followingIllustration.svg';
 
 import {
   deleteReservedShows,
@@ -266,16 +267,51 @@ const FollowingTabContent = React.memo(
         return <EmptySelectionState message={t('my_list_screen.no_items_to_select')} />;
       }
 
-      if (trending.length > 0) {
-        return (
-          <ScrollView
-            style={{ backgroundColor: colors?.background?.primary, flex: 1 }}
-            contentContainerStyle={{
-              paddingTop: scaleSize(8),
-              paddingBottom: scaleSize(80),
+      return (
+        <ScrollView
+          style={{ backgroundColor: colors?.background?.primary, flex: 1 }}
+          contentContainerStyle={{
+            paddingTop: scaleSize(8),
+            paddingBottom: scaleSize(80),
+          }}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+        >
+          <View
+            style={{
+              flex: 1,
+              justifyContent: 'center',
+              alignItems: 'center',
+              marginTop: scaleSize(10),
             }}
-            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
           >
+            <FollowingEmptyIcon width={scaleSize(150)} height={scaleSize(150)} />
+            <GlobalText
+              style={[
+                styles?.emptyStateTitle,
+                {
+                  color: colors?.text?.secondary,
+                  fontSize: scaleSize(20),
+                  marginTop: scaleSize(20),
+                },
+              ]}
+            >
+              {t('my_list_screen.no_following_shows')}
+            </GlobalText>
+            <TouchableOpacity style={styles?.exploreButtonContainer} onPress={navigateToHome}>
+              <LinearGradient
+                colors={[colors?.brand?.gradientStart, colors?.brand?.gradientEnd]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={styles?.exploreButton}
+              >
+                <GlobalText style={styles?.exploreButtonText}>
+                  {t('my_list_screen.discover_more_button')}
+                </GlobalText>
+              </LinearGradient>
+            </TouchableOpacity>
+          </View>
+
+          {trending.length > 0 && (
             <TrendingSection
               title={t('my_list_screen.most_trending_title')}
               data={trending}
@@ -283,9 +319,9 @@ const FollowingTabContent = React.memo(
                 navigation.navigate('VideoFeedScreen', { showId: show.id });
               }}
             />
-          </ScrollView>
-        );
-      }
+          )}
+        </ScrollView>
+      );
     }
 
     return (
@@ -430,11 +466,16 @@ export default function MyListScreen() {
       const res = await getFollowingShows();
       setFollowing(res.data?.following || []);
       setTrending(res.data?.trending || []);
-    } catch (error) {
-      handleError(error, 'fetchFollowing', {
-        showAlert: true,
-        fallbackMessage: t('my_list_screen.failed_to_load_following'),
-      });
+    } catch (error: any) {
+      // 404 means empty list - don't show error popup, just show empty state
+      if (error?.response?.status !== 404) {
+        handleError(error, 'fetchFollowing', {
+          showAlert: true,
+          fallbackMessage: t('my_list_screen.failed_to_load_following'),
+        });
+      }
+      setFollowing([]);
+      setTrending([]);
     } finally {
       setLoadingFollowing(false);
     }

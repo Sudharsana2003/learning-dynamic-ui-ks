@@ -29,9 +29,9 @@ export const NetworkErrorFallback: React.FC<NetworkErrorFallbackProps> = ({
   const { colors } = useTheme();
   return (
     <View style={[styles.container, { backgroundColor: colors.background.primary }]}>
-      {/* Error Icon */}
+      {/* Illustration */}
       <View style={styles.iconContainer}>
-        <ErrorAntenna width={scaleSize(126)} height={scaleSize(130)} />
+        <ErrorAntenna width={scaleSize(180)} height={scaleSize(188)} />
       </View>
 
       <GlobalText style={[styles.message, { color: colors.text.muted }]}>
