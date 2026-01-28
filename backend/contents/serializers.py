@@ -1,5 +1,6 @@
 from rest_framework import serializers
 
+from user_progress.models import Reservation
 from utils.translation_utils import get_translated_field_value
 
 from .models import Episode, Genre, Season, Show, Trailer, TrailerLike
@@ -20,6 +21,7 @@ class GenreSerializer(serializers.ModelSerializer):
 class ShowSerializer(serializers.ModelSerializer):
     genre = GenreSerializer(read_only=True)
     episode_count = serializers.SerializerMethodField(read_only=True)
+    reserved_count = serializers.SerializerMethodField(read_only=True)
     title = serializers.SerializerMethodField()
     description = serializers.SerializerMethodField()
     trailers = serializers.SerializerMethodField()
@@ -30,6 +32,9 @@ class ShowSerializer(serializers.ModelSerializer):
 
     def get_episode_count(self, obj):
         return obj.episodes.filter(is_active=True).count()
+
+    def get_reserved_count(self, obj):
+        return Reservation.objects.filter(show=obj).count()
 
     def get_title(self, obj):
         """Return translated show title based on current language"""

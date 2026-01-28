@@ -34,3 +34,8 @@ export const removeShowsFromFollowing = (showIds: number[]) =>
   apiClient.delete('/user_progress/following/shows/', {
     data: { show_ids: showIds },
   });
+
+export const getComingSoonShows = () =>
+  apiClient.get('/user_progress/home/', {
+    params: { section: 'coming_soon' },
+  });

@@ -95,7 +95,7 @@ const ComingSoonCarousel: React.FC<Props> = ({ data, onReservePress }) => {
             {/* Top-right Coming Soon badge (fixed) */}
             <View style={[styles.comingSoonBadge, { backgroundColor: colors.background.card }]}>
               <View style={styles.lockRow}>
-                <ComingSoonLock width={16} height={16} />
+                <ComingSoonLock width={16} height={16} color={colors.text.primary} />
                 <GlobalText style={[typography.smallText, { color: colors.text.primary }]}>
                   {t('coming_soon_carousel.coming_soon')}
                 </GlobalText>

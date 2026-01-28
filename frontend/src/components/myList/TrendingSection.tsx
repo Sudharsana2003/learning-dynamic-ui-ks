@@ -7,14 +7,21 @@ import { TrendingShow } from '../../types/myList';
 import { typography } from '../../theme/typography';
 import { scaleSize, scaleFontSize } from '../../utils/responsiveUtils';
 import { useTheme } from '../../contexts/ThemeContext';
+import ComingSoonLock from '@assets/homeScreen/ComingSoonLock.svg';
 
 type Props = {
   title: string;
   data: TrendingShow[];
   onPressCard: (show: TrendingShow) => void;
+  showLockIcon?: boolean;
 };
 
-const TrendingSection = React.memo(function TrendingSection({ title, data, onPressCard }: Props) {
+const TrendingSection = React.memo(function TrendingSection({
+  title,
+  data,
+  onPressCard,
+  showLockIcon = false,
+}: Props) {
   const { colors } = useTheme();
 
   const convertToShow = (trendingShow: TrendingShow): Show => ({
@@ -42,13 +49,29 @@ const TrendingSection = React.memo(function TrendingSection({ title, data, onPre
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background.primary }]}>
-      <GlobalText style={[styles.title, { color: colors.text.primary }]}>{title}</GlobalText>
+      <View style={styles.titleContainer}>
+        {showLockIcon && (
+          <ComingSoonLock
+            width={scaleSize(16)}
+            height={scaleSize(16)}
+            color={colors.text.primary}
+          />
+        )}
+        <GlobalText style={[styles.title, { color: colors.text.primary }]}>{title}</GlobalText>
+      </View>
       <View style={styles.gridContainer}>
         {data.map((item) => {
           const convertedShow = convertToShow(item);
+          const handlePress = () => onPressCard(item);
           return (
             <View key={item.id} style={styles.cardWrapper}>
-              <ShowCard show={convertedShow} variant="small" onPress={() => onPressCard(item)} />
+              <ShowCard
+                show={convertedShow}
+                variant="small"
+                onPress={handlePress}
+                onReservePress={handlePress}
+                showReserveButton={item.is_coming_soon}
+              />
             </View>
           );
         })}
@@ -62,20 +85,27 @@ const styles = StyleSheet.create({
     marginTop: scaleSize(8),
     paddingHorizontal: scaleSize(16),
   },
+  titleContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: scaleSize(8),
+    marginBottom: scaleSize(16),
+  },
   title: {
     ...typography.bodyText,
     fontSize: scaleFontSize(18),
     fontWeight: '600',
-    marginBottom: scaleSize(16),
   },
   gridContainer: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: scaleSize(12),
     justifyContent: 'flex-start',
+    columnGap: 8,
+    rowGap: 8,
   },
   cardWrapper: {
-    width: '31%',
+    width: '31.5%',
+    marginRight: 0,
   },
 });
 

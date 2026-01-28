@@ -14,6 +14,7 @@ interface ReserveDrawerProps {
   onClose: () => void;
   onReserve: () => void;
   onWatchTrailer: () => void;
+  isReserved?: boolean;
   show: {
     title: string;
     genre: string;
@@ -29,6 +30,7 @@ const ReserveDrawer: React.FC<ReserveDrawerProps> = ({
   onClose,
   onReserve,
   onWatchTrailer,
+  isReserved = false,
   show,
 }) => {
   const { t } = useTranslation();
@@ -93,7 +95,9 @@ const ReserveDrawer: React.FC<ReserveDrawerProps> = ({
             }}
           />
           <StyledSolidButton
-            title={t('reserve_drawer.reserve_button')}
+            title={
+              isReserved ? t('reserve_drawer.unreserve_button') : t('reserve_drawer.reserve_button')
+            }
             onPress={onReserve}
             style={{ flex: 1, width: '50%' }}
           />

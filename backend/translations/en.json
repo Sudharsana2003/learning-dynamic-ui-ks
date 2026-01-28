@@ -47,6 +47,8 @@
     "reserved_alert_message": "Show reserved successfully!",
     "reserve_failed_alert_title": "Reserve",
     "reserve_failed_alert_message": "Failed to reserve this show.",
+    "unreserve_failed_alert_title": "Unreserve Failed",
+    "unreserve_failed_alert_message": "Failed to unreserve. Please try again.",
     "watch_trailer_alert_title": "Watch Trailer",
     "watch_trailer_alert_message": "Trailer feature coming soon!",
     "purchase_successful_toast_message": "Purchase Successful!",
@@ -58,7 +60,8 @@
     "coming_soon": "Coming Soon",
     "reserved": "{{count}} Reserved",
     "watch_trailer_button": "Watch Trailer",
-    "reserve_button": "Reserve"
+    "reserve_button": "Reserve",
+    "unreserve_button": "Unreserve"
   },
   "buy_coins_modal": {
     "accessibility_label": "Purchase coin modal",
@@ -170,7 +173,17 @@
     "remove_videos_modal_title": "Remove Videos",
     "remove_videos_modal_body": "Are you sure you want to remove the selected content from the list?",
     "ep_prefix": "EP.",
-    "discover_more_button": "Discover More"
+    "empty_state_title": "You haven't saved any videos yet",
+    "explore_more_button": "Explore More",
+    "discover_more_button": "Discover More",
+    "most_trending_title": "Most Trending",
+    "coming_soon_title": "Coming Soon",
+    "no_upcoming_videos_reserved": "No upcoming videos reserved",
+    "no_items_to_select": "No items to select",
+    "failed_to_load_coming_soon": "Failed to load coming soon shows",
+    "failed_to_unbookmark_show": "Failed to unbookmark show",
+    "unreserve_failed_alert_title": "Unreserve Failed",
+    "unreserve_failed_alert_message": "Failed to unreserve. Please try again."
   },
   "profile_screen": {
     "default_user_name": "User",

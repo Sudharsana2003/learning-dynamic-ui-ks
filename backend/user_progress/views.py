@@ -2220,8 +2220,10 @@ class ReserveShowView(APIView):
 
         if show_id:
             try:
-                reservation = Reservation.objects.select_related("show").get(
-                    user=request.user, show_id=show_id
+                reservation = (
+                    Reservation.objects.select_related("show", "show__genre")
+                    .prefetch_related("show__episodes")
+                    .get(user=request.user, show_id=show_id)
                 )
                 data = ReservationSerializer(reservation).data
                 return Response(
@@ -2235,7 +2237,8 @@ class ReserveShowView(APIView):
         # No show_id => list user's reservations
         qs = (
             Reservation.objects.filter(user=request.user)
-            .select_related("show")
+            .select_related("show", "show__genre")
+            .prefetch_related("show__episodes")
             .order_by("-created_at")
         )
         ser = ReservationSerializer(qs, many=True)
@@ -2291,13 +2294,13 @@ class ReserveShowView(APIView):
         from .models import Reservation
 
         existing = set(
-            Reservation.objects.filter(user=request.user, id__in=ids).values_list(
-                "id", flat=True
+            Reservation.objects.filter(user=request.user, show_id__in=ids).values_list(
+                "show_id", flat=True
             )
         )
 
         deleted_count, _ = Reservation.objects.filter(
-            user=request.user, id__in=ids
+            user=request.user, show_id__in=ids
         ).delete()
 
         removed_ids = sorted(existing)
@@ -2560,7 +2563,7 @@ class FollowingShowsView(APIView):
         )
 
         trending_qs = (
-            Show.objects.filter(is_active=True)
+            Show.objects.filter(is_active=True, is_coming_soon=False)
             .annotate(total_show_views=Sum("episodes__total_views"))
             .order_by("-total_show_views")[:9]
         )

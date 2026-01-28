@@ -6,6 +6,7 @@ export interface Show {
   thumbnail: string;
   description: string;
   is_coming_soon: boolean;
+  is_reserved?: boolean;
   created_at: string;
   tags: string;
   genre: Genre;

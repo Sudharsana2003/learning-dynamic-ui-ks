@@ -16,7 +16,27 @@
     "new_genre": "പുതിയ",
     "continue_watching": "കാണൽ തുടരുക",
     "latest_releases": "പുതിയ റിലീസുകൾ",
-    "coming_soon": "ഉടൻ വരുന്നു"
+    "coming_soon": "ഉടൻ വരുന്നു",
+    "you_might_like": "നിങ്ങൾക്ക് ഇഷ്ടപ്പെട്ടേക്കാം",
+    "reserved_alert_title": "റിസർവ് ചെയ്തു",
+    "reserved_alert_message": "ഷോ വിജയകരമായി റിസർവ് ചെയ്തു!",
+    "reserve_failed_alert_title": "റിസർവ് പരാജയപ്പെട്ടു",
+    "reserve_failed_alert_message": "ഈ ഷോ റിസർവ് ചെയ്യുന്നതിൽ പരാജയപ്പെട്ടു.",
+    "unreserve_failed_alert_title": "റിസർവേഷൻ റദ്ദാക്കൽ പരാജയപ്പെട്ടു",
+    "unreserve_failed_alert_message": "ഈ ഷോയുടെ റിസർവേഷൻ റദ്ദാക്കുന്നതിൽ പരാജയപ്പെട്ടു.",
+    "watch_trailer_alert_title": "ട്രെയിലർ കാണുക",
+    "watch_trailer_alert_message": "ട്രെയിലർ ഫീച്ചർ ഉടൻ വരുന്നു!",
+    "purchase_successful_toast_message": "വാങ്ങൽ വിജയകരം!",
+    "purchase_successful_toast_sub_message": "നിങ്ങൾ വിജയകരമായി {{coinAmount}} കോയിനുകൾ {{currencySymbol}}{{price}} ന് വാങ്ങി"
+  },
+  "reserve_drawer": {
+    "accessibility_label": "റിസർവ് ഡ്രോയർ മോഡൽ",
+    "episodes": "{{count}} എപ്പിസോഡുകൾ",
+    "coming_soon": "ഉടൻ വരുന്നു",
+    "reserved": "{{count}} റിസർവ്",
+    "watch_trailer_button": "ട്രെയിലർ കാണുക",
+    "reserve_button": "റിസർവ് ചെയ്യുക",
+    "unreserve_button": "റിസർവേഷൻ റദ്ദാക്കുക"
   },
   "bottom_tabs": {
     "home": "ഹോം",
@@ -215,8 +235,13 @@
     "empty_state_title": "നിങ്ങൾ ഇതുവരെ വീഡിയോകൾ സേവ് ചെയ്തിട്ടില്ല",
     "explore_more_button": "കൂടുതൽ അന്വേഷിക്കുക",
     "most_trending_title": "ഏറ്റവും ട്രെൻഡിംഗ്",
+    "coming_soon_title": "ഉടൻ വരുന്നു",
     "no_upcoming_videos_reserved": "വരാനിരിക്കുന്ന വീഡിയോകളൊന്നും റിസർവ് ചെയ്തിട്ടില്ല",
-    "no_items_to_select": "തിരഞ്ഞെടുക്കാൻ ഇനങ്ങളൊന്നുമില്ല"
+    "no_items_to_select": "തിരഞ്ഞെടുക്കാൻ ഇനങ്ങളൊന്നുമില്ല",
+    "failed_to_load_coming_soon": "ഉടൻ വരുന്ന ഷോകൾ ലോഡ് ചെയ്യാൻ പരാജയപ്പെട്ടു",
+    "unreserve_failed_alert_title": "റിസർവേഷൻ റദ്ദാക്കൽ പരാജയപ്പെട്ടു",
+    "unreserve_failed_alert_message": "ഈ ഷോയുടെ റിസർവേഷൻ റദ്ദാക്കുന്നതിൽ പരാജയപ്പെട്ടു.",
+    "discover_more_button": "കൂടുതൽ കണ്ടെത്തുക"
   },
   "trending": {
     "most_trending_title": "ഏറ്റവും ട്രെൻഡിംഗ്"

@@ -50,8 +50,10 @@
     "you_might_like": "உங்களுக்குப் பிடிக்கலாம்",
     "reserved_alert_title": "முன்பதிவு",
     "reserved_alert_message": "நிகழ்ச்சி வெற்றிகரமாக முன்பதிவு செய்யப்பட்டது!",
-    "reserve_failed_alert_title": "முன்பதிவு",
+    "reserve_failed_alert_title": "முன்பதிவு தோல்வியடைந்தது",
     "reserve_failed_alert_message": "இந்த நிகழ்ச்சியை முன்பதிவு செய்வதில் தோல்வி.",
+    "unreserve_failed_alert_title": "முன்பதிவு ரத்து தோல்வி",
+    "unreserve_failed_alert_message": "இந்த நிகழ்ச்சியின் முன்பதிவை ரத்து செய்வதில் தோல்வி.",
     "watch_trailer_alert_title": "டிரெய்லர் பார்க்கவும்",
     "watch_trailer_alert_message": "டிரெய்லர் அம்சம் விரைவில்!",
     "purchase_successful_toast_message": "வாங்குதல் வெற்றிகரமானது!",
@@ -63,7 +65,8 @@
     "coming_soon": "விரைவில்",
     "reserved": "{{count}} முன்பதிவு",
     "watch_trailer_button": "டிரெய்லர் பார்க்கவும்",
-    "reserve_button": "முன்பதிவு"
+    "reserve_button": "முன்பதிவு",
+    "unreserve_button": "முன்பதிவை ரத்து செய்யவும்"
   },
   "buy_coins_modal": {
     "accessibility_label": "நாணயம் வாங்கும் மாடல்",
@@ -172,8 +175,12 @@
     "explore_more_button": "மேலும் ஆராயுங்கள்",
     "discover_more_button": "மேலும் கண்டறியுங்கள்",
     "most_trending_title": "மிகவும் டிரெண்டிங்",
+    "coming_soon_title": "விரைவில் வருகிறது",
     "no_upcoming_videos_reserved": "எதிர்வரும் வீடியோக்கள் முன்பதிவு இல்லை",
-    "no_items_to_select": "தேர்ந்தெடுக்க எந்த உருப்படிகளும் இல்லை"
+    "no_items_to_select": "தேர்ந்தெடுக்க எந்த உருப்படிகளும் இல்லை",
+    "failed_to_load_coming_soon": "விரைவில் வரும் நிகழ்ச்சிகளை ஏற்ற முடியவில்லை",
+    "unreserve_failed_alert_title": "முன்பதிவு ரத்து தோல்வி",
+    "unreserve_failed_alert_message": "இந்த நிகழ்ச்சியின் முன்பதிவை ரத்து செய்வதில் தோல்வி."
   },
   "profile_screen": {
     "default_user_name": "பயனர்",

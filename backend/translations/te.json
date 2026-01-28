@@ -45,8 +45,10 @@
     "you_might_like": "మీకు నచ్చవచ్చు",
     "reserved_alert_title": "రిజర్వ్ చేయబడింది",
     "reserved_alert_message": "షో విజయవంతంగా రిజర్వ్ చేయబడింది!",
-    "reserve_failed_alert_title": "రిజర్వ్",
+    "reserve_failed_alert_title": "రిజర్వ్ విఫలమైంది",
     "reserve_failed_alert_message": "ఈ షో రిజర్వ్ చేయడంలో విఫలమైంది.",
+    "unreserve_failed_alert_title": "రిజర్వ్ రద్దు విఫలమైంది",
+    "unreserve_failed_alert_message": "ఈ షో రిజర్వేషన్‌ని రద్దు చేయడంలో విఫలమైంది.",
     "watch_trailer_alert_title": "ట్రైలర్ చూడండి",
     "watch_trailer_alert_message": "ట్రైలర్ ఫీచర్ త్వరలో!",
     "purchase_successful_toast_message": "కొనుగోలు విజయవంతం!",
@@ -58,7 +60,8 @@
     "coming_soon": "త్వరలో",
     "reserved": "{{count}} రిజర్వ్",
     "watch_trailer_button": "ట్రైలర్ చూడండి",
-    "reserve_button": "రిజర్వ్"
+    "reserve_button": "రిజర్వ్",
+    "unreserve_button": "రిజర్వ్ రద్దు చేయండి"
   },
   "buy_coins_modal": {
     "accessibility_label": "కాయిన్ కొనుగోలు మోడల్",
@@ -168,9 +171,19 @@
     "no_more_content": "ఇక కంటెంట్ లేదు",
     "remove_button": "తీసివేయండి",
     "remove_videos_modal_title": "వీడియోలను తీసివేయండి",
-    "remove_videos_modal_body": "ఎంచుకున్న కంటెంట్ను జాబితా నుండి తీసివేయాలని మీరు ఖచ్చితంగా అనుకుంటున్నారా?",
+    "remove_videos_modal_body": "మీరు ఎంచుకున్న కంటెంట్‌ను జాబితా నుండి తొలగించాలనుకుంటున్నారా?",
     "ep_prefix": "ఎపి.",
-    "discover_more_button": "మరిన్ని కనుగొనండి"
+    "empty_state_title": "మీరు ఇంకా ఏ వీడియోలను సేవ్ చేయలేదు",
+    "explore_more_button": "మరింత అన్వేషించండి",
+    "discover_more_button": "మరిన్ని కనుగొనండి",
+    "most_trending_title": "అత్యంత ట్రెండింగ్",
+    "coming_soon_title": "త్వరలో వస్తోంది",
+    "no_upcoming_videos_reserved": "రాబోయే వీడియోలు ఏవీ రిజర్వ్ చేయబడలేదు",
+    "no_items_to_select": "ఎంచుకోవడానికి అంశాలు లేవు",
+    "failed_to_load_coming_soon": "త్వరలో వచ్చే షోలను లోడ్ చేయడంలో విఫలమైంది",
+    "failed_to_unbookmark_show": "బుక్‌మార్క్ తొలగించడంలో విఫలమైంది",
+    "unreserve_failed_alert_title": "రిజర్వ్ రద్దు విఫలమైంది",
+    "unreserve_failed_alert_message": "రిజర్వేషన్‌ను రద్దు చేయడం విఫలమైంది. దయచేసి మళ్లీ ప్రయత్నించండి."
   },
   "profile_screen": {
     "default_user_name": "వినియోగదారు",

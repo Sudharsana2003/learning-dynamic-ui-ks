@@ -16,6 +16,7 @@ type Props = {
   onPress?: () => void; // ignored for comingSoon
   variant?: Variant;
   onReservePress?: () => void;
+  showReserveButton?: boolean;
 };
 
 // Legacy fixed sizes (kept for compatibility)
@@ -34,16 +35,18 @@ const ShowCard = React.memo(function ShowCard({
   onPress,
   variant = 'default',
   onReservePress,
+  showReserveButton = false,
 }: Props) {
   const { W, H, IMAGE_H } = cardMetrics(variant);
   const { colors } = useTheme();
+  const shouldShowReserve = showReserveButton || variant === 'comingSoon';
 
   return (
     <Pressable
       style={[styles.card, { width: W, height: H }]}
       onPress={() => {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-        const handler = variant === 'comingSoon' ? onReservePress : onPress;
+        const handler = shouldShowReserve ? onReservePress : onPress;
         handler?.();
       }}
     >
@@ -62,7 +65,7 @@ const ShowCard = React.memo(function ShowCard({
             />
           </View>
         )}
-        {variant === 'comingSoon' && (
+        {shouldShowReserve && (
           <Pressable
             onPress={() => {
               Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
