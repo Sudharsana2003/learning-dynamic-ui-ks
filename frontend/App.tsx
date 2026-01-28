@@ -85,6 +85,9 @@ import { getNotificationPreference } from "./src/utils/notificationPreferences";
 import * as Notifications from "expo-notifications";
 import { useEpisodePushDeeplink } from "./src/hooks/useEpisodePushDeeplink";
 import { performCacheCleanup } from "./src/utils/cacheManager";
+import { useVersionCheck } from "./src/hooks/useVersionCheck";
+import { openAppStore } from "@components/ForcedUpdateScreen";
+import { useTranslation } from "react-i18next";
 
 const Stack = createNativeStackNavigator();
 
@@ -108,6 +111,52 @@ function PopupSetup() {
   return null;
 }
 
+/**
+ * Handles version checking and shows appropriate update prompts.
+ * Must be rendered inside PopupProvider to access popup context.
+ */
+function VersionCheckHandler({
+  isAuthenticated,
+  setForceUpdate,
+}: {
+  isAuthenticated: boolean;
+  setForceUpdate: (value: boolean) => void;
+}) {
+  const { versionStatus } = useVersionCheck(isAuthenticated);
+  const { showPopupWithAutoClose } = (() => {
+    try {
+      const { usePopup } = require('./src/contexts/PopupContext');
+      return usePopup();
+    } catch (e) {
+      return { showPopupWithAutoClose: null };
+    }
+  })();
+  const { t } = useTranslation();
+
+  useEffect(() => {
+    if (!versionStatus || !versionStatus.needs_update) return;
+
+    if (versionStatus.update_type === 'force') {
+      setForceUpdate(true);
+    } else if (versionStatus.update_type === 'dismissable' && showPopupWithAutoClose) {
+      showPopupWithAutoClose({
+        title: t('update_available.title'),
+        message: t('update_available.message', { version: versionStatus.latest_version }),
+        type: 'normal',
+        primaryAction: {
+          text: t('update_available.update_button'),
+          onPress: () => openAppStore(),
+        },
+        secondaryAction: {
+          text: t('update_available.later_button'),
+          onPress: () => {},
+        },
+      });
+    }
+  }, [versionStatus, showPopupWithAutoClose, setForceUpdate, t]);
+
+  return null;
+}
 
 type AuthContextType = {
   signIn: (token: string) => Promise<void>;
@@ -392,11 +441,6 @@ export default function App() {
     backoffFactor: 1.0,
   });
 
-  // Show forced update screen if required
-  if (forceUpdate) {
-    return <ForcedUpdateScreen />;
-  }
-
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <ErrorBoundary>
@@ -411,12 +455,18 @@ export default function App() {
 
         <AuthContext.Provider value={auth}>
           <ThemeProvider defaultTheme="system" syncToBackend={true}>
+            {/* Show forced update screen if required - inside ThemeProvider for theme access */}
+            {forceUpdate ? (
+              <ForcedUpdateScreen />
+            ) : (
             <UserBalanceProvider>
               <UserPreferencesProvider>
                 <LanguagesProvider>
                   <PopupProvider>
                     <LiveNotificationProvider>
                     <PopupSetup />
+                  {/* Version check handler - must be inside PopupProvider */}
+                  <VersionCheckHandler isAuthenticated={isAuthenticated} setForceUpdate={setForceUpdate} />
                   {/* Sync user preferences from backend after authentication */}
                   <AuthSync isAuthenticated={isAuthenticated} />
                   <ThemeSync />
@@ -676,6 +726,7 @@ export default function App() {
                 </LanguagesProvider>
               </UserPreferencesProvider>
             </UserBalanceProvider>
+            )}
           </ThemeProvider>
         </AuthContext.Provider>
       </SafeAreaProvider>

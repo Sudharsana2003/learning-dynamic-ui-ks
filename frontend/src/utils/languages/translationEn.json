@@ -509,5 +509,11 @@
       "rewards_claimed": "Rewards Claimed",
       "daily_check_in": "Check in daily to earn more!"
     }
+  },
+  "update_available": {
+    "title": "Update Available",
+    "message": "A new version ({{version}}) is available. Update now for the best experience.",
+    "update_button": "Update",
+    "later_button": "Later"
   }
 }

@@ -1,7 +1,7 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
 
-from .models import CustomUser, DemoAccount, LoginHistory
+from .models import AppVersionConfig, CustomUser, DemoAccount, LoginHistory
 
 
 @admin.register(CustomUser)
@@ -390,5 +390,56 @@ class DemoAccountAdmin(admin.ModelAdmin):
         """Set created_by and updated_by fields"""
         if not change:
             obj.created_by = request.user
+        obj.updated_by = request.user
+        super().save_model(request, obj, form, change)
+
+
+@admin.register(AppVersionConfig)
+class AppVersionConfigAdmin(admin.ModelAdmin):
+    """Admin interface for app version configurations"""
+
+    list_display = (
+        "platform",
+        "latest_version",
+        "min_dismissable_version",
+        "min_force_update_version",
+        "is_active",
+        "updated_at",
+        "updated_by",
+    )
+    list_filter = ("platform", "is_active", "created_at", "updated_at")
+    search_fields = ("platform", "latest_version")
+    readonly_fields = ("created_at", "updated_at", "updated_by")
+    ordering = ("platform",)
+
+    fieldsets = (
+        (
+            "Platform",
+            {
+                "fields": ("platform", "is_active"),
+            },
+        ),
+        (
+            "Version Thresholds",
+            {
+                "fields": (
+                    "latest_version",
+                    "min_dismissable_version",
+                    "min_force_update_version",
+                ),
+                "description": "Configure version thresholds for update prompts",
+            },
+        ),
+        (
+            "Metadata",
+            {
+                "fields": ("created_at", "updated_at", "updated_by"),
+                "classes": ("collapse",),
+            },
+        ),
+    )
+
+    def save_model(self, request, obj, form, change):
+        """Automatically set updated_by to current user"""
         obj.updated_by = request.user
         super().save_model(request, obj, form, change)

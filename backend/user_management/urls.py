@@ -14,9 +14,11 @@ from user_management.views.auth_viewset import (
     validate_token_view,
     verify_otp_view,
 )
+from user_management.views.version_viewset import AppVersionViewSet
 
 # Router for ViewSets
 router = DefaultRouter()
+router.register(r"version", AppVersionViewSet, basename="version")
 
 urlpatterns = [
     path("send_otp/", send_otp_view, name="send-otp"),

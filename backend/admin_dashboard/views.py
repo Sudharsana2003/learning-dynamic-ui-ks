@@ -6149,3 +6149,308 @@ def config_rule_delete(request, config_id):
             messages.error(request, f"Error deleting config rule: {str(e)}")
 
     return redirect("admin_dashboard:config_rule_list")
+
+
+# =============================================================================
+# App Version Management Views
+# =============================================================================
+
+
+@login_required
+@requires_super_admin
+def app_version_list(request):
+    """Display list of app version configurations - Super Admin only"""
+    from user_management.models import AppVersionConfig
+
+    configs = AppVersionConfig.objects.all().order_by("platform")
+
+    # Calculate stats
+    stats = {
+        "total": configs.count(),
+        "active": configs.filter(is_active=True).count(),
+        "android": configs.filter(platform="android").exists(),
+        "ios": configs.filter(platform="ios").exists(),
+    }
+
+    context = {
+        "configs": configs,
+        "stats": stats,
+        "user_role": get_user_role(request.user),
+    }
+
+    return render(request, "admin_dashboard/app_version_list.html", context)
+
+
+@login_required
+@requires_super_admin
+def app_version_create(request):
+    """Create new app version configuration - Super Admin only"""
+    from user_management.models import AppVersionConfig
+
+    if request.method == "POST":
+        platform = request.POST.get("platform", "").strip()
+        latest_version = request.POST.get("latest_version", "").strip()
+        min_dismissable_version = request.POST.get(
+            "min_dismissable_version", ""
+        ).strip()
+        min_force_update_version = request.POST.get(
+            "min_force_update_version", ""
+        ).strip()
+        is_active = request.POST.get("is_active") == "on"
+
+        # Validate required fields
+        if not platform or not latest_version:
+            messages.error(request, "Platform and latest version are required.")
+            return render(
+                request,
+                "admin_dashboard/app_version_form.html",
+                {
+                    "form_data": request.POST,
+                    "platform_choices": AppVersionConfig.PLATFORM_CHOICES,
+                    "is_edit": False,
+                },
+            )
+
+        # Validate version format
+        version_pattern = r"^\d+\.\d+\.\d+$"
+        for ver_name, ver_value in [
+            ("Latest version", latest_version),
+            ("Min dismissable version", min_dismissable_version),
+            ("Min force update version", min_force_update_version),
+        ]:
+            if ver_value and not re.match(version_pattern, ver_value):
+                messages.error(
+                    request,
+                    f'{ver_name} must be in semver format (e.g., "1.0.0").',
+                )
+                return render(
+                    request,
+                    "admin_dashboard/app_version_form.html",
+                    {
+                        "form_data": request.POST,
+                        "platform_choices": AppVersionConfig.PLATFORM_CHOICES,
+                        "is_edit": False,
+                    },
+                )
+
+        # Check for duplicate platform
+        if AppVersionConfig.objects.filter(platform=platform).exists():
+            messages.error(
+                request,
+                f"Configuration for {platform} already exists. Edit it instead.",
+            )
+            return render(
+                request,
+                "admin_dashboard/app_version_form.html",
+                {
+                    "form_data": request.POST,
+                    "platform_choices": AppVersionConfig.PLATFORM_CHOICES,
+                    "is_edit": False,
+                },
+            )
+
+        try:
+            config = AppVersionConfig.objects.create(
+                platform=platform,
+                latest_version=latest_version,
+                min_dismissable_version=min_dismissable_version or latest_version,
+                min_force_update_version=min_force_update_version or "0.0.0",
+                is_active=is_active,
+                updated_by=request.user,
+            )
+
+            messages.success(
+                request,
+                f"App version config for {config.get_platform_display()} created successfully.",
+            )
+
+            # Track event
+            capture_event(
+                request.user.id,
+                "app_version_config_created",
+                {
+                    "platform": platform,
+                    "latest_version": latest_version,
+                    "is_active": is_active,
+                    "user_id": request.user.id,
+                },
+            )
+
+            return redirect("admin_dashboard:app_version_list")
+
+        except Exception as e:
+            logger.error(f"Error creating app version config: {str(e)}")
+            messages.error(request, f"Error creating config: {str(e)}")
+
+    context = {
+        "platform_choices": AppVersionConfig.PLATFORM_CHOICES,
+        "is_edit": False,
+        "user_role": get_user_role(request.user),
+    }
+    return render(request, "admin_dashboard/app_version_form.html", context)
+
+
+@login_required
+@requires_super_admin
+def app_version_edit(request, config_id):
+    """Edit existing app version configuration - Super Admin only"""
+    from user_management.models import AppVersionConfig
+
+    config = get_object_or_404(AppVersionConfig, id=config_id)
+
+    if request.method == "POST":
+        latest_version = request.POST.get("latest_version", "").strip()
+        min_dismissable_version = request.POST.get(
+            "min_dismissable_version", ""
+        ).strip()
+        min_force_update_version = request.POST.get(
+            "min_force_update_version", ""
+        ).strip()
+        is_active = request.POST.get("is_active") == "on"
+
+        # Validate required fields
+        if not latest_version:
+            messages.error(request, "Latest version is required.")
+            return render(
+                request,
+                "admin_dashboard/app_version_form.html",
+                {
+                    "config": config,
+                    "form_data": request.POST,
+                    "platform_choices": AppVersionConfig.PLATFORM_CHOICES,
+                    "is_edit": True,
+                },
+            )
+
+        # Validate version format
+        version_pattern = r"^\d+\.\d+\.\d+$"
+        for ver_name, ver_value in [
+            ("Latest version", latest_version),
+            ("Min dismissable version", min_dismissable_version),
+            ("Min force update version", min_force_update_version),
+        ]:
+            if ver_value and not re.match(version_pattern, ver_value):
+                messages.error(
+                    request,
+                    f'{ver_name} must be in semver format (e.g., "1.0.0").',
+                )
+                return render(
+                    request,
+                    "admin_dashboard/app_version_form.html",
+                    {
+                        "config": config,
+                        "form_data": request.POST,
+                        "platform_choices": AppVersionConfig.PLATFORM_CHOICES,
+                        "is_edit": True,
+                    },
+                )
+
+        try:
+            old_version = config.latest_version
+            old_active = config.is_active
+
+            config.latest_version = latest_version
+            config.min_dismissable_version = min_dismissable_version or latest_version
+            config.min_force_update_version = min_force_update_version or "0.0.0"
+            config.is_active = is_active
+            config.updated_by = request.user
+            config.save()
+
+            messages.success(
+                request,
+                f"App version config for {config.get_platform_display()} updated successfully.",
+            )
+
+            # Track event
+            capture_event(
+                request.user.id,
+                "app_version_config_updated",
+                {
+                    "platform": config.platform,
+                    "old_version": old_version,
+                    "new_version": latest_version,
+                    "old_active": old_active,
+                    "new_active": is_active,
+                    "user_id": request.user.id,
+                },
+            )
+
+            return redirect("admin_dashboard:app_version_list")
+
+        except Exception as e:
+            logger.error(f"Error updating app version config: {str(e)}")
+            messages.error(request, f"Error updating config: {str(e)}")
+
+    context = {
+        "config": config,
+        "platform_choices": AppVersionConfig.PLATFORM_CHOICES,
+        "is_edit": True,
+        "user_role": get_user_role(request.user),
+    }
+    return render(request, "admin_dashboard/app_version_form.html", context)
+
+
+@login_required
+@requires_super_admin
+@require_http_methods(["POST"])
+def app_version_toggle(request, config_id):
+    """Toggle app version config active status - Super Admin only"""
+    from user_management.models import AppVersionConfig
+
+    config = get_object_or_404(AppVersionConfig, id=config_id)
+
+    try:
+        config.is_active = not config.is_active
+        config.updated_by = request.user
+        config.save()
+
+        status = "enabled" if config.is_active else "disabled"
+        messages.success(
+            request,
+            f"App version config for {config.get_platform_display()} {status}.",
+        )
+
+        # Track event
+        capture_event(
+            request.user.id,
+            "app_version_config_toggled",
+            {
+                "platform": config.platform,
+                "is_active": config.is_active,
+                "user_id": request.user.id,
+            },
+        )
+
+    except Exception as e:
+        logger.error(f"Error toggling app version config: {str(e)}")
+        messages.error(request, f"Error toggling config: {str(e)}")
+
+    return redirect("admin_dashboard:app_version_list")
+
+
+@login_required
+@requires_super_admin
+@require_http_methods(["POST"])
+def app_version_delete(request, config_id):
+    """Delete app version configuration - Super Admin only"""
+    from user_management.models import AppVersionConfig
+
+    config = get_object_or_404(AppVersionConfig, id=config_id)
+    platform = config.get_platform_display()
+
+    try:
+        config.delete()
+        messages.success(request, f"App version config for {platform} deleted.")
+
+        # Track event
+        capture_event(
+            request.user.id,
+            "app_version_config_deleted",
+            {"platform": platform, "user_id": request.user.id},
+        )
+
+    except Exception as e:
+        logger.error(f"Error deleting app version config: {str(e)}")
+        messages.error(request, f"Error deleting config: {str(e)}")
+
+    return redirect("admin_dashboard:app_version_list")

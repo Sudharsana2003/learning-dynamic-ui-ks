@@ -481,4 +481,22 @@ urlpatterns = [
         support_views.get_available_agents,
         name="get_available_agents",
     ),
+    # App Version Management (Super Admin only)
+    path("app-versions/", views.app_version_list, name="app_version_list"),
+    path("app-versions/create/", views.app_version_create, name="app_version_create"),
+    path(
+        "app-versions/<int:config_id>/edit/",
+        views.app_version_edit,
+        name="app_version_edit",
+    ),
+    path(
+        "app-versions/<int:config_id>/toggle/",
+        views.app_version_toggle,
+        name="app_version_toggle",
+    ),
+    path(
+        "app-versions/<int:config_id>/delete/",
+        views.app_version_delete,
+        name="app_version_delete",
+    ),
 ]

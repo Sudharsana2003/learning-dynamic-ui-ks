@@ -412,6 +412,16 @@
                                     </a>
                                 </li>
                                 {% endif %}
+
+                                <!-- App Versions (Super Admin only) -->
+                                {% if is_super_admin %}
+                                <li class="nav-item">
+                                    <a class="nav-link {% if 'app_version' in request.resolver_match.url_name %}active{% endif %}"
+                                       href="{% url 'admin_dashboard:app_version_list' %}">
+                                        <i class="fas fa-mobile-alt me-2"></i>App Versions
+                                    </a>
+                                </li>
+                                {% endif %}
                             </ul>
                         </div>
                     </div>

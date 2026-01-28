@@ -372,3 +372,119 @@ class DemoAccount(models.Model):
         # Remove common formatting characters
         normalized = phone_number.replace("+", "").replace(" ", "").replace("-", "")
         return normalized
+
+
+class AppVersionConfig(models.Model):
+    """
+    Configuration for app version management and update prompts.
+
+    Manages three version thresholds:
+    - Latest version: Recommended version for all users
+    - Dismissable update version: Users below this see dismissable update prompt
+    - Force update version: Users below this see non-dismissable update prompt (must update)
+    """
+
+    PLATFORM_CHOICES = [
+        ("android", "Android"),
+        ("ios", "iOS"),
+    ]
+
+    platform = models.CharField(
+        max_length=20,
+        choices=PLATFORM_CHOICES,
+        unique=True,
+        help_text="Platform this configuration applies to",
+    )
+
+    # Version thresholds
+    latest_version = models.CharField(
+        max_length=20, help_text="Latest available app version (e.g., 0.0.3)"
+    )
+
+    min_dismissable_version = models.CharField(
+        max_length=20,
+        help_text="Minimum version to show dismissable update prompt. Users below this see a dismissable prompt.",
+    )
+
+    min_force_update_version = models.CharField(
+        max_length=20,
+        help_text="Minimum version to show non-dismissable update prompt. Users below this MUST update.",
+    )
+    # Active status
+    is_active = models.BooleanField(
+        default=True, help_text="Enable/disable version checking for this platform"
+    )
+
+    # Metadata
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    updated_by = models.ForeignKey(
+        CustomUser,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="version_configs_updated",
+        help_text="Admin user who last updated this configuration",
+    )
+
+    class Meta:
+        verbose_name = "App Version Configuration"
+        verbose_name_plural = "App Version Configurations"
+        ordering = ["platform"]
+
+    def __str__(self):
+        return f"{self.get_platform_display()} - Latest: {self.latest_version}"
+
+    def compare_versions(self, user_version):
+        """
+        Compare user's version with configured thresholds.
+
+        Returns:
+            dict: {
+                'needs_update': bool,
+                'update_type': 'none' | 'dismissable' | 'force',
+                'latest_version': str,
+            }
+        """
+        if not user_version:
+            return {
+                "needs_update": True,
+                "update_type": "force",
+                "latest_version": self.latest_version,
+            }
+
+        # Parse versions (assuming semantic versioning like 0.0.3)
+        def parse_version(version_str):
+            try:
+                parts = version_str.split(".")
+                return tuple(int(part) for part in parts)
+            except (ValueError, AttributeError):
+                return (0, 0, 0)
+
+        user_ver = parse_version(user_version)
+        min_dismissable_ver = parse_version(self.min_dismissable_version)
+        min_force_ver = parse_version(self.min_force_update_version)
+
+        # Force update required
+        if user_ver < min_force_ver:
+            return {
+                "needs_update": True,
+                "update_type": "force",
+                "latest_version": self.latest_version,
+            }
+
+        # Dismissable update available
+        elif user_ver < min_dismissable_ver:
+            return {
+                "needs_update": True,
+                "update_type": "dismissable",
+                "latest_version": self.latest_version,
+            }
+
+        # User is on latest or acceptable version
+        else:
+            return {
+                "needs_update": False,
+                "update_type": "none",
+                "latest_version": self.latest_version,
+            }
