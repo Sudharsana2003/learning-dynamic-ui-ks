@@ -4,7 +4,6 @@ import {
   Text,
   StyleSheet,
   FlatList,
-  Dimensions,
   TouchableOpacity,
   NativeScrollEvent,
   NativeSyntheticEvent,
@@ -20,9 +19,7 @@ import Obs1 from '../assets/onboarding/obs1.svg';
 import Obs2 from '../assets/onboarding/obs2.svg';
 import Obs3 from '../assets/onboarding/obs3.svg';
 
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
-const PADDING = 40;
-const SLIDE_WIDTH = SCREEN_WIDTH;
+import { scaleSize, scaleFontSize, SCREEN_DIMENSIONS } from '../utils/responsiveUtils';
 
 type SlideKey = 'slide_1' | 'slide_2' | 'slide_3';
 
@@ -32,10 +29,33 @@ type Slide = {
 };
 
 const SLIDES: Slide[] = [
-  { key: 'slide_1', Image: Obs1 },
+  { key: 'slide_1', Image: Obs3 },
   { key: 'slide_2', Image: Obs2 },
-  { key: 'slide_3', Image: Obs3 },
+  { key: 'slide_3', Image: Obs1 },
 ];
+
+const Subheading: React.FC<{ text: string; width: number; color: string }> = ({
+  text,
+  width,
+  color,
+}) => {
+  return (
+    <View style={{ width }}>
+      <Text
+        style={{
+          fontSize: scaleFontSize(20),
+          fontWeight: '400',
+          fontFamily: 'Roboto',
+          lineHeight: scaleSize(28),
+          color,
+          textAlign: 'center',
+        }}
+      >
+        {text}
+      </Text>
+    </View>
+  );
+};
 
 const OnboardingScreen = () => {
   const { colors } = useTheme();
@@ -45,7 +65,7 @@ const OnboardingScreen = () => {
   const [index, setIndex] = useState(0);
 
   const onScrollEnd = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const newIndex = Math.round(e.nativeEvent.contentOffset.x / SLIDE_WIDTH);
+    const newIndex = Math.round(e.nativeEvent.contentOffset.x / SCREEN_DIMENSIONS.width);
     setIndex(newIndex);
   };
 
@@ -80,23 +100,33 @@ const OnboardingScreen = () => {
           const SlideImage = item.Image;
           return (
             <View style={styles.slide}>
-              <View style={styles.imageWrapper}>
-                {/* Image sized to 400 or screen width - padding */}
-                <SlideImage width={Math.min(400, SCREEN_WIDTH - 48)} height={400} />
+              <View style={styles.contentWrapper}>
+                {/* Image */}
+                <View style={styles.imageWrapper}>
+                  <SlideImage
+                    width={SCREEN_DIMENSIONS.width - scaleSize(80)}
+                    height={scaleSize(SCREEN_DIMENSIONS.height * 0.35)}
+                    preserveAspectRatio="xMidYMid meet"
+                  />
+                </View>
+
+                {/* Text */}
+                <View style={styles.textContainer}>
+                  <Text style={styles.title}>{t(`onboarding.${item.key}.title`)}</Text>
+                  <View style={styles.titleSubtitleGap} />
+                  <Subheading
+                    text={t(`onboarding.${item.key}.subtitle`)}
+                    width={SCREEN_DIMENSIONS.width - scaleSize(80)}
+                    color={colors.text.muted}
+                  />
+                </View>
               </View>
-
-              <Text style={styles.title}>{t(`onboarding.${item.key}.title`)}</Text>
-
-              {/* Gap between title and subtitle = 34 */}
-              <View style={styles.titleSubtitleGap} />
-
-              <Text style={styles.subtitle}>{t(`onboarding.${item.key}.subtitle`)}</Text>
             </View>
           );
         }}
       />
 
-      {/* Pagination dots */}
+      {/* Dots */}
       <View style={styles.dotsContainer}>
         {SLIDES.map((_, i) => (
           <View key={i} style={i === index ? styles.activeDot : styles.inactiveDot} />
@@ -125,100 +155,105 @@ const OnboardingScreen = () => {
   );
 };
 
+const PADDING = scaleSize(40);
+
 const createStyles = (colors: any) =>
   StyleSheet.create({
     container: {
       flex: 1,
       backgroundColor: colors.background.primary,
     },
+    slide: {
+      width: SCREEN_DIMENSIONS.width,
+      flex: 1,
+      paddingHorizontal: PADDING,
+      alignItems: 'center',
+    },
+    contentWrapper: {
+      flex: 1,
+      alignItems: 'center',
+      width: '100%',
+    },
+    imageWrapper: {
+      height: scaleSize(SCREEN_DIMENSIONS.height * 0.35),
+      justifyContent: 'center',
+      alignItems: 'center',
+      marginTop: scaleSize(80),
+    },
+    textContainer: {
+      marginBottom: scaleSize(40),
+      width: SCREEN_DIMENSIONS.width - scaleSize(80),
+    },
     title: {
-      fontSize: 34,
+      fontSize: scaleFontSize(34),
       fontWeight: '700',
       fontFamily: 'Roboto',
       color: colors.text.primary,
       textAlign: 'center',
-      lineHeight: 34,
-    },
-    subtitle: {
-      fontSize: 20,
-      fontWeight: '400',
-      fontFamily: 'Roboto',
-      color: colors.text.muted,
-      textAlign: 'center',
-      lineHeight: 20,
-    },
-    activeDot: {
-      width: 46,
-      height: 11,
-      borderRadius: 12,
-      backgroundColor: '#CF2E4E',
-    },
-    inactiveDot: {
-      width: 11,
-      height: 11,
-      borderRadius: 11,
-      backgroundColor: colors.background.secondary,
-    },
-    skipText: {
-      color: colors.text.muted,
-      fontSize: 16,
-      fontFamily: 'Roboto',
-    },
-    nextBtn: {
-      flex: 1,
-      height: 50,
-      backgroundColor: '#CF2E4E',
-      justifyContent: 'center',
-      alignItems: 'center',
-      borderRadius: 6,
-      width: 307,
-    },
-    getStartedBtn: {
-      flex: 1,
-      height: 50,
-      backgroundColor: '#CF2E4E',
-      justifyContent: 'center',
-      alignItems: 'center',
-      borderRadius: 6,
-    },
-    primaryBtnText: {
-      color: colors.text.primary,
-      fontSize: 18,
-      fontWeight: '600',
-      fontFamily: 'Roboto',
-    },
-    slide: {
-      width: SLIDE_WIDTH,
-      alignItems: 'center',
-      paddingHorizontal: PADDING,
-    },
-    imageWrapper: {
-      marginTop: 40,
-      marginBottom: 40,
-      justifyContent: 'center',
-      alignItems: 'center',
+      lineHeight: scaleSize(40),
+      minHeight: scaleSize(80),
+      marginTop: scaleSize(60),
     },
     titleSubtitleGap: {
-      height: 34,
+      height: scaleSize(30),
     },
     dotsContainer: {
       flexDirection: 'row',
       justifyContent: 'center',
       alignItems: 'center',
-      gap: 8,
-      marginBottom: 60,
+      gap: scaleSize(8),
+      paddingBottom: scaleSize(40),
+    },
+    activeDot: {
+      width: scaleSize(46),
+      height: scaleSize(11),
+      borderRadius: scaleSize(12),
+      backgroundColor: '#CF2E4E',
+    },
+    inactiveDot: {
+      width: scaleSize(11),
+      height: scaleSize(11),
+      borderRadius: scaleSize(11),
+      backgroundColor: colors.background.secondary,
     },
     footer: {
       flexDirection: 'row',
       paddingHorizontal: PADDING,
-      paddingBottom: 24,
-      gap: 10,
+      paddingBottom: scaleSize(34),
+      gap: scaleSize(10),
     },
     skipBtn: {
-      width: 83,
-      height: 50,
+      width: scaleSize(83),
+      height: scaleSize(50),
       justifyContent: 'center',
       alignItems: 'center',
+    },
+    skipText: {
+      color: colors.text.muted,
+      fontSize: scaleFontSize(16),
+      fontFamily: 'Roboto',
+    },
+    nextBtn: {
+      flex: 1,
+      height: scaleSize(50),
+      backgroundColor: '#CF2E4E',
+      justifyContent: 'center',
+      alignItems: 'center',
+      borderRadius: scaleSize(6),
+    },
+    getStartedBtn: {
+      flex: 1,
+      height: scaleSize(50),
+      backgroundColor: '#CF2E4E',
+      justifyContent: 'center',
+      alignItems: 'center',
+      borderRadius: scaleSize(6),
+    },
+    primaryBtnText: {
+      color: colors.text.primary,
+      fontSize: scaleFontSize(18),
+      fontWeight: '600',
+      fontFamily: 'Roboto',
     },
   });
 
