@@ -67,6 +67,12 @@
       "expo-dev-client",
       "expo-video",
       "expo-notifications",
+      [
+        "expo-live-activity",
+        {
+          "enablePushNotifications": false
+        }
+      ],
       "./withCapturePrevention"
     ],
     "notification": {

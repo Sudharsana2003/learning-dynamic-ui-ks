@@ -17,6 +17,16 @@ if (Platform.OS === "android") {
     vibrationPattern: [0, 250, 250, 250],
     lightColor: "#FF231F7C",
   });
+
+  // Low importance channel for "Now Playing" notifications (no sound/vibration)
+  Notifications.setNotificationChannelAsync("video-playback", {
+    name: "Now Playing",
+    description: "Shows notification when video is playing",
+    importance: Notifications.AndroidImportance.LOW,
+    vibrationPattern: null,
+    enableVibrate: false,
+    sound: null,
+  });
 }
 
 export async function registerForPushNotificationsAsync() {

@@ -74,6 +74,7 @@ import { UserBalanceProvider } from "./src/contexts/UserBalanceContext";
 import { LanguagesProvider } from "./src/contexts/LanguagesContext";
 import { PopupProvider } from "./src/contexts/PopupContext";
 import { ThemeProvider } from "./src/contexts/ThemeContext";
+import { LiveNotificationProvider } from "./src/contexts/LiveNotificationContext";
 import { AuthSync } from "./src/components/AuthSync";
 import { ThemeSync } from "./src/components/ThemeSync";
 // @ts-ignore
@@ -106,6 +107,7 @@ function PopupSetup() {
 
   return null;
 }
+
 
 type AuthContextType = {
   signIn: (token: string) => Promise<void>;
@@ -413,6 +415,7 @@ export default function App() {
               <UserPreferencesProvider>
                 <LanguagesProvider>
                   <PopupProvider>
+                    <LiveNotificationProvider>
                     <PopupSetup />
                   {/* Sync user preferences from backend after authentication */}
                   <AuthSync isAuthenticated={isAuthenticated} />
@@ -450,9 +453,11 @@ export default function App() {
                               screens: {
                                 EpisodeEntryScreen: {
                                   // Deep link entry: only episodeId is public; we resolve showId then navigate
+                                  // Also handles rewindSeconds from Live Activity notification tap
                                   path: 'video/:episodeId',
                                   parse: {
                                     episodeId: (episodeId: string) => parseInt(episodeId, 10),
+                                    rewindSeconds: (rewindSeconds: string) => parseInt(rewindSeconds, 10),
                                   },
                                 },
                                 TrailerEntryScreen: {
@@ -470,6 +475,9 @@ export default function App() {
                             },
                             subscribe(listener) {
                               const onReceiveURL = ({ url }: { url: string }) => {
+                                if (__DEV__) {
+                                  console.log('[DeepLink] Received URL:', url);
+                                }
                                 listener(url);
                               };
 
@@ -663,6 +671,7 @@ export default function App() {
 
                   {/* Token Debug Panel - Development Only */}
                   <TokenDebugPanel />
+                    </LiveNotificationProvider>
                   </PopupProvider>
                 </LanguagesProvider>
               </UserPreferencesProvider>

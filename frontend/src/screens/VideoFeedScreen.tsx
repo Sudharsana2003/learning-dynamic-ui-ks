@@ -6,6 +6,7 @@ import { useScreenAnalytics } from '../hooks/useAnalytics';
 import { useErrorHandling } from '../hooks/useErrorHandling';
 import NetworkErrorFallback from '../components/NetworkErrorFallback';
 import ErrorBoundary from '../components/ErrorBoundary';
+import { useLiveNotification } from '../contexts/LiveNotificationContext';
 
 // Custom hooks for separation of concerns
 import { useEpisodeData } from '../hooks/useEpisodeData';
@@ -22,13 +23,17 @@ const { height } = Dimensions.get('window');
 type RouteParams = {
   showId: number;
   episodeId?: number;
+  rewindSeconds?: number; // Seconds to rewind when arriving from notification
 };
 
 const VideoFeedScreen: React.FC = () => {
   const route = useRoute();
-  const { showId, episodeId: selectedEpisodeId } = route.params as RouteParams;
+  const { showId, episodeId: selectedEpisodeId, rewindSeconds } = route.params as RouteParams;
   const insets = useSafeAreaInsets();
   const safeHeight = height - insets.top - insets.bottom;
+
+  // Live notification context for auto-play support
+  const { requestAutoPlay } = useLiveNotification();
 
   // Initialize analytics
   useScreenAnalytics('VideoFeedScreen', { showId, selectedEpisodeId });
@@ -132,6 +137,13 @@ const VideoFeedScreen: React.FC = () => {
       trackEpisodeView(activeEpisode, activeIndex);
     }
   }, [activeIndex, episodes, trackEpisodeView]);
+
+  // Request auto-play when arriving from notification tap (rewindSeconds indicates notification origin)
+  useEffect(() => {
+    if (selectedEpisodeId && rewindSeconds !== undefined) {
+      requestAutoPlay(selectedEpisodeId);
+    }
+  }, [selectedEpisodeId, rewindSeconds, requestAutoPlay]);
 
   // Fetch playback data for visible episode - CRITICAL FOR STREAM LOADING
   // Uses cache to prevent duplicate API calls
@@ -247,6 +259,8 @@ const VideoFeedScreen: React.FC = () => {
         prefetchStreamForNextEpisode={prefetchStreamForNextEpisode}
         showBookmarkState={showBookmarkState}
         setShowBookmarkState={setShowBookmarkState}
+        // Pass rewindSeconds only for the target episode (from notification tap)
+        rewindSeconds={item.id === selectedEpisodeId ? rewindSeconds : undefined}
       />
     );
   };

@@ -50,6 +50,8 @@ import { useSafeExpoVideoControls } from '../hooks/useSafeExpoVideoControls';
 import { useModalStateMachine } from '../hooks/useModalStateMachine';
 import { useVideoPlayerDebug } from '../utils/videoDebugUtils';
 import { useResumePosition } from '../hooks/useResumePosition';
+import { useVideoPlaybackNotification } from '../hooks/useVideoPlaybackNotification';
+import { useLiveNotification } from '../contexts/LiveNotificationContext';
 import NetworkErrorFallback from '../components/NetworkErrorFallback';
 import ErrorBoundary from '../components/ErrorBoundary';
 
@@ -81,6 +83,9 @@ type VideoScreenProps = {
 
   // flag to indicate playback data is being fetched
   isLoadingPlayback?: boolean;
+
+  // Seconds to rewind when arriving from notification tap (context refresh)
+  rewindSeconds?: number;
 
   // Video cache functions (shared from parent to avoid duplicate caches)
   getStreamData: (episodeId: number, languageCode?: string) => Promise<any>;
@@ -115,6 +120,7 @@ const VideoScreen = ({
   onModalStateChange,
   isLoadingEpisodes = false,
   isLoadingPlayback = false,
+  rewindSeconds,
   getStreamData: getCachedOrFetchStream,
   getCachedStream,
   getMetadata,
@@ -154,6 +160,9 @@ const VideoScreen = ({
     hasError,
     clearError,
   } = useErrorHandling();
+
+  // Live notification context for auto-play support
+  const { autoPlayEpisodeId, consumeAutoPlay } = useLiveNotification();
 
   // Track screen load performance
   useEffect(() => {
@@ -808,6 +817,20 @@ const VideoScreen = ({
     })(),
   });
 
+  // Show "Now Playing" notification with progress while video is playing
+  // Uses show thumbnail (series image) which is more stable than episode-specific thumbnails
+  useVideoPlaybackNotification({
+    episodeId,
+    episodeTitle: episodeTitle || 'Video',
+    showTitle: episodes[0]?.show?.title,
+    thumbnailUrl,
+    showThumbnailUrl: episodes[0]?.show?.thumbnail, // Series thumbnail for notification
+    isPlaying,
+    isActive,
+    currentTime,
+    duration,
+  });
+
   // Initialize video debugging (development only)
   const { logState } = useVideoPlayerDebug(
     episodeId,
@@ -1123,6 +1146,80 @@ const VideoScreen = ({
     // Clear any pending seek when episode changes
     setPendingSeekValue(null);
   }, [episodeId, isActive]);
+
+  // Auto-play when returning from notification tap
+  // Consumes the auto-play flag set by VideoFeedScreen when navigating from notification
+  useEffect(() => {
+    if (!isActive || autoPlayEpisodeId !== episodeId) {
+      return;
+    }
+
+    // Wait for player to be fully ready before auto-playing
+    if (!playerInitialized || !player || !streamData?.stream_url || loadingStream || isLocked) {
+      return;
+    }
+
+    // Force play by clearing userPaused state and directly starting playback
+    setUserPaused(false);
+
+    // Small delay to let state settle, then force play
+    const playTimer = setTimeout(() => {
+      if (player && !player.playing) {
+        safePlay();
+      }
+    }, 100);
+
+    consumeAutoPlay();
+
+    return () => clearTimeout(playTimer);
+  }, [
+    isActive,
+    autoPlayEpisodeId,
+    episodeId,
+    playerInitialized,
+    player,
+    streamData?.stream_url,
+    loadingStream,
+    isLocked,
+    consumeAutoPlay,
+    safePlay,
+  ]);
+
+  // Handle rewind when arriving from notification tap (context refresh)
+  const rewindAppliedRef = useRef(false);
+  useEffect(() => {
+    // Reset rewind flag when episode changes
+    rewindAppliedRef.current = false;
+  }, [episodeId]);
+
+  useEffect(() => {
+    if (!rewindSeconds || !isActive || !player || !playerInitialized || rewindAppliedRef.current) {
+      return;
+    }
+
+    // Wait for video to start playing before applying rewind
+    if (!isPlaying || currentTime < 1) {
+      return;
+    }
+
+    // Apply rewind: seek back by rewindSeconds
+    const targetTime = Math.max(0, currentTime - rewindSeconds);
+    if (targetTime < currentTime) {
+      safeSeek(targetTime);
+      rewindAppliedRef.current = true;
+      // Log the rewind action
+      logSeek(currentTime, targetTime);
+    }
+  }, [
+    rewindSeconds,
+    isActive,
+    player,
+    playerInitialized,
+    isPlaying,
+    currentTime,
+    safeSeek,
+    logSeek,
+  ]);
 
   // Handles episode unlock with coin payment
   const handleUnlock = async () => {
