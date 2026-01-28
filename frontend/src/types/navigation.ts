@@ -43,7 +43,8 @@ export type RootStackParamList = {
   FAQScreen: undefined;
   SupportTicketScreen: undefined;
   MyTicketsScreen: undefined;
-  TicketDetailsScreen: undefined;
+  TicketDetailsScreen: { ticketId: number };
+  ChatScreen: { ticketId: number };
 };
 
 export type TabParamList = {

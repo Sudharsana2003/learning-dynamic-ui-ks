@@ -176,6 +176,7 @@ INSTALLED_APPS = [
     "coin_management",
     "notification.apps.NotificationConfig",
     "payment_integration",
+    "support_tickets",
 ]
 
 MIDDLEWARE = [

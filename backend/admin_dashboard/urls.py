@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import access_views, api_views, views
+from . import access_views, api_views, support_views, views
 
 app_name = "admin_dashboard"
 
@@ -418,5 +418,67 @@ urlpatterns = [
         "config-rules/<int:config_id>/delete/",
         views.config_rule_delete,
         name="config_rule_delete",
+    ),
+    # Support Ticket Management
+    path("support-tickets/", support_views.ticket_list, name="ticket_list"),
+    path(
+        "support-tickets/<int:ticket_id>/",
+        support_views.ticket_detail,
+        name="ticket_detail",
+    ),
+    path(
+        "support-tickets/<int:ticket_id>/reply/",
+        support_views.send_ticket_reply,
+        name="send_ticket_reply",
+    ),
+    path(
+        "support-tickets/<int:ticket_id>/update-status/",
+        support_views.update_ticket_status,
+        name="update_ticket_status",
+    ),
+    path(
+        "support-tickets/<int:ticket_id>/assign/",
+        support_views.assign_ticket,
+        name="assign_ticket",
+    ),
+    path(
+        "support-tickets/<int:ticket_id>/assign-to-self/",
+        support_views.assign_to_self,
+        name="assign_to_self",
+    ),
+    path(
+        "support-tickets/bulk-actions/",
+        support_views.bulk_ticket_actions,
+        name="bulk_ticket_actions",
+    ),
+    path(
+        "support-tickets/categories/",
+        support_views.ticket_categories,
+        name="ticket_categories",
+    ),
+    path(
+        "support-tickets/categories/create/",
+        support_views.create_category,
+        name="create_category",
+    ),
+    path(
+        "support-tickets/categories/<int:category_id>/edit/",
+        support_views.edit_category,
+        name="edit_category",
+    ),
+    path(
+        "support-tickets/categories/<int:category_id>/delete/",
+        support_views.delete_category,
+        name="delete_category",
+    ),
+    path(
+        "support-tickets/categories/<int:category_id>/toggle/",
+        support_views.toggle_category_status,
+        name="toggle_category_status",
+    ),
+    path(
+        "api/support/agents/",
+        support_views.get_available_agents,
+        name="get_available_agents",
     ),
 ]

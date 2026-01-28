@@ -21,7 +21,7 @@ import FormInput from '@/components/form/FormInput';
 import FormDropdown from '@/components/form/FormDropdown';
 import ImageUploader from '@/components/form/ImageUploader';
 import SuccessPopup from '@/components/form/SuccessPopup';
-import { createSupportTicket } from '@/api/ticket';
+import { createSupportTicket, getIssueCategories, IssueCategory } from '@/api/ticket';
 import { useTheme } from '../contexts/ThemeContext';
 import { ThemeColors } from '../theme/colors';
 
@@ -30,15 +30,6 @@ import LeftArrow from '@/assets/profilePage/LeftArrow.svg';
 import Logo from '@/assets/topBar/Logo.svg';
 
 type SupportTicketScreenNavigationProp = NativeStackNavigationProp<RootStackParamList>;
-
-const ISSUE_CATEGORIES = [
-  { label: 'Account Issues', value: 'Account Issue' },
-  { label: 'Payment & Billing', value: 'Payment Issue' },
-  { label: 'Technical Issues', value: 'App Issue' },
-  { label: 'Content Related', value: 'Content Issue' },
-  { label: 'Feature Request', value: 'Feature Request' },
-  { label: 'Other', value: 'Other' },
-];
 
 const SupportTicketScreen = () => {
   const { t } = useTranslation();
@@ -54,6 +45,35 @@ const SupportTicketScreen = () => {
   const [showSuccessPopup, setShowSuccessPopup] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+
+  // Categories state
+  const [categories, setCategories] = useState<IssueCategory[]>([]);
+  const [categoriesLoading, setCategoriesLoading] = useState(true);
+
+  // Fetch categories on mount
+  useEffect(() => {
+    const fetchCategories = async () => {
+      try {
+        const data = await getIssueCategories();
+
+        // Ensure data is an array before setting
+        if (Array.isArray(data)) {
+          setCategories(data);
+        } else {
+          console.error('Categories response is not an array:', data);
+          setCategories([]);
+        }
+      } catch (error) {
+        console.error('Failed to fetch issue categories:', error);
+        // Fallback to empty array on error
+        setCategories([]);
+      } finally {
+        setCategoriesLoading(false);
+      }
+    };
+
+    fetchCategories();
+  }, []);
 
   useEffect(() => {
     (async () => {
@@ -188,8 +208,16 @@ const SupportTicketScreen = () => {
 
           <FormDropdown
             label={t('support_ticket.category_label', 'Select Issue Category')}
-            placeholder={t('support_ticket.category_placeholder', 'App Issue')}
-            options={ISSUE_CATEGORIES}
+            placeholder={
+              categoriesLoading
+                ? t('support_ticket.category_loading', 'Loading categories...')
+                : t('support_ticket.category_placeholder', 'Select a category')
+            }
+            options={
+              categories && Array.isArray(categories)
+                ? categories.map((cat) => ({ label: cat.name, value: cat.id.toString() }))
+                : []
+            }
             value={category}
             onValueChange={setCategory}
           />

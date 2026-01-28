@@ -46,7 +46,7 @@ const HelpAndFeedbackScreen = () => {
   };
 
   const handleMyTicketsPress = () => {
-    setIsComingSoonPopupVisible(true);
+    navigation.navigate('MyTicketsScreen');
   };
 
   return (

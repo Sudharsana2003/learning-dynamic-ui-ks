@@ -13,13 +13,17 @@ import {
   NativeScrollEvent,
   LayoutChangeEvent,
   Image,
+  ActivityIndicator,
 } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 import GlobalText from '../components/common/GlobalText';
 import { typography } from '../theme/typography';
 import { scaleSize } from '../utils/responsiveUtils';
+import { RootStackParamList } from '../types/navigation';
+import { getTicketById, SupportTicket } from '@/api/ticket';
 
 import LeftArrow from '@/assets/profilePage/LeftArrow.svg';
 import Logo from '@/assets/topBar/Logo.svg';
@@ -29,63 +33,48 @@ import Tick from '@/assets/tickets/tick.svg';
 import SendArrowIcon from '@/assets/tickets/arrow.svg';
 import PlusIcon from '@/assets/tickets/plus.svg';
 
-interface StatusItem {
-  id: string;
-  title: string;
-  subtitle: string;
-  color: string;
-  bgColor: string;
-  type: 'success' | 'pending';
-}
+const getStatusColor = (status: string) => {
+  switch (status) {
+    case 'OPEN':
+      return { color: '#00A63E', bgColor: '#DCFCE7' };
+    case 'IN_PROGRESS':
+      return { color: '#155DFC', bgColor: '#DBEAFE' };
+    case 'RESOLVED':
+      return { color: '#00A63E', bgColor: '#DCFCE7' };
+    case 'CLOSED':
+      return { color: '#666', bgColor: '#E5E5E5' };
+    default:
+      return { color: '#155DFC', bgColor: '#DBEAFE' };
+  }
+};
 
-interface DetailItem {
-  label: string;
-  value: string;
-  imageUrl?: string;
-}
+const getStatusType = (status: string): 'success' | 'pending' => {
+  return status === 'RESOLVED' || status === 'CLOSED' ? 'success' : 'pending';
+};
 
-const STATUS_TIMELINE: StatusItem[] = [
-  {
-    id: '1',
-    title: 'Ticket Submitted',
-    subtitle: 'November 7, 2025',
-    color: '#00A63E',
-    bgColor: '#DCFCE7',
-    type: 'success',
-  },
-  {
-    id: '2',
-    title: 'Under Review',
-    subtitle: 'Support team is investigating',
-    color: '#155DFC',
-    bgColor: '#DBEAFE',
-    type: 'pending',
-  },
-];
+const formatDate = (dateString: string) => {
+  const date = new Date(dateString);
+  return date.toLocaleDateString('en-US', {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+  });
+};
 
-const FEEDBACK_DETAILS: DetailItem[] = [
-  { label: 'Feedback ID', value: 'TXN8472639' },
-  { label: 'User Name', value: 'John Doe' },
-  { label: 'Email', value: 'john.doe@example.com' },
-  { label: 'Issue Type', value: 'Payment Error' },
-  { label: 'Status', value: 'Pending' },
-  { label: 'Submitted On', value: 'January 14, 2026' },
-  { label: 'Priority', value: 'High' },
-  { label: 'Assigned Agent', value: 'Jane Smith' },
-  { label: 'Department', value: 'Support' },
-  { label: 'Last Updated', value: 'January 14, 2026, 10:30 AM' },
-  {
-    label: 'Episode Number',
-    value: 'EP123',
-    imageUrl: 'https://images.pexels.com/photos/56866/garden-rose-red-pink-56866.jpeg',
-  },
-  { label: 'Comments', value: 'User reported an issue with payment gateway.' },
-];
+type TicketDetailsScreenRouteProp = RouteProp<RootStackParamList, 'TicketDetailsScreen'>;
+type TicketDetailsScreenNavigationProp = NativeStackNavigationProp<
+  RootStackParamList,
+  'TicketDetailsScreen'
+>;
 
 const TicketDetailsScreen: React.FC = () => {
-  const navigation = useNavigation();
+  const navigation = useNavigation<TicketDetailsScreenNavigationProp>();
+  const route = useRoute<TicketDetailsScreenRouteProp>();
+  const { ticketId } = route.params;
   const scrollRef = useRef<ScrollView>(null);
 
+  const [ticketData, setTicketData] = useState<SupportTicket | null>(null);
+  const [loading, setLoading] = useState(true);
   const [indicatorOffset, setIndicatorOffset] = useState(0);
   const [containerHeight, setContainerHeight] = useState(0);
   const [contentHeight, setContentHeight] = useState(0);
@@ -107,6 +96,22 @@ const TicketDetailsScreen: React.FC = () => {
       setIndicatorOffset(scrollFraction * maxHandleTravel);
     }
   };
+
+  useEffect(() => {
+    const fetchTicketDetails = async () => {
+      try {
+        setLoading(true);
+        const data = await getTicketById(ticketId);
+        setTicketData(data);
+      } catch (error) {
+        console.error('Failed to fetch ticket details:', error);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchTicketDetails();
+  }, [ticketId]);
 
   useEffect(() => {
     const showListener = Keyboard.addListener('keyboardDidShow', () => {
@@ -135,30 +140,45 @@ const TicketDetailsScreen: React.FC = () => {
       </GlobalText>
 
       <View style={styles.chatBarLayout}>
-        <View style={styles.inputWrapper}>
+        <Pressable
+          style={styles.inputWrapper}
+          onPress={() => navigation.navigate('ChatScreen', { ticketId })}
+        >
           <TextInput
             placeholder="Add a comment..."
             placeholderTextColor="#999"
             style={styles.textInput}
+            editable={false}
+            pointerEvents="none"
           />
-        </View>
+        </Pressable>
 
         <Pressable
           style={styles.sendButton}
-          onPress={() => navigation.navigate('ChatScreen' as never)}
+          onPress={() => navigation.navigate('ChatScreen', { ticketId })}
         >
           <SendArrowIcon width={scaleSize(22)} height={scaleSize(22)} />
         </Pressable>
 
-        <Pressable style={styles.plusButton}>
+        {/* Temporarily hidden - Image upload button */}
+        {/* <Pressable style={styles.plusButton}>
           <PlusIcon width={scaleSize(22)} height={scaleSize(22)} />
-        </Pressable>
+        </Pressable> */}
       </View>
     </View>
   );
 
   /** ================= MAIN CONTENT ================= */
-  const MainContent = (
+  const MainContent = loading ? (
+    <View style={styles.loadingContainer}>
+      <ActivityIndicator size="large" color="#CF2E4E" />
+      <GlobalText style={styles.loadingText}>Loading ticket details...</GlobalText>
+    </View>
+  ) : !ticketData ? (
+    <View style={styles.loadingContainer}>
+      <GlobalText style={styles.errorText}>Failed to load ticket details</GlobalText>
+    </View>
+  ) : (
     <ScrollView
       ref={scrollRef}
       style={styles.mainPageScroll}
@@ -174,35 +194,43 @@ const TicketDetailsScreen: React.FC = () => {
       <View style={styles.timelineCard}>
         <GlobalText style={styles.timelineTitle}>Status Timeline</GlobalText>
 
-        {STATUS_TIMELINE.map((item) => (
-          <View key={item.id} style={styles.statusRowContainer}>
-            <View style={styles.statusRow}>
-              <View style={[styles.outerCircle, { backgroundColor: item.bgColor }]}>
-                {item.type === 'success' ? (
-                  <View style={styles.iconCenterer}>
-                    <GreenCircle width={20} height={20} />
-                    <View style={styles.tickWrapper}>
-                      <Tick width={14} height={14} />
-                    </View>
-                  </View>
-                ) : (
-                  <View style={styles.iconCenterer}>
-                    <BlueCircle width={20} height={20} />
-                    <View style={styles.exclamationWrapper}>
-                      <View style={styles.exclamationLine} />
-                      <View style={styles.exclamationDot} />
-                    </View>
-                  </View>
-                )}
-              </View>
+        {ticketData.status_history &&
+          ticketData.status_history.map((historyItem) => {
+            const { color, bgColor } = getStatusColor(historyItem.status);
+            const type = getStatusType(historyItem.status);
 
-              <View style={styles.textGroup}>
-                <GlobalText style={styles.mainStatusText}>{item.title}</GlobalText>
-                <GlobalText style={styles.subStatusText}>{item.subtitle}</GlobalText>
+            return (
+              <View key={historyItem.id} style={styles.statusRowContainer}>
+                <View style={styles.statusRow}>
+                  <View style={[styles.outerCircle, { backgroundColor: bgColor }]}>
+                    {type === 'success' ? (
+                      <View style={styles.iconCenterer}>
+                        <GreenCircle width={20} height={20} />
+                        <View style={styles.tickWrapper}>
+                          <Tick width={14} height={14} />
+                        </View>
+                      </View>
+                    ) : (
+                      <View style={styles.iconCenterer}>
+                        <BlueCircle width={20} height={20} />
+                        <View style={styles.exclamationWrapper}>
+                          <View style={styles.exclamationLine} />
+                          <View style={styles.exclamationDot} />
+                        </View>
+                      </View>
+                    )}
+                  </View>
+
+                  <View style={styles.textGroup}>
+                    <GlobalText style={styles.mainStatusText}>{historyItem.description}</GlobalText>
+                    <GlobalText style={styles.subStatusText}>
+                      {formatDate(historyItem.created_at)}
+                    </GlobalText>
+                  </View>
+                </View>
               </View>
-            </View>
-          </View>
-        ))}
+            );
+          })}
       </View>
 
       {/* DETAILS CARD */}
@@ -231,23 +259,41 @@ const TicketDetailsScreen: React.FC = () => {
           bounces={false}
           overScrollMode="never"
         >
-          {FEEDBACK_DETAILS.map((detail, idx) => (
-            <View key={idx} style={styles.detailItem}>
-              <GlobalText style={styles.detailLabel}>{detail.label}</GlobalText>
-              <GlobalText style={styles.detailValue}>{detail.value}</GlobalText>
-
-              {detail.imageUrl && (
-                <View style={styles.imageContainer}>
-                  <GlobalText style={styles.detailLabel}>Uploaded Image</GlobalText>
-                  <Image
-                    source={{ uri: detail.imageUrl }}
-                    style={styles.imagePlaceholder}
-                    resizeMode="cover"
-                  />
-                </View>
-              )}
+          {ticketData.feedback_id && (
+            <View style={styles.detailItem}>
+              <GlobalText style={styles.detailLabel}>Feedback ID</GlobalText>
+              <GlobalText style={styles.detailValue}>{ticketData.feedback_id}</GlobalText>
             </View>
-          ))}
+          )}
+
+          <View style={styles.detailItem}>
+            <GlobalText style={styles.detailLabel}>Issue Type</GlobalText>
+            <GlobalText style={styles.detailValue}>{ticketData.issue_category_name}</GlobalText>
+          </View>
+
+          <View style={styles.detailItem}>
+            <GlobalText style={styles.detailLabel}>Description</GlobalText>
+            <GlobalText style={styles.detailValue}>{ticketData.ticket_description}</GlobalText>
+          </View>
+
+          {ticketData.images && ticketData.images.length > 0 && (
+            <View style={styles.detailItem}>
+              <GlobalText style={styles.detailLabel}>Uploaded Images</GlobalText>
+              {ticketData.images.map((img, idx) => (
+                <Image
+                  key={img.id}
+                  source={{ uri: img.image_url }}
+                  style={[styles.imagePlaceholder, idx > 0 && { marginTop: 8 }]}
+                  resizeMode="cover"
+                />
+              ))}
+            </View>
+          )}
+
+          <View style={styles.detailItem}>
+            <GlobalText style={styles.detailLabel}>Email</GlobalText>
+            <GlobalText style={styles.detailValue}>{ticketData.email}</GlobalText>
+          </View>
         </ScrollView>
       </View>
     </ScrollView>
@@ -307,6 +353,22 @@ const styles = StyleSheet.create({
     zIndex: 10,
   },
   keyboardContainer: { flex: 1 },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: scaleSize(20),
+  },
+  loadingText: {
+    color: '#FFFFFF',
+    fontSize: scaleSize(16),
+    marginTop: scaleSize(16),
+  },
+  errorText: {
+    color: '#CF2E4E',
+    fontSize: scaleSize(16),
+    textAlign: 'center',
+  },
   mainPageScroll: { flex: 1 },
   mainPageScrollContent: { paddingHorizontal: scaleSize(20), paddingBottom: 20 },
   logoContainer: { alignSelf: 'flex-start', marginBottom: scaleSize(16) },

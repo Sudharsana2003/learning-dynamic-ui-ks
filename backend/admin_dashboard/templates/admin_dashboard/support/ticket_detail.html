@@ -1,0 +1,449 @@
+{% extends 'admin_dashboard/base.html' %}
+{% load static %}
+
+{% block title %}Ticket {{ ticket.feedback_id }} - Kadhai Shorts Admin{% endblock %}
+
+{% block extra_css %}
+<style>
+    .chat-message {
+        margin-bottom: 15px;
+        padding: 10px 15px;
+        border-radius: 8px;
+        max-width: 70%;
+    }
+    .message-user {
+        background: #e3f2fd;
+        margin-right: auto;
+        border-left: 3px solid #2196f3;
+    }
+    .message-support {
+        background: #f5f5f5;
+        margin-left: auto;
+        border-left: 3px solid #4caf50;
+    }
+    .status-timeline-item {
+        position: relative;
+        padding-left: 30px;
+        padding-bottom: 20px;
+    }
+    .status-timeline-item::before {
+        content: '';
+        position: absolute;
+        left: 9px;
+        top: 20px;
+        bottom: 0;
+        width: 2px;
+        background: #ddd;
+    }
+    .status-timeline-item:last-child::before {
+        display: none;
+    }
+    .timeline-icon {
+        position: absolute;
+        left: 0;
+        width: 20px;
+        height: 20px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 10px;
+    }
+    .info-alert {
+        border-left: 4px solid;
+        padding: 15px;
+        border-radius: 4px;
+        margin-bottom: 20px;
+    }
+    .info-alert-web {
+        background: #fff3cd;
+        border-left-color: #ffc107;
+    }
+    .info-alert-app {
+        background: #d1f2eb;
+        border-left-color: #4caf50;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+    <h1 class="h2">
+        <a href="{% url 'admin_dashboard:ticket_list' %}" class="text-decoration-none text-dark">
+            <i class="fas fa-arrow-left me-2"></i>
+        </a>
+        Ticket {{ ticket.feedback_id|default:ticket.id }}
+    </h1>
+    <div class="btn-toolbar mb-2 mb-md-0">
+        <span class="badge {% if ticket.source == 'APP' %}bg-success{% else %}bg-warning text-dark{% endif %} me-2">
+            {% if ticket.source == 'APP' %}📱 APP{% else %}🌐 WEB{% endif %}
+        </span>
+        <span class="badge
+            {% if ticket.status == 'OPEN' %}bg-primary
+            {% elif ticket.status == 'IN_PROGRESS' %}bg-warning text-dark
+            {% elif ticket.status == 'RESOLVED' %}bg-success
+            {% else %}bg-secondary{% endif %}">
+            {{ ticket.get_status_display }}
+        </span>
+    </div>
+</div>
+
+<!-- Source-specific alert -->
+{% if ticket.source == 'WEB' %}
+<div class="info-alert info-alert-web">
+    <strong>ℹ️ Web Ticket:</strong> This ticket was submitted via web form.
+    Communication happens via email. Chat features are not available for web tickets.
+</div>
+{% else %}
+<div class="info-alert info-alert-app">
+    <strong>✅ Chat Enabled:</strong> You can reply to this ticket using the chat form below.
+    Messages will appear in the user's mobile app immediately.
+</div>
+{% endif %}
+
+<div class="row">
+    <!-- Left Column: Ticket Information -->
+    <div class="col-md-4">
+        <!-- Ticket Details Card -->
+        <div class="card mb-3">
+            <div class="card-header bg-primary text-white">
+                <i class="fas fa-info-circle me-2"></i>Ticket Information
+            </div>
+            <div class="card-body">
+                <div class="mb-3">
+                    <strong>Ticket ID:</strong><br>
+                    <span class="text-primary">{{ ticket.feedback_id|default:ticket.id }}</span>
+                </div>
+                <div class="mb-3">
+                    <strong>Status:</strong><br>
+                    <span class="badge
+                        {% if ticket.status == 'OPEN' %}bg-primary
+                        {% elif ticket.status == 'IN_PROGRESS' %}bg-warning text-dark
+                        {% elif ticket.status == 'RESOLVED' %}bg-success
+                        {% else %}bg-secondary{% endif %}">
+                        {{ ticket.get_status_display }}
+                    </span>
+                </div>
+                <div class="mb-3">
+                    <strong>Category:</strong><br>
+                    {% if ticket.issue_category %}
+                        {{ ticket.issue_category.name }}
+                    {% else %}
+                        <span class="text-muted">Not categorized</span>
+                    {% endif %}
+                </div>
+                <div class="mb-3">
+                    <strong>Created:</strong><br>
+                    {{ ticket.created_at|date:"M d, Y H:i" }}
+                </div>
+                {% if ticket.resolved_at %}
+                <div class="mb-3">
+                    <strong>Resolved:</strong><br>
+                    {{ ticket.resolved_at|date:"M d, Y H:i" }}
+                </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- User Details Card -->
+        <div class="card mb-3">
+            <div class="card-header bg-info text-white">
+                <i class="fas fa-user me-2"></i>User Details
+            </div>
+            <div class="card-body">
+                <div class="mb-3">
+                    <strong>Name:</strong><br>
+                    {{ ticket.name }}
+                </div>
+                <div class="mb-3">
+                    <strong>Email:</strong><br>
+                    <a href="mailto:{{ ticket.email }}">{{ ticket.email }}</a>
+                </div>
+                {% if ticket.phone %}
+                <div class="mb-3">
+                    <strong>Phone:</strong><br>
+                    {{ ticket.phone }}
+                </div>
+                {% endif %}
+                {% if ticket.user %}
+                <div class="mb-3">
+                    <strong>User Account:</strong><br>
+                    <a href="{% url 'admin_dashboard:user_detail' ticket.user.id %}">
+                        {{ ticket.user.username }}
+                    </a>
+                </div>
+                {% endif %}
+                {% if ticket.ip_address %}
+                <div class="mb-3">
+                    <strong>IP Address:</strong><br>
+                    <code>{{ ticket.ip_address }}</code>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Assignment Card -->
+        <div class="card mb-3">
+            <div class="card-header bg-secondary text-white">
+                <i class="fas fa-user-tag me-2"></i>Assignment
+            </div>
+            <div class="card-body">
+                <div class="mb-3">
+                    <strong>Assigned Agent:</strong><br>
+                    {% if ticket.assigned_agent %}
+                        <span class="badge bg-info">{{ ticket.assigned_agent.get_full_name|default:ticket.assigned_agent.username }}</span>
+                    {% else %}
+                        <span class="text-muted">Unassigned</span>
+                    {% endif %}
+                </div>
+
+                <form method="post" action="{% url 'admin_dashboard:assign_to_self' ticket.id %}" class="mb-2">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-sm btn-primary w-100">
+                        <i class="fas fa-user-check me-1"></i>Assign to Me
+                    </button>
+                </form>
+
+                <button type="button" class="btn btn-sm btn-outline-secondary w-100" data-bs-toggle="modal" data-bs-target="#assignModal">
+                    <i class="fas fa-users me-1"></i>Assign to Agent
+                </button>
+            </div>
+        </div>
+
+        <!-- Status Update Card -->
+        <div class="card mb-3">
+            <div class="card-header bg-warning text-dark">
+                <i class="fas fa-sync-alt me-2"></i>Update Status
+            </div>
+            <div class="card-body">
+                <form method="post" action="{% url 'admin_dashboard:update_ticket_status' ticket.id %}">
+                    {% csrf_token %}
+                    <select name="status" class="form-select mb-2" required>
+                        <option value="">Select status...</option>
+                        {% for value, label in ticket.STATUS_CHOICES %}
+                            <option value="{{ value }}" {% if ticket.status == value %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                    <button type="submit" class="btn btn-warning w-100">
+                        <i class="fas fa-check me-1"></i>Update Status
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Status Timeline Card -->
+        <div class="card">
+            <div class="card-header bg-dark text-white">
+                <i class="fas fa-history me-2"></i>Status Timeline
+            </div>
+            <div class="card-body">
+                {% for history in status_history %}
+                <div class="status-timeline-item">
+                    <div class="timeline-icon
+                        {% if history.status == 'RESOLVED' or history.status == 'CLOSED' %}bg-success
+                        {% elif history.status == 'IN_PROGRESS' %}bg-warning
+                        {% else %}bg-primary{% endif %} text-white">
+                        <i class="fas fa-check"></i>
+                    </div>
+                    <div>
+                        <strong>{{ history.get_status_display }}</strong><br>
+                        <small class="text-muted">{{ history.created_at|date:"M d, Y H:i" }}</small><br>
+                        <small class="text-muted">by
+                        {% if history.changed_by %}
+                            {% if history.changed_by.allow_cms_login %}
+                                {{ history.changed_by.username }}
+                            {% else %}
+                                {% if history.changed_by.first_name or history.changed_by.last_name %}
+                                    {{ history.changed_by.first_name }} {{ history.changed_by.last_name }}
+                                {% elif history.changed_by == ticket.user and ticket.name %}
+                                    {{ ticket.name }}
+                                {% else %}
+                                    {{ history.changed_by.username }}
+                                {% endif %}
+                            {% endif %}
+                        {% else %}
+                            System
+                        {% endif %}
+                        </small>
+                        {% if history.description %}
+                        <div class="mt-1"><small>{{ history.description }}</small></div>
+                        {% endif %}
+                    </div>
+                </div>
+                {% empty %}
+                <p class="text-muted text-center">No status history yet</p>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Right Column: Messages & Description -->
+    <div class="col-md-8">
+        <!-- Ticket Description Card -->
+        <div class="card mb-3">
+            <div class="card-header bg-primary text-white">
+                <i class="fas fa-file-alt me-2"></i>Ticket Description
+            </div>
+            <div class="card-body">
+                <p class="mb-0">{{ ticket.ticket_description|linebreaks }}</p>
+            </div>
+        </div>
+
+        <!-- Attached Images -->
+        {% if images %}
+        <div class="card mb-3">
+            <div class="card-header">
+                <i class="fas fa-images me-2"></i>Attached Images ({{ images.count }})
+            </div>
+            <div class="card-body">
+                <div class="row g-2">
+                    {% for image in images %}
+                    <div class="col-md-3">
+                        <a href="{{ image.image.url }}" target="_blank">
+                            <img src="{{ image.image.url }}" class="img-fluid rounded" alt="Ticket image">
+                        </a>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- Messages/Chat Section (APP only) -->
+        {% if ticket.source == 'APP' %}
+        <div class="card mb-3">
+            <div class="card-header bg-success text-white">
+                <i class="fas fa-comments me-2"></i>Chat Messages ({{ messages.count }})
+            </div>
+            <div class="card-body" style="max-height: 600px; overflow-y: auto;" id="chatContainer">
+                {% for msg in messages %}
+                <div class="chat-message {% if msg.sender_type == 'USER' %}message-user{% else %}message-support{% endif %}">
+                    <div class="d-flex justify-content-between align-items-start mb-2">
+                        <strong>
+                            {% if msg.sender_type == 'USER' %}
+                                <i class="fas fa-user-circle me-1"></i>{{ ticket.name }}
+                            {% else %}
+                                <i class="fas fa-headset me-1"></i>
+                                {% if msg.sender %}
+                                    {{ msg.sender.get_full_name|default:msg.sender.username }}
+                                {% else %}
+                                    Support
+                                {% endif %}
+                            {% endif %}
+                        </strong>
+                        <small class="text-muted">{{ msg.created_at|date:"M d, H:i" }}</small>
+                    </div>
+                    {% if msg.message %}
+                        <div>{{ msg.message|linebreaks }}</div>
+                    {% endif %}
+                    {% if msg.image %}
+                        <div class="mt-2">
+                            <a href="{{ msg.image.url }}" target="_blank">
+                                <img src="{{ msg.image.url }}" class="img-fluid rounded" style="max-width: 300px;" alt="Message attachment">
+                            </a>
+                        </div>
+                    {% endif %}
+                </div>
+                {% empty %}
+                <p class="text-muted text-center">No messages yet</p>
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- Reply Form (APP only) -->
+        <div class="card">
+            <div class="card-header bg-success text-white">
+                <i class="fas fa-reply me-2"></i>Send Reply
+            </div>
+            <div class="card-body">
+                <form method="post" action="{% url 'admin_dashboard:send_ticket_reply' ticket.id %}" enctype="multipart/form-data">
+                    {% csrf_token %}
+                    <div class="mb-3">
+                        <textarea name="message" class="form-control" rows="4" placeholder="Type your message here..." required></textarea>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Attach Image (Optional)</label>
+                        <input type="file" name="image" class="form-control" accept="image/*">
+                    </div>
+                    <button type="submit" class="btn btn-success">
+                        <i class="fas fa-paper-plane me-1"></i>Send Reply
+                    </button>
+                </form>
+            </div>
+        </div>
+        {% else %}
+        <!-- Web Ticket Note -->
+        <div class="card">
+            <div class="card-body text-center py-5">
+                <i class="fas fa-envelope fa-3x text-muted mb-3"></i>
+                <h5>Email Communication</h5>
+                <p class="text-muted mb-0">
+                    This is a web ticket. Please communicate with the user via email at<br>
+                    <strong><a href="mailto:{{ ticket.email }}">{{ ticket.email }}</a></strong>
+                </p>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Assign Agent Modal -->
+<div class="modal fade" id="assignModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Assign Agent</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="post" action="{% url 'admin_dashboard:assign_ticket' ticket.id %}">
+                {% csrf_token %}
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Select Agent</label>
+                        <select name="agent_id" class="form-select" required id="agentSelect">
+                            <option value="">Loading agents...</option>
+                        </select>
+                    </div>
+                    <div class="form-check">
+                        <input type="radio" class="form-check-input" name="agent_id" value="unassign" id="unassignRadio">
+                        <label class="form-check-label" for="unassignRadio">
+                            Unassign ticket
+                        </label>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Assign</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+// Load agents for assignment
+document.addEventListener('DOMContentLoaded', function() {
+    fetch('{% url "admin_dashboard:get_available_agents" %}')
+        .then(response => response.json())
+        .then(data => {
+            const select = document.getElementById('agentSelect');
+            select.innerHTML = '<option value="">Select an agent...</option>';
+            data.agents.forEach(agent => {
+                const option = document.createElement('option');
+                option.value = agent.id;
+                option.textContent = agent.name;
+                if ({{ ticket.assigned_agent.id|default:0 }} == agent.id) {
+                    option.selected = true;
+                }
+                select.appendChild(option);
+            });
+        });
+
+    // Auto-scroll to bottom of chat
+    const chatContainer = document.getElementById('chatContainer');
+    if (chatContainer) {
+        chatContainer.scrollTop = chatContainer.scrollHeight;
+    }
+});
+</script>
+{% endblock %}

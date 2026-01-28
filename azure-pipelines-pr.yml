@@ -85,7 +85,7 @@ stages:
           # === Code Quality Checks (run first, fail fast) ===
           - script: |
               source backend/.venv/bin/activate
-              CHANGED_FILES=$(git diff --name-only origin/main...HEAD -- '*.py' | grep '^backend/' | grep -v '/migrations/' | tr '\n' ' ')
+              CHANGED_FILES=$(git diff --name-only --diff-filter=d origin/main...HEAD -- '*.py' | grep '^backend/' | grep -v '/migrations/' | tr '\n' ' ')
               echo "Changed Python files (excluding migrations): $CHANGED_FILES"
               if [ -n "$CHANGED_FILES" ]; then
                 black --check --diff $CHANGED_FILES
@@ -97,7 +97,7 @@ stages:
 
           - script: |
               source backend/.venv/bin/activate
-              CHANGED_FILES=$(git diff --name-only origin/main...HEAD -- '*.py' | grep '^backend/' | grep -v '/migrations/' | tr '\n' ' ')
+              CHANGED_FILES=$(git diff --name-only --diff-filter=d origin/main...HEAD -- '*.py' | grep '^backend/' | grep -v '/migrations/' | tr '\n' ' ')
               echo "Changed Python files (excluding migrations): $CHANGED_FILES"
               if [ -n "$CHANGED_FILES" ]; then
                 isort --check-only --diff $CHANGED_FILES
@@ -109,7 +109,7 @@ stages:
 
           - script: |
               source backend/.venv/bin/activate
-              CHANGED_FILES=$(git diff --name-only origin/main...HEAD -- '*.py' | grep '^backend/' | grep -v '/migrations/' | tr '\n' ' ')
+              CHANGED_FILES=$(git diff --name-only --diff-filter=d origin/main...HEAD -- '*.py' | grep '^backend/' | grep -v '/migrations/' | tr '\n' ' ')
               echo "Changed Python files (excluding migrations): $CHANGED_FILES"
               if [ -n "$CHANGED_FILES" ]; then
                 flake8 $CHANGED_FILES
@@ -229,7 +229,7 @@ stages:
                 bandit -r backend/ -x $EXCLUDES -f json -o $(Build.ArtifactStagingDirectory)/security/bandit-report.json --severity-level medium || true
               else
                 echo "Cache hit - scanning changed files only"
-                CHANGED_FILES=$(git diff --name-only origin/main...HEAD -- '*.py' | grep '^backend/' | grep -v -E '(tests/|migrations/|\.venv/|venv/|antenv/)' | tr '\n' ' ')
+                CHANGED_FILES=$(git diff --name-only --diff-filter=d origin/main...HEAD -- '*.py' | grep '^backend/' | grep -v -E '(tests/|migrations/|\.venv/|venv/|antenv/)' | tr '\n' ' ')
                 if [ -n "$CHANGED_FILES" ]; then
                   bandit $CHANGED_FILES -f json -o $(Build.ArtifactStagingDirectory)/security/bandit-report.json --severity-level medium || true
                 else

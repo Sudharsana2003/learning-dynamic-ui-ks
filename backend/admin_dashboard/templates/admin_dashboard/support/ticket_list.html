@@ -1,0 +1,357 @@
+{% extends 'admin_dashboard/base.html' %}
+{% load static %}
+
+{% block title %}Support Tickets - Kadhai Shorts Admin{% endblock %}
+
+{% block extra_css %}
+<style>
+    .source-badge {
+        font-size: 0.75rem;
+        padding: 0.25rem 0.75rem;
+        border-radius: 12px;
+        font-weight: 600;
+    }
+    .source-app {
+        background-color: #4caf50;
+        color: white;
+    }
+    .source-web {
+        background-color: #ff9800;
+        color: white;
+    }
+    .status-badge {
+        font-size: 0.75rem;
+        padding: 0.25rem 0.75rem;
+        border-radius: 12px;
+        font-weight: 600;
+    }
+    .status-open {
+        background-color: #2196f3;
+        color: white;
+    }
+    .status-in-progress {
+        background-color: #ff9800;
+        color: white;
+    }
+    .status-resolved {
+        background-color: #4caf50;
+        color: white;
+    }
+    .status-closed {
+        background-color: #9e9e9e;
+        color: white;
+    }
+    .message-count {
+        background-color: #e3f2fd;
+        color: #1976d2;
+        padding: 0.15rem 0.5rem;
+        border-radius: 10px;
+        font-size: 0.75rem;
+        font-weight: 600;
+    }
+    .stats-card {
+        border-left: 4px solid;
+        transition: transform 0.2s;
+    }
+    .stats-card:hover {
+        transform: translateY(-2px);
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+    <h1 class="h2">
+        <i class="fas fa-headset me-2"></i>Support Tickets
+    </h1>
+    <div class="btn-toolbar mb-2 mb-md-0">
+        <a href="{% url 'admin_dashboard:ticket_categories' %}" class="btn btn-sm btn-outline-secondary">
+            <i class="fas fa-tags me-1"></i>Manage Categories
+        </a>
+    </div>
+</div>
+
+<!-- Statistics Cards -->
+<div class="row g-3 mb-4">
+    <div class="col-md-2">
+        <div class="card stats-card" style="border-left-color: #2196f3;">
+            <div class="card-body">
+                <h6 class="card-subtitle mb-2 text-muted">Total Tickets</h6>
+                <h3 class="card-title mb-0">{{ stats.total }}</h3>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-2">
+        <div class="card stats-card" style="border-left-color: #4caf50;">
+            <div class="card-body">
+                <h6 class="card-subtitle mb-2 text-muted">📱 APP</h6>
+                <h3 class="card-title mb-0">{{ stats.app_tickets }}</h3>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-2">
+        <div class="card stats-card" style="border-left-color: #ff9800;">
+            <div class="card-body">
+                <h6 class="card-subtitle mb-2 text-muted">🌐 WEB</h6>
+                <h3 class="card-title mb-0">{{ stats.web_tickets }}</h3>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-2">
+        <div class="card stats-card" style="border-left-color: #2196f3;">
+            <div class="card-body">
+                <h6 class="card-subtitle mb-2 text-muted">Open</h6>
+                <h3 class="card-title mb-0">{{ stats.open }}</h3>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-2">
+        <div class="card stats-card" style="border-left-color: #ff9800;">
+            <div class="card-body">
+                <h6 class="card-subtitle mb-2 text-muted">In Progress</h6>
+                <h3 class="card-title mb-0">{{ stats.in_progress }}</h3>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-2">
+        <div class="card stats-card" style="border-left-color: #4caf50;">
+            <div class="card-body">
+                <h6 class="card-subtitle mb-2 text-muted">Resolved</h6>
+                <h3 class="card-title mb-0">{{ stats.resolved }}</h3>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Filters -->
+<div class="card mb-4">
+    <div class="card-body">
+        <form method="get" action="{% url 'admin_dashboard:ticket_list' %}" class="row g-3">
+            <div class="col-md-3">
+                <input type="text" class="form-control" name="search" placeholder="Search..." value="{{ search_query }}">
+            </div>
+            <div class="col-md-2">
+                <select class="form-select" name="source">
+                    <option value="">All Sources</option>
+                    <option value="APP" {% if source_filter == 'APP' %}selected{% endif %}>📱 APP</option>
+                    <option value="WEB" {% if source_filter == 'WEB' %}selected{% endif %}>🌐 WEB</option>
+                </select>
+            </div>
+            <div class="col-md-2">
+                <select class="form-select" name="status">
+                    <option value="">All Statuses</option>
+                    <option value="OPEN" {% if status_filter == 'OPEN' %}selected{% endif %}>Open</option>
+                    <option value="IN_PROGRESS" {% if status_filter == 'IN_PROGRESS' %}selected{% endif %}>In Progress</option>
+                    <option value="RESOLVED" {% if status_filter == 'RESOLVED' %}selected{% endif %}>Resolved</option>
+                    <option value="CLOSED" {% if status_filter == 'CLOSED' %}selected{% endif %}>Closed</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <select class="form-select" name="category">
+                    <option value="">All Categories</option>
+                    {% for category in categories %}
+                        <option value="{{ category.id }}" {% if category_filter|stringformat:"s" == category.id|stringformat:"s" %}selected{% endif %}>
+                            {{ category.name }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2">
+                <button type="submit" class="btn btn-primary w-100">
+                    <i class="fas fa-filter me-1"></i>Filter
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Bulk Actions -->
+<div class="card mb-3">
+    <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center">
+            <div>
+                <input type="checkbox" id="selectAll" class="form-check-input me-2">
+                <label for="selectAll" class="form-check-label">Select All</label>
+            </div>
+            <div>
+                <button class="btn btn-sm btn-warning" onclick="bulkAction('mark_in_progress')" disabled id="bulkActionBtn">
+                    <i class="fas fa-clock me-1"></i>Mark In Progress
+                </button>
+                <button class="btn btn-sm btn-success" onclick="bulkAction('mark_resolved')" disabled>
+                    <i class="fas fa-check me-1"></i>Mark Resolved
+                </button>
+                <button class="btn btn-sm btn-secondary" onclick="bulkAction('mark_closed')" disabled>
+                    <i class="fas fa-lock me-1"></i>Mark Closed
+                </button>
+                <button class="btn btn-sm btn-info" onclick="bulkAction('assign_to_me')" disabled>
+                    <i class="fas fa-user me-1"></i>Assign to Me
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Tickets Table -->
+<div class="card">
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle">
+                <thead class="table-light">
+                    <tr>
+                        <th width="30"> </th>
+                        <th>Ticket ID</th>
+                        <th>User</th>
+                        <th>Source</th>
+                        <th>Category</th>
+                        <th>Status</th>
+                        <th>Messages</th>
+                        <th>Created</th>
+                        <th>Assigned</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for ticket in tickets %}
+                    <tr>
+                        <td><input type="checkbox" class="form-check-input ticket-checkbox" value="{{ ticket.id }}"></td>
+                        <td>
+                            <strong style="color: {% if ticket.source == 'APP' %}#2196f3{% else %}#ff9800{% endif %};">
+                                {{ ticket.feedback_id|default:ticket.id }}
+                            </strong>
+                        </td>
+                        <td>
+                            <div><strong>{{ ticket.name }}</strong></div>
+                            <small class="text-muted">{{ ticket.email }}</small>
+                        </td>
+                        <td>
+                            <span class="source-badge {% if ticket.source == 'APP' %}source-app{% else %}source-web{% endif %}">
+                                {% if ticket.source == 'APP' %}📱 APP{% else %}🌐 WEB{% endif %}
+                            </span>
+                        </td>
+                        <td>
+                            {% if ticket.issue_category %}
+                                <span class="badge bg-light text-dark">{{ ticket.issue_category.name }}</span>
+                            {% else %}
+                                <span class="text-muted">—</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <span class="status-badge status-{{ ticket.status|lower|cut:' '|cut:'_' }}">
+                                {{ ticket.get_status_display }}
+                            </span>
+                        </td>
+                        <td>
+                            {% if ticket.message_count > 0 %}
+                                <span class="message-count">💬 {{ ticket.message_count }}</span>
+                            {% else %}
+                                <span class="text-muted">—</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <small>{{ ticket.created_at|date:"M d, Y" }}<br>{{ ticket.created_at|time:"H:i" }}</small>
+                        </td>
+                        <td>
+                            {% if ticket.assigned_agent %}
+                                <span class="badge bg-info">{{ ticket.assigned_agent.get_full_name|default:ticket.assigned_agent.username }}</span>
+                            {% else %}
+                                <span class="text-muted">Unassigned</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <a href="{% url 'admin_dashboard:ticket_detail' ticket.id %}" class="btn btn-sm btn-primary">
+                                <i class="fas fa-eye"></i> View
+                            </a>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="10" class="text-center text-muted py-5">
+                            <i class="fas fa-inbox fa-3x mb-3"></i>
+                            <p>No tickets found</p>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Pagination -->
+        {% if tickets.has_other_pages %}
+        <nav aria-label="Ticket pagination" class="mt-4">
+            <ul class="pagination justify-content-center">
+                {% if tickets.has_previous %}
+                <li class="page-item">
+                    <a class="page-link" href="?page={{ tickets.previous_page_number }}{% if search_query %}&search={{ search_query }}{% endif %}{% if source_filter %}&source={{ source_filter }}{% endif %}{% if status_filter %}&status={{ status_filter }}{% endif %}{% if category_filter %}&category={{ category_filter }}{% endif %}">
+                        Previous
+                    </a>
+                </li>
+                {% endif %}
+
+                <li class="page-item disabled">
+                    <span class="page-link">Page {{ tickets.number }} of {{ tickets.paginator.num_pages }}</span>
+                </li>
+
+                {% if tickets.has_next %}
+                <li class="page-item">
+                    <a class="page-link" href="?page={{ tickets.next_page_number }}{% if search_query %}&search={{ search_query }}{% endif %}{% if source_filter %}&source={{ source_filter }}{% endif %}{% if status_filter %}&status={{ status_filter }}{% endif %}{% if category_filter %}&category={{ category_filter }}{% endif %}">
+                        Next
+                    </a>
+                </li>
+                {% endif %}
+            </ul>
+        </nav>
+        {% endif %}
+    </div>
+</div>
+
+<script>
+// Select all checkboxes
+document.getElementById('selectAll').addEventListener('change', function() {
+    const checkboxes = document.querySelectorAll('.ticket-checkbox');
+    checkboxes.forEach(cb => cb.checked = this.checked);
+    toggleBulkActions();
+});
+
+// Enable/disable bulk action buttons
+function toggleBulkActions() {
+    const checkboxes = document.querySelectorAll('.ticket-checkbox:checked');
+    const buttons = document.querySelectorAll('[onclick^="bulkAction"]');
+    buttons.forEach(btn => btn.disabled = checkboxes.length === 0);
+}
+
+document.querySelectorAll('.ticket-checkbox').forEach(cb => {
+    cb.addEventListener('change', toggleBulkActions);
+});
+
+// Bulk action handler
+function bulkAction(action) {
+    const checkboxes = document.querySelectorAll('.ticket-checkbox:checked');
+    const ticketIds = Array.from(checkboxes).map(cb => cb.value);
+
+    if (ticketIds.length === 0) {
+        alert('Please select at least one ticket');
+        return;
+    }
+
+    if (confirm(`Are you sure you want to ${action.replace('_', ' ')} ${ticketIds.length} ticket(s)?`)) {
+        fetch('{% url "admin_dashboard:bulk_ticket_actions" %}', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/x-www-form-urlencoded',
+                'X-CSRFToken': '{{ csrf_token }}'
+            },
+            body: `action=${action}&${ticketIds.map(id => `ticket_ids[]=${id}`).join('&')}`
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                alert(data.message);
+                location.reload();
+            } else {
+                alert('Error: ' + data.message);
+            }
+        });
+    }
+}
+</script>
+{% endblock %}

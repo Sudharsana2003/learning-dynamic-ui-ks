@@ -14,12 +14,9 @@ from user_management.views.auth_viewset import (
     validate_token_view,
     verify_otp_view,
 )
-from user_management.views.ticket_viewset import UserTicketViewSet
-from user_management.views.web_support_views import create_web_support_ticket
 
 # Router for ViewSets
 router = DefaultRouter()
-router.register(r"tickets", UserTicketViewSet, basename="ticket")
 
 urlpatterns = [
     path("send_otp/", send_otp_view, name="send-otp"),
@@ -34,8 +31,6 @@ urlpatterns = [
     path("delete_account/", delete_account_view, name="delete-account"),
     # Unified token refresh (server enforces integrity based on feature flag)
     path("token/refresh/", token_refresh_view, name="token-refresh"),
-    # Web support form (anonymous, rate-limited)
-    path("support/web/", create_web_support_ticket, name="create-web-support-ticket"),
     # Include router URLs
     path("", include(router.urls)),
 ]

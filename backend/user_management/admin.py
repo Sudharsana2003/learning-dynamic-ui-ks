@@ -1,13 +1,7 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
 
-from .models import (
-    CustomUser,
-    DemoAccount,
-    LoginHistory,
-    UserSupportTicketImage,
-    UserTicket,
-)
+from .models import CustomUser, DemoAccount, LoginHistory
 
 
 @admin.register(CustomUser)
@@ -291,95 +285,6 @@ class LoginHistoryAdmin(admin.ModelAdmin):
     def has_delete_permission(self, request, obj=None):
         """Allow deletion for cleanup"""
         return True
-
-
-class UserSupportTicketImageInline(admin.TabularInline):
-    """Inline admin for ticket images"""
-
-    model = UserSupportTicketImage
-    extra = 0
-    readonly_fields = ("id", "created_at")
-    fields = ("image", "created_at")
-
-
-@admin.register(UserTicket)
-class UserTicketAdmin(admin.ModelAdmin):
-    """Admin interface for user support tickets"""
-
-    list_display = (
-        "id",
-        "name",
-        "email",
-        "source",
-        "status",
-        "issue_category",
-        "created_at",
-        "resolved_at",
-    )
-    list_filter = (
-        "status",
-        "source",
-        "issue_category",
-        "created_at",
-        "resolved_at",
-    )
-    search_fields = (
-        "id",
-        "name",
-        "phone",
-        "user__username",
-        "user__email",
-        "email",
-        "ticket_description",
-    )
-    readonly_fields = ("id", "created_at", "updated_at", "ip_address")
-    date_hierarchy = "created_at"
-    ordering = ("-created_at",)
-    inlines = [UserSupportTicketImageInline]
-
-    fieldsets = (
-        (
-            "Contact Information",
-            {"fields": ("name", "phone", "email", "user")},
-        ),
-        (
-            "Issue Details",
-            {"fields": ("ticket_description", "issue_category", "status")},
-        ),
-        (
-            "Metadata",
-            {
-                "fields": ("source", "ip_address", "created_at", "updated_at"),
-                "classes": ("collapse",),
-            },
-        ),
-        ("Timeline", {"fields": ("resolved_at",)}),
-    )
-
-    def has_add_permission(self, request):
-        """Allow manual ticket creation"""
-        return True
-
-
-@admin.register(UserSupportTicketImage)
-class UserSupportTicketImageAdmin(admin.ModelAdmin):
-    """Admin interface for ticket images"""
-
-    list_display = (
-        "id",
-        "ticket",
-        "created_at",
-    )
-    list_filter = ("created_at",)
-    search_fields = ("ticket__id",)
-    readonly_fields = ("id", "created_at")
-    date_hierarchy = "created_at"
-    ordering = ("-created_at",)
-
-    fieldsets = (
-        ("Ticket Association", {"fields": ("ticket",)}),
-        ("Image Details", {"fields": ("image", "created_at")}),
-    )
 
 
 @admin.register(DemoAccount)
