@@ -33,6 +33,17 @@ stages:
       - job: ValidateBackend
         displayName: "Test, Lint & Security Checks"
 
+        # PostgreSQL service container for parallel tests
+        services:
+          postgres:
+            image: postgres:15
+            ports:
+              - 5432:5432
+            env:
+              POSTGRES_DB: test_db
+              POSTGRES_USER: test_user
+              POSTGRES_PASSWORD: test_password
+
         steps:
           - checkout: self
             fetchDepth: 0 # Fetch full history for git diff
@@ -157,16 +168,31 @@ stages:
               source .venv/bin/activate
               mkdir -p test-results
               export DJANGO_SETTINGS_MODULE=core.auto_settings
+              export DJANGO_ENVIRONMENT=testing
               export DJANGO_SECRET_KEY="test-secret-key-for-pipeline-$(Build.BuildId)-minimum-50-chars"
               export TESTING=true
-              # Run Django tests with coverage (sequential to ensure accurate coverage)
-              coverage run --source='.' manage.py test tests --verbosity=2 --keepdb
-              # Generate coverage reports
-              coverage xml --omit="*/migrations/*,*/venv/*,*/site-packages/*,*/tests/*"
-              coverage html --omit="*/migrations/*,*/venv/*,*/site-packages/*,*/tests/*"
-              coverage report --omit="*/migrations/*,*/venv/*,*/site-packages/*,*/tests/*"
+
+              # PostgreSQL connection for parallel tests
+              export DATABASE_URL="postgres://test_user:test_password@localhost:5432/test_db"
+              export PGHOST=localhost
+              export PGPORT=5432
+              export PGUSER=test_user
+              export PGPASSWORD=test_password
+              export PGDATABASE=test_db
+
+              # Run pytest with xdist for parallel execution + coverage
+              # Use explicit worker count since -n auto detects only 1 CPU in container
+              pytest tests \
+                -n 4 \
+                --dist loadfile \
+                --cov=. \
+                --cov-report=xml:coverage.xml \
+                --cov-report=html:htmlcov \
+                --cov-report=term \
+                --junitxml=test-results/junit.xml \
+                -v
             workingDirectory: "$(workingDirectory)"
-            displayName: "Run Tests"
+            displayName: "Run Tests with Coverage (Parallel)"
 
           - task: PublishTestResults@2
             displayName: "Publish Test Results"
@@ -185,8 +211,8 @@ stages:
 
           - script: |
               source .venv/bin/activate
-              export DJANGO_SETTINGS_MODULE=core.auto_settings
-              coverage report --omit="*/migrations/*,*/venv/*,*/site-packages/*,*/tests/*" --fail-under=24
+              # Coverage threshold check (pytest-cov already generated coverage data)
+              coverage report --fail-under=24
             workingDirectory: "$(workingDirectory)"
             displayName: "Enforce Coverage Threshold (24%)"
 

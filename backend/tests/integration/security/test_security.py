@@ -7,6 +7,7 @@ import os
 import sys
 from pathlib import Path
 
+import pytest
 from rest_framework.test import force_authenticate
 
 import django
@@ -46,7 +47,7 @@ def create_test_data():
         defaults={
             "title": "Test Episode 1",
             "cloudflare_video_id": "c55ccf52b57f3d0da43d41f189285351",  # Real video from your account
-            "processing_status": "ready",
+            "cloudflare_processing_status": "ready",
             "is_active": True,
             "coin_cost": 0,  # Free episode for testing
             "video_duration": 10.7,  # Actual duration from Cloudflare
@@ -76,6 +77,7 @@ def create_test_data():
     return episode, user
 
 
+@pytest.mark.django_db
 def test_duration_validation():
     """Test the duration validation security features"""
     print("\n=== Testing Duration Validation ===")

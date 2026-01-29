@@ -57,7 +57,7 @@ class IntegrityStrictModeOTPTestCase(TestCase):
         }
 
         response = self.client.post(
-            "/api/user/verify-otp-with-integrity/",
+            "/api/user/verify_otp/",
             data,
             format="json",
         )
@@ -111,7 +111,7 @@ class IntegrityStrictModeOTPTestCase(TestCase):
         }
 
         response = self.client.post(
-            "/api/user/verify-otp-with-integrity/",
+            "/api/user/verify_otp/",
             data,
             format="json",
         )
@@ -152,7 +152,7 @@ class IntegrityStrictModeOTPTestCase(TestCase):
         }
 
         response = self.client.post(
-            "/api/user/verify-otp-with-integrity/",
+            "/api/user/verify_otp/",
             data,
             format="json",
         )
@@ -206,7 +206,7 @@ class IntegrityStrictModeTokenRefreshTestCase(TestCase):
         }
 
         response = self.client.post(
-            "/api/user/token/refresh-with-integrity/",
+            "/api/user/token/refresh/",
             data,
             format="json",
         )
@@ -250,7 +250,7 @@ class IntegrityStrictModeTokenRefreshTestCase(TestCase):
         }
 
         response = self.client.post(
-            "/api/user/token/refresh-with-integrity/",
+            "/api/user/token/refresh/",
             data,
             format="json",
         )
@@ -281,7 +281,7 @@ class IntegrityStrictModeTokenRefreshTestCase(TestCase):
         }
 
         response = self.client.post(
-            "/api/user/token/refresh-with-integrity/",
+            "/api/user/token/refresh/",
             data,
             format="json",
         )
@@ -334,7 +334,7 @@ class IntegrityHighRiskBlockTestCase(TestCase):
         }
 
         response = self.client.post(
-            "/api/user/verify-otp-with-integrity/",
+            "/api/user/verify_otp/",
             data,
             format="json",
         )
@@ -382,7 +382,7 @@ class IntegrityDemoUserScopeTestCase(TestCase):
         }
 
         response = self.client.post(
-            "/api/user/verify-otp-with-integrity/",
+            "/api/user/verify_otp/",
             data,
             format="json",
         )

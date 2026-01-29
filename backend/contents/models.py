@@ -1870,10 +1870,6 @@ class Episode(models.Model):
                     else:
                         self.bunny_processing_status = "failed"
 
-                # Update legacy field if this is the primary provider
-                if self.primary_provider == "bunny":
-                    self.processing_status = self.bunny_processing_status
-
                 # Update duration if available
                 duration = video_data.get("duration", 0) or video_data.get("length", 0)
                 duration_updated = False
@@ -1884,8 +1880,6 @@ class Episode(models.Model):
                 status_changed = old_status != self.bunny_processing_status
                 if status_changed or duration_updated:
                     update_fields = ["bunny_processing_status"]
-                    if self.primary_provider == "bunny":
-                        update_fields.append("processing_status")
                     if duration_updated:
                         update_fields.append("video_duration")
                     self.save(update_fields=update_fields)

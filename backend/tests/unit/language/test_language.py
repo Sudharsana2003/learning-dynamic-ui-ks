@@ -207,9 +207,13 @@ class LanguageQueryTest(TestCase):
         # Get languages ordered by user count
         from django.db.models import Count
 
-        popular_languages = Language.objects.annotate(
-            user_count=Count("preferred_by_users")
-        ).order_by("-user_count")
+        # Filter to only our test languages to avoid interference from other tests
+        test_language_ids = [self.english.id, self.hindi.id, self.spanish.id]
+        popular_languages = (
+            Language.objects.filter(id__in=test_language_ids)
+            .annotate(user_count=Count("preferred_by_users"))
+            .order_by("-user_count", "name")
+        )
 
         # English should be most popular (4 users)
         # Hindi should be second (1 user)

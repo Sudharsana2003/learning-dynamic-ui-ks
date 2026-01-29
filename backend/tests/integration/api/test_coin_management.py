@@ -28,53 +28,56 @@ class CoinTransactionAPITestCase(TestCase):
             phone_number="+1234567890",
             password="testpass123",
         )
-        self.coin_account = UserCoin.objects.create(user=self.user, balance=100)
+        # Signal auto-creates UserCoin, so just get it and update balance
+        self.coin_account = UserCoin.objects.get(user=self.user)
+        self.coin_account.balance = 100
+        self.coin_account.save()
         self.client.force_authenticate(user=self.user)
 
     def test_get_coin_transactions_success(self):
         """Test getting coin transactions"""
-        # Create test transactions
+        # Create test transactions (user already has welcome bonus transaction)
         CoinTransaction.objects.create(
             user=self.user,
-            transaction_type="credit",
+            transaction_type="earned",
             amount=50,
-            balance_after=100,
-            description="Test credit",
+            description="Test earned",
         )
         CoinTransaction.objects.create(
             user=self.user,
-            transaction_type="debit",
-            amount=10,
-            balance_after=90,
-            description="Test debit",
+            transaction_type="spent",
+            amount=-10,
+            description="Test spent",
         )
 
-        response = self.client.get("/coin/transactions/")
+        response = self.client.get("/api/coins/account/transactions/")
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertIn("data", response.data)
-        self.assertEqual(len(response.data["data"]), 2)
+        # 2 new transactions + 1 welcome bonus = 3 total
+        self.assertEqual(len(response.data), 3)
 
     def test_get_coin_transactions_unauthenticated(self):
         """Test getting transactions without authentication"""
         self.client.force_authenticate(user=None)
-        response = self.client.get("/coin/transactions/")
+        response = self.client.get("/api/coins/account/transactions/")
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
 
-    def test_get_coin_transactions_empty(self):
-        """Test getting transactions when none exist"""
-        response = self.client.get("/coin/transactions/")
+    def test_get_coin_transactions_initial(self):
+        """Test getting transactions shows welcome bonus transaction"""
+        # New users automatically get a welcome bonus transaction
+        response = self.client.get("/api/coins/account/transactions/")
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(len(response.data["data"]), 0)
+        # At least the welcome bonus transaction exists
+        self.assertGreaterEqual(len(response.data), 1)
 
     def test_get_coin_balance(self):
         """Test getting coin balance"""
-        response = self.client.get("/coin/balance/")
+        response = self.client.get("/api/coins/account/balance/")
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertIn("balance", response.data)
         self.assertEqual(response.data["balance"], 100)
 
-    def test_get_coin_balance_no_account(self):
-        """Test getting balance when account doesn't exist"""
+    def test_get_coin_balance_new_user(self):
+        """Test getting balance for new user (receives welcome bonus)"""
         user2 = User.objects.create_user(
             username="testuser2",
             email="test2@example.com",
@@ -82,9 +85,10 @@ class CoinTransactionAPITestCase(TestCase):
             password="testpass123",
         )
         self.client.force_authenticate(user=user2)
-        response = self.client.get("/coin/balance/")
+        response = self.client.get("/api/coins/account/balance/")
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(response.data["balance"], 0)
+        # New users receive DEFAULT_COIN_GRANT_NEW_USER welcome bonus (default: 10)
+        self.assertEqual(response.data["balance"], 10)
 
 
 class CoinPackageAPITestCase(TestCase):
@@ -129,12 +133,12 @@ class CoinPackageAPITestCase(TestCase):
             is_active=False,
         )
 
-        response = self.client.get("/payment/coin-packages/")
+        response = self.client.get("/api/payments/packages/")
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(len(response.data), 2)
 
     def test_get_coin_packages_empty(self):
         """Test getting packages when none exist"""
-        response = self.client.get("/payment/coin-packages/")
+        response = self.client.get("/api/payments/packages/")
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(len(response.data), 0)

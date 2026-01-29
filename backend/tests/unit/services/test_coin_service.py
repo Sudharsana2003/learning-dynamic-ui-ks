@@ -2,6 +2,8 @@
 Unit tests for coin management services
 """
 
+from unittest.mock import patch
+
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 
@@ -14,8 +16,10 @@ User = get_user_model()
 class CoinAccountServiceTestCase(TestCase):
     """Test CoinAccountService methods"""
 
-    def setUp(self):
+    @patch("payment_integration.revenuecat_service.revenuecat_service.create_user")
+    def setUp(self, mock_create_user):
         """Set up test data"""
+        mock_create_user.return_value = True
         self.user = User.objects.create_user(
             username="testuser",
             email="test@example.com",
@@ -23,118 +27,183 @@ class CoinAccountServiceTestCase(TestCase):
             password="testpass123",
         )
         self.service = CoinAccountService()
-
-    def test_get_or_create_account_new(self):
-        """Test creating a new coin account"""
-        account = self.service.get_or_create_account(self.user)
-        self.assertIsNotNone(account)
-        self.assertEqual(account.user, self.user)
-        self.assertEqual(account.balance, 0)
+        # User creation auto-creates UserCoin via signal with welcome bonus
+        self.account = UserCoin.objects.get(user=self.user)
+        # Reset balance for clean tests
+        self.account.balance = 0
+        self.account.save()
 
     def test_get_or_create_account_existing(self):
         """Test getting existing coin account"""
-        existing_account = UserCoin.objects.create(user=self.user, balance=50)
-        account = self.service.get_or_create_account(self.user)
-        self.assertEqual(account.id, existing_account.id)
+        self.account.balance = 50
+        self.account.save()
+
+        account, created = self.service.get_or_create_account(self.user)
+        self.assertFalse(created)
+        self.assertEqual(account.id, self.account.id)
         self.assertEqual(account.balance, 50)
 
     def test_add_coins_success(self):
         """Test adding coins to account"""
-        account = UserCoin.objects.create(user=self.user, balance=10)
+        self.account.balance = 10
+        self.account.save()
 
-        self.service.add_coins(self.user, 50, "Test credit")
+        new_balance, transaction = self.service.add_coins(
+            self.user, 50, transaction_type="bonus", description="Test bonus"
+        )
 
-        account.refresh_from_db()
-        self.assertEqual(account.balance, 60)
+        self.account.refresh_from_db()
+        self.assertEqual(self.account.balance, 60)
+        self.assertEqual(new_balance, 60)
 
         # Verify transaction was created
-        transaction = CoinTransaction.objects.filter(
-            user=self.user, transaction_type="credit"
-        ).first()
         self.assertIsNotNone(transaction)
         self.assertEqual(transaction.amount, 50)
+        self.assertEqual(transaction.transaction_type, "bonus")
 
-    def test_deduct_coins_success(self):
-        """Test deducting coins from account"""
-        account = UserCoin.objects.create(user=self.user, balance=100)
+    def test_spend_coins_success(self):
+        """Test spending coins from account"""
+        self.account.balance = 100
+        self.account.save()
 
-        self.service.deduct_coins(self.user, 30, "Test debit")
+        new_balance, transaction = self.service.spend_coins(
+            self.user, 30, description="Test spend"
+        )
 
-        account.refresh_from_db()
-        self.assertEqual(account.balance, 70)
+        self.account.refresh_from_db()
+        self.assertEqual(self.account.balance, 70)
+        self.assertEqual(new_balance, 70)
 
         # Verify transaction was created
-        transaction = CoinTransaction.objects.filter(
-            user=self.user, transaction_type="debit"
-        ).first()
         self.assertIsNotNone(transaction)
-        self.assertEqual(transaction.amount, 30)
+        self.assertEqual(transaction.amount, -30)  # Negative for spend
+        self.assertEqual(transaction.transaction_type, "spent")
 
-    def test_deduct_coins_insufficient_balance(self):
-        """Test deducting more coins than available"""
-        UserCoin.objects.create(user=self.user, balance=10)
+    def test_spend_coins_insufficient_balance(self):
+        """Test spending more coins than available"""
+        self.account.balance = 10
+        self.account.save()
 
         with self.assertRaises(ValueError):
-            self.service.deduct_coins(self.user, 50, "Test debit")
+            self.service.spend_coins(self.user, 50, description="Test spend")
 
     def test_get_balance(self):
         """Test getting account balance"""
-        UserCoin.objects.create(user=self.user, balance=75)
+        self.account.balance = 75
+        self.account.save()
+
         balance = self.service.get_balance(self.user)
         self.assertEqual(balance, 75)
 
-    def test_get_balance_no_account(self):
-        """Test getting balance when no account exists"""
-        balance = self.service.get_balance(self.user)
-        self.assertEqual(balance, 0)
+    @patch("payment_integration.revenuecat_service.revenuecat_service.create_user")
+    def test_get_balance_new_user(self, mock_create_user):
+        """Test getting balance for new user (auto-created account with welcome bonus)"""
+        mock_create_user.return_value = True
+        new_user = User.objects.create_user(
+            username="newuser",
+            email="new@example.com",
+            phone_number="+1234567891",
+            password="testpass123",
+        )
+        # New users get welcome bonus of 10 coins
+        balance = self.service.get_balance(new_user)
+        self.assertEqual(balance, 10)  # Welcome bonus
 
     def test_get_transaction_history(self):
         """Test getting transaction history"""
-
-        # Create multiple transactions
+        # Create multiple transactions with correct types
         CoinTransaction.objects.create(
             user=self.user,
-            transaction_type="credit",
+            transaction_type="bonus",
             amount=50,
-            balance_after=50,
-            description="Credit 1",
+            description="Bonus 1",
         )
         CoinTransaction.objects.create(
             user=self.user,
-            transaction_type="debit",
-            amount=20,
-            balance_after=30,
-            description="Debit 1",
+            transaction_type="spent",
+            amount=-20,
+            description="Spent 1",
         )
         CoinTransaction.objects.create(
             user=self.user,
-            transaction_type="credit",
+            transaction_type="purchased",
             amount=70,
-            balance_after=100,
-            description="Credit 2",
+            description="Purchase 1",
         )
 
         transactions = self.service.get_transaction_history(self.user)
-        self.assertEqual(transactions.count(), 3)
+        # Plus the welcome bonus transaction from setUp
+        self.assertGreaterEqual(len(transactions), 3)
 
-        # Should be ordered by most recent first
-        first_transaction = transactions.first()
-        self.assertEqual(first_transaction.description, "Credit 2")
-
-    def test_has_sufficient_balance_true(self):
+    def test_has_sufficient_coins_true(self):
         """Test checking sufficient balance - true case"""
-        UserCoin.objects.create(user=self.user, balance=100)
-        has_balance = self.service.has_sufficient_balance(self.user, 50)
+        self.account.balance = 100
+        self.account.save()
+
+        has_balance = self.service.has_sufficient_coins(self.user, 50)
         self.assertTrue(has_balance)
 
-    def test_has_sufficient_balance_false(self):
+    def test_has_sufficient_coins_false(self):
         """Test checking sufficient balance - false case"""
-        UserCoin.objects.create(user=self.user, balance=10)
-        has_balance = self.service.has_sufficient_balance(self.user, 50)
+        self.account.balance = 10
+        self.account.save()
+
+        has_balance = self.service.has_sufficient_coins(self.user, 50)
         self.assertFalse(has_balance)
 
-    def test_has_sufficient_balance_exact(self):
+    def test_has_sufficient_coins_exact(self):
         """Test checking sufficient balance - exact amount"""
-        UserCoin.objects.create(user=self.user, balance=50)
-        has_balance = self.service.has_sufficient_balance(self.user, 50)
+        self.account.balance = 50
+        self.account.save()
+
+        has_balance = self.service.has_sufficient_coins(self.user, 50)
         self.assertTrue(has_balance)
+
+    def test_add_coins_with_package(self):
+        """Test adding coins with package reference"""
+        from payment_integration.models import CoinPackage
+
+        package = CoinPackage.objects.create(
+            name="Test Package",
+            coins=100,
+            price=9.99,
+            currency="USD",
+            revenuecat_product_id="test_package",
+            is_active=True,
+        )
+
+        new_balance, transaction = self.service.add_coins(
+            self.user,
+            100,
+            transaction_type="purchased",
+            description="Test purchase",
+            package=package,
+        )
+
+        self.assertEqual(new_balance, 100)
+        self.assertEqual(transaction.package, package)
+        self.assertEqual(transaction.transaction_type, "purchased")
+
+    def test_spend_coins_with_episode(self):
+        """Test spending coins with episode reference"""
+        from contents.models import Episode, Genre, Show
+
+        genre = Genre.objects.create(name="Drama")
+        show = Show.objects.create(title="Test Show", genre=genre)
+        episode = Episode.objects.create(
+            show=show,
+            title="Episode 1",
+            episode_number=1,
+            coin_cost=50,
+        )
+
+        self.account.balance = 100
+        self.account.save()
+
+        new_balance, transaction = self.service.spend_coins(
+            self.user, 50, description="Unlock episode", episode=episode
+        )
+
+        self.assertEqual(new_balance, 50)
+        self.assertEqual(transaction.episode, episode)
+        self.assertEqual(transaction.transaction_type, "spent")

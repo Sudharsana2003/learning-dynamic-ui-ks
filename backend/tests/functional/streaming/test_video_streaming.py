@@ -54,7 +54,7 @@ def get_first_video_id():
         return None
 
 
-def test_signed_url_generation(video_id):
+def verify_signed_url_generation(video_id):
     """Test generating a signed URL for streaming"""
     print("\n=== Testing Signed URL Generation ===")
     print(f"Video ID: {video_id}")
@@ -85,7 +85,7 @@ def test_signed_url_generation(video_id):
         return False
 
 
-def test_video_metadata(video_id):
+def verify_video_metadata(video_id):
     """Test getting video metadata"""
     print("\n=== Testing Video Metadata ===")
 
@@ -116,7 +116,7 @@ def test_video_metadata(video_id):
         return False
 
 
-def test_url_with_context():
+def verify_url_with_context():
     """Test signed URL with user context (simulating real usage)"""
     print("\n=== Testing URL with User Context ===")
 
@@ -170,9 +170,9 @@ if __name__ == "__main__":
         sys.exit(1)
 
     # Run tests
-    metadata_ok = test_video_metadata(video_id)
-    signed_url_ok = test_signed_url_generation(video_id)
-    context_url_ok = test_url_with_context()
+    metadata_ok = verify_video_metadata(video_id)
+    signed_url_ok = verify_signed_url_generation(video_id)
+    context_url_ok = verify_url_with_context()
 
     print("\n=== Test Summary ===")
     print(f"Video Metadata: {'✓' if metadata_ok else '✗'}")

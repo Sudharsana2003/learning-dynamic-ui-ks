@@ -164,7 +164,7 @@ class UserManagementAPITest(APITestCase):
         self.assertEqual(response.status_code, 400)
         self.assertIn("error", response.json())
 
-    @patch("user_management.views.get_otp_from_message_central")
+    @patch("user_management.views.auth_viewset.get_otp_from_message_central")
     def test_send_otp_external_provider(self, mock_get_otp):
         """Test send OTP with external provider"""
         # Mock successful OTP response
@@ -204,11 +204,18 @@ class UserManagementAPITest(APITestCase):
         self.assertEqual(response.status_code, 400)
         self.assertIn("error", response.json())
 
-    @patch("user_management.views.validate_otp_by_message_central")
-    @patch("user_management.views.get_tokens_for_user")
     @patch("payment_integration.revenuecat_service.revenuecat_service.create_user")
+    @patch("user_management.views.auth_viewset.get_tokens_for_user")
+    @patch("user_management.views.auth_viewset.validate_otp_by_message_central")
+    @patch("user_management.views.auth_viewset.capture_event")
+    @patch("user_management.views.auth_viewset.identify_user")
     def test_verify_otp_new_user(
-        self, mock_create_user, mock_get_tokens, mock_validate_otp
+        self,
+        mock_identify,
+        mock_capture,
+        mock_validate_otp,
+        mock_get_tokens,
+        mock_create_user,
     ):
         """Test OTP verification for new user creation"""
         mock_create_user.return_value = True
@@ -238,6 +245,7 @@ class UserManagementAPITest(APITestCase):
                 "otp_code": "123456",
                 "phoneNumber": "+919876543210",
             },
+            format="json",
         )
 
         self.assertEqual(response.status_code, 200)
@@ -254,12 +262,20 @@ class UserManagementIntegrationTest(APITestCase):
         self.client = APIClient()
         self.language = Language.objects.create(code="hi", name="Hindi")
 
-    @patch("user_management.views.get_otp_from_message_central")
-    @patch("user_management.views.validate_otp_by_message_central")
-    @patch("user_management.views.get_tokens_for_user")
     @patch("payment_integration.revenuecat_service.revenuecat_service.create_user")
+    @patch("user_management.views.auth_viewset.get_tokens_for_user")
+    @patch("user_management.views.auth_viewset.validate_otp_by_message_central")
+    @patch("user_management.views.auth_viewset.get_otp_from_message_central")
+    @patch("user_management.views.auth_viewset.capture_event")
+    @patch("user_management.views.auth_viewset.identify_user")
     def test_complete_user_registration_flow(
-        self, mock_create_user, mock_get_tokens, mock_validate_otp, mock_send_otp
+        self,
+        mock_identify,
+        mock_capture,
+        mock_send_otp,
+        mock_validate_otp,
+        mock_get_tokens,
+        mock_create_user,
     ):
         """Test complete user registration flow"""
         mock_create_user.return_value = True
@@ -309,6 +325,7 @@ class UserManagementIntegrationTest(APITestCase):
                 "otp_code": "123456",
                 "phoneNumber": "+919876543210",
             },
+            format="json",
         )
 
         self.assertEqual(response.status_code, 200)

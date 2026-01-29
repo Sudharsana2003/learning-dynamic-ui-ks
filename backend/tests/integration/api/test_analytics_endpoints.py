@@ -1,152 +1,416 @@
 """
-Analytics API endpoint tests to improve coverage
+Integration tests for analytics API endpoints
+
+Tests cover:
+- POST /api/analytics/events/ - Log analytics events
+- GET /api/analytics/dashboard/ - Dashboard metrics
+- GET /api/analytics/realtime/ - Real-time stats
+- GET /api/analytics/top-content/ - Top performing content
 """
 
-from rest_framework import status
-from rest_framework.test import APIClient
+from unittest.mock import patch
 
-from django.contrib.auth import get_user_model
-from django.test import TestCase
+from rest_framework import status
+from rest_framework.test import APITestCase
+
 from django.utils import timezone
 
-from analytics.models import ContentPerformance, UserEngagement, VideoAnalytics
+from analytics.models import AnalyticsEvent
 from contents.models import Episode, Genre, Show
+from user_management.models import CustomUser
 
-User = get_user_model()
 
+class AnalyticsEventAPITestCase(APITestCase):
+    """Test analytics event logging endpoint"""
 
-class VideoAnalyticsAPITestCase(TestCase):
-    """Test video analytics API endpoints"""
-
-    def setUp(self):
-        """Set up test data"""
-        self.client = APIClient()
-        self.user = User.objects.create_user(
+    @patch("payment_integration.revenuecat_service.revenuecat_service.create_user")
+    def setUp(self, mock_create_user):
+        mock_create_user.return_value = True
+        self.user = CustomUser.objects.create_user(
             username="testuser",
             email="test@example.com",
-            phone_number="+1234567890",
             password="testpass123",
         )
-        self.client.force_authenticate(user=self.user)
-
-        # Create test content
-        self.genre = Genre.objects.create(name="Drama")
-        self.show = Show.objects.create(
-            title="Test Show",
-            description="Test description",
-            is_active=True,
-        )
-        self.show.genres.add(self.genre)
-
+        self.genre = Genre.objects.create(name="Action")
+        self.show = Show.objects.create(title="Test Show", genre=self.genre)
         self.episode = Episode.objects.create(
             show=self.show,
             title="Episode 1",
             episode_number=1,
-            video_duration=120,
         )
 
-    def test_track_video_view(self):
-        """Test tracking video view"""
+    def test_log_event_success(self):
+        """Test successfully logging an analytics event"""
+        url = "/api/analytics/events/"
         data = {
+            "event_type": "episode_view",
+            "user_id": self.user.id,
+            "session_id": "test-session-123",
             "episode_id": self.episode.id,
-            "view_duration": 60,
+            "metadata": {"quality": "1080p"},
         }
-        response = self.client.post("/analytics/track-view/", data)
-        self.assertIn(
-            response.status_code, [status.HTTP_200_OK, status.HTTP_201_CREATED]
-        )
 
-    def test_get_video_analytics(self):
-        """Test getting video analytics"""
-        # Create analytics data
-        VideoAnalytics.objects.create(
-            episode=self.episode,
-            total_views=100,
-            unique_viewers=50,
-            avg_watch_duration=60,
-        )
+        response = self.client.post(url, data, format="json")
 
-        response = self.client.get(f"/analytics/video/{self.episode.id}/")
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertTrue(response.data["success"])
+        self.assertIn("event_id", response.data)
 
-    def test_get_trending_content(self):
-        """Test getting trending content"""
-        response = self.client.get("/analytics/trending/")
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        # Verify event was created
+        event = AnalyticsEvent.objects.get(id=response.data["event_id"])
+        self.assertEqual(event.event_type, "episode_view")
+        self.assertEqual(event.user, self.user)
+        self.assertEqual(event.episode, self.episode)
+
+    def test_log_event_missing_event_type(self):
+        """Test logging event without required event_type fails"""
+        url = "/api/analytics/events/"
+        data = {
+            "user_id": self.user.id,
+            "session_id": "test-session",
+        }
+
+        response = self.client.post(url, data, format="json")
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("event_type", response.data.get("error", ""))
+
+    def test_log_event_anonymous(self):
+        """Test logging event without authentication (anonymous)"""
+        url = "/api/analytics/events/"
+        data = {
+            "event_type": "screen_view",
+            "session_id": "anon-session-123",
+            "metadata": {"screen_name": "home"},
+        }
+
+        response = self.client.post(url, data, format="json")
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+
+        # Verify anonymous event was created
+        event = AnalyticsEvent.objects.get(id=response.data["event_id"])
+        self.assertIsNone(event.user)
+
+    def test_log_batch_events(self):
+        """Test logging multiple events in a batch"""
+        url = "/api/analytics/events/"
+        data = {
+            "events": [
+                {
+                    "event_type": "app_open",
+                    "session_id": "batch-session",
+                    "user_id": self.user.id,
+                },
+                {
+                    "event_type": "screen_view",
+                    "session_id": "batch-session",
+                    "user_id": self.user.id,
+                    "metadata": {"screen_name": "home"},
+                },
+                {
+                    "event_type": "episode_view",
+                    "session_id": "batch-session",
+                    "user_id": self.user.id,
+                    "episode_id": self.episode.id,
+                },
+            ]
+        }
+
+        response = self.client.post(url, data, format="json")
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(response.data["processed"], 3)
+        self.assertEqual(response.data["failed"], 0)
+
+    def test_log_batch_events_partial_failure(self):
+        """Test batch logging with some invalid events"""
+        url = "/api/analytics/events/"
+        data = {
+            "events": [
+                {
+                    "event_type": "app_open",
+                    "session_id": "batch-session",
+                },
+                {
+                    # Missing event_type - should fail
+                    "session_id": "batch-session",
+                },
+                {
+                    "event_type": "screen_view",
+                    "session_id": "batch-session",
+                },
+            ]
+        }
+
+        response = self.client.post(url, data, format="json")
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(response.data["processed"], 2)
+        self.assertEqual(response.data["failed"], 1)
+
+    def test_log_event_with_show_context(self):
+        """Test logging event with show context"""
+        url = "/api/analytics/events/"
+        data = {
+            "event_type": "show_viewed",
+            "session_id": "test-session",
+            "show_id": self.show.id,
+        }
+
+        response = self.client.post(url, data, format="json")
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+
+        event = AnalyticsEvent.objects.get(id=response.data["event_id"])
+        self.assertEqual(event.show, self.show)
 
 
-class UserEngagementAPITestCase(TestCase):
-    """Test user engagement API endpoints"""
+class DashboardMetricsAPITestCase(APITestCase):
+    """Test dashboard metrics endpoint"""
 
-    def setUp(self):
-        """Set up test data"""
-        self.client = APIClient()
-        self.user = User.objects.create_user(
+    @patch("payment_integration.revenuecat_service.revenuecat_service.create_user")
+    def setUp(self, mock_create_user):
+        mock_create_user.return_value = True
+        self.user = CustomUser.objects.create_user(
             username="testuser",
             email="test@example.com",
-            phone_number="+1234567890",
             password="testpass123",
         )
-        self.client.force_authenticate(user=self.user)
-
-    def test_get_user_engagement_stats(self):
-        """Test getting user engagement statistics"""
-        # Create engagement data
-        UserEngagement.objects.create(
-            user=self.user,
-            date=timezone.now().date(),
-            sessions_count=5,
-            total_watch_time=300,
-            videos_watched=10,
-        )
-
-        response = self.client.get("/analytics/user-engagement/")
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-
-    def test_get_watch_time_stats(self):
-        """Test getting watch time statistics"""
-        response = self.client.get("/analytics/watch-time/")
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-
-
-class ContentPerformanceAPITestCase(TestCase):
-    """Test content performance API endpoints"""
-
-    def setUp(self):
-        """Set up test data"""
-        self.client = APIClient()
-        self.user = User.objects.create_user(
-            username="testuser",
-            email="test@example.com",
-            phone_number="+1234567890",
-            password="testpass123",
-        )
-        self.client.force_authenticate(user=self.user)
-
-        # Create test content
         self.genre = Genre.objects.create(name="Drama")
-        self.show = Show.objects.create(
-            title="Test Show",
-            description="Test description",
+        self.show = Show.objects.create(title="Test Show", genre=self.genre)
+        self.episode = Episode.objects.create(
+            show=self.show,
+            title="Episode 1",
+            episode_number=1,
+        )
+
+    def test_get_dashboard_metrics(self):
+        """Test retrieving dashboard metrics"""
+        # Create some analytics events
+        for i in range(5):
+            AnalyticsEvent.objects.create(
+                event_type="episode_view",
+                user=self.user,
+                session_id=f"session-{i}",
+                episode=self.episode,
+            )
+
+        url = "/api/analytics/dashboard/"
+        response = self.client.get(url)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertTrue(response.data["success"])
+        self.assertIn("metrics", response.data)
+
+    def test_dashboard_metrics_with_days_param(self):
+        """Test dashboard metrics with custom days parameter"""
+        url = "/api/analytics/dashboard/?days=7"
+        response = self.client.get(url)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertTrue(response.data["success"])
+
+
+class RealtimeStatsAPITestCase(APITestCase):
+    """Test real-time statistics endpoint"""
+
+    @patch("payment_integration.revenuecat_service.revenuecat_service.create_user")
+    def setUp(self, mock_create_user):
+        mock_create_user.return_value = True
+        self.user = CustomUser.objects.create_user(
+            username="testuser",
+            email="test@example.com",
+        )
+        self.genre = Genre.objects.create(name="Comedy")
+        self.show = Show.objects.create(title="Test Show", genre=self.genre)
+        self.episode = Episode.objects.create(
+            show=self.show,
+            title="Episode 1",
+            episode_number=1,
+        )
+
+    def test_get_realtime_stats(self):
+        """Test retrieving real-time statistics"""
+        # Create recent events
+        for i in range(3):
+            AnalyticsEvent.objects.create(
+                event_type="episode_view",
+                user=self.user,
+                session_id=f"realtime-{i}",
+                episode=self.episode,
+                timestamp=timezone.now(),
+            )
+
+        url = "/api/analytics/realtime/"
+        response = self.client.get(url)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertTrue(response.data["success"])
+        self.assertIn("data", response.data)
+        self.assertIn("views_today", response.data["data"])
+        self.assertIn("active_users", response.data["data"])
+        self.assertIn("completion_rate", response.data["data"])
+
+    def test_realtime_stats_recent_events(self):
+        """Test that realtime stats include recent events"""
+        # Create a recent event
+        AnalyticsEvent.objects.create(
+            event_type="episode_view",
+            user=self.user,
+            session_id="recent-session",
+            episode=self.episode,
+            timestamp=timezone.now(),
+        )
+
+        url = "/api/analytics/realtime/"
+        response = self.client.get(url)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertIn("recent_events", response.data["data"])
+
+
+class TopContentAPITestCase(APITestCase):
+    """Test top content endpoint"""
+
+    @patch("payment_integration.revenuecat_service.revenuecat_service.create_user")
+    def setUp(self, mock_create_user):
+        mock_create_user.return_value = True
+        self.user = CustomUser.objects.create_user(
+            username="testuser",
+            email="test@example.com",
+        )
+        self.genre = Genre.objects.create(name="Action")
+        self.show = Show.objects.create(title="Popular Show", genre=self.genre)
+        self.episode1 = Episode.objects.create(
+            show=self.show,
+            title="Episode 1",
+            episode_number=1,
+        )
+        self.episode2 = Episode.objects.create(
+            show=self.show,
+            title="Episode 2",
+            episode_number=2,
+        )
+
+    def test_get_top_episodes(self):
+        """Test retrieving top episodes by views"""
+        # Create more views for episode1
+        for i in range(10):
+            AnalyticsEvent.objects.create(
+                event_type="episode_view",
+                user=self.user,
+                session_id=f"ep1-view-{i}",
+                episode=self.episode1,
+                show=self.show,
+                timestamp=timezone.now(),
+            )
+
+        # Create fewer views for episode2
+        for i in range(3):
+            AnalyticsEvent.objects.create(
+                event_type="episode_view",
+                user=self.user,
+                session_id=f"ep2-view-{i}",
+                episode=self.episode2,
+                show=self.show,
+                timestamp=timezone.now(),
+            )
+
+        url = "/api/analytics/top-content/"
+        response = self.client.get(url)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertTrue(response.data["success"])
+        self.assertIn("top_episodes", response.data["data"])
+        self.assertIn("top_shows", response.data["data"])
+
+        # Episode1 should be first (more views)
+        top_episodes = response.data["data"]["top_episodes"]
+        if len(top_episodes) > 0:
+            self.assertEqual(top_episodes[0]["episode__id"], self.episode1.id)
+
+    def test_get_top_shows(self):
+        """Test retrieving top shows by views"""
+        # Create show view events
+        for i in range(5):
+            AnalyticsEvent.objects.create(
+                event_type="show_viewed",
+                user=self.user,
+                session_id=f"show-view-{i}",
+                show=self.show,
+                timestamp=timezone.now(),
+            )
+
+        url = "/api/analytics/top-content/"
+        response = self.client.get(url)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        top_shows = response.data["data"]["top_shows"]
+        self.assertGreater(len(top_shows), 0)
+
+    def test_top_content_with_days_param(self):
+        """Test top content with custom days parameter"""
+        url = "/api/analytics/top-content/?days=14"
+        response = self.client.get(url)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["data"]["period_days"], 14)
+
+
+class QualityChoiceAnalyticsAPITestCase(APITestCase):
+    """Test quality choice analytics endpoint"""
+
+    @patch("payment_integration.revenuecat_service.revenuecat_service.create_user")
+    def setUp(self, mock_create_user):
+        mock_create_user.return_value = True
+        self.user = CustomUser.objects.create_user(
+            username="testuser",
+            email="test@example.com",
+        )
+        self.genre = Genre.objects.create(name="Action")
+        self.show = Show.objects.create(title="Test Show", genre=self.genre)
+        self.episode = Episode.objects.create(
+            show=self.show,
+            title="Episode 1",
+            episode_number=1,
             is_active=True,
         )
-        self.show.genres.add(self.genre)
 
-    def test_get_show_performance(self):
-        """Test getting show performance metrics"""
-        ContentPerformance.objects.create(
-            show=self.show,
-            total_views=1000,
-            unique_viewers=500,
-            completion_rate=75.5,
-        )
+    def test_record_quality_choice(self):
+        """Test recording video quality choice"""
+        url = "/api/analytics/video/quality-choice/"
+        data = {
+            "episode_id": self.episode.id,
+            "quality_chosen": "720p",
+            "bandwidth_hint": 5.0,
+        }
 
-        response = self.client.get(f"/analytics/show/{self.show.id}/performance/")
-        self.assertIn(
-            response.status_code, [status.HTTP_200_OK, status.HTTP_404_NOT_FOUND]
-        )
+        response = self.client.post(url, data, format="json")
 
-    def test_get_top_performing_shows(self):
-        """Test getting top performing shows"""
-        response = self.client.get("/analytics/top-shows/")
         self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertTrue(response.data["success"])
+
+    def test_record_quality_choice_missing_fields(self):
+        """Test quality choice with missing required fields"""
+        url = "/api/analytics/video/quality-choice/"
+        data = {
+            "episode_id": self.episode.id,
+            # Missing quality_chosen
+        }
+
+        response = self.client.post(url, data, format="json")
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_record_quality_choice_invalid_episode(self):
+        """Test quality choice with non-existent episode"""
+        url = "/api/analytics/video/quality-choice/"
+        data = {
+            "episode_id": 99999,
+            "quality_chosen": "1080p",
+        }
+
+        response = self.client.post(url, data, format="json")
+
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)

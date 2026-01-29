@@ -11,7 +11,6 @@ from payment_integration.models import CoinPackage, PurchaseOrder
 from payment_integration.services import PaymentService
 
 User = get_user_model()
-User = get_user_model()
 
 
 class PaymentIntegrationTestCase(TestCase):
@@ -139,17 +138,8 @@ class PaymentServiceTest(TestCase):
         self.payment_service = PaymentService()
         self.coin_service = CoinAccountService()
 
-    @patch("payment_integration.services.RevenueCatService.verify_purchase")
-    def test_complete_purchase_success(self, mock_verify):
+    def test_complete_purchase_success(self):
         """Test successful purchase completion with coin addition"""
-        mock_verify.return_value = {
-            "subscriber": {
-                "non_subscriptions": {
-                    "test_transaction_123": {"purchase_date": "2024-01-01T00:00:00Z"}
-                }
-            }
-        }
-
         # Create a purchase order
         order = PurchaseOrder.objects.create(
             user=self.user,
@@ -161,26 +151,29 @@ class PaymentServiceTest(TestCase):
             status="pending",
         )
 
+        # Call with the new API signature (store_transaction_id, revenuecat_transaction_id)
         result = self.payment_service.verify_and_complete_purchase(
-            order_id=str(order.id), receipt_data="test_receipt"
+            order_id=str(order.id),
+            store_transaction_id="store_tx_123",
+            revenuecat_transaction_id="rc_tx_456",
         )
 
         self.assertTrue(result["success"])
+        self.assertEqual(result["store_transaction_id"], "store_tx_123")
+        self.assertEqual(result["revenuecat_transaction_id"], "rc_tx_456")
 
         # Check order status updated
         order.refresh_from_db()
         self.assertEqual(order.status, "completed")
+        self.assertEqual(order.store_transaction_id, "store_tx_123")
+        self.assertEqual(order.revenuecat_transaction_id, "rc_tx_456")
 
-        # Check coins added to user account
+        # Check coins added to user account (welcome bonus 10 + purchased 100)
         balance = self.coin_service.get_balance(self.user)
-        # Should have at least the purchased coins
         self.assertGreaterEqual(balance, 100)
 
-    @patch("payment_integration.services.RevenueCatService.verify_purchase")
-    def test_complete_purchase_invalid_receipt(self, mock_verify):
-        """Test purchase completion with invalid receipt"""
-        mock_verify.return_value = None
-
+    def test_complete_purchase_missing_transaction_ids(self):
+        """Test purchase completion with missing transaction IDs"""
         order = PurchaseOrder.objects.create(
             user=self.user,
             package=self.package,
@@ -191,16 +184,65 @@ class PaymentServiceTest(TestCase):
             status="pending",
         )
 
+        # Missing store_transaction_id
         result = self.payment_service.verify_and_complete_purchase(
-            order_id=str(order.id), receipt_data="invalid_receipt"
+            order_id=str(order.id),
+            store_transaction_id=None,
+            revenuecat_transaction_id="rc_tx_456",
         )
 
         self.assertFalse(result["success"])
-        self.assertIn("Purchase verification failed", result["error"])
+        self.assertIn("Store transaction identifier is required", result["error"])
 
-        # Check order status is marked as failed
-        order.refresh_from_db()
-        self.assertEqual(order.status, "failed")
+        # Missing revenuecat_transaction_id
+        result = self.payment_service.verify_and_complete_purchase(
+            order_id=str(order.id),
+            store_transaction_id="store_tx_123",
+            revenuecat_transaction_id=None,
+        )
+
+        self.assertFalse(result["success"])
+        self.assertIn("RevenueCat transaction identifier is required", result["error"])
+
+    def test_complete_purchase_duplicate_transaction(self):
+        """Test that duplicate transactions are rejected"""
+        # Create and complete first order
+        order1 = PurchaseOrder.objects.create(
+            user=self.user,
+            package=self.package,
+            amount=self.package.price,
+            currency=self.package.currency,
+            coins_to_grant=self.package.total_coins,
+            platform="ios",
+            status="pending",
+        )
+
+        result1 = self.payment_service.verify_and_complete_purchase(
+            order_id=str(order1.id),
+            store_transaction_id="same_store_tx",
+            revenuecat_transaction_id="rc_tx_1",
+        )
+        self.assertTrue(result1["success"])
+
+        # Create second order and try to use same store transaction ID
+        order2 = PurchaseOrder.objects.create(
+            user=self.user,
+            package=self.package,
+            amount=self.package.price,
+            currency=self.package.currency,
+            coins_to_grant=self.package.total_coins,
+            platform="ios",
+            status="pending",
+        )
+
+        result2 = self.payment_service.verify_and_complete_purchase(
+            order_id=str(order2.id),
+            store_transaction_id="same_store_tx",
+            revenuecat_transaction_id="rc_tx_2",
+        )
+
+        self.assertFalse(result2["success"])
+        self.assertIn("already been processed", result2["error"])
 
     def test_create_purchase_order(self):
         """Test creating a purchase order"""
