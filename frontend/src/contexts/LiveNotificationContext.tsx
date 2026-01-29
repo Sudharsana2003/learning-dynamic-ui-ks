@@ -259,9 +259,9 @@ export const LiveNotificationProvider: React.FC<{ children: React.ReactNode }> =
   const updateNotification = useCallback((currentTime: number, duration: number) => {
     if (!notificationParamsRef.current || duration <= 0) return;
 
-    // Throttle to every 5 seconds
+    // Throttle to update per second
     const now = Date.now();
-    if (now - lastUpdateRef.current < 5000) return;
+    if (now - lastUpdateRef.current < 1000) return;
     lastUpdateRef.current = now;
 
     const { episodeId, episodeTitle, showTitle } = notificationParamsRef.current;
@@ -381,14 +381,11 @@ async function scheduleAndroidNotification(
   if (Platform.OS !== 'android') return null;
 
   const { episodeId, episodeTitle, showTitle, thumbnailUrl } = params;
-  const progressPercent = duration > 0 ? Math.round((currentTime / duration) * 100) : 0;
-  const timeDisplay = `${formatTime(currentTime)} / ${formatTime(duration)}`;
   const bodyText = showTitle ? `${episodeTitle} - ${showTitle}` : episodeTitle || 'Video';
 
   try {
     const content = {
       title: 'Now Playing',
-      subtitle: timeDisplay,
       body: bodyText,
       data: {
         episodeId,
@@ -397,11 +394,6 @@ async function scheduleAndroidNotification(
       },
       sticky: true,
       channelId: 'video-playback',
-      progress: {
-        max: 100,
-        current: progressPercent,
-        indeterminate: false,
-      },
       ...(thumbnailUrl && { largeIcon: thumbnailUrl }),
     } as Notifications.NotificationContentInput;
 
