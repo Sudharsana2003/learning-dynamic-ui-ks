@@ -378,15 +378,16 @@ const VideoScreen = ({
     const initializePlayerSource = async () => {
       try {
         // Validate player state before any operations
-        if (typeof player.replace !== 'function') {
+        if (typeof player.replaceAsync !== 'function') {
           return;
         }
 
         // Ensure player is paused before source change
         const wasPlayingBeforeReplace = !!player.playing;
 
-        // Replace source with validation
-        player.replace(streamData.stream_url);
+        // Replace source with async validation
+        await player.replaceAsync(streamData.stream_url);
+
         // Try to restore playing state after replace if it was playing before
         if (wasPlayingBeforeReplace) {
           // Give the player a short moment to accept the new source, but avoid long blocking
@@ -1285,7 +1286,7 @@ const VideoScreen = ({
     // Validate player object state before proceeding
     try {
       // Check if player methods are available
-      if (typeof player.replace !== 'function' || typeof player.pause !== 'function') {
+      if (typeof player.replaceAsync !== 'function' || typeof player.pause !== 'function') {
         return;
       }
 

@@ -3,11 +3,11 @@ import {
   View,
   StyleSheet,
   FlatList,
-  SafeAreaView,
   ActivityIndicator,
   RefreshControl,
   Platform,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import GlobalText from '../components/common/GlobalText';
 import { useTranslation } from 'react-i18next';
 import { typography } from '../theme/typography';

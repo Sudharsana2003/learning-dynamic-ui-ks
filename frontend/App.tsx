@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, createContext, useRef } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { Text, StatusBar, Platform, Linking } from 'react-native';
 import { NavigationContainer, useNavigationContainerRef } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -62,7 +62,7 @@ import TicketDetailsScreen from "./src/screens/TicketDetailsScreen";
 import ChatScreen from "./src/screens/ChatScreen";
 import FAQScreen from "./src/screens/FAQScreen";
 import MyTicketsScreen from "./src/screens/MyTicketsScreen";
-import ForcedUpdateScreen from "@components/ForcedUpdateScreen";
+import ForcedUpdateScreen from "./src/components/ForcedUpdateScreen";
 import MembershipScreen from "./src/screens/MembershipScreen";
 import MembershipList from "./src/screens/MembershipList";
 import DetailedMembershipScreen from "./src/screens/DetailedMembershipScreen";
@@ -75,6 +75,7 @@ import { LanguagesProvider } from "./src/contexts/LanguagesContext";
 import { PopupProvider } from "./src/contexts/PopupContext";
 import { ThemeProvider } from "./src/contexts/ThemeContext";
 import { LiveNotificationProvider } from "./src/contexts/LiveNotificationContext";
+import { AuthContext, AuthContextType } from "./src/contexts/AuthContext";
 import { AuthSync } from "./src/components/AuthSync";
 import { ThemeSync } from "./src/components/ThemeSync";
 // @ts-ignore
@@ -157,16 +158,6 @@ function VersionCheckHandler({
 
   return null;
 }
-
-type AuthContextType = {
-  signIn: (token: string) => Promise<void>;
-  signOut: () => Promise<void>;
-};
-
-export const AuthContext = createContext<AuthContextType>({
-  signIn: async () => {},
-  signOut: async () => {},
-});
 
 /**
  * A small wrapper to ensure loading/Splash also respect safe areas.

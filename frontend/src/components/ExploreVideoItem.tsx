@@ -109,7 +109,7 @@ const ExploreVideoItem: React.FC<ExploreVideoItemProps> = ({
 
       if (streamUrl) {
         setStreamUrl(streamUrl);
-        player.replace(streamUrl);
+        await player.replaceAsync(streamUrl);
       } else {
         console.error('No stream URL in trailer response');
       }

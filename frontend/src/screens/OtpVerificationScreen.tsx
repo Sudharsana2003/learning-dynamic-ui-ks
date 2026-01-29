@@ -11,7 +11,7 @@ import { verifyOtp, verifyOtpWithIntegrity, sendOtp } from 'api/auth';
 import * as SecureStore from 'expo-secure-store';
 import { otpSchema } from '../schemas/validationSchemas';
 import { getErrorMessage } from 'utils/error.';
-import { AuthContext } from '../../App';
+import { AuthContext } from '../contexts/AuthContext';
 import { resetAuthErrorHandling } from '../api/apiClient';
 import { useTranslation } from 'react-i18next';
 import KeyboardAwareContainer from '../components/KeyboardAwareContainer';

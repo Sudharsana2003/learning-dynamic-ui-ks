@@ -3,12 +3,12 @@ import {
   View,
   StyleSheet,
   TouchableOpacity,
-  SafeAreaView,
   Image,
   Clipboard,
   ActivityIndicator,
   Platform,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import GlobalText from '../components/common/GlobalText';
 import ThemeSelectionModal from '../components/settingsScreen/ThemeSelectionModal';
 import { useTranslation } from 'react-i18next';
@@ -19,7 +19,7 @@ import { useNavigation } from '@react-navigation/native';
 import { scaleSize, scaleFontSize } from '../utils/responsiveUtils';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList, TabParamList } from '../types/navigation';
-import { AuthContext } from '../../App';
+import { AuthContext } from '../contexts/AuthContext';
 import { usePurchaseToast } from '../hooks/usePurchaseToast';
 import { useUserBalance } from '../contexts/UserBalanceContext';
 import { useUserPreferences } from '../contexts/UserPreferencesContext';

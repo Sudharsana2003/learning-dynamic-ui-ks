@@ -6,16 +6,8 @@
  */
 
 import React, { useState } from 'react';
-import {
-  View,
-  TouchableOpacity,
-  Text,
-  StyleSheet,
-  Modal,
-  ScrollView,
-  Alert,
-  SafeAreaView,
-} from 'react-native';
+import { View, TouchableOpacity, Text, StyleSheet, Modal, ScrollView, Alert } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import AnalyticsService from '../services/AnalyticsService';
 import {
   runAnalyticsTest,
