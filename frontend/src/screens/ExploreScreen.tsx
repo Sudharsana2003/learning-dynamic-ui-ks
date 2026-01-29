@@ -38,7 +38,9 @@ const ExploreScreen: React.FC = () => {
   const [refreshing, setRefreshing] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
   const flatListRef = useRef<FlatList>(null);
-  const hasReorderedForDeepLink = useRef(false);
+  const lastProcessedShowId = useRef<number | null>(null);
+  const isReordering = useRef(false);
+  const targetActiveIndex = useRef<number | null>(null);
 
   const VIRTUAL_LIST_SIZE = 1000;
   const virtualData = shows.length > 0 ? Array(VIRTUAL_LIST_SIZE).fill(null) : [];
@@ -83,25 +85,50 @@ const ExploreScreen: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    if (showId && shows.length > 0 && !hasReorderedForDeepLink.current) {
-      const targetShowIndex = shows.findIndex((item) => item.id === showId);
+    if (showId && shows.length > 0 && lastProcessedShowId.current !== showId) {
+      const selectedShowTrailers = shows.filter((item) => item.id === showId);
+      const otherShowTrailers = shows.filter((item) => item.id !== showId);
 
-      if (targetShowIndex !== -1) {
-        if (targetShowIndex !== 0) {
-          const reorderedShows = [
-            shows[targetShowIndex],
-            ...shows.slice(0, targetShowIndex),
-            ...shows.slice(targetShowIndex + 1),
-          ];
-          setShows(reorderedShows);
-        }
+      if (selectedShowTrailers.length > 0) {
+        const reorderedShows = [...selectedShowTrailers, ...otherShowTrailers];
+        setShows(reorderedShows);
         setActiveIndex(0);
-        hasReorderedForDeepLink.current = true;
+        lastProcessedShowId.current = showId;
 
-        console.log(`Deep link: Moved show ${showId} to first position`);
+        const handleScrollAndCleanup = async () => {
+          await new Promise((resolve) => setTimeout(resolve, 50));
+
+          flatListRef.current?.scrollToOffset({
+            offset: 0,
+            animated: false,
+          });
+
+          await new Promise((resolve) => setTimeout(resolve, 50));
+          targetActiveIndex.current = 0;
+          isReordering.current = true;
+
+          await new Promise((resolve) => setTimeout(resolve, 1000));
+          if (targetActiveIndex.current === 0) {
+            targetActiveIndex.current = null;
+            isReordering.current = false;
+          }
+        };
+
+        const clearParams = async () => {
+          await new Promise((resolve) => setTimeout(resolve, 100));
+          navigation.setParams({ showId: undefined } as any);
+
+          await new Promise((resolve) => setTimeout(resolve, 50));
+          lastProcessedShowId.current = null;
+        };
+
+        handleScrollAndCleanup();
+        clearParams();
+      } else {
+        console.log('⚠️ No trailers found for showId:', showId);
       }
     }
-  }, [showId, shows]);
+  }, [showId, shows, navigation]);
 
   const loadShows = async () => {
     setIsLoading(true);
@@ -194,9 +221,8 @@ const ExploreScreen: React.FC = () => {
   useEffect(() => {
     const handleTabPress = () => {
       if (isFocused && shows.length > 0) {
-        // Scroll to first video
-        flatListRef.current?.scrollToIndex({
-          index: 0,
+        flatListRef.current?.scrollToOffset({
+          offset: 0,
           animated: true,
         });
 
@@ -219,6 +245,17 @@ const ExploreScreen: React.FC = () => {
   const onViewableItemsChanged = useRef(({ viewableItems }: any) => {
     if (viewableItems.length > 0) {
       const newIndex = viewableItems[0].index;
+
+      if (targetActiveIndex.current !== null) {
+        if (newIndex === targetActiveIndex.current) {
+          setActiveIndex(newIndex);
+          targetActiveIndex.current = null;
+          isReordering.current = false;
+        } else {
+        }
+        return;
+      }
+
       if (newIndex !== null && newIndex !== activeIndex) {
         setActiveIndex(newIndex);
       }

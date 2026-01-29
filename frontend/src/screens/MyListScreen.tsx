@@ -762,15 +762,10 @@ export default function MyListScreen() {
 
   const handleWatchTrailer = useCallback(() => {
     if (selectedShow) {
-      showPopup({
-        title: t('home_screen.watch_trailer_alert_title'),
-        message: t('home_screen.watch_trailer_alert_message'),
-        confirmButtonText: t('common.ok'),
-        cancelButtonText: '',
-        onConfirm: hidePopup,
-      });
+      setDrawerVisible(false);
+      navigation.navigate('Explore', { showId: selectedShow.id });
     }
-  }, [selectedShow, t, showPopup, hidePopup]);
+  }, [selectedShow, navigation]);
 
   const removeDisabled = () => {
     if (!isChoosing) return true;

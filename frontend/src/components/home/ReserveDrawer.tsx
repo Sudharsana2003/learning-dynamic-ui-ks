@@ -71,13 +71,13 @@ const ReserveDrawer: React.FC<ReserveDrawerProps> = ({
         </View>
         <View style={styles.row}>
           <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
-            <LockIcon height={16} width={16} />
+            <LockIcon height={16} width={16} color={colors.text.primary} />
             <GlobalText style={[typography.bodyText, { color: colors.text.primary }]}>
               {t('reserve_drawer.coming_soon')}
             </GlobalText>
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <TeamIcon height={20} width={20} />
+            <TeamIcon height={20} width={20} color={colors.text.primary} />
             <GlobalText style={[typography.bodyText, { color: colors.text.primary }]}>
               {t('reserve_drawer.reserved', { count: show.reservedCount })}
             </GlobalText>

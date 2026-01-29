@@ -459,18 +459,11 @@ const HomeScreen = () => {
   ]);
 
   const handleWatchTrailer = useCallback(() => {
-    // Implement trailer navigation if available
     if (selectedShow) {
-      // Example: navigation.navigate('TrailerScreen', { showId: selectedShow.id });
-      showPopup({
-        title: t('home_screen.watch_trailer_alert_title'),
-        message: t('home_screen.watch_trailer_alert_message'),
-        confirmButtonText: t('common.ok'),
-        cancelButtonText: '',
-        onConfirm: hidePopup,
-      });
+      setDrawerVisible(false);
+      navigation.navigate('Explore', { showId: selectedShow.id });
     }
-  }, [selectedShow, t, showPopup, hidePopup]);
+  }, [selectedShow, navigation]);
   useFocusEffect(
     useCallback(() => {
       flatListRef.current?.scrollToOffset({
