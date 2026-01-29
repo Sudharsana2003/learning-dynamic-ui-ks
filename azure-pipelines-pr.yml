@@ -212,9 +212,9 @@ stages:
           - script: |
               source .venv/bin/activate
               # Coverage threshold check (pytest-cov already generated coverage data)
-              coverage report --fail-under=24
+              coverage report --fail-under=42
             workingDirectory: "$(workingDirectory)"
-            displayName: "Enforce Coverage Threshold (24%)"
+            displayName: "Enforce Coverage Threshold (42%)"
 
           # === Security Checks ===
           - script: |
