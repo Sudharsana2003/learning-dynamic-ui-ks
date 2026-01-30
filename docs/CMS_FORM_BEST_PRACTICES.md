@@ -12,6 +12,8 @@
 3. [Change Tracking](#change-tracking)
 4. [Save Operations](#save-operations)
 5. [Validation](#validation)
+   - [Server-Side Validation (FormValidator)](#server-side-validation-formvalidator)
+   - [Client-Side Validation (validation.js)](#client-side-validation-validationjs)
 6. [Error Handling](#error-handling)
 7. [Navigation & Discard](#navigation--discard)
 8. [Form Action Buttons](#form-action-buttons)
@@ -130,7 +132,7 @@ Every form should follow this consistent layout:
                     <!-- Form fields here -->
 
                     <!-- Action Buttons -->
-                    {% include 'admin_dashboard/partials/_form_actions.html' %}
+                    {% include 'admin_dashboard/partials/_form_actions.html' with cancel_url="admin_dashboard:entity_list" is_edit=is_edit entity_name="Entity" %}
                 </form>
             </div>
         </div>
@@ -156,6 +158,7 @@ The CMS uses `unsaved_changes.js` to automatically track form changes and preven
 2. **Change Detection**: Monitors `input` and `change` events
 3. **Smart Comparison**: Compares current values to original state
 4. **Auto-Revert Detection**: If user reverts to original values, dirty flag clears
+5. **Button State Management**: Save buttons are disabled when form is clean
 
 ### Enabling Change Tracking
 
@@ -170,20 +173,26 @@ Add the `data-unsaved-guard` attribute to your form:
 
 **CRITICAL**: Every form that edits data MUST have `data-unsaved-guard`.
 
-### How Change Detection Works
+### Button State Management
+
+Save buttons are automatically enabled/disabled based on dirty state:
+
+- **Clean form**: Save buttons are disabled (nothing to save)
+- **Dirty form**: Save buttons are enabled
+- **Permission-disabled**: Buttons with `data-permission-disabled` are never re-enabled
 
 ```javascript
-// From unsaved_changes.js - automatic detection
-function hasUnsavedChanges() {
-    const currentFormData = new FormData(guardedForm);
+// From unsaved_changes.js
+function updateButtonStates() {
+    const saveButton = container.querySelector('button[name="save_continue"]');
+    const saveExitButton = container.querySelector('button[name="save_exit"]');
 
-    for (let [key, originalValue] of originalFormData.entries()) {
-        const currentValue = currentFormData.get(key);
-        if (String(currentValue) !== String(originalValue)) {
-            return true;
-        }
+    if (saveButton && !saveButton.hasAttribute('data-permission-disabled')) {
+        saveButton.disabled = !isDirty;
     }
-    return false;
+    if (saveExitButton && !saveExitButton.hasAttribute('data-permission-disabled')) {
+        saveExitButton.disabled = !isDirty;
+    }
 }
 ```
 
@@ -246,29 +255,34 @@ Ensure your base template includes the unsaved changes modal:
 
 ## Save Operations
 
-### View Pattern
+### View Pattern with FormValidator
 
 ```python
+from admin_dashboard.validators import FormValidator
+
 def entity_edit(request, oid):
     entity = get_object_or_404(Entity, oid=oid)
 
     if request.method == 'POST':
-        # Validate and save
-        name = request.POST.get('name', '').strip()
+        validator = FormValidator(request.POST, instance=entity)
+        validator.required('name', 'Name')
+        validator.max_length('name', 100)
+        validator.email('contact_email')
+        validator.unique('name', Entity)
 
-        if not name:
-            messages.error(request, 'Name is required.')
-            return render(request, 'entity_form.html', {
-                'entity': entity,
-                'is_edit': True,
-                'form_data': request.POST,  # Preserve user input
-            })
+        if not validator.is_valid():
+            return validator.render_errors(request, f'admin_dashboard:entity_edit', oid=oid)
 
         # Update only changed fields
-        entity.name = name
-        entity.save(update_fields=['name', 'updated_at'])
+        entity.name = validator.cleaned_data['name']
+        entity.contact_email = validator.cleaned_data.get('contact_email')
+        entity.save(update_fields=['name', 'contact_email', 'updated_at'])
 
         messages.success(request, 'Entity updated successfully.')
+
+        # Check which button was clicked
+        if 'save_continue' in request.POST:
+            return redirect('admin_dashboard:entity_edit', oid=oid)
         return redirect('admin_dashboard:entity_list')
 
     return render(request, 'entity_form.html', {
@@ -277,44 +291,21 @@ def entity_edit(request, oid):
     })
 ```
 
-### Save & Continue Pattern
+### Button Behavior
 
-For forms where users need to save and keep editing:
+| Button | Name Attribute | Behavior |
+|--------|----------------|----------|
+| Save | `save_continue` | Saves and stays on current page |
+| Save & Exit | `save_exit` | Saves and redirects to list/detail |
 
 ```python
-def entity_edit(request, oid):
-    entity = get_object_or_404(Entity, oid=oid)
-
-    if request.method == 'POST':
-        # ... validation and save logic ...
-
-        entity.save()
-
-        # Check which button was clicked
-        if 'save_continue' in request.POST:
-            messages.success(request, 'Entity saved successfully.')
-            return redirect('admin_dashboard:entity_edit', oid=oid)  # Stay on page
-        else:
-            messages.success(request, 'Entity updated successfully.')
-            return redirect('admin_dashboard:entity_list')  # Go to list
-```
-
-```django
-<!-- In template -->
-<div class="d-flex gap-2">
-    <button type="submit" name="save_exit" class="btn btn-primary">
-        <i class="fas fa-save me-2"></i>
-        {% if is_edit %}Save & Exit{% else %}Create & Exit{% endif %}
-    </button>
-    {% if is_edit %}
-    <button type="submit" name="save_continue" class="btn btn-outline-primary">
-        <i class="fas fa-check me-2"></i>Save & Continue
-    </button>
-    {% endif %}
-    <a href="{% url 'admin_dashboard:entity_list' %}" class="btn btn-secondary">
-        <i class="fas fa-times me-2"></i>Cancel
-    </a>
-</div>
+# In view - handle button clicks
+if 'save_continue' in request.POST:
+    messages.success(request, 'Entity saved successfully.')
+    return redirect('admin_dashboard:entity_edit', oid=oid)  # Stay on page
+else:  # save_exit
+    messages.success(request, 'Entity updated successfully.')
+    return redirect('admin_dashboard:entity_list')  # Go to list
 ```
 
 ### Optimizing Updates with update_fields
@@ -336,148 +327,176 @@ entity.save()
 
 ## Validation
 
-### Server-Side Validation (Required)
+The CMS uses a two-layer validation approach:
+1. **Client-side** (`validation.js`) - Instant feedback, reduces server round-trips
+2. **Server-side** (`FormValidator`) - Authoritative validation, matches DRF serializer patterns
 
-Always validate on the server:
+### Server-Side Validation (FormValidator)
+
+The `FormValidator` class provides DRF serializer-style validation for Django template forms.
+
+#### Basic Usage
 
 ```python
+from admin_dashboard.validators import FormValidator
+
 def entity_create(request):
     if request.method == 'POST':
-        errors = {}
+        validator = FormValidator(request.POST)
 
-        # Required field
-        name = request.POST.get('name', '').strip()
-        if not name:
-            errors['name'] = 'Name is required.'
-        elif len(name) > 100:
-            errors['name'] = 'Name must be 100 characters or less.'
+        # Chain validators
+        validator.required('name', 'Name')
+        validator.max_length('name', 100)
+        validator.email('email')
+        validator.phone('phone')
+        validator.integer('count').min_value('count', 1)
 
-        # Format validation
-        email = request.POST.get('email', '').strip()
-        if email and not re.match(r'^[^\s@]+@[^\s@]+\.[^\s@]+$', email):
-            errors['email'] = 'Invalid email format.'
+        if not validator.is_valid():
+            return validator.render_errors(request, 'admin_dashboard:entity_create')
 
-        # Business rule validation
-        if Entity.objects.filter(name__iexact=name).exists():
-            errors['name'] = 'An entity with this name already exists.'
-
-        if errors:
-            return render(request, 'entity_form.html', {
-                'is_edit': False,
-                'form_data': request.POST,
-                'errors': errors,
-            })
-
-        # Create entity...
+        # Use cleaned data
+        Entity.objects.create(
+            name=validator.cleaned_data['name'],
+            email=validator.cleaned_data['email'],
+        )
 ```
 
-### Client-Side Validation (Optional Enhancement)
+#### Available Validators
 
-Add client-side validation for immediate feedback:
+| Validator | Description | Example |
+|-----------|-------------|---------|
+| `required(field, label)` | Field must not be empty | `validator.required('name', 'Name')` |
+| `optional(field, default)` | Field with default value | `validator.optional('notes', default='')` |
+| `email(field)` | Valid email format | `validator.email('email')` |
+| `phone(field)` | International phone format | `validator.phone('phone')` |
+| `url(field)` | Valid URL format | `validator.url('website')` |
+| `min_length(field, min)` | Minimum string length | `validator.min_length('password', 8)` |
+| `max_length(field, max)` | Maximum string length | `validator.max_length('name', 100)` |
+| `pattern(field, regex, msg)` | Regex pattern match | `validator.pattern('code', r'^[A-Z]{3}$', 'Must be 3 uppercase letters')` |
+| `integer(field, allow_negative)` | Integer conversion | `validator.integer('count')` |
+| `decimal(field)` | Decimal conversion | `validator.decimal('price')` |
+| `boolean(field)` | Checkbox/boolean | `validator.boolean('is_active')` |
+| `min_value(field, min)` | Minimum numeric value | `validator.min_value('price', 0)` |
+| `max_value(field, max)` | Maximum numeric value | `validator.max_value('discount', 100)` |
+| `range(field, min, max)` | Value in range | `validator.range('rating', 1, 5)` |
+| `choice(field, choices)` | Value in allowed list | `validator.choice('status', ['active', 'inactive'])` |
+| `unique(field, Model)` | Unique in database | `validator.unique('email', User)` |
+| `custom(field, func)` | Custom validator function | `validator.custom('field', my_validator)` |
+| `language_code(field)` | ISO 639 language code | `validator.language_code('lang')` |
+| `semver(field)` | Semantic version (X.Y.Z) | `validator.semver('version')` |
+| `password(field, min_length, require_strength)` | Password validation | `validator.password('password', min_length=8, require_strength=True)` |
+| `json_field(field)` | Valid JSON | `validator.json_field('config')` |
 
-```django
-{% block extra_js %}
-<script>
-document.addEventListener('DOMContentLoaded', function() {
-    const form = document.getElementById('entityForm');
-
-    form.addEventListener('submit', function(e) {
-        const errors = validateForm();
-
-        if (Object.keys(errors).length > 0) {
-            e.preventDefault();
-            displayErrors(errors);
-            focusFirstError();
-            return;
-        }
-    });
-
-    function validateForm() {
-        const errors = {};
-
-        // Required field
-        const nameField = document.querySelector('[name="name"]');
-        if (!nameField.value.trim()) {
-            errors.name = 'Name is required.';
-        }
-
-        // Format validation
-        const emailField = document.querySelector('[name="email"]');
-        if (emailField && emailField.value) {
-            const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-            if (!emailPattern.test(emailField.value)) {
-                errors.email = 'Invalid email format.';
-            }
-        }
-
-        return errors;
-    }
-
-    function displayErrors(errors) {
-        // Clear previous errors
-        document.querySelectorAll('.is-invalid').forEach(el => {
-            el.classList.remove('is-invalid');
-        });
-        document.querySelectorAll('.invalid-feedback').forEach(el => {
-            el.remove();
-        });
-
-        // Show new errors
-        for (const [field, message] of Object.entries(errors)) {
-            const input = document.querySelector(`[name="${field}"]`);
-            if (input) {
-                input.classList.add('is-invalid');
-                const feedback = document.createElement('div');
-                feedback.className = 'invalid-feedback';
-                feedback.textContent = message;
-                input.parentNode.appendChild(feedback);
-            }
-        }
-    }
-
-    function focusFirstError() {
-        const firstError = document.querySelector('.is-invalid');
-        if (firstError) {
-            // Switch to correct language tab if needed
-            const tabPane = firstError.closest('.tab-pane');
-            if (tabPane && !tabPane.classList.contains('active')) {
-                const tabId = tabPane.id.replace('-content', '-tab');
-                const tab = document.getElementById(tabId);
-                if (tab) {
-                    const bsTab = new bootstrap.Tab(tab);
-                    bsTab.show();
-                }
-            }
-            firstError.focus();
-        }
-    }
-});
-</script>
-{% endblock %}
-```
-
-### Common Validation Patterns
+#### Chaining Validators
 
 ```python
-# Required field
-if not value.strip():
-    errors['field'] = 'This field is required.'
+validator = FormValidator(request.POST, instance=entity)
 
-# Max length
-if len(value) > 100:
-    errors['field'] = 'Maximum 100 characters allowed.'
+# Chain multiple validators on same field
+validator.required('email', 'Email').email('email').unique('email', User)
 
-# Numeric range
-if not (0 <= int(value) <= 100):
-    errors['field'] = 'Must be between 0 and 100.'
+# Multiple fields
+validator.required('name').max_length('name', 100)
+validator.required('email').email('email')
+validator.integer('age').range('age', 18, 120)
+```
 
-# Time format (HH:MM:SS)
-if not re.match(r'^([0-1]?[0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]$', value):
-    errors['field'] = 'Format must be HH:MM:SS'
+#### Error Handling
 
-# Unique constraint
-if Entity.objects.filter(name__iexact=name).exclude(oid=oid).exists():
-    errors['name'] = 'This name is already in use.'
+```python
+# Render errors via Django messages and redirect
+if not validator.is_valid():
+    return validator.render_errors(request, 'admin_dashboard:form_view')
+
+# Return JSON errors (for AJAX)
+if not validator.is_valid():
+    return validator.json_errors()  # Returns JsonResponse with status 400
+
+# Manual error handling
+if not validator.is_valid():
+    first_error = validator.get_first_error()
+    all_errors = validator.get_errors()  # Dict[str, List[str]]
+
+# Add custom errors
+validator.add_error('field', 'Custom error message')
+validator.add_non_field_error('Something went wrong')
+```
+
+#### Unique Validation with Instance
+
+```python
+# For edit forms, exclude current instance from uniqueness check
+validator = FormValidator(request.POST, instance=entity)
+validator.unique('email', User)  # Won't fail if email belongs to current instance
+```
+
+### Client-Side Validation (validation.js)
+
+The `validation.js` module provides instant client-side validation using HTML5 attributes and custom data attributes.
+
+#### Enabling Client-Side Validation
+
+Include the script in your base template:
+
+```django
+<script src="{% static 'admin_dashboard/js/modules/validation.js' %}"></script>
+```
+
+#### HTML5 Validation Attributes
+
+```django
+<input type="text" name="name" required maxlength="100">
+<input type="email" name="email" required>
+<input type="number" name="count" min="1" max="100">
+<input type="text" name="code" pattern="^[A-Z]{3}$">
+```
+
+#### Custom Data Attributes
+
+| Attribute | Validation |
+|-----------|------------|
+| `data-validate-email` | Email format |
+| `data-validate-phone` | Phone number format |
+| `data-validate-password` | Password strength |
+| `data-validate-url` | URL format |
+| `data-validate-semver` | Semantic version |
+| `data-validate-json` | Valid JSON |
+
+```django
+<input type="email" name="email" data-validate-email>
+<input type="tel" name="phone" data-validate-phone>
+<input type="password" name="password" data-validate-password minlength="8">
+<input type="url" name="website" data-validate-url>
+```
+
+#### Real-Time Validation
+
+Fields are validated on blur (when user leaves the field):
+
+```django
+<div class="mb-3">
+    <label for="email" class="form-label">Email <span class="text-danger">*</span></label>
+    <input type="email"
+           class="form-control"
+           id="email"
+           name="email"
+           required
+           data-validate-email>
+    <div class="invalid-feedback"></div>
+</div>
+```
+
+The `.invalid-feedback` div is automatically populated with error messages.
+
+#### Server Error Integration
+
+Display server-side errors inline after form submission:
+
+```javascript
+// In your form submission handler
+if (response.errors) {
+    window.CMS.validation.showServerErrors(response.errors);
+}
 ```
 
 ---
@@ -497,10 +516,9 @@ if Entity.objects.filter(name__iexact=name).exclude(oid=oid).exists():
            id="name"
            name="name"
            value="{{ form_data.name|default:entity.name|default:'' }}"
-           required>
-    {% if errors.name %}
-    <div class="invalid-feedback">{{ errors.name }}</div>
-    {% endif %}
+           required
+           maxlength="100">
+    <div class="invalid-feedback">{% if errors.name %}{{ errors.name }}{% endif %}</div>
     <div class="form-text">Enter a unique name for this entity.</div>
 </div>
 ```
@@ -572,23 +590,6 @@ When user clicks "Discard" in the modal:
 2. Dirty flag is cleared
 3. Pending navigation proceeds
 
-```javascript
-// From unsaved_changes.js
-function revertFormChanges() {
-    const inputs = guardedForm.querySelectorAll('input, textarea, select');
-    inputs.forEach(input => {
-        const key = input.name || input.id;
-        if (originalFormData.has(key)) {
-            if (input.type === 'checkbox' || input.type === 'radio') {
-                input.checked = originalFormData.get(key);
-            } else {
-                input.value = originalFormData.get(key);
-            }
-        }
-    });
-}
-```
-
 ### Cancel Button Behavior
 
 The Cancel button should link directly to the list page. Navigation interception handles the "are you sure" logic:
@@ -607,43 +608,33 @@ No need for `onclick="return confirm(...)"` - the guard handles it.
 
 All forms use a common reusable partial: `templates/admin_dashboard/partials/_form_actions.html`
 
+### Button Labels
+
+| Button | Label | Behavior |
+|--------|-------|----------|
+| Save | "Save" | Stays on current page (edit mode only) |
+| Save & Exit | "Save & Exit" (edit) / "Create {Entity}" (create) | Redirects to list/detail |
+| Cancel | "Cancel" | Returns to previous page |
+
 ### Basic Usage
 
 ```django
-<!-- Simple case: same cancel URL for create/edit -->
-{% include 'admin_dashboard/partials/_form_actions.html' with
-    cancel_url="admin_dashboard:genre_list"
-    is_edit=is_edit
-    entity_name="Genre"
-%}
+<!-- IMPORTANT: Include must be on a single line -->
+{% include 'admin_dashboard/partials/_form_actions.html' with cancel_url="admin_dashboard:genre_list" is_edit=is_edit entity_name="Genre" %}
 ```
 
 ### With Permissions
 
 ```django
-{% include 'admin_dashboard/partials/_form_actions.html' with
-    cancel_url="admin_dashboard:language_list"
-    is_edit=is_edit
-    entity_name="Language"
-    can_update=user_permissions.content.can_update
-    can_create=user_permissions.content.can_create
-%}
+{% include 'admin_dashboard/partials/_form_actions.html' with cancel_url="admin_dashboard:language_list" is_edit=is_edit entity_name="Language" can_update=user_permissions.content.can_update can_create=user_permissions.content.can_create %}
 ```
 
 ### With Dynamic Cancel URL
 
 ```django
 <!-- When cancel URL depends on entity ID -->
-{% if mode == 'edit' %}
-    {% url 'admin_dashboard:show_detail' show.id as cancel_href %}
-{% else %}
-    {% url 'admin_dashboard:show_list' as cancel_href %}
-{% endif %}
-{% include 'admin_dashboard/partials/_form_actions.html' with
-    cancel_href=cancel_href
-    mode=mode
-    entity_name="Show"
-%}
+{% url 'admin_dashboard:show_detail' show.id as cancel_href %}
+{% include 'admin_dashboard/partials/_form_actions.html' with cancel_href=cancel_href is_edit=is_edit entity_name="Show" %}
 ```
 
 ### Partial Parameters
@@ -653,38 +644,37 @@ All forms use a common reusable partial: `templates/admin_dashboard/partials/_fo
 | `entity_name` | Yes | Name of entity (e.g., "Genre", "Show") |
 | `cancel_url` | One of | URL name to resolve (e.g., "admin_dashboard:genre_list") |
 | `cancel_href` | One of | Pre-built URL string (when URL needs args) |
-| `is_edit` | One of | Boolean - True for edit mode |
-| `mode` | One of | String - 'edit' or 'create' (alternative to is_edit) |
+| `is_edit` | Yes | Boolean - True for edit mode, False for create |
 | `can_update` | No | Boolean - User can update (default: True) |
 | `can_create` | No | Boolean - User can create (default: True) |
-| `show_save_continue` | No | Show Save & Continue button (default: True) |
-| `save_text` | No | Custom save button text (e.g., "Save" instead of "Update") |
-| `cancel_text` | No | Custom cancel button text (default: "Cancel") |
+| `show_save_continue` | No | Show "Save" button in edit mode (default: True) |
+| `save_text` | No | Custom save button text |
 
 ### Button States
 
-| Mode | Permission | Buttons Shown |
-|------|------------|---------------|
-| Create | can_create | `[Cancel] [Create Entity]` |
-| Create | no permission | `[Cancel] [Create Entity (disabled)] + warning` |
-| Edit | can_update | `[Cancel] [Save & Continue] [Update Entity]` |
-| Edit | no permission | `[Cancel] [disabled buttons] + warning` |
+| Mode | State | Buttons |
+|------|-------|---------|
+| Create | Clean | `[Cancel] [Create Entity (disabled)]` |
+| Create | Dirty | `[Cancel] [Create Entity]` |
+| Create | No permission | `[Cancel] [Create Entity (disabled)]` |
+| Edit | Clean | `[Cancel] [Save (disabled)] [Save & Exit (disabled)]` |
+| Edit | Dirty | `[Cancel] [Save] [Save & Exit]` |
+| Edit | No permission | `[Cancel] [Save (disabled)] [Save & Exit (disabled)]` |
 
 ### Forms Using the Partial
 
-All 9 main CMS forms use `_form_actions.html`:
+All CMS forms use `_form_actions.html`:
 
-| Form | Entity Name |
-|------|-------------|
-| `genre_form.html` | Genre |
-| `show_form.html` | Show |
-| `episode_form.html` | Episode |
-| `feature_flag_form.html` | Flag |
-| `config_rule_form.html` | Config |
-| `language_form.html` | Language |
-| `app_version_form.html` | Config |
-| `trailer_edit.html` | Trailer |
-| `cms_user_edit.html` | User |
+- `genre_form.html`
+- `show_form.html`
+- `episode_form.html`
+- `feature_flag_form.html`
+- `config_rule_form.html`
+- `language_form.html`
+- `app_version_form.html`
+- `trailer_edit.html` / `trailer_create.html`
+- `cms_user_edit.html`
+- `user_edit.html`
 
 ---
 
@@ -710,57 +700,45 @@ All 9 main CMS forms use `_form_actions.html`:
 - [ ] Add `{% csrf_token %}` inside form
 - [ ] Use proper `name` attributes matching model fields
 - [ ] Add `required` attribute to required fields
-- [ ] Add `.is-invalid` class conditionally for error state
-- [ ] Include `.invalid-feedback` divs for error messages
+- [ ] Add validation data attributes (`data-validate-email`, etc.)
+- [ ] Add `.invalid-feedback` divs for error messages
 - [ ] Add `.form-text` for help text
 - [ ] Pre-populate values: `value="{{ form_data.field|default:entity.field|default:'' }}"`
 
-### Multi-Language Support
+### Validation
 
-- [ ] Include language tab navigation in card header
-- [ ] Use language-specific field names (e.g., `name_ta`, `title_te`)
-- [ ] Add translation status indicators (checkmarks)
-- [ ] Focus first error field and switch to its tab on validation failure
+- [ ] Use `FormValidator` for server-side validation
+- [ ] Add HTML5 validation attributes for client-side
+- [ ] Add custom `data-validate-*` attributes as needed
+- [ ] Include `.invalid-feedback` div after each input
 
 ### Save Operations
 
 - [ ] Handle both create and edit in same view or separate views
-- [ ] Validate all required fields server-side
+- [ ] Use `FormValidator` for all validation
 - [ ] Use `update_fields` on `.save()` for efficiency
-- [ ] Support "Save & Continue" via button `name` attribute
+- [ ] Support "Save" (stay) and "Save & Exit" (redirect) buttons
 - [ ] Preserve `form_data` on validation errors
 - [ ] Use Django messages for success/error feedback
-- [ ] Redirect appropriately after save
 
 ### Permissions
 
 - [ ] Check `can_create` permission for create mode
 - [ ] Check `can_update` permission for edit mode
-- [ ] Disable form fields when user lacks permission
-- [ ] Show "View-only mode" indicator
-- [ ] Disable submit buttons when lacking permission
-
-### Validation & Errors
-
-- [ ] Validate required fields
-- [ ] Validate field formats (email, URL, etc.)
-- [ ] Validate business rules (unique names, etc.)
-- [ ] Return `errors` dict to template on failure
-- [ ] Show inline errors with Bootstrap `.is-invalid` pattern
-- [ ] Use `messages.error()` for form-level errors
+- [ ] Pass permissions to `_form_actions.html` partial
+- [ ] Show "View-only mode" indicator when lacking permission
 
 ### Final Checks
 
 - [ ] Test create flow end-to-end
 - [ ] Test edit flow end-to-end
-- [ ] Test validation errors display correctly
+- [ ] Test validation errors display inline
+- [ ] Test buttons are disabled when form is clean
+- [ ] Test buttons enable when form becomes dirty
 - [ ] Test unsaved changes modal appears on navigation
 - [ ] Test "Discard" reverts all fields
 - [ ] Test "Save" in modal saves and navigates
-- [ ] Test "Cancel" in modal stays on page
-- [ ] Test Save & Continue stays on page with success message
-- [ ] Test permissions work correctly
-- [ ] Test multi-language fields save correctly
+- [ ] Test permissions disable buttons correctly
 
 ---
 
@@ -768,13 +746,15 @@ All 9 main CMS forms use `_form_actions.html`:
 
 | Purpose | Path |
 |---------|------|
+| **FormValidator (Server)** | `backend/admin_dashboard/validators.py` |
+| **Validation JS (Client)** | `backend/admin_dashboard/static/admin_dashboard/js/modules/validation.js` |
 | **Form Action Bar Partial** | `backend/admin_dashboard/templates/admin_dashboard/partials/_form_actions.html` |
-| Change tracking JS | `backend/admin_dashboard/static/admin_dashboard/js/unsaved_changes.js` |
-| Base template | `backend/admin_dashboard/templates/admin_dashboard/base.html` |
-| Reference form (Genre) | `backend/admin_dashboard/templates/admin_dashboard/genre_form.html` |
-| Reference form (Show) | `backend/admin_dashboard/templates/admin_dashboard/show_form.html` |
-| View handlers | `backend/admin_dashboard/views.py` |
-| Access/permissions | `backend/admin_dashboard/permissions.py` |
+| **Change Tracking JS** | `backend/admin_dashboard/static/admin_dashboard/js/unsaved_changes.js` |
+| **Validation CSS** | `backend/admin_dashboard/static/admin_dashboard/css/dashboard.css` |
+| **Base Template** | `backend/admin_dashboard/templates/admin_dashboard/base.html` |
+| **Validator Tests** | `backend/tests/unit/admin_dashboard/test_validators.py` |
+| **View Handlers** | `backend/admin_dashboard/views.py` |
+| **Access Views** | `backend/admin_dashboard/access_views.py` |
 
 ---
 
@@ -804,15 +784,12 @@ All 9 main CMS forms use `_form_actions.html`:
 
 ```python
 # Bad - user loses all their input
-if errors:
-    return render(request, 'form.html', {'errors': errors})
+if not validator.is_valid():
+    return redirect('admin_dashboard:form')
 
-# Good - user input is preserved
-if errors:
-    return render(request, 'form.html', {
-        'errors': errors,
-        'form_data': request.POST,  # Preserve input
-    })
+# Good - use render_errors which preserves context
+if not validator.is_valid():
+    return validator.render_errors(request, 'admin_dashboard:form')
 ```
 
 ### Don't: Update entire model on edit
@@ -834,43 +811,36 @@ entity.save(update_fields=['name', 'updated_at'])
 def create(request):
     Entity.objects.create(name=request.POST['name'])  # No validation!
 
-# Good - always validate server-side
+# Good - always use FormValidator
 def create(request):
-    name = request.POST.get('name', '').strip()
-    if not name:
-        messages.error(request, 'Name is required.')
-        return render(request, 'form.html', {'form_data': request.POST})
-    Entity.objects.create(name=name)
+    validator = FormValidator(request.POST)
+    validator.required('name', 'Name')
+    if not validator.is_valid():
+        return validator.render_errors(request, 'form_url')
+    Entity.objects.create(name=validator.cleaned_data['name'])
 ```
 
-### Don't: Disable form without explanation
+### Don't: Put include tags on multiple lines
 
 ```django
-{# Bad - user doesn't know why form is disabled #}
-<input type="text" name="name" {% if not can_update %}disabled{% endif %}>
+{# Bad - Django won't parse this correctly #}
+{% include 'admin_dashboard/partials/_form_actions.html' with
+    cancel_url="admin_dashboard:genre_list"
+    is_edit=is_edit
+%}
 
-{# Good - clear explanation provided #}
-<input type="text" name="name" {% if not can_update %}disabled readonly{% endif %}>
-{% if not can_update %}
-<span class="text-muted"><i class="fas fa-info-circle"></i> View-only mode</span>
-{% endif %}
+{# Good - single line #}
+{% include 'admin_dashboard/partials/_form_actions.html' with cancel_url="admin_dashboard:genre_list" is_edit=is_edit entity_name="Genre" %}
 ```
-
----
-
-## Known Issues to Fix
-
-Based on the CMS audit, these forms need attention:
-
-| Form | Issue | Priority |
-|------|-------|----------|
-| `trailer_edit.html` | Missing `data-unsaved-guard` | **CRITICAL** |
-| All forms | No "Save & Continue" button | HIGH |
-| All forms | No PATCH/update_fields optimization | MEDIUM |
-| `user_role_edit.html` | AJAX bypasses unsaved guard | MEDIUM |
 
 ---
 
 ## Changelog
 
+- **2026-01-30**: Added FormValidator server-side validation module
+- **2026-01-30**: Added validation.js client-side validation module
+- **2026-01-30**: Updated button labels (Save, Save & Exit)
+- **2026-01-30**: Added button dirty state tracking
+- **2026-01-30**: Added comprehensive validator tests (62 tests)
+- **2026-01-30**: All forms now use update_fields for efficiency
 - **2026-01-30**: Initial version adapted for Django templates from React best practices
