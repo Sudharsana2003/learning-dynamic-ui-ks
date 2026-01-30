@@ -162,20 +162,13 @@
 
                     <hr class="my-4">
 
-                    <div class="d-flex justify-content-between">
-                        {% if mode == 'edit' %}
-                        <a href="{% url 'admin_dashboard:episode_detail' episode.id %}" class="btn btn-outline-secondary">
-                            <i class="fas fa-times"></i> Cancel
-                        </a>
-                        {% else %}
-                        <a href="{% url 'admin_dashboard:show_detail' show.id %}" class="btn btn-outline-secondary">
-                            <i class="fas fa-times"></i> Cancel
-                        </a>
-                        {% endif %}
-                        <button type="submit" class="btn btn-primary btn-lg">
-                            <i class="fas fa-save"></i> {% if mode == 'edit' %}Update{% else %}Create{% endif %} Episode
-                        </button>
-                    </div>
+                    <!-- Actions -->
+                    {% if mode == 'edit' %}
+                        {% url 'admin_dashboard:episode_detail' episode.id as cancel_href %}
+                    {% else %}
+                        {% url 'admin_dashboard:show_detail' show.id as cancel_href %}
+                    {% endif %}
+                    {% include 'admin_dashboard/partials/_form_actions.html' with cancel_href=cancel_href mode=mode entity_name="Episode" %}
                 </form>
             </div>
         </div>

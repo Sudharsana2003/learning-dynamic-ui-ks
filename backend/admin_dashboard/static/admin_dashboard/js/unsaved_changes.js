@@ -71,6 +71,9 @@
             // Browser beforeunload event
             window.addEventListener('beforeunload', handleBeforeUnload);
 
+            // Initialize button states (disabled when form is clean)
+            updateButtonStates();
+
             console.log('Unsaved changes guard initialized');
         }, 100); // Small delay to allow page initialization to complete
     }
@@ -251,10 +254,39 @@
         // This ensures reverting to original values clears the dirty flag
         isDirty = hasUnsavedChanges();
 
+        // Update button states based on dirty flag
+        updateButtonStates();
+
         if (isDirty) {
             console.log('Form has unsaved changes');
         } else {
             console.log('Form matches original state');
+        }
+    }
+
+    /**
+     * Update save button enabled/disabled states based on dirty flag
+     */
+    function updateButtonStates() {
+        const container = guardedForm || document.querySelector('[data-unsaved-guard]');
+        if (!container) return;
+
+        // Find save buttons by name attribute
+        const saveButton = container.querySelector('button[name="save_continue"]');
+        const saveExitButton = container.querySelector('button[name="save_exit"]');
+
+        if (saveButton) {
+            // Don't override permission-based disabling
+            if (!saveButton.hasAttribute('data-permission-disabled')) {
+                saveButton.disabled = !isDirty;
+            }
+        }
+
+        if (saveExitButton) {
+            // Don't override permission-based disabling
+            if (!saveExitButton.hasAttribute('data-permission-disabled')) {
+                saveExitButton.disabled = !isDirty;
+            }
         }
     }
 

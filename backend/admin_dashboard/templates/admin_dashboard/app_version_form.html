@@ -25,7 +25,7 @@
                 <h5 class="mb-0"><i class="fas fa-cog me-2"></i>Version Configuration</h5>
             </div>
             <div class="card-body">
-                <form method="post">
+                <form method="post" id="appVersionForm" data-unsaved-guard>
                     {% csrf_token %}
 
                     {% if not is_edit %}
@@ -108,14 +108,8 @@
 
                     <hr>
 
-                    <div class="d-flex gap-2">
-                        <button type="submit" class="btn btn-primary">
-                            <i class="fas fa-save me-2"></i>{% if is_edit %}Save Changes{% else %}Create Config{% endif %}
-                        </button>
-                        <a href="{% url 'admin_dashboard:app_version_list' %}" class="btn btn-outline-secondary">
-                            <i class="fas fa-times me-2"></i>Cancel
-                        </a>
-                    </div>
+                    <!-- Actions -->
+                    {% include 'admin_dashboard/partials/_form_actions.html' with cancel_url="admin_dashboard:app_version_list" is_edit=is_edit entity_name="Config" save_text="Save" %}
                 </form>
             </div>
         </div>

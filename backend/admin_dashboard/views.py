@@ -474,17 +474,40 @@ def show_edit(request, show_id):
                 genre_id = request.POST.get("genre")
                 show.genre_id = int(genre_id) if genre_id else None
 
-                thumbnail_url = request.POST.get("thumbnail_url", "").strip()
-                if thumbnail_url:
-                    show.thumbnail = thumbnail_url
-
                 show.tags = request.POST.get("tags", "").strip() or ""
                 show.trailer_url = request.POST.get("trailer_url", "").strip() or None
                 show.is_coming_soon = request.POST.get("is_coming_soon") == "on"
 
-                show.save()
+                # Build list of fields to update
+                update_fields = [
+                    "title",
+                    "description",
+                    "title_ta",
+                    "description_ta",
+                    "title_te",
+                    "description_te",
+                    "title_kn",
+                    "description_kn",
+                    "title_ml",
+                    "description_ml",
+                    "genre_id",
+                    "tags",
+                    "trailer_url",
+                    "is_coming_soon",
+                ]
+
+                thumbnail_url = request.POST.get("thumbnail_url", "").strip()
+                if thumbnail_url:
+                    show.thumbnail = thumbnail_url
+                    update_fields.append("thumbnail")
+
+                show.save(update_fields=update_fields)
 
                 messages.success(request, f'Show "{show.title}" updated successfully!')
+
+                # Handle Save & Continue vs Save & Exit
+                if "save_continue" in request.POST:
+                    return redirect("admin_dashboard:show_edit", show_id=show.id)
                 return redirect("admin_dashboard:show_detail", show_id=show.id)
         except ValueError:
             pass
@@ -782,11 +805,29 @@ def episode_edit(request, episode_id):
                 episode.unlock_time = unlock_time
                 episode.is_active = request.POST.get("is_active") == "on"
 
-                episode.save()
+                episode.save(
+                    update_fields=[
+                        "title",
+                        "title_ta",
+                        "title_te",
+                        "title_kn",
+                        "title_ml",
+                        "episode_number",
+                        "coin_cost",
+                        "unlock_time",
+                        "is_active",
+                    ]
+                )
 
                 messages.success(
                     request, f'Episode "{episode.title}" updated successfully!'
                 )
+
+                # Handle Save & Continue vs Save & Exit
+                if "save_continue" in request.POST:
+                    return redirect(
+                        "admin_dashboard:episode_edit", episode_id=episode.id
+                    )
                 return redirect("admin_dashboard:episode_detail", episode_id=episode.id)
         except ValueError:
             # Pre-save validation failed, error message already set
@@ -1877,7 +1918,17 @@ def trailer_edit(request, trailer_id):
             trailer.title_ml = request.POST.get("title_ml", "").strip() or None
             trailer.order = int(request.POST.get("order", 0))
             trailer.is_active = request.POST.get("is_active") == "on"
-            trailer.save()
+            trailer.save(
+                update_fields=[
+                    "title",
+                    "title_ta",
+                    "title_te",
+                    "title_kn",
+                    "title_ml",
+                    "order",
+                    "is_active",
+                ]
+            )
 
             messages.success(
                 request, f'Trailer "{trailer.title}" updated successfully!'
@@ -1897,6 +1948,9 @@ def trailer_edit(request, trailer_id):
                 },
             )
 
+            # Handle Save & Continue vs Save & Exit
+            if "save_continue" in request.POST:
+                return redirect("admin_dashboard:trailer_edit", trailer_id=trailer.id)
             return redirect("admin_dashboard:trailer_detail", trailer_id=trailer.id)
         except Exception as e:
             messages.error(request, f"Failed to update trailer: {str(e)}")
@@ -2731,12 +2785,20 @@ def user_edit(request, user_id):
             user.notifications_enabled = (
                 request.POST.get("notifications_enabled") == "on"
             )
-            user.save()
+            # Build update_fields list for PATCH-style update
+            update_fields = [
+                "full_name",
+                "email",
+                "phone_number",
+                "audio_language",
+                "notifications_enabled",
+            ]
+            user.save(update_fields=update_fields)
             messages.success(request, "User profile updated successfully.")
 
         elif action == "toggle_status":
             user.is_active = not user.is_active
-            user.save()
+            user.save(update_fields=["is_active"])
             status = "activated" if user.is_active else "deactivated"
             messages.success(request, f"User account {status} successfully.")
 
@@ -3700,46 +3762,54 @@ def genre_list(request):
 def genre_create(request):
     """Create new genre with multi-language support - Content Manager+ access"""
     if request.method == "POST":
-        name = request.POST.get("name", "").strip()
-        display_order = request.POST.get("display_order", 0)
-        is_active = request.POST.get("is_active") == "on"
+        from admin_dashboard.validators import FormValidator
+
+        # Validate using serializer-style validator
+        validator = FormValidator(request.POST)
+        validator.required("name", "Genre name")
+        validator.max_length("name", 50, "Genre name")
+        validator.unique("name", Genre, label="Genre name")
+        validator.integer("display_order", "Display order")
+        validator.min_value("display_order", 0, "Display order")
+        validator.boolean("is_active")
+
+        # Optional translation fields
+        validator.optional("name_ta")
+        validator.optional("name_te")
+        validator.optional("name_kn")
+        validator.optional("name_ml")
+
+        if not validator.is_valid():
+            from django.conf import settings
+
+            # Re-render form with errors
+            validator.render_errors(request)
+            return render(
+                request,
+                "admin_dashboard/genre_form.html",
+                {"form_data": request.POST, "languages": settings.LANGUAGES},
+            )
+
+        # Get validated data
+        name = validator.cleaned_data["name"]
+        display_order = validator.cleaned_data.get("display_order", 0) or 0
+        is_active = validator.cleaned_data.get("is_active", True)
         tag_image = request.FILES.get("tag_image")
-
-        if not name:
-            messages.error(request, "Genre name is required.")
-            from django.conf import settings
-
-            return render(
-                request,
-                "admin_dashboard/genre_form.html",
-                {"form_data": request.POST, "languages": settings.LANGUAGES},
-            )
-
-        # Check if genre already exists
-        if Genre.objects.filter(name__iexact=name).exists():
-            messages.error(request, f'Genre "{name}" already exists.')
-            from django.conf import settings
-
-            return render(
-                request,
-                "admin_dashboard/genre_form.html",
-                {"form_data": request.POST, "languages": settings.LANGUAGES},
-            )
 
         try:
             genre = Genre.objects.create(
                 # English (required)
                 name=name,
                 # Tamil translation (store NULL if empty)
-                name_ta=request.POST.get("name_ta", "").strip() or None,
+                name_ta=validator.cleaned_data.get("name_ta") or None,
                 # Telugu translation (store NULL if empty)
-                name_te=request.POST.get("name_te", "").strip() or None,
+                name_te=validator.cleaned_data.get("name_te") or None,
                 # Kannada translation (store NULL if empty)
-                name_kn=request.POST.get("name_kn", "").strip() or None,
+                name_kn=validator.cleaned_data.get("name_kn") or None,
                 # Malayalam translation (store NULL if empty)
-                name_ml=request.POST.get("name_ml", "").strip() or None,
+                name_ml=validator.cleaned_data.get("name_ml") or None,
                 # Other fields
-                display_order=int(display_order) if display_order else 0,
+                display_order=display_order,
                 is_active=is_active,
                 tag_image=tag_image,
             )
@@ -3853,9 +3923,22 @@ def genre_edit(request, genre_id):
             # Other fields
             genre.display_order = int(display_order) if display_order else 0
             genre.is_active = is_active
+
+            # Build list of fields to update
+            update_fields = [
+                "name",
+                "name_ta",
+                "name_te",
+                "name_kn",
+                "name_ml",
+                "display_order",
+                "is_active",
+            ]
             if tag_image:
                 genre.tag_image = tag_image
-            genre.save()
+                update_fields.append("tag_image")
+
+            genre.save(update_fields=update_fields)
 
             messages.success(request, f'Genre "{genre.name}" updated successfully.')
 
@@ -3870,6 +3953,9 @@ def genre_edit(request, genre_id):
                 },
             )
 
+            # Handle Save & Continue vs Save & Exit
+            if "save_continue" in request.POST:
+                return redirect("admin_dashboard:genre_edit", genre_id=genre.id)
             return redirect("admin_dashboard:genre_list")
 
         except Exception as e:
@@ -4102,9 +4188,13 @@ def language_edit(request, language_id):
             language.code = code
             language.name = name
             language.native_name = native_name or name
+
+            update_fields = ["code", "name", "native_name"]
             if image:
                 language.image = image
-            language.save()
+                update_fields.append("image")
+
+            language.save(update_fields=update_fields)
 
             messages.success(
                 request, f'Language "{language.name}" updated successfully.'
@@ -4122,6 +4212,11 @@ def language_edit(request, language_id):
                 },
             )
 
+            # Handle Save & Continue vs Save & Exit
+            if "save_continue" in request.POST:
+                return redirect(
+                    "admin_dashboard:language_edit", language_id=language.id
+                )
             return redirect("admin_dashboard:language_list")
 
         except Exception as e:
@@ -5802,7 +5897,14 @@ def feature_flag_edit(request, flag_id):
             flag.scope = scope
             flag.enabled = enabled
             flag.allow_posthog_override = allow_posthog_override
-            flag.save()
+            flag.save(
+                update_fields=[
+                    "description",
+                    "scope",
+                    "enabled",
+                    "allow_posthog_override",
+                ]
+            )
 
             messages.success(
                 request, f'Feature flag "{flag.key}" updated successfully.'
@@ -5822,6 +5924,9 @@ def feature_flag_edit(request, flag_id):
                 },
             )
 
+            # Handle Save & Continue vs Save & Exit
+            if "save_continue" in request.POST:
+                return redirect("admin_dashboard:feature_flag_edit", flag_id=flag.id)
             return redirect("admin_dashboard:feature_flag_list")
 
         except Exception as e:
@@ -6084,7 +6189,15 @@ def config_rule_edit(request, config_id):
             config.scope = scope
             config.description = description
             config.category = category
-            config.save()
+            config.save(
+                update_fields=[
+                    "value",
+                    "value_type",
+                    "scope",
+                    "description",
+                    "category",
+                ]
+            )
 
             messages.success(
                 request, f'Config rule "{config.key}" updated successfully.'
@@ -6105,6 +6218,9 @@ def config_rule_edit(request, config_id):
                 },
             )
 
+            # Handle Save & Continue vs Save & Exit
+            if "save_continue" in request.POST:
+                return redirect("admin_dashboard:config_rule_edit", config_id=config.id)
             return redirect("admin_dashboard:config_rule_list")
 
         except Exception as e:
@@ -6354,7 +6470,15 @@ def app_version_edit(request, config_id):
             config.min_force_update_version = min_force_update_version or "0.0.0"
             config.is_active = is_active
             config.updated_by = request.user
-            config.save()
+            config.save(
+                update_fields=[
+                    "latest_version",
+                    "min_dismissable_version",
+                    "min_force_update_version",
+                    "is_active",
+                    "updated_by",
+                ]
+            )
 
             messages.success(
                 request,
@@ -6375,6 +6499,9 @@ def app_version_edit(request, config_id):
                 },
             )
 
+            # Handle Save & Continue vs Save & Exit
+            if "save_continue" in request.POST:
+                return redirect("admin_dashboard:app_version_edit", config_id=config.id)
             return redirect("admin_dashboard:app_version_list")
 
         except Exception as e:

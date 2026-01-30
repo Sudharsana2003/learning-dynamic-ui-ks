@@ -499,38 +499,59 @@ def cms_user_edit(request, user_id):
     Edit CMS user details (email, password, active status).
     Requires User Admin role or higher.
     """
+    from admin_dashboard.validators import FormValidator
+
     user = get_object_or_404(CustomUser, id=user_id)
 
     if request.method == "POST":
+        # Validate using serializer-style validator
+        validator = FormValidator(request.POST, instance=user)
+        validator.required("email", "Email")
+        validator.email("email", "Email")
+        validator.boolean("is_active")
+
+        # Check email uniqueness (excluding current user)
         email = request.POST.get("email", "").strip()
+        if email and email != user.email:
+            if CustomUser.objects.filter(email=email).exclude(id=user.id).exists():
+                validator.add_error("email", "Email already exists for another user.")
+
+        # Validate password if provided (optional field)
         new_password = request.POST.get("new_password", "").strip()
-        is_active = request.POST.get("is_active") == "on"
+        if new_password:
+            validator.password("new_password", min_length=8)
+
+        if not validator.is_valid():
+            validator.render_errors(request)
+            return render(
+                request, "admin_dashboard/cms_user_edit.html", {"cms_user": user}
+            )
+
+        # Track which fields are modified (PATCH-style updates)
+        update_fields = ["is_active"]
 
         try:
             # Update email if changed
-            if email and email != user.email:
-                # Check if email already exists
-                if CustomUser.objects.filter(email=email).exclude(id=user.id).exists():
-                    messages.error(request, "Email already exists for another user.")
-                    return redirect("admin_dashboard:cms_user_edit", user_id=user.id)
-
-                user.email = email
+            validated_email = validator.cleaned_data["email"]
+            if validated_email != user.email:
+                user.email = validated_email
+                update_fields.append("email")
 
             # Update password if provided
             if new_password:
-                if len(new_password) < 8:
-                    messages.error(
-                        request, "Password must be at least 8 characters long."
-                    )
-                    return redirect("admin_dashboard:cms_user_edit", user_id=user.id)
-
                 user.set_password(new_password)
+                update_fields.append("password")
 
             # Update active status
-            user.is_active = is_active
-            user.save()
+            user.is_active = validator.cleaned_data["is_active"]
+
+            user.save(update_fields=update_fields)
 
             messages.success(request, f"CMS user {user.email} updated successfully.")
+
+            # Handle Save & Continue vs Save & Exit
+            if "save_continue" in request.POST:
+                return redirect("admin_dashboard:cms_user_edit", user_id=user.id)
             return redirect("admin_dashboard:cms_user_detail", user_id=user.id)
 
         except Exception as e:
@@ -574,7 +595,7 @@ def cms_user_delete(request, user_id):
         # Remove CMS access and roles
         user.allow_cms_login = False
         user.is_active = False
-        user.save()
+        user.save(update_fields=["allow_cms_login", "is_active"])
 
         UserCMSRole.objects.filter(user=user).delete()
 

@@ -156,25 +156,7 @@
                     </div>
 
                     <!-- Actions -->
-                    <div class="d-flex gap-2">
-                        <button type="submit" class="btn btn-primary"
-                                {% if is_edit and not user_permissions.content.can_update %}disabled{% elif not is_edit and not user_permissions.content.can_create %}disabled{% endif %}>
-                            <i class="fas fa-save me-2"></i>
-                            {% if is_edit %}Update Genre{% else %}Create Genre{% endif %}
-                        </button>
-                        <a href="{% url 'admin_dashboard:genre_list' %}" class="btn btn-secondary">
-                            <i class="fas fa-times me-2"></i>Cancel
-                        </a>
-                        {% if is_edit and not user_permissions.content.can_update %}
-                        <span class="text-muted ms-2 align-self-center">
-                            <i class="fas fa-info-circle me-1"></i>View-only mode (no edit permission)
-                        </span>
-                        {% elif not is_edit and not user_permissions.content.can_create %}
-                        <span class="text-muted ms-2 align-self-center">
-                            <i class="fas fa-info-circle me-1"></i>View-only mode (no create permission)
-                        </span>
-                        {% endif %}
-                    </div>
+                    {% include 'admin_dashboard/partials/_form_actions.html' with cancel_url="admin_dashboard:genre_list" is_edit=is_edit entity_name="Genre" can_update=user_permissions.content.can_update can_create=user_permissions.content.can_create %}
                 </form>
             </div>
         </div>

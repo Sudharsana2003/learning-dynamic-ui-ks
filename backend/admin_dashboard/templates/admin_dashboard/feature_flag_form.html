@@ -133,15 +133,7 @@
                     </div>
 
                     <!-- Actions -->
-                    <div class="d-flex gap-2">
-                        <button type="submit" class="btn btn-primary">
-                            <i class="fas fa-save me-2"></i>
-                            {% if is_edit %}Update Flag{% else %}Create Flag{% endif %}
-                        </button>
-                        <a href="{% url 'admin_dashboard:feature_flag_list' %}" class="btn btn-secondary">
-                            <i class="fas fa-times me-2"></i>Cancel
-                        </a>
-                    </div>
+                    {% include 'admin_dashboard/partials/_form_actions.html' with cancel_url="admin_dashboard:feature_flag_list" is_edit=is_edit entity_name="Flag" %}
                 </form>
             </div>
         </div>

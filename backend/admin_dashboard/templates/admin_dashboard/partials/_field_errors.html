@@ -1,0 +1,20 @@
+{#
+    Inline Field Error Display Partial
+
+    Usage in forms:
+    <div class="mb-3">
+        <label for="email" class="form-label">Email</label>
+        <input type="email" class="form-control" id="email" name="email" required>
+        {% include 'admin_dashboard/partials/_field_errors.html' with field_name='email' %}
+    </div>
+
+    For server-side errors passed via context:
+    {% include 'admin_dashboard/partials/_field_errors.html' with field_name='email' errors=form_errors %}
+
+    The validation.js module will auto-inject client-side errors into .invalid-feedback divs.
+#}
+<div class="invalid-feedback" id="{{ field_name }}_error" style="display: none;">
+    {% if errors and field_name in errors %}
+        {{ errors|get:field_name|first }}
+    {% endif %}
+</div>
