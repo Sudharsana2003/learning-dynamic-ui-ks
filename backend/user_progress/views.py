@@ -2385,9 +2385,9 @@ def get_episodes_list(request, show_id):
     Get minimal episode list for a show with locked status for current user
     """
     # Filter for active episodes, check is_streamable via Python since it's a property
-    all_episodes = Episode.objects.filter(show_id=show_id, is_active=True).order_by(
-        "episode_number"
-    )
+    all_episodes = Episode.objects.filter(
+        show_id=show_id, is_active=True, show__is_active=True
+    ).order_by("episode_number")
     # Filter to only streamable episodes
     episodes = [ep for ep in all_episodes if ep.is_streamable]
     serializer = EpisodeListSerializer(
@@ -2413,9 +2413,11 @@ def get_trailers_list(request, show_id):
     )
 
     # Filter for active trailers
-    all_trailers = Trailer.objects.filter(show_id=show_id, is_active=True).order_by(
-        "order"
-    )
+    all_trailers = Trailer.objects.filter(
+        show_id=show_id,
+        is_active=True,
+        show__is_active=True,
+    ).order_by("order")
 
     # Filter to only trailers that:
     # 1. Are streamable
@@ -2452,7 +2454,9 @@ class FollowingShowsView(APIView):
     # GET /following/shows/
     def get(self, request):
         saved_qs = (
-            SavedShow.objects.filter(user=request.user)
+            SavedShow.objects.filter(
+                user=request.user, show__is_active=True, show__is_coming_soon=False
+            )
             .select_related("show")
             .order_by("-created_at")
         )
@@ -2596,7 +2600,12 @@ def continue_watching_episodes(request):
 
     # Get all shows that have been watched, applying genre filter if specified
     watched_shows_qs = (
-        EpisodeResumeState.objects.filter(user=request.user, watch_percentage__gt=0)
+        EpisodeResumeState.objects.filter(
+            user=request.user,
+            watch_percentage__gt=0,
+            episode__show__is_active=True,
+            episode__show__is_coming_soon=False,
+        )
         .values_list("episode__show", flat=True)
         .distinct()
     )
@@ -2610,7 +2619,9 @@ def continue_watching_episodes(request):
 
     data = []
     for show_id in watched_shows:
-        show = Show.objects.filter(id=show_id, is_active=True).first()
+        show = Show.objects.filter(
+            id=show_id, is_active=True, is_coming_soon=False
+        ).first()
 
         # Skip if show is not active
         if not show:
@@ -2636,7 +2647,9 @@ def continue_watching_episodes(request):
         # Get the most recently watched episode for this show
         most_recent_state = (
             EpisodeResumeState.objects.filter(
-                user=request.user, episode__show=show, watch_percentage__gt=0
+                user=request.user,
+                episode__show=show,
+                watch_percentage__gt=0,
             )
             .order_by("-last_watched_at")
             .first()
@@ -2704,7 +2717,12 @@ def continue_watching_series(request):
 
     # Get all shows that have been watched, applying genre filter if specified
     watched_shows_qs = (
-        EpisodeResumeState.objects.filter(user=request.user, watch_percentage__gt=0)
+        EpisodeResumeState.objects.filter(
+            user=request.user,
+            watch_percentage__gt=0,
+            episode__show__is_active=True,
+            episode__show__is_coming_soon=False,
+        )
         .values_list("episode__show", flat=True)
         .distinct()
     )
@@ -2725,7 +2743,9 @@ def continue_watching_series(request):
             continue
         seen_shows.add(show_id)
 
-        show = Show.objects.filter(id=show_id, is_active=True).first()
+        show = Show.objects.filter(
+            id=show_id, is_active=True, is_coming_soon=False
+        ).first()
 
         # Skip if show is not active
         if not show:
@@ -2751,7 +2771,9 @@ def continue_watching_series(request):
         # Get the most recently watched episode for this show
         most_recent_state = (
             EpisodeResumeState.objects.filter(
-                user=request.user, episode__show=show, watch_percentage__gt=0
+                user=request.user,
+                episode__show=show,
+                watch_percentage__gt=0,
             )
             .order_by("-last_watched_at")
             .first()
@@ -2879,7 +2901,12 @@ def watch_again_series(request):
 
     # Get all shows that have been watched, applying genre filter if specified
     watched_shows_qs = (
-        EpisodeResumeState.objects.filter(user=request.user, watch_percentage__gt=0)
+        EpisodeResumeState.objects.filter(
+            user=request.user,
+            watch_percentage__gt=0,
+            episode__show__is_active=True,
+            episode__show__is_coming_soon=False,
+        )
         .values_list("episode__show", flat=True)
         .distinct()
     )
@@ -2901,7 +2928,9 @@ def watch_again_series(request):
             continue
         seen_shows.add(show_id)
 
-        show = Show.objects.filter(id=show_id, is_active=True).first()
+        show = Show.objects.filter(
+            id=show_id, is_active=True, is_coming_soon=False
+        ).first()
 
         # Skip if show is not active
         if not show:
@@ -2995,7 +3024,10 @@ def watch_again_episodes(request):
 
     # Get completed episodes sorted by most recently completed, applying genre filter if specified
     completed_episodes_qs = EpisodeResumeState.objects.filter(
-        user=request.user, is_completed=True
+        user=request.user,
+        is_completed=True,
+        episode__show__is_active=True,
+        episode__show__is_coming_soon=False,
     ).select_related("episode", "episode__show")
 
     if genre_filter:
