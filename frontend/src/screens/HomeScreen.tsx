@@ -40,6 +40,7 @@ import { getResponsiveSpacing } from '../utils/responsiveUtils';
 import { trackScreenView } from '../services/posthog';
 import { useFocusEffect } from '@react-navigation/native';
 import { useRef } from 'react';
+import AppUpdatePopUp from '../components/AppUpdatePopUp';
 
 type Section = {
   key: string;
@@ -68,6 +69,7 @@ const HomeScreen = () => {
   const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const [appUpdateVisible, setAppUpdateVisible] = useState(false);
 
   // Toast hook for purchase success
   const { toastOpacity, toastMessage, toastSubMessage, showToast } = usePurchaseToast();
@@ -522,6 +524,11 @@ const HomeScreen = () => {
             <Text style={styles.tempButtonText}>Daily Check-In</Text>
           </TouchableOpacity>*/}
 
+          {/* TEMP APP UPDATE BUTTON */}
+          {/* <TouchableOpacity style={styles.tempButton} onPress={() => setAppUpdateVisible(true)}>
+            <Text style={styles.tempButtonText}>Show App Update Popup</Text>
+          </TouchableOpacity>*/}
+
           {/* Continue Watching Section - available in all genres */}
           <ContinueWatchingSection
             key="home-continue-watching"
@@ -566,6 +573,8 @@ const HomeScreen = () => {
       isFocused,
       handleReservePress,
       navigation,
+      styles,
+      setAppUpdateVisible,
     ]
   );
 
@@ -697,6 +706,13 @@ const HomeScreen = () => {
         <DailyCheckInPopUp
           visible={dailyCheckInVisible}
           onClose={() => setDailyCheckInVisible(false)}
+        />
+        <AppUpdatePopUp
+          visible={appUpdateVisible}
+          onClose={() => setAppUpdateVisible(false)}
+          onUpdatePress={() => {
+            setAppUpdateVisible(false);
+          }}
         />
       </View>
     </ErrorBoundary>

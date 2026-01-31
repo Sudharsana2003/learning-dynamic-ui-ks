@@ -420,5 +420,11 @@
     "daily_check_in": "Check in daily to earn more!"
   }
 }
+  },
+    "app_update_popup": {
+    "title": "App Update Available",
+    "description": "Update now for a smooth experience.",
+    "update_now": "Update Now",
+    "remind_later": "Remind me Later"
   }
 }

@@ -515,5 +515,11 @@
     "message": "A new version ({{version}}) is available. Update now for the best experience.",
     "update_button": "Update",
     "later_button": "Later"
+  },
+  "app_update_popup": {
+    "title": "App Update Available",
+    "description": "Update now for a smooth experience.",
+    "update_now": "Update Now",
+    "remind_later": "Remind me Later"
   }
 }
