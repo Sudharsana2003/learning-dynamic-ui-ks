@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
-import { Text, StatusBar, Platform, Linking } from 'react-native';
+import { Text, StatusBar, Platform, Linking, AppState } from 'react-native';
 import { NavigationContainer, useNavigationContainerRef } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
@@ -82,12 +82,12 @@ import { ThemeSync } from "./src/components/ThemeSync";
 import { registerForPushNotificationsAsync } from "./utils/notificationUtils";
 // @ts-ignore
 import { registerAllPushTokens } from "./services/notificationsAPI";
-import { getNotificationPreference } from "./src/utils/notificationPreferences";
+import { syncNotificationPreferenceFromServer } from "./src/utils/notificationPreferences";
 import * as Notifications from "expo-notifications";
 import { useEpisodePushDeeplink } from "./src/hooks/useEpisodePushDeeplink";
 import { performCacheCleanup } from "./src/utils/cacheManager";
 import { useVersionCheck } from "./src/hooks/useVersionCheck";
-import { openAppStore } from "@components/ForcedUpdateScreen";
+import { openAppStore } from "./src/components/ForcedUpdateScreen";
 import { useTranslation } from "react-i18next";
 
 const Stack = createNativeStackNavigator();
@@ -368,55 +368,43 @@ export default function App() {
       return;
     }
     let mounted = true;
-    const setupNotifications = async () => {
-      try {
-        // Check user's notification preference first
-        const notificationsEnabled = await getNotificationPreference();
+    let appStateSubscription: any = null;
+    let tokenChangeSubscription: any = null;
+    let registrationInProgress = false;
 
-        if (!notificationsEnabled) {
-          console.log('Notifications disabled by user preference - skipping token registration');
-          return;
-        }
+    const registerTokens = async () => {
+      if (!mounted || registrationInProgress) return;
+
+      registrationInProgress = true;
+      try {
+        const notificationsEnabled = await syncNotificationPreferenceFromServer();
+        if (!notificationsEnabled) return;
 
         const tokens = await registerForPushNotificationsAsync();
-        console.log('Obtained push tokens:', tokens);
+        if (!tokens.fcmToken && !tokens.expoToken) return;
 
-        if ((tokens.fcmToken || tokens.expoToken) && mounted) {
-          try {
-            // Register both tokens non-blocking - failure of one doesn't affect the other
-            const results = await registerAllPushTokens(
-              tokens.fcmToken,
-              tokens.expoToken,
-              Platform.OS
-            );
-
-            if (results.fcm) {
-              console.log('✓ Push notification setup completed with dual token support');
-            } else if (results.expo) {
-              console.log('✓ Push notification setup completed with Expo token');
-            }
-          } catch (apiErr: any) {
-            console.error(
-              'Failed to register FCM/Push token',
-              apiErr?.response?.data || apiErr.message
-            );
-          }
+        if (mounted) {
+          await registerAllPushTokens(tokens.fcmToken, tokens.expoToken, Platform.OS);
         }
       } catch (e) {
-        console.log('Notification setup error', e);
+        console.error('Push notification registration failed:', e);
+      } finally {
+        registrationInProgress = false;
       }
     };
-    setupNotifications();
 
-    const notificationListener = Notifications.addNotificationReceivedListener(
-      (notification: Notifications.Notification) => {
-        console.log('Notification received:', notification);
-      }
-    );
+    registerTokens();
+
+    appStateSubscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') registerTokens();
+    });
+
+    tokenChangeSubscription = Notifications.addPushTokenListener(() => registerTokens());
 
     return () => {
       mounted = false;
-      notificationListener.remove();
+      appStateSubscription?.remove();
+      tokenChangeSubscription?.remove();
     };
   }, [isAuthenticated]);
 

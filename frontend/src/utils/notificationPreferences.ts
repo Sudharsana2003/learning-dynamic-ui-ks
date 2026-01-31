@@ -77,3 +77,13 @@ export const getNotificationPreferenceFromServer = async (): Promise<boolean> =>
     throw error;
   }
 };
+
+export const syncNotificationPreferenceFromServer = async (): Promise<boolean> => {
+  try {
+    const serverPreference = await getNotificationPreferenceFromServer();
+    await setNotificationPreference(serverPreference);
+    return serverPreference;
+  } catch (error) {
+    return await getNotificationPreference();
+  }
+};
