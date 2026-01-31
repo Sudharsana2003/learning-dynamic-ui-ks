@@ -475,7 +475,6 @@ def show_edit(request, show_id):
                 show.genre_id = int(genre_id) if genre_id else None
 
                 show.tags = request.POST.get("tags", "").strip() or ""
-                show.trailer_url = request.POST.get("trailer_url", "").strip() or None
                 show.is_coming_soon = request.POST.get("is_coming_soon") == "on"
 
                 # Build list of fields to update
@@ -492,7 +491,6 @@ def show_edit(request, show_id):
                     "description_ml",
                     "genre_id",
                     "tags",
-                    "trailer_url",
                     "is_coming_soon",
                 ]
 
