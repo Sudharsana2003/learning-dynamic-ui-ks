@@ -11,11 +11,11 @@
                 <a href="{% url 'admin_dashboard:show_edit' show.id %}" class="btn btn-sm btn-success">
                     <i class="fas fa-edit"></i> Edit Show
                 </a>
-                <a href="{% url 'admin_dashboard:episode_create' show.id %}" class="btn btn-sm btn-primary">
-                    <i class="fas fa-plus"></i> Add Episode
-                </a>
                 <a href="{% url 'admin_dashboard:trailer_list' show.id %}" class="btn btn-sm btn-info">
                     <i class="fas fa-video"></i> Manage Trailers
+                </a>
+                <a href="{% url 'admin_dashboard:season_list' show.id %}" class="btn btn-sm btn-warning">
+                    <i class="fas fa-layer-group"></i> Manage Seasons
                 </a>
             {% endif %}
             <a href="{% url 'admin_dashboard:show_list' %}" class="btn btn-sm btn-outline-secondary">
@@ -91,14 +91,49 @@
     </div>
 </div>
 
+<!-- Season Filter Info Banner -->
+{% if selected_season_id %}
+<div class="alert alert-primary alert-dismissible fade show" role="alert">
+    <i class="fas fa-filter me-2"></i>
+    {% if selected_season_id == 'no_season' %}
+        Showing episodes <strong>without a season</strong>
+    {% else %}
+        {% for season in seasons %}
+            {% if season.id|stringformat:"s" == selected_season_id %}
+                Showing episodes from <strong>Season {{ season.number }}: {{ season.title }}</strong>
+            {% endif %}
+        {% endfor %}
+    {% endif %}
+    <a href="?" class="ms-2 text-decoration-underline">Clear filter</a>
+    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+</div>
+{% endif %}
+
 <!-- Episodes List -->
 <div class="card mt-4">
     <div class="card-header d-flex justify-content-between align-items-center">
-        <h5 class="card-title mb-0">Episodes</h5>
+        <div class="d-flex align-items-center gap-3">
+            <h5 class="card-title mb-0">Episodes</h5>
+            {% if seasons %}
+            <select class="form-select form-select-sm" style="width: auto; min-width: 200px;" onchange="filterBySeason(this.value)">
+                <option value="">All Seasons</option>
+                {% for season in seasons %}
+                <option value="{{ season.id }}" {% if selected_season_id == season.id|stringformat:'s' %}selected{% endif %}>
+                    Season {{ season.number }}: {{ season.title|truncatechars:30 }}
+                </option>
+                {% endfor %}
+            </select>
+            {% endif %}
+        </div>
         {% if user_role != 'Read Only' %}
-            <a href="{% url 'admin_dashboard:episode_create' show.id %}" class="btn btn-sm btn-primary">
-                <i class="fas fa-plus"></i> Add Episode
-            </a>
+            <div class="btn-group">
+                <a href="{% url 'admin_dashboard:season_create' show.id %}" class="btn btn-sm btn-warning">
+                    <i class="fas fa-plus"></i> Add Season
+                </a>
+                <a href="{% url 'admin_dashboard:episode_create' show.id %}" class="btn btn-sm btn-primary">
+                    <i class="fas fa-plus"></i> Add Episode
+                </a>
+            </div>
         {% endif %}
     </div>
     <div class="card-body">
@@ -289,10 +324,10 @@
                     <ul class="pagination justify-content-center">
                         {% if episodes.has_previous %}
                             <li class="page-item">
-                                <a class="page-link" href="?page=1">First</a>
+                                <a class="page-link" href="?page=1{% if selected_season_id %}&season={{ selected_season_id }}{% endif %}">First</a>
                             </li>
                             <li class="page-item">
-                                <a class="page-link" href="?page={{ episodes.previous_page_number }}">Previous</a>
+                                <a class="page-link" href="?page={{ episodes.previous_page_number }}{% if selected_season_id %}&season={{ selected_season_id }}{% endif %}">Previous</a>
                             </li>
                         {% endif %}
 
@@ -304,10 +339,10 @@
 
                         {% if episodes.has_next %}
                             <li class="page-item">
-                                <a class="page-link" href="?page={{ episodes.next_page_number }}">Next</a>
+                                <a class="page-link" href="?page={{ episodes.next_page_number }}{% if selected_season_id %}&season={{ selected_season_id }}{% endif %}">Next</a>
                             </li>
                             <li class="page-item">
-                                <a class="page-link" href="?page={{ episodes.paginator.num_pages }}">Last</a>
+                                <a class="page-link" href="?page={{ episodes.paginator.num_pages }}{% if selected_season_id %}&season={{ selected_season_id }}{% endif %}">Last</a>
                             </li>
                         {% endif %}
                     </ul>
@@ -483,6 +518,25 @@
             font-size: 10px;
         }
     }
+    .season-card {
+        transition: transform 0.2s, box-shadow 0.2s;
+        border-left: 4px solid #0d6efd;
+        height: 100%;
+    }
+
+    .season-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+    }
+
+    .season-card.opacity-50 {
+        opacity: 0.5;
+        border-left-color: #6c757d;
+    }
+
+    .season-card.opacity-50:hover {
+        opacity: 0.7;
+    }
 </style>
 {% endblock %}
 
@@ -599,5 +653,46 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     });
 });
+
+function filterBySeason(seasonId) {
+    const url = new URL(window.location);
+    if (seasonId) {
+        url.searchParams.set('season', seasonId);
+    } else {
+        url.searchParams.delete('season');
+    }
+    url.searchParams.delete('page');
+    window.location.href = url.toString();
+}
+
+function toggleSeasonActive(seasonId, seasonTitle, isActive) {
+    const action = isActive ? 'deactivate' : 'activate';
+    const message = `Are you sure you want to ${action} season "${seasonTitle}"?\n\nThis will ${isActive ? 'hide' : 'show'} the season and all its episodes in the app.`;
+
+    if (!confirm(message)) {
+        return;
+    }
+
+    fetch(`/dashboard/seasons/${seasonId}/toggle-active/`, {
+        method: 'POST',
+        headers: {
+            'X-CSRFToken': '{{ csrf_token }}',
+            'Content-Type': 'application/json'
+        }
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            showAlert('success', data.message);
+            setTimeout(() => window.location.reload(), 1000);
+        } else {
+            showAlert('error', data.message);
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        showAlert('error', 'Failed to toggle season status');
+    });
+}
 </script>
 {% endblock %}

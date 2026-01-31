@@ -148,57 +148,7 @@ const BottomSheet: React.FC<Props> = ({
     }
   }, [visible]);
 
-  const panResponder = useRef(
-    PanResponder.create({
-      onStartShouldSetPanResponder: () => false,
-      onMoveShouldSetPanResponder: (_, gestureState) => {
-        return Math.abs(gestureState.dy) > 5;
-      },
-      onPanResponderGrant: () => {
-        if (enableHapticsRef.current) {
-          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-        }
-      },
-      onPanResponderMove: (_, gestureState) => {
-        if (gestureState.dy > 0) {
-          // Dragging down - follow finger
-          slideAnim.setValue(gestureState.dy);
-        } else if (gestureState.dy < -20) {
-          // Swiping up - bounce effect to indicate boundary
-          Animated.sequence([
-            Animated.spring(bounceAnim, {
-              toValue: -15,
-              useNativeDriver: true,
-              tension: 300,
-              friction: 10,
-            }),
-            Animated.spring(bounceAnim, {
-              toValue: 0,
-              useNativeDriver: true,
-              tension: 300,
-              friction: 10,
-            }),
-          ]).start();
-        }
-      },
-      onPanResponderRelease: (_, gestureState) => {
-        if (gestureState.dy > 50 || gestureState.vy > 0.5) {
-          // Close if dragged down enough or with sufficient velocity
-          closeWithAnimation();
-        } else {
-          // Snap back to open position
-          Animated.timing(slideAnim, {
-            toValue: 0,
-            duration: 200,
-            useNativeDriver: true,
-          }).start();
-        }
-      },
-      onPanResponderTerminationRequest: () => true,
-    })
-  ).current;
-
-  // Separate pan responder for drag handle - always captures touch
+  // Pan responder for drag handle - captures touch for swipe-to-dismiss
   const handlePanResponder = useRef(
     PanResponder.create({
       onStartShouldSetPanResponder: () => true,
@@ -316,6 +266,7 @@ const styles = StyleSheet.create({
     paddingTop: 12,
     paddingBottom: 35,
     width: '100%',
+    zIndex: 1001,
   },
   dragHandleArea: {
     width: '100%',

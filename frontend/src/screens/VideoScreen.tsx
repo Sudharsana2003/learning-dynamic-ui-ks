@@ -25,7 +25,8 @@ import LanguageSelectionModal from '../components/video/LanguageSelectionModal';
 import QualitySelectionModal from '../components/video/QualitySelectionModal';
 import VideoLoadingScreen from '../components/video/VideoLoadingScreen';
 import PlaylistIcon from '@assets/videoPlayer/episodPlayIcon.svg';
-import EpisodesModal from '@components/video/EpisodesModal';
+import EpisodesModalEnhanced from '@components/video/EpisodesModalEnhanced';
+import SeasonPickerModal from '@components/video/SeasonPickerModal';
 import UnlockEpisodeModal from '@components/video/UnlockEpisodeModal';
 import UnlockSuccessModal from '@components/video/UnlockSuccessModal';
 import BuyCoinsModal from '@components/video/BuyCoinsModal';
@@ -180,6 +181,9 @@ const VideoScreen = ({
   const [qualityVisible, setQualityVisible] = useState(false);
   const [episodesVisible, setEpisodesVisible] = useState(false);
   const [languageVisible, setLanguageVisible] = useState(false);
+  const [seasonPickerVisible, setSeasonPickerVisible] = useState(false);
+  const [seasonsData, setSeasonsData] = useState<any[]>([]);
+  const [selectedSeasonNumber, setSelectedSeasonNumber] = useState<number>(1);
   // selectedLanguage now comes from context - see useUserPreferences below
   const [selectedQuality, setSelectedQuality] = useState(DEFAULT_QUALITY);
   const [availableQualities, setAvailableQualities] = useState<string[]>([]);
@@ -1221,7 +1225,9 @@ const VideoScreen = ({
 
   // Handles episode unlock with coin payment
   const handleUnlock = async () => {
-    if (!currentEpisode) return;
+    if (!currentEpisode) {
+      return;
+    }
 
     const coinCost = currentEpisode.coin_cost || 0;
 
@@ -1238,6 +1244,10 @@ const VideoScreen = ({
 
       // Refresh playback data for this episode to update has_access flag
       await refreshPlaybackData?.(currentEpisode.id);
+      if (episodesVisible) {
+        setEpisodesVisible(false);
+        setTimeout(() => setEpisodesVisible(true), 100);
+      }
     } catch (error: any) {
       // Rollback optimistic balance deduction on failure
       refreshBalance(true);
@@ -1756,18 +1766,44 @@ const VideoScreen = ({
         />
 
         {/* Episodes Drawer */}
-        <EpisodesModal
-          visible={episodesVisible}
-          onClose={handleEpisodesModalClose}
-          episodes={episodes}
-          onEpisodePress={(ep) => {
-            setEpisodesVisible(false);
-            onSelectEpisode?.(ep.id);
+        {episodes[0]?.show?.id && (
+          <EpisodesModalEnhanced
+            visible={episodesVisible}
+            onClose={handleEpisodesModalClose}
+            showId={episodes[0].show.id}
+            onEpisodePress={(ep) => {
+              setEpisodesVisible(false);
+              onSelectEpisode?.(ep.id);
+            }}
+            onRefreshEpisodes={onRefreshEpisodes}
+            refreshPlaybackData={refreshPlaybackData}
+            onPauseVideo={safePause}
+            onResumeVideo={safePlay}
+            onRequestUnlockModal={(episode) => {
+              setCurrentEpisode(episode);
+              modalStateMachine.transitionToModal('unlock', episode);
+            }}
+            onRequestSeasonPicker={(seasons, selectedSeason) => {
+              setSeasonsData(seasons);
+              setSelectedSeasonNumber(selectedSeason);
+              setEpisodesVisible(false); // Close episodes modal first (iOS nested modal issue)
+              setTimeout(() => setSeasonPickerVisible(true), 350); // Open season picker after close animation
+            }}
+            selectedSeasonNumberProp={selectedSeasonNumber}
+          />
+        )}
+
+        <SeasonPickerModal
+          visible={seasonPickerVisible}
+          onClose={() => {
+            setSeasonPickerVisible(false);
+            setTimeout(() => setEpisodesVisible(true), 350); // Reopen episodes modal
           }}
-          showTitle={episodes[0]?.show?.title}
-          genre={episodes[0]?.show?.genre?.name}
-          onRefreshEpisodes={onRefreshEpisodes}
-          refreshPlaybackData={refreshPlaybackData}
+          seasons={seasonsData}
+          selectedSeasonNumber={selectedSeasonNumber}
+          onSelectSeason={(seasonNumber) => {
+            setSelectedSeasonNumber(seasonNumber);
+          }}
         />
 
         {/* Unlock Episode Modal */}

@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { View, StyleSheet, Animated } from 'react-native';
+import { View, StyleSheet, Animated, Pressable } from 'react-native';
 import GlobalText from '../common/GlobalText';
-import Modal from 'react-native-modal';
 import { typography } from 'theme/typography';
 import InfoIcon from '@assets/videoPlayer/episodeDrawerIcons/InfoIcon';
 import { useTheme } from '../../contexts/ThemeContext';
@@ -64,47 +63,52 @@ const UnlockTooltip: React.FC<UnlockTooltipProps> = ({ visible, onClose }) => {
   if (!mounted) return null;
 
   return (
-    <Modal
-      isVisible={visible}
-      animationIn="fadeIn"
-      animationOut="fadeOut"
-      backdropOpacity={0.5}
-      onBackdropPress={handleClose}
-      onBackButtonPress={handleClose}
-      style={styles.modal}
-    >
-      <View>
-        <Animated.View
-          style={[
-            styles.container,
-            {
-              backgroundColor: colors.border.primary,
-              opacity,
-              transform: [{ translateY }],
-            },
-          ]}
-        >
-          <View style={styles.contentRow}>
-            <InfoIcon size={24} color={colors.text.primary} />
-            <View style={{ marginLeft: 10 }}>
-              <GlobalText style={[typography.bodyText, { color: colors.text.primary }]}>
-                Unlock previous episodes first
-              </GlobalText>
-              <GlobalText
-                style={[typography.smallText, { marginTop: 4, color: colors.text.secondary }]}
-              >
-                The stories in between are also so interesting, Don’t miss out!
-              </GlobalText>
-            </View>
+    <View style={styles.overlay}>
+      <Pressable style={styles.backdrop} onPress={handleClose} />
+      <Animated.View
+        style={[
+          styles.container,
+          {
+            backgroundColor: colors.border.primary,
+            opacity,
+            transform: [{ translateY }],
+          },
+        ]}
+      >
+        <View style={styles.contentRow}>
+          <InfoIcon size={24} color={colors.text.primary} />
+          <View style={{ marginLeft: 10 }}>
+            <GlobalText style={typography.bodyText}>Unlock previous episodes first</GlobalText>
+            <GlobalText style={[typography.smallText, { marginTop: 4 }]}>
+              The stories in between are also so interesting, Don’t miss out!
+            </GlobalText>
           </View>
-        </Animated.View>
-      </View>
-    </Modal>
+        </View>
+      </Animated.View>
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
-  modal: { justifyContent: 'center', alignItems: 'center' },
+  overlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    justifyContent: 'center',
+    alignItems: 'center',
+    zIndex: 150,
+    elevation: 150,
+  },
+  backdrop: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+  },
   container: {
     borderRadius: 8,
     width: '100%',

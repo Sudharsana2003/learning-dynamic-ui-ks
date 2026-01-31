@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useRef } from 'react';
-import { View, StyleSheet } from 'react-native';
+import { View, StyleSheet, Pressable } from 'react-native';
 import GlobalText from '../common/GlobalText';
-import Modal from 'react-native-modal';
 import LottieView from 'lottie-react-native';
 import CoinIcon from '@assets/videoPlayer/episodeDrawerIcons/CoinIcon.svg';
 import { typography } from '../../theme/typography';
@@ -31,7 +30,19 @@ const UnlockSuccessModal: React.FC<UnlockSuccessModalProps> = ({
   );
 
   const onCloseRef = useRef(onClose);
+  const onModalHideRef = useRef(onModalHide);
   onCloseRef.current = onClose;
+  onModalHideRef.current = onModalHide;
+  const prevVisibleRef = useRef(visible);
+
+  useEffect(() => {
+    const wasVisible = prevVisibleRef.current;
+    prevVisibleRef.current = visible;
+
+    if (wasVisible && !visible && onModalHideRef.current) {
+      onModalHideRef.current();
+    }
+  }, [visible]);
 
   // Auto-close after 3s
   useEffect(() => {
@@ -42,18 +53,11 @@ const UnlockSuccessModal: React.FC<UnlockSuccessModalProps> = ({
     return () => clearTimeout(t);
   }, [visible]);
 
+  if (!visible) return null;
+
   return (
-    <Modal
-      isVisible={visible}
-      hasBackdrop={true}
-      backdropOpacity={0}
-      animationIn="fadeIn"
-      animationOut="fadeOut"
-      style={styles.modal}
-      onBackButtonPress={onClose}
-      onBackdropPress={onClose}
-      onModalHide={onModalHide}
-    >
+    <View style={styles.overlay}>
+      <Pressable style={styles.backdrop} onPress={onClose} />
       <View style={[styles.squareContainer, { backgroundColor: `${colors.background.primary}80` }]}>
         {/* Lottie Animation */}
         <LottieView
@@ -85,15 +89,29 @@ const UnlockSuccessModal: React.FC<UnlockSuccessModalProps> = ({
           </GlobalText>
         </View>
       </View>
-    </Modal>
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
-  modal: {
+  overlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
     justifyContent: 'center',
     alignItems: 'center',
-    margin: 0,
+    zIndex: 250,
+    elevation: 250,
+  },
+  backdrop: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0, 0, 0, 0)',
   },
   squareContainer: {
     borderRadius: 24,

@@ -1,0 +1,209 @@
+{% extends 'admin_dashboard/base.html' %}
+{% load static %}
+
+{% block title %}{% if mode == 'edit' %}Edit{% else %}Create{% endif %} Season - {{ show.title }} - Kadhai Shorts Admin{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="{% url 'admin_dashboard:dashboard_home' %}">Dashboard</a></li>
+            <li class="breadcrumb-item"><a href="{% url 'admin_dashboard:show_list' %}">Shows</a></li>
+            <li class="breadcrumb-item"><a href="{% url 'admin_dashboard:show_detail' show.id %}">{{ show.title }}</a></li>
+            <li class="breadcrumb-item active">{% if mode == 'edit' %}Edit{% else %}Create{% endif %} Season</li>
+        </ol>
+    </nav>
+    <h2>
+        <i class="fas fa-{% if mode == 'edit' %}edit{% else %}plus{% endif %} me-2"></i>
+        {% if mode == 'edit' %}Edit Season {{ season.number }}{% else %}Create New Season{% endif %}
+    </h2>
+    <p class="text-muted">For show: <strong>{{ show.title }}</strong></p>
+</div>
+
+<div class="row">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">Season Information</h5>
+            </div>
+            <div class="card-body">
+                <form method="post" id="seasonForm" data-unsaved-guard>
+                    {% csrf_token %}
+
+                    <!-- Season Number -->
+                    <div class="mb-3">
+                        <label for="season_number" class="form-label">
+                            Season Number <span class="text-danger">*</span>
+                        </label>
+                        <input type="number"
+                               class="form-control"
+                               id="season_number"
+                               name="season_number"
+                               value="{% if mode == 'edit' %}{{ season.number }}{% else %}{{ next_season_number }}{% endif %}"
+                               min="1"
+                               required
+                               autofocus
+                               {% if mode == 'edit' and user_role != 'Content Admin' and user_role != 'Super Admin' %}disabled readonly{% elif mode == 'create' and user_role != 'Content Manager' and user_role != 'Content Admin' and user_role != 'Super Admin' %}disabled readonly{% endif %}>
+                        <div class="form-text">
+                            {% if mode == 'create' %}
+                                Next available season number (auto-calculated). You can change this if needed.
+                            {% else %}
+                                Season number must be unique within this show
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <!-- Title -->
+                    <div class="mb-3">
+                        <label for="title" class="form-label">
+                            Season Title <span class="text-danger">*</span>
+                        </label>
+                        <input type="text"
+                               class="form-control"
+                               id="title"
+                               name="title"
+                               value="{% if mode == 'edit' %}{{ season.title }}{% endif %}"
+                               maxlength="255"
+                               required
+                               placeholder="e.g., Season 1, The Beginning, etc."
+                               {% if mode == 'edit' and user_role != 'Content Admin' and user_role != 'Super Admin' %}disabled readonly{% elif mode == 'create' and user_role != 'Content Manager' and user_role != 'Content Admin' and user_role != 'Super Admin' %}disabled readonly{% endif %}>
+                        <div class="form-text">
+                            A descriptive title for this season
+                        </div>
+                    </div>
+
+                    <!-- Description -->
+                    <div class="mb-3">
+                        <label for="description" class="form-label">
+                            Description (Optional)
+                        </label>
+                        <textarea class="form-control"
+                                  id="description"
+                                  name="description"
+                                  rows="4"
+                                  maxlength="1000"
+                                  placeholder="Brief description of this season..."
+                                  {% if mode == 'edit' and user_role != 'Content Admin' and user_role != 'Super Admin' %}disabled readonly{% elif mode == 'create' and user_role != 'Content Manager' and user_role != 'Content Admin' and user_role != 'Super Admin' %}disabled readonly{% endif %}>{% if mode == 'edit' %}{{ season.description }}{% endif %}</textarea>
+                        <div class="form-text">
+                            Optional description for this season (max 1000 characters)
+                        </div>
+                    </div>
+
+                    <!-- Active Status -->
+                    <div class="mb-3">
+                        <div class="form-check">
+                            <input type="checkbox"
+                                   class="form-check-input"
+                                   id="is_active"
+                                   name="is_active"
+                                   {% if mode == 'edit' %}{% if season.is_active %}checked{% endif %}{% else %}checked{% endif %}
+                                   {% if mode == 'edit' and user_role != 'Content Admin' and user_role != 'Super Admin' %}disabled{% elif mode == 'create' and user_role != 'Content Manager' and user_role != 'Content Admin' and user_role != 'Super Admin' %}disabled{% endif %}>
+                            <label class="form-check-label" for="is_active">
+                                Active
+                            </label>
+                        </div>
+                        <small class="form-text text-muted">
+                            Inactive seasons and their episodes will be hidden in the app
+                        </small>
+                    </div>
+
+                    <!-- Actions -->
+                    <div class="d-flex gap-2">
+                        <button type="submit" class="btn btn-primary"
+                                {% if mode == 'edit' and user_role != 'Content Admin' and user_role != 'Super Admin' %}disabled{% elif mode == 'create' and user_role != 'Content Manager' and user_role != 'Content Admin' and user_role != 'Super Admin' %}disabled{% endif %}>
+                            <i class="fas fa-save me-2"></i>
+                            {% if mode == 'edit' %}Update Season{% else %}Create Season{% endif %}
+                        </button>
+                        <a href="{% url 'admin_dashboard:show_detail' show.id %}" class="btn btn-secondary">
+                            <i class="fas fa-times me-2"></i>Cancel
+                        </a>
+                        {% if mode == 'edit' and user_role != 'Content Admin' and user_role != 'Super Admin' %}
+                        <span class="text-muted ms-2 align-self-center">
+                            <i class="fas fa-info-circle me-1"></i>View-only mode (Content Admin permission required)
+                        </span>
+                        {% elif mode == 'create' and user_role != 'Content Manager' and user_role != 'Content Admin' and user_role != 'Super Admin' %}
+                        <span class="text-muted ms-2 align-self-center">
+                            <i class="fas fa-info-circle me-1"></i>View-only mode (Content Manager permission required)
+                        </span>
+                        {% endif %}
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Help Sidebar -->
+    <div class="col-md-4">
+        <div class="card mb-3">
+            <div class="card-header">
+                <h6 class="mb-0"><i class="fas fa-info-circle me-2"></i>Season Management Tips</h6>
+            </div>
+            <div class="card-body">
+                <ul class="list-unstyled mb-0">
+                    <li class="mb-2">
+                        <i class="fas fa-check text-success me-2"></i>
+                        <small>Season numbers must be unique within a show</small>
+                    </li>
+                    <li class="mb-2">
+                        <i class="fas fa-check text-success me-2"></i>
+                        <small>Use descriptive titles (e.g., "Season 1: The Beginning")</small>
+                    </li>
+                    <li class="mb-2">
+                        <i class="fas fa-check text-success me-2"></i>
+                        <small>Deactivating a season hides it and its episodes from the app</small>
+                    </li>
+                    {% if mode == 'edit' %}
+                    <li class="mb-2">
+                        <i class="fas fa-info-circle text-info me-2"></i>
+                        <small>This season has {{ season.episodes.count }} episode(s)</small>
+                    </li>
+                    {% endif %}
+                </ul>
+            </div>
+        </div>
+
+        {% if mode == 'create' %}
+        <div class="card">
+            <div class="card-header bg-light">
+                <h6 class="mb-0"><i class="fas fa-lightbulb me-2"></i>Next Steps</h6>
+            </div>
+            <div class="card-body">
+                <ol class="mb-0 ps-3">
+                    <li class="mb-2"><small>Create the season</small></li>
+                    <li class="mb-2"><small>Add episodes to the season</small></li>
+                    <li class="mb-0"><small>Upload videos for each episode</small></li>
+                </ol>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const form = document.getElementById('seasonForm');
+    if (form) {
+        form.addEventListener('submit', function(e) {
+            const seasonNumber = document.getElementById('season_number');
+            const title = document.getElementById('title');
+
+            if (!seasonNumber.value || seasonNumber.value < 1) {
+                e.preventDefault();
+                alert('Season number must be at least 1!');
+                seasonNumber.focus();
+                return;
+            }
+
+            if (!title.value.trim()) {
+                e.preventDefault();
+                alert('Season title is required!');
+                title.focus();
+                return;
+            }
+        });
+    }
+});
+</script>
+{% endblock %}

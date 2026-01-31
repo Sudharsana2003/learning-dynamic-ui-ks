@@ -20,6 +20,10 @@ omit =
     test_expo_push.py
     test_performance.py
     test_url_upload.py
+    */management/commands/*
+    core/production.py
+    core/asgi.py
+    core/wsgi.py
 
 [report]
 exclude_lines =

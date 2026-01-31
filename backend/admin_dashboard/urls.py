@@ -59,7 +59,33 @@ urlpatterns = [
         views.toggle_show_active,
         name="toggle_show_active",
     ),
+    # Season management
+    path(
+        "shows/<int:show_id>/seasons/",
+        views.season_list,
+        name="season_list",
+    ),
+    path(
+        "shows/<int:show_id>/seasons/create/",
+        views.season_create,
+        name="season_create",
+    ),
+    path(
+        "shows/<int:show_id>/seasons/<int:season_id>/edit/",
+        views.season_edit,
+        name="season_edit",
+    ),
+    path(
+        "seasons/<int:season_id>/toggle-active/",
+        views.season_toggle_active,
+        name="season_toggle_active",
+    ),
     # Episode management
+    path(
+        "ajax/get-next-episode-number/",
+        views.get_next_episode_number_ajax,
+        name="get_next_episode_number_ajax",
+    ),
     path(
         "shows/<int:show_id>/episodes/create/",
         views.episode_create,

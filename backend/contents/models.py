@@ -803,13 +803,43 @@ class Episode(models.Model):
 
     class Meta:
         unique_together = [
-            ("show", "episode_number"),
+            ("season", "episode_number"),
             ("show", "title"),
         ]
-        ordering = ["show", "episode_number"]
+        ordering = ["show", "season", "episode_number"]
 
     def __str__(self):
         return f"{self.show.title} - Episode {self.episode_number}: " f"{self.title}"
+
+    def clean(self):
+        """Validate episode number uniqueness within season"""
+        from django.core.exceptions import ValidationError
+
+        super().clean()
+
+        # Check if season is set
+        if not self.season:
+            raise ValidationError({"season": "Season is required for each episode."})
+
+        # Check for duplicate episode number within the same season
+        if self.season and self.episode_number:
+            duplicate_query = Episode.objects.filter(
+                season=self.season, episode_number=self.episode_number
+            )
+
+            # Exclude current instance if updating
+            if self.pk:
+                duplicate_query = duplicate_query.exclude(pk=self.pk)
+
+            if duplicate_query.exists():
+                raise ValidationError(
+                    {
+                        "episode_number": (
+                            f"Episode number {self.episode_number} already exists "
+                            f"in {self.season.title}. Please use a different episode number."
+                        )
+                    }
+                )
 
     @property
     def primary_provider(self):

@@ -112,9 +112,49 @@
                         <i class="fas fa-cog"></i> Episode Settings
                     </h6>
 
+                    <!-- Season Selection (moved up - must be selected first) -->
+                    {% if not seasons %}
+                    <div class="alert alert-warning mb-3">
+                        <i class="fas fa-exclamation-triangle"></i>
+                        <strong>No Seasons Available:</strong> You must create at least one season before adding episodes.
+                        <a href="{% url 'admin_dashboard:season_create' show.id %}" class="alert-link">Create Season Now</a>
+                    </div>
+                    {% endif %}
+
+                    <div class="mb-3">
+                        <label for="season" class="form-label">
+                            Season <span class="text-danger">*</span>
+                            <i class="fas fa-info-circle text-muted"
+                               data-bs-toggle="tooltip"
+                               title="Assign this episode to a season"></i>
+                        </label>
+                        <select class="form-select" id="season" name="season" required {% if not seasons %}disabled{% endif %}>
+                            <option value="">-- Select Season --</option>
+                            {% for season in seasons %}
+                            <option value="{{ season.id }}"
+                                    {% if mode == 'edit' and episode.season_id == season.id %}selected{% endif %}>
+                                Season {{ season.number }}: {{ season.title }}
+                            </option>
+                            {% endfor %}
+                        </select>
+                        <div class="form-text">
+                            {% if seasons %}
+                                Select which season this episode belongs to. Episode number will auto-populate based on your selection.
+                            {% else %}
+                                <strong class="text-danger">No seasons available. Please create a season first.</strong>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <!-- Episode Number and Coin Cost -->
                     <div class="row">
                         <div class="col-md-6 mb-3">
-                            <label for="episode_number" class="form-label">Episode Number *</label>
+                            <label for="episode_number" class="form-label">
+                                Episode Number *
+                                <i class="fas fa-info-circle text-muted"
+                                   data-bs-toggle="tooltip"
+                                   title="Episode number within the selected season"></i>
+                            </label>
                             <input type="number"
                                    class="form-control"
                                    id="episode_number"
@@ -126,7 +166,12 @@
                                    {% endif %}
                                    min="1"
                                    required>
-                            <div class="form-text">Sequential episode number</div>
+                            <div class="form-text">
+                                Sequential episode number within the selected season
+                                {% if mode == 'create' %}
+                                <span class="text-primary"><i class="fas fa-magic"></i> Auto-populates when season is selected</span>
+                                {% endif %}
+                            </div>
                         </div>
 
                         <div class="col-md-6 mb-3">
@@ -313,6 +358,60 @@ document.addEventListener('DOMContentLoaded', function() {
             titleEn.focus();
         }
     });
+
+    // Auto-populate episode number based on selected season
+    const seasonSelect = document.getElementById('season');
+    const episodeNumberInput = document.getElementById('episode_number');
+
+    if (seasonSelect && episodeNumberInput) {
+        // Only auto-populate if this is a new episode (mode is 'create')
+        const isNewEpisode = '{{ mode }}' === 'create';
+
+        seasonSelect.addEventListener('change', function() {
+            const seasonId = this.value;
+
+            if (seasonId && isNewEpisode) {
+                // Show loading state
+                episodeNumberInput.disabled = true;
+                episodeNumberInput.value = '...';
+
+                // Make AJAX request to get the next episode number for this season
+                fetch(`{% url 'admin_dashboard:get_next_episode_number_ajax' %}?season_id=${seasonId}`)
+                    .then(response => response.json())
+                    .then(data => {
+                        if (data.success && data.next_episode_number) {
+                            episodeNumberInput.value = data.next_episode_number;
+                            episodeNumberInput.style.backgroundColor = '#d4edda'; // Light green highlight
+
+                            // Show success message
+                            const seasonInfo = data.season_title
+                                ? `Season ${data.season_number}: ${data.season_title}`
+                                : `Season ${data.season_number}`;
+                            console.log(`Next episode number for ${seasonInfo}: ${data.next_episode_number}`);
+
+                            // Remove highlight after 2 seconds
+                            setTimeout(function() {
+                                episodeNumberInput.style.backgroundColor = '';
+                            }, 2000);
+                        }
+                        episodeNumberInput.disabled = false;
+                    })
+                    .catch(error => {
+                        console.error('Error fetching next episode number:', error);
+                        episodeNumberInput.value = '1'; // Default to 1 on error
+                        episodeNumberInput.disabled = false;
+                    });
+            } else if (!seasonId) {
+                // Reset to default if no season selected
+                episodeNumberInput.value = '{{ next_episode_number }}';
+            }
+        });
+
+        // Trigger change event if season is already selected on page load (create mode)
+        if (seasonSelect.value && isNewEpisode) {
+            seasonSelect.dispatchEvent(new Event('change'));
+        }
+    }
 });
 </script>
 {% endblock %}

@@ -228,6 +228,13 @@ class EpisodeListSerializer(serializers.ModelSerializer):
     name = serializers.CharField(source="title")
     show = ShowSerializer(read_only=True)
     locked = serializers.SerializerMethodField()
+    thumbnail_url = serializers.SerializerMethodField()
+    season_number = serializers.IntegerField(
+        source="season.number", read_only=True, allow_null=True
+    )
+    season_title = serializers.CharField(
+        source="season.title", read_only=True, allow_null=True
+    )
 
     class Meta:
         model = Episode
@@ -237,9 +244,12 @@ class EpisodeListSerializer(serializers.ModelSerializer):
             "show",
             "unlock_time",
             "episode_number",
+            "season_number",
+            "season_title",
             "coin_cost",
             "video_duration",
             "locked",
+            "thumbnail_url",
         ]
 
     def get_locked(self, obj):
@@ -264,6 +274,11 @@ class EpisodeListSerializer(serializers.ModelSerializer):
 
         # If no authenticated user context, assume locked if coin_cost > 0
         return True
+
+    def get_thumbnail_url(self, obj):
+        if obj.is_streamable:
+            return obj.get_thumbnail_url(timestamp="0s")
+        return None
 
 
 class EpisodeListFollowRequestSerializer(serializers.Serializer):

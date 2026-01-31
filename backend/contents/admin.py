@@ -1,7 +1,7 @@
 import logging
 
 from django.contrib import admin, messages
-from django.http import HttpResponseRedirect
+from django.http import HttpResponseRedirect, JsonResponse
 from django.shortcuts import get_object_or_404
 from django.urls import path
 from django.utils.html import format_html
@@ -39,6 +39,7 @@ class EpisodeAdmin(TranslationAdmin):
     list_display = (
         "title",
         "show",
+        "season",
         "episode_number",
         "preferred_provider",
         "active_provider_display",
@@ -60,13 +61,17 @@ class EpisodeAdmin(TranslationAdmin):
             "http://ajax.googleapis.com/ajax/libs/jquery/1.9.1/jquery.min.js",
             "http://ajax.googleapis.com/ajax/libs/jqueryui/1.10.2/jquery-ui.min.js",
             "modeltranslation/js/tabbed_translation_fields.js",
+            "contents/admin/episode_admin.js",
         )
         css = {
             "screen": ("modeltranslation/css/tabbed_translation_fields.css",),
         }
 
     fieldsets = (
-        ("Episode Information", {"fields": ("show", "title", "episode_number")}),
+        (
+            "Episode Information",
+            {"fields": ("show", "title", "season", "episode_number")},
+        ),
         (
             "Video Management",
             {
@@ -590,6 +595,11 @@ class EpisodeAdmin(TranslationAdmin):
         urls = super().get_urls()
         custom_urls = [
             path(
+                "get-next-episode-number/",
+                self.admin_site.admin_view(self.get_next_episode_number),
+                name="contents_episode_get_next_number",
+            ),
+            path(
                 "<int:episode_id>/generate-upload/",
                 self.admin_site.admin_view(self.generate_upload_for_episode),
                 name="contents_episode_generate_upload",
@@ -606,6 +616,38 @@ class EpisodeAdmin(TranslationAdmin):
             ),
         ]
         return custom_urls + urls
+
+    def get_next_episode_number(self, request):
+        """AJAX endpoint to get the next episode number for a given season"""
+        season_id = request.GET.get("season_id")
+
+        if not season_id:
+            return JsonResponse({"error": "season_id is required"}, status=400)
+
+        try:
+            season = Season.objects.get(id=season_id)
+
+            # Get the last episode number in this season
+            last_episode = (
+                Episode.objects.filter(season=season)
+                .order_by("-episode_number")
+                .first()
+            )
+
+            next_episode_number = last_episode.episode_number + 1 if last_episode else 1
+
+            return JsonResponse(
+                {
+                    "next_episode_number": next_episode_number,
+                    "season_title": season.title,
+                    "season_number": season.number,
+                }
+            )
+
+        except Season.DoesNotExist:
+            return JsonResponse({"error": "Season not found"}, status=404)
+        except Exception as e:
+            return JsonResponse({"error": str(e)}, status=500)
 
     def generate_upload_for_episode(self, request, episode_id):
         """Generate upload URL for a single episode"""
@@ -821,13 +863,14 @@ class SeasonAdmin(admin.ModelAdmin):
     def save_formset(self, request, form, formset, change):
         instances = formset.save(commit=False)
         for obj in instances:
-            # automatically set the show from the parent Season
+            # automatically set the show and season from the parent Season
             obj.show = form.instance.show
+            obj.season = form.instance
 
-            # automatically assign episode_number
-            # get max episode_number for this show
+            # automatically assign episode_number based on the season
+            # get max episode_number for this season
             last_episode = (
-                Episode.objects.filter(show=obj.show)
+                Episode.objects.filter(season=form.instance)
                 .order_by("-episode_number")
                 .first()
             )
