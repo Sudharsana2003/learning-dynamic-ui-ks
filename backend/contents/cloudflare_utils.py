@@ -1062,99 +1062,134 @@ def update_episode_from_cloudflare(episode) -> bool:
     Returns:
         bool: True if episode was updated, False if no changes or errors
     """
+    from django.conf import settings
+
     if not episode.cloudflare_video_id:
-        logger.warning(f"Episode {episode.id} has no Cloudflare video ID")
-        return False
+        has_any_video = False
+        for lang_code, _ in settings.LANGUAGES:
+            if episode.get_language_video_id(lang_code, "cloudflare"):
+                has_any_video = True
+                break
+
+        if not has_any_video:
+            logger.warning(f"Episode {episode.id} has no Cloudflare video ID")
+            return False
 
     try:
         client = CloudflareStreamClient()
-        details_response = client.get_video_details(episode.cloudflare_video_id)
+        any_updated = False
+        videos_to_check = []
 
-        if not details_response.success:
-            logger.error(
-                f"Failed to get video details for episode {episode.id}: {details_response.error}"
+        if episode.cloudflare_video_id:
+            videos_to_check.append(("main", episode.cloudflare_video_id))
+
+        for lang_code, _ in settings.LANGUAGES:
+            lang_video_id = episode.get_language_video_id(lang_code, "cloudflare")
+            if lang_video_id and lang_video_id != episode.cloudflare_video_id:
+                videos_to_check.append((lang_code, lang_video_id))
+
+        for identifier, video_id in videos_to_check:
+            details_response = client.get_video_details(video_id)
+
+            if not details_response.success:
+                logger.error(
+                    f"Failed to get video details for episode {episode.id} ({identifier}): {details_response.error}"
+                )
+                continue
+
+            video_details = details_response.data
+
+            # Extract Cloudflare status - CloudflareStreamClient returns it as a direct string
+            # get_video_details() returns: {"status": "ready", "duration": 123, ...}
+            cf_status = video_details.get("status", "").lower()
+
+            logger.info(
+                f"Episode {episode.id} ({identifier}) Cloudflare raw status: "
+                f"'{cf_status}', duration: {video_details.get('duration', 0)}s"
             )
-            return False
 
-        video_details = details_response.data
-
-        # Extract Cloudflare status - CloudflareStreamClient returns it as a direct string
-        # get_video_details() returns: {"status": "ready", "duration": 123, ...}
-        cf_status = video_details.get("status", "").lower()
-
-        logger.info(
-            f"Episode {episode.id} Cloudflare raw status: '{cf_status}', duration: {video_details.get('duration', 0)}s"
-        )
-
-        # Map to our internal status - handle 'uploading' transitions
-        old_status = episode.cloudflare_processing_status
-        if cf_status == "ready":
-            new_status = "ready"
-        elif cf_status == "error":
-            new_status = "failed"
-        elif cf_status == "inprogress":
-            new_status = "processing"
-        elif cf_status in ["pending", "queued"]:
-            # If currently 'uploading', this means upload completed
-            if old_status == "uploading":
-                new_status = "pending"
-                logger.info(
-                    f"Episode {episode.id} upload completed, now pending processing"
-                )
-            else:
-                new_status = "pending"
-        else:
-            # Unknown status - check if video has duration (might be ready)
-            duration = video_details.get("duration")
-            if duration and duration > 0:
-                logger.warning(
-                    f"Unknown Cloudflare status '{cf_status}' but video has duration {duration}s - treating as ready"
-                )
+            # Map to our internal status - handle 'uploading' transitions
+            old_status = (
+                episode.get_language_status(identifier, "cloudflare")
+                if identifier != "main"
+                else None
+            )
+            if cf_status == "ready":
                 new_status = "ready"
-            else:
-                # If we were uploading, assume it's now pending
+            elif cf_status == "error":
+                new_status = "failed"
+            elif cf_status == "inprogress":
+                new_status = "processing"
+            elif cf_status in ["pending", "queued"]:
+                # If currently 'uploading', this means upload completed
                 if old_status == "uploading":
                     new_status = "pending"
                     logger.info(
-                        f"Unknown status '{cf_status}' after upload - setting to pending"
+                        f"Episode {episode.id} ({identifier}) upload completed, now pending processing"
                     )
                 else:
+                    new_status = "pending"
+            else:
+                # Unknown status - check if video has duration (might be ready)
+                duration = video_details.get("duration")
+                if duration and duration > 0:
                     logger.warning(
-                        f"Unknown Cloudflare status '{cf_status}' for episode {episode.id}"
+                        f"Unknown Cloudflare status '{cf_status}' but video has "
+                        f"duration {duration}s - treating as ready"
                     )
-                    return False
+                    new_status = "ready"
+                else:
+                    # If we were uploading, assume it's now pending
+                    if old_status == "uploading":
+                        new_status = "pending"
+                        logger.info(
+                            f"Unknown status '{cf_status}' after upload - setting to pending"
+                        )
+                    else:
+                        logger.warning(
+                            f"Unknown Cloudflare status '{cf_status}' for episode {episode.id} ({identifier})"
+                        )
+                        continue
 
-        # Update episode if processing status differs from Cloudflare
-        updated = False
-        if episode.cloudflare_processing_status != new_status:
-            old_status = episode.cloudflare_processing_status
-            episode.cloudflare_processing_status = new_status
-            # Update legacy field if Cloudflare is the primary provider
-            if episode.primary_provider == "cloudflare":
-                episode.processing_status = new_status
-            updated = True
-            logger.info(
-                f"Episode {episode.id} Cloudflare status updated: {old_status} -> {new_status}"
-            )
+            # Update the appropriate field
+            if identifier == "main":
+                # Main video ID - update default language field
+                # episode.cloudflare_processing_status accesses default language via django-modeltranslation
+                default_lang = settings.LANGUAGE_CODE
+                old_default_status = episode.get_language_status(
+                    default_lang, "cloudflare"
+                )
+                if old_default_status != new_status:
+                    episode.set_language_status(default_lang, new_status, "cloudflare")
+                    any_updated = True
+                    logger.info(
+                        f"Episode {episode.id} (main/{default_lang}) Cloudflare status "
+                        f"updated: {old_default_status} -> {new_status}"
+                    )
+            else:
+                # Update language-specific field
+                if old_status != new_status:
+                    episode.set_language_status(identifier, new_status, "cloudflare")
+                    any_updated = True
+                    logger.info(
+                        f"Episode {episode.id} ({identifier}) Cloudflare status updated: {old_status} -> {new_status}"
+                    )
 
-        # Update duration if available
-        duration = video_details.get("duration")
-        if duration and episode.video_duration != duration:
-            old_duration = episode.video_duration
-            episode.video_duration = duration
-            updated = True
-            logger.info(
-                f"Episode {episode.id} duration updated: {old_duration} -> {duration}"
-            )
+            # Update duration if available (shared across languages)
+            duration = video_details.get("duration")
+            if duration and episode.video_duration != duration:
+                old_duration = episode.video_duration
+                episode.video_duration = duration
+                any_updated = True
+                logger.info(
+                    f"Episode {episode.id} duration updated: {old_duration} -> {duration}"
+                )
 
-        if updated:
-            update_fields = ["cloudflare_processing_status", "video_duration"]
-            if episode.primary_provider == "cloudflare":
-                update_fields.append("processing_status")
-            episode.save(update_fields=update_fields)
+        if any_updated:
+            episode.save()
             logger.info(f"Successfully updated episode {episode.id} from Cloudflare")
 
-        return updated
+        return any_updated
 
     except Exception as e:
         # Log error but don't raise - this is often called in background

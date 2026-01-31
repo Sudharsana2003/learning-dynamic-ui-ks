@@ -1821,8 +1821,17 @@ class Episode(models.Model):
         Refresh processing status from Bunny CDN.
         Returns True if status was updated.
         """
+        from django.conf import settings
+
         if not self.bunny_video_id:
-            return False
+            has_any_video = False
+            for lang_code, _ in settings.LANGUAGES:
+                if self.get_language_video_id(lang_code, "bunny"):
+                    has_any_video = True
+                    break
+
+            if not has_any_video:
+                return False
 
         try:
             import logging
@@ -1831,68 +1840,105 @@ class Episode(models.Model):
 
             logger = logging.getLogger(__name__)
             client = BunnyStreamClient()
-            response = client.get_video_details(self.bunny_video_id)
+            any_updated = False
+            videos_to_check = []
 
-            if response.success:
-                video_data = response.data
-                old_status = self.bunny_processing_status
+            if self.bunny_video_id:
+                videos_to_check.append(("main", self.bunny_video_id))
 
-                # Map Bunny CDN status to our status
-                # Check both the new status.state format and the legacy meta.bunny_status format
-                status_obj = video_data.get("status", {})
-                if isinstance(status_obj, dict):
-                    # New API format: status: { state: "ready" | "processing" | "failed" }
-                    status_state = status_obj.get("state", "").lower()
-                    if status_state == "ready":
-                        self.bunny_processing_status = "ready"
-                    elif status_state == "processing":
-                        self.bunny_processing_status = "processing"
-                    elif status_state == "failed":
-                        # Check if there's a bunny_status that indicates success
-                        bunny_status = video_data.get("meta", {}).get("bunny_status", 0)
-                        if bunny_status == 4:  # Successfully processed
-                            self.bunny_processing_status = "ready"
+            for lang_code, _ in settings.LANGUAGES:
+                lang_video_id = self.get_language_video_id(lang_code, "bunny")
+                if lang_video_id and lang_video_id != self.bunny_video_id:
+                    videos_to_check.append((lang_code, lang_video_id))
+
+            for identifier, video_id in videos_to_check:
+                response = client.get_video_details(video_id)
+
+                if response.success:
+                    video_data = response.data
+                    old_status = (
+                        self.get_language_status(identifier, "bunny")
+                        if identifier != "main"
+                        else None
+                    )
+
+                    status_obj = video_data.get("status", {})
+                    if isinstance(status_obj, dict):
+                        # New API format: status: { state: "ready" | "processing" | "failed" }
+                        status_state = status_obj.get("state", "").lower()
+                        if status_state == "ready":
+                            new_status = "ready"
+                        elif status_state == "processing":
+                            new_status = "processing"
+                        elif status_state == "failed":
+                            # Check if there's a bunny_status that indicates success
+                            bunny_status = video_data.get("meta", {}).get(
+                                "bunny_status", 0
+                            )
+                            if bunny_status == 4:  # Successfully processed
+                                new_status = "ready"
+                            else:
+                                new_status = "failed"
                         else:
-                            self.bunny_processing_status = "failed"
+                            new_status = "processing"
                     else:
-                        self.bunny_processing_status = "processing"
+                        # Legacy format: status is a number
+                        bunny_status = status_obj or video_data.get("status", 0)
+                        if bunny_status == 4:  # Finished processing
+                            new_status = "ready"
+                        elif bunny_status == 3:  # Processing
+                            new_status = "processing"
+                        elif bunny_status == 2:  # Uploaded, awaiting processing
+                            new_status = "processing"
+                        elif bunny_status == 1:  # Created, awaiting upload
+                            new_status = "pending"
+                        else:
+                            new_status = "failed"
+
+                    if identifier == "main":
+                        # Main video ID - update default language field
+                        # episode.bunny_processing_status accesses default language via django-modeltranslation
+                        from django.conf import settings
+
+                        default_lang = settings.LANGUAGE_CODE
+                        old_default_status = self.get_language_status(
+                            default_lang, "bunny"
+                        )
+                        if old_default_status != new_status:
+                            self.set_language_status(default_lang, new_status, "bunny")
+                            any_updated = True
+                            logger.info(
+                                f"Updated Bunny status for episode {self.id} "
+                                f"(main/{default_lang}): {old_default_status} -> {new_status}"
+                            )
+                    else:
+                        if old_status != new_status:
+                            self.set_language_status(identifier, new_status, "bunny")
+                            any_updated = True
+                            logger.info(
+                                f"Updated Bunny status for episode {self.id} ({identifier}): "
+                                f"{old_status} -> {new_status}"
+                            )
+
+                    # Update duration if available
+                    duration = video_data.get("duration", 0) or video_data.get(
+                        "length", 0
+                    )
+                    if duration and not self.video_duration:
+                        self.video_duration = duration
+                        any_updated = True
+                        logger.info(
+                            f"Updated duration for episode {self.id}: {self.video_duration} -> {duration}"
+                        )
                 else:
-                    # Legacy format: status is a number
-                    bunny_status = status_obj or video_data.get("status", 0)
-                    if bunny_status == 4:  # Finished processing
-                        self.bunny_processing_status = "ready"
-                    elif bunny_status == 3:  # Processing
-                        self.bunny_processing_status = "processing"
-                    elif bunny_status == 2:  # Uploaded, awaiting processing
-                        self.bunny_processing_status = "processing"
-                    elif bunny_status == 1:  # Created, awaiting upload
-                        self.bunny_processing_status = "pending"
-                    else:
-                        self.bunny_processing_status = "failed"
+                    logger.warning(
+                        f"Failed to refresh Bunny status for episode {self.id} ({identifier}): {response.error}"
+                    )
 
-                # Update duration if available
-                duration = video_data.get("duration", 0) or video_data.get("length", 0)
-                duration_updated = False
-                if duration and not self.video_duration:
-                    self.video_duration = duration
-                    duration_updated = True
+            if any_updated:
+                self.save()
 
-                status_changed = old_status != self.bunny_processing_status
-                if status_changed or duration_updated:
-                    update_fields = ["bunny_processing_status"]
-                    if duration_updated:
-                        update_fields.append("video_duration")
-                    self.save(update_fields=update_fields)
-
-                logger.info(
-                    f"Updated Bunny status for episode {self.id}: {old_status} -> {self.bunny_processing_status}"
-                )
-                return status_changed or duration_updated
-            else:
-                logger.warning(
-                    f"Failed to refresh Bunny status for episode {self.id}: {response.error}"
-                )
-                return False
+            return any_updated
 
         except Exception as e:
             import logging
