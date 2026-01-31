@@ -653,19 +653,35 @@ const VideoScreen = ({
 
     // Check if user has previous watch progress
     if (episodeMetadata.resume_position && episodeMetadata.watch_percentage) {
-      const resumeSeconds = episodeMetadata.resume_position;
+      let resumeSeconds = episodeMetadata.resume_position;
       const watchPercent = episodeMetadata.watch_percentage;
+
+      if (rewindSeconds && rewindSeconds > 0) {
+        resumeSeconds = Math.max(0, resumeSeconds - rewindSeconds);
+      }
 
       // Set initial position for resume functionality
       setInitialPosition(resumeSeconds, watchPercent);
 
-      // Only auto-resume if watch progress is between 5% and 95%
-      if (watchPercent > 5 && watchPercent < 95) {
+      const shouldRestorePosition = rewindSeconds ? true : watchPercent > 5 && watchPercent < 95;
+      if (shouldRestorePosition) {
         // Set pending position restore for when player is ready
         setPendingPositionRestore(resumeSeconds);
+      } else {
+        console.log(
+          '[VideoScreen] NOT auto-resuming (watchPercent:',
+          watchPercent,
+          'is outside 5-95% range, and no rewindSeconds)'
+        );
       }
     }
-  }, [episodeId, streamData?.video_duration_seconds, episodeMetadata, setInitialPosition]);
+  }, [
+    episodeId,
+    streamData?.video_duration_seconds,
+    episodeMetadata,
+    setInitialPosition,
+    rewindSeconds,
+  ]);
 
   // Initialize available qualities from frontend quality mapping
   useEffect(() => {
@@ -678,6 +694,8 @@ const VideoScreen = ({
     if (player == null || pendingPositionRestore === null) {
       return;
     }
+
+    console.log('[PositionRestore] Starting restore to:', pendingPositionRestore);
 
     let cancelled = false;
     const targetPosition = pendingPositionRestore;
@@ -935,6 +953,20 @@ const VideoScreen = ({
     }
   };
 
+  const lastLoggedSecondRef = useRef(-1);
+  useEffect(() => {
+    if (!isActive || !isPlaying) return;
+
+    const currentSecond = Math.floor(currentTime);
+    if (currentSecond !== lastLoggedSecondRef.current) {
+      lastLoggedSecondRef.current = currentSecond;
+    }
+  }, [currentTime, isPlaying, isActive, player?.duration, episodeId]);
+
+  useEffect(() => {
+    lastLoggedSecondRef.current = -1;
+  }, [episodeId]);
+
   // Hybrid prefetch approach:
   // 1. Early prefetch: Metadata only (5 seconds after playback starts)
   useEffect(() => {
@@ -1185,42 +1217,6 @@ const VideoScreen = ({
     isLocked,
     consumeAutoPlay,
     safePlay,
-  ]);
-
-  // Handle rewind when arriving from notification tap (context refresh)
-  const rewindAppliedRef = useRef(false);
-  useEffect(() => {
-    // Reset rewind flag when episode changes
-    rewindAppliedRef.current = false;
-  }, [episodeId]);
-
-  useEffect(() => {
-    if (!rewindSeconds || !isActive || !player || !playerInitialized || rewindAppliedRef.current) {
-      return;
-    }
-
-    // Wait for video to start playing before applying rewind
-    if (!isPlaying || currentTime < 1) {
-      return;
-    }
-
-    // Apply rewind: seek back by rewindSeconds
-    const targetTime = Math.max(0, currentTime - rewindSeconds);
-    if (targetTime < currentTime) {
-      safeSeek(targetTime);
-      rewindAppliedRef.current = true;
-      // Log the rewind action
-      logSeek(currentTime, targetTime);
-    }
-  }, [
-    rewindSeconds,
-    isActive,
-    player,
-    playerInitialized,
-    isPlaying,
-    currentTime,
-    safeSeek,
-    logSeek,
   ]);
 
   // Handles episode unlock with coin payment

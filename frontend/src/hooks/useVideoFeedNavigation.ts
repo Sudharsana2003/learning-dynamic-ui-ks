@@ -17,7 +17,12 @@ export const useVideoFeedNavigation = (episodes: Episode[], selectedEpisodeId?: 
   const [hasOpenModal, setHasOpenModal] = useState(false);
   const flatListRef = useRef<FlatList<Episode>>(null);
   const hasInitialized = useRef(false);
+  const isInitialScrolling = useRef(false);
   const [isReadyForInteraction, setIsReadyForInteraction] = useState(false);
+
+  useEffect(() => {
+    isInitialScrolling.current = false;
+  }, [selectedEpisodeId]);
 
   // Update activeIndex when episodes load (only runs once)
   useEffect(() => {
@@ -37,6 +42,7 @@ export const useVideoFeedNavigation = (episodes: Episode[], selectedEpisodeId?: 
     if (selectedIndex !== -1) {
       // Mark as initialized IMMEDIATELY to prevent metadata fetch for wrong episode
       hasInitialized.current = true;
+      isInitialScrolling.current = true;
 
       // Only update if different to prevent unnecessary re-render
       if (activeIndex !== selectedIndex) {
@@ -52,7 +58,11 @@ export const useVideoFeedNavigation = (episodes: Episode[], selectedEpisodeId?: 
           index: selectedIndex,
           animated: false,
         });
-      }, 250);
+
+        setTimeout(() => {
+          isInitialScrolling.current = false;
+        }, 300);
+      }, 500);
     }
   }, [episodes, selectedEpisodeId, activeIndex]);
 
@@ -78,6 +88,11 @@ export const useVideoFeedNavigation = (episodes: Episode[], selectedEpisodeId?: 
   const onViewableItemsChanged = useCallback(
     (info: { viewableItems: ViewToken[]; changed: ViewToken[] }) => {
       if (!isReadyForInteraction || info.viewableItems.length === 0) {
+        return;
+      }
+
+      if (isInitialScrolling.current) {
+        console.log('[useVideoFeedNavigation] Ignoring viewability change during initial scroll');
         return;
       }
 

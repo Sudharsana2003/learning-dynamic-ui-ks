@@ -35,9 +35,10 @@ export const useEpisodeData = (showId: number, selectedEpisodeId?: number) => {
       setIsLoading(true);
       const res = await getEpisodesForShow(showId);
       const episodesList = res.data || [];
-      setEpisodes(episodesList);
-
-      console.log(`📚 Loaded ${episodesList.length} episodes for show ${showId}`);
+      const sortedEpisodes = episodesList.sort(
+        (a: Episode, b: Episode) => (a.episode_number || 0) - (b.episode_number || 0)
+      );
+      setEpisodes(sortedEpisodes);
     } catch (error) {
       console.error('Failed to load episodes:', error);
       handleError(error, 'fetchEpisodes');
