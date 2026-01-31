@@ -357,7 +357,7 @@ HOME_SCREEN_PAGINATION = {
 # Base URL used for constructing universal links in notifications (frontend web/app host)
 FRONTEND_BASE_URL = os.environ.get(
     "FRONTEND_BASE_URL",
-    "https://calm-forest-0dc84d200.1.azurestaticapps.net",
+    "https://kadhaishorts.com",
 )
 
 AUTHENTICATION_BACKENDS = [

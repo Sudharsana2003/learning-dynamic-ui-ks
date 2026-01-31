@@ -473,7 +473,7 @@ export default function App() {
                             // Only using scheme + Azure Static Web App domain now
                             prefixes: [
                               'kadhaishorts://',
-                              'https://calm-forest-0dc84d200.1.azurestaticapps.net',
+                              'https://kadhaishorts.com',
                               ...(__DEV__ && Constants.expoConfig?.hostUri
                                 ? [`exp://${Constants.expoConfig.hostUri.split(':').shift()}:${Constants.expoConfig.hostUri.split(':').pop()}/--/`]
                                 : []),

@@ -220,11 +220,11 @@ const SettingsScreen = () => {
   };
 
   const handleTermsPress = () => {
-    openExternalLink('https://calm-forest-0dc84d200.1.azurestaticapps.net/terms');
+    openExternalLink('https://kadhaishorts.com/terms');
   };
 
   const handlePrivacyPress = () => {
-    openExternalLink('https://calm-forest-0dc84d200.1.azurestaticapps.net/privacy');
+    openExternalLink('https://kadhaishorts.com/privacy');
   };
 
   const handleDeleteAccountPress = () => {

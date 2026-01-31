@@ -338,7 +338,7 @@ class NotificationViewSet(viewsets.ViewSet):
             base_url = getattr(
                 settings,
                 "FRONTEND_BASE_URL",
-                "https://calm-forest-0dc84d200.1.azurestaticapps.net",
+                "https://kadhaishorts.com",
             ).rstrip("/")
             data_payload["universal_link"] = f"{base_url}/video/{episode_id}"
         else:

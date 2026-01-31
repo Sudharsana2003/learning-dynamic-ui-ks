@@ -2,7 +2,7 @@
 // Centralizes logic for constructing shareable URLs that work as app links.
 
 const APP_SCHEME = 'kadhaishorts://';
-const WEB_DOMAIN = 'https://calm-forest-0dc84d200.1.azurestaticapps.net';
+const WEB_DOMAIN = 'https://kadhaishorts.com';
 
 export type DeepLinkType = 'video' | 'trailer' | 'coins';
 

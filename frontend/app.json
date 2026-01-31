@@ -34,12 +34,12 @@
           "data": [
             {
               "scheme": "https",
-              "host": "calm-forest-0dc84d200.1.azurestaticapps.net",
+              "host": "kadhaishorts.com",
               "pathPrefix": "/video"
             },
             {
               "scheme": "https",
-              "host": "calm-forest-0dc84d200.1.azurestaticapps.net",
+              "host": "kadhaishorts.com",
               "pathPrefix": "/trailer"
             }
           ],
