@@ -1,7 +1,6 @@
-import React, { useMemo, useRef } from 'react';
+import React, { useMemo, useRef, useEffect } from 'react';
 import { View, StyleSheet, Pressable, Image } from 'react-native';
 import GlobalText from '../common/GlobalText';
-import Modal from 'react-native-modal';
 import CoinIcon from '@assets/videoPlayer/episodeDrawerIcons/CoinIcon.svg';
 import { typography } from 'theme/typography';
 import CloseIcon from '@assets/CloseIcon';
@@ -72,6 +71,16 @@ const UnlockEpisodeModal: React.FC<UnlockEpisodeModalProps> = ({
 
   const isUnlockingRef = useRef(false);
 
+  useEffect(() => {
+    if (!visible) {
+      isUnlockingRef.current = false;
+
+      if (onModalHide) {
+        onModalHide();
+      }
+    }
+  }, [visible, onModalHide]);
+
   const handleUnlock = () => {
     if (isUnlockingRef.current) return;
     isUnlockingRef.current = true;
@@ -80,24 +89,19 @@ const UnlockEpisodeModal: React.FC<UnlockEpisodeModalProps> = ({
   };
 
   const handleClose = () => {
+    isUnlockingRef.current = false;
     onClose();
     onOpenEpisodesList?.();
   };
 
+  if (!visible) return null;
+
   return (
-    <Modal
-      isVisible={visible}
-      animationIn="fadeIn"
-      animationOut="fadeOut"
-      backdropOpacity={0.5}
-      style={styles.modal}
-      useNativeDriver
-      onBackdropPress={handleClose}
-      onBackButtonPress={handleClose}
-      onModalHide={onModalHide}
-    >
+    <View style={styles.overlay}>
+      {/* Backdrop */}
+      <Pressable style={styles.backdrop} onPress={handleClose} />
       {/* CARD */}
-      <View style={[styles.card, { backgroundColor: colors.background.secondary }]}>
+      <View style={[styles.card, { backgroundColor: colors.background.secondary, zIndex: 10 }]}>
         {/* Title row */}
         <View
           style={{
@@ -216,14 +220,29 @@ const UnlockEpisodeModal: React.FC<UnlockEpisodeModalProps> = ({
           </GlobalText>
         )}
       </View>
-    </Modal>
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
-  modal: {
+  overlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
     justifyContent: 'center',
     alignItems: 'center',
+    zIndex: 200,
+    elevation: 200,
+  },
+  backdrop: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
   },
   card: {
     borderRadius: 16,

@@ -8,6 +8,7 @@ urlpatterns = [
     # Ping Pong API endpoint
     path("api/ping/", ping_pong, name="ping_pong"),
     path("api/user/", include("user_management.urls")),
+    path("api/user/", include("support_tickets.urls")),
     # User-facing video streaming and progress APIs
     path("api/user_progress/", include("user_progress.urls")),
     path("api/payments/", include("payment_integration.urls")),

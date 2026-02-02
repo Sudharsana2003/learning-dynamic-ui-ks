@@ -66,7 +66,7 @@ class TranslationAPIView(View):
         # Generate ETag from file content hash + modification time
         # This ensures cache is invalidated when file changes
         with open(file_path, "rb") as f:
-            content_hash = hashlib.md5(f.read()).hexdigest()
+            content_hash = hashlib.md5(f.read(), usedforsecurity=False).hexdigest()
 
         etag = f'"{content_hash}-{int(file_stats.st_mtime)}"'
         last_modified = datetime.fromtimestamp(file_stats.st_mtime, tz=timezone.utc)

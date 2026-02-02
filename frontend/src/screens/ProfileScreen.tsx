@@ -3,12 +3,12 @@ import {
   View,
   StyleSheet,
   TouchableOpacity,
-  SafeAreaView,
   Image,
   Clipboard,
   ActivityIndicator,
   Platform,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import GlobalText from '../components/common/GlobalText';
 import ThemeSelectionModal from '../components/settingsScreen/ThemeSelectionModal';
 import { useTranslation } from 'react-i18next';
@@ -19,7 +19,7 @@ import { useNavigation } from '@react-navigation/native';
 import { scaleSize, scaleFontSize } from '../utils/responsiveUtils';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList, TabParamList } from '../types/navigation';
-import { AuthContext } from '../../App';
+import { AuthContext } from '../contexts/AuthContext';
 import { usePurchaseToast } from '../hooks/usePurchaseToast';
 import { useUserBalance } from '../contexts/UserBalanceContext';
 import { useUserPreferences } from '../contexts/UserPreferencesContext';
@@ -193,7 +193,7 @@ const ProfileScreen = () => {
   };
 
   const handleMyWallet = () => {
-    navigation.navigate('MyWalletScreen' as never);
+    navigation.navigate('MyWalletScreen');
   };
 
   const handleEarnRewards = () => {
@@ -203,7 +203,7 @@ const ProfileScreen = () => {
   // Show error fallback if profile failed to load
   if (hasError && profileError && !isProfileLoading) {
     return (
-      <SafeAreaView style={styles.container}>
+      <SafeAreaView style={styles.container} edges={['left', 'right']}>
         <NetworkErrorFallback
           error={profileError}
           onRetry={() => {
@@ -218,7 +218,7 @@ const ProfileScreen = () => {
 
   if (isProfileLoading) {
     return (
-      <SafeAreaView style={styles.container}>
+      <SafeAreaView style={styles.container} edges={['left', 'right']}>
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color={colors.text.primary} />
         </View>
@@ -228,7 +228,7 @@ const ProfileScreen = () => {
 
   return (
     <ErrorBoundary>
-      <SafeAreaView style={styles.container}>
+      <SafeAreaView style={styles.container} edges={['left', 'right']}>
         <ScrollView
           contentContainerStyle={styles.content}
           showsVerticalScrollIndicator={false}
@@ -378,7 +378,7 @@ const ProfileScreen = () => {
               <View style={styles.walletRight}>
                 <View style={styles.walletBalance}>
                   <GlobalText style={[styles.walletAmount, { color: colors.text.primary }]}>
-                    30
+                    {coinBalance}
                   </GlobalText>
 
                   <SingleCoinIcon
@@ -418,7 +418,11 @@ const ProfileScreen = () => {
                 </View>
 
                 <GiftIcon width={scaleSize(24)} height={scaleSize(24)} />
-                <RightArrow width={scaleSize(6)} height={scaleSize(10)} stroke="#FFFFFF" />
+                <RightArrow
+                  width={scaleSize(6)}
+                  height={scaleSize(10)}
+                  stroke={colors.icon.primary}
+                />
               </View>
             </TouchableOpacity>
 
@@ -650,8 +654,7 @@ const createStyles = (colors: ThemeColors) =>
     },
 
     userId: {
-      width: scaleSize(310),
-      height: scaleSize(19),
+      flexShrink: 1,
       fontSize: scaleFontSize(14),
       lineHeight: scaleFontSize(19),
       color: '#929596',

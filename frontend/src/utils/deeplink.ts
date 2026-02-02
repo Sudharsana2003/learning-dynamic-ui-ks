@@ -2,9 +2,9 @@
 // Centralizes logic for constructing shareable URLs that work as app links.
 
 const APP_SCHEME = 'kadhaishorts://';
-const WEB_DOMAIN = 'https://calm-forest-0dc84d200.1.azurestaticapps.net';
+const WEB_DOMAIN = 'https://kadhaishorts.com';
 
-export type DeepLinkType = 'video' | 'coins';
+export type DeepLinkType = 'video' | 'trailer' | 'coins';
 
 export function buildAppPath(type: DeepLinkType, params: Record<string, any> = {}): string {
   switch (type) {
@@ -12,6 +12,11 @@ export function buildAppPath(type: DeepLinkType, params: Record<string, any> = {
       const { episodeId } = params; // episode id only (public format)
       if (!episodeId) return 'video';
       return `video/${episodeId}`;
+    }
+    case 'trailer': {
+      const { trailerId } = params; // trailer id only (public format)
+      if (!trailerId) return 'trailer';
+      return `trailer/${trailerId}`;
     }
     case 'coins':
       return 'coins';

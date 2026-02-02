@@ -1,0 +1,192 @@
+{% extends 'admin_dashboard/base.html' %}
+{% load static %}
+
+{% block title %}{% if is_edit %}Edit{% else %}Create{% endif %} App Version Config - Kadhai Shorts Admin{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="{% url 'admin_dashboard:app_version_list' %}">App Versions</a></li>
+            <li class="breadcrumb-item active">{% if is_edit %}Edit {{ config.get_platform_display }}{% else %}Create{% endif %}</li>
+        </ol>
+    </nav>
+    <h2>
+        <i class="fas fa-{% if is_edit %}edit{% else %}plus{% endif %} me-2"></i>
+        {% if is_edit %}Edit Version Config{% else %}Add Platform{% endif %}
+    </h2>
+    <p class="text-muted">{% if is_edit %}Update version thresholds for {{ config.get_platform_display }}{% else %}Configure version requirements for a new platform{% endif %}</p>
+</div>
+
+<div class="row">
+    <div class="col-lg-8">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="fas fa-cog me-2"></i>Version Configuration</h5>
+            </div>
+            <div class="card-body">
+                <form method="post" id="appVersionForm" data-unsaved-guard>
+                    {% csrf_token %}
+
+                    {% if not is_edit %}
+                    <!-- Platform Selection (only for create) -->
+                    <div class="mb-4">
+                        <label for="platform" class="form-label">
+                            <i class="fas fa-mobile-alt me-1"></i>Platform <span class="text-danger">*</span>
+                        </label>
+                        <select class="form-select" id="platform" name="platform" required>
+                            <option value="">Select Platform</option>
+                            {% for value, label in platform_choices %}
+                            <option value="{{ value }}" {% if form_data.platform == value %}selected{% endif %}>
+                                {{ label }}
+                            </option>
+                            {% endfor %}
+                        </select>
+                        <div class="form-text">Each platform can only have one configuration.</div>
+                    </div>
+                    {% else %}
+                    <div class="mb-4">
+                        <label class="form-label">Platform</label>
+                        <div class="form-control-plaintext">
+                            {% if config.platform == 'android' %}
+                            <span class="badge bg-success fs-6">
+                                <i class="fab fa-android me-1"></i>Android
+                            </span>
+                            {% else %}
+                            <span class="badge bg-secondary fs-6">
+                                <i class="fab fa-apple me-1"></i>iOS
+                            </span>
+                            {% endif %}
+                        </div>
+                    </div>
+                    {% endif %}
+
+                    <!-- Latest Version -->
+                    <div class="mb-4">
+                        <label for="latest_version" class="form-label">
+                            <i class="fas fa-tag me-1"></i>Latest Version <span class="text-danger">*</span>
+                        </label>
+                        <input type="text" class="form-control" id="latest_version" name="latest_version"
+                               value="{% if form_data.latest_version %}{{ form_data.latest_version }}{% elif config %}{{ config.latest_version }}{% endif %}"
+                               placeholder="e.g., 1.0.0" pattern="\d+\.\d+\.\d+" required>
+                        <div class="form-text">The current version available in app stores. Format: X.Y.Z (e.g., 1.0.0)</div>
+                    </div>
+
+                    <!-- Min Dismissable Version -->
+                    <div class="mb-4">
+                        <label for="min_dismissable_version" class="form-label">
+                            <i class="fas fa-exclamation-circle text-warning me-1"></i>Minimum Dismissable Version
+                        </label>
+                        <input type="text" class="form-control" id="min_dismissable_version" name="min_dismissable_version"
+                               value="{% if form_data.min_dismissable_version %}{{ form_data.min_dismissable_version }}{% elif config %}{{ config.min_dismissable_version }}{% endif %}"
+                               placeholder="e.g., 0.9.0" pattern="\d+\.\d+\.\d+">
+                        <div class="form-text">Users below this version see a dismissable update prompt. Defaults to latest version if empty.</div>
+                    </div>
+
+                    <!-- Min Force Update Version -->
+                    <div class="mb-4">
+                        <label for="min_force_update_version" class="form-label">
+                            <i class="fas fa-times-circle text-danger me-1"></i>Minimum Force Update Version
+                        </label>
+                        <input type="text" class="form-control" id="min_force_update_version" name="min_force_update_version"
+                               value="{% if form_data.min_force_update_version %}{{ form_data.min_force_update_version }}{% elif config %}{{ config.min_force_update_version }}{% endif %}"
+                               placeholder="e.g., 0.5.0" pattern="\d+\.\d+\.\d+">
+                        <div class="form-text">Users below this version MUST update to continue using the app. Defaults to 0.0.0 if empty.</div>
+                    </div>
+
+                    <!-- Active Status -->
+                    <div class="mb-4">
+                        <div class="form-check form-switch">
+                            <input class="form-check-input" type="checkbox" id="is_active" name="is_active"
+                                   {% if form_data.is_active == 'on' or config.is_active or not is_edit and not form_data %}checked{% endif %}>
+                            <label class="form-check-label" for="is_active">
+                                <i class="fas fa-power-off me-1"></i>Active
+                            </label>
+                        </div>
+                        <div class="form-text">When disabled, version checking is skipped for this platform.</div>
+                    </div>
+
+                    <hr>
+
+                    <!-- Actions -->
+                    {% include 'admin_dashboard/partials/_form_actions.html' with cancel_url="admin_dashboard:app_version_list" is_edit=is_edit entity_name="Config" save_text="Save" %}
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <!-- Help Card -->
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="fas fa-question-circle me-2"></i>Help</h5>
+            </div>
+            <div class="card-body">
+                <h6>Version Format</h6>
+                <p class="small text-muted">Use semantic versioning: <code>MAJOR.MINOR.PATCH</code></p>
+                <ul class="small text-muted">
+                    <li><strong>MAJOR:</strong> Breaking changes</li>
+                    <li><strong>MINOR:</strong> New features</li>
+                    <li><strong>PATCH:</strong> Bug fixes</li>
+                </ul>
+
+                <hr>
+
+                <h6>Update Types</h6>
+                <ul class="list-unstyled small">
+                    <li class="mb-2">
+                        <span class="badge bg-secondary me-1">none</span>
+                        User is on acceptable version
+                    </li>
+                    <li class="mb-2">
+                        <span class="badge bg-warning text-dark me-1">dismissable</span>
+                        Update available but optional
+                    </li>
+                    <li class="mb-2">
+                        <span class="badge bg-danger me-1">force</span>
+                        Must update to continue
+                    </li>
+                </ul>
+
+                <hr>
+
+                <h6>Example Scenario</h6>
+                <p class="small text-muted mb-1">
+                    <strong>Latest:</strong> 1.2.0<br>
+                    <strong>Min Dismissable:</strong> 1.0.0<br>
+                    <strong>Min Force:</strong> 0.8.0
+                </p>
+                <ul class="small text-muted">
+                    <li>v1.2.0 - No prompt</li>
+                    <li>v1.1.0 - No prompt</li>
+                    <li>v0.9.0 - Dismissable prompt</li>
+                    <li>v0.7.0 - Force update</li>
+                </ul>
+            </div>
+        </div>
+
+        {% if is_edit and config %}
+        <!-- Metadata Card -->
+        <div class="card mt-3">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="fas fa-info-circle me-2"></i>Metadata</h5>
+            </div>
+            <div class="card-body">
+                <dl class="row mb-0 small">
+                    <dt class="col-5">Created</dt>
+                    <dd class="col-7">{{ config.created_at|date:"M d, Y H:i" }}</dd>
+
+                    <dt class="col-5">Updated</dt>
+                    <dd class="col-7">{{ config.updated_at|date:"M d, Y H:i" }}</dd>
+
+                    {% if config.updated_by %}
+                    <dt class="col-5">Updated By</dt>
+                    <dd class="col-7">{{ config.updated_by.username }}</dd>
+                    {% endif %}
+                </dl>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

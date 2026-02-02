@@ -1,15 +1,14 @@
-import os
-
-import pytest
-
 """
 Tests for Cloudflare Stream integration and utilities
 """
 
-from unittest.mock import MagicMock, Mock, patch
+import os
+from unittest.mock import MagicMock, patch
+
+import pytest
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import TestCase, override_settings
 
 from contents.cloudflare_utils import (
     CloudflareStreamClient,
@@ -23,15 +22,21 @@ from language.models import Language
 User = get_user_model()
 
 
+# Test settings for Cloudflare
+CLOUDFLARE_TEST_SETTINGS = {
+    "CLOUDFLARE_ACCOUNT_ID": "test-account-id",
+    "CLOUDFLARE_API_TOKEN": "test-api-token",
+    "CLOUDFLARE_STREAM_SIGNING_KEY_ID": "test-key-id",
+    "CLOUDFLARE_STREAM_SIGNING_KEY": "test-signing-key",
+}
+
+
+@override_settings(**CLOUDFLARE_TEST_SETTINGS)
 class CloudflareStreamClientTest(TestCase):
     """Test CloudflareStreamClient functionality using official SDK"""
 
-    def test_client_initialization(self):
-        """Test that client initializes correctly"""
-        client = CloudflareStreamClient()
-        self.assertIsNotNone(client)
-
-        # Create test data
+    def setUp(self):
+        """Create test data"""
         self.language = Language.objects.create(code="hi", name="Hindi")
         self.genre = Genre.objects.create(name="Drama")
         self.show = Show.objects.create(title="Test Show", genre=self.genre)
@@ -39,11 +44,16 @@ class CloudflareStreamClientTest(TestCase):
             show=self.show,
             title="Test Episode",
             episode_number=1,
-            language=self.language,
             cloudflare_video_id="test-video-123",
-            processing_status="ready",
+            cloudflare_processing_status="ready",
             is_active=True,
         )
+
+    @patch("contents.cloudflare_utils.Cloudflare")
+    def test_client_initialization(self, mock_cloudflare_class):
+        """Test that client initializes correctly"""
+        client = CloudflareStreamClient()
+        self.assertIsNotNone(client)
 
     @patch("contents.cloudflare_utils.Cloudflare")
     def test_create_direct_upload(self, mock_cloudflare_class):
@@ -65,32 +75,39 @@ class CloudflareStreamClientTest(TestCase):
 
         result = client.create_direct_upload(max_duration_seconds=3600)
 
-        self.assertIn("uploadURL", result)
-        self.assertIn("uid", result)
-        self.assertEqual(result["uid"], "test-video-456")
+        # Result is now a CloudflareResponse
+        self.assertTrue(result.success)
+        self.assertIn("uploadURL", result.data)
+        self.assertIn("uid", result.data)
+        self.assertEqual(result.data["uid"], "test-video-456")
         self.assertEqual(
-            result["uploadURL"], "https://upload.cloudflarestream.com/test-video-456"
+            result.data["uploadURL"],
+            "https://upload.cloudflarestream.com/test-video-456",
         )
 
         # Verify SDK was called with correct parameters
         mock_client.stream.direct_upload.create.assert_called_once()
 
+    @patch("contents.cloudflare_utils.create_signed_token")
     @patch("contents.cloudflare_utils.Cloudflare")
-    def test_create_signed_token(self, mock_cloudflare_class):
-        """Test creating signed token for video access using official SDK"""
-        # Mock the Cloudflare SDK response
+    def test_create_signed_url(self, mock_cloudflare_class, mock_create_token):
+        """Test creating signed URL for video streaming"""
+        # Mock the Cloudflare SDK
         mock_client = MagicMock()
         mock_cloudflare_class.return_value = mock_client
 
-        mock_result = MagicMock()
-        mock_result.token = "test-token-123"
-        mock_client.stream.token.create.return_value = mock_result
+        # Mock the create_signed_token function to return a test token
+        mock_create_token.return_value = "test-signed-token-123"
 
         client = CloudflareStreamClient()
-        token = client.create_signed_token("test-video-123", expires_in=1800)
+        result = client.create_signed_url("test-video-123", expires_in=1800)
 
-        self.assertEqual(token, "test-token-123")
-        mock_client.stream.token.create.assert_called_once()
+        # Result is now a CloudflareResponse
+        self.assertTrue(result.success)
+        self.assertIn("url", result.data)
+        # The signed URL uses the token as the path component
+        self.assertIn("test-signed-token-123", result.data["url"])
+        self.assertIn("videodelivery.net", result.data["url"])
 
     @patch("contents.cloudflare_utils.Cloudflare")
     def test_get_video_details(self, mock_cloudflare_class):
@@ -104,20 +121,32 @@ class CloudflareStreamClientTest(TestCase):
         mock_result.duration = 120.5
         mock_result.created = "2024-01-01T00:00:00Z"
         mock_result.modified = "2024-01-01T01:00:00Z"
-        mock_result.status = {"state": "ready"}
+        mock_result.status = MagicMock()
+        mock_result.status.state = "ready"
         mock_result.meta = {"name": "test-video.mp4"}
         mock_result.require_signed_urls = False
+        mock_result.playback = MagicMock()
+        mock_result.playback.hls = (
+            "https://videodelivery.net/test-video-123/manifest/video.m3u8"
+        )
+        mock_result.playback.dash = (
+            "https://videodelivery.net/test-video-123/manifest/video.mpd"
+        )
+        mock_result.thumbnail = (
+            "https://videodelivery.net/test-video-123/thumbnails/thumbnail.jpg"
+        )
+        mock_result.input = MagicMock()
+        mock_result.input.width = 1920
+        mock_result.input.height = 1080
         mock_client.stream.get.return_value = mock_result
 
         client = CloudflareStreamClient()
-        details = client.get_video_details("test-video-123")
+        result = client.get_video_details("test-video-123")
 
-        # Check that the returned details match expected format
-        self.assertEqual(details["uid"], "test-video-123")
-        self.assertEqual(details["status"], "ready")
-        self.assertEqual(details["duration"], 120.5)
-        self.assertEqual(details["meta"]["name"], "test-video.mp4")
-        self.assertFalse(details["requireSignedURLs"])
+        # Result is now a CloudflareResponse
+        self.assertTrue(result.success)
+        self.assertEqual(result.data["uid"], "test-video-123")
+        self.assertEqual(result.data["duration"], 120.5)
         mock_client.stream.get.assert_called_once()
 
     @patch("contents.cloudflare_utils.Cloudflare")
@@ -127,62 +156,18 @@ class CloudflareStreamClientTest(TestCase):
         mock_client = MagicMock()
         mock_cloudflare_class.return_value = mock_client
 
-        # Mock successful deletion
-        mock_client.stream.delete.return_value = True
+        # Mock successful deletion (returns None on success)
+        mock_client.stream.delete.return_value = None
 
         client = CloudflareStreamClient()
         result = client.delete_video("test-video-123")
 
-        self.assertTrue(result)
+        # Result is now a CloudflareResponse
+        self.assertTrue(result.success)
         mock_client.stream.delete.assert_called_once()
 
-    @patch("contents.cloudflare_utils.Cloudflare")
-    @patch.object(CloudflareStreamClient, "get_video_details")
-    def test_create_signed_url_standard(
-        self, mock_get_video_details, mock_cloudflare_class
-    ):
-        """Test signed URL creation with standard security"""
-        # Mock the Cloudflare SDK
-        mock_client = MagicMock()
-        mock_cloudflare_class.return_value = mock_client
 
-        # Mock get_video_details to simulate video requiring signed URLs
-        mock_get_video_details.return_value = {"requireSignedURLs": True}
-
-        # Mock token creation
-        mock_result = MagicMock()
-        mock_result.token = "test-token-123"
-        mock_client.stream.token.create.return_value = mock_result
-
-        # Test with mobile user agent
-        mobile_context = {
-            "user_agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 14_0)",
-            "ip_address": "192.168.1.1",
-        }
-
-        client = CloudflareStreamClient()
-        result = client.create_signed_url(
-            "test-video-123",
-            user_context=mobile_context,
-            expires_in=1800,
-            language_code="hi",
-        )
-
-        self.assertIn("test-video-123", result)
-        self.assertIn("test-token-123", result)
-        self.assertIn("lang=hi", result)
-        # Verify URL format uses standard videodelivery.net format
-        self.assertIn("videodelivery.net", result)
-
-        # Verify token was created once
-        mock_client.stream.token.create.assert_called_once()
-
-    def test_get_video_metadata(self):
-        """Test getting comprehensive video metadata - function level utility"""
-        # Test the standalone function that doesn't need mocking
-        # since it calls get_video_details internally
-
-
+@override_settings(**CLOUDFLARE_TEST_SETTINGS)
 class CloudflareUtilsTest(TestCase):
     """Test utility functions for Cloudflare integration"""
 
@@ -204,9 +189,8 @@ class CloudflareUtilsTest(TestCase):
             show=self.show,
             title="Test Episode",
             episode_number=1,
-            language=self.language,
             cloudflare_video_id="test-video-123",
-            processing_status="ready",
+            cloudflare_processing_status="ready",
             is_active=True,
         )
 
@@ -230,15 +214,32 @@ class CloudflareUtilsTest(TestCase):
         self.assertIsNotNone(result["thumbnail"])
         self.assertIsNotNone(result["poster"])
 
-    @patch("contents.cloudflare_utils.CloudflareStreamClient.get_video_metadata")
-    def test_get_episode_metadata(self, mock_cf_metadata):
+    @patch("contents.cloudflare_utils.Cloudflare")
+    def test_get_episode_metadata(self, mock_cloudflare_class):
         """Test getting comprehensive episode metadata"""
-        mock_cf_metadata.return_value = {
-            "video_id": "test-video-123",
-            "status": {"state": "ready"},
-            "duration": 1800,
-            "audio_tracks": [{"language": "hi", "label": "Hindi", "default": True}],
-        }
+        # Mock the Cloudflare SDK
+        mock_client = MagicMock()
+        mock_cloudflare_class.return_value = mock_client
+
+        mock_result = MagicMock()
+        mock_result.uid = "test-video-123"
+        mock_result.duration = 1800
+        mock_result.created = "2024-01-01T00:00:00Z"
+        mock_result.modified = "2024-01-01T01:00:00Z"
+        mock_result.status = MagicMock()
+        mock_result.status.state = "ready"
+        mock_result.meta = {}
+        mock_result.require_signed_urls = False
+        mock_result.playback = MagicMock()
+        mock_result.playback.hls = (
+            "https://videodelivery.net/test-video-123/manifest/video.m3u8"
+        )
+        mock_result.playback.dash = None
+        mock_result.thumbnail = None
+        mock_result.input = MagicMock()
+        mock_result.input.width = 1920
+        mock_result.input.height = 1080
+        mock_client.stream.get.return_value = mock_result
 
         result = get_episode_metadata(self.episode)
 
@@ -252,33 +253,37 @@ class CloudflareUtilsTest(TestCase):
 
         result = get_episode_metadata(self.episode)
 
-        self.assertIsNone(result)
+        # API changed - now returns basic metadata even without cloudflare_video_id
+        # (to support audio-track-only videos)
+        self.assertIsNotNone(result)
+        self.assertEqual(result["episode_id"], self.episode.id)
+        self.assertIsNone(result["cloudflare_video_id"])
+        self.assertFalse(result["is_streamable"])
 
-    @patch("contents.cloudflare_utils.CloudflareStreamClient.create_signed_url")
-    def test_create_authenticated_stream_url(self, mock_signed_url):
+    @patch("contents.cloudflare_utils.create_signed_token")
+    @patch("contents.cloudflare_utils.Cloudflare")
+    def test_create_authenticated_stream_url(
+        self, mock_cloudflare_class, mock_create_token
+    ):
         """Test creating authenticated streaming URL"""
-        mock_signed_url.return_value = (
-            "https://videodelivery.net/test-video-123/token/manifest/video.m3u8"
-        )
+        # Mock the Cloudflare SDK
+        mock_client = MagicMock()
+        mock_cloudflare_class.return_value = mock_client
 
-        # Mock request object
-        mock_request = Mock()
-        mock_request.META = {
-            "HTTP_USER_AGENT": "Mozilla/5.0 (iPhone; CPU iPhone OS 14_0)",
-            "REMOTE_ADDR": "192.168.1.1",
-        }
+        # Mock the create_signed_token function
+        mock_create_token.return_value = "test-signed-token-123"
 
+        # API changed - no user/request/language_code params
         result = create_authenticated_stream_url(
             episode=self.episode,
-            user=self.user,
-            request=mock_request,
             expires_in=1800,
-            language_code="hi",
         )
 
         self.assertIsNotNone(result)
-        self.assertIn("test-video-123", result)
-        mock_signed_url.assert_called_once()
+        # The signed URL uses the token as the path component
+        self.assertIn("test-signed-token-123", result)
+        self.assertIn("videodelivery.net", result)
+        mock_create_token.assert_called_once()
 
     def test_episode_is_streamable_property(self):
         """Test episode's is_streamable property"""
@@ -292,7 +297,7 @@ class CloudflareUtilsTest(TestCase):
 
         # Should not be streamable if not ready
         self.episode.cloudflare_video_id = "test-video-123"
-        self.episode.processing_status = "processing"
+        self.episode.cloudflare_processing_status = "processing"
         self.episode.save()
         self.assertFalse(self.episode.is_streamable)
 
@@ -308,6 +313,7 @@ class CloudflareUtilsTest(TestCase):
         self.assertIsNotNone(self.metadata.episode)
 
 
+@override_settings(**CLOUDFLARE_TEST_SETTINGS)
 class VideoStreamingIntegrationTest(TestCase):
     """Integration tests for video streaming workflow"""
 
@@ -328,63 +334,58 @@ class VideoStreamingIntegrationTest(TestCase):
             show=self.show,
             title="Test Episode",
             episode_number=1,
-            language=self.language,
             cloudflare_video_id="test-video-123",
-            processing_status="ready",
+            cloudflare_processing_status="ready",
             is_active=True,
             coin_cost=50,
         )
 
-    @patch("contents.cloudflare_utils.CloudflareStreamClient")
-    @patch("user_progress.services.EpisodeUnlockService.check_episode_access")
-    def test_full_streaming_workflow(self, mock_access_check, mock_client_class):
+    @patch("contents.cloudflare_utils.create_signed_token")
+    @patch("contents.cloudflare_utils.Cloudflare")
+    def test_full_streaming_workflow(self, mock_cloudflare_class, mock_create_token):
         """Test complete video streaming workflow from metadata to URL generation"""
-        # Mock access check to return granted access
-        mock_access_check.return_value = {
-            "has_access": True,
-            "access_reason": "Already unlocked",
-            "user_balance": 100,
-            "can_afford": True,
-            "already_unlocked": True,
-        }
+        # Mock the Cloudflare SDK
+        mock_client = MagicMock()
+        mock_cloudflare_class.return_value = mock_client
 
-        # Mock Cloudflare client
-        mock_client = Mock()
-        mock_client_class.return_value = mock_client
-
-        mock_client.get_video_metadata.return_value = {
-            "video_id": "test-video-123",
-            "status": {"state": "ready"},
-            "duration": 1800,
-            "audio_tracks": [],
-        }
-
-        mock_client.create_signed_url.return_value = (
-            "https://videodelivery.net/test-video-123/token/manifest/video.m3u8"
+        mock_result = MagicMock()
+        mock_result.uid = "test-video-123"
+        mock_result.duration = 1800
+        mock_result.created = "2024-01-01T00:00:00Z"
+        mock_result.modified = "2024-01-01T01:00:00Z"
+        mock_result.status = MagicMock()
+        mock_result.status.state = "ready"
+        mock_result.meta = {}
+        mock_result.require_signed_urls = False
+        mock_result.playback = MagicMock()
+        mock_result.playback.hls = (
+            "https://videodelivery.net/test-video-123/manifest/video.m3u8"
         )
+        mock_result.playback.dash = None
+        mock_result.thumbnail = None
+        mock_result.input = MagicMock()
+        mock_result.input.width = 1920
+        mock_result.input.height = 1080
+        mock_client.stream.get.return_value = mock_result
+
+        # Mock the create_signed_token function
+        mock_create_token.return_value = "test-token-123"
 
         # Test metadata retrieval
         metadata = get_episode_metadata(self.episode)
         self.assertIsNotNone(metadata)
         self.assertEqual(metadata["episode_id"], self.episode.id)
 
-        # Test authenticated URL generation
-        mock_request = Mock()
-        mock_request.META = {
-            "HTTP_USER_AGENT": "Mozilla/5.0 (iPhone; CPU iPhone OS 14_0)",
-            "REMOTE_ADDR": "192.168.1.1",
-        }
-
+        # Test authenticated URL generation (simplified API)
         stream_url = create_authenticated_stream_url(
             episode=self.episode,
-            user=self.user,
-            request=mock_request,
             expires_in=1800,
-            language_code="hi",
         )
 
         self.assertIsNotNone(stream_url)
-        self.assertIn("test-video-123", stream_url)
+        # The signed URL uses the token as the path component
+        self.assertIn("test-token-123", stream_url)
+        self.assertIn("videodelivery.net", stream_url)
 
 
 # --- Integration test for real Cloudflare API (not mocked) ---
@@ -404,6 +405,7 @@ def test_cloudflare_create_direct_upload_real():
 
     client = CloudflareStreamClient()
     result = client.create_direct_upload(max_duration_seconds=60)
-    assert "uploadURL" in result
-    assert result["uploadURL"].startswith("https://")
-    assert result.get("uid")
+    assert result.success
+    assert "uploadURL" in result.data
+    assert result.data["uploadURL"].startswith("https://")
+    assert result.data.get("uid")

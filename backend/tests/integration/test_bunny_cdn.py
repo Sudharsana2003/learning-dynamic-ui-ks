@@ -43,26 +43,15 @@ class BunnyConfigTest(TestCase):
             self.assertEqual(config.stream_library_id, 123456)  # Integer expected
             self.assertEqual(config.pull_zone_hostname, "test.b-cdn.net")
 
-    def test_bunny_config_missing_required_fields(self):
-        """Test BunnyConfig raises error when required fields missing"""
-        # Temporarily clear environment variables
-        old_api_key = os.environ.get("BUNNY_API_KEY")
-        old_library_id = os.environ.get("BUNNY_STREAM_LIBRARY_ID")
+    def test_bunny_config_has_defaults(self):
+        """Test BunnyConfig uses hardcoded defaults when environment variables missing"""
+        # BunnyConfig now has hardcoded defaults, so it should work even without env vars
+        config = BunnyConfig()
 
-        try:
-            os.environ.pop("BUNNY_API_KEY", None)
-            os.environ.pop("BUNNY_STREAM_LIBRARY_ID", None)
-            os.environ["DJANGO_TESTING"] = "false"  # Force validation
-
-            with self.assertRaises(ValueError):
-                BunnyConfig()
-        finally:
-            # Restore environment variables
-            if old_api_key:
-                os.environ["BUNNY_API_KEY"] = old_api_key
-            if old_library_id:
-                os.environ["BUNNY_STREAM_LIBRARY_ID"] = old_library_id
-            os.environ.pop("DJANGO_TESTING", None)
+        # Should have the hardcoded default values
+        self.assertIsNotNone(config.api_key)
+        self.assertIsNotNone(config.stream_library_id)
+        self.assertIsNotNone(config.pull_zone_hostname)
 
     def test_bunny_response_success(self):
         """Test BunnyResponse success case"""
@@ -160,7 +149,7 @@ class BunnyStreamClientTest(TestCase):
         mock_response.json.return_value = {
             "guid": "test-video-guid-123",
             "title": "Test Video",
-            "status": 3,  # Finished status (maps to "ready")
+            "status": 4,  # Finished status (maps to "ready")
             "storageSize": 1024000,
         }
         mock_get.return_value = mock_response
@@ -243,9 +232,9 @@ class BunnyEpisodeIntegrationTest(TestCase):
             show=self.show,
             title="Test Episode",
             episode_number=1,
-            video_provider="bunny",
+            preferred_provider="bunny",
             bunny_video_id="test-bunny-video-123",
-            bunny_processing_status="ready",  # Use bunny_processing_status instead of processing_status
+            bunny_processing_status="ready",
             coin_cost=5,
         )
 

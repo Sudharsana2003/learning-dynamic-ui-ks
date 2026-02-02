@@ -1,13 +1,6 @@
 import React, { useState, useMemo } from 'react';
-import {
-  View,
-  StyleSheet,
-  TouchableOpacity,
-  SafeAreaView,
-  Image,
-  Platform,
-  StatusBar,
-} from 'react-native';
+import { View, StyleSheet, TouchableOpacity, Image, Platform, StatusBar } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -21,10 +14,10 @@ import { RootStackParamList } from '../types/navigation';
 import { useUserPreferences } from '../contexts/UserPreferencesContext';
 import { usePopup } from '../contexts/PopupContext';
 import { showErrorPopup } from '../utils/popupUtils';
-import CameraIcon from '../assets/profilePage/CameraIcon.svg';
-import PictureIcon from '../assets/profilePage/PictureIcon.svg';
-import DeleteIcon from '../assets/profilePage/DeleteIcon.svg';
-import EditIcon from '../assets/profilePage/EditIcon.svg';
+import CameraIcon from '../assets/profilePage/CameraIcon';
+import PictureIcon from '../assets/profilePage/PictureIcon';
+import DeleteIcon from '../assets/profilePage/DeleteIcon';
+import EditIcon from '../assets/profilePage/EditIcon';
 import CloseIcon from '../assets/CloseIcon';
 import { trackEvent } from '@/services/posthog';
 import { useTheme } from '../contexts/ThemeContext';
@@ -202,8 +195,11 @@ const ProfilePictureScreen = () => {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor={colors.background.primary} />
+    <SafeAreaView style={styles.container} edges={['left', 'right']}>
+      <StatusBar
+        barStyle={colors.background.primary === '#FFFFFF' ? 'dark-content' : 'light-content'}
+        backgroundColor={colors.background.primary}
+      />
 
       {/* Header */}
       <View style={styles.header}>
@@ -214,7 +210,7 @@ const ProfilePictureScreen = () => {
           labelStyle={typography.heading2}
         />
         <TouchableOpacity onPress={handleEditPress} style={styles.editButton}>
-          <EditIcon width={scaleSize(24)} height={scaleSize(24)} />
+          <EditIcon width={scaleSize(24)} height={scaleSize(24)} color={colors.text.primary} />
         </TouchableOpacity>
       </View>
 
@@ -265,7 +261,7 @@ const ProfilePictureScreen = () => {
           onPress={handleCameraPress}
           disabled={isUpdating}
         >
-          <CameraIcon width={scaleSize(24)} height={scaleSize(24)} />
+          <CameraIcon width={scaleSize(24)} height={scaleSize(24)} color={colors.text.primary} />
           <GlobalText
             style={[typography.bodyText, styles.menuOptionText, { color: colors.text.primary }]}
           >
@@ -278,7 +274,7 @@ const ProfilePictureScreen = () => {
           onPress={handleGalleryPress}
           disabled={isUpdating}
         >
-          <PictureIcon width={scaleSize(24)} height={scaleSize(24)} />
+          <PictureIcon width={scaleSize(24)} height={scaleSize(24)} color={colors.text.primary} />
           <GlobalText
             style={[typography.bodyText, styles.menuOptionText, { color: colors.text.primary }]}
           >
@@ -291,7 +287,7 @@ const ProfilePictureScreen = () => {
           onPress={handleDeletePress}
           disabled={isUpdating}
         >
-          <DeleteIcon width={scaleSize(24)} height={scaleSize(24)} />
+          <DeleteIcon width={scaleSize(24)} height={scaleSize(24)} color={colors.text.primary} />
           <GlobalText
             style={[typography.bodyText, styles.menuOptionText, { color: colors.text.primary }]}
           >
@@ -346,9 +342,7 @@ const createStyles = (colors: ThemeColors) =>
       alignItems: 'center',
       gap: scaleSize(12),
     },
-    bottomSheetTitle: {
-      color: '#FFFFFF',
-    },
+    bottomSheetTitle: {},
     closeButton: {
       padding: scaleSize(4),
     },
@@ -358,9 +352,7 @@ const createStyles = (colors: ThemeColors) =>
       paddingHorizontal: scaleSize(4),
       gap: scaleSize(24),
     },
-    menuOptionText: {
-      color: '#FFFFFF',
-    },
+    menuOptionText: {},
   });
 
 export default ProfilePictureScreen;

@@ -2,7 +2,13 @@
 
 This directory contains detailed documentation for specific features and systems.
 
-## Quick Links
+## Frontend Documentation
+
+| Document | Description |
+|----------|-------------|
+| [Live Notification](./frontend/LIVE_NOTIFICATION.md) | "Now Playing" notification (iOS Live Activity / Android) |
+
+## Shared Documentation
 
 | Document | Description |
 |----------|-------------|
@@ -14,6 +20,7 @@ This directory contains detailed documentation for specific features and systems
 | [Cloudflare Upload](./CLOUDFLARE_HYBRID_UPLOAD_IMPLEMENTATION.md) | Hybrid upload architecture |
 | [TUS Upload](./TUS_UPLOAD_IMPLEMENTATION_PLAN.md) | Resumable file upload system |
 | [URL Upload](./URL_UPLOAD_GUIDE.md) | URL-based video import |
+| [App Integrity](./APP_INTEGRITY_QUICKSTART.md) | App integrity verification |
 
 ## Backend-Specific Documentation
 

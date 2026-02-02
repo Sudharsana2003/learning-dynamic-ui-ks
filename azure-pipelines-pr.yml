@@ -33,6 +33,17 @@ stages:
       - job: ValidateBackend
         displayName: "Test, Lint & Security Checks"
 
+        # PostgreSQL service container for parallel tests
+        services:
+          postgres:
+            image: postgres:15
+            ports:
+              - 5432:5432
+            env:
+              POSTGRES_DB: test_db
+              POSTGRES_USER: test_user
+              POSTGRES_PASSWORD: test_password
+
         steps:
           - checkout: self
             fetchDepth: 0 # Fetch full history for git diff
@@ -62,11 +73,14 @@ stages:
               cacheHitVar: VENV_CACHE_HIT
 
           - script: |
-              python -m venv .venv || true
+              set -e
+              python -m venv .venv
               source .venv/bin/activate
               python -m pip install --upgrade pip
               pip install -r requirements.txt
               pip install -r requirements-dev.txt
+              echo "Verifying Django installation..."
+              python -c "import django; print(f'Django {django.__version__} installed successfully')"
             workingDirectory: "$(workingDirectory)"
             displayName: "Install Dependencies"
 
@@ -82,7 +96,7 @@ stages:
           # === Code Quality Checks (run first, fail fast) ===
           - script: |
               source backend/.venv/bin/activate
-              CHANGED_FILES=$(git diff --name-only origin/main...HEAD -- '*.py' | grep '^backend/' | grep -v '/migrations/' | tr '\n' ' ')
+              CHANGED_FILES=$(git diff --name-only --diff-filter=d origin/main...HEAD -- '*.py' | grep '^backend/' | grep -v '/migrations/' | tr '\n' ' ')
               echo "Changed Python files (excluding migrations): $CHANGED_FILES"
               if [ -n "$CHANGED_FILES" ]; then
                 black --check --diff $CHANGED_FILES
@@ -94,7 +108,7 @@ stages:
 
           - script: |
               source backend/.venv/bin/activate
-              CHANGED_FILES=$(git diff --name-only origin/main...HEAD -- '*.py' | grep '^backend/' | grep -v '/migrations/' | tr '\n' ' ')
+              CHANGED_FILES=$(git diff --name-only --diff-filter=d origin/main...HEAD -- '*.py' | grep '^backend/' | grep -v '/migrations/' | tr '\n' ' ')
               echo "Changed Python files (excluding migrations): $CHANGED_FILES"
               if [ -n "$CHANGED_FILES" ]; then
                 isort --check-only --diff $CHANGED_FILES
@@ -106,7 +120,7 @@ stages:
 
           - script: |
               source backend/.venv/bin/activate
-              CHANGED_FILES=$(git diff --name-only origin/main...HEAD -- '*.py' | grep '^backend/' | grep -v '/migrations/' | tr '\n' ' ')
+              CHANGED_FILES=$(git diff --name-only --diff-filter=d origin/main...HEAD -- '*.py' | grep '^backend/' | grep -v '/migrations/' | tr '\n' ' ')
               echo "Changed Python files (excluding migrations): $CHANGED_FILES"
               if [ -n "$CHANGED_FILES" ]; then
                 flake8 $CHANGED_FILES
@@ -154,18 +168,31 @@ stages:
               source .venv/bin/activate
               mkdir -p test-results
               export DJANGO_SETTINGS_MODULE=core.auto_settings
+              export DJANGO_ENVIRONMENT=testing
               export DJANGO_SECRET_KEY="test-secret-key-for-pipeline-$(Build.BuildId)-minimum-50-chars"
               export TESTING=true
-              # Run Django tests with coverage (parallel mode with 4 workers)
-              coverage run --parallel-mode --source='.' manage.py test tests --verbosity=2 --keepdb --parallel 4
-              # Combine parallel coverage data
-              coverage combine
-              # Generate coverage reports
-              coverage xml --omit="*/migrations/*,*/venv/*,*/site-packages/*,*/tests/*"
-              coverage html --omit="*/migrations/*,*/venv/*,*/site-packages/*,*/tests/*"
-              coverage report --omit="*/migrations/*,*/venv/*,*/site-packages/*,*/tests/*"
+
+              # PostgreSQL connection for parallel tests
+              export DATABASE_URL="postgres://test_user:test_password@localhost:5432/test_db"
+              export PGHOST=localhost
+              export PGPORT=5432
+              export PGUSER=test_user
+              export PGPASSWORD=test_password
+              export PGDATABASE=test_db
+
+              # Run pytest with xdist for parallel execution + coverage
+              # Use explicit worker count since -n auto detects only 1 CPU in container
+              pytest tests \
+                -n 4 \
+                --dist loadfile \
+                --cov=. \
+                --cov-report=xml:coverage.xml \
+                --cov-report=html:htmlcov \
+                --cov-report=term \
+                --junitxml=test-results/junit.xml \
+                -v
             workingDirectory: "$(workingDirectory)"
-            displayName: "Run Tests (parallel)"
+            displayName: "Run Tests with Coverage (Parallel)"
 
           - task: PublishTestResults@2
             displayName: "Publish Test Results"
@@ -184,10 +211,10 @@ stages:
 
           - script: |
               source .venv/bin/activate
-              export DJANGO_SETTINGS_MODULE=core.auto_settings
-              coverage report --fail-under=24
+              # Coverage threshold check (pytest-cov already generated coverage data)
+              coverage report --fail-under=44
             workingDirectory: "$(workingDirectory)"
-            displayName: "Enforce Coverage Threshold (24%)"
+            displayName: "Enforce Coverage Threshold (44%)"
 
           # === Security Checks ===
           - script: |
@@ -228,7 +255,7 @@ stages:
                 bandit -r backend/ -x $EXCLUDES -f json -o $(Build.ArtifactStagingDirectory)/security/bandit-report.json --severity-level medium || true
               else
                 echo "Cache hit - scanning changed files only"
-                CHANGED_FILES=$(git diff --name-only origin/main...HEAD -- '*.py' | grep '^backend/' | grep -v -E '(tests/|migrations/|\.venv/|venv/|antenv/)' | tr '\n' ' ')
+                CHANGED_FILES=$(git diff --name-only --diff-filter=d origin/main...HEAD -- '*.py' | grep '^backend/' | grep -v -E '(tests/|migrations/|\.venv/|venv/|antenv/)' | tr '\n' ' ')
                 if [ -n "$CHANGED_FILES" ]; then
                   bandit $CHANGED_FILES -f json -o $(Build.ArtifactStagingDirectory)/security/bandit-report.json --severity-level medium || true
                 else

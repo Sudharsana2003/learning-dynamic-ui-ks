@@ -3,11 +3,11 @@ import {
   View,
   StyleSheet,
   FlatList,
-  SafeAreaView,
   ActivityIndicator,
   RefreshControl,
   Platform,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import GlobalText from '../components/common/GlobalText';
 import { useTranslation } from 'react-i18next';
 import { typography } from '../theme/typography';
@@ -15,19 +15,21 @@ import { useTheme } from '../contexts/ThemeContext';
 import { ThemeColors } from '../theme/colors';
 import { useNavigation } from '@react-navigation/native';
 import { scaleSize, scaleFontSize } from '../utils/responsiveUtils';
-import { getCoinTransactions } from '../api/coin';
+import { getPurchaseHistory } from '../api/payment';
 import { trackScreenView, trackEvent } from '../services/posthog';
 import { useErrorHandling } from '../hooks/useErrorHandling';
 import NetworkErrorFallback from '../components/NetworkErrorFallback';
 import BackButton from '../components/StyledBackButton';
 
 interface Transaction {
-  id: number;
-  transaction_type: string;
-  amount: number;
-  balance_after: number;
-  description: string;
+  order_id: string;
+  package_name: string;
+  amount: string;
+  currency: string;
+  coins_granted: number;
+  status: string;
   created_at: string;
+  completed_at: string | null;
 }
 
 const TransactionHistoryScreen = () => {
@@ -60,7 +62,7 @@ const TransactionHistoryScreen = () => {
         setLoading(true);
       }
 
-      const response = await getCoinTransactions();
+      const response = await getPurchaseHistory();
       setTransactions(response.data || []);
 
       await trackEvent('transaction_history_loaded', {
@@ -99,11 +101,9 @@ const TransactionHistoryScreen = () => {
     }
   };
 
-  const formatAmount = (amount: number, transactionType: string) => {
-    const isCredit = transactionType === 'credit' || transactionType === 'purchase' || amount > 0;
-    const prefix = isCredit ? '+' : '-';
-    const absAmount = Math.abs(amount);
-    return `${prefix}₹${absAmount}`;
+  const formatAmount = (amount: string, currency: string) => {
+    const currencySymbol = currency === 'INR' ? '₹' : '$';
+    return `${currencySymbol}${amount}`;
   };
 
   const handleGoBack = useCallback(() => {
@@ -114,15 +114,17 @@ const TransactionHistoryScreen = () => {
     <View style={styles.transactionCard}>
       <View style={styles.transactionLeft}>
         <GlobalText style={[typography.bodyText, styles.transactionDescription]}>
-          {item.description || item.transaction_type}
+          {item.package_name}
         </GlobalText>
         <GlobalText style={[typography.smallText, styles.transactionDate]}>
           {formatDate(item.created_at)}
         </GlobalText>
       </View>
-      <GlobalText style={[typography.bodyText, styles.transactionAmount]}>
-        {formatAmount(item.amount, item.transaction_type)}
-      </GlobalText>
+      <View style={styles.transactionRight}>
+        <GlobalText style={[typography.bodyText, styles.transactionAmount]}>
+          {formatAmount(item.amount, item.currency)}
+        </GlobalText>
+      </View>
     </View>
   );
 
@@ -136,7 +138,7 @@ const TransactionHistoryScreen = () => {
 
   if (hasError && error && !loading) {
     return (
-      <SafeAreaView style={styles.container}>
+      <SafeAreaView style={styles.container} edges={['left', 'right']}>
         <View style={styles.header}>
           <BackButton
             onPress={handleGoBack}
@@ -155,7 +157,7 @@ const TransactionHistoryScreen = () => {
   }
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={['left', 'right']}>
       <View style={styles.header}>
         <BackButton onPress={handleBackPress} color={colors.icon.primary} />
         <GlobalText style={styles.headerTitle}>
@@ -171,7 +173,7 @@ const TransactionHistoryScreen = () => {
         <FlatList
           data={transactions}
           renderItem={renderTransaction}
-          keyExtractor={(item) => item.id.toString()}
+          keyExtractor={(item) => item.order_id}
           contentContainerStyle={styles.listContainer}
           ListEmptyComponent={renderEmptyState}
           refreshControl={
@@ -223,6 +225,9 @@ const createStyles = (colors: ThemeColors) =>
     transactionLeft: {
       flex: 1,
       marginRight: scaleSize(16),
+    },
+    transactionRight: {
+      alignItems: 'flex-end',
     },
     emptyContainer: {
       flex: 1,

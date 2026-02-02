@@ -16,7 +16,27 @@
     "new_genre": "ಹೊಸ",
     "continue_watching": "ವೀಕ್ಷಣೆ ಮುಂದುವರಿಸಿ",
     "latest_releases": "ಇತ್ತೀಚಿನ ಬಿಡುಗಡೆಗಳು",
-    "coming_soon": "ಶೀಘ್ರದಲ್ಲೇ"
+    "coming_soon": "ಶೀಘ್ರದಲ್ಲೇ",
+    "you_might_like": "ನೀವು ಇಷ್ಟಪಡಬಹುದು",
+    "reserved_alert_title": "ಕಾಯ್ದಿರಿಸಲಾಗಿದೆ",
+    "reserved_alert_message": "ಶೋ ಯಶಸ್ವಿಯಾಗಿ ಕಾಯ್ದಿರಿಸಲಾಗಿದೆ!",
+    "reserve_failed_alert_title": "ಕಾಯ್ದಿರಿಸುವಿಕೆ ವಿಫಲವಾಗಿದೆ",
+    "reserve_failed_alert_message": "ಈ ಶೋವನ್ನು ಕಾಯ್ದಿರಿಸಲು ವಿಫಲವಾಗಿದೆ.",
+    "unreserve_failed_alert_title": "ಕಾಯ್ದಿರಿಸುವಿಕೆ ರದ್ದುಗೊಳಿಸುವಿಕೆ ವಿಫಲವಾಗಿದೆ",
+    "unreserve_failed_alert_message": "ಈ ಶೋದ ಕಾಯ್ದಿರಿಸುವಿಕೆಯನ್ನು ರದ್ದುಗೊಳಿಸಲು ವಿಫಲವಾಗಿದೆ.",
+    "watch_trailer_alert_title": "ಟ್ರೈಲರ್ ವೀಕ್ಷಿಸಿ",
+    "watch_trailer_alert_message": "ಟ್ರೈಲರ್ ವೈಶಿಷ್ಟ್ಯ ಶೀಘ್ರದಲ್ಲಿ ಬರುತ್ತದೆ!",
+    "purchase_successful_toast_message": "ಖರೀದಿ ಯಶಸ್ವಿ!",
+    "purchase_successful_toast_sub_message": "ನೀವು ಯಶಸ್ವಿಯಾಗಿ {{coinAmount}} ನಾಣ್ಯಗಳನ್ನು {{currencySymbol}}{{price}} ಗೆ ಖರೀದಿಸಿದ್ದೀರಿ"
+  },
+  "reserve_drawer": {
+    "accessibility_label": "ಕಾಯ್ದಿರಿಸುವಿಕೆ ಡ್ರಾಯರ್ ಮಾದರಿ",
+    "episodes": "{{count}} ಸಂಚಿಕೆಗಳು",
+    "coming_soon": "ಶೀಘ್ರದಲ್ಲೇ",
+    "reserved": "{{count}} ಕಾಯ್ದಿರಿಸಲಾಗಿದೆ",
+    "watch_trailer_button": "ಟ್ರೈಲರ್ ವೀಕ್ಷಿಸಿ",
+    "reserve_button": "ಕಾಯ್ದಿರಿಸಿ",
+    "unreserve_button": "ಕಾಯ್ದಿರಿಸುವಿಕೆ ರದ್ದುಗೊಳಿಸಿ"
   },
   "bottom_tabs": {
     "home": "ಮುಖ್ಯ",
@@ -215,8 +235,14 @@
     "empty_state_title": "ನೀವು ಇನ್ನೂ ಯಾವುದೇ ವೀಡಿಯೋಗಳನ್ನು ಉಳಿಸಿಲ್ಲ",
     "explore_more_button": "ಹೆಚ್ಚು ಅನ್ವೇಷಿಸಿ",
     "most_trending_title": "ಅತ್ಯಂತ ಟ್ರೆಂಡಿಂಗ್",
+    "coming_soon_title": "ಶೀಘ್ರದಲ್ಲಿ ಬರುತ್ತಿದೆ",
     "no_upcoming_videos_reserved": "ಯಾವುದೇ ಮುಂಬರುವ ವೀಡಿಯೊಗಳು ಕಾಯ್ದಿರಿಸಲಾಗಿಲ್ಲ",
-    "no_items_to_select": "ಆಯ್ಕೆ ಮಾಡಲು ಐಟಂಗಳಿಲ್ಲ"
+    "no_following_shows": "ಇನ್ನೂ ಯಾವುದೇ ಶೋಗಳನ್ನು ಫಾಲೋ ಮಾಡಿಲ್ಲ",
+    "no_items_to_select": "ಆಯ್ಕೆ ಮಾಡಲು ಐಟಂಗಳಿಲ್ಲ",
+    "failed_to_load_coming_soon": "ಶೀಘ್ರದಲ್ಲಿ ಬರುವ ಶೋಗಳನ್ನು ಲೋಡ್ ಮಾಡಲು ವಿಫಲವಾಗಿದೆ",
+    "unreserve_failed_alert_title": "ಕಾಯ್ದಿರಿಸುವಿಕೆ ರದ್ದುಗೊಳಿಸುವಿಕೆ ವಿಫಲವಾಗಿದೆ",
+    "unreserve_failed_alert_message": "ಈ ಶೋದ ಕಾಯ್ದಿರಿಸುವಿಕೆಯನ್ನು ರದ್ದುಗೊಳಿಸಲು ವಿಫಲವಾಗಿದೆ.",
+    "discover_more_button": "ಹೆಚ್ಚು ಕಂಡುಹಿಡಿಯಿರಿ"
   },
   "trending": {
     "most_trending_title": "ಅತ್ಯಂತ ಟ್ರೆಂಡಿಂಗ್"
@@ -274,6 +300,11 @@
     "benefit_points": "ದೈನಂದಿನ ಪಾಯಿಂಟ್‌ಗಳ ಪ್ರತಿಫಲ",
     "discount_off": "{{percent}}% ರಿಯಾಯಿತಿ"
   },
+  "consumption_records": {
+    "title": "ಬಳಕೆ ದಾಖಲೆಗಳು",
+    "empty_message": "ಬಳಕೆ ದಾಖಲೆಗಳಿಲ್ಲ"
+  },
+
   "coins": {
     "header": {
       "title": "ಕಡಾಯಿ ಶಾರ್ಟ್ಸ್",
@@ -388,5 +419,17 @@
       "rewards_claimed": "ರಿವಾರ್ಡ್ಸ್ ಕ್ಲೈಮ್ ಆಗಿದೆ",
       "daily_check_in": "ಪ್ರತಿದಿನ ಲಾಗಿನ್ ಮಾಡಿ ಹೆಚ್ಚು ಗಳಿಸಿ!"
     }
+  },
+  "update_available": {
+    "title": "ಅಪ್‌ಡೇಟ್ ಲಭ್ಯವಿದೆ",
+    "message": "ಹೊಸ ಆವೃತ್ತಿ ({{version}}) ಲಭ್ಯವಿದೆ. ಉತ್ತಮ ಅನುಭವಕ್ಕಾಗಿ ಈಗಲೇ ಅಪ್‌ಡೇಟ್ ಮಾಡಿ.",
+    "update_button": "ಅಪ್‌ಡೇಟ್",
+    "later_button": "ನಂತರ"
+  },
+  "app_update_popup": {
+    "title": "ಅಪ್‌ಡೇಟ್ ಲಭ್ಯವಿದೆ",
+    "description": "ಸರಳ ಮತ್ತು ಉತ್ತಮ ಅನುಭವಕ್ಕಾಗಿ ಈಗಲೇ ಅಪ್‌ಡೇಟ್ ಮಾಡಿ.",
+    "update_now": "ಈಗ ಅಪ್‌ಡೇಟ್ ಮಾಡಿ",
+    "remind_later": "ನಂತರ ನೆನಪಿಸಿ"
   }
 }

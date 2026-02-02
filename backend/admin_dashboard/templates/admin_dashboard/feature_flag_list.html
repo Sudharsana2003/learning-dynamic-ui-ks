@@ -1,0 +1,271 @@
+{% extends 'admin_dashboard/base.html' %}
+{% load static %}
+
+{% block title %}Feature Flags - Kadhai Shorts Admin{% endblock %}
+
+{% block content %}
+<style>
+  .page-header-with-action { position:relative; padding-top:0.25rem; }
+  .page-header-with-action .page-action-btn { position:absolute; top:0; right:0; }
+  .page-header-with-action h2 { margin-right:14rem; }
+  @media (max-width: 576px) {
+    .page-header-with-action .page-action-btn { position:static; margin-top:.75rem; }
+    .page-header-with-action h2 { margin-right:0; }
+  }
+</style>
+<div class="page-header-with-action mb-4">
+    <div class="pe-5">
+        <h2><i class="fas fa-flag me-2"></i>Feature Flags</h2>
+        <p class="text-muted mb-0">Control application behavior with feature flags</p>
+    </div>
+    <div class="page-action-btn">
+        <a href="{% url 'admin_dashboard:feature_flag_create' %}" class="btn btn-primary">
+            <i class="fas fa-plus me-2"></i>Create Flag
+        </a>
+    </div>
+</div>
+
+<!-- Stats Cards -->
+<div class="row mb-4">
+    <div class="col-md-3 col-sm-6 mb-3">
+        <div class="card">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="text-muted mb-2">Total Flags</h6>
+                        <h3 class="mb-0">{{ stats.total }}</h3>
+                    </div>
+                    <div class="bg-primary bg-opacity-10 p-3 rounded">
+                        <i class="fas fa-flag fa-2x text-primary"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 col-sm-6 mb-3">
+        <div class="card">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="text-muted mb-2">Enabled</h6>
+                        <h3 class="mb-0">{{ stats.enabled }}</h3>
+                    </div>
+                    <div class="bg-success bg-opacity-10 p-3 rounded">
+                        <i class="fas fa-toggle-on fa-2x text-success"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 col-sm-6 mb-3">
+        <div class="card">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="text-muted mb-2">Global</h6>
+                        <h3 class="mb-0">{{ stats.global }}</h3>
+                    </div>
+                    <div class="bg-info bg-opacity-10 p-3 rounded">
+                        <i class="fas fa-globe fa-2x text-info"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 col-sm-6 mb-3">
+        <div class="card">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="text-muted mb-2">Demo Only</h6>
+                        <h3 class="mb-0">{{ stats.demo_only }}</h3>
+                    </div>
+                    <div class="bg-warning bg-opacity-10 p-3 rounded">
+                        <i class="fas fa-flask fa-2x text-warning"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Feature Flags Table -->
+<div class="card">
+    <div class="card-header">
+        <h5 class="mb-0"><i class="fas fa-list me-2"></i>All Feature Flags</h5>
+    </div>
+    <div class="card-body">
+        {% if flags %}
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>Key</th>
+                        <th>Description</th>
+                        <th>Scope</th>
+                        <th>PostHog Override</th>
+                        <th>Status</th>
+                        <th>Last Updated</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for flag in flags %}
+                    <tr>
+                        <td>
+                            <code class="bg-light px-2 py-1 rounded">{{ flag.key }}</code>
+                        </td>
+                        <td>
+                            <small class="text-muted">
+                                {{ flag.description|truncatewords:15|default:"No description" }}
+                            </small>
+                        </td>
+                        <td>
+                            {% if flag.scope == 'global' %}
+                            <span class="badge bg-info">
+                                <i class="fas fa-globe me-1"></i>Global
+                            </span>
+                            {% elif flag.scope == 'demo_only' %}
+                            <span class="badge bg-warning text-dark">
+                                <i class="fas fa-flask me-1"></i>Demo Only
+                            </span>
+                            {% elif flag.scope == 'non_demo' %}
+                            <span class="badge bg-secondary">
+                                <i class="fas fa-users me-1"></i>Non-Demo
+                            </span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if flag.allow_posthog_override %}
+                            <span class="badge bg-light text-dark">
+                                <i class="fas fa-check text-success me-1"></i>Allowed
+                            </span>
+                            {% else %}
+                            <span class="badge bg-light text-dark">
+                                <i class="fas fa-times text-muted me-1"></i>Disabled
+                            </span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if flag.enabled %}
+                            <span class="badge bg-success">
+                                <i class="fas fa-toggle-on me-1"></i>Enabled
+                            </span>
+                            {% else %}
+                            <span class="badge bg-secondary">
+                                <i class="fas fa-toggle-off me-1"></i>Disabled
+                            </span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <small class="text-muted">{{ flag.updated_at|date:"M d, Y H:i" }}</small>
+                        </td>
+                        <td>
+                            <div class="btn-group" role="group">
+                                <!-- Edit button -->
+                                <a href="{% url 'admin_dashboard:feature_flag_edit' flag.id %}"
+                                   class="btn btn-sm btn-outline-primary" title="Edit">
+                                    <i class="fas fa-edit"></i>
+                                </a>
+
+                                <!-- Toggle button -->
+                                <form method="post" action="{% url 'admin_dashboard:feature_flag_toggle' flag.id %}"
+                                      style="display: inline;">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-sm btn-outline-{% if flag.enabled %}warning{% else %}success{% endif %}"
+                                            title="{% if flag.enabled %}Disable{% else %}Enable{% endif %}">
+                                        <i class="fas fa-{% if flag.enabled %}pause{% else %}play{% endif %}"></i>
+                                    </button>
+                                </form>
+
+                                <!-- Delete button -->
+                                <button type="button" class="btn btn-sm btn-outline-danger"
+                                        data-bs-toggle="modal" data-bs-target="#deleteModal{{ flag.id }}"
+                                        title="Delete">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            </div>
+
+                            <!-- Delete Confirmation Modal -->
+                            <div class="modal fade" id="deleteModal{{ flag.id }}" tabindex="-1">
+                                <div class="modal-dialog">
+                                    <div class="modal-content">
+                                        <div class="modal-header">
+                                            <h5 class="modal-title">Confirm Delete</h5>
+                                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                        </div>
+                                        <div class="modal-body">
+                                            <p>Are you sure you want to delete the feature flag <code>{{ flag.key }}</code>?</p>
+                                            <div class="alert alert-warning">
+                                                <i class="fas fa-exclamation-triangle me-2"></i>
+                                                This action cannot be undone. Any code checking this flag will receive <code>False</code>.
+                                            </div>
+                                        </div>
+                                        <div class="modal-footer">
+                                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                                            <form method="post" action="{% url 'admin_dashboard:feature_flag_delete' flag.id %}"
+                                                  style="display: inline;">
+                                                {% csrf_token %}
+                                                <button type="submit" class="btn btn-danger">
+                                                    <i class="fas fa-trash me-2"></i>Delete
+                                                </button>
+                                            </form>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="text-center py-5">
+            <i class="fas fa-flag fa-3x text-muted mb-3"></i>
+            <p class="text-muted">No feature flags configured yet.</p>
+            <a href="{% url 'admin_dashboard:feature_flag_create' %}" class="btn btn-primary">
+                <i class="fas fa-plus me-2"></i>Create Your First Flag
+            </a>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Usage Info Card -->
+<div class="card mt-4">
+    <div class="card-header">
+        <h5 class="mb-0"><i class="fas fa-info-circle me-2"></i>How to Use</h5>
+    </div>
+    <div class="card-body">
+        <div class="row">
+            <div class="col-md-6">
+                <h6>In Python Code:</h6>
+                <pre class="bg-light p-3 rounded"><code>from core.feature_flags import is_feature_enabled
+
+# Check if feature is enabled
+if is_feature_enabled('app_integrity_strict_mode', user):
+    # Strict mode behavior
+    pass</code></pre>
+            </div>
+            <div class="col-md-6">
+                <h6>Scope Types:</h6>
+                <ul class="list-unstyled">
+                    <li class="mb-2">
+                        <span class="badge bg-info me-2">Global</span>
+                        Applies to all users when enabled
+                    </li>
+                    <li class="mb-2">
+                        <span class="badge bg-warning text-dark me-2">Demo Only</span>
+                        Only applies to demo phone number users
+                    </li>
+                    <li class="mb-2">
+                        <span class="badge bg-secondary me-2">Non-Demo</span>
+                        Applies to all users except demo users
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

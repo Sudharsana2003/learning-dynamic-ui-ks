@@ -31,7 +31,7 @@ const StyledLogoutPopup: React.FC<StyledLogoutPopupProps> = ({ isVisible, onCanc
     >
       <View style={[styles.container, { backgroundColor: colors.background.card }]}>
         {/* Title */}
-        <GlobalText style={[typography.heading2, styles.title]}>
+        <GlobalText style={[typography.heading2, styles.title, { color: colors.text.primary }]}>
           {t('profile_screen.logout_message')}
         </GlobalText>
 
@@ -43,7 +43,9 @@ const StyledLogoutPopup: React.FC<StyledLogoutPopupProps> = ({ isVisible, onCanc
             onPress={onCancel}
             activeOpacity={0.8}
           >
-            <GlobalText style={[typography.bodyText]}>{t('profile_screen.cancel')}</GlobalText>
+            <GlobalText style={[typography.bodyText, { color: colors.text.primary }]}>
+              {t('profile_screen.cancel')}
+            </GlobalText>
           </TouchableOpacity>
 
           {/* Logout Button with Gradient */}
@@ -53,12 +55,14 @@ const StyledLogoutPopup: React.FC<StyledLogoutPopupProps> = ({ isVisible, onCanc
             activeOpacity={0.8}
           >
             <LinearGradient
-              colors={['#CF2E4E', '#FF6B35']}
+              colors={[colors.brand.gradientStart, colors.brand.gradientEnd]}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 0 }}
               style={styles.logoutButton}
             >
-              <GlobalText style={[typography.bodyText]}>{t('profile_screen.logout')}</GlobalText>
+              <GlobalText style={[typography.bodyText, { color: colors.text.inverse }]}>
+                {t('profile_screen.logout')}
+              </GlobalText>
             </LinearGradient>
           </TouchableOpacity>
         </View>

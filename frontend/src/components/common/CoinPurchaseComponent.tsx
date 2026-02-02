@@ -182,7 +182,7 @@ const CoinPurchaseComponent: React.FC<CoinPurchaseComponentProps> = ({
     <View style={[styles.container, { backgroundColor: colors.background.secondary }]}>
       {fetchError ? (
         <View style={styles.errorContainer}>
-          <BuyCoinsError width={scaleSize(60)} height={scaleSize(60)} style={styles.errorIcon} />
+          <BuyCoinsError width={scaleSize(100)} height={scaleSize(100)} style={styles.errorIcon} />
           <GlobalText
             style={[typography.bodyText, styles.errorText, { color: colors.text.primary }]}
           >

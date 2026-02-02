@@ -264,89 +264,227 @@ class LoginHistory(models.Model):
         return "Unknown"
 
 
-class UserTicket(models.Model):
-    """User support ticket tracking system for customer service"""
+class DemoAccount(models.Model):
+    """
+    Demo accounts for bypassing OTP validation.
+
+    Used for:
+    - App Store / Play Store review submissions
+    - QA testing without consuming SMS credits
+    - Sales demonstrations
+    - Development testing
+    """
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
 
-    # User is optional - for web form submissions without login
-    user = models.ForeignKey(
+    phone_number = models.CharField(
+        max_length=20,
+        unique=True,
+        help_text="Phone number in E.164 format (e.g., +919876543210)",
+    )
+    name = models.CharField(
+        max_length=100,
+        help_text="Descriptive label (e.g., 'App Store Reviewer', 'QA Test Account')",
+    )
+    custom_otp = models.CharField(
+        max_length=6,
+        blank=True,
+        default="",
+        help_text="Fixed OTP code. If blank, any OTP is accepted.",
+    )
+    is_active = models.BooleanField(
+        default=True,
+        help_text="Toggle to enable/disable demo behavior",
+    )
+    purpose = models.TextField(
+        blank=True,
+        default="",
+        help_text="Reason for creation (e.g., 'iOS App Store review Jan 2025')",
+    )
+    notes = models.TextField(
+        blank=True,
+        default="",
+        help_text="Internal notes or special instructions",
+    )
+
+    # Audit fields
+    created_by = models.ForeignKey(
         CustomUser,
-        on_delete=models.CASCADE,
-        related_name="support_tickets",
+        on_delete=models.SET_NULL,
         null=True,
         blank=True,
+        related_name="created_demo_accounts",
+        help_text="CMS user who created this account",
     )
-
-    # Contact information (required for anonymous web submissions)
-    name = models.CharField(max_length=255, default="Anonymous")
-    phone = models.CharField(max_length=20, blank=True, default="")
-    email = models.EmailField()
-
-    ticket_description = models.CharField(max_length=1000)
-
-    # Source tracking - web (static site) or app (mobile app)
-    class TicketSource(models.TextChoices):
-        WEB = "WEB", "Web"
-        APP = "APP", "App"
-
-    source = models.CharField(
-        max_length=10, choices=TicketSource.choices, default=TicketSource.APP
-    )
-
-    # IP address for rate limiting and abuse prevention
-    ip_address = models.GenericIPAddressField(null=True, blank=True)
-
     created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
-
-    resolved_at = models.DateTimeField(null=True, blank=True)
-
-    class TicketStatus(models.TextChoices):
-        OPEN = "OPEN", "Open"
-        IN_PROGRESS = "IN_PROGRESS", "In Progress"
-        RESOLVED = "RESOLVED", "Resolved"
-        CLOSED = "CLOSED", "Closed"
-
-    status = models.CharField(
-        max_length=20, choices=TicketStatus.choices, default=TicketStatus.OPEN
+    updated_by = models.ForeignKey(
+        CustomUser,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="updated_demo_accounts",
+        help_text="Last CMS user who modified this account",
     )
-
-    issue_category = models.CharField(max_length=255, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         ordering = ["-created_at"]
-        verbose_name = "User Ticket"
-        verbose_name_plural = "User Tickets"
+        verbose_name = "Demo Account"
+        verbose_name_plural = "Demo Accounts"
         indexes = [
-            models.Index(fields=["user", "-created_at"]),
-            models.Index(fields=["status"]),
-            models.Index(fields=["issue_category"]),
-            models.Index(fields=["source"]),
-            models.Index(fields=["email"]),
+            models.Index(fields=["phone_number"]),
+            models.Index(fields=["is_active"]),
         ]
 
     def __str__(self):
-        return f"Ticket {self.id} - {self.name} ({self.source})"
+        status = "Active" if self.is_active else "Inactive"
+        return f"{self.name} ({self.phone_number}) - {status}"
+
+    def should_bypass_otp(self):
+        """Check if this demo account should bypass OTP validation."""
+        return self.is_active
+
+    def validate_otp(self, otp_code: str) -> bool:
+        """
+        Validate OTP for this demo account.
+
+        Returns True if:
+        - Account is active AND custom_otp is blank (any OTP accepted)
+        - Account is active AND custom_otp matches provided code
+        """
+        if not self.is_active:
+            return False
+
+        if not self.custom_otp:
+            # No custom OTP set - accept any OTP
+            return True
+
+        return self.custom_otp == otp_code
+
+    @staticmethod
+    def normalize_phone_number(phone_number: str) -> str:
+        """
+        Normalize phone number for comparison.
+        Removes '+' prefix and any spaces/dashes.
+        """
+        if not phone_number:
+            return ""
+        # Remove common formatting characters
+        normalized = phone_number.replace("+", "").replace(" ", "").replace("-", "")
+        return normalized
 
 
-class UserSupportTicketImage(models.Model):
-    """Images attached to user support tickets for issue documentation"""
+class AppVersionConfig(models.Model):
+    """
+    Configuration for app version management and update prompts.
 
-    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    Manages three version thresholds:
+    - Latest version: Recommended version for all users
+    - Dismissable update version: Users below this see dismissable update prompt
+    - Force update version: Users below this see non-dismissable update prompt (must update)
+    """
 
-    ticket = models.ForeignKey(
-        UserTicket, on_delete=models.CASCADE, related_name="images"
+    PLATFORM_CHOICES = [
+        ("android", "Android"),
+        ("ios", "iOS"),
+    ]
+
+    platform = models.CharField(
+        max_length=20,
+        choices=PLATFORM_CHOICES,
+        unique=True,
+        help_text="Platform this configuration applies to",
     )
 
-    image = models.ImageField(upload_to="ticket_images/", blank=True, null=True)
+    # Version thresholds
+    latest_version = models.CharField(
+        max_length=20, help_text="Latest available app version (e.g., 0.0.3)"
+    )
 
+    min_dismissable_version = models.CharField(
+        max_length=20,
+        help_text="Minimum version to show dismissable update prompt. Users below this see a dismissable prompt.",
+    )
+
+    min_force_update_version = models.CharField(
+        max_length=20,
+        help_text="Minimum version to show non-dismissable update prompt. Users below this MUST update.",
+    )
+    # Active status
+    is_active = models.BooleanField(
+        default=True, help_text="Enable/disable version checking for this platform"
+    )
+
+    # Metadata
     created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    updated_by = models.ForeignKey(
+        CustomUser,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="version_configs_updated",
+        help_text="Admin user who last updated this configuration",
+    )
 
     class Meta:
-        ordering = ["-created_at"]
-        verbose_name = "Ticket Image"
-        verbose_name_plural = "Ticket Images"
+        verbose_name = "App Version Configuration"
+        verbose_name_plural = "App Version Configurations"
+        ordering = ["platform"]
 
     def __str__(self):
-        return f"Image {self.id} for Ticket {self.ticket.id}"
+        return f"{self.get_platform_display()} - Latest: {self.latest_version}"
+
+    def compare_versions(self, user_version):
+        """
+        Compare user's version with configured thresholds.
+
+        Returns:
+            dict: {
+                'needs_update': bool,
+                'update_type': 'none' | 'dismissable' | 'force',
+                'latest_version': str,
+            }
+        """
+        if not user_version:
+            return {
+                "needs_update": True,
+                "update_type": "force",
+                "latest_version": self.latest_version,
+            }
+
+        # Parse versions (assuming semantic versioning like 0.0.3)
+        def parse_version(version_str):
+            try:
+                parts = version_str.split(".")
+                return tuple(int(part) for part in parts)
+            except (ValueError, AttributeError):
+                return (0, 0, 0)
+
+        user_ver = parse_version(user_version)
+        min_dismissable_ver = parse_version(self.min_dismissable_version)
+        min_force_ver = parse_version(self.min_force_update_version)
+
+        # Force update required
+        if user_ver < min_force_ver:
+            return {
+                "needs_update": True,
+                "update_type": "force",
+                "latest_version": self.latest_version,
+            }
+
+        # Dismissable update available
+        elif user_ver < min_dismissable_ver:
+            return {
+                "needs_update": True,
+                "update_type": "dismissable",
+                "latest_version": self.latest_version,
+            }
+
+        # User is on latest or acceptable version
+        else:
+            return {
+                "needs_update": False,
+                "update_type": "none",
+                "latest_version": self.latest_version,
+            }

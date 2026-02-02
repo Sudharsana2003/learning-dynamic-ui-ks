@@ -17,11 +17,11 @@ from .views import (
     UserProgressStatsView,
     UserVideoHistoryView,
     VideoProgressBatchTrackingView,
-    VideoProgressTrackingView,
     VideoQualitiesView,
     continue_watching_episodes,
     continue_watching_series,
     get_episodes_list,
+    get_episodes_with_seasons,
     get_trailers_list,
     next_episode_to_watch,
     update_watch_progress,
@@ -65,12 +65,6 @@ urlpatterns = [
         EpisodePlaybackView.as_view(),
         name="episode_playback",
     ),
-    # Video progress tracking (POST: analytics)
-    path(
-        "video/progress/<int:episode_id>/",
-        VideoProgressTrackingView.as_view(),
-        name="video_progress",
-    ),
     # Batch video progress tracking (POST: batch analytics)
     path(
         "video/progress/batch/<int:episode_id>/",
@@ -96,6 +90,11 @@ urlpatterns = [
     ),
     path("show/<int:show_id>/episodes/", get_episodes_list, name="show-episodes"),
     path("show/<int:show_id>/trailers/", get_trailers_list, name="show-trailers"),
+    path(
+        "video/episodes/<int:show_id>/",
+        get_episodes_with_seasons,
+        name="video-episodes-with-seasons",
+    ),
     # Continue Watching API endpoints
     path(
         "continue-watching/episodes/",

@@ -44,8 +44,10 @@ export type ReservationItem = {
     id: number;
     title: string;
     thumbnail?: string | null;
-    genre?: { name?: string } | null;
+    genre?: { id?: number; name?: string } | null;
     is_coming_soon?: boolean;
+    reserved_count?: number;
+    episode_count?: number;
   };
   created_at: string;
 };
@@ -54,8 +56,11 @@ export type TrendingShow = {
   id: number;
   title: string;
   thumbnail?: string | null;
-  genre?: { name?: string } | null;
+  genre?: { id?: number; name?: string } | null;
   is_coming_soon?: boolean;
+  description?: string;
+  episode_count?: number;
+  reserved_count?: number;
 };
 
 export type FollowingShow = {

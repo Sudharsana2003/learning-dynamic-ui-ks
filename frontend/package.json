@@ -15,6 +15,7 @@
   },
   "dependencies": {
     "@expo-google-fonts/roboto": "^0.4.0",
+    "@expo/app-integrity": "^0.1.9",
     "@expo/vector-icons": "^15.0.2",
     "@microsoft/react-native-clarity": "^4.3.3",
     "@react-native-async-storage/async-storage": "^2.2.0",
@@ -28,6 +29,7 @@
     "@react-navigation/native-stack": "^7.3.23",
     "@sentry/react-native": "^6.20.0",
     "axios": "^1.11.0",
+    "date-fns": "^4.1.0",
     "expo": "^54.0.0",
     "expo-application": "^7.0.7",
     "expo-constants": "~18.0.8",
@@ -38,6 +40,7 @@
     "expo-haptics": "^15.0.7",
     "expo-image-picker": "~17.0.10",
     "expo-linear-gradient": "~15.0.7",
+    "expo-live-activity": "^0.4.2",
     "expo-localization": "^17.0.7",
     "expo-notifications": "^0.32.12",
     "expo-secure-store": "~15.0.7",
@@ -58,12 +61,12 @@
     "react-native-gesture-handler": "^2.30.0",
     "react-native-linear-gradient": "^2.8.3",
     "react-native-modal": "^14.0.0-rc.1",
+    "react-native-pager-view": "6.9.1",
     "react-native-purchases": "^9.2.2",
     "react-native-safe-area-context": "~5.6.0",
     "react-native-screens": "~4.16.0",
     "react-native-svg": "15.12.1",
-    "yup": "^1.7.0",
-    "react-native-pager-view": "6.9.1"
+    "yup": "^1.7.0"
   },
   "devDependencies": {
     "@babel/core": "^7.25.2",

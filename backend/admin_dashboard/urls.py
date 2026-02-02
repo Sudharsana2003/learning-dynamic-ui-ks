@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import access_views, api_views, views
+from . import access_views, api_views, support_views, views
 
 app_name = "admin_dashboard"
 
@@ -59,7 +59,33 @@ urlpatterns = [
         views.toggle_show_active,
         name="toggle_show_active",
     ),
+    # Season management
+    path(
+        "shows/<int:show_id>/seasons/",
+        views.season_list,
+        name="season_list",
+    ),
+    path(
+        "shows/<int:show_id>/seasons/create/",
+        views.season_create,
+        name="season_create",
+    ),
+    path(
+        "shows/<int:show_id>/seasons/<int:season_id>/edit/",
+        views.season_edit,
+        name="season_edit",
+    ),
+    path(
+        "seasons/<int:season_id>/toggle-active/",
+        views.season_toggle_active,
+        name="season_toggle_active",
+    ),
     # Episode management
+    path(
+        "ajax/get-next-episode-number/",
+        views.get_next_episode_number_ajax,
+        name="get_next_episode_number_ajax",
+    ),
     path(
         "shows/<int:show_id>/episodes/create/",
         views.episode_create,
@@ -385,5 +411,118 @@ urlpatterns = [
         "api/shows/upload-thumbnail/",
         api_views.upload_show_thumbnail,
         name="api_upload_show_thumbnail",
+    ),
+    # Feature Flag Management (Super Admin only)
+    path("feature-flags/", views.feature_flag_list, name="feature_flag_list"),
+    path(
+        "feature-flags/create/", views.feature_flag_create, name="feature_flag_create"
+    ),
+    path(
+        "feature-flags/<int:flag_id>/edit/",
+        views.feature_flag_edit,
+        name="feature_flag_edit",
+    ),
+    path(
+        "feature-flags/<int:flag_id>/toggle/",
+        views.feature_flag_toggle,
+        name="feature_flag_toggle",
+    ),
+    path(
+        "feature-flags/<int:flag_id>/delete/",
+        views.feature_flag_delete,
+        name="feature_flag_delete",
+    ),
+    # Config Rule Management (Super Admin only)
+    path("config-rules/", views.config_rule_list, name="config_rule_list"),
+    path("config-rules/create/", views.config_rule_create, name="config_rule_create"),
+    path(
+        "config-rules/<int:config_id>/edit/",
+        views.config_rule_edit,
+        name="config_rule_edit",
+    ),
+    path(
+        "config-rules/<int:config_id>/delete/",
+        views.config_rule_delete,
+        name="config_rule_delete",
+    ),
+    # Support Ticket Management
+    path("support-tickets/", support_views.ticket_list, name="ticket_list"),
+    path(
+        "support-tickets/<int:ticket_id>/",
+        support_views.ticket_detail,
+        name="ticket_detail",
+    ),
+    path(
+        "support-tickets/<int:ticket_id>/reply/",
+        support_views.send_ticket_reply,
+        name="send_ticket_reply",
+    ),
+    path(
+        "support-tickets/<int:ticket_id>/update-status/",
+        support_views.update_ticket_status,
+        name="update_ticket_status",
+    ),
+    path(
+        "support-tickets/<int:ticket_id>/assign/",
+        support_views.assign_ticket,
+        name="assign_ticket",
+    ),
+    path(
+        "support-tickets/<int:ticket_id>/assign-to-self/",
+        support_views.assign_to_self,
+        name="assign_to_self",
+    ),
+    path(
+        "support-tickets/bulk-actions/",
+        support_views.bulk_ticket_actions,
+        name="bulk_ticket_actions",
+    ),
+    path(
+        "support-tickets/categories/",
+        support_views.ticket_categories,
+        name="ticket_categories",
+    ),
+    path(
+        "support-tickets/categories/create/",
+        support_views.create_category,
+        name="create_category",
+    ),
+    path(
+        "support-tickets/categories/<int:category_id>/edit/",
+        support_views.edit_category,
+        name="edit_category",
+    ),
+    path(
+        "support-tickets/categories/<int:category_id>/delete/",
+        support_views.delete_category,
+        name="delete_category",
+    ),
+    path(
+        "support-tickets/categories/<int:category_id>/toggle/",
+        support_views.toggle_category_status,
+        name="toggle_category_status",
+    ),
+    path(
+        "api/support/agents/",
+        support_views.get_available_agents,
+        name="get_available_agents",
+    ),
+    # App Version Management (Super Admin only)
+    path("app-versions/", views.app_version_list, name="app_version_list"),
+    path("app-versions/create/", views.app_version_create, name="app_version_create"),
+    path(
+        "app-versions/<int:config_id>/edit/",
+        views.app_version_edit,
+        name="app_version_edit",
+    ),
+    path(
+        "app-versions/<int:config_id>/toggle/",
+        views.app_version_toggle,
+        name="app_version_toggle",
+    ),
+    path(
+        "app-versions/<int:config_id>/delete/",
+        views.app_version_delete,
+        name="app_version_delete",
     ),
 ]

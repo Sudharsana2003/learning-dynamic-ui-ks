@@ -1,38 +1,16 @@
 """
 Pytest configuration file for KadhaiShorts backend tests.
-"""
 
-import os
+pytest-django handles Django setup and database creation automatically.
+Database configuration is determined by core/auto_settings.py based on environment.
+"""
 
 import pytest
 
-import django
-from django.conf import settings
-
-
-def pytest_configure(config):
-    """Configure pytest for Django."""
-    import sys
-
-    # Add the backend directory to Python path
-    backend_dir = os.path.dirname(os.path.abspath(__file__))
-    if backend_dir not in sys.path:
-        sys.path.append(backend_dir)
-
-    # Set Django settings
-    os.environ.setdefault("DJANGO_SETTINGS_MODULE", "core.settings")
-
-    # Setup Django
-    django.setup()
-
-
-@pytest.fixture(scope="session", autouse=True)
-def django_db_setup():
-    """Configure the test database."""
-    settings.DATABASES["default"] = {
-        "ENGINE": "django.db.backends.sqlite3",
-        "NAME": ":memory:",
-    }
+# Database setup is handled by auto_settings.py based on environment:
+# - CI (DJANGO_ENVIRONMENT=testing + DATABASE_URL): Uses PostgreSQL
+# - Local (no DATABASE_URL): Uses SQLite in-memory
+# pytest-django handles test database creation and migrations automatically
 
 
 @pytest.fixture

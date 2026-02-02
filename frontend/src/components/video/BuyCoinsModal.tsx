@@ -1,6 +1,5 @@
 import React, { useEffect, useState, useCallback } from 'react';
-import { View, Text, TouchableOpacity, FlatList, StyleSheet } from 'react-native';
-import Modal from 'react-native-modal';
+import { View, Text, TouchableOpacity, FlatList, StyleSheet, Pressable } from 'react-native';
 import CoinIcon from '@assets/videoPlayer/episodeDrawerIcons/CoinIcon.svg';
 import { getCoinPackages } from '../../api/payment';
 import { PurchaseService, CoinPackage } from '../../services/PurchaseService';
@@ -64,23 +63,11 @@ const BuyCoinsModal: React.FC<BuyCoinsModalProps> = ({
     });
   };
 
+  if (!visible) return null;
+
   return (
-    <Modal
-      isVisible={visible}
-      onBackdropPress={onClose}
-      onBackButtonPress={onClose}
-      onSwipeComplete={() => {
-        onClose();
-        setError(null);
-      }}
-      swipeDirection={['down']}
-      backdropOpacity={0.5}
-      animationInTiming={500}
-      animationOutTiming={500}
-      style={{ justifyContent: 'flex-end', margin: 0 }}
-      accessibilityLabel={t('buy_coins_modal.accessibility_label')}
-      onModalHide={onModalHide}
-    >
+    <View style={styles.overlay}>
+      <Pressable style={styles.backdrop} onPress={onClose} />
       <View style={[styles.container, { backgroundColor: colors.background.secondary }]}>
         {/* Drag Handle */}
         <View style={[styles.dragHandle, { backgroundColor: colors.border.primary }]} />
@@ -163,11 +150,29 @@ const BuyCoinsModal: React.FC<BuyCoinsModalProps> = ({
           )}
         />
       </View>
-    </Modal>
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
+  overlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    justifyContent: 'flex-end',
+    zIndex: 300,
+    elevation: 300,
+  },
+  backdrop: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+  },
   container: {
     borderTopLeftRadius: 16,
     borderTopRightRadius: 16,

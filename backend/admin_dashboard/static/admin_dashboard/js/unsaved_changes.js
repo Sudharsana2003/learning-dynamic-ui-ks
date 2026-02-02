@@ -1,9 +1,9 @@
 /**
  * Unsaved Changes Guard for CMS Admin Dashboard
- * 
+ *
  * Prevents navigation away from pages with unsaved form changes.
  * Provides Save/Discard/Cancel options when user attempts to leave.
- * 
+ *
  * Usage:
  * - Add data-unsaved-guard to forms or containers to track
  * - Add data-unsaved-save to custom save buttons (optional)
@@ -20,7 +20,7 @@
     let pendingNavigation = null;
     let isSubmitting = false;
     let allowPopstate = 0; // Number of upcoming popstate events to allow without blocking
-    
+
     // Modal reference
     let modal = null;
     let modalInstance = null;
@@ -44,7 +44,7 @@
 
         // Find guarded elements
         const guardedElements = document.querySelectorAll('[data-unsaved-guard]');
-        
+
         if (guardedElements.length === 0) {
             // No guarded elements on this page
             return;
@@ -71,6 +71,9 @@
             // Browser beforeunload event
             window.addEventListener('beforeunload', handleBeforeUnload);
 
+            // Initialize button states (disabled when form is clean)
+            updateButtonStates();
+
             console.log('Unsaved changes guard initialized');
         }, 100); // Small delay to allow page initialization to complete
     }
@@ -80,7 +83,7 @@
      */
     function initializeForm(form) {
         guardedForm = form;
-        
+
         // Store original form data
         captureFormState(form);
 
@@ -100,7 +103,7 @@
     function initializeContainer(container) {
         // For non-form containers, track all inputs within
         const inputs = container.querySelectorAll('input, textarea, select');
-        
+
         inputs.forEach(input => {
             captureInputState(input);
             input.addEventListener('input', handleFormChange);
@@ -121,7 +124,7 @@
      */
     function captureFormState(form) {
         originalFormData.clear();
-        
+
         const formData = new FormData(form);
         for (let [key, value] of formData.entries()) {
             // Store as string for consistent comparison
@@ -202,7 +205,7 @@
         }
 
         const currentFormData = new FormData(guardedForm);
-        
+
         // Check all original form data values
         for (let [key, originalValue] of originalFormData.entries()) {
             // Handle checkbox/radio keys with _checked_ pattern
@@ -214,7 +217,7 @@
                              guardedForm.querySelector(`[id="${fieldName}"][value="${fieldValue}"]`) ||
                              guardedForm.querySelector(`[name="${fieldName}"]`) ||
                              guardedForm.querySelector(`[id="${fieldName}"]`);
-                
+
                 if (input && (input.type === 'checkbox' || input.type === 'radio')) {
                     if (input.checked !== originalValue) {
                         return true;
@@ -250,11 +253,40 @@
         // Always recalculate from actual state, never just set to true
         // This ensures reverting to original values clears the dirty flag
         isDirty = hasUnsavedChanges();
-        
+
+        // Update button states based on dirty flag
+        updateButtonStates();
+
         if (isDirty) {
             console.log('Form has unsaved changes');
         } else {
             console.log('Form matches original state');
+        }
+    }
+
+    /**
+     * Update save button enabled/disabled states based on dirty flag
+     */
+    function updateButtonStates() {
+        const container = guardedForm || document.querySelector('[data-unsaved-guard]');
+        if (!container) return;
+
+        // Find save buttons by name attribute
+        const saveButton = container.querySelector('button[name="save_continue"]');
+        const saveExitButton = container.querySelector('button[name="save_exit"]');
+
+        if (saveButton) {
+            // Don't override permission-based disabling
+            if (!saveButton.hasAttribute('data-permission-disabled')) {
+                saveButton.disabled = !isDirty;
+            }
+        }
+
+        if (saveExitButton) {
+            // Don't override permission-based disabling
+            if (!saveExitButton.hasAttribute('data-permission-disabled')) {
+                saveExitButton.disabled = !isDirty;
+            }
         }
     }
 
@@ -272,7 +304,7 @@
      */
     function handleCustomSave(event) {
         console.log('Custom save triggered');
-        
+
         // Find the save button's form or container
         const container = event.target.closest('[data-unsaved-guard]');
         if (!container) return;
@@ -316,7 +348,7 @@
             if (shouldBlockNavigation()) {
                 event.preventDefault();
                 event.stopPropagation();
-                
+
                 pendingNavigation = {
                     type: 'link',
                     url: link.href,
@@ -369,7 +401,7 @@
      */
     function shouldBlockNavigation() {
         if (isSubmitting) return false;
-        
+
         // Always check actual form state, not just the flag
         // This prevents false positives from page initialization
         if (guardedForm) {
@@ -403,7 +435,7 @@
      */
     function hideUnsavedModal() {
         if (!modalInstance) return;
-        
+
         modalInstance.hide();
         // Note: pendingNavigation is NOT cleared here
         // It will be cleared in proceedWithNavigation() after navigation completes
@@ -442,12 +474,12 @@
         if (guardedForm) {
             isSubmitting = true;
             isDirty = false;
-            
+
             // If navigation was pending, allow it after form submits
             if (pendingNavigation && pendingNavigation.type === 'history') {
                 allowPopstate = 2; // Allow navigation after save
             }
-            
+
             hideUnsavedModal();
             guardedForm.submit();
             return;
@@ -456,11 +488,11 @@
         // For non-form pages, trigger custom save
         const container = document.querySelector('[data-unsaved-guard]');
         const saveButton = container?.querySelector('[data-unsaved-save]');
-        
+
         if (saveButton) {
             hideUnsavedModal();
             saveButton.click();
-            
+
             // After save completes, proceed with navigation
             setTimeout(() => {
                 if (pendingNavigation && pendingNavigation.type === 'history') {
@@ -483,10 +515,10 @@
     function handleModalDiscard() {
         console.log('=== DISCARD CLICKED ===');
         console.log('pendingNavigation:', pendingNavigation);
-        
+
         // Store navigation info before clearing
         const nav = pendingNavigation;
-        
+
         if (!nav) {
             console.error('❌ No pending navigation found - this is the bug!');
             hideUnsavedModal();
@@ -501,7 +533,7 @@
         // 2) reset dirty/submitting
         isDirty = false;
         isSubmitting = false;
-        
+
         // 3) Set allowPopstate BEFORE navigating
         if (nav.type === 'history' && nav.direction === 'back') {
             allowPopstate = 2;
@@ -520,7 +552,7 @@
         // 6) Execute navigation after brief delay
         setTimeout(() => {
             console.log('✓ Executing navigation:', navToExecute);
-            
+
             if (navToExecute.type === 'link') {
                 console.log('→ Navigating to URL:', navToExecute.url);
                 window.location.href = navToExecute.url;
@@ -605,7 +637,7 @@
      */
     function handleModalCancel() {
         console.log('User chose to stay on page');
-        
+
         // Clear pending navigation and close modal
         pendingNavigation = null;
         hideUnsavedModal();
@@ -621,7 +653,7 @@
         }
 
         const nav = pendingNavigation;
-        
+
         // Clear pending navigation AFTER we've saved it locally
         pendingNavigation = null;
 

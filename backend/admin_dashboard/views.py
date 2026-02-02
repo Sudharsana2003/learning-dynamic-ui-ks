@@ -17,7 +17,7 @@ from django.views.decorators.http import require_http_methods
 from analytics.models import AnalyticsEvent
 from analytics.services import AnalyticsService
 from contents.bunny_stream_utils import BunnyStreamClient
-from contents.models import Episode, Genre, Show
+from contents.models import Episode, Genre, Season, Show
 from core.posthog_client import capture_event
 from language.models import Language
 from user_management.models import CustomUser
@@ -32,6 +32,7 @@ from .permissions import (
     requires_content_manager,
     requires_content_reader,
     requires_revenue_reader,
+    requires_super_admin,
     requires_user_manager,
     requires_user_reader,
 )
@@ -378,7 +379,7 @@ def show_create(request):
                     )
                     messages.info(request, "Tip: Add translations by editing the show.")
 
-                return redirect("admin_dashboard:show_detail", show_id=show.id)
+                return redirect("admin_dashboard:season_create", show_id=show.id)
         except ValueError:
             # Duplicate title error already shown via messages.error
             pass
@@ -473,17 +474,38 @@ def show_edit(request, show_id):
                 genre_id = request.POST.get("genre")
                 show.genre_id = int(genre_id) if genre_id else None
 
+                show.tags = request.POST.get("tags", "").strip() or ""
+                show.is_coming_soon = request.POST.get("is_coming_soon") == "on"
+
+                # Build list of fields to update
+                update_fields = [
+                    "title",
+                    "description",
+                    "title_ta",
+                    "description_ta",
+                    "title_te",
+                    "description_te",
+                    "title_kn",
+                    "description_kn",
+                    "title_ml",
+                    "description_ml",
+                    "genre_id",
+                    "tags",
+                    "is_coming_soon",
+                ]
+
                 thumbnail_url = request.POST.get("thumbnail_url", "").strip()
                 if thumbnail_url:
                     show.thumbnail = thumbnail_url
+                    update_fields.append("thumbnail")
 
-                show.tags = request.POST.get("tags", "").strip() or ""
-                show.trailer_url = request.POST.get("trailer_url", "").strip() or None
-                show.is_coming_soon = request.POST.get("is_coming_soon") == "on"
-
-                show.save()
+                show.save(update_fields=update_fields)
 
                 messages.success(request, f'Show "{show.title}" updated successfully!')
+
+                # Handle Save & Continue vs Save & Exit
+                if "save_continue" in request.POST:
+                    return redirect("admin_dashboard:show_edit", show_id=show.id)
                 return redirect("admin_dashboard:show_detail", show_id=show.id)
         except ValueError:
             pass
@@ -562,7 +584,21 @@ def show_detail(request, show_id):
     from contents.models import VideoStreamingSettings
 
     show = get_object_or_404(Show, id=show_id)
-    episodes_qs = show.episodes.all().order_by("episode_number")
+
+    seasons = show.seasons.all().order_by("number")
+    selected_season_id = request.GET.get("season")
+    episodes_qs = show.episodes.all()
+
+    if selected_season_id:
+        if selected_season_id == "no_season":
+            episodes_qs = episodes_qs.filter(season__isnull=True)
+        else:
+            try:
+                episodes_qs = episodes_qs.filter(season_id=int(selected_season_id))
+            except (ValueError, TypeError):
+                pass
+
+    episodes_qs = episodes_qs.order_by("episode_number")
 
     # Get global default provider
     streaming_settings = VideoStreamingSettings.get_settings()
@@ -588,6 +624,8 @@ def show_detail(request, show_id):
 
     context = {
         "show": show,
+        "seasons": seasons,
+        "selected_season_id": selected_season_id,
         "episodes": episodes,
         "user_role": get_user_role(request.user),
         "global_default_provider": global_default_provider,
@@ -604,9 +642,28 @@ def episode_create(request, show_id):
     if request.method == "POST":
         try:
             with transaction.atomic():
-                # Get next episode number
-                last_episode = show.episodes.order_by("episode_number").last()
-                next_number = (last_episode.episode_number + 1) if last_episode else 1
+                # Get season for episode number calculation
+                season_id = request.POST.get("season")
+                selected_season = None
+                if season_id:
+                    selected_season = Season.objects.filter(id=season_id).first()
+
+                # Get next episode number based on season
+                if selected_season:
+                    last_episode = (
+                        Episode.objects.filter(season=selected_season)
+                        .order_by("episode_number")
+                        .last()
+                    )
+                    next_number = (
+                        (last_episode.episode_number + 1) if last_episode else 1
+                    )
+                else:
+                    # Fallback to show-based if no season
+                    last_episode = show.episodes.order_by("episode_number").last()
+                    next_number = (
+                        (last_episode.episode_number + 1) if last_episode else 1
+                    )
 
                 # Get and normalize inputs
                 title = request.POST.get("title", "").strip()
@@ -618,6 +675,7 @@ def episode_create(request, show_id):
 
                 episode = Episode.objects.create(
                     show=show,
+                    season_id=request.POST.get("season") or None,
                     # English (required)
                     title=title,
                     # Tamil translation
@@ -685,10 +743,13 @@ def episode_create(request, show_id):
                         f"Episode titles must be unique within each show. Please choose a different title.",
                     )
                 elif "episode_number" in str(e):
+                    season_name = (
+                        selected_season.title if selected_season else show.title
+                    )
                     messages.error(
                         request,
-                        f'Episode number {episode_number} already exists in "{show.title}". '
-                        f"Please choose a different episode number.",
+                        f'Episode number {episode_number} already exists in "{season_name}". '
+                        f"Please choose a different episode number for this season.",
                     )
                 else:
                     messages.error(
@@ -707,11 +768,15 @@ def episode_create(request, show_id):
 
     from django.conf import settings
 
+    # Get all active seasons for this show
+    seasons = show.seasons.filter(is_active=True).order_by("number")
+
     languages = settings.LANGUAGES
 
     context = {
         "show": show,
         "next_episode_number": next_number,
+        "seasons": seasons,
         "languages": languages,
         "user_role": get_user_role(request.user),
         "mode": "create",
@@ -779,13 +844,32 @@ def episode_edit(request, episode_id):
                 episode.coin_cost = int(request.POST.get("coin_cost", 0))
                 unlock_time = request.POST.get("unlock_time", "").strip() or None
                 episode.unlock_time = unlock_time
+                episode.season_id = request.POST.get("season") or None
                 episode.is_active = request.POST.get("is_active") == "on"
 
-                episode.save()
+                episode.save(
+                    update_fields=[
+                        "title",
+                        "title_ta",
+                        "title_te",
+                        "title_kn",
+                        "title_ml",
+                        "episode_number",
+                        "coin_cost",
+                        "unlock_time",
+                        "is_active",
+                    ]
+                )
 
                 messages.success(
                     request, f'Episode "{episode.title}" updated successfully!'
                 )
+
+                # Handle Save & Continue vs Save & Exit
+                if "save_continue" in request.POST:
+                    return redirect(
+                        "admin_dashboard:episode_edit", episode_id=episode.id
+                    )
                 return redirect("admin_dashboard:episode_detail", episode_id=episode.id)
         except ValueError:
             # Pre-save validation failed, error message already set
@@ -819,6 +903,9 @@ def episode_edit(request, episode_id):
         except Exception as e:
             messages.error(request, f"Error updating episode: {str(e)}")
 
+    # Get all active seasons for this show
+    seasons = show.seasons.filter(is_active=True).order_by("number")
+
     from django.conf import settings
 
     languages = settings.LANGUAGES
@@ -826,11 +913,263 @@ def episode_edit(request, episode_id):
     context = {
         "episode": episode,
         "show": show,
+        "seasons": seasons,
         "languages": languages,
         "user_role": get_user_role(request.user),
         "mode": "edit",
     }
     return render(request, "admin_dashboard/episode_form.html", context)
+
+
+@login_required
+@requires_content_manager
+def get_next_episode_number_ajax(request):
+    """AJAX endpoint to get next episode number for a season - Content Manager+ access"""
+    if request.method != "GET":
+        return JsonResponse({"error": "Only GET requests allowed"}, status=405)
+
+    season_id = request.GET.get("season_id")
+
+    if not season_id:
+        return JsonResponse({"error": "season_id is required"}, status=400)
+
+    try:
+        season = Season.objects.get(id=season_id)
+
+        # Get the last episode number in this season
+        last_episode = (
+            Episode.objects.filter(season=season).order_by("-episode_number").first()
+        )
+
+        next_episode_number = last_episode.episode_number + 1 if last_episode else 1
+
+        return JsonResponse(
+            {
+                "success": True,
+                "next_episode_number": next_episode_number,
+                "season_title": season.title,
+                "season_number": season.number,
+            }
+        )
+
+    except Season.DoesNotExist:
+        return JsonResponse({"error": "Season not found"}, status=404)
+    except Exception as e:
+        return JsonResponse({"error": str(e)}, status=500)
+
+
+@login_required
+@requires_content_reader
+def season_list(request, show_id):
+    """List all seasons for a show - Content Reader+ access"""
+    show = get_object_or_404(Show, id=show_id)
+    seasons = show.seasons.all().order_by("number")
+
+    context = {
+        "show": show,
+        "seasons": seasons,
+        "user_role": get_user_role(request.user),
+    }
+    return render(request, "admin_dashboard/season_list.html", context)
+
+
+@login_required
+@requires_content_manager
+def season_create(request, show_id):
+    """Create new season for a show - Content Manager+ access"""
+    show = get_object_or_404(Show, id=show_id)
+
+    if request.method == "POST":
+        try:
+            with transaction.atomic():
+                season_number = request.POST.get("season_number", "").strip()
+                title = request.POST.get("title", "").strip()
+                description = request.POST.get("description", "").strip()
+                is_active = request.POST.get("is_active") == "on"
+
+                if not season_number:
+                    messages.error(request, "Season number is required.")
+                    raise ValueError("Missing season number")
+
+                season_number = int(season_number)
+
+                if Season.objects.filter(show=show, number=season_number).exists():
+                    messages.error(
+                        request,
+                        f'Season {season_number} already exists for "{show.title}". '
+                        f"Please choose a different season number.",
+                    )
+                    raise ValueError("Duplicate season number")
+
+                season = Season.objects.create(
+                    show=show,
+                    number=season_number,
+                    title=title,
+                    description=description,
+                    is_active=is_active,
+                )
+
+                messages.success(
+                    request,
+                    f'Season {season.number} "{season.title}" created successfully!',
+                )
+
+                capture_event(
+                    "admin_season_created",
+                    request.user.id,
+                    {
+                        "season_id": season.id,
+                        "season_number": season.number,
+                        "season_title": season.title,
+                        "show_id": show.id,
+                        "show_name": show.title,
+                        "is_active": season.is_active,
+                    },
+                )
+
+                return redirect("admin_dashboard:show_detail", show_id=show.id)
+
+        except ValueError:
+            pass
+        except IntegrityError as e:
+            if "unique constraint" in str(e).lower():
+                messages.error(
+                    request,
+                    f'Season {season_number} already exists in "{show.title}". '
+                    f"Please choose a different season number.",
+                )
+            else:
+                messages.error(request, f"Error creating season: {str(e)}")
+        except Exception as e:
+            messages.error(request, f"Error creating season: {str(e)}")
+
+    last_season = show.seasons.order_by("number").last()
+    next_season_number = (last_season.number + 1) if last_season else 1
+
+    context = {
+        "show": show,
+        "next_season_number": next_season_number,
+        "user_role": get_user_role(request.user),
+        "mode": "create",
+    }
+    return render(request, "admin_dashboard/season_form.html", context)
+
+
+@login_required
+@requires_content_manager
+def season_edit(request, show_id, season_id):
+    show = get_object_or_404(Show, id=show_id)
+    season = get_object_or_404(Season, id=season_id, show=show)
+
+    if request.method == "POST":
+        try:
+            with transaction.atomic():
+                new_number = int(request.POST.get("season_number", season.number))
+                title = request.POST.get("title", "").strip()
+                description = request.POST.get("description", "").strip()
+                is_active = request.POST.get("is_active") == "on"
+
+                if new_number != season.number:
+                    if Season.objects.filter(show=show, number=new_number).exists():
+                        messages.error(
+                            request,
+                            f'Season {new_number} already exists for "{show.title}". '
+                            f"Please choose a different season number.",
+                        )
+                        raise ValueError("Duplicate season number")
+
+                season.number = new_number
+                season.title = title
+                season.description = description
+                season.is_active = is_active
+                season.save()
+
+                messages.success(
+                    request,
+                    f'Season {season.number} "{season.title}" updated successfully!',
+                )
+
+                capture_event(
+                    "admin_season_updated",
+                    request.user.id,
+                    {
+                        "season_id": season.id,
+                        "season_number": season.number,
+                        "season_title": season.title,
+                        "show_id": show.id,
+                        "show_name": show.title,
+                        "is_active": season.is_active,
+                    },
+                )
+
+                return redirect("admin_dashboard:show_detail", show_id=show.id)
+
+        except ValueError:
+            pass
+        except IntegrityError as e:
+            if "unique constraint" in str(e).lower():
+                messages.error(
+                    request,
+                    f'Season {new_number} already exists in "{show.title}". '
+                    f"Please choose a different season number.",
+                )
+            else:
+                messages.error(request, f"Error updating season: {str(e)}")
+        except Exception as e:
+            messages.error(request, f"Error updating season: {str(e)}")
+
+    context = {
+        "show": show,
+        "season": season,
+        "user_role": get_user_role(request.user),
+        "mode": "edit",
+    }
+    return render(request, "admin_dashboard/season_form.html", context)
+
+
+@login_required
+@requires_content_manager
+def season_toggle_active(request, season_id):
+    """Toggle season active status - Content Manager+ access"""
+    if request.method != "POST":
+        return JsonResponse(
+            {"success": False, "message": "Invalid request method"}, status=405
+        )
+
+    try:
+        season = get_object_or_404(Season, id=season_id)
+
+        season.is_active = not season.is_active
+        season.save()
+
+        status_text = "activated" if season.is_active else "deactivated"
+
+        capture_event(
+            "admin_season_toggled",
+            request.user.id,
+            {
+                "season_id": season.id,
+                "season_number": season.number,
+                "season_title": season.title,
+                "show_id": season.show.id,
+                "show_name": season.show.title,
+                "is_active": season.is_active,
+            },
+        )
+
+        return JsonResponse(
+            {
+                "success": True,
+                "is_active": season.is_active,
+                "message": f'Season {season.number} "{season.title}" has been {status_text} successfully.',
+            }
+        )
+    except Season.DoesNotExist:
+        return JsonResponse(
+            {"success": False, "message": "Season not found"}, status=404
+        )
+    except Exception as e:
+        return JsonResponse({"success": False, "message": str(e)}, status=500)
 
 
 @login_required
@@ -1876,7 +2215,17 @@ def trailer_edit(request, trailer_id):
             trailer.title_ml = request.POST.get("title_ml", "").strip() or None
             trailer.order = int(request.POST.get("order", 0))
             trailer.is_active = request.POST.get("is_active") == "on"
-            trailer.save()
+            trailer.save(
+                update_fields=[
+                    "title",
+                    "title_ta",
+                    "title_te",
+                    "title_kn",
+                    "title_ml",
+                    "order",
+                    "is_active",
+                ]
+            )
 
             messages.success(
                 request, f'Trailer "{trailer.title}" updated successfully!'
@@ -1896,6 +2245,9 @@ def trailer_edit(request, trailer_id):
                 },
             )
 
+            # Handle Save & Continue vs Save & Exit
+            if "save_continue" in request.POST:
+                return redirect("admin_dashboard:trailer_edit", trailer_id=trailer.id)
             return redirect("admin_dashboard:trailer_detail", trailer_id=trailer.id)
         except Exception as e:
             messages.error(request, f"Failed to update trailer: {str(e)}")
@@ -2730,12 +3082,20 @@ def user_edit(request, user_id):
             user.notifications_enabled = (
                 request.POST.get("notifications_enabled") == "on"
             )
-            user.save()
+            # Build update_fields list for PATCH-style update
+            update_fields = [
+                "full_name",
+                "email",
+                "phone_number",
+                "audio_language",
+                "notifications_enabled",
+            ]
+            user.save(update_fields=update_fields)
             messages.success(request, "User profile updated successfully.")
 
         elif action == "toggle_status":
             user.is_active = not user.is_active
-            user.save()
+            user.save(update_fields=["is_active"])
             status = "activated" if user.is_active else "deactivated"
             messages.success(request, f"User account {status} successfully.")
 
@@ -3699,46 +4059,54 @@ def genre_list(request):
 def genre_create(request):
     """Create new genre with multi-language support - Content Manager+ access"""
     if request.method == "POST":
-        name = request.POST.get("name", "").strip()
-        display_order = request.POST.get("display_order", 0)
-        is_active = request.POST.get("is_active") == "on"
+        from admin_dashboard.validators import FormValidator
+
+        # Validate using serializer-style validator
+        validator = FormValidator(request.POST)
+        validator.required("name", "Genre name")
+        validator.max_length("name", 50, "Genre name")
+        validator.unique("name", Genre, label="Genre name")
+        validator.integer("display_order", "Display order")
+        validator.min_value("display_order", 0, "Display order")
+        validator.boolean("is_active")
+
+        # Optional translation fields
+        validator.optional("name_ta")
+        validator.optional("name_te")
+        validator.optional("name_kn")
+        validator.optional("name_ml")
+
+        if not validator.is_valid():
+            from django.conf import settings
+
+            # Re-render form with errors
+            validator.render_errors(request)
+            return render(
+                request,
+                "admin_dashboard/genre_form.html",
+                {"form_data": request.POST, "languages": settings.LANGUAGES},
+            )
+
+        # Get validated data
+        name = validator.cleaned_data["name"]
+        display_order = validator.cleaned_data.get("display_order", 0) or 0
+        is_active = validator.cleaned_data.get("is_active", True)
         tag_image = request.FILES.get("tag_image")
-
-        if not name:
-            messages.error(request, "Genre name is required.")
-            from django.conf import settings
-
-            return render(
-                request,
-                "admin_dashboard/genre_form.html",
-                {"form_data": request.POST, "languages": settings.LANGUAGES},
-            )
-
-        # Check if genre already exists
-        if Genre.objects.filter(name__iexact=name).exists():
-            messages.error(request, f'Genre "{name}" already exists.')
-            from django.conf import settings
-
-            return render(
-                request,
-                "admin_dashboard/genre_form.html",
-                {"form_data": request.POST, "languages": settings.LANGUAGES},
-            )
 
         try:
             genre = Genre.objects.create(
                 # English (required)
                 name=name,
                 # Tamil translation (store NULL if empty)
-                name_ta=request.POST.get("name_ta", "").strip() or None,
+                name_ta=validator.cleaned_data.get("name_ta") or None,
                 # Telugu translation (store NULL if empty)
-                name_te=request.POST.get("name_te", "").strip() or None,
+                name_te=validator.cleaned_data.get("name_te") or None,
                 # Kannada translation (store NULL if empty)
-                name_kn=request.POST.get("name_kn", "").strip() or None,
+                name_kn=validator.cleaned_data.get("name_kn") or None,
                 # Malayalam translation (store NULL if empty)
-                name_ml=request.POST.get("name_ml", "").strip() or None,
+                name_ml=validator.cleaned_data.get("name_ml") or None,
                 # Other fields
-                display_order=int(display_order) if display_order else 0,
+                display_order=display_order,
                 is_active=is_active,
                 tag_image=tag_image,
             )
@@ -3852,9 +4220,22 @@ def genre_edit(request, genre_id):
             # Other fields
             genre.display_order = int(display_order) if display_order else 0
             genre.is_active = is_active
+
+            # Build list of fields to update
+            update_fields = [
+                "name",
+                "name_ta",
+                "name_te",
+                "name_kn",
+                "name_ml",
+                "display_order",
+                "is_active",
+            ]
             if tag_image:
                 genre.tag_image = tag_image
-            genre.save()
+                update_fields.append("tag_image")
+
+            genre.save(update_fields=update_fields)
 
             messages.success(request, f'Genre "{genre.name}" updated successfully.')
 
@@ -3869,6 +4250,9 @@ def genre_edit(request, genre_id):
                 },
             )
 
+            # Handle Save & Continue vs Save & Exit
+            if "save_continue" in request.POST:
+                return redirect("admin_dashboard:genre_edit", genre_id=genre.id)
             return redirect("admin_dashboard:genre_list")
 
         except Exception as e:
@@ -4101,9 +4485,13 @@ def language_edit(request, language_id):
             language.code = code
             language.name = name
             language.native_name = native_name or name
+
+            update_fields = ["code", "name", "native_name"]
             if image:
                 language.image = image
-            language.save()
+                update_fields.append("image")
+
+            language.save(update_fields=update_fields)
 
             messages.success(
                 request, f'Language "{language.name}" updated successfully.'
@@ -4121,6 +4509,11 @@ def language_edit(request, language_id):
                 },
             )
 
+            # Handle Save & Continue vs Save & Exit
+            if "save_continue" in request.POST:
+                return redirect(
+                    "admin_dashboard:language_edit", language_id=language.id
+                )
             return redirect("admin_dashboard:language_list")
 
         except Exception as e:
@@ -5658,3 +6051,830 @@ def notification_center(request):
     }
 
     return render(request, "admin_dashboard/notification_center.html", context)
+
+
+# ============================================================
+# FEATURE FLAG MANAGEMENT VIEWS
+# ============================================================
+
+
+@login_required
+@requires_super_admin
+def feature_flag_list(request):
+    """Display list of all feature flags - Super Admin only"""
+    from core.feature_flags import get_all_feature_flags, get_feature_flag_stats
+    from core.models import FeatureFlag
+
+    flags = get_all_feature_flags()
+    stats = get_feature_flag_stats()
+
+    context = {
+        "flags": flags,
+        "stats": stats,
+        "scope_choices": FeatureFlag.SCOPE_CHOICES,
+        "user_role": get_user_role(request.user),
+    }
+
+    return render(request, "admin_dashboard/feature_flag_list.html", context)
+
+
+@login_required
+@requires_super_admin
+def feature_flag_create(request):
+    """Create new feature flag - Super Admin only"""
+    from core.models import FeatureFlag
+
+    if request.method == "POST":
+        key = request.POST.get("key", "").strip().lower()
+        description = request.POST.get("description", "").strip()
+        scope = request.POST.get("scope", FeatureFlag.SCOPE_GLOBAL)
+        enabled = request.POST.get("enabled") == "on"
+        allow_posthog_override = request.POST.get("allow_posthog_override") == "on"
+
+        # Validate key format (lowercase, underscores only)
+        if not key:
+            messages.error(request, "Flag key is required.")
+            return render(
+                request,
+                "admin_dashboard/feature_flag_form.html",
+                {
+                    "form_data": request.POST,
+                    "scope_choices": FeatureFlag.SCOPE_CHOICES,
+                    "is_edit": False,
+                },
+            )
+
+        if not re.match(r"^[a-z][a-z0-9_]*$", key):
+            messages.error(
+                request,
+                "Key must start with a letter and contain only lowercase letters, "
+                "numbers, and underscores.",
+            )
+            return render(
+                request,
+                "admin_dashboard/feature_flag_form.html",
+                {
+                    "form_data": request.POST,
+                    "scope_choices": FeatureFlag.SCOPE_CHOICES,
+                    "is_edit": False,
+                },
+            )
+
+        # Check if key already exists
+        if FeatureFlag.objects.filter(key=key).exists():
+            messages.error(request, f'Feature flag "{key}" already exists.')
+            return render(
+                request,
+                "admin_dashboard/feature_flag_form.html",
+                {
+                    "form_data": request.POST,
+                    "scope_choices": FeatureFlag.SCOPE_CHOICES,
+                    "is_edit": False,
+                },
+            )
+
+        try:
+            flag = FeatureFlag.objects.create(
+                key=key,
+                description=description,
+                scope=scope,
+                enabled=enabled,
+                allow_posthog_override=allow_posthog_override,
+            )
+
+            messages.success(
+                request, f'Feature flag "{flag.key}" created successfully!'
+            )
+
+            # Track event
+            capture_event(
+                request.user.id,
+                "feature_flag_created",
+                {
+                    "flag_key": flag.key,
+                    "flag_enabled": flag.enabled,
+                    "flag_scope": flag.scope,
+                    "user_id": request.user.id,
+                },
+            )
+
+            return redirect("admin_dashboard:feature_flag_list")
+
+        except Exception as e:
+            logger.error(f"Error creating feature flag: {str(e)}")
+            messages.error(request, f"Error creating feature flag: {str(e)}")
+
+    context = {
+        "is_edit": False,
+        "scope_choices": FeatureFlag.SCOPE_CHOICES,
+    }
+
+    return render(request, "admin_dashboard/feature_flag_form.html", context)
+
+
+@login_required
+@requires_super_admin
+def feature_flag_edit(request, flag_id):
+    """Edit existing feature flag - Super Admin only"""
+    from core.models import FeatureFlag
+
+    flag = get_object_or_404(FeatureFlag, id=flag_id)
+
+    if request.method == "POST":
+        description = request.POST.get("description", "").strip()
+        scope = request.POST.get("scope", FeatureFlag.SCOPE_GLOBAL)
+        enabled = request.POST.get("enabled") == "on"
+        allow_posthog_override = request.POST.get("allow_posthog_override") == "on"
+
+        try:
+            old_enabled = flag.enabled
+            old_scope = flag.scope
+
+            flag.description = description
+            flag.scope = scope
+            flag.enabled = enabled
+            flag.allow_posthog_override = allow_posthog_override
+            flag.save(
+                update_fields=[
+                    "description",
+                    "scope",
+                    "enabled",
+                    "allow_posthog_override",
+                ]
+            )
+
+            messages.success(
+                request, f'Feature flag "{flag.key}" updated successfully.'
+            )
+
+            # Track event
+            capture_event(
+                request.user.id,
+                "feature_flag_updated",
+                {
+                    "flag_key": flag.key,
+                    "flag_enabled": flag.enabled,
+                    "flag_scope": flag.scope,
+                    "old_enabled": old_enabled,
+                    "old_scope": old_scope,
+                    "user_id": request.user.id,
+                },
+            )
+
+            # Handle Save & Continue vs Save & Exit
+            if "save_continue" in request.POST:
+                return redirect("admin_dashboard:feature_flag_edit", flag_id=flag.id)
+            return redirect("admin_dashboard:feature_flag_list")
+
+        except Exception as e:
+            logger.error(f"Error updating feature flag: {str(e)}")
+            messages.error(request, f"Error updating feature flag: {str(e)}")
+
+    context = {
+        "flag": flag,
+        "is_edit": True,
+        "scope_choices": FeatureFlag.SCOPE_CHOICES,
+    }
+
+    return render(request, "admin_dashboard/feature_flag_form.html", context)
+
+
+@login_required
+@requires_super_admin
+def feature_flag_toggle(request, flag_id):
+    """Toggle feature flag enabled status - Super Admin only"""
+    from core.models import FeatureFlag
+
+    if request.method == "POST":
+        flag = get_object_or_404(FeatureFlag, id=flag_id)
+        old_enabled = flag.enabled
+        flag.enabled = not flag.enabled
+        flag.save()
+
+        status = "enabled" if flag.enabled else "disabled"
+        messages.success(request, f'Feature flag "{flag.key}" {status}.')
+
+        # Track event
+        capture_event(
+            request.user.id,
+            "feature_flag_toggled",
+            {
+                "flag_key": flag.key,
+                "flag_enabled": flag.enabled,
+                "old_enabled": old_enabled,
+                "user_id": request.user.id,
+            },
+        )
+
+    return redirect("admin_dashboard:feature_flag_list")
+
+
+@login_required
+@requires_super_admin
+def feature_flag_delete(request, flag_id):
+    """Delete feature flag - Super Admin only"""
+    from core.models import FeatureFlag
+
+    if request.method == "POST":
+        flag = get_object_or_404(FeatureFlag, id=flag_id)
+        flag_key = flag.key
+
+        try:
+            flag.delete()
+            messages.success(
+                request, f'Feature flag "{flag_key}" deleted successfully.'
+            )
+
+            # Track event
+            capture_event(
+                request.user.id,
+                "feature_flag_deleted",
+                {"flag_key": flag_key, "user_id": request.user.id},
+            )
+
+        except Exception as e:
+            logger.error(f"Error deleting feature flag: {str(e)}")
+            messages.error(request, f"Error deleting feature flag: {str(e)}")
+
+    return redirect("admin_dashboard:feature_flag_list")
+
+
+# ============================================================================
+# CONFIG RULE MANAGEMENT (Super Admin only)
+# ============================================================================
+
+
+@login_required
+@requires_super_admin
+def config_rule_list(request):
+    """Display list of all config rules - Super Admin only"""
+    from core.config_rules import get_all_config_rules, get_config_rule_stats
+    from core.models import ConfigRule
+
+    # Get category filter from query params
+    category_filter = request.GET.get("category", "")
+
+    configs = get_all_config_rules(
+        category=category_filter if category_filter else None
+    )
+    stats = get_config_rule_stats()
+
+    context = {
+        "configs": configs,
+        "stats": stats,
+        "categories": stats.get("categories", []),
+        "selected_category": category_filter,
+        "type_choices": ConfigRule.TYPE_CHOICES,
+        "scope_choices": ConfigRule.SCOPE_CHOICES,
+        "user_role": get_user_role(request.user),
+    }
+
+    return render(request, "admin_dashboard/config_rule_list.html", context)
+
+
+@login_required
+@requires_super_admin
+def config_rule_create(request):
+    """Create new config rule - Super Admin only"""
+    from core.models import ConfigRule
+
+    if request.method == "POST":
+        key = request.POST.get("key", "").strip().lower()
+        value = request.POST.get("value", "").strip()
+        value_type = request.POST.get("value_type", ConfigRule.TYPE_STRING)
+        scope = request.POST.get("scope", ConfigRule.SCOPE_GLOBAL)
+        description = request.POST.get("description", "").strip()
+        category = request.POST.get("category", "").strip().lower()
+
+        # Validate key format (lowercase, underscores only)
+        if not key:
+            messages.error(request, "Config key is required.")
+            return render(
+                request,
+                "admin_dashboard/config_rule_form.html",
+                {
+                    "form_data": request.POST,
+                    "type_choices": ConfigRule.TYPE_CHOICES,
+                    "scope_choices": ConfigRule.SCOPE_CHOICES,
+                    "is_edit": False,
+                },
+            )
+
+        if not re.match(r"^[a-z][a-z0-9_]*$", key):
+            messages.error(
+                request,
+                "Key must start with a letter and contain only lowercase letters, "
+                "numbers, and underscores.",
+            )
+            return render(
+                request,
+                "admin_dashboard/config_rule_form.html",
+                {
+                    "form_data": request.POST,
+                    "type_choices": ConfigRule.TYPE_CHOICES,
+                    "scope_choices": ConfigRule.SCOPE_CHOICES,
+                    "is_edit": False,
+                },
+            )
+
+        # Check if key already exists
+        if ConfigRule.objects.filter(key=key).exists():
+            messages.error(request, f'Config rule "{key}" already exists.')
+            return render(
+                request,
+                "admin_dashboard/config_rule_form.html",
+                {
+                    "form_data": request.POST,
+                    "type_choices": ConfigRule.TYPE_CHOICES,
+                    "scope_choices": ConfigRule.SCOPE_CHOICES,
+                    "is_edit": False,
+                },
+            )
+
+        # Validate value type
+        is_valid, error_msg = ConfigRule.validate_value(value, value_type)
+        if not is_valid:
+            messages.error(request, error_msg)
+            return render(
+                request,
+                "admin_dashboard/config_rule_form.html",
+                {
+                    "form_data": request.POST,
+                    "type_choices": ConfigRule.TYPE_CHOICES,
+                    "scope_choices": ConfigRule.SCOPE_CHOICES,
+                    "is_edit": False,
+                },
+            )
+
+        try:
+            config = ConfigRule.objects.create(
+                key=key,
+                value=value,
+                value_type=value_type,
+                scope=scope,
+                description=description,
+                category=category,
+            )
+
+            messages.success(request, f'Config rule "{key}" created successfully.')
+
+            # Track event
+            capture_event(
+                request.user.id,
+                "config_rule_created",
+                {
+                    "config_key": config.key,
+                    "config_type": config.value_type,
+                    "config_scope": config.scope,
+                    "config_category": config.category,
+                    "user_id": request.user.id,
+                },
+            )
+
+            return redirect("admin_dashboard:config_rule_list")
+
+        except Exception as e:
+            logger.error(f"Error creating config rule: {str(e)}")
+            messages.error(request, f"Error creating config rule: {str(e)}")
+
+    context = {
+        "is_edit": False,
+        "type_choices": ConfigRule.TYPE_CHOICES,
+        "scope_choices": ConfigRule.SCOPE_CHOICES,
+    }
+
+    return render(request, "admin_dashboard/config_rule_form.html", context)
+
+
+@login_required
+@requires_super_admin
+def config_rule_edit(request, config_id):
+    """Edit existing config rule - Super Admin only"""
+    from core.models import ConfigRule
+
+    config = get_object_or_404(ConfigRule, id=config_id)
+
+    if request.method == "POST":
+        value = request.POST.get("value", "").strip()
+        value_type = request.POST.get("value_type", ConfigRule.TYPE_STRING)
+        scope = request.POST.get("scope", ConfigRule.SCOPE_GLOBAL)
+        description = request.POST.get("description", "").strip()
+        category = request.POST.get("category", "").strip().lower()
+
+        # Validate value type
+        is_valid, error_msg = ConfigRule.validate_value(value, value_type)
+        if not is_valid:
+            messages.error(request, error_msg)
+            return render(
+                request,
+                "admin_dashboard/config_rule_form.html",
+                {
+                    "config": config,
+                    "form_data": request.POST,
+                    "type_choices": ConfigRule.TYPE_CHOICES,
+                    "scope_choices": ConfigRule.SCOPE_CHOICES,
+                    "is_edit": True,
+                },
+            )
+
+        try:
+            old_value = config.value
+            old_type = config.value_type
+
+            config.value = value
+            config.value_type = value_type
+            config.scope = scope
+            config.description = description
+            config.category = category
+            config.save(
+                update_fields=[
+                    "value",
+                    "value_type",
+                    "scope",
+                    "description",
+                    "category",
+                ]
+            )
+
+            messages.success(
+                request, f'Config rule "{config.key}" updated successfully.'
+            )
+
+            # Track event
+            capture_event(
+                request.user.id,
+                "config_rule_updated",
+                {
+                    "config_key": config.key,
+                    "config_type": config.value_type,
+                    "config_scope": config.scope,
+                    "old_value": old_value,
+                    "new_value": config.value,
+                    "old_type": old_type,
+                    "user_id": request.user.id,
+                },
+            )
+
+            # Handle Save & Continue vs Save & Exit
+            if "save_continue" in request.POST:
+                return redirect("admin_dashboard:config_rule_edit", config_id=config.id)
+            return redirect("admin_dashboard:config_rule_list")
+
+        except Exception as e:
+            logger.error(f"Error updating config rule: {str(e)}")
+            messages.error(request, f"Error updating config rule: {str(e)}")
+
+    context = {
+        "config": config,
+        "is_edit": True,
+        "type_choices": ConfigRule.TYPE_CHOICES,
+        "scope_choices": ConfigRule.SCOPE_CHOICES,
+    }
+
+    return render(request, "admin_dashboard/config_rule_form.html", context)
+
+
+@login_required
+@requires_super_admin
+def config_rule_delete(request, config_id):
+    """Delete config rule - Super Admin only"""
+    from core.models import ConfigRule
+
+    if request.method == "POST":
+        config = get_object_or_404(ConfigRule, id=config_id)
+        config_key = config.key
+
+        try:
+            config.delete()
+            messages.success(
+                request, f'Config rule "{config_key}" deleted successfully.'
+            )
+
+            # Track event
+            capture_event(
+                request.user.id,
+                "config_rule_deleted",
+                {"config_key": config_key, "user_id": request.user.id},
+            )
+
+        except Exception as e:
+            logger.error(f"Error deleting config rule: {str(e)}")
+            messages.error(request, f"Error deleting config rule: {str(e)}")
+
+    return redirect("admin_dashboard:config_rule_list")
+
+
+# =============================================================================
+# App Version Management Views
+# =============================================================================
+
+
+@login_required
+@requires_super_admin
+def app_version_list(request):
+    """Display list of app version configurations - Super Admin only"""
+    from user_management.models import AppVersionConfig
+
+    configs = AppVersionConfig.objects.all().order_by("platform")
+
+    # Calculate stats
+    stats = {
+        "total": configs.count(),
+        "active": configs.filter(is_active=True).count(),
+        "android": configs.filter(platform="android").exists(),
+        "ios": configs.filter(platform="ios").exists(),
+    }
+
+    context = {
+        "configs": configs,
+        "stats": stats,
+        "user_role": get_user_role(request.user),
+    }
+
+    return render(request, "admin_dashboard/app_version_list.html", context)
+
+
+@login_required
+@requires_super_admin
+def app_version_create(request):
+    """Create new app version configuration - Super Admin only"""
+    from user_management.models import AppVersionConfig
+
+    if request.method == "POST":
+        platform = request.POST.get("platform", "").strip()
+        latest_version = request.POST.get("latest_version", "").strip()
+        min_dismissable_version = request.POST.get(
+            "min_dismissable_version", ""
+        ).strip()
+        min_force_update_version = request.POST.get(
+            "min_force_update_version", ""
+        ).strip()
+        is_active = request.POST.get("is_active") == "on"
+
+        # Validate required fields
+        if not platform or not latest_version:
+            messages.error(request, "Platform and latest version are required.")
+            return render(
+                request,
+                "admin_dashboard/app_version_form.html",
+                {
+                    "form_data": request.POST,
+                    "platform_choices": AppVersionConfig.PLATFORM_CHOICES,
+                    "is_edit": False,
+                },
+            )
+
+        # Validate version format
+        version_pattern = r"^\d+\.\d+\.\d+$"
+        for ver_name, ver_value in [
+            ("Latest version", latest_version),
+            ("Min dismissable version", min_dismissable_version),
+            ("Min force update version", min_force_update_version),
+        ]:
+            if ver_value and not re.match(version_pattern, ver_value):
+                messages.error(
+                    request,
+                    f'{ver_name} must be in semver format (e.g., "1.0.0").',
+                )
+                return render(
+                    request,
+                    "admin_dashboard/app_version_form.html",
+                    {
+                        "form_data": request.POST,
+                        "platform_choices": AppVersionConfig.PLATFORM_CHOICES,
+                        "is_edit": False,
+                    },
+                )
+
+        # Check for duplicate platform
+        if AppVersionConfig.objects.filter(platform=platform).exists():
+            messages.error(
+                request,
+                f"Configuration for {platform} already exists. Edit it instead.",
+            )
+            return render(
+                request,
+                "admin_dashboard/app_version_form.html",
+                {
+                    "form_data": request.POST,
+                    "platform_choices": AppVersionConfig.PLATFORM_CHOICES,
+                    "is_edit": False,
+                },
+            )
+
+        try:
+            config = AppVersionConfig.objects.create(
+                platform=platform,
+                latest_version=latest_version,
+                min_dismissable_version=min_dismissable_version or latest_version,
+                min_force_update_version=min_force_update_version or "0.0.0",
+                is_active=is_active,
+                updated_by=request.user,
+            )
+
+            messages.success(
+                request,
+                f"App version config for {config.get_platform_display()} created successfully.",
+            )
+
+            # Track event
+            capture_event(
+                request.user.id,
+                "app_version_config_created",
+                {
+                    "platform": platform,
+                    "latest_version": latest_version,
+                    "is_active": is_active,
+                    "user_id": request.user.id,
+                },
+            )
+
+            return redirect("admin_dashboard:app_version_list")
+
+        except Exception as e:
+            logger.error(f"Error creating app version config: {str(e)}")
+            messages.error(request, f"Error creating config: {str(e)}")
+
+    context = {
+        "platform_choices": AppVersionConfig.PLATFORM_CHOICES,
+        "is_edit": False,
+        "user_role": get_user_role(request.user),
+    }
+    return render(request, "admin_dashboard/app_version_form.html", context)
+
+
+@login_required
+@requires_super_admin
+def app_version_edit(request, config_id):
+    """Edit existing app version configuration - Super Admin only"""
+    from user_management.models import AppVersionConfig
+
+    config = get_object_or_404(AppVersionConfig, id=config_id)
+
+    if request.method == "POST":
+        latest_version = request.POST.get("latest_version", "").strip()
+        min_dismissable_version = request.POST.get(
+            "min_dismissable_version", ""
+        ).strip()
+        min_force_update_version = request.POST.get(
+            "min_force_update_version", ""
+        ).strip()
+        is_active = request.POST.get("is_active") == "on"
+
+        # Validate required fields
+        if not latest_version:
+            messages.error(request, "Latest version is required.")
+            return render(
+                request,
+                "admin_dashboard/app_version_form.html",
+                {
+                    "config": config,
+                    "form_data": request.POST,
+                    "platform_choices": AppVersionConfig.PLATFORM_CHOICES,
+                    "is_edit": True,
+                },
+            )
+
+        # Validate version format
+        version_pattern = r"^\d+\.\d+\.\d+$"
+        for ver_name, ver_value in [
+            ("Latest version", latest_version),
+            ("Min dismissable version", min_dismissable_version),
+            ("Min force update version", min_force_update_version),
+        ]:
+            if ver_value and not re.match(version_pattern, ver_value):
+                messages.error(
+                    request,
+                    f'{ver_name} must be in semver format (e.g., "1.0.0").',
+                )
+                return render(
+                    request,
+                    "admin_dashboard/app_version_form.html",
+                    {
+                        "config": config,
+                        "form_data": request.POST,
+                        "platform_choices": AppVersionConfig.PLATFORM_CHOICES,
+                        "is_edit": True,
+                    },
+                )
+
+        try:
+            old_version = config.latest_version
+            old_active = config.is_active
+
+            config.latest_version = latest_version
+            config.min_dismissable_version = min_dismissable_version or latest_version
+            config.min_force_update_version = min_force_update_version or "0.0.0"
+            config.is_active = is_active
+            config.updated_by = request.user
+            config.save(
+                update_fields=[
+                    "latest_version",
+                    "min_dismissable_version",
+                    "min_force_update_version",
+                    "is_active",
+                    "updated_by",
+                ]
+            )
+
+            messages.success(
+                request,
+                f"App version config for {config.get_platform_display()} updated successfully.",
+            )
+
+            # Track event
+            capture_event(
+                request.user.id,
+                "app_version_config_updated",
+                {
+                    "platform": config.platform,
+                    "old_version": old_version,
+                    "new_version": latest_version,
+                    "old_active": old_active,
+                    "new_active": is_active,
+                    "user_id": request.user.id,
+                },
+            )
+
+            # Handle Save & Continue vs Save & Exit
+            if "save_continue" in request.POST:
+                return redirect("admin_dashboard:app_version_edit", config_id=config.id)
+            return redirect("admin_dashboard:app_version_list")
+
+        except Exception as e:
+            logger.error(f"Error updating app version config: {str(e)}")
+            messages.error(request, f"Error updating config: {str(e)}")
+
+    context = {
+        "config": config,
+        "platform_choices": AppVersionConfig.PLATFORM_CHOICES,
+        "is_edit": True,
+        "user_role": get_user_role(request.user),
+    }
+    return render(request, "admin_dashboard/app_version_form.html", context)
+
+
+@login_required
+@requires_super_admin
+@require_http_methods(["POST"])
+def app_version_toggle(request, config_id):
+    """Toggle app version config active status - Super Admin only"""
+    from user_management.models import AppVersionConfig
+
+    config = get_object_or_404(AppVersionConfig, id=config_id)
+
+    try:
+        config.is_active = not config.is_active
+        config.updated_by = request.user
+        config.save()
+
+        status = "enabled" if config.is_active else "disabled"
+        messages.success(
+            request,
+            f"App version config for {config.get_platform_display()} {status}.",
+        )
+
+        # Track event
+        capture_event(
+            request.user.id,
+            "app_version_config_toggled",
+            {
+                "platform": config.platform,
+                "is_active": config.is_active,
+                "user_id": request.user.id,
+            },
+        )
+
+    except Exception as e:
+        logger.error(f"Error toggling app version config: {str(e)}")
+        messages.error(request, f"Error toggling config: {str(e)}")
+
+    return redirect("admin_dashboard:app_version_list")
+
+
+@login_required
+@requires_super_admin
+@require_http_methods(["POST"])
+def app_version_delete(request, config_id):
+    """Delete app version configuration - Super Admin only"""
+    from user_management.models import AppVersionConfig
+
+    config = get_object_or_404(AppVersionConfig, id=config_id)
+    platform = config.get_platform_display()
+
+    try:
+        config.delete()
+        messages.success(request, f"App version config for {platform} deleted.")
+
+        # Track event
+        capture_event(
+            request.user.id,
+            "app_version_config_deleted",
+            {"platform": platform, "user_id": request.user.id},
+        )
+
+    except Exception as e:
+        logger.error(f"Error deleting app version config: {str(e)}")
+        messages.error(request, f"Error deleting config: {str(e)}")
+
+    return redirect("admin_dashboard:app_version_list")

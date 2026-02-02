@@ -6,6 +6,7 @@ export interface Show {
   thumbnail: string;
   description: string;
   is_coming_soon: boolean;
+  is_reserved?: boolean;
   created_at: string;
   tags: string;
   genre: Genre;
@@ -39,6 +40,7 @@ export interface Trailer {
   video_duration: number | null;
   available_languages: string[];
   created_at: string;
+  is_liked?: boolean;
 }
 
 export interface Genre {
@@ -82,3 +84,23 @@ export interface UserProfile {
   image?: string;
   coin_balance: number;
 }
+
+export interface ConsumptionRecord {
+  id: number;
+  episode_title: string;
+  show_title: string;
+  episode_number: number;
+  episode_id: number;
+  show_id: number;
+  show_thumbnail: string;
+  coins_spent: number;
+  created_at: string;
+}
+
+export type TrailerEntryRouteParams = {
+  trailerId?: number;
+};
+
+export type ExploreRouteParams = {
+  showId?: number;
+};

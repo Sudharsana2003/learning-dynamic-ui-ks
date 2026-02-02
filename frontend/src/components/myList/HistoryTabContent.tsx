@@ -140,7 +140,10 @@ const HistoryTabContent: React.FC<Props> = ({
           style={styles?.row}
         >
           {isChoosing && (
-            <TouchableOpacity onPress={() => onToggleSelect(item.id, 'history_checkbox')}>
+            <TouchableOpacity
+              onPress={() => onToggleSelect(item.id, 'history_checkbox')}
+              style={{ alignSelf: 'center' }}
+            >
               {isChecked ? (
                 <CircleTickIcon width={scaleSize(22)} height={scaleSize(22)} />
               ) : (
@@ -219,7 +222,7 @@ const HistoryTabContent: React.FC<Props> = ({
             marginTop: scaleSize(10),
           }}
         >
-          <WatchHistoryEmptyIcon width={scaleSize(100)} height={scaleSize(100)} />
+          <WatchHistoryEmptyIcon width={scaleSize(150)} height={scaleSize(150)} />
           <GlobalText
             style={[
               styles?.emptyStateTitle,

@@ -60,7 +60,7 @@ def jwt_patched_request_started_handler(sender, **kwargs):
         path = scope.get("path", "/")
         method = scope.get("method", "GET")
         query_string = scope.get("query_string", b"")
-        remote_ip = next(iter(scope.get("client", ("0.0.0.0",))))
+        remote_ip = next(iter(scope.get("client", ("0.0.0.0",))))  # nosec B104
 
         headers = dict(scope.get("headers", []))
         auth_header = headers.get(b"authorization", b"")

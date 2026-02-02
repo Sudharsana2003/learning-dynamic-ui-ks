@@ -67,7 +67,7 @@ skips = ["B101", "B601", "B110", "B311", "B106", "B113"]
 # B113: request without timeout - to be fixed in production code
 
 [tool.pytest.ini_options]
-DJANGO_SETTINGS_MODULE = "core.settings"
+DJANGO_SETTINGS_MODULE = "core.auto_settings"
 python_files = ["test_*.py", "*_test.py", "tests.py"]
 python_classes = ["Test*", "*Test"]
 python_functions = ["test_*"]

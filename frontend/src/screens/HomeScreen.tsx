@@ -8,6 +8,7 @@ import {
   Text,
 } from 'react-native';
 import { getGenres, getPaginatedHomeData, loadMoreSectionData, reserveShowApi } from '../api/home';
+import { deleteReservedShows } from '../api/mylist';
 import { Show, PaginationInfo, PaginatedHomeData } from '../types/types';
 import Topbar from '../components/home/Topbar';
 import GenreTabs from '../components/home/GenreTabs';
@@ -39,6 +40,7 @@ import { getResponsiveSpacing } from '../utils/responsiveUtils';
 import { trackScreenView } from '../services/posthog';
 import { useFocusEffect } from '@react-navigation/native';
 import { useRef } from 'react';
+import AppUpdatePopUp from '../components/AppUpdatePopUp';
 
 type Section = {
   key: string;
@@ -63,9 +65,11 @@ const HomeScreen = () => {
   const [dailyCheckInVisible, setDailyCheckInVisible] = useState(false);
   const isFocused = useIsFocused();
   const flatListRef = useRef<FlatList<Section>>(null);
+  const wasUnfocused = useRef(false);
   const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const [appUpdateVisible, setAppUpdateVisible] = useState(false);
 
   // Toast hook for purchase success
   const { toastOpacity, toastMessage, toastSubMessage, showToast } = usePurchaseToast();
@@ -178,8 +182,8 @@ const HomeScreen = () => {
 
   // Load home data for the current genre
   const loadHomeDataForGenre = useCallback(
-    async (genreIndex: number) => {
-      if (homeDataByGenre[genreIndex]) {
+    async (genreIndex: number, forceRefresh: boolean = false) => {
+      if (!forceRefresh && homeDataByGenre[genreIndex]) {
         return; // Data already loaded for this genre
       }
 
@@ -197,7 +201,7 @@ const HomeScreen = () => {
         handleError(e, 'fetchHomeData', {
           showAlert: true,
           fallbackMessage: 'Unable to load content. Please check your connection and try again.',
-          retryCallback: () => loadHomeDataForGenre(genreIndex),
+          retryCallback: () => loadHomeDataForGenre(genreIndex, forceRefresh),
         });
       }
     },
@@ -228,6 +232,15 @@ const HomeScreen = () => {
       setRefreshing(false);
     }
   }, [activeGenreIndex, loadHomeDataForGenre, isNewGenreSelected, handleError]);
+
+  useEffect(() => {
+    if (!isFocused) {
+      wasUnfocused.current = true;
+    } else if (wasUnfocused.current && genres.length > 0 && activeGenreIndex >= 0) {
+      loadHomeDataForGenre(activeGenreIndex, true);
+      wasUnfocused.current = false;
+    }
+  }, [isFocused, genres.length, activeGenreIndex, loadHomeDataForGenre]);
 
   // Load initial data when genres are available
   useEffect(() => {
@@ -349,10 +362,36 @@ const HomeScreen = () => {
   }, [navigation]);
 
   // Open drawer instead of reserving directly
-  const handleReservePress = useCallback((show: Show) => {
-    setSelectedShow(show);
-    setDrawerVisible(true);
-  }, []);
+  const handleReservePress = useCallback(
+    (show: Show) => {
+      const freshHomeData = homeDataByGenre[activeGenreIndex];
+      let freshShow = show;
+
+      if (freshHomeData) {
+        const sectionKeys: Array<keyof PaginatedHomeData> = [
+          'continue_watching',
+          'latest_releases',
+          'coming_soon',
+          'you_might_like',
+        ];
+
+        for (const sectionKey of sectionKeys) {
+          const section = freshHomeData[sectionKey];
+          if (section?.items) {
+            const foundShow = section.items.find((s: Show) => s.id === show.id);
+            if (foundShow) {
+              freshShow = foundShow;
+              break;
+            }
+          }
+        }
+      }
+
+      setSelectedShow(freshShow);
+      setDrawerVisible(true);
+    },
+    [homeDataByGenre, activeGenreIndex]
+  );
 
   // State for modal visibility
   const [modalVisible, setModalVisible] = useState(false);
@@ -383,40 +422,50 @@ const HomeScreen = () => {
   // Reserve API call from drawer
   const reserveShow = useCallback(async () => {
     if (!selectedShow) return;
+
+    const isCurrentlyReserved = selectedShow.is_reserved || false;
+
     try {
-      await reserveShowApi(selectedShow.id);
-      setDrawerVisible(false);
-      showPopup({
-        title: t('home_screen.reserved_alert_title'),
-        message: t('home_screen.reserved_alert_message'),
-        confirmButtonText: t('common.ok'),
-        cancelButtonText: '',
-        onConfirm: hidePopup,
-      });
+      if (isCurrentlyReserved) {
+        await deleteReservedShows([selectedShow.id]);
+        await loadHomeDataForGenre(activeGenreIndex, true);
+        setSelectedShow((prev) => (prev ? { ...prev, is_reserved: false } : prev));
+        setDrawerVisible(false);
+      } else {
+        await reserveShowApi(selectedShow.id);
+        await loadHomeDataForGenre(activeGenreIndex, true);
+        setSelectedShow((prev) => (prev ? { ...prev, is_reserved: true } : prev));
+        setDrawerVisible(false);
+      }
     } catch (e) {
       showPopup({
-        title: t('home_screen.reserve_failed_alert_title'),
-        message: t('home_screen.reserve_failed_alert_message'),
+        title: isCurrentlyReserved
+          ? t('home_screen.unreserve_failed_alert_title')
+          : t('home_screen.reserve_failed_alert_title'),
+        message: isCurrentlyReserved
+          ? t('home_screen.unreserve_failed_alert_message')
+          : t('home_screen.reserve_failed_alert_message'),
         confirmButtonText: t('common.ok'),
         cancelButtonText: '',
         onConfirm: hidePopup,
       });
     }
-  }, [selectedShow, t, showPopup, hidePopup]);
+  }, [
+    selectedShow,
+    t,
+    showPopup,
+    hidePopup,
+    currentGenreId,
+    activeGenreIndex,
+    loadHomeDataForGenre,
+  ]);
 
   const handleWatchTrailer = useCallback(() => {
-    // Implement trailer navigation if available
     if (selectedShow) {
-      // Example: navigation.navigate('TrailerScreen', { showId: selectedShow.id });
-      showPopup({
-        title: t('home_screen.watch_trailer_alert_title'),
-        message: t('home_screen.watch_trailer_alert_message'),
-        confirmButtonText: t('common.ok'),
-        cancelButtonText: '',
-        onConfirm: hidePopup,
-      });
+      setDrawerVisible(false);
+      navigation.navigate('Explore', { showId: selectedShow.id });
     }
-  }, [selectedShow, t, showPopup, hidePopup]);
+  }, [selectedShow, navigation]);
   useFocusEffect(
     useCallback(() => {
       flatListRef.current?.scrollToOffset({
@@ -450,7 +499,21 @@ const HomeScreen = () => {
           });
 
           // Navigate with first episode if available (for immediate player display)
-          const firstEpisodeId = show.episodes?.[0]?.id;
+          let firstEpisodeId = null;
+
+          if (
+            (show as any).seasons &&
+            Array.isArray((show as any).seasons) &&
+            (show as any).seasons.length > 0
+          ) {
+            const firstSeason = (show as any).seasons[0];
+            firstEpisodeId = firstSeason.episodes?.[0]?.id;
+          }
+
+          if (!firstEpisodeId) {
+            firstEpisodeId = show.episodes?.[0]?.id;
+          }
+
           navigation.navigate('VideoFeedScreen', {
             showId: show.id,
             ...(firstEpisodeId && { episodeId: firstEpisodeId }),
@@ -473,6 +536,11 @@ const HomeScreen = () => {
           {/* TEMP DAILY CHECK-IN BUTTON */}
           {/* <TouchableOpacity style={styles.tempButton} onPress={() => setDailyCheckInVisible(true)}>
             <Text style={styles.tempButtonText}>Daily Check-In</Text>
+          </TouchableOpacity>*/}
+
+          {/* TEMP APP UPDATE BUTTON */}
+          {/* <TouchableOpacity style={styles.tempButton} onPress={() => setAppUpdateVisible(true)}>
+            <Text style={styles.tempButtonText}>Show App Update Popup</Text>
           </TouchableOpacity>*/}
 
           {/* Continue Watching Section - available in all genres */}
@@ -519,6 +587,8 @@ const HomeScreen = () => {
       isFocused,
       handleReservePress,
       navigation,
+      styles,
+      setAppUpdateVisible,
     ]
   );
 
@@ -585,6 +655,7 @@ const HomeScreen = () => {
           onClose={() => setDrawerVisible(false)}
           onReserve={reserveShow}
           onWatchTrailer={handleWatchTrailer}
+          isReserved={selectedShow?.is_reserved || false}
           show={
             selectedShow
               ? {
@@ -649,6 +720,13 @@ const HomeScreen = () => {
         <DailyCheckInPopUp
           visible={dailyCheckInVisible}
           onClose={() => setDailyCheckInVisible(false)}
+        />
+        <AppUpdatePopUp
+          visible={appUpdateVisible}
+          onClose={() => setAppUpdateVisible(false)}
+          onUpdatePress={() => {
+            setAppUpdateVisible(false);
+          }}
         />
       </View>
     </ErrorBoundary>

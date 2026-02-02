@@ -103,7 +103,7 @@ const Row = React.memo(function Row({
       <View style={styles.header}>
         {variant === 'comingSoon' ? (
           <View style={styles.lockRow}>
-            <ComingSoonLock width={14} height={14} />
+            <ComingSoonLock width={14} height={14} color={colors.text.primary} />
             <GlobalText style={[typography.heading2, { color: colors.text.primary }]}>
               {title}
             </GlobalText>

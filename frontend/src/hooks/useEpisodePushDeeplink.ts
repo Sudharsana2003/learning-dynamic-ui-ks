@@ -40,6 +40,11 @@ export interface UseEpisodePushDeeplinkState {
   forceConsume: () => void;
 }
 
+interface PendingDeeplink {
+  episodeId: number;
+  rewindSeconds?: number;
+}
+
 export function useEpisodePushDeeplink({
   navigationRef,
   isAuthenticated,
@@ -51,11 +56,25 @@ export function useEpisodePushDeeplink({
   backoffFactor = 1.0,
 }: UseEpisodePushDeeplinkOptions): UseEpisodePushDeeplinkState {
   // Internal refs (not triggering re-renders)
-  const pendingEpisodeIdRef = useRef<number | null>(null);
+  const pendingDeeplinkRef = useRef<PendingDeeplink | null>(null);
   const lastNavigatedEpisodeRef = useRef<number | null>(null);
   const retryCountRef = useRef(0);
   const timersRef = useRef<NodeJS.Timeout[]>([]);
   const mountedRef = useRef(true);
+
+  // Legacy accessor for backwards compatibility
+  const pendingEpisodeIdRef = {
+    get current() {
+      return pendingDeeplinkRef.current?.episodeId ?? null;
+    },
+    set current(value: number | null) {
+      if (value === null) {
+        pendingDeeplinkRef.current = null;
+      } else {
+        pendingDeeplinkRef.current = { episodeId: value };
+      }
+    },
+  };
 
   const log = (...args: any[]) => {
     if (enableLogging && __DEV__) {
@@ -69,22 +88,53 @@ export function useEpisodePushDeeplink({
     timersRef.current = [];
   };
 
-  const extractEpisodeId = (path?: string | null): number | null => {
+  const extractDeeplinkInfo = (
+    path?: string | null,
+    data?: any
+  ): { episodeId: number; rewindSeconds?: number } | null => {
     if (!path) return null;
+
+    let episodeId: number | null = null;
+    let rewindSeconds: number | undefined;
+
+    // Extract rewindSeconds from query string if present
+    if (path.includes('?')) {
+      const queryString = path.split('?')[1];
+      const params = new URLSearchParams(queryString);
+      const rewindParam = params.get('rewindSeconds');
+      if (rewindParam) {
+        const rewindNum = parseInt(rewindParam, 10);
+        if (Number.isFinite(rewindNum) && rewindNum > 0) {
+          rewindSeconds = rewindNum;
+        }
+      }
+      // Remove query string for episode ID extraction
+      path = path.split('?')[0];
+    }
+
+    // Also check data object for rewindSeconds (Android notification)
+    if (!rewindSeconds && data?.rewindSeconds) {
+      const rewindNum = parseInt(String(data.rewindSeconds), 10);
+      if (Number.isFinite(rewindNum) && rewindNum > 0) {
+        rewindSeconds = rewindNum;
+      }
+    }
+
     if (path.startsWith('video/')) {
       const num = parseInt(path.split('/')[1], 10);
-      return Number.isFinite(num) ? num : null;
-    }
-    if (path.includes('/video/')) {
+      episodeId = Number.isFinite(num) ? num : null;
+    } else if (path.includes('/video/')) {
       // Accept full URL containing /video/<id>
       const segs = path.split('/').filter(Boolean);
       const idx = segs.indexOf('video');
       if (idx >= 0 && segs[idx + 1]) {
         const num = parseInt(segs[idx + 1], 10);
-        return Number.isFinite(num) ? num : null;
+        episodeId = Number.isFinite(num) ? num : null;
       }
     }
-    return null;
+
+    if (episodeId === null) return null;
+    return { episodeId, rewindSeconds };
   };
 
   /**
@@ -93,12 +143,15 @@ export function useEpisodePushDeeplink({
    */
   const attemptConsume = useCallback(
     (context: string) => {
-      const ep = pendingEpisodeIdRef.current;
-      if (!mountedRef.current || ep == null) return;
+      const pending = pendingDeeplinkRef.current;
+      if (!mountedRef.current || pending == null) return;
+
+      const { episodeId: ep, rewindSeconds } = pending;
 
       log('Attempt consume', {
         context,
         ep,
+        rewindSeconds,
         retries: retryCountRef.current,
         isAuthenticated,
         navReady,
@@ -108,12 +161,13 @@ export function useEpisodePushDeeplink({
         try {
           navigationRef.current?.navigate('EpisodeEntryScreen', {
             episodeId: ep,
+            rewindSeconds, // Pass rewind parameter to seek back on arrival
           });
           lastNavigatedEpisodeRef.current = ep;
-          pendingEpisodeIdRef.current = null;
+          pendingDeeplinkRef.current = null;
           retryCountRef.current = 0;
           clearTimers();
-          log(`Navigated (${context}) -> EpisodeEntryScreen`, ep);
+          log(`Navigated (${context}) -> EpisodeEntryScreen`, ep, { rewindSeconds });
           return;
         } catch (e) {
           log(`Navigation failed (${context})`, e);
@@ -143,27 +197,36 @@ export function useEpisodePushDeeplink({
       if (!data) return;
 
       const path = data.deeplink_path || data.universal_link || data.link;
-      let epId = extractEpisodeId(path);
+      let deeplinkInfo = extractDeeplinkInfo(path, data);
 
       // Fallback if backend enrichment missing
-      if (!epId && data.episode_id) {
+      if (!deeplinkInfo && data.episode_id) {
         const maybe = parseInt(String(data.episode_id), 10);
-        if (Number.isFinite(maybe)) epId = maybe;
+        if (Number.isFinite(maybe)) {
+          deeplinkInfo = {
+            episodeId: maybe,
+            rewindSeconds: data.rewindSeconds
+              ? parseInt(String(data.rewindSeconds), 10)
+              : undefined,
+          };
+        }
       }
-      if (!epId) return;
+      if (!deeplinkInfo) return;
+
+      const { episodeId: epId, rewindSeconds } = deeplinkInfo;
 
       if (
         !allowSameEpisodeRelaunch &&
         lastNavigatedEpisodeRef.current === epId &&
-        pendingEpisodeIdRef.current === null
+        pendingDeeplinkRef.current === null
       ) {
         log('Ignoring same episode push (already on it)', epId);
         return;
       }
 
-      pendingEpisodeIdRef.current = epId;
+      pendingDeeplinkRef.current = { episodeId: epId, rewindSeconds };
       retryCountRef.current = 0;
-      log('Stashed episode', epId);
+      log('Stashed episode', epId, { rewindSeconds });
       attemptConsume('immediate');
     },
     [allowSameEpisodeRelaunch, attemptConsume]

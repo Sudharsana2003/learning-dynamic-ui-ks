@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
-import { View, Share, BackHandler, Platform, Animated } from 'react-native';
+import { View, Share, BackHandler, Platform, Animated, LayoutChangeEvent } from 'react-native';
 import GlobalText from '../components/common/GlobalText';
 import { useNavigation } from '@react-navigation/native'; // 1. Add useNavigation
 import BackButton from '@/components/StyledBackButton'; // 3. Add BackButton
@@ -25,7 +25,7 @@ import LanguageSelectionModal from '../components/video/LanguageSelectionModal';
 import QualitySelectionModal from '../components/video/QualitySelectionModal';
 import VideoLoadingScreen from '../components/video/VideoLoadingScreen';
 import PlaylistIcon from '@assets/videoPlayer/episodPlayIcon.svg';
-import EpisodesModal from '@components/video/EpisodesModal';
+import EpisodesModalEnhanced from '@components/video/EpisodesModalEnhanced';
 import UnlockEpisodeModal from '@components/video/UnlockEpisodeModal';
 import UnlockSuccessModal from '@components/video/UnlockSuccessModal';
 import BuyCoinsModal from '@components/video/BuyCoinsModal';
@@ -50,6 +50,8 @@ import { useSafeExpoVideoControls } from '../hooks/useSafeExpoVideoControls';
 import { useModalStateMachine } from '../hooks/useModalStateMachine';
 import { useVideoPlayerDebug } from '../utils/videoDebugUtils';
 import { useResumePosition } from '../hooks/useResumePosition';
+import { useVideoPlaybackNotification } from '../hooks/useVideoPlaybackNotification';
+import { useLiveNotification } from '../contexts/LiveNotificationContext';
 import NetworkErrorFallback from '../components/NetworkErrorFallback';
 import ErrorBoundary from '../components/ErrorBoundary';
 
@@ -81,6 +83,9 @@ type VideoScreenProps = {
 
   // flag to indicate playback data is being fetched
   isLoadingPlayback?: boolean;
+
+  // Seconds to rewind when arriving from notification tap (context refresh)
+  rewindSeconds?: number;
 
   // Video cache functions (shared from parent to avoid duplicate caches)
   getStreamData: (episodeId: number, languageCode?: string) => Promise<any>;
@@ -115,6 +120,7 @@ const VideoScreen = ({
   onModalStateChange,
   isLoadingEpisodes = false,
   isLoadingPlayback = false,
+  rewindSeconds,
   getStreamData: getCachedOrFetchStream,
   getCachedStream,
   getMetadata,
@@ -154,6 +160,9 @@ const VideoScreen = ({
     hasError,
     clearError,
   } = useErrorHandling();
+
+  // Live notification context for auto-play support
+  const { autoPlayEpisodeId, consumeAutoPlay } = useLiveNotification();
 
   // Track screen load performance
   useEffect(() => {
@@ -219,6 +228,12 @@ const VideoScreen = ({
   const [audioTrackChangeTimestamp, setAudioTrackChangeTimestamp] = useState(0);
 
   const controlTimeoutRef = useRef<any>(null);
+  const videoLayoutRef = useRef<{ width: number; height: number }>({
+    width: 0,
+    height: 0,
+  });
+  const lastTapRef = useRef<{ x: number; y: number } | null>(null);
+
   // Overlay auto-hide state
   const [overlayVisible, setOverlayVisible] = useState(true);
 
@@ -227,6 +242,17 @@ const VideoScreen = ({
 
   // Track user interaction (slider, taps, etc.)
   const isInteractingRef = useRef(false);
+  const blockOverlayToggleRef = useRef(false);
+
+  const blockOverlayToggle = () => {
+    blockOverlayToggleRef.current = true;
+  };
+
+  const unblockOverlayToggle = () => {
+    setTimeout(() => {
+      blockOverlayToggleRef.current = false;
+    }, 0);
+  };
 
   // Overlay auto-hide timer
   const overlayHideTimerRef = useRef<NodeJS.Timeout | null>(null);
@@ -286,6 +312,57 @@ const VideoScreen = ({
     startOverlayAutoHide();
   };
 
+  const toggleOverlay = () => {
+    if (blockOverlayToggleRef.current) {
+      return;
+    }
+
+    if (overlayVisible) {
+      Animated.timing(overlayOpacity, {
+        toValue: 0,
+        duration: 200,
+        useNativeDriver: true,
+      }).start(() => {
+        setOverlayVisible(false);
+      });
+
+      if (overlayHideTimerRef.current) {
+        clearTimeout(overlayHideTimerRef.current);
+        overlayHideTimerRef.current = null;
+      }
+    } else {
+      setOverlayVisible(true);
+
+      Animated.timing(overlayOpacity, {
+        toValue: 1,
+        duration: 200,
+        useNativeDriver: true,
+      }).start();
+
+      startOverlayAutoHide();
+    }
+  };
+
+  const handleScreenTap = () => {
+    if (blockOverlayToggleRef.current) {
+      return;
+    }
+
+    const layout = videoLayoutRef.current;
+    const tap = lastTapRef.current;
+
+    if (!layout.width || !layout.height || !tap) {
+      toggleOverlay(); // fallback safety
+      return;
+    }
+
+    if (isTouchInRedZone(tap.x, tap.y, layout.width, layout.height)) {
+      return; // swallow tap
+    }
+
+    toggleOverlay();
+  };
+
   // Derived fields
   const thumbnailUrl = streamData?.thumbnail_url;
   const durationSeconds = streamData?.video_duration_seconds ?? 0;
@@ -342,6 +419,24 @@ const VideoScreen = ({
     isLoading: preferencesLoading,
   } = useUserPreferences();
 
+  const RED_ZONES = {
+    BOTTOM: scaleSize(120), // Slider + episode info
+    RIGHT: scaleSize(80), // Settings / episodes / share
+  };
+
+  const isTouchInRedZone = (x: number, y: number, width: number, height: number): boolean => {
+    if (y >= height - RED_ZONES.BOTTOM) {
+      return true;
+    }
+
+    // Right-side dead zone (settings / episodes / share)
+    if (x >= width - RED_ZONES.RIGHT) {
+      return true;
+    }
+
+    return false;
+  };
+
   // Initialize selectedLanguage state from context when loaded
   useEffect(() => {
     // Language preference loaded from context
@@ -369,15 +464,16 @@ const VideoScreen = ({
     const initializePlayerSource = async () => {
       try {
         // Validate player state before any operations
-        if (typeof player.replace !== 'function') {
+        if (typeof player.replaceAsync !== 'function') {
           return;
         }
 
         // Ensure player is paused before source change
         const wasPlayingBeforeReplace = !!player.playing;
 
-        // Replace source with validation
-        player.replace(streamData.stream_url);
+        // Replace source with async validation
+        await player.replaceAsync(streamData.stream_url);
+
         // Try to restore playing state after replace if it was playing before
         if (wasPlayingBeforeReplace) {
           // Give the player a short moment to accept the new source, but avoid long blocking
@@ -405,7 +501,8 @@ const VideoScreen = ({
   useEffect(() => {
     if (!isActive) return;
 
-    const newShowId = episodePlayback?.show_id;
+    // Try playback data first, fallback to episodes array
+    const newShowId = episodePlayback?.show_id || episodes[0]?.show?.id;
 
     if (!newShowId) {
       setShowId(null);
@@ -427,7 +524,7 @@ const VideoScreen = ({
     if (setShowBookmarkState) {
       setShowBookmarkState({ showId: newShowId, isBookmarked: bookmarkStatus });
     }
-  }, [isActive, episodePlayback?.show_id, episodePlayback?.is_show_saved, showId]);
+  }, [isActive, episodePlayback?.show_id, episodePlayback?.is_show_saved, showId, episodes]);
 
   // Notify parent component about modal state changes to control FlatList scrolling
   useEffect(() => {
@@ -642,19 +739,35 @@ const VideoScreen = ({
 
     // Check if user has previous watch progress
     if (episodeMetadata.resume_position && episodeMetadata.watch_percentage) {
-      const resumeSeconds = episodeMetadata.resume_position;
+      let resumeSeconds = episodeMetadata.resume_position;
       const watchPercent = episodeMetadata.watch_percentage;
+
+      if (rewindSeconds && rewindSeconds > 0) {
+        resumeSeconds = Math.max(0, resumeSeconds - rewindSeconds);
+      }
 
       // Set initial position for resume functionality
       setInitialPosition(resumeSeconds, watchPercent);
 
-      // Only auto-resume if watch progress is between 5% and 95%
-      if (watchPercent > 5 && watchPercent < 95) {
+      const shouldRestorePosition = rewindSeconds ? true : watchPercent > 5 && watchPercent < 95;
+      if (shouldRestorePosition) {
         // Set pending position restore for when player is ready
         setPendingPositionRestore(resumeSeconds);
+      } else {
+        console.log(
+          '[VideoScreen] NOT auto-resuming (watchPercent:',
+          watchPercent,
+          'is outside 5-95% range, and no rewindSeconds)'
+        );
       }
     }
-  }, [episodeId, streamData?.video_duration_seconds, episodeMetadata, setInitialPosition]);
+  }, [
+    episodeId,
+    streamData?.video_duration_seconds,
+    episodeMetadata,
+    setInitialPosition,
+    rewindSeconds,
+  ]);
 
   // Initialize available qualities from frontend quality mapping
   useEffect(() => {
@@ -667,6 +780,8 @@ const VideoScreen = ({
     if (player == null || pendingPositionRestore === null) {
       return;
     }
+
+    console.log('[PositionRestore] Starting restore to:', pendingPositionRestore);
 
     let cancelled = false;
     const targetPosition = pendingPositionRestore;
@@ -808,6 +923,20 @@ const VideoScreen = ({
     })(),
   });
 
+  // Show "Now Playing" notification with progress while video is playing
+  // Uses show thumbnail (series image) which is more stable than episode-specific thumbnails
+  useVideoPlaybackNotification({
+    episodeId,
+    episodeTitle: episodeTitle || 'Video',
+    showTitle: episodes[0]?.show?.title,
+    thumbnailUrl,
+    showThumbnailUrl: episodes[0]?.show?.thumbnail, // Series thumbnail for notification
+    isPlaying,
+    isActive,
+    currentTime,
+    duration,
+  });
+
   // Initialize video debugging (development only)
   const { logState } = useVideoPlayerDebug(
     episodeId,
@@ -909,6 +1038,20 @@ const VideoScreen = ({
       }
     }
   };
+
+  const lastLoggedSecondRef = useRef(-1);
+  useEffect(() => {
+    if (!isActive || !isPlaying) return;
+
+    const currentSecond = Math.floor(currentTime);
+    if (currentSecond !== lastLoggedSecondRef.current) {
+      lastLoggedSecondRef.current = currentSecond;
+    }
+  }, [currentTime, isPlaying, isActive, player?.duration, episodeId]);
+
+  useEffect(() => {
+    lastLoggedSecondRef.current = -1;
+  }, [episodeId]);
 
   // Hybrid prefetch approach:
   // 1. Early prefetch: Metadata only (5 seconds after playback starts)
@@ -1124,9 +1267,49 @@ const VideoScreen = ({
     setPendingSeekValue(null);
   }, [episodeId, isActive]);
 
+  // Auto-play when returning from notification tap
+  // Consumes the auto-play flag set by VideoFeedScreen when navigating from notification
+  useEffect(() => {
+    if (!isActive || autoPlayEpisodeId !== episodeId) {
+      return;
+    }
+
+    // Wait for player to be fully ready before auto-playing
+    if (!playerInitialized || !player || !streamData?.stream_url || loadingStream || isLocked) {
+      return;
+    }
+
+    // Force play by clearing userPaused state and directly starting playback
+    setUserPaused(false);
+
+    // Small delay to let state settle, then force play
+    const playTimer = setTimeout(() => {
+      if (player && !player.playing) {
+        safePlay();
+      }
+    }, 100);
+
+    consumeAutoPlay();
+
+    return () => clearTimeout(playTimer);
+  }, [
+    isActive,
+    autoPlayEpisodeId,
+    episodeId,
+    playerInitialized,
+    player,
+    streamData?.stream_url,
+    loadingStream,
+    isLocked,
+    consumeAutoPlay,
+    safePlay,
+  ]);
+
   // Handles episode unlock with coin payment
   const handleUnlock = async () => {
-    if (!currentEpisode) return;
+    if (!currentEpisode) {
+      return;
+    }
 
     const coinCost = currentEpisode.coin_cost || 0;
 
@@ -1143,6 +1326,10 @@ const VideoScreen = ({
 
       // Refresh playback data for this episode to update has_access flag
       await refreshPlaybackData?.(currentEpisode.id);
+      if (episodesVisible) {
+        setEpisodesVisible(false);
+        setTimeout(() => setEpisodesVisible(true), 100);
+      }
     } catch (error: any) {
       // Rollback optimistic balance deduction on failure
       refreshBalance(true);
@@ -1187,7 +1374,7 @@ const VideoScreen = ({
     // Validate player object state before proceeding
     try {
       // Check if player methods are available
-      if (typeof player.replace !== 'function' || typeof player.pause !== 'function') {
+      if (typeof player.replaceAsync !== 'function' || typeof player.pause !== 'function') {
         return;
       }
 
@@ -1545,7 +1732,17 @@ const VideoScreen = ({
               player={player}
               isPlaying={isPlaying && !isLocked && !loadingStream} // Don't play if locked or loading
               togglePlayback={isLocked ? () => {} : togglePlayback} // Disable toggle if locked
-              onScreenTap={showOverlay}
+              onScreenTap={handleScreenTap}
+              onTouch={(e) => {
+                lastTapRef.current = {
+                  x: e.nativeEvent.locationX,
+                  y: e.nativeEvent.locationY,
+                };
+              }}
+              onLayout={(e) => {
+                const { width, height } = e.nativeEvent.layout;
+                videoLayoutRef.current = { width, height };
+              }}
               thumbnailUrl={displayThumbnail}
               duration={duration}
               episodeTitle={episodeTitle}
@@ -1577,13 +1774,27 @@ const VideoScreen = ({
         {overlayVisible && (
           <OverlayControls
             onSettingsPress={() => {
+              blockOverlayToggle();
               setSettingsVisible(true);
               refetchAudioTracks();
+              unblockOverlayToggle();
             }}
-            onAddToList={handleAddToList}
+            onAddToList={() => {
+              blockOverlayToggle();
+              handleAddToList();
+              unblockOverlayToggle();
+            }}
             isInList={isInList}
-            onShare={handleShare}
-            onEpisodesPress={() => setEpisodesVisible(true)}
+            onShare={() => {
+              blockOverlayToggle();
+              handleShare();
+              unblockOverlayToggle();
+            }}
+            onEpisodesPress={() => {
+              blockOverlayToggle();
+              setEpisodesVisible(true);
+              unblockOverlayToggle();
+            }}
           />
         )}
 
@@ -1661,19 +1872,25 @@ const VideoScreen = ({
         />
 
         {/* Episodes Drawer */}
-        <EpisodesModal
-          visible={episodesVisible}
-          onClose={handleEpisodesModalClose}
-          episodes={episodes}
-          onEpisodePress={(ep) => {
-            setEpisodesVisible(false);
-            onSelectEpisode?.(ep.id);
-          }}
-          showTitle={episodes[0]?.show?.title}
-          genre={episodes[0]?.show?.genre?.name}
-          onRefreshEpisodes={onRefreshEpisodes}
-          refreshPlaybackData={refreshPlaybackData}
-        />
+        {episodes[0]?.show?.id && (
+          <EpisodesModalEnhanced
+            visible={episodesVisible}
+            onClose={handleEpisodesModalClose}
+            showId={episodes[0].show.id}
+            onEpisodePress={(ep) => {
+              setEpisodesVisible(false);
+              onSelectEpisode?.(ep.id);
+            }}
+            onRefreshEpisodes={onRefreshEpisodes}
+            refreshPlaybackData={refreshPlaybackData}
+            onPauseVideo={safePause}
+            onResumeVideo={safePlay}
+            onRequestUnlockModal={(episode) => {
+              setCurrentEpisode(episode);
+              modalStateMachine.transitionToModal('unlock', episode);
+            }}
+          />
+        )}
 
         {/* Unlock Episode Modal */}
         <UnlockEpisodeModal
@@ -1775,11 +1992,18 @@ const VideoScreen = ({
             maximumTrackTintColor="#999"
             thumbTintColor="#fff"
             tapToSeek={true}
+            onSlidingStart={() => {
+              isInteractingRef.current = true;
+              blockOverlayToggle();
+            }}
             onValueChange={(value) => {
               // Provide immediate visual feedback during dragging
               setSliderCurrentTime(value);
             }}
             onSlidingComplete={(value) => {
+              isInteractingRef.current = false;
+              unblockOverlayToggle();
+
               if (player) {
                 const oldTime = sliderCurrentTime;
 

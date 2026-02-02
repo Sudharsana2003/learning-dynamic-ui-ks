@@ -17,12 +17,13 @@ import { useTheme } from '../contexts/ThemeContext';
 type RouteParams = {
   episodeId?: number;
   showId?: number; // If provided internally, we bypass fetch
+  rewindSeconds?: number; // Seconds to rewind on arrival (from notification tap)
 };
 
 const EpisodeEntryScreen: React.FC = () => {
   const route = useRoute();
   const navigation = useNavigation<any>();
-  const { episodeId, showId } = route.params as RouteParams;
+  const { episodeId, showId, rewindSeconds } = route.params as RouteParams;
   const { colors } = useTheme();
 
   useEffect(() => {
@@ -31,7 +32,8 @@ const EpisodeEntryScreen: React.FC = () => {
     const forward = (resolvedShowId: number) => {
       if (cancelled) return;
       // Replace so the intermediate screen does not remain in history
-      navigation.replace('VideoFeedScreen', { showId: resolvedShowId, episodeId });
+      // Pass rewindSeconds to VideoFeedScreen for seeking back on arrival
+      navigation.replace('VideoFeedScreen', { showId: resolvedShowId, episodeId, rewindSeconds });
     };
 
     const resolveAndForward = async () => {

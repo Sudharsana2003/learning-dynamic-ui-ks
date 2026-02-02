@@ -7,29 +7,18 @@ import {
   StyleSheet,
   Modal,
   Pressable,
-  Image,
   BackHandler,
   Platform,
-  ScrollView,
-  RefreshControl,
 } from 'react-native';
 
 import GlobalText from '../components/common/GlobalText';
-import EmptySelectionState from '../components/common/EmptySelectionState';
-import * as Haptics from 'expo-haptics';
 import { typography } from '../theme/typography';
 import { useTheme } from '../contexts/ThemeContext';
 
 import RemoveIcon from '@assets/MyList/dustBin.svg';
 import MenuIcon from '@assets/MyList/MultiselectIcon.svg';
-import CircleTickIcon from '@assets/MyList/CircleTickIcon.svg';
-import UnTickIcon from '@assets/MyList/CircleUncheckIcon.svg';
-import RightArrowIcon from '@assets/videoPlayer/RightFullArrowIcon.svg';
-import ReservedEmptyIcon from '@assets/MyList/ReservedEmpty.svg';
-import FollowingIllustration from '@assets/emptyStates/followingIllustration.svg';
 
 import { LinearGradient } from 'expo-linear-gradient';
-import AddToListIcon from '@assets/MyList/Add to list.svg';
 
 import {
   deleteReservedShows,
@@ -39,7 +28,9 @@ import {
   deleteWatchHistory,
   unbookmarkShow,
   removeShowsFromFollowing,
+  getComingSoonShows,
 } from 'api/mylist';
+import { reserveShowApi } from 'api/home';
 
 import { useNavigation, useRoute, RouteProp, useFocusEffect } from '@react-navigation/native';
 import { createMaterialTopTabNavigator } from '@react-navigation/material-top-tabs';
@@ -52,6 +43,10 @@ import { scaleSize, scaleFontSize, getResponsiveSpacing } from '../utils/respons
 import { trackEvent, trackScreenView } from '@/services/posthog';
 import TrendingSection from '../components/myList/TrendingSection';
 import HistoryTabContent from '../components/myList/HistoryTabContent';
+import ReservedTabContent from '../components/myList/ReservedTabContent';
+import FollowingTabContent from '../components/myList/FollowingTabContent';
+import ReserveDrawer from '../components/home/ReserveDrawer';
+import StyledReservedPopup from '../components/StyledReservedPopup';
 import { ThemeColors } from '../theme/colors';
 import {
   TabKey,
@@ -61,452 +56,13 @@ import {
   TrendingShow,
   FollowingShow,
 } from '../types/myList';
+import { Show } from '../types/types';
 
 const Tab = createMaterialTopTabNavigator<{
   following: undefined;
   history: undefined;
   reserved: undefined;
 }>();
-
-const SkeletonItem = ({ colors, styles }: { colors?: any; styles?: any }) => (
-  <View style={styles?.row}>
-    <View style={[styles?.poster, { backgroundColor: colors?.background?.skeleton }]} />
-    <View style={{ flex: 1 }}>
-      <View
-        style={[
-          styles?.skeletonLine,
-          { width: '70%', backgroundColor: colors?.background?.skeleton },
-        ]}
-      />
-      <View
-        style={[
-          styles?.skeletonLine,
-          { width: '50%', marginTop: scaleSize(8), backgroundColor: colors?.background?.skeleton },
-        ]}
-      />
-      <View
-        style={[
-          styles?.skeletonLine,
-          { width: '40%', marginTop: scaleSize(4), backgroundColor: colors?.background?.skeleton },
-        ]}
-      />
-    </View>
-  </View>
-);
-
-const SkeletonLoader = ({
-  count = 5,
-  colors,
-  styles,
-}: {
-  count?: number;
-  colors?: any;
-  styles?: any;
-}) => (
-  <View
-    style={{
-      paddingHorizontal: scaleSize(16),
-      paddingTop: scaleSize(8),
-      backgroundColor: colors?.background?.primary,
-      flex: 1,
-    }}
-  >
-    {Array.from({ length: count }).map((_, index) => (
-      <View key={index}>
-        <SkeletonItem colors={colors} styles={styles} />
-        {index < count - 1 && <View style={{ height: scaleSize(35) }} />}
-      </View>
-    ))}
-  </View>
-);
-
-const FollowingListItem = React.memo(
-  ({
-    item,
-    inChoose,
-    isChecked,
-    onToggleSelect,
-    onNavigate,
-    onLongPress,
-    onPressIn,
-    onPressOut,
-    t,
-    colors,
-    styles,
-    onBookmarkPress,
-    navigation,
-  }: any) => {
-    const ep = item.episode;
-    const showId = item.show?.id || item.id;
-    return (
-      <TouchableOpacity
-        onPress={() => {
-          if (inChoose) {
-            onToggleSelect(showId);
-          } else {
-            navigation.navigate('VideoFeedScreen', { showId });
-          }
-        }}
-        style={styles.rowContainer}
-        activeOpacity={0.8}
-      >
-        {inChoose && (
-          <TouchableOpacity onPress={() => onToggleSelect(item.id)}>
-            {isChecked ? <CircleTickIcon /> : <UnTickIcon />}
-          </TouchableOpacity>
-        )}
-
-        <View style={[styles?.poster, { backgroundColor: colors?.background?.tertiary }]}>
-          {(item.show?.thumbnail || item.thumbnail) && (
-            <Image source={{ uri: item.show?.thumbnail || item.thumbnail }} style={styles.image} />
-          )}
-        </View>
-
-        <View style={{ flex: 1 }}>
-          <GlobalText style={styles.titleText} numberOfLines={1}>
-            {item.show?.title || item.title}
-          </GlobalText>
-
-          {(item.show?.description || item.description) && (
-            <GlobalText style={styles.descriptionText} numberOfLines={2}>
-              {item.show?.description || item.description}
-            </GlobalText>
-          )}
-
-          <View style={styles.metaRow}>
-            {(item.show?.genre?.name || item.genre?.name) && (
-              <GlobalText style={styles.genreText}>
-                {item.show?.genre?.name || item.genre?.name}
-              </GlobalText>
-            )}
-
-            {(item.show?.episode_count > 0 || item.episode_count > 0) && (
-              <View style={styles.episodeBadge}>
-                <GlobalText style={styles.episodeText}>
-                  {item.show?.episode_count || item.episode_count} episodes
-                </GlobalText>
-              </View>
-            )}
-          </View>
-        </View>
-        <TouchableOpacity
-          onPress={(e) => {
-            e.stopPropagation?.();
-            onBookmarkPress(item.show?.id || item.id);
-            Haptics.selectionAsync();
-          }}
-          style={styles.addToListIcon}
-          activeOpacity={0.7}
-        >
-          <AddToListIcon width={18} height={23} fill="#CF2E4E" />
-        </TouchableOpacity>
-      </TouchableOpacity>
-    );
-  }
-);
-
-const FollowingTabContent = React.memo(
-  ({
-    loading,
-    data,
-    refreshing,
-    trending,
-    isChoosing,
-    selectedShows,
-    onRefresh,
-    onToggleSelect,
-    onBookmarkPress,
-    enterChoose,
-    navigation,
-    t,
-    listRef,
-    activePressRef,
-    colors,
-    styles,
-  }: any) => {
-    const ItemSeparator = useCallback(() => <View style={{ height: scaleSize(35) }} />, []);
-
-    const renderItem = useCallback(
-      ({ item }: { item: FollowingShow }) => {
-        const isChecked = selectedShows.includes(item.id || item.show?.id);
-
-        return (
-          <FollowingListItem
-            item={item}
-            inChoose={isChoosing}
-            isChecked={isChecked}
-            onToggleSelect={() => onToggleSelect(item.id || item.show?.id)}
-            onBookmarkPress={onBookmarkPress}
-            navigation={navigation}
-            styles={styles}
-          />
-        );
-      },
-      [isChoosing, selectedShows, onToggleSelect, onBookmarkPress, navigation]
-    );
-
-    const navigateToHome = () => {
-      trackEvent('my_list_empty_explore_clicked', {
-        tab: 'following',
-        trending_count: trending.length,
-      }).catch(() => {}); // Silent fail for analytics
-      navigation.navigate('Home');
-    };
-
-    if (loading && data.length === 0) return <SkeletonLoader count={6} colors={colors} />;
-
-    if (refreshing && data.length === 0) return <SkeletonLoader count={6} colors={colors} />;
-
-    if (data.length === 0) {
-      // In choose mode with no data - show simple empty state
-      if (isChoosing) {
-        return <EmptySelectionState message={t('my_list_screen.no_items_to_select')} />;
-      }
-
-      if (trending.length > 0) {
-        return (
-          <ScrollView
-            style={{ backgroundColor: colors?.background?.primary, flex: 1 }}
-            contentContainerStyle={{
-              paddingTop: scaleSize(8),
-              paddingBottom: scaleSize(80),
-            }}
-            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
-          >
-            <TrendingSection
-              title={t('my_list_screen.most_trending_title')}
-              data={trending}
-              onPressCard={(show) => {
-                navigation.navigate('VideoFeedScreen', { showId: show.id });
-              }}
-            />
-          </ScrollView>
-        );
-      }
-    }
-
-    return (
-      <FlatList
-        ref={listRef}
-        data={data}
-        extraData={selectedShows}
-        keyExtractor={(i) => `show:${i.id}`}
-        renderItem={renderItem}
-        ItemSeparatorComponent={ItemSeparator}
-        removeClippedSubviews={false}
-        maxToRenderPerBatch={8}
-        initialNumToRender={12}
-        windowSize={7}
-        contentContainerStyle={{
-          paddingHorizontal: scaleSize(16),
-          paddingTop: scaleSize(8),
-          paddingBottom: scaleSize(80),
-        }}
-        style={{ backgroundColor: colors?.background?.primary }}
-        refreshing={false}
-        onRefresh={onRefresh}
-        ListFooterComponent={
-          <>
-            {trending.length > 0 && (
-              <View style={{ marginTop: scaleSize(16), marginHorizontal: -scaleSize(16) }}>
-                <TrendingSection
-                  title={t('my_list_screen.most_trending_title')}
-                  data={trending}
-                  onPressCard={(show) => {
-                    navigation.navigate('VideoFeedScreen', { showId: show.id });
-                  }}
-                />
-              </View>
-            )}
-          </>
-        }
-      />
-    );
-  }
-);
-
-const ReservedTabContent = React.memo(
-  ({
-    loading,
-    data,
-    refreshing,
-    isChoosing,
-    selectedShows,
-    onRefresh,
-    onToggleSelect,
-    enterChoose,
-    navigation,
-    t,
-    activePressRef,
-    colors,
-    styles,
-  }: any) => {
-    const ItemSeparator = useCallback(() => <View style={{ height: scaleSize(35) }} />, []);
-
-    const renderItem = useCallback(
-      ({ item }: { item: ReservationItem }) => {
-        const show = item.show;
-        const isChecked = selectedShows.includes(item.id);
-        return (
-          <TouchableOpacity
-            onPressIn={() => {
-              activePressRef.current = { id: item.id, ts: Date.now() };
-            }}
-            onPressOut={() => {
-              activePressRef.current = null;
-            }}
-            onPress={() => {
-              if (isChoosing) {
-                onToggleSelect(item.id, 'reserved_item_press');
-              } else {
-                if (show?.id && !show.is_coming_soon)
-                  navigation.navigate('VideoFeedScreen', { showId: show.id });
-              }
-            }}
-            onLongPress={() => {
-              if (!isChoosing) {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-                enterChoose();
-                activePressRef.current = { id: item.id, ts: Date.now() };
-                requestAnimationFrame(() => onToggleSelect(item.id, 'reserved_long_press'));
-              }
-            }}
-            activeOpacity={0.8}
-            style={styles?.row}
-          >
-            {isChoosing && (
-              <TouchableOpacity onPress={() => onToggleSelect(item.id, 'reserved_checkbox')}>
-                {isChecked ? (
-                  <CircleTickIcon width={scaleSize(22)} height={scaleSize(22)} />
-                ) : (
-                  <UnTickIcon
-                    width={scaleSize(22)}
-                    height={scaleSize(22)}
-                    color={colors?.icon?.secondary}
-                  />
-                )}
-              </TouchableOpacity>
-            )}
-            <View style={[styles?.poster, { backgroundColor: colors?.background?.tertiary }]}>
-              {show?.thumbnail && (
-                <Image source={{ uri: show?.thumbnail }} style={styles?.image} resizeMode="cover" />
-              )}
-            </View>
-            <View style={{ flex: 1 }}>
-              <GlobalText style={[typography.bodyText, { color: colors?.text?.primary }]}>
-                {show?.title ?? t('my_list_screen.untitled_show')}
-              </GlobalText>
-              <GlobalText style={[typography.bodyText, { color: colors?.text?.muted }]}>
-                {show?.genre?.name || '—'}
-              </GlobalText>
-              {show?.is_coming_soon ? (
-                <GlobalText
-                  style={[
-                    typography.bodyText,
-                    { color: colors?.text?.muted, marginTop: scaleSize(10) },
-                  ]}
-                >
-                  {t('my_list_screen.coming_soon')}
-                </GlobalText>
-              ) : (
-                <View
-                  style={[
-                    styles?.onlineContainer,
-                    {
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      backgroundColor: colors?.background?.tertiary,
-                    },
-                  ]}
-                >
-                  <GlobalText style={[typography.bodyText, { color: colors?.text?.muted }]}>
-                    {t('my_list_screen.online_watch_now')}
-                  </GlobalText>
-                  <RightArrowIcon
-                    width={scaleSize(14)}
-                    height={scaleSize(14)}
-                    color={colors?.text?.muted}
-                  />
-                </View>
-              )}
-            </View>
-          </TouchableOpacity>
-        );
-      },
-      [isChoosing, selectedShows, t, navigation, enterChoose, onToggleSelect, colors]
-    );
-
-    if (loading && data.length === 0) return <SkeletonLoader count={6} colors={colors} />;
-
-    if (data.length === 0) {
-      // In choose mode with no data - show simple empty state
-      if (isChoosing) {
-        return <EmptySelectionState message={t('my_list_screen.no_items_to_select')} />;
-      }
-
-      return (
-        <ScrollView
-          style={{ backgroundColor: colors?.background?.primary, flex: 1 }}
-          contentContainerStyle={{
-            paddingTop: scaleSize(8),
-            paddingBottom: scaleSize(80),
-          }}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
-        >
-          <View style={styles?.emptyStateContainer}>
-            <ReservedEmptyIcon width={scaleSize(150)} height={scaleSize(150)} />
-            <GlobalText style={[styles?.emptyStateTitle, { color: colors?.text?.secondary }]}>
-              {t('my_list_screen.no_upcoming_videos_reserved')}
-            </GlobalText>
-            <TouchableOpacity
-              style={styles?.exploreButtonContainer}
-              onPress={() => navigation.navigate('Home')}
-            >
-              <LinearGradient
-                colors={[
-                  colors?.brand?.gradientStart || '#CF2E4E',
-                  colors?.brand?.gradientEnd || '#FF6B35',
-                ]}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 0 }}
-                style={styles?.exploreButton}
-              >
-                <GlobalText style={styles?.exploreButtonText}>
-                  {t('my_list_screen.explore_more_button')}
-                </GlobalText>
-              </LinearGradient>
-            </TouchableOpacity>
-          </View>
-        </ScrollView>
-      );
-    }
-
-    return (
-      <FlatList
-        data={data}
-        extraData={selectedShows}
-        keyExtractor={(i) => `reservation:${i.id}`}
-        renderItem={renderItem}
-        ItemSeparatorComponent={ItemSeparator}
-        contentContainerStyle={{
-          paddingHorizontal: scaleSize(16),
-          paddingTop: scaleSize(8),
-          paddingBottom: scaleSize(80),
-        }}
-        style={{ backgroundColor: colors?.background?.primary }}
-        refreshing={false}
-        onRefresh={onRefresh}
-        ListFooterComponent={
-          <View style={{ alignItems: 'center', paddingVertical: scaleSize(24) }}>
-            <GlobalText style={[typography.bodyText, { color: colors?.text?.disabled }]}>
-              {t('my_list_screen.no_more_content')}
-            </GlobalText>
-          </View>
-        }
-      />
-    );
-  }
-);
 
 export default function MyListScreen() {
   const navigation = useNavigation<any>();
@@ -525,6 +81,7 @@ export default function MyListScreen() {
   const [trending, setTrending] = useState<TrendingShow[]>([]);
   const [reserved, setReserved] = useState<ReservationItem[]>([]);
   const [loadingReserved, setLoadingReserved] = useState(false);
+  const [comingSoon, setComingSoon] = useState<TrendingShow[]>([]);
   const [history, setHistory] = useState<HistoryItem[]>([]);
   const [loadingHistory, setLoadingHistory] = useState(false);
   const [historyPage, setHistoryPage] = useState(1);
@@ -540,6 +97,16 @@ export default function MyListScreen() {
   const [tabLabelWidths, setTabLabelWidths] = useState<{
     [key: string]: number;
   }>({});
+  const [drawerVisible, setDrawerVisible] = useState(false);
+  const [selectedShow, setSelectedShow] = useState<Show | null>(null);
+  const [popupVisible, setPopupVisible] = useState(false);
+  const [popupConfig, setPopupConfig] = useState({
+    title: '',
+    message: '',
+    confirmButtonText: '',
+    cancelButtonText: '',
+    onConfirm: () => {},
+  });
 
   const followingListRef = useRef<FlatList<FollowingShow>>(null);
   const activePress = useRef<{ id: number; ts: number } | null>(null);
@@ -599,11 +166,16 @@ export default function MyListScreen() {
       const res = await getFollowingShows();
       setFollowing(res.data?.following || []);
       setTrending(res.data?.trending || []);
-    } catch (error) {
-      handleError(error, 'fetchFollowing', {
-        showAlert: true,
-        fallbackMessage: t('my_list_screen.failed_to_load_following'),
-      });
+    } catch (error: any) {
+      // 404 means empty list - don't show error popup, just show empty state
+      if (error?.response?.status !== 404) {
+        handleError(error, 'fetchFollowing', {
+          showAlert: true,
+          fallbackMessage: t('my_list_screen.failed_to_load_following'),
+        });
+      }
+      setFollowing([]);
+      setTrending([]);
     } finally {
       setLoadingFollowing(false);
     }
@@ -621,6 +193,18 @@ export default function MyListScreen() {
       });
     } finally {
       setLoadingReserved(false);
+    }
+  }, [handleError, t]);
+
+  const fetchComingSoon = useCallback(async () => {
+    try {
+      const res = await getComingSoonShows();
+      setComingSoon(res.data?.items || []);
+    } catch (error) {
+      handleError(error, 'fetchComingSoon', {
+        showAlert: false,
+        fallbackMessage: t('my_list_screen.failed_to_load_coming_soon'),
+      });
     }
   }, [handleError, t]);
 
@@ -671,20 +255,24 @@ export default function MyListScreen() {
     setRefreshing(true);
     try {
       if (tabKey === 'following') await fetchFollowing();
-      else if (tabKey === 'reserved') await fetchReserved();
-      else await fetchHistory(1);
+      else if (tabKey === 'reserved') {
+        await fetchReserved();
+        await fetchComingSoon();
+      } else await fetchHistory(1);
     } catch {
     } finally {
       setRefreshing(false);
     }
-  }, [tabKey, fetchFollowing, fetchReserved, fetchHistory]);
+  }, [tabKey, fetchFollowing, fetchReserved, fetchHistory, fetchComingSoon]);
 
   useEffect(() => {
     if (isChoosing) return;
     if (tabKey === 'following') fetchFollowing();
-    else if (tabKey === 'reserved') fetchReserved();
-    else fetchHistory(1);
-  }, [tabKey, fetchFollowing, fetchReserved, fetchHistory, isChoosing]);
+    else if (tabKey === 'reserved') {
+      fetchReserved();
+      fetchComingSoon();
+    } else fetchHistory(1);
+  }, [tabKey, fetchFollowing, fetchReserved, fetchHistory, fetchComingSoon, isChoosing]);
 
   const toggleSelect = useCallback(
     (id: number, source?: string) => {
@@ -745,19 +333,37 @@ export default function MyListScreen() {
     try {
       if (tabKey === 'following') {
         if (!selectedShows.length) return;
-        await removeShowsFromFollowing(selectedShows);
+        const showIdsToRemove = selectedShows
+          .map((bookmarkId) => {
+            const followingItem = following.find((f) => f.id === bookmarkId);
+            return followingItem?.show?.id || followingItem?.id;
+          })
+          .filter((id): id is number => id !== undefined);
+
+        if (!showIdsToRemove.length) return;
+
+        await removeShowsFromFollowing(showIdsToRemove);
         await trackEvent('shows_removed_from_following', {
-          count: selectedShows.length,
-          show_ids: selectedShows,
+          count: showIdsToRemove.length,
+          show_ids: showIdsToRemove,
           platform: Platform.OS,
         });
         await fetchFollowing();
       } else if (tabKey === 'reserved') {
         if (!selectedShows.length) return;
-        await deleteReservedShows(selectedShows);
+        const showIdsToRemove = selectedShows
+          .map((reservationId) => {
+            const reservation = reserved.find((r) => r.id === reservationId);
+            return reservation?.show?.id;
+          })
+          .filter((id): id is number => id !== undefined);
+
+        if (!showIdsToRemove.length) return;
+
+        await deleteReservedShows(showIdsToRemove);
         await trackEvent('shows_removed_from_reserved', {
-          count: selectedShows.length,
-          show_ids: selectedShows,
+          count: showIdsToRemove.length,
+          show_ids: showIdsToRemove,
           platform: Platform.OS,
         });
         await fetchReserved();
@@ -800,6 +406,75 @@ export default function MyListScreen() {
     },
     [handleError, t]
   );
+
+  const showPopup = useCallback((config: typeof popupConfig) => {
+    setPopupConfig(config);
+    setPopupVisible(true);
+  }, []);
+
+  const hidePopup = useCallback(() => {
+    setPopupVisible(false);
+  }, []);
+
+  const handleReservePress = useCallback((show: TrendingShow) => {
+    const fullShow: Show = {
+      id: show.id,
+      title: show.title,
+      thumbnail: show.thumbnail || '',
+      genre: {
+        id: show.genre?.id || 0,
+        name: show.genre?.name || '',
+        is_active: true,
+        display_order: 0,
+      },
+      is_coming_soon: show.is_coming_soon || false,
+      description: show.description || '',
+      episode_count: show.episode_count || 0,
+      reserved_count: show.reserved_count || 0,
+      created_at: '',
+      tags: '',
+      episodes: [],
+    };
+    setSelectedShow(fullShow);
+    setDrawerVisible(true);
+  }, []);
+
+  const reserveShow = useCallback(async () => {
+    if (!selectedShow) return;
+    const isCurrentlyReserved = reserved.some((item) => item.show?.id === selectedShow.id);
+    try {
+      if (isCurrentlyReserved) {
+        await deleteReservedShows([selectedShow.id]);
+        await fetchReserved();
+        await fetchComingSoon();
+        setDrawerVisible(false);
+      } else {
+        await reserveShowApi(selectedShow.id);
+        await fetchReserved();
+        await fetchComingSoon();
+        setDrawerVisible(false);
+      }
+    } catch (e) {
+      showPopup({
+        title: isCurrentlyReserved
+          ? t('my_list_screen.unreserve_failed_alert_title')
+          : t('home_screen.reserve_failed_alert_title'),
+        message: isCurrentlyReserved
+          ? t('my_list_screen.unreserve_failed_alert_message')
+          : t('home_screen.reserve_failed_alert_message'),
+        confirmButtonText: t('common.ok'),
+        cancelButtonText: '',
+        onConfirm: hidePopup,
+      });
+    }
+  }, [selectedShow, reserved, t, showPopup, hidePopup, fetchReserved, fetchComingSoon]);
+
+  const handleWatchTrailer = useCallback(() => {
+    if (selectedShow) {
+      setDrawerVisible(false);
+      navigation.navigate('Explore', { showId: selectedShow.id });
+    }
+  }, [selectedShow, navigation]);
 
   const removeDisabled = () => {
     if (!isChoosing) return true;
@@ -1009,8 +684,10 @@ export default function MyListScreen() {
               refreshing={refreshing}
               isChoosing={isChoosing}
               selectedShows={selectedShows}
+              comingSoonShows={comingSoon}
               onRefresh={onRefresh}
               onToggleSelect={toggleSelect}
+              onReservePress={handleReservePress}
               enterChoose={enterChoose}
               navigation={navigation}
               t={t}
@@ -1024,8 +701,12 @@ export default function MyListScreen() {
 
       {isChoosing && !removeDisabled() && (
         <View style={styles.removeBarWrap}>
-          <TouchableOpacity style={styles.removeBarBtn} onPress={() => setShowConfirm(true)}>
-            <RemoveIcon width={scaleSize(24)} height={scaleSize(20)} color={colors.text.primary} />
+          <TouchableOpacity
+            style={[styles.removeBarBtn, { backgroundColor: colors.background.primary }]}
+            onPress={() => setShowConfirm(true)}
+            activeOpacity={0.8}
+          >
+            <RemoveIcon width={scaleSize(20)} height={scaleSize(18)} color={colors.text.primary} />
             <GlobalText style={[typography.bodyText, { color: colors.text.primary }]}>
               {t('my_list_screen.remove_button')}
             </GlobalText>
@@ -1060,14 +741,15 @@ export default function MyListScreen() {
                   {t('my_list_screen.cancel_button')}
                 </GlobalText>
               </Pressable>
-              <Pressable onPress={onRemoveConfirmed}>
+              <Pressable onPress={onRemoveConfirmed} style={styles.confirmBtnWrapper}>
                 <LinearGradient
-                  colors={[colors.brand.secondary, colors.brand.primary]}
-                  start={{ x: 1.5, y: 0.5 }}
-                  end={{ x: 0, y: 0 }}
-                  style={styles.confirmBtn}
+                  colors={['#CF2E4E', '#FF9500']}
+                  locations={[0.5395, 1]}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 0 }}
+                  style={styles.confirmBtnGradient}
                 >
-                  <GlobalText style={[typography.bodyText, { color: colors.text.inverse }]}>
+                  <GlobalText style={styles.confirmBtnText}>
                     {t('my_list_screen.remove_button')}
                   </GlobalText>
                 </LinearGradient>
@@ -1076,6 +758,45 @@ export default function MyListScreen() {
           </View>
         </View>
       </Modal>
+
+      <ReserveDrawer
+        visible={drawerVisible}
+        onClose={() => setDrawerVisible(false)}
+        onReserve={reserveShow}
+        onWatchTrailer={handleWatchTrailer}
+        isReserved={
+          selectedShow ? reserved.some((item) => item.show?.id === selectedShow.id) : false
+        }
+        show={
+          selectedShow
+            ? {
+                title: selectedShow.title,
+                genre: selectedShow.genre?.name || '',
+                posterUrl: selectedShow.thumbnail,
+                description: selectedShow.description,
+                episodesCount: selectedShow.episode_count || 0,
+                reservedCount: selectedShow.reserved_count || 0,
+              }
+            : {
+                title: '',
+                genre: '',
+                posterUrl: '',
+                description: '',
+                episodesCount: 0,
+                reservedCount: 0,
+              }
+        }
+      />
+
+      <StyledReservedPopup
+        isVisible={popupVisible}
+        title={popupConfig.title}
+        message={popupConfig.message}
+        confirmButtonText={popupConfig.confirmButtonText}
+        cancelButtonText={popupConfig.cancelButtonText}
+        onConfirm={popupConfig.onConfirm}
+        onCancel={hidePopup}
+      />
     </View>
   );
 }
@@ -1131,8 +852,9 @@ const createStyles = (colors: ThemeColors) =>
     removeBarBtn: {
       flexDirection: 'row',
       alignItems: 'center',
-      marginBottom: scaleSize(-72),
-      marginRight: scaleSize(24),
+      gap: scaleSize(8),
+      paddingVertical: scaleSize(8),
+      paddingHorizontal: scaleSize(16),
     },
     onlineContainer: {
       flexDirection: 'row',
@@ -1230,8 +952,6 @@ const createStyles = (colors: ThemeColors) =>
       alignItems: 'center',
     },
     exploreButton: {
-      width: scaleSize(151),
-      height: scaleSize(35),
       paddingHorizontal: scaleSize(24),
       paddingVertical: scaleSize(8),
       borderRadius: scaleSize(25),
@@ -1312,5 +1032,36 @@ const createStyles = (colors: ThemeColors) =>
       top: 0, // ✅ start from top of row
       marginTop: 2, // ✅ fine-tune to match title baseline
       opacity: 1,
+    },
+    bottomActionBar: {
+      position: 'absolute',
+      bottom: 0,
+      left: 0,
+      right: 0,
+      paddingHorizontal: scaleSize(16),
+      paddingVertical: scaleSize(12),
+      paddingBottom: scaleSize(24),
+      backgroundColor: colors.background.primary,
+      borderTopWidth: 1,
+      borderTopColor: colors.border.primary,
+      flexDirection: 'row',
+      justifyContent: 'flex-end',
+    },
+    confirmBtnWrapper: {
+      borderRadius: scaleSize(30),
+      borderWidth: 1,
+      borderColor: '#CF2E4E',
+      overflow: 'hidden',
+    },
+    confirmBtnGradient: {
+      paddingVertical: scaleSize(10),
+      paddingHorizontal: scaleSize(22),
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    confirmBtnText: {
+      ...typography.bodyText,
+      color: '#FFFFFF',
+      fontWeight: '600',
     },
   });

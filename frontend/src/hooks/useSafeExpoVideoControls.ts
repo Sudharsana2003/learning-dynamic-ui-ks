@@ -19,7 +19,7 @@ interface SafeVideoControls {
  * - Using requestAnimationFrame for additional safety
  * - Tracking player readiness and queueing commands until ready
  * - Gracefully handling released/stale player references
- * - Enhanced error handling for player.replace() scenarios
+ * - Enhanced error handling for player.replaceAsync() scenarios
  *
  * @param player - The video player object from useVideoPlayer hook
  * @returns Object with safe control functions (safePlay, safePause, safeReplay, safeSeek)

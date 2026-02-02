@@ -11,6 +11,8 @@ export type RootStackParamList = {
   Home: undefined;
   Search: undefined;
   VideoFeedScreen: { showId: number };
+  EpisodeEntryScreen: { episodeId: number };
+  TrailerEntryScreen: { trailerId: number; showId?: number };
   VerificationSuccessScreen: undefined;
   SelectLanguageScreen: { fromSettings?: boolean };
 
@@ -19,8 +21,11 @@ export type RootStackParamList = {
   HelpAndFeedbackScreen: undefined;
   CoinPurchase: undefined;
   ProfilePictureScreen: { imageUri?: string };
+  MyWalletScreen: undefined;
   MembershipScreen: undefined;
   TransactionHistoryScreen: undefined;
+  ConsumptionRecordsScreen: undefined;
+  RewardsScreen: undefined;
   MembershipList: undefined;
   DetailedMembershipScreen: {
     plan: {
@@ -40,11 +45,13 @@ export type RootStackParamList = {
   FAQScreen: undefined;
   SupportTicketScreen: undefined;
   MyTicketsScreen: undefined;
-  TicketDetailsScreen: undefined;
+  TicketDetailsScreen: { ticketId: number };
+  ChatScreen: { ticketId: number };
 };
 
 export type TabParamList = {
   Home: undefined;
+  Explore: { trailerId?: number; showId?: number } | undefined;
   'My List': { initialTab?: 'following' | 'history' | 'reserved' } | undefined;
   Profile: undefined;
 };

@@ -8,11 +8,11 @@ import {
   RefreshControl,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useIsFocused, useNavigation } from '@react-navigation/native';
-import { Show } from '../types/types';
+import { useIsFocused, useNavigation, useRoute } from '@react-navigation/native';
+import { Show, ExploreRouteParams } from '../types/types';
 import { getExploreShows } from '../api/home';
-import { getEpisodesForShow } from '../api/video';
 import { getTrailersForShow } from '../api/trailer';
+import { getShowEpisodes } from '../api/video';
 import ExploreVideoItem from '../components/ExploreVideoItem';
 import { useScreenAnalytics } from '../hooks/useAnalytics';
 import { useErrorHandling } from '../hooks/useErrorHandling';
@@ -26,6 +26,8 @@ import { scaleSize } from '../utils/responsiveUtils';
 const { height } = Dimensions.get('window');
 
 const ExploreScreen: React.FC = () => {
+  const route = useRoute();
+  const { showId } = (route.params as ExploreRouteParams) || {};
   const insets = useSafeAreaInsets();
   const tabBarHeight = scaleSize(70);
   const safeHeight = height - insets.top - tabBarHeight;
@@ -37,9 +39,34 @@ const ExploreScreen: React.FC = () => {
   const [refreshing, setRefreshing] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
   const flatListRef = useRef<FlatList>(null);
+  const lastProcessedShowId = useRef<number | null>(null);
+  const isReordering = useRef(false);
+  const targetActiveIndex = useRef<number | null>(null);
+
+  const VIRTUAL_LIST_SIZE = 1000;
+  const virtualData = shows.length > 0 ? Array(VIRTUAL_LIST_SIZE).fill(null) : [];
 
   // Analytics
   useScreenAnalytics('ExploreScreen');
+
+  const handleLikeUpdate = useCallback((trailerId: number, isLiked: boolean) => {
+    setShows((prevShows) =>
+      prevShows.map((show) => {
+        if (show.trailers && show.trailers.length > 0 && show.trailers[0].id === trailerId) {
+          return {
+            ...show,
+            trailers: [
+              {
+                ...show.trailers[0],
+                is_liked: isLiked,
+              },
+            ],
+          };
+        }
+        return show;
+      })
+    );
+  }, []);
 
   // Error handling
   const { error, hasError, setError, clearError } = useErrorHandling('ExploreScreen');
@@ -58,12 +85,59 @@ const ExploreScreen: React.FC = () => {
     loadShows();
   }, []);
 
+  useEffect(() => {
+    if (showId && shows.length > 0 && lastProcessedShowId.current !== showId) {
+      const selectedShowTrailers = shows.filter((item) => item.id === showId);
+      const otherShowTrailers = shows.filter((item) => item.id !== showId);
+
+      if (selectedShowTrailers.length > 0) {
+        const reorderedShows = [...selectedShowTrailers, ...otherShowTrailers];
+        setShows(reorderedShows);
+        setActiveIndex(0);
+        lastProcessedShowId.current = showId;
+
+        const handleScrollAndCleanup = async () => {
+          await new Promise((resolve) => setTimeout(resolve, 50));
+
+          flatListRef.current?.scrollToOffset({
+            offset: 0,
+            animated: false,
+          });
+
+          await new Promise((resolve) => setTimeout(resolve, 50));
+          targetActiveIndex.current = 0;
+          isReordering.current = true;
+
+          await new Promise((resolve) => setTimeout(resolve, 1000));
+          if (targetActiveIndex.current === 0) {
+            targetActiveIndex.current = null;
+            isReordering.current = false;
+          }
+        };
+
+        const clearParams = async () => {
+          await new Promise((resolve) => setTimeout(resolve, 100));
+          navigation.setParams({ showId: undefined } as any);
+
+          await new Promise((resolve) => setTimeout(resolve, 50));
+          lastProcessedShowId.current = null;
+        };
+
+        handleScrollAndCleanup();
+        clearParams();
+      } else {
+        console.log('⚠️ No trailers found for showId:', showId);
+      }
+    }
+  }, [showId, shows, navigation]);
+
   const loadShows = async () => {
     setIsLoading(true);
     clearError();
 
     try {
-      // Fetch all sections at once (no section parameter = returns all sections)
+      // ExploreScreen is TRAILER-ONLY content - no episodes
+      // Fetch shows from all sections
       const response = await getExploreShows(1, 100);
 
       // Extract shows from all sections
@@ -79,36 +153,39 @@ const ExploreScreen: React.FC = () => {
         (show, index, self) => index === self.findIndex((s) => s.id === show.id)
       );
 
-      // ShowListSerializer doesn't include episodes/trailers, so fetch them for first 50 shows
       const showsToDisplay = uniqueShows.slice(0, 50);
-      const showsWithContent = await Promise.all(
+      const showsWithTrailers = await Promise.all(
         showsToDisplay.map(async (show) => {
           try {
-            // Fetch both trailers and episodes in parallel
             const [trailersResponse, episodesResponse] = await Promise.all([
               getTrailersForShow(show.id),
-              getEpisodesForShow(show.id),
+              getShowEpisodes(show.id).catch(() => ({ data: null })),
             ]);
+
+            const seasons = episodesResponse?.data?.seasons || [];
+            const episodes =
+              seasons.length > 0
+                ? seasons[0]?.episodes || []
+                : episodesResponse?.data?.episodes || [];
 
             return {
               ...show,
               trailers: trailersResponse.data || [],
-              episodes: episodesResponse.data || [],
+              seasons: seasons,
+              episodes: episodes,
             };
           } catch (error) {
-            console.error(`Failed to fetch content for show ${show.id}:`, error);
-            return { ...show, trailers: [], episodes: [] };
+            console.error(`Failed to fetch trailers for show ${show.id}:`, error);
+            return { ...show, trailers: [], seasons: [], episodes: [] };
           }
         })
       );
 
-      // Filter to ONLY shows with trailers (in user's preferred language)
-      // No fallback to episodes - ExploreScreen is strictly for trailer content
-      const validShows = showsWithContent.filter(
+      const showsWithValidTrailers = showsWithTrailers.filter(
         (show) => show.trailers && show.trailers.length > 0
       );
 
-      const expandedShows = validShows.flatMap((show) =>
+      const expandedTrailers = showsWithValidTrailers.flatMap((show) =>
         show.trailers.map((trailer: any, index: number) => ({
           ...show,
           trailers: [trailer],
@@ -116,12 +193,19 @@ const ExploreScreen: React.FC = () => {
           _trailerIndex: index,
         }))
       );
-      //temp fix for infinite scroll
-      const infiniteShows = Array(20).fill(expandedShows).flat();
-      setShows(infiniteShows);
+
+      setShows(expandedTrailers);
+
+      await trackEvent('explore_trailers_loaded', {
+        total_shows: showsWithValidTrailers.length,
+        total_trailers: expandedTrailers.length,
+        shows_with_episodes: showsWithValidTrailers.filter(
+          (s) => (s.seasons && s.seasons.length > 0) || (s.episodes && s.episodes.length > 0)
+        ).length,
+      });
     } catch (err: any) {
-      console.error('Failed to load explore shows:', err);
-      setError(err.message || 'Failed to load shows');
+      console.error('Failed to load explore trailers:', err);
+      setError(err.message || 'Failed to load trailers');
     } finally {
       setIsLoading(false);
     }
@@ -153,9 +237,8 @@ const ExploreScreen: React.FC = () => {
   useEffect(() => {
     const handleTabPress = () => {
       if (isFocused && shows.length > 0) {
-        // Scroll to first video
-        flatListRef.current?.scrollToIndex({
-          index: 0,
+        flatListRef.current?.scrollToOffset({
+          offset: 0,
           animated: true,
         });
 
@@ -178,6 +261,17 @@ const ExploreScreen: React.FC = () => {
   const onViewableItemsChanged = useRef(({ viewableItems }: any) => {
     if (viewableItems.length > 0) {
       const newIndex = viewableItems[0].index;
+
+      if (targetActiveIndex.current !== null) {
+        if (newIndex === targetActiveIndex.current) {
+          setActiveIndex(newIndex);
+          targetActiveIndex.current = null;
+          isReordering.current = false;
+        } else {
+        }
+        return;
+      }
+
       if (newIndex !== null && newIndex !== activeIndex) {
         setActiveIndex(newIndex);
       }
@@ -190,14 +284,24 @@ const ExploreScreen: React.FC = () => {
 
   // Render item
   const renderItem = useCallback(
-    ({ item, index }: { item: Show; index: number }) => {
+    ({ item, index }: { item: any; index: number }) => {
+      if (shows.length === 0) return null;
+
+      const actualIndex = index % shows.length;
+      const actualShow = shows[actualIndex];
       const isActive = index === activeIndex;
 
       return (
-        <ExploreVideoItem show={item} index={index} activeIndex={activeIndex} isActive={isActive} />
+        <ExploreVideoItem
+          show={actualShow}
+          index={index}
+          activeIndex={activeIndex}
+          isActive={isActive}
+          onLikeUpdate={handleLikeUpdate}
+        />
       );
     },
-    [activeIndex]
+    [shows, activeIndex, handleLikeUpdate]
   );
 
   // Loading state
@@ -205,7 +309,7 @@ const ExploreScreen: React.FC = () => {
     return (
       <View style={styles.centerContainer}>
         <ActivityIndicator size="large" color="#E50914" />
-        <GlobalText style={styles.loadingText}>Loading shows...</GlobalText>
+        <GlobalText style={styles.loadingText}>Loading trailers...</GlobalText>
       </View>
     );
   }
@@ -219,7 +323,7 @@ const ExploreScreen: React.FC = () => {
   if (!isLoading && shows.length === 0) {
     return (
       <View style={styles.centerContainer}>
-        <GlobalText style={styles.emptyText}>No shows available</GlobalText>
+        <GlobalText style={styles.emptyText}>No trailers available</GlobalText>
       </View>
     );
   }
@@ -229,8 +333,13 @@ const ExploreScreen: React.FC = () => {
       <View style={styles.container}>
         <FlatList
           ref={flatListRef}
-          data={shows}
-          keyExtractor={(item, index) => `${item.id}-${(item as any)._trailerIndex ?? 0}-${index}`}
+          data={virtualData}
+          keyExtractor={(item, index) => {
+            if (shows.length === 0) return String(index);
+            const actualIndex = index % shows.length;
+            const actualShow = shows[actualIndex];
+            return `${actualShow.id}-${(actualShow as any)._trailerIndex ?? 0}-${index}`;
+          }}
           renderItem={renderItem}
           pagingEnabled
           snapToInterval={safeHeight}

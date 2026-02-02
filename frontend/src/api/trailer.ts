@@ -11,3 +11,7 @@ export const getTrailerPlayback = (trailerId: number) =>
 // Get trailer stream URL
 export const getTrailerStream = (streamData: { trailer_id: number; language_code?: string }) =>
   apiClient.post(`/user_progress/video/trailer/stream/`, streamData);
+
+// Toggle trailer like
+export const toggleTrailerLike = (trailerId: number) =>
+  apiClient.post(`/contents/trailers/${trailerId}/like/`);

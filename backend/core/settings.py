@@ -176,6 +176,7 @@ INSTALLED_APPS = [
     "coin_management",
     "notification.apps.NotificationConfig",
     "payment_integration",
+    "support_tickets",
 ]
 
 MIDDLEWARE = [
@@ -356,7 +357,7 @@ HOME_SCREEN_PAGINATION = {
 # Base URL used for constructing universal links in notifications (frontend web/app host)
 FRONTEND_BASE_URL = os.environ.get(
     "FRONTEND_BASE_URL",
-    "https://calm-forest-0dc84d200.1.azurestaticapps.net",
+    "https://kadhaishorts.com",
 )
 
 AUTHENTICATION_BACKENDS = [
@@ -378,3 +379,15 @@ DJANGO_EASY_AUDIT_USER_MODEL = "user_management.CustomUser"
 
 # Django signals for login tracking
 DJANGO_EASY_AUDIT_PROPAGATE_EXCEPTIONS = False  # Don't break app if audit fails
+
+# Android App Integrity Configuration (Play Integrity API)
+# These settings enable verification that requests come from legitimate Android app installations
+GOOGLE_CLOUD_PROJECT_NUMBER = os.getenv(
+    "GOOGLE_CLOUD_PROJECT_NUMBER"
+)  # Required for Play Integrity
+ANDROID_PACKAGE_NAME = os.getenv("ANDROID_PACKAGE_NAME", "com.poornatha_learning_app")
+
+IOS_TEAM_ID = os.getenv("IOS_TEAM_ID", "")
+IOS_APP_ID = os.getenv("IOS_APP_ID", "")
+# App Integrity is enabled only when GOOGLE_CLOUD_PROJECT_NUMBER is configured
+APP_INTEGRITY_ENABLED = bool(GOOGLE_CLOUD_PROJECT_NUMBER)

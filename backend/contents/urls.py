@@ -3,7 +3,12 @@
 # Note: Admin endpoints are accessible via Django admin panel at /admin/
 from django.urls import path
 
-from .views import EpisodeDetailAPIView, GenreListAPIView, ShowSeasonsAPIView
+from .views import (
+    EpisodeDetailAPIView,
+    GenreListAPIView,
+    ShowSeasonsAPIView,
+    toggle_trailer_like,
+)
 
 urlpatterns = [
     # Basic content APIs
@@ -19,5 +24,10 @@ urlpatterns = [
         "shows/<int:show_id>/seasons/",
         ShowSeasonsAPIView.as_view(),
         name="show-seasons",
+    ),
+    path(
+        "trailers/<int:trailer_id>/like/",
+        toggle_trailer_like,
+        name="trailer-toggle-like",
     ),
 ]

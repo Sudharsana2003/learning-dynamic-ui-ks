@@ -1,9 +1,10 @@
-import { useState, useEffect, useMemo, createContext, useRef } from 'react';
-import { Text, StatusBar, Platform } from 'react-native';
+import { useState, useEffect, useMemo, useRef } from 'react';
+import { Text, StatusBar, Platform, Linking, AppState } from 'react-native';
 import { NavigationContainer, useNavigationContainerRef } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import Constants from 'expo-constants';
 import { safeClarity } from './src/utils/nativeModuleGuards';
 import { isClarityEnabled } from './src/utils/clarityUtils';
 import { setNavigationRef, setSignOutFunction, setPopupContextRef } from './src/utils/sessionUtils';
@@ -20,6 +21,7 @@ import { authManager } from './src/utils/AuthManager';
 import { initializePostHog } from './src/services/posthog';
 import { hasCompletedOnboarding } from "./src/utils/onboardingStorage";
 import { useTheme } from "./src/contexts/ThemeContext";
+import { appIntegrityService } from "./src/services/appIntegrity";
 import './src/i18n';
 
 /**
@@ -45,6 +47,7 @@ import OtpVerificationScreen from "./src/screens/OtpVerificationScreen";
 import VerificationSuccessScreen from "./src/screens/VerificationSuccessScreen";
 import VideoFeedScreen from "./src/screens/VideoFeedScreen";
 import EpisodeEntryScreen from "./src/screens/EpisodeEntryScreen";
+import TrailerEntryScreen from "./src/screens/TrailerEntryScreen";
 import SelectLanguageScreen from "./src/screens/SelectLanguageScreen";
 import BottomTabNavigator from "./src/navigation/BottomTabNavigator";
 import SearchScreen from "./src/screens/SearchScreen";
@@ -59,27 +62,33 @@ import TicketDetailsScreen from "./src/screens/TicketDetailsScreen";
 import ChatScreen from "./src/screens/ChatScreen";
 import FAQScreen from "./src/screens/FAQScreen";
 import MyTicketsScreen from "./src/screens/MyTicketsScreen";
-import ForcedUpdateScreen from "@components/ForcedUpdateScreen";
+import ForcedUpdateScreen from "./src/components/ForcedUpdateScreen";
 import MembershipScreen from "./src/screens/MembershipScreen";
 import MembershipList from "./src/screens/MembershipList";
 import DetailedMembershipScreen from "./src/screens/DetailedMembershipScreen";
 import RewardsScreen from './src/screens/RewardsScreen';
 import TransactionHistoryScreen from "./src/screens/TransactionHistoryScreen";
+import ConsumptionRecordsScreen from "./src/screens/ConsumptionRecordsScreen";
 import { UserPreferencesProvider } from "./src/contexts/UserPreferencesContext";
 import { UserBalanceProvider } from "./src/contexts/UserBalanceContext";
 import { LanguagesProvider } from "./src/contexts/LanguagesContext";
 import { PopupProvider } from "./src/contexts/PopupContext";
 import { ThemeProvider } from "./src/contexts/ThemeContext";
+import { LiveNotificationProvider } from "./src/contexts/LiveNotificationContext";
+import { AuthContext, AuthContextType } from "./src/contexts/AuthContext";
 import { AuthSync } from "./src/components/AuthSync";
 import { ThemeSync } from "./src/components/ThemeSync";
 // @ts-ignore
 import { registerForPushNotificationsAsync } from "./utils/notificationUtils";
 // @ts-ignore
 import { registerAllPushTokens } from "./services/notificationsAPI";
-import { getNotificationPreference } from "./src/utils/notificationPreferences";
+import { syncNotificationPreferenceFromServer } from "./src/utils/notificationPreferences";
 import * as Notifications from "expo-notifications";
 import { useEpisodePushDeeplink } from "./src/hooks/useEpisodePushDeeplink";
 import { performCacheCleanup } from "./src/utils/cacheManager";
+import { useVersionCheck } from "./src/hooks/useVersionCheck";
+import { openAppStore } from "./src/components/ForcedUpdateScreen";
+import { useTranslation } from "react-i18next";
 
 const Stack = createNativeStackNavigator();
 
@@ -103,15 +112,52 @@ function PopupSetup() {
   return null;
 }
 
-type AuthContextType = {
-  signIn: (token: string) => Promise<void>;
-  signOut: () => Promise<void>;
-};
+/**
+ * Handles version checking and shows appropriate update prompts.
+ * Must be rendered inside PopupProvider to access popup context.
+ */
+function VersionCheckHandler({
+  isAuthenticated,
+  setForceUpdate,
+}: {
+  isAuthenticated: boolean;
+  setForceUpdate: (value: boolean) => void;
+}) {
+  const { versionStatus } = useVersionCheck(isAuthenticated);
+  const { showPopupWithAutoClose } = (() => {
+    try {
+      const { usePopup } = require('./src/contexts/PopupContext');
+      return usePopup();
+    } catch (e) {
+      return { showPopupWithAutoClose: null };
+    }
+  })();
+  const { t } = useTranslation();
 
-export const AuthContext = createContext<AuthContextType>({
-  signIn: async () => {},
-  signOut: async () => {},
-});
+  useEffect(() => {
+    if (!versionStatus || !versionStatus.needs_update) return;
+
+    if (versionStatus.update_type === 'force') {
+      setForceUpdate(true);
+    } else if (versionStatus.update_type === 'dismissable' && showPopupWithAutoClose) {
+      showPopupWithAutoClose({
+        title: t('update_available.title'),
+        message: t('update_available.message', { version: versionStatus.latest_version }),
+        type: 'normal',
+        primaryAction: {
+          text: t('update_available.update_button'),
+          onPress: () => openAppStore(),
+        },
+        secondaryAction: {
+          text: t('update_available.later_button'),
+          onPress: () => {},
+        },
+      });
+    }
+  }, [versionStatus, showPopupWithAutoClose, setForceUpdate, t]);
+
+  return null;
+}
 
 /**
  * A small wrapper to ensure loading/Splash also respect safe areas.
@@ -240,17 +286,30 @@ export default function App() {
     checkForUpdates();
   }, []);
 
-  // Initialize PostHog analytics
+  // Initialize PostHog analytics and App Integrity
   useEffect(() => {
-    const setupPostHog = async () => {
+    const setupServices = async () => {
       try {
+        // Initialize PostHog
         await initializePostHog();
-        console.log('[App] PostHog initialized successfully');
+        console.log("[App] PostHog initialized successfully");
+
+        // Initialize App Integrity
+        try {
+          const integrityInitialized = await appIntegrityService.initialize();
+          if (integrityInitialized) {
+            console.log("[App] App Integrity initialized successfully");
+          } else {
+            console.warn("[App] App Integrity initialization failed - continuing without it");
+          }
+        } catch (integrityError) {
+          console.warn("[App] App Integrity not available:", integrityError);
+        }
       } catch (error) {
-        console.error('[App] Failed to initialize PostHog:', error);
+        console.error("[App] Failed to initialize services:", error);
       }
     };
-    setupPostHog();
+    setupServices();
   }, []);
 
   // Create auth context with hook functions
@@ -309,55 +368,43 @@ export default function App() {
       return;
     }
     let mounted = true;
-    const setupNotifications = async () => {
-      try {
-        // Check user's notification preference first
-        const notificationsEnabled = await getNotificationPreference();
+    let appStateSubscription: any = null;
+    let tokenChangeSubscription: any = null;
+    let registrationInProgress = false;
 
-        if (!notificationsEnabled) {
-          console.log('Notifications disabled by user preference - skipping token registration');
-          return;
-        }
+    const registerTokens = async () => {
+      if (!mounted || registrationInProgress) return;
+
+      registrationInProgress = true;
+      try {
+        const notificationsEnabled = await syncNotificationPreferenceFromServer();
+        if (!notificationsEnabled) return;
 
         const tokens = await registerForPushNotificationsAsync();
-        console.log('Obtained push tokens:', tokens);
+        if (!tokens.fcmToken && !tokens.expoToken) return;
 
-        if ((tokens.fcmToken || tokens.expoToken) && mounted) {
-          try {
-            // Register both tokens non-blocking - failure of one doesn't affect the other
-            const results = await registerAllPushTokens(
-              tokens.fcmToken,
-              tokens.expoToken,
-              Platform.OS
-            );
-
-            if (results.fcm) {
-              console.log('✓ Push notification setup completed with dual token support');
-            } else if (results.expo) {
-              console.log('✓ Push notification setup completed with Expo token');
-            }
-          } catch (apiErr: any) {
-            console.error(
-              'Failed to register FCM/Push token',
-              apiErr?.response?.data || apiErr.message
-            );
-          }
+        if (mounted) {
+          await registerAllPushTokens(tokens.fcmToken, tokens.expoToken, Platform.OS);
         }
       } catch (e) {
-        console.log('Notification setup error', e);
+        console.error('Push notification registration failed:', e);
+      } finally {
+        registrationInProgress = false;
       }
     };
-    setupNotifications();
 
-    const notificationListener = Notifications.addNotificationReceivedListener(
-      (notification: Notifications.Notification) => {
-        console.log('Notification received:', notification);
-      }
-    );
+    registerTokens();
+
+    appStateSubscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') registerTokens();
+    });
+
+    tokenChangeSubscription = Notifications.addPushTokenListener(() => registerTokens());
 
     return () => {
       mounted = false;
-      notificationListener.remove();
+      appStateSubscription?.remove();
+      tokenChangeSubscription?.remove();
     };
   }, [isAuthenticated]);
 
@@ -373,11 +420,6 @@ export default function App() {
     backoffFactor: 1.0,
   });
 
-  // Show forced update screen if required
-  if (forceUpdate) {
-    return <ForcedUpdateScreen />;
-  }
-
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <ErrorBoundary>
@@ -392,11 +434,18 @@ export default function App() {
 
         <AuthContext.Provider value={auth}>
           <ThemeProvider defaultTheme="system" syncToBackend={true}>
+            {/* Show forced update screen if required - inside ThemeProvider for theme access */}
+            {forceUpdate ? (
+              <ForcedUpdateScreen />
+            ) : (
             <UserBalanceProvider>
               <UserPreferencesProvider>
                 <LanguagesProvider>
                   <PopupProvider>
+                    <LiveNotificationProvider>
                     <PopupSetup />
+                  {/* Version check handler - must be inside PopupProvider */}
+                  <VersionCheckHandler isAuthenticated={isAuthenticated} setForceUpdate={setForceUpdate} />
                   {/* Sync user preferences from backend after authentication */}
                   <AuthSync isAuthenticated={isAuthenticated} />
                   <ThemeSync />
@@ -424,19 +473,45 @@ export default function App() {
                             // Only using scheme + Azure Static Web App domain now
                             prefixes: [
                               'kadhaishorts://',
-                              'https://calm-forest-0dc84d200.1.azurestaticapps.net',
+                              'https://kadhaishorts.com',
+                              ...(__DEV__ && Constants.expoConfig?.hostUri
+                                ? [`exp://${Constants.expoConfig.hostUri.split(':').shift()}:${Constants.expoConfig.hostUri.split(':').pop()}/--/`]
+                                : []),
                             ],
                             config: {
                               screens: {
                                 EpisodeEntryScreen: {
                                   // Deep link entry: only episodeId is public; we resolve showId then navigate
+                                  // Also handles rewindSeconds from Live Activity notification tap
                                   path: 'video/:episodeId',
                                   parse: {
                                     episodeId: (episodeId: string) => parseInt(episodeId, 10),
+                                    rewindSeconds: (rewindSeconds: string) => parseInt(rewindSeconds, 10),
+                                  },
+                                },
+                                TrailerEntryScreen: {
+                                  path: 'trailer/:trailerId',
+                                  parse: {
+                                    trailerId: (trailerId: string) => parseInt(trailerId, 10),
                                   },
                                 },
                                 CoinPurchaseScreen: 'coins',
                               } as any,
+                            },
+                            async getInitialURL() {
+                              const url = await Linking.getInitialURL();
+                              return url;
+                            },
+                            subscribe(listener) {
+                              const onReceiveURL = ({ url }: { url: string }) => {
+                                if (__DEV__) {
+                                  console.log('[DeepLink] Received URL:', url);
+                                }
+                                listener(url);
+                              };
+
+                              const subscription = Linking.addEventListener('url', onReceiveURL);
+                              return () => subscription.remove();
                             },
                           }}
                           onReady={() => {
@@ -534,6 +609,10 @@ export default function App() {
                                 component={EpisodeEntryScreen}
                               />
                               <Stack.Screen
+                                name="TrailerEntryScreen"
+                                component={TrailerEntryScreen}
+                              />
+                              <Stack.Screen
                                 name="VideoFeedScreen"
                                 component={VideoFeedScreen}
                                 options={{
@@ -579,6 +658,10 @@ export default function App() {
                                 name="RewardsScreen"
                                 component={RewardsScreen}
                               />
+                              <Stack.Screen
+                                name="ConsumptionRecordsScreen"
+                                component={ConsumptionRecordsScreen}
+                              />
                             </>
                           ) : (
                             <>
@@ -617,10 +700,12 @@ export default function App() {
 
                   {/* Token Debug Panel - Development Only */}
                   <TokenDebugPanel />
+                    </LiveNotificationProvider>
                   </PopupProvider>
                 </LanguagesProvider>
               </UserPreferencesProvider>
             </UserBalanceProvider>
+            )}
           </ThemeProvider>
         </AuthContext.Provider>
       </SafeAreaProvider>

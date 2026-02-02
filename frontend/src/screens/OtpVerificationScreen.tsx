@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect, useContext } from 'react';
-import { View, TextInput } from 'react-native';
+import { View, TextInput, Alert } from 'react-native';
 import GlobalText from '../components/common/GlobalText';
 import StyledSolidButton from '../components/StyledSolidButton';
 import { useNavigation, useRoute } from '@react-navigation/native';
@@ -7,17 +7,19 @@ import SecondaryLogo from '@assets/loginVerification/Secondary-logo.svg';
 import SecondaryLogoLightMode from '@assets/loginVerification/Secondary-logo-lightmode.svg';
 import MobileIcon from '@assets/loginVerification/Mobile-Illustration-OTP.svg';
 import { typography } from 'theme/typography';
-import { verifyOtp, sendOtp } from 'api/auth';
+import { verifyOtp, verifyOtpWithIntegrity, sendOtp } from 'api/auth';
 import * as SecureStore from 'expo-secure-store';
 import { otpSchema } from '../schemas/validationSchemas';
 import { getErrorMessage } from 'utils/error.';
-import { AuthContext } from '../../App';
+import { AuthContext } from '../contexts/AuthContext';
 import { resetAuthErrorHandling } from '../api/apiClient';
 import { useTranslation } from 'react-i18next';
 import KeyboardAwareContainer from '../components/KeyboardAwareContainer';
 import { identifyUser, trackEvent } from '../services/posthog';
 import { Platform } from 'react-native';
 import { scaleSize } from '../utils/responsiveUtils';
+import { prepareAuthWithIntegrity, validateAuthIntegrity } from '@/utils/authIntegrity';
+import * as Device from 'expo-device';
 import { useTheme } from '../contexts/ThemeContext';
 
 const OTP_LENGTH = 6;
@@ -116,42 +118,129 @@ const OtpVerificationScreen: React.FC = () => {
     try {
       const code = otp.join('');
       const fullPhoneNumber = `${countryCode.replace('+', '')}${phoneNumber}`;
-      const res = await verifyOtp(currentVerificationId, fullPhoneNumber, code);
-      if (res?.data?.verified && res?.data?.access) {
-        await SecureStore.setItemAsync('accessToken', res.data.access);
-        await SecureStore.setItemAsync('refreshToken', res.data.refresh);
-        await SecureStore.setItemAsync('userId', String(res.data.user));
 
-        // Track user login in PostHog
-        await identifyUser(String(res.data.user), {
-          phone: fullPhoneNumber,
+      // Try enhanced authentication with App Integrity first
+      try {
+        const device_id = (await Device.getDeviceTypeAsync()).toString();
+
+        // Prepare authentication with integrity
+        const authWithIntegrity = await prepareAuthWithIntegrity({
+          otp_code: code,
+          verificationId: currentVerificationId,
+          phoneNumber: fullPhoneNumber,
+          device_id,
         });
 
-        await trackEvent('user_logged_in_mobile', {
-          login_method: 'phone_otp',
-          platform: Platform.OS,
-        });
+        // Validate integrity result (client-side check)
+        const validation = validateAuthIntegrity(authWithIntegrity);
 
-        // Link user to RevenueCat for purchase tracking
-        try {
-          const { safePurchases } = await import('../utils/nativeModuleGuards');
-          await safePurchases.logIn(String(res.data.user));
-          console.log('[RevenueCat] User logged in:', res.data.user);
-        } catch (error) {
-          console.warn('[RevenueCat] Failed to log in user:', error);
+        if (!validation.shouldProceed) {
+          Alert.alert(
+            t('otp_verification_screen.security_check_failed_title') || 'Security Check Failed',
+            t('otp_verification_screen.security_check_failed_message') ||
+              'Unable to verify app integrity. Please try again or contact support if the issue persists.',
+            [{ text: 'OK' }]
+          );
+          setLoading(false);
+          return;
         }
 
-        // Reset auth error handling flag on successful login
-        resetAuthErrorHandling();
+        // Log security risk level if medium or high
+        if (validation.riskLevel !== 'low') {
+          console.warn(`[Auth] Proceeding with ${validation.riskLevel} risk: ${validation.reason}`);
+        }
 
-        // Flip authenticated flag
-        await signIn(res.data.access);
+        // Try integrity-enhanced endpoint first
+        const res = await verifyOtpWithIntegrity(
+          currentVerificationId,
+          fullPhoneNumber,
+          code,
+          device_id
+        );
 
-        navigation.navigate('VerificationSuccessScreen');
-      } else {
-        setErrors({
-          otp: res?.data?.message || t('otp_verification_screen.invalid_otp'),
-        });
+        if (res?.data?.verified && res?.data?.access) {
+          await SecureStore.setItemAsync('accessToken', res.data.access);
+          await SecureStore.setItemAsync('refreshToken', res.data.refresh);
+          await SecureStore.setItemAsync('userId', String(res.data.user));
+
+          // Track user login in PostHog
+          await identifyUser(String(res.data.user), {
+            phone: fullPhoneNumber,
+          });
+
+          await trackEvent('user_logged_in_mobile', {
+            login_method: 'phone_otp_with_integrity',
+            platform: Platform.OS,
+            integrity_supported: authWithIntegrity.integrity_supported,
+            integrity_platform: authWithIntegrity.integrity_platform,
+          });
+
+          // Link user to RevenueCat for purchase tracking
+          try {
+            const { safePurchases } = await import('../utils/nativeModuleGuards');
+            await safePurchases.logIn(String(res.data.user));
+            console.log('[RevenueCat] User logged in:', res.data.user);
+          } catch (error) {
+            console.warn('[RevenueCat] Failed to log in user:', error);
+          }
+
+          // Reset auth error handling flag on successful login
+          resetAuthErrorHandling();
+
+          // Flip authenticated flag
+          await signIn(res.data.access);
+
+          navigation.navigate('VerificationSuccessScreen');
+        } else {
+          setErrors({
+            otp: res?.data?.message || t('otp_verification_screen.invalid_otp'),
+          });
+        }
+      } catch (integrityError) {
+        console.warn(
+          '[Auth] Integrity-enhanced login failed, falling back to standard login:',
+          integrityError
+        );
+
+        // Fallback to standard OTP verification
+        const res = await verifyOtp(currentVerificationId, fullPhoneNumber, code);
+
+        if (res?.data?.verified && res?.data?.access) {
+          await SecureStore.setItemAsync('accessToken', res.data.access);
+          await SecureStore.setItemAsync('refreshToken', res.data.refresh);
+          await SecureStore.setItemAsync('userId', String(res.data.user));
+
+          // Track user login in PostHog
+          await identifyUser(String(res.data.user), {
+            phone: fullPhoneNumber,
+          });
+
+          await trackEvent('user_logged_in_mobile', {
+            login_method: 'phone_otp_fallback',
+            platform: Platform.OS,
+          });
+
+          // Link user to RevenueCat for purchase tracking
+          try {
+            const { safePurchases } = await import('../utils/nativeModuleGuards');
+            await safePurchases.logIn(String(res.data.user));
+            console.log('[RevenueCat] User logged in:', res.data.user);
+          } catch (error) {
+            console.warn('[RevenueCat] Failed to log in user:', error);
+          }
+
+          // Reset auth error handling flag on successful login
+          resetAuthErrorHandling();
+
+          // Flip authenticated flag
+          await signIn(res.data.access);
+
+          navigation.navigate('VerificationSuccessScreen');
+        } else {
+          setErrors({
+            otp: res?.data?.message || t('otp_verification_screen.invalid_otp'),
+          });
+        }
       }
     } catch (err) {
       setErrors({

@@ -110,6 +110,22 @@ class AuthManager {
   }
 
   /**
+   * Force refresh token regardless of current token validity
+   * Used for testing and debug purposes
+   * @throws Error with isNetworkError flag for network errors
+   */
+  async forceRefreshToken(): Promise<string | null> {
+    const refreshToken = await SecureStore.getItemAsync('refreshToken');
+    if (!refreshToken) {
+      console.warn('[AuthManager] No refresh token available for force refresh');
+      return null;
+    }
+
+    console.log('[AuthManager] Force refreshing token (bypassing validity check)...');
+    return this.refreshTokenSafely(refreshToken);
+  }
+
+  /**
    * Safely refresh token with request queuing
    * Prevents multiple concurrent refresh attempts
    * @throws Error with isNetworkError flag for network errors

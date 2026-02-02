@@ -45,8 +45,10 @@
     "you_might_like": "உங்களுக்குப் பிடிக்கலாம்",
     "reserved_alert_title": "முன்பதிவு",
     "reserved_alert_message": "நிகழ்ச்சி வெற்றிகரமாக முன்பதிவு செய்யப்பட்டது!",
-    "reserve_failed_alert_title": "முன்பதிவு",
+    "reserve_failed_alert_title": "முன்பதிவு தோல்வியடைந்தது",
     "reserve_failed_alert_message": "இந்த நிகழ்ச்சியை முன்பதிவு செய்வதில் தோல்வி.",
+    "unreserve_failed_alert_title": "முன்பதிவு ரத்து தோல்வி",
+    "unreserve_failed_alert_message": "இந்த நிகழ்ச்சியின் முன்பதிவை ரத்து செய்வதில் தோல்வி.",
     "watch_trailer_alert_title": "டிரெய்லர் பார்க்கவும்",
     "watch_trailer_alert_message": "டிரெய்லர் அம்சம் விரைவில்!",
     "purchase_successful_toast_message": "வாங்குதல் வெற்றிகரமானது!",
@@ -58,7 +60,8 @@
     "coming_soon": "விரைவில்",
     "reserved": "{{count}} முன்பதிவு",
     "watch_trailer_button": "டிரெய்லர் பார்க்கவும்",
-    "reserve_button": "முன்பதிவு"
+    "reserve_button": "முன்பதிவு",
+    "unreserve_button": "முன்பதிவை ரத்து செய்யவும்"
   },
   "buy_coins_modal": {
     "accessibility_label": "நாணயம் வாங்கும் மாடல்",
@@ -170,7 +173,17 @@
     "remove_videos_modal_title": "வீடியோக்களை நீக்கவும்",
     "remove_videos_modal_body": "தேர்ந்தெடுக்கப்பட்ட உள்ளடக்கத்தை பட்டியலிலிருந்து நீக்க விரும்புகிறீர்களா?",
     "ep_prefix": "அத.",
-    "discover_more_button": "மேலும் கண்டறியுங்கள்"
+    "empty_state_title": "நீங்கள் இன்னும் எந்த வீடியோவையும் சேமிக்கவில்லை",
+    "explore_more_button": "மேலும் ஆராய",
+    "discover_more_button": "மேலும் கண்டறியுங்கள்",
+    "most_trending_title": "அதிகம் பிரபலமானவை",
+    "coming_soon_title": "விரைவில் வருகிறது",
+    "no_upcoming_videos_reserved": "வரவிருக்கும் வீடியோக்கள் எதுவும் இல்லை",
+    "no_items_to_select": "தேர்ந்தெடுக்க பொருட்கள் இல்லை",
+    "failed_to_load_coming_soon": "விரைவில் வரும் நிகழ்ச்சிகளை ஏற்ற முடியவில்லை",
+    "failed_to_unbookmark_show": "புக்மார்க்கை அகற்ற முடியவில்லை",
+    "unreserve_failed_alert_title": "முன்பதிவு ரத்து தோல்வி",
+    "unreserve_failed_alert_message": "முன்பதிவை ரத்து செய்ய முடியவில்லை. மீண்டும் முயற்சிக்கவும்."
   },
   "profile_screen": {
     "default_user_name": "பயனர்",
@@ -285,7 +298,10 @@
   "app_language_bottom_sheet": {
     "title": "ஆப் மொழியைத் தேர்ந்தெடுங்கள்"
   },
-  "membership_card": {
+  "consumption_records": {
+    "title": "நுகர்வு பதிவுகள்",
+    "empty_message": "நுகர்வு பதிவுகள் எதுவும் இல்லை"
+  },  "membership_card": {
     "title": "உறுப்பினர் பதிவில் சேரவும்",
     "subtitle": "இந்த பிரத்யேக நன்மைகளை அனுபவிக்கவும்",
     "join_button": "சேரவும்",
@@ -404,7 +420,12 @@
   "rewards_claimed": "வெகுமதிகள் பெறப்பட்டுள்ளன",
   "daily_check_in": "மேலும் பெற தினமும் செக்-இன் செய்யுங்கள்!"
 }
-
 }
-}
+},
+  "app_update_popup": {
+    "title": "ஆப் புதுப்பிப்பு கிடைக்கிறது",
+    "description": "சிறந்த மற்றும் மென்மையான அனுபவத்திற்கு இப்போது புதுப்பிக்கவும்.",
+    "update_now": "இப்போது புதுப்பிக்கவும்",
+    "remind_later": "பிறகு நினைவூட்டவும்"
+  }
 }

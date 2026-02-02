@@ -115,29 +115,9 @@
                             </div>
                         </div>
 
-                        <div class="d-flex gap-2">
-                            {# Save Changes - User Manager access #}
-                            {% if is_super_admin or user_permissions.user.can_update %}
-                                <button type="submit" class="btn btn-primary" title="Save Profile Changes">
-                                    <i class="fas fa-save"></i> Save Changes
-                                </button>
-                            {% else %}
-                                <span class="disabled-permission-btn">
-                                    <span class="permission-tooltip">
-                                        <button type="button" class="btn btn-primary" disabled>
-                                            <i class="fas fa-save"></i> Save Changes
-                                        </button>
-                                        <span class="tooltip-content">
-                                            <strong>Permission Required</strong><br>
-                                            Required: User Manager or higher
-                                        </span>
-                                    </span>
-                                </span>
-                            {% endif %}
-                            <a href="{% url 'admin_dashboard:user_detail' user_profile.id %}" class="btn btn-outline-secondary">
-                                Cancel
-                            </a>
-                        </div>
+                        <!-- Actions -->
+                        {% url 'admin_dashboard:user_detail' user_profile.id as cancel_href %}
+                        {% include 'admin_dashboard/partials/_form_actions.html' with cancel_href=cancel_href is_edit=True entity_name="User" can_update=user_permissions.user.can_update save_text="Save Changes" show_save_continue=False %}
                     </form>
                 </div>
             </div>

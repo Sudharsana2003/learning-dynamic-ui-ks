@@ -143,13 +143,13 @@ export function useTokenManager(): UseTokenManagerReturn {
       }
 
       console.log('[useTokenManager] Force refreshing token...');
-      const newToken = await authManager.getValidToken();
+      const newToken = await authManager.forceRefreshToken();
 
       if (newToken) {
         console.log('[useTokenManager] Token refreshed successfully');
         lastRefreshTimeRef.current = Date.now();
       } else {
-        console.warn('[useTokenManager] Token refresh returned null');
+        console.error('[useTokenManager] Token refresh FAILED (returned null)');
       }
 
       await refreshTokenInfo();

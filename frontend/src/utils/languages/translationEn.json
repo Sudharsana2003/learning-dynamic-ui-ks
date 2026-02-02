@@ -50,8 +50,10 @@
     "you_might_like": "You Might Like",
     "reserved_alert_title": "Reserved",
     "reserved_alert_message": "Show reserved successfully!",
-    "reserve_failed_alert_title": "Reserve",
+    "reserve_failed_alert_title": "Reserve Failed",
     "reserve_failed_alert_message": "Failed to reserve this show.",
+    "unreserve_failed_alert_title": "Unreserve Failed",
+    "unreserve_failed_alert_message": "Failed to unreserve this show.",
     "watch_trailer_alert_title": "Watch Trailer",
     "watch_trailer_alert_message": "Trailer feature coming soon!",
     "purchase_successful_toast_message": "Purchase Successful!",
@@ -63,7 +65,8 @@
     "coming_soon": "Coming Soon",
     "reserved": "{{count}} Reserved",
     "watch_trailer_button": "Watch Trailer",
-    "reserve_button": "Reserve"
+    "reserve_button": "Reserve",
+    "unreserve_button": "Unreserve"
   },
   "buy_coins_modal": {
     "accessibility_label": "Purchase coin modal",
@@ -172,8 +175,13 @@
     "explore_more_button": "Explore More",
     "discover_more_button": "Discover More",
     "most_trending_title": "Most Trending",
+    "coming_soon_title": "Coming Soon",
     "no_upcoming_videos_reserved": "No upcoming videos reserved",
-    "no_items_to_select": "No items to select"
+    "no_following_shows": "No shows followed yet",
+    "no_items_to_select": "No items to select",
+    "failed_to_load_coming_soon": "Failed to load coming soon shows",
+    "unreserve_failed_alert_title": "Unreserve Failed",
+    "unreserve_failed_alert_message": "Failed to unreserve this show."
   },
   "profile_screen": {
     "default_user_name": "User",
@@ -384,6 +392,11 @@
     "discount_off": "{{percent}}% off"
   },
 
+  "consumption_records": {
+    "title": "Consumption Records",
+    "empty_message": "No consumption records yet"
+  },
+
   "coins": {
     "header": {
       "title": "Kadhai Shorts",
@@ -496,5 +509,17 @@
       "rewards_claimed": "Rewards Claimed",
       "daily_check_in": "Check in daily to earn more!"
     }
+  },
+  "update_available": {
+    "title": "Update Available",
+    "message": "A new version ({{version}}) is available. Update now for the best experience.",
+    "update_button": "Update",
+    "later_button": "Later"
+  },
+  "app_update_popup": {
+    "title": "App Update Available",
+    "description": "Update now for a smooth experience.",
+    "update_now": "Update Now",
+    "remind_later": "Remind me Later"
   }
 }

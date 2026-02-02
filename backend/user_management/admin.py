@@ -1,7 +1,7 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
 
-from .models import CustomUser, LoginHistory, UserSupportTicketImage, UserTicket
+from .models import AppVersionConfig, CustomUser, DemoAccount, LoginHistory
 
 
 @admin.register(CustomUser)
@@ -287,90 +287,159 @@ class LoginHistoryAdmin(admin.ModelAdmin):
         return True
 
 
-class UserSupportTicketImageInline(admin.TabularInline):
-    """Inline admin for ticket images"""
+@admin.register(DemoAccount)
+class DemoAccountAdmin(admin.ModelAdmin):
+    """
+    Admin interface for Demo Accounts.
 
-    model = UserSupportTicketImage
-    extra = 0
-    readonly_fields = ("id", "created_at")
-    fields = ("image", "created_at")
-
-
-@admin.register(UserTicket)
-class UserTicketAdmin(admin.ModelAdmin):
-    """Admin interface for user support tickets"""
+    Demo accounts allow certain phone numbers to bypass OTP validation
+    for app review, QA testing, and demonstrations.
+    """
 
     list_display = (
-        "id",
         "name",
-        "email",
-        "source",
-        "status",
-        "issue_category",
+        "phone_number",
+        "otp_display",
+        "is_active",
+        "purpose_short",
+        "created_by",
         "created_at",
-        "resolved_at",
     )
     list_filter = (
-        "status",
-        "source",
-        "issue_category",
+        "is_active",
         "created_at",
-        "resolved_at",
     )
     search_fields = (
-        "id",
         "name",
-        "phone",
-        "user__username",
-        "user__email",
-        "email",
-        "ticket_description",
+        "phone_number",
+        "purpose",
+        "notes",
     )
-    readonly_fields = ("id", "created_at", "updated_at", "ip_address")
+    readonly_fields = (
+        "id",
+        "created_at",
+        "updated_at",
+        "created_by",
+        "updated_by",
+    )
     date_hierarchy = "created_at"
     ordering = ("-created_at",)
-    inlines = [UserSupportTicketImageInline]
 
     fieldsets = (
         (
-            "Contact Information",
-            {"fields": ("name", "phone", "email", "user")},
+            "Demo Account Details",
+            {
+                "fields": (
+                    "phone_number",
+                    "name",
+                    "is_active",
+                )
+            },
         ),
         (
-            "Issue Details",
-            {"fields": ("ticket_description", "issue_category", "status")},
+            "OTP Configuration",
+            {
+                "fields": ("custom_otp",),
+                "description": (
+                    "Leave blank to accept any OTP code. "
+                    "Set a specific 6-digit code for production demo accounts."
+                ),
+            },
+        ),
+        (
+            "Documentation",
+            {
+                "fields": (
+                    "purpose",
+                    "notes",
+                )
+            },
+        ),
+        (
+            "Audit Information",
+            {
+                "fields": (
+                    "id",
+                    "created_by",
+                    "created_at",
+                    "updated_by",
+                    "updated_at",
+                ),
+                "classes": ("collapse",),
+            },
+        ),
+    )
+
+    def otp_display(self, obj):
+        """Display OTP status"""
+        if obj.custom_otp:
+            return f"Fixed: {obj.custom_otp}"
+        return "Any OTP"
+
+    otp_display.short_description = "OTP"
+
+    def purpose_short(self, obj):
+        """Display truncated purpose"""
+        if obj.purpose:
+            return obj.purpose[:50] + "..." if len(obj.purpose) > 50 else obj.purpose
+        return "-"
+
+    purpose_short.short_description = "Purpose"
+
+    def save_model(self, request, obj, form, change):
+        """Set created_by and updated_by fields"""
+        if not change:
+            obj.created_by = request.user
+        obj.updated_by = request.user
+        super().save_model(request, obj, form, change)
+
+
+@admin.register(AppVersionConfig)
+class AppVersionConfigAdmin(admin.ModelAdmin):
+    """Admin interface for app version configurations"""
+
+    list_display = (
+        "platform",
+        "latest_version",
+        "min_dismissable_version",
+        "min_force_update_version",
+        "is_active",
+        "updated_at",
+        "updated_by",
+    )
+    list_filter = ("platform", "is_active", "created_at", "updated_at")
+    search_fields = ("platform", "latest_version")
+    readonly_fields = ("created_at", "updated_at", "updated_by")
+    ordering = ("platform",)
+
+    fieldsets = (
+        (
+            "Platform",
+            {
+                "fields": ("platform", "is_active"),
+            },
+        ),
+        (
+            "Version Thresholds",
+            {
+                "fields": (
+                    "latest_version",
+                    "min_dismissable_version",
+                    "min_force_update_version",
+                ),
+                "description": "Configure version thresholds for update prompts",
+            },
         ),
         (
             "Metadata",
             {
-                "fields": ("source", "ip_address", "created_at", "updated_at"),
+                "fields": ("created_at", "updated_at", "updated_by"),
                 "classes": ("collapse",),
             },
         ),
-        ("Timeline", {"fields": ("resolved_at",)}),
     )
 
-    def has_add_permission(self, request):
-        """Allow manual ticket creation"""
-        return True
-
-
-@admin.register(UserSupportTicketImage)
-class UserSupportTicketImageAdmin(admin.ModelAdmin):
-    """Admin interface for ticket images"""
-
-    list_display = (
-        "id",
-        "ticket",
-        "created_at",
-    )
-    list_filter = ("created_at",)
-    search_fields = ("ticket__id",)
-    readonly_fields = ("id", "created_at")
-    date_hierarchy = "created_at"
-    ordering = ("-created_at",)
-
-    fieldsets = (
-        ("Ticket Association", {"fields": ("ticket",)}),
-        ("Image Details", {"fields": ("image", "created_at")}),
-    )
+    def save_model(self, request, obj, form, change):
+        """Automatically set updated_by to current user"""
+        obj.updated_by = request.user
+        super().save_model(request, obj, form, change)

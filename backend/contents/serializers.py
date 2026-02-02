@@ -1,8 +1,9 @@
 from rest_framework import serializers
 
+from user_progress.models import Reservation
 from utils.translation_utils import get_translated_field_value
 
-from .models import Episode, Genre, Season, Show, Trailer
+from .models import Episode, Genre, Season, Show, Trailer, TrailerLike
 
 
 class GenreSerializer(serializers.ModelSerializer):
@@ -20,6 +21,7 @@ class GenreSerializer(serializers.ModelSerializer):
 class ShowSerializer(serializers.ModelSerializer):
     genre = GenreSerializer(read_only=True)
     episode_count = serializers.SerializerMethodField(read_only=True)
+    reserved_count = serializers.SerializerMethodField(read_only=True)
     title = serializers.SerializerMethodField()
     description = serializers.SerializerMethodField()
     trailers = serializers.SerializerMethodField()
@@ -30,6 +32,9 @@ class ShowSerializer(serializers.ModelSerializer):
 
     def get_episode_count(self, obj):
         return obj.episodes.filter(is_active=True).count()
+
+    def get_reserved_count(self, obj):
+        return Reservation.objects.filter(show=obj).count()
 
     def get_title(self, obj):
         """Return translated show title based on current language"""
@@ -220,6 +225,7 @@ class TrailerListSerializer(serializers.ModelSerializer):
     show_title = serializers.SerializerMethodField()
     title = serializers.SerializerMethodField()
     is_streamable = serializers.BooleanField(read_only=True)
+    is_liked = serializers.SerializerMethodField()
 
     class Meta:
         model = Trailer
@@ -232,6 +238,7 @@ class TrailerListSerializer(serializers.ModelSerializer):
             "video_duration",
             "is_active",
             "is_streamable",
+            "is_liked",
         ]
 
     def get_show_title(self, obj):
@@ -241,6 +248,13 @@ class TrailerListSerializer(serializers.ModelSerializer):
     def get_title(self, obj):
         """Return translated trailer title based on current language"""
         return get_translated_field_value(obj, "title")
+
+    def get_is_liked(self, obj):
+        """Check if current user has liked this trailer"""
+        request = self.context.get("request")
+        if request and hasattr(request, "user") and request.user.is_authenticated:
+            return TrailerLike.objects.filter(trailer=obj, user=request.user).exists()
+        return False
 
 
 class SeasonSerializer(serializers.ModelSerializer):

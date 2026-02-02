@@ -34,8 +34,13 @@
           "data": [
             {
               "scheme": "https",
-              "host": "calm-forest-0dc84d200.1.azurestaticapps.net",
+              "host": "kadhaishorts.com",
               "pathPrefix": "/video"
+            },
+            {
+              "scheme": "https",
+              "host": "kadhaishorts.com",
+              "pathPrefix": "/trailer"
             }
           ],
           "category": [
@@ -62,6 +67,12 @@
       "expo-dev-client",
       "expo-video",
       "expo-notifications",
+      [
+        "expo-live-activity",
+        {
+          "enablePushNotifications": false
+        }
+      ],
       "./withCapturePrevention"
     ],
     "notification": {

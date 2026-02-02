@@ -6,7 +6,7 @@ import { typography } from '../../theme/typography';
 import { LinearGradient } from 'expo-linear-gradient';
 import InfoIcon from '@assets/videoPlayer/episodeDrawerIcons/InfoIcon';
 import { deleteUserAccount } from '../../api/user';
-import { AuthContext } from '../../../App';
+import { AuthContext } from '../../contexts/AuthContext';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../../types/navigation';

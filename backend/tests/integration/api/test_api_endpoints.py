@@ -217,7 +217,7 @@ class PaymentAPIEndpointsTestCase(TestCase):
 
     def test_revenuecat_webhook_invalid_data(self):
         """Test RevenueCat webhook with invalid data"""
-        url = "/api/payments/webhook/revenuecat/"
+        url = "/api/payments/webhooks/revenuecat/"
 
         # Send invalid JSON
         response = self.client.post(
@@ -229,7 +229,7 @@ class PaymentAPIEndpointsTestCase(TestCase):
 
     def test_revenuecat_webhook_basic(self):
         """Test basic RevenueCat webhook processing"""
-        url = "/api/payments/webhook/revenuecat/"
+        url = "/api/payments/webhooks/revenuecat/"
         webhook_data = {
             "event": {
                 "type": "INITIAL_PURCHASE",
@@ -277,31 +277,26 @@ class PaymentServiceCoverageTestCase(TestCase):
         """Test getting client IP with X-Forwarded-For header"""
         from django.test import RequestFactory
 
+        from utils.request_utils import get_client_ip
+
         factory = RequestFactory()
         request = factory.get("/")
         request.META["HTTP_X_FORWARDED_FOR"] = "192.168.1.1, 10.0.0.1"
 
-        # We need to create a view instance to test this
-        from payment_integration.views import CreatePurchaseOrderView
-
-        view = CreatePurchaseOrderView()
-
-        ip = view.get_client_ip(request)
+        ip = get_client_ip(request)
         self.assertEqual(ip, "192.168.1.1")
 
     def test_get_client_ip_without_forwarded_header(self):
         """Test getting client IP without X-Forwarded-For header"""
         from django.test import RequestFactory
 
+        from utils.request_utils import get_client_ip
+
         factory = RequestFactory()
         request = factory.get("/")
         request.META["REMOTE_ADDR"] = "127.0.0.1"
 
-        from payment_integration.views import CreatePurchaseOrderView
-
-        view = CreatePurchaseOrderView()
-
-        ip = view.get_client_ip(request)
+        ip = get_client_ip(request)
         self.assertEqual(ip, "127.0.0.1")
 
     def test_user_purchase_patterns(self):

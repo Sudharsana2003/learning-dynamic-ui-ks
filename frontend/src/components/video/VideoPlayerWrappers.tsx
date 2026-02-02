@@ -8,6 +8,7 @@ import {
   ActivityIndicator,
   Animated,
   Pressable,
+  LayoutChangeEvent,
 } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import GlobalText from '../common/GlobalText';
@@ -33,6 +34,8 @@ interface VideoPlayerWrapperProps {
   onZoomChange?: (isZoomed: boolean) => void;
   showOverlayUI?: boolean;
   onScreenTap?: () => void;
+  onTouch?: (e: any) => void;
+  onLayout?: (e: LayoutChangeEvent) => void;
 }
 
 const VideoPlayerWrapper: React.FC<VideoPlayerWrapperProps> = ({
@@ -48,6 +51,8 @@ const VideoPlayerWrapper: React.FC<VideoPlayerWrapperProps> = ({
   onZoomChange,
   showOverlayUI = true,
   onScreenTap,
+  onTouch,
+  onLayout,
 }) => {
   const insets = useSafeAreaInsets();
 
@@ -165,7 +170,7 @@ const VideoPlayerWrapper: React.FC<VideoPlayerWrapperProps> = ({
 
     // Restore speed if it was changed
     try {
-      if (player) {
+      if (player && isLongPressSpeedActive) {
         player.playbackRate = originalPlaybackRateRef.current || 1;
       }
     } catch {}
@@ -224,7 +229,11 @@ const VideoPlayerWrapper: React.FC<VideoPlayerWrapperProps> = ({
         )}
 
         <Pressable
-          onPressIn={handlePressIn}
+          onLayout={onLayout}
+          onPressIn={(e) => {
+            onTouch?.(e);
+            handlePressIn();
+          }}
           onPressOut={handlePressOut}
           onPress={onScreenTap}
           delayLongPress={500}

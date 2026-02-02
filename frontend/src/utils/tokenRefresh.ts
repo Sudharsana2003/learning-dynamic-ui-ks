@@ -1,6 +1,7 @@
 import axios from 'axios';
 import * as SecureStore from 'expo-secure-store';
 import { API_BASE_URL } from '../config/apiConfig';
+import { appIntegrityService } from '@/services/appIntegrity';
 
 /**
  * Standalone token refresh utility to avoid circular dependencies with apiClient
@@ -20,12 +21,53 @@ const tokenRefreshClient = axios.create({
  * This is a standalone function that doesn't use the main apiClient to avoid circular dependencies
  * Handles Django SimpleJWT token rotation (ROTATE_REFRESH_TOKENS = True)
  *
+ * Now supports App Integrity verification for enhanced security
+ *
  * @throws Error with isNetworkError flag to distinguish network errors from auth errors
  */
 export const refreshAccessToken = async (refreshTokenValue: string): Promise<string | null> => {
   try {
-    const response = await tokenRefreshClient.post('/user/token/refresh/', {
-      refresh: refreshTokenValue,
+    // Try to get App Integrity token for enhanced security during refresh
+    let requestBody: any = { refresh: refreshTokenValue };
+    const endpoint = '/user/token/refresh/';
+
+    // Try to get App Integrity token - server decides enforcement based on feature flag
+    try {
+      if (appIntegrityService.isSupported()) {
+        console.log('🔐 [TOKEN-REFRESH] Attempting to get integrity token');
+        const integrityResult = await appIntegrityService.getIntegrityToken(
+          `refresh:${refreshTokenValue.substring(0, 10)}:${Date.now()}`,
+          'token_refresh'
+        );
+
+        if (integrityResult.isSupported && integrityResult.token) {
+          console.log('✅ [TOKEN-REFRESH] Integrity token obtained for refresh');
+          console.log('🔐 [TOKEN-REFRESH] Platform:', integrityResult.platform);
+          console.log('🔐 [TOKEN-REFRESH] Token length:', integrityResult.token.length, 'bytes');
+
+          requestBody = {
+            ...requestBody,
+            integrity_token: integrityResult.token,
+            integrity_platform: integrityResult.platform,
+            integrity_supported: true,
+          };
+          // Note: Always use unified endpoint - server decides enforcement
+        }
+      }
+    } catch (integrityError) {
+      console.log('⚠️ [TOKEN-REFRESH] App Integrity not available for refresh');
+      console.log('⚠️ [TOKEN-REFRESH] Error:', integrityError);
+      // Continue with standard refresh - server will enforce if strict mode is on
+    }
+
+    console.log('🔐 [TOKEN-REFRESH] Sending request to:', endpoint);
+    console.log('🔐 [TOKEN-REFRESH] Request includes integrity:', !!requestBody.integrity_token);
+
+    const response = await tokenRefreshClient.post(endpoint, requestBody);
+
+    console.log('✅ [TOKEN-REFRESH] Response received:', {
+      hasAccess: !!response?.data?.access,
+      hasRefresh: !!response?.data?.refresh,
     });
 
     if (response?.data?.access) {

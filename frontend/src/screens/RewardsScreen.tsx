@@ -8,6 +8,7 @@ import {
   SafeAreaView,
   Modal,
 } from 'react-native';
+import { scaleSize } from '../utils/responsiveUtils';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '../contexts/ThemeContext';
@@ -24,6 +25,7 @@ import CoinIcon from '../assets/RewardsScreen/coin.svg';
 import BackIcon from '../assets/RewardsScreen/LeftArrow.svg';
 
 import RewardsClaimedPopUp from '../screens/RewardsClaimedPopUp';
+import ComingSoonPopup from '../components/common/ComingSoonPopup';
 
 const RewardsScreen = () => {
   const { t } = useTranslation();
@@ -33,6 +35,9 @@ const RewardsScreen = () => {
   const [popupVisible, setPopupVisible] = React.useState(false);
   const showPopup = () => setPopupVisible(true);
   const hidePopup = () => setPopupVisible(false);
+  const [comingSoonVisible, setComingSoonVisible] = React.useState(false);
+  const showComingSoon = () => setComingSoonVisible(true);
+  const hideComingSoon = () => setComingSoonVisible(false);
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background.primary }]}>
@@ -40,28 +45,18 @@ const RewardsScreen = () => {
         {/* Header Section */}
         <View style={styles.header}>
           <TouchableOpacity activeOpacity={0.7} onPress={() => navigation.goBack()}>
-            <BackIcon width={24} height={24} fill={themeTextColor} color={themeTextColor} />
+            <BackIcon
+              width={scaleSize(24)}
+              height={scaleSize(24)}
+              fill={themeTextColor}
+              color={themeTextColor}
+            />
           </TouchableOpacity>
 
           <Text style={[styles.headerTitle, { color: themeTextColor }]}>
             {t('rewards_screen.header.title')}
           </Text>
         </View>
-        {/* TEMP BUTTON TO SHOW POPUP */}
-        <TouchableOpacity
-          style={{
-            marginVertical: 12,
-            padding: 12,
-            backgroundColor: '#FF9500',
-            borderRadius: 8,
-            alignItems: 'center',
-          }}
-          onPress={showPopup}
-        >
-          <Text style={{ color: 'white', fontWeight: 'bold', fontSize: 16 }}>
-            Show Rewards PopUp
-          </Text>
-        </TouchableOpacity>
 
         {/* Balance Section */}
         <View style={styles.balanceSection}>
@@ -120,7 +115,10 @@ const RewardsScreen = () => {
                     numberOfLines={1}
                     style={[
                       styles.dayAmtText,
-                      { color: isUpcoming ? themeTextColor : subTextColor },
+                      {
+                        color: isUpcoming ? themeTextColor : subTextColor,
+                        marginBottom: scaleSize(6),
+                      },
                     ]}
                   >
                     +
@@ -130,9 +128,19 @@ const RewardsScreen = () => {
                   </Text>
 
                   {item.done ? (
-                    <TickIcon width={16} height={16} fill={themeTextColor} color={themeTextColor} />
+                    <TickIcon
+                      width={scaleSize(16)}
+                      height={scaleSize(16)}
+                      fill={themeTextColor}
+                      color="#929596"
+                      style={{ marginBottom: scaleSize(6) }}
+                    />
                   ) : (
-                    <CoinIcon width={16} height={16} />
+                    <CoinIcon
+                      width={scaleSize(16)}
+                      height={scaleSize(16)}
+                      style={{ marginBottom: scaleSize(6) }}
+                    />
                   )}
 
                   <Text
@@ -151,7 +159,7 @@ const RewardsScreen = () => {
             })}
           </View>
 
-          <TouchableOpacity activeOpacity={0.8}>
+          <TouchableOpacity activeOpacity={0.8} onPress={showComingSoon}>
             <LinearGradient
               colors={['#CF2E4E', '#FF9500']}
               start={{ x: 0, y: 0 }}
@@ -178,6 +186,7 @@ const RewardsScreen = () => {
           themeTextColor={themeTextColor}
           isDark={isDark}
           bgColor={isDark ? '#212121' : colors.background.secondary}
+          onPress={showComingSoon}
         />
         <TaskItem
           Icon={BellIcon}
@@ -187,6 +196,7 @@ const RewardsScreen = () => {
           themeTextColor={themeTextColor}
           isDark={isDark}
           bgColor={isDark ? '#212121' : colors.background.secondary}
+          onPress={showComingSoon}
         />
         <TaskItem
           Icon={YTIcon}
@@ -196,6 +206,7 @@ const RewardsScreen = () => {
           themeTextColor={themeTextColor}
           isDark={isDark}
           bgColor={isDark ? '#212121' : colors.background.secondary}
+          onPress={showComingSoon}
         />
         <TaskItem
           Icon={InstaIcon}
@@ -205,6 +216,7 @@ const RewardsScreen = () => {
           themeTextColor={themeTextColor}
           isDark={isDark}
           bgColor={isDark ? '#212121' : colors.background.secondary}
+          onPress={showComingSoon}
         />
         <TaskItem
           Icon={FBIcon}
@@ -214,6 +226,7 @@ const RewardsScreen = () => {
           themeTextColor={themeTextColor}
           isDark={isDark}
           bgColor={isDark ? '#212121' : colors.background.secondary}
+          onPress={showComingSoon}
         />
         <TaskItem
           Icon={TwitterIcon}
@@ -223,15 +236,19 @@ const RewardsScreen = () => {
           themeTextColor={themeTextColor}
           isDark={isDark}
           bgColor={isDark ? '#212121' : colors.background.secondary}
+          onPress={showComingSoon}
         />
       </ScrollView>
-      {/* REWARDS CLAIMED POPUP MODAL */}
-      {popupVisible && <RewardsClaimedPopUp onClose={hidePopup} />}
+      <ComingSoonPopup
+        visible={comingSoonVisible}
+        message={t('common.coming_soon_popup.message')}
+        onClose={hideComingSoon}
+      />
     </SafeAreaView>
   );
 };
 
-const TaskItem = ({ Icon, title, reward, btnText, themeTextColor, bgColor }: any) => (
+const TaskItem = ({ Icon, title, reward, btnText, themeTextColor, bgColor, onPress }: any) => (
   <View style={[styles.taskContainer, { backgroundColor: bgColor }]}>
     <View style={styles.taskLeftSection}>
       <View style={styles.iconContainer}>
@@ -246,7 +263,7 @@ const TaskItem = ({ Icon, title, reward, btnText, themeTextColor, bgColor }: any
       </View>
     </View>
 
-    <TouchableOpacity activeOpacity={0.8}>
+    <TouchableOpacity activeOpacity={0.8} onPress={onPress}>
       <LinearGradient
         colors={['#CF2E4E', '#FF9500']}
         start={{ x: 0, y: 0 }}
@@ -261,48 +278,88 @@ const TaskItem = ({ Icon, title, reward, btnText, themeTextColor, bgColor }: any
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  scrollContent: { paddingHorizontal: 16, paddingTop: 10, paddingBottom: 40 },
-  header: { flexDirection: 'row', alignItems: 'center', marginBottom: 6, height: 24 },
-  headerTitle: { fontFamily: 'Roboto', fontWeight: '600', fontSize: 20, marginLeft: 10 },
-  balanceSection: { flexDirection: 'row', alignItems: 'center', marginTop: 10, marginBottom: 20 },
-  balanceTextGroup: { marginLeft: 12 },
-  balanceValue: { fontFamily: 'Roboto', fontWeight: '700', fontSize: 24, marginBottom: 8 },
-  balanceLabel: { fontFamily: 'Roboto', fontWeight: '400', fontSize: 14 },
-  frame1: { width: '100%', borderRadius: 6, padding: 16, marginBottom: 24 },
-  checkInText: { fontFamily: 'Roboto', fontSize: 16, fontWeight: '400', marginBottom: 16 },
+  scrollContent: {
+    paddingHorizontal: scaleSize(16),
+    paddingTop: scaleSize(10),
+    paddingBottom: scaleSize(40),
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: scaleSize(6),
+    height: scaleSize(24),
+  },
+  headerTitle: {
+    fontFamily: 'Roboto',
+    fontWeight: '600',
+    fontSize: scaleSize(20),
+    marginLeft: scaleSize(20),
+  },
+  balanceSection: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: scaleSize(10),
+    marginBottom: scaleSize(20),
+  },
+  balanceTextGroup: { marginLeft: scaleSize(12) },
+  balanceValue: {
+    fontFamily: 'Roboto',
+    fontWeight: '700',
+    fontSize: scaleSize(24),
+    marginBottom: scaleSize(8),
+  },
+  balanceLabel: { fontFamily: 'Roboto', fontWeight: '400', fontSize: scaleSize(14) },
+  frame1: { width: '100%', borderRadius: 6, padding: scaleSize(16), marginBottom: scaleSize(24) },
+  checkInText: {
+    fontFamily: 'Roboto',
+    fontSize: scaleSize(16),
+    fontWeight: '400',
+    marginBottom: scaleSize(16),
+  },
   daysContainer: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     width: '100%',
-    marginBottom: 16,
+    marginBottom: scaleSize(16),
   },
   dayBox: {
     flex: 1,
-    maxWidth: 51,
-    height: 81,
-    borderRadius: 6,
-    paddingVertical: 8,
+    maxWidth: scaleSize(51),
+    minHeight: scaleSize(81),
+    borderRadius: scaleSize(6),
+    paddingTop: scaleSize(8),
+    paddingBottom: scaleSize(8),
     alignItems: 'center',
-    justifyContent: 'space-between',
-    marginHorizontal: 2,
+    justifyContent: 'flex-start',
+    marginHorizontal: scaleSize(2),
   },
-  dayAmtText: { fontFamily: 'Roboto', fontSize: 15 },
-  dayLabelText: { fontFamily: 'Roboto', fontWeight: '400', fontSize: 13, textAlign: 'center' },
+  dayAmtText: { fontFamily: 'Roboto', fontSize: scaleSize(15) },
+  dayLabelText: {
+    fontFamily: 'Roboto',
+    fontWeight: '400',
+    fontSize: scaleSize(13),
+    textAlign: 'center',
+  },
   checkInButton: {
     width: '100%',
-    height: 35,
-    borderRadius: 25,
-    borderWidth: 1,
+    height: scaleSize(35),
+    borderRadius: scaleSize(25),
+    borderWidth: scaleSize(1),
     borderColor: '#CF2E4E',
     justifyContent: 'center',
     alignItems: 'center',
   },
-  checkInBtnText: { fontFamily: 'Roboto', fontSize: 16, fontWeight: 'bold' },
-  earnRewardsHeader: { fontFamily: 'Roboto', fontWeight: '600', fontSize: 20, marginBottom: 16 },
+  checkInBtnText: { fontFamily: 'Roboto', fontSize: scaleSize(16), fontWeight: 'bold' },
+  earnRewardsHeader: {
+    fontFamily: 'Roboto',
+    fontWeight: '600',
+    fontSize: scaleSize(20),
+    marginBottom: scaleSize(16),
+  },
   taskContainer: {
     width: '100%',
-    height: 78,
-    borderRadius: 10,
+    height: scaleSize(78),
+    borderRadius: scaleSize(10),
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -311,26 +368,26 @@ const styles = StyleSheet.create({
   },
   taskLeftSection: { flexDirection: 'row', alignItems: 'center' },
   iconContainer: {
-    width: 44,
-    height: 44,
+    width: scaleSize(44),
+    height: scaleSize(44),
     justifyContent: 'center',
     alignItems: 'center',
-    marginRight: 12,
+    marginRight: scaleSize(12),
   },
-  taskTitleText: { fontFamily: 'Roboto', fontSize: 15, fontWeight: '500' },
-  rewardRow: { flexDirection: 'row', alignItems: 'center', marginTop: 4 },
-  rewardValueText: { fontSize: 16, fontFamily: 'Roboto' },
+  taskTitleText: { fontFamily: 'Roboto', fontSize: scaleSize(15), fontWeight: '500' },
+  rewardRow: { flexDirection: 'row', alignItems: 'center', marginTop: scaleSize(4) },
+  rewardValueText: { fontSize: scaleSize(16), fontFamily: 'Roboto' },
   actionButton: {
-    width: 85,
-    height: 34,
-    borderRadius: 25,
+    width: scaleSize(85),
+    height: scaleSize(34),
+    borderRadius: scaleSize(25),
     justifyContent: 'center',
     alignItems: 'center',
-    borderWidth: 1,
+    borderWidth: scaleSize(1),
     borderColor: '#CF2E4E',
   },
-  actionBtnText: { fontFamily: 'Roboto', fontSize: 14, fontWeight: '700' },
-  rewardCoinIcon: { marginRight: 4 },
+  actionBtnText: { fontFamily: 'Roboto', fontSize: scaleSize(14), fontWeight: '700' },
+  rewardCoinIcon: { marginRight: scaleSize(4) },
 });
 
 export default RewardsScreen;

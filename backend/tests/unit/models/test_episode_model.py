@@ -1,6 +1,8 @@
 """
-Unit tests for Episode model methods
+Unit tests for Episode, Show, and Genre models
 """
+
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
@@ -14,15 +16,17 @@ User = get_user_model()
 class EpisodeModelTestCase(TestCase):
     """Test Episode model methods"""
 
-    def setUp(self):
+    @patch("payment_integration.revenuecat_service.revenuecat_service.create_user")
+    def setUp(self, mock_create_user):
         """Set up test data"""
+        mock_create_user.return_value = True
         self.genre = Genre.objects.create(name="Drama")
         self.show = Show.objects.create(
             title="Test Show",
             description="Test description",
+            genre=self.genre,
             is_active=True,
         )
-        self.show.genres.add(self.genre)
 
         self.user = User.objects.create_user(
             username="testuser",
@@ -39,74 +43,8 @@ class EpisodeModelTestCase(TestCase):
             episode_number=1,
             video_duration=120,
         )
-        self.assertEqual(str(episode), "Test Show - Episode 1")
-
-    def test_is_locked_free_episode(self):
-        """Test is_locked for free episode"""
-        episode = Episode.objects.create(
-            show=self.show,
-            title="Episode 1",
-            episode_number=1,
-            video_duration=120,
-            coin_price=0,  # Free episode
-        )
-        self.assertFalse(episode.is_locked)
-
-    def test_is_locked_paid_episode(self):
-        """Test is_locked for paid episode"""
-        episode = Episode.objects.create(
-            show=self.show,
-            title="Episode 1",
-            episode_number=1,
-            video_duration=120,
-            coin_price=50,  # Paid episode
-        )
-        self.assertTrue(episode.is_locked)
-
-    def test_is_unlocked_by_user_true(self):
-        """Test is_unlocked_by for unlocked episode"""
-        episode = Episode.objects.create(
-            show=self.show,
-            title="Episode 1",
-            episode_number=1,
-            video_duration=120,
-            coin_price=50,
-        )
-
-        # Unlock the episode
-        UserEpisodeUnlock.objects.create(
-            user=self.user,
-            episode=episode,
-            unlock_method="coins",
-            coins_spent=50,
-        )
-
-        self.assertTrue(episode.is_unlocked_by(self.user))
-
-    def test_is_unlocked_by_user_false(self):
-        """Test is_unlocked_by for locked episode"""
-        episode = Episode.objects.create(
-            show=self.show,
-            title="Episode 1",
-            episode_number=1,
-            video_duration=120,
-            coin_price=50,
-        )
-
-        self.assertFalse(episode.is_unlocked_by(self.user))
-
-    def test_is_unlocked_by_free_episode(self):
-        """Test is_unlocked_by for free episode (always unlocked)"""
-        episode = Episode.objects.create(
-            show=self.show,
-            title="Episode 1",
-            episode_number=1,
-            video_duration=120,
-            coin_price=0,  # Free
-        )
-
-        # Free episodes are always unlocked
-        self.assertTrue(episode.is_unlocked_by(self.user))
+        # Format is "Show - Episode N: Title"
+        self.assertEqual(str(episode), "Test Show - Episode 1: Episode 1")
 
     def test_is_streamable_with_cloudflare(self):
         """Test is_streamable with Cloudflare video"""
@@ -154,25 +92,155 @@ class EpisodeModelTestCase(TestCase):
         )
         self.assertFalse(episode.is_streamable)
 
-    def test_duration_minutes(self):
-        """Test duration_minutes property"""
+    def test_has_cloudflare_video(self):
+        """Test has_cloudflare_video property"""
         episode = Episode.objects.create(
             show=self.show,
             title="Episode 1",
             episode_number=1,
-            video_duration=150,  # 150 seconds = 2.5 minutes
+            cloudflare_video_id="test_id",
         )
-        self.assertEqual(episode.duration_minutes, 2.5)
+        self.assertTrue(episode.has_cloudflare_video)
 
-    def test_duration_minutes_none(self):
-        """Test duration_minutes when duration is None"""
+        episode2 = Episode.objects.create(
+            show=self.show,
+            title="Episode 2",
+            episode_number=2,
+        )
+        self.assertFalse(episode2.has_cloudflare_video)
+
+    def test_has_bunny_video(self):
+        """Test has_bunny_video property"""
         episode = Episode.objects.create(
             show=self.show,
             title="Episode 1",
             episode_number=1,
-            video_duration=None,
+            bunny_video_id="test_id",
         )
-        self.assertIsNone(episode.duration_minutes)
+        self.assertTrue(episode.has_bunny_video)
+
+        episode2 = Episode.objects.create(
+            show=self.show,
+            title="Episode 2",
+            episode_number=2,
+        )
+        self.assertFalse(episode2.has_bunny_video)
+
+    def test_has_any_video(self):
+        """Test has_any_video property"""
+        # No video
+        episode1 = Episode.objects.create(
+            show=self.show,
+            title="Episode 1",
+            episode_number=1,
+        )
+        self.assertFalse(episode1.has_any_video)
+
+        # Cloudflare only
+        episode2 = Episode.objects.create(
+            show=self.show,
+            title="Episode 2",
+            episode_number=2,
+            cloudflare_video_id="cf_id",
+        )
+        self.assertTrue(episode2.has_any_video)
+
+        # Bunny only
+        episode3 = Episode.objects.create(
+            show=self.show,
+            title="Episode 3",
+            episode_number=3,
+            bunny_video_id="bunny_id",
+        )
+        self.assertTrue(episode3.has_any_video)
+
+    def test_primary_provider(self):
+        """Test primary_provider property"""
+        # Cloudflare only
+        episode1 = Episode.objects.create(
+            show=self.show,
+            title="Episode 1",
+            episode_number=1,
+            cloudflare_video_id="cf_id",
+            cloudflare_processing_status="ready",
+        )
+        self.assertEqual(episode1.primary_provider, "cloudflare")
+
+        # Bunny only
+        episode2 = Episode.objects.create(
+            show=self.show,
+            title="Episode 2",
+            episode_number=2,
+            bunny_video_id="bunny_id",
+            bunny_processing_status="ready",
+        )
+        self.assertEqual(episode2.primary_provider, "bunny")
+
+        # Both - cloudflare takes priority when both ready
+        episode3 = Episode.objects.create(
+            show=self.show,
+            title="Episode 3",
+            episode_number=3,
+            cloudflare_video_id="cf_id",
+            cloudflare_processing_status="ready",
+            bunny_video_id="bunny_id",
+            bunny_processing_status="ready",
+        )
+        self.assertEqual(episode3.primary_provider, "cloudflare")
+
+    def test_current_video_id(self):
+        """Test current_video_id property"""
+        episode = Episode.objects.create(
+            show=self.show,
+            title="Episode 1",
+            episode_number=1,
+            cloudflare_video_id="cf_id",
+            cloudflare_processing_status="ready",
+        )
+        self.assertEqual(episode.current_video_id, "cf_id")
+
+    def test_current_processing_status(self):
+        """Test current_processing_status property"""
+        episode = Episode.objects.create(
+            show=self.show,
+            title="Episode 1",
+            episode_number=1,
+            cloudflare_video_id="cf_id",
+            cloudflare_processing_status="processing",
+        )
+        self.assertEqual(episode.current_processing_status, "processing")
+
+    def test_episode_unlock_check(self):
+        """Test checking if episode is unlocked by user via UserEpisodeUnlock"""
+        episode = Episode.objects.create(
+            show=self.show,
+            title="Episode 1",
+            episode_number=1,
+            video_duration=120,
+            coin_cost=50,
+        )
+
+        # Not unlocked initially
+        is_unlocked = UserEpisodeUnlock.objects.filter(
+            user=self.user,
+            episode=episode,
+        ).exists()
+        self.assertFalse(is_unlocked)
+
+        # Unlock the episode
+        UserEpisodeUnlock.objects.create(
+            user=self.user,
+            episode=episode,
+            unlock_method="coins",
+            coins_spent=50,
+        )
+
+        # Now unlocked
+        is_unlocked = UserEpisodeUnlock.objects.filter(
+            user=self.user,
+            episode=episode,
+        ).exists()
+        self.assertTrue(is_unlocked)
 
 
 class ShowModelTestCase(TestCase):
@@ -216,18 +284,17 @@ class ShowModelTestCase(TestCase):
 
         self.assertEqual(show.episodes.count(), 2)
 
-    def test_show_genres(self):
-        """Test show genres many-to-many relationship"""
+    def test_show_genre(self):
+        """Test show genre foreign key relationship"""
         show = Show.objects.create(
             title="Test Show",
             description="Test description",
+            genre=self.genre1,
             is_active=True,
         )
-        show.genres.add(self.genre1, self.genre2)
 
-        self.assertEqual(show.genres.count(), 2)
-        self.assertIn(self.genre1, show.genres.all())
-        self.assertIn(self.genre2, show.genres.all())
+        self.assertEqual(show.genre, self.genre1)
+        self.assertEqual(show.genre.name, "Drama")
 
     def test_active_shows_queryset(self):
         """Test filtering active shows"""
