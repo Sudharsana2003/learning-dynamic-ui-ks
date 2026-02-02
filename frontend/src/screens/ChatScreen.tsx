@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { useTheme } from '@/contexts/ThemeContext';
 import {
   View,
   TextInput,
@@ -7,9 +8,11 @@ import {
   ScrollView,
   Platform,
   KeyboardAvoidingView,
+  Keyboard,
   Image,
   ActivityIndicator,
   Alert,
+  Modal,
 } from 'react-native';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import * as ImagePicker from 'expo-image-picker';
@@ -49,6 +52,7 @@ interface DisplayMessage {
 }
 
 const ChatScreen: React.FC = () => {
+  const { colors } = useTheme();
   const navigation = useNavigation();
   const route = useRoute<ChatScreenRouteProp>();
   const { ticketId } = route.params;
@@ -61,6 +65,17 @@ const ChatScreen: React.FC = () => {
   const [sending, setSending] = useState(false);
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
   const [userInitial, setUserInitial] = useState('U');
+  const [isImagePreviewVisible, setIsImagePreviewVisible] = useState(false);
+  const [previewImageUri, setPreviewImageUri] = useState<string | null>(null);
+
+  // Scroll to bottom when keyboard opens
+  useEffect(() => {
+    const showSub = Keyboard.addListener('keyboardDidShow', () => {
+      scrollViewRef.current?.scrollToEnd({ animated: true });
+    });
+
+    return () => showSub.remove();
+  }, []);
 
   useEffect(() => {
     trackScreenView('Chat Screen');
@@ -173,8 +188,8 @@ const ChatScreen: React.FC = () => {
 
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ImagePicker.MediaTypeOptions.Images,
-        allowsEditing: true,
-        quality: 0.8,
+        allowsEditing: false,
+        quality: 1,
         base64: false,
       });
 
@@ -254,26 +269,41 @@ const ChatScreen: React.FC = () => {
 
   if (loading) {
     return (
-      <View style={[styles.safeArea, { justifyContent: 'center', alignItems: 'center' }]}>
+      <View
+        style={[
+          styles.safeArea,
+          {
+            backgroundColor: colors.background.primary,
+            justifyContent: 'center',
+            alignItems: 'center',
+          },
+        ]}
+      >
         <ActivityIndicator size="large" color="#CF2E4E" />
-        <GlobalText style={{ color: '#FFFFFF', marginTop: 16 }}>Loading messages...</GlobalText>
+        <GlobalText style={{ color: colors.text.primary, marginTop: 16 }}>
+          Loading messages...
+        </GlobalText>
       </View>
     );
   }
 
   return (
-    <View style={styles.safeArea}>
+    <View style={[styles.safeArea, { backgroundColor: colors.background.primary }]}>
       {/* ================= HEADER ================= */}
-      <View style={styles.fixedHeader}>
+      <View style={[styles.fixedHeader, { backgroundColor: colors.background.primary }]}>
         <View style={styles.logoContainer}>
           <Logo width={scaleSize(26)} height={scaleSize(36)} />
         </View>
         <Pressable style={styles.header} onPress={() => navigation.goBack()}>
           <View style={styles.headerRow}>
-            <LeftArrow width={scaleSize(8)} height={scaleSize(14)} />
-            <GlobalText style={[typography.heading1, styles.title]}>Ticket Details</GlobalText>
+            <LeftArrow width={scaleSize(8)} height={scaleSize(14)} color={colors.text.primary} />
+            <GlobalText style={[typography.heading1, styles.title, { color: colors.text.primary }]}>
+              Ticket Details
+            </GlobalText>
           </View>
-          <GlobalText style={styles.subtitle}>Track your support request</GlobalText>
+          <GlobalText style={[styles.subtitle, { color: colors.text.secondary }]}>
+            Track your support request
+          </GlobalText>
         </Pressable>
         <View style={styles.headerDivider} />
       </View>
@@ -281,114 +311,148 @@ const ChatScreen: React.FC = () => {
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        keyboardVerticalOffset={Platform.OS === 'ios' ? 45 : 0}
       >
-        <ScrollView
-          ref={scrollViewRef}
-          style={styles.messagesContainer}
-          contentContainerStyle={{ paddingBottom: 40 }}
-          onContentSizeChange={() => scrollViewRef.current?.scrollToEnd({ animated: true })}
-        >
-          {messages.map((msg) => (
-            <View key={msg.id}>
-              {/* 1. System Line */}
-              {msg.sender === 'System' && (
-                <View style={styles.systemContainer}>
-                  <GlobalText style={styles.systemText}>{msg.content}</GlobalText>
-                </View>
-              )}
+        <View style={{ flex: 1 }}>
+          <ScrollView
+            ref={scrollViewRef}
+            style={styles.messagesContainer}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="interactive"
+            onContentSizeChange={() => scrollViewRef.current?.scrollToEnd({ animated: true })}
+          >
+            {messages.map((msg) => (
+              <View key={msg.id}>
+                {/* 1. System Line */}
+                {msg.sender === 'System' && (
+                  <View style={styles.systemContainer}>
+                    <GlobalText style={[styles.systemText, { color: colors.text.secondary }]}>
+                      {msg.content}
+                    </GlobalText>
+                  </View>
+                )}
 
-              {/* 2. Time Line */}
-              {msg.sender === 'Time' && (
-                <GlobalText style={styles.timeLabel}>{msg.content}</GlobalText>
-              )}
+                {/* 2. Time Line */}
+                {msg.sender === 'Time' && (
+                  <GlobalText style={[styles.timeLabel, { color: colors.text.tertiary }]}>
+                    {msg.content}
+                  </GlobalText>
+                )}
 
-              {/* 3. User Comment */}
-              {msg.sender === 'User' && (
-                <View key={msg.id}>
-                  {/* TIMESTAMP */}
-                  {msg.time && <GlobalText style={styles.timeLabel}>{msg.time}</GlobalText>}
+                {/* 3. User Comment */}
+                {msg.sender === 'User' && (
+                  <View key={msg.id}>
+                    {/* TIMESTAMP */}
+                    {msg.time && (
+                      <GlobalText style={[styles.timeLabel, { color: colors.text.tertiary }]}>
+                        {msg.time}
+                      </GlobalText>
+                    )}
 
-                  {/* MESSAGE ROW */}
-                  <View style={styles.userRow}>
-                    <View style={{ alignItems: 'flex-end' }}>
-                      {/* TEXT BUBBLE */}
-                      {msg.content !== '' && (
-                        <View style={styles.userBubbleWrapper}>
-                          <LinearGradient
-                            colors={['#161616', '#CF2E4E']}
-                            start={{ x: 0.5, y: 0 }}
-                            end={{ x: 0.5, y: 1 }}
-                            style={styles.userBubbleGradient}
+                    {/* MESSAGE ROW */}
+                    <View style={styles.userOuterContainer}>
+                      <View style={styles.userMessageContent}>
+                        {/* TEXT BUBBLE */}
+                        {msg.content !== '' && (
+                          <View style={styles.userBubbleWrapper}>
+                            <LinearGradient
+                              colors={['#161616', '#CF2E4E']}
+                              start={{ x: 0.5, y: 0 }}
+                              end={{ x: 0.5, y: 1 }}
+                              style={styles.userBubbleGradient}
+                            >
+                              <GlobalText style={styles.userText}>{msg.content}</GlobalText>
+                            </LinearGradient>
+                          </View>
+                        )}
+
+                        {/* IMAGE ATTACHMENT */}
+                        {msg.image && (
+                          <Pressable
+                            onPress={() => {
+                              if (!msg.image) return;
+                              setPreviewImageUri(msg.image);
+
+                              setIsImagePreviewVisible(true);
+                            }}
+                            style={styles.userImageWrapper}
                           >
-                            <GlobalText style={styles.userText}>{msg.content}</GlobalText>
-                          </LinearGradient>
-                        </View>
-                      )}
+                            <Image
+                              source={{ uri: msg.image }}
+                              style={styles.userImage}
+                              resizeMode="cover"
+                            />
+                          </Pressable>
+                        )}
+                      </View>
+
+                      {/* USER AVATAR */}
+                      <View style={styles.userAvatarCircle}>
+                        <GlobalText style={styles.avatarLetter}>{msg.userInitial}</GlobalText>
+                      </View>
+                    </View>
+                  </View>
+                )}
+
+                {/* 4. Support Rep Comment */}
+                {msg.sender === 'Support' && (
+                  <View style={styles.supportRow}>
+                    <View style={[styles.avatarCircle, { borderColor: colors.border.primary }]}>
+                      <SupportAvatarIcon width={scaleSize(20)} height={scaleSize(20)} />
+                    </View>
+                    <View style={styles.supportBubble}>
+                      <GlobalText style={[styles.supportText, { color: '#FFF' }]}>
+                        {msg.content}
+                      </GlobalText>
 
                       {/* IMAGE ATTACHMENT */}
                       {msg.image && (
-                        <View style={styles.userImageWrapper}>
+                        <Pressable
+                          onPress={() => {
+                            if (!msg.image) return;
+                            setPreviewImageUri(msg.image);
+                            setIsImagePreviewVisible(true);
+                          }}
+                        >
                           <Image
                             source={{ uri: msg.image }}
-                            style={styles.userImage}
+                            style={[styles.userImage, { marginTop: 12 }]}
                             resizeMode="cover"
                           />
-                        </View>
+                        </Pressable>
                       )}
+
+                      {/* Status Container - Only show on last support message if ticket is not resolved */}
+                      {msg.isLastSupportMessage &&
+                        ticket &&
+                        ticket.status !== 'RESOLVED' &&
+                        ticket.status !== 'CLOSED' && (
+                          <View style={styles.statusContainer}>
+                            <Pressable style={styles.statusBtn} disabled>
+                              <UnresolvedIcon width={scaleSize(24)} height={scaleSize(24)} />
+                              <GlobalText style={[styles.statusBtnText, { color: '#FFF' }]}>
+                                Unresolved
+                              </GlobalText>
+                            </Pressable>
+                            <View style={styles.verticalDivider} />
+                            <Pressable style={styles.statusBtn} onPress={handleResolveTicket}>
+                              <ResolvedIcon width={scaleSize(24)} height={scaleSize(24)} />
+                              <GlobalText style={[styles.statusBtnText, { color: '#FFF' }]}>
+                                Resolved
+                              </GlobalText>
+                            </Pressable>
+                          </View>
+                        )}
                     </View>
-
-                    {/* USER AVATAR */}
-                    <View style={styles.userAvatarCircle}>
-                      <GlobalText style={styles.avatarLetter}>{msg.userInitial}</GlobalText>
-                    </View>
                   </View>
-                </View>
-              )}
-
-              {/* 4. Support Rep Comment */}
-              {msg.sender === 'Support' && (
-                <View style={styles.supportRow}>
-                  <View style={styles.avatarCircle}>
-                    <SupportAvatarIcon width={scaleSize(20)} height={scaleSize(20)} />
-                  </View>
-                  <View style={styles.supportBubble}>
-                    <GlobalText style={styles.supportText}>{msg.content}</GlobalText>
-
-                    {/* IMAGE ATTACHMENT */}
-                    {msg.image && (
-                      <Image
-                        source={{ uri: msg.image }}
-                        style={[styles.userImage, { marginTop: 12 }]}
-                        resizeMode="cover"
-                      />
-                    )}
-
-                    {/* Status Container - Only show on last support message if ticket is not resolved */}
-                    {msg.isLastSupportMessage &&
-                      ticket &&
-                      ticket.status !== 'RESOLVED' &&
-                      ticket.status !== 'CLOSED' && (
-                        <View style={styles.statusContainer}>
-                          <Pressable style={styles.statusBtn} disabled>
-                            <UnresolvedIcon width={scaleSize(24)} height={scaleSize(24)} />
-                            <GlobalText style={styles.statusBtnText}>Unresolved</GlobalText>
-                          </Pressable>
-                          <View style={styles.verticalDivider} />
-                          <Pressable style={styles.statusBtn} onPress={handleResolveTicket}>
-                            <ResolvedIcon width={scaleSize(24)} height={scaleSize(24)} />
-                            <GlobalText style={styles.statusBtnText}>Resolved</GlobalText>
-                          </Pressable>
-                        </View>
-                      )}
-                  </View>
-                </View>
-              )}
-            </View>
-          ))}
-        </ScrollView>
+                )}
+              </View>
+            ))}
+          </ScrollView>
+        </View>
 
         {/* ================= FOOTER ================= */}
-        <View style={styles.footerSection}>
+        <View style={[styles.footerSection, { backgroundColor: colors.background.primary }]}>
           {/* Selected Image Preview */}
           {selectedImage && (
             <View style={styles.selectedImageContainer}>
@@ -404,19 +468,24 @@ const ChatScreen: React.FC = () => {
           )}
 
           <View style={styles.chatBarLayout}>
-            <View style={styles.inputWrapper}>
+            <View style={[styles.inputWrapper, { backgroundColor: colors.background.secondary }]}>
               <TextInput
                 value={message}
                 onChangeText={setMessage}
                 placeholder="Add a comment..."
-                placeholderTextColor="#999"
-                style={styles.textInput}
+                placeholderTextColor={colors.text.tertiary}
+                style={[
+                  styles.textInput,
+                  {
+                    color: colors.background.primary === '#FFFFFF' ? '#000' : '#FFF',
+                  },
+                ]}
                 multiline
                 maxLength={500}
               />
             </View>
             <Pressable
-              style={styles.sendButton}
+              style={[styles.sendButton, { backgroundColor: colors.background.secondary }]}
               onPress={handleSendMessage}
               disabled={sending || (!message.trim() && !selectedImage)}
             >
@@ -426,36 +495,49 @@ const ChatScreen: React.FC = () => {
                 <SendArrowIcon width={scaleSize(22)} height={scaleSize(22)} />
               )}
             </Pressable>
-            <Pressable style={styles.plusButton} onPress={handleImagePick}>
+            <Pressable
+              style={[styles.plusButton, { backgroundColor: colors.background.secondary }]}
+              onPress={handleImagePick}
+            >
               <PlusIcon width={scaleSize(22)} height={scaleSize(22)} />
             </Pressable>
           </View>
         </View>
       </KeyboardAvoidingView>
+      {/* ================= IMAGE PREVIEW MODAL ================= */}
+      <Modal visible={isImagePreviewVisible} transparent animationType="fade">
+        <Pressable style={styles.imageModalOverlay} onPress={() => setIsImagePreviewVisible(false)}>
+          {previewImageUri && (
+            <Image
+              source={{ uri: previewImageUri }}
+              style={styles.fullScreenImage}
+              resizeMode="contain"
+            />
+          )}
+        </Pressable>
+      </Modal>
     </View>
   );
 };
 
 const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: '#0f0f0f' },
+  safeArea: { flex: 1 },
   fixedHeader: {
     paddingHorizontal: scaleSize(20),
     paddingTop: scaleSize(30),
-    backgroundColor: '#0f0f0f',
   },
   logoContainer: { alignSelf: 'flex-start', marginBottom: scaleSize(16) },
   header: { marginBottom: scaleSize(15) },
   headerRow: { flexDirection: 'row', alignItems: 'center', gap: scaleSize(8) },
-  title: { color: '#FFFFFF' },
+  title: {},
   subtitle: {
-    color: '#FFFFFF',
     fontSize: scaleSize(14),
     marginTop: scaleSize(8),
     marginLeft: scaleSize(16),
     opacity: 0.8,
   },
   headerDivider: {
-    height: 1,
+    height: scaleSize(1),
     backgroundColor: '#1A1A1A',
     marginTop: scaleSize(15),
     width: '100%',
@@ -469,187 +551,185 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   systemText: {
-    color: '#E0E0E0',
-    fontSize: 14,
+    fontSize: scaleSize(14),
     textAlign: 'center',
-    paddingHorizontal: 30,
-    lineHeight: 20,
+    paddingHorizontal: scaleSize(30),
+    lineHeight: scaleSize(20),
   },
 
   timeLabel: {
     color: '#666',
-    fontSize: 11,
+    fontSize: scaleSize(11),
     textAlign: 'center',
-    marginVertical: 15,
-  },
-
-  userRow: {
-    flexDirection: 'row',
-    alignSelf: 'flex-end',
-    alignItems: 'flex-start',
-    gap: 10,
-    marginBottom: 10,
-  },
-  userBubble: {
-    width: 138,
-    minHeight: 44,
-    borderTopLeftRadius: 16,
-    borderTopRightRadius: 6,
-    borderBottomRightRadius: 16,
-    borderBottomLeftRadius: 16,
-    paddingVertical: 10,
-    paddingHorizontal: 19,
-    justifyContent: 'center',
+    marginVertical: scaleSize(15),
   },
   userText: {
     color: '#FFF',
     fontFamily: 'Arial',
     fontWeight: '400',
     fontStyle: 'normal',
-    fontSize: 16,
-    lineHeight: 24,
+    fontSize: scaleSize(16),
+    lineHeight: scaleSize(24),
     letterSpacing: 0,
   },
   avatarCircle: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: scaleSize(32),
+    height: scaleSize(32),
+    borderRadius: scaleSize(16),
     backgroundColor: '#364153',
-    borderWidth: 1.5,
-    borderColor: '#FFFFFF',
+    borderWidth: scaleSize(1.5),
     justifyContent: 'center',
     alignItems: 'center',
   },
   avatarLetter: {
     color: '#FFF',
-    fontSize: 16,
+    fontSize: scaleSize(16),
     fontWeight: '700',
     fontFamily: 'Arial',
   },
 
-  supportRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, marginBottom: 10 },
+  supportRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: scaleSize(10),
+    marginBottom: scaleSize(10),
+  },
   supportBubble: {
     flex: 1,
     backgroundColor: '#161616',
-    borderRadius: 16,
-    padding: 16,
+    borderRadius: scaleSize(16),
+    padding: scaleSize(16),
   },
   supportText: {
     color: '#BBB',
     fontFamily: 'Arial',
     fontWeight: '400',
     fontStyle: 'normal',
-    fontSize: 16,
-    lineHeight: 24,
+    fontSize: scaleSize(16),
+    lineHeight: scaleSize(24),
     letterSpacing: 0,
   },
 
   statusContainer: {
     flexDirection: 'row',
-    marginTop: 10,
+    marginTop: scaleSize(10),
     justifyContent: 'space-around',
     alignItems: 'center',
   },
-  statusBtn: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  statusBtnText: { color: '#BBB', fontSize: 13 },
-  verticalDivider: { width: 1, height: 40, backgroundColor: '#262626' },
+  statusBtn: { flexDirection: 'row', alignItems: 'center', gap: scaleSize(10) },
+  statusBtnText: { color: '#BBB', fontSize: scaleSize(13) },
+  verticalDivider: { width: scaleSize(1), height: scaleSize(40), backgroundColor: '#262626' },
 
   footerSection: {
-    paddingHorizontal: 20,
-    paddingTop: 12,
-    paddingBottom: Platform.OS === 'ios' ? 24 : 32,
-    backgroundColor: '#0f0f0f',
+    paddingHorizontal: scaleSize(20),
+    paddingTop: scaleSize(12),
+    paddingBottom: Platform.OS === 'ios' ? scaleSize(24) : scaleSize(32),
   },
   selectedImageContainer: {
-    marginBottom: 12,
+    marginBottom: scaleSize(12),
     alignSelf: 'flex-start',
     position: 'relative',
   },
   selectedImagePreview: {
-    width: 80,
-    height: 80,
-    borderRadius: 8,
+    width: scaleSize(80),
+    height: scaleSize(80),
+    borderRadius: scaleSize(8),
   },
   removeImageButton: {
     position: 'absolute',
-    top: -8,
-    right: -8,
-    width: 24,
-    height: 24,
-    borderRadius: 12,
+    top: scaleSize(-8),
+    right: scaleSize(-8),
+    width: scaleSize(24),
+    height: scaleSize(24),
+    borderRadius: scaleSize(12),
     backgroundColor: '#FF3B30',
     justifyContent: 'center',
     alignItems: 'center',
   },
   removeImageText: {
     color: '#FFF',
-    fontSize: 18,
+    fontSize: scaleSize(18),
     fontWeight: '700',
   },
-  chatBarLayout: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  chatBarLayout: { flexDirection: 'row', alignItems: 'center', gap: scaleSize(10) },
   inputWrapper: {
     flex: 1,
-    minHeight: 44,
-    maxHeight: 100,
+    minHeight: scaleSize(44),
+    maxHeight: scaleSize(100),
     backgroundColor: '#FFF',
-    borderRadius: 12,
-    paddingHorizontal: 16,
+    borderRadius: scaleSize(12),
+    paddingHorizontal: scaleSize(16),
     justifyContent: 'center',
   },
-  textInput: { flex: 1, color: '#000', fontSize: 14 },
+  textInput: { flex: 1, color: '#000', fontSize: scaleSize(14) },
   sendButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: scaleSize(44),
+    height: scaleSize(44),
+    borderRadius: scaleSize(22),
     backgroundColor: '#FFF',
     justifyContent: 'center',
     alignItems: 'center',
   },
   plusButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: scaleSize(44),
+    height: scaleSize(44),
+    borderRadius: scaleSize(22),
     backgroundColor: '#FFF',
     justifyContent: 'center',
     alignItems: 'center',
   },
   userAvatarCircle: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: scaleSize(32),
+    height: scaleSize(32),
+    borderRadius: scaleSize(16),
     backgroundColor: '#364153',
     justifyContent: 'center',
     alignItems: 'center',
   },
-
-  userBubbleWrapper: {
-    width: 138,
-    minHeight: 44,
-    borderTopLeftRadius: 16,
-    borderTopRightRadius: 6,
-    borderBottomRightRadius: 16,
-    borderBottomLeftRadius: 16,
-    overflow: 'hidden',
-  },
   userImageWrapper: {
-    marginTop: 6,
-    borderRadius: 12,
+    marginTop: scaleSize(6),
+    borderRadius: scaleSize(12),
     overflow: 'hidden',
-  },
-
-  userBubbleGradient: {
-    flex: 1,
-    paddingTop: 10,
-    paddingRight: 19,
-    paddingBottom: 10,
-    paddingLeft: 19,
-    justifyContent: 'center',
   },
 
   userImage: {
-    width: 130,
-    height: 286,
-    borderRadius: 12,
+    width: scaleSize(130),
+    height: scaleSize(286),
+    borderRadius: scaleSize(12),
+  },
+  imageModalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.9)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+
+  fullScreenImage: {
+    width: '100%',
+    height: '100%',
+  },
+  userOuterContainer: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    alignItems: 'flex-start',
+    width: '100%',
+    gap: scaleSize(10),
+    marginBottom: scaleSize(10),
+  },
+  userMessageContent: {
+    alignItems: 'flex-end',
+    flexShrink: 1,
+    maxWidth: '80%',
+  },
+  userBubbleWrapper: {
+    borderRadius: 16,
+    borderTopRightRadius: 4,
+    overflow: 'hidden',
+  },
+  userBubbleGradient: {
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+    justifyContent: 'center',
   },
 });
 

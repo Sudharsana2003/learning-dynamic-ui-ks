@@ -18,6 +18,7 @@ import {
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useTheme } from '@/contexts/ThemeContext';
 
 import GlobalText from '../components/common/GlobalText';
 import { typography } from '../theme/typography';
@@ -68,6 +69,7 @@ type TicketDetailsScreenNavigationProp = NativeStackNavigationProp<
 >;
 
 const TicketDetailsScreen: React.FC = () => {
+  const { colors, isDark } = useTheme();
   const navigation = useNavigation<TicketDetailsScreenNavigationProp>();
   const route = useRoute<TicketDetailsScreenRouteProp>();
   const { ticketId } = route.params;
@@ -134,27 +136,27 @@ const TicketDetailsScreen: React.FC = () => {
 
   /** ================= FOOTER ================= */
   const Footer = (
-    <View style={styles.footerSection}>
-      <GlobalText style={styles.footerNote}>
+    <View style={[styles.footerSection, { backgroundColor: colors.background.primary }]}>
+      <GlobalText style={[styles.footerNote, { color: colors.text.primary }]}>
         A customer service representative will reply within 24 hours.
       </GlobalText>
 
       <View style={styles.chatBarLayout}>
         <Pressable
-          style={styles.inputWrapper}
+          style={[styles.inputWrapper, { backgroundColor: colors.background.secondary }]}
           onPress={() => navigation.navigate('ChatScreen', { ticketId })}
         >
           <TextInput
             placeholder="Add a comment..."
             placeholderTextColor="#999"
-            style={styles.textInput}
+            style={[styles.textInput, { color: colors.text.primary }]}
             editable={false}
             pointerEvents="none"
           />
         </Pressable>
 
         <Pressable
-          style={styles.sendButton}
+          style={[styles.sendButton, { backgroundColor: colors.background.secondary }]}
           onPress={() => navigation.navigate('ChatScreen', { ticketId })}
         >
           <SendArrowIcon width={scaleSize(22)} height={scaleSize(22)} />
@@ -191,8 +193,18 @@ const TicketDetailsScreen: React.FC = () => {
       scrollEnabled={keyboardOpen}
     >
       {/* STATUS TIMELINE */}
-      <View style={styles.timelineCard}>
-        <GlobalText style={styles.timelineTitle}>Status Timeline</GlobalText>
+      <View
+        style={[
+          styles.timelineCard,
+          {
+            backgroundColor: colors.background.secondary,
+            borderColor: colors.border.primary,
+          },
+        ]}
+      >
+        <GlobalText style={[styles.timelineTitle, { color: colors.text.primary }]}>
+          Status Timeline
+        </GlobalText>
 
         {ticketData.status_history &&
           ticketData.status_history.map((historyItem) => {
@@ -222,8 +234,11 @@ const TicketDetailsScreen: React.FC = () => {
                   </View>
 
                   <View style={styles.textGroup}>
-                    <GlobalText style={styles.mainStatusText}>{historyItem.description}</GlobalText>
-                    <GlobalText style={styles.subStatusText}>
+                    <GlobalText style={[styles.mainStatusText, { color: colors.text.primary }]}>
+                      {historyItem.description}
+                    </GlobalText>
+
+                    <GlobalText style={[styles.subStatusText, { color: colors.text.secondary }]}>
                       {formatDate(historyItem.created_at)}
                     </GlobalText>
                   </View>
@@ -235,7 +250,13 @@ const TicketDetailsScreen: React.FC = () => {
 
       {/* DETAILS CARD */}
       <View
-        style={styles.detailsCardContainer}
+        style={[
+          styles.detailsCardContainer,
+          {
+            backgroundColor: colors.background.secondary,
+            borderColor: colors.border.primary,
+          },
+        ]}
         onLayout={(e: LayoutChangeEvent) => setContainerHeight(e.nativeEvent.layout.height)}
       >
         {contentHeight > containerHeight && (
@@ -261,24 +282,40 @@ const TicketDetailsScreen: React.FC = () => {
         >
           {ticketData.feedback_id && (
             <View style={styles.detailItem}>
-              <GlobalText style={styles.detailLabel}>Feedback ID</GlobalText>
-              <GlobalText style={styles.detailValue}>{ticketData.feedback_id}</GlobalText>
+              <GlobalText style={[styles.detailLabel, { color: colors.text.secondary }]}>
+                Feedback ID
+              </GlobalText>
+
+              <GlobalText style={[styles.detailValue, { color: colors.text.primary }]}>
+                {ticketData.feedback_id}
+              </GlobalText>
             </View>
           )}
 
           <View style={styles.detailItem}>
-            <GlobalText style={styles.detailLabel}>Issue Type</GlobalText>
-            <GlobalText style={styles.detailValue}>{ticketData.issue_category_name}</GlobalText>
+            <GlobalText style={[styles.detailLabel, { color: colors.text.secondary }]}>
+              Issue Type
+            </GlobalText>
+
+            <GlobalText style={[styles.detailValue, { color: colors.text.primary }]}>
+              {ticketData.issue_category_name}
+            </GlobalText>
           </View>
 
           <View style={styles.detailItem}>
-            <GlobalText style={styles.detailLabel}>Description</GlobalText>
-            <GlobalText style={styles.detailValue}>{ticketData.ticket_description}</GlobalText>
+            <GlobalText style={[styles.detailLabel, { color: colors.text.secondary }]}>
+              Description
+            </GlobalText>
+            <GlobalText style={[styles.detailValue, { color: colors.text.primary }]}>
+              {ticketData.ticket_description}
+            </GlobalText>
           </View>
 
           {ticketData.images && ticketData.images.length > 0 && (
             <View style={styles.detailItem}>
-              <GlobalText style={styles.detailLabel}>Uploaded Images</GlobalText>
+              <GlobalText style={[styles.detailLabel, { color: colors.text.secondary }]}>
+                Uploaded Images
+              </GlobalText>
               {ticketData.images.map((img, idx) => (
                 <Image
                   key={img.id}
@@ -291,8 +328,12 @@ const TicketDetailsScreen: React.FC = () => {
           )}
 
           <View style={styles.detailItem}>
-            <GlobalText style={styles.detailLabel}>Email</GlobalText>
-            <GlobalText style={styles.detailValue}>{ticketData.email}</GlobalText>
+            <GlobalText style={[styles.detailLabel, { color: colors.text.secondary }]}>
+              Email
+            </GlobalText>
+            <GlobalText style={[styles.detailValue, { color: colors.text.primary }]}>
+              {ticketData.email}
+            </GlobalText>
           </View>
         </ScrollView>
       </View>
@@ -300,22 +341,29 @@ const TicketDetailsScreen: React.FC = () => {
   );
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['left', 'right']}>
-      <StatusBar barStyle="light-content" />
+    <SafeAreaView
+      style={[styles.safeArea, { backgroundColor: colors.background.primary }]}
+      edges={['left', 'right']}
+    >
+      <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
 
       {/* ================= HEADER ================= */}
-      <View style={styles.fixedHeader}>
+      <View style={[styles.fixedHeader, { backgroundColor: colors.background.primary }]}>
         <View style={styles.logoContainer}>
           <Logo width={scaleSize(26)} height={scaleSize(36)} />
         </View>
 
         <Pressable style={styles.header} onPress={() => navigation.goBack()}>
           <View style={styles.headerRow}>
-            <LeftArrow width={scaleSize(8)} height={scaleSize(14)} />
-            <GlobalText style={[typography.heading1, styles.title]}>Ticket Details</GlobalText>
+            <LeftArrow width={scaleSize(8)} height={scaleSize(14)} color={colors.text.primary} />
+            <GlobalText style={[typography.heading1, styles.title, { color: colors.text.primary }]}>
+              Ticket Details
+            </GlobalText>
           </View>
 
-          <GlobalText style={styles.subtitle}>Track your support request</GlobalText>
+          <GlobalText style={[styles.subtitle, { color: colors.text.secondary }]}>
+            Track your support request
+          </GlobalText>
         </Pressable>
       </View>
 
@@ -345,11 +393,10 @@ const TicketDetailsScreen: React.FC = () => {
 };
 
 const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: '#0f0f0f' },
+  safeArea: { flex: 1 },
   fixedHeader: {
     paddingHorizontal: scaleSize(20),
     paddingTop: scaleSize(30),
-    backgroundColor: '#0f0f0f',
     zIndex: 10,
   },
   keyboardContainer: { flex: 1 },
@@ -360,7 +407,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: scaleSize(20),
   },
   loadingText: {
-    color: '#FFFFFF',
     fontSize: scaleSize(16),
     marginTop: scaleSize(16),
   },
@@ -374,23 +420,20 @@ const styles = StyleSheet.create({
   logoContainer: { alignSelf: 'flex-start', marginBottom: scaleSize(16) },
   header: { marginBottom: scaleSize(15) },
   headerRow: { flexDirection: 'row', alignItems: 'center', gap: scaleSize(8) },
-  title: { color: '#FFFFFF' },
+  title: {},
   subtitle: {
-    color: '#FFFFFF',
     fontSize: scaleSize(14),
     marginTop: scaleSize(8),
     marginLeft: scaleSize(16),
   },
   timelineCard: {
-    backgroundColor: '#1A1A1A',
     borderRadius: 16,
     borderWidth: 2,
-    borderColor: '#F3E8FF',
     padding: 16,
     marginBottom: 16,
     marginTop: 4,
   },
-  timelineTitle: { fontSize: 20, color: '#FFFFFF', fontWeight: '700', marginBottom: 8 },
+  timelineTitle: { fontSize: 20, fontWeight: '700', marginBottom: 8 },
   statusRowContainer: { marginBottom: 10 },
   statusRow: { flexDirection: 'row', alignItems: 'center' },
   outerCircle: {
@@ -411,12 +454,11 @@ const styles = StyleSheet.create({
   },
   exclamationDot: { width: 2, height: 2, backgroundColor: '#155DFC', borderRadius: 1 },
   textGroup: { marginLeft: 12 },
-  mainStatusText: { fontSize: 16, color: '#FFFFFF', fontWeight: '400' },
-  subStatusText: { fontSize: 14, color: '#FFFFFF' },
+  mainStatusText: { fontSize: 16, fontWeight: '400' },
+  subStatusText: { fontSize: 14 },
   detailsCardContainer: {
     minHeight: 200,
     maxHeight: 280,
-    backgroundColor: '#1A1A1A',
     borderRadius: 16,
     borderWidth: 2,
     borderColor: '#F3E8FF',
@@ -428,13 +470,12 @@ const styles = StyleSheet.create({
   customScrollTrack: { position: 'absolute', right: 6, top: 16, bottom: 16, width: 6, zIndex: 10 },
   customScrollHandle: { width: 6, backgroundColor: '#949494', borderRadius: 3, minHeight: 20 },
   detailItem: { marginBottom: 16 },
-  detailLabel: { color: '#FFFFFF', fontSize: 14, marginBottom: 6 },
-  detailValue: { fontSize: 16, color: '#FFFFFF', fontWeight: '500' },
+  detailLabel: { fontSize: 14, marginBottom: 6 },
+  detailValue: { fontSize: 16, fontWeight: '500' },
   imageContainer: { marginTop: 12 },
   imagePlaceholder: {
     width: 100,
     height: 120,
-    backgroundColor: '#333',
     borderRadius: 8,
     marginTop: 8,
   },
@@ -442,22 +483,19 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingTop: 12,
     paddingBottom: Platform.OS === 'ios' ? 24 : 32,
-    backgroundColor: '#0f0f0f',
   },
-  footerNote: { textAlign: 'center', color: '#FFFFFF', fontSize: 13, marginBottom: 16 },
+  footerNote: { textAlign: 'center', fontSize: 13, marginBottom: 16 },
   chatBarLayout: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 4 },
   plusButton: {
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: '#FFF',
     justifyContent: 'center',
     alignItems: 'center',
   },
   inputWrapper: {
     flex: 1,
     height: 44,
-    backgroundColor: '#FFF',
     borderRadius: 12,
     flexDirection: 'row',
     alignItems: 'center',
@@ -468,7 +506,6 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: '#FFF',
     justifyContent: 'center',
     alignItems: 'center',
   },

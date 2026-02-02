@@ -45,7 +45,26 @@ const SupportTicketScreen = () => {
   const [showSuccessPopup, setShowSuccessPopup] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+  const handleEmailChange = (value: string) => {
+    setEmail(value);
+    if (errorMessage && validateEmail(value)) {
+      setErrorMessage('');
+    }
+  };
 
+  const handleCategoryChange = (value: string) => {
+    setCategory(value);
+    if (errorMessage && value) {
+      setErrorMessage('');
+    }
+  };
+
+  const handleDescriptionChange = (value: string) => {
+    setDescription(value);
+    if (errorMessage && value.trim()) {
+      setErrorMessage('');
+    }
+  };
   // Categories state
   const [categories, setCategories] = useState<IssueCategory[]>([]);
   const [categoriesLoading, setCategoriesLoading] = useState(true);
@@ -97,7 +116,26 @@ const SupportTicketScreen = () => {
   };
 
   const handleSubmit = async () => {
-    if (!isFormValid() || isSubmitting) {
+    if (isSubmitting) return;
+
+    // Validation
+    if (!email.trim()) {
+      setErrorMessage('Email address is required');
+      return;
+    }
+
+    if (!validateEmail(email)) {
+      setErrorMessage('Please enter a valid email address');
+      return;
+    }
+
+    if (!category) {
+      setErrorMessage('Issue category is required');
+      return;
+    }
+
+    if (!description.trim()) {
+      setErrorMessage('Description is required');
       return;
     }
 
@@ -112,44 +150,22 @@ const SupportTicketScreen = () => {
 
       if (images.length > 0) {
         images.forEach((imageUri, index) => {
-          const imageFile = {
+          formData.append('images', {
             uri: imageUri,
             type: 'image/jpeg',
             name: `screenshot_${index}.jpg`,
-          } as any;
-          formData.append('images', imageFile);
+          } as any);
         });
       }
 
-      const response = await createSupportTicket(formData);
-
-      await trackEvent('support_ticket_submitted', {
-        category,
-        has_images: images.length > 0,
-        image_count: images.length,
-        description_length: description.length,
-        ticket_id: response.ticket.id,
-        success: true,
-      });
-
+      await createSupportTicket(formData);
       setShowSuccessPopup(true);
     } catch (error: any) {
-      console.error('Failed to submit support ticket:', error);
-
-      const errorMsg =
+      setErrorMessage(
         error?.response?.data?.message ||
-        error?.response?.data?.error ||
-        error?.message ||
-        'Failed to submit ticket. Please try again.';
-
-      setErrorMessage(errorMsg);
-
-      await trackEvent('support_ticket_failed', {
-        category,
-        has_images: images.length > 0,
-        image_count: images.length,
-        error_message: errorMsg,
-      });
+          error?.message ||
+          'Failed to submit ticket. Please try again.'
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -201,7 +217,7 @@ const SupportTicketScreen = () => {
             label={t('support_ticket.email_label', 'Email address')}
             placeholder={t('support_ticket.email_placeholder', 'Enter your email')}
             value={email}
-            onChangeText={setEmail}
+            onChangeText={handleEmailChange}
             keyboardType="email-address"
             autoCapitalize="none"
           />
@@ -219,7 +235,7 @@ const SupportTicketScreen = () => {
                 : []
             }
             value={category}
-            onValueChange={setCategory}
+            onValueChange={handleCategoryChange}
           />
 
           <FormInput
@@ -229,7 +245,7 @@ const SupportTicketScreen = () => {
               'Describe your issue in detail..'
             )}
             value={description}
-            onChangeText={setDescription}
+            onChangeText={handleDescriptionChange}
             multiline
             numberOfLines={6}
           />
@@ -241,28 +257,23 @@ const SupportTicketScreen = () => {
             maxImages={3}
           />
 
+          {/* Submit Button */}
           {errorMessage ? (
-            <View style={styles.errorContainer}>
-              <GlobalText style={[styles.errorText, { color: colors.status.error }]}>
+            <View style={styles.submitErrorContainer}>
+              <GlobalText style={[styles.submitErrorText, { color: colors.status.error }]}>
                 {errorMessage}
               </GlobalText>
             </View>
           ) : null}
 
-          {/* Submit Button */}
           <TouchableOpacity
-            style={[
-              styles.submitButton,
-              (!isFormValid() || isSubmitting) && styles.submitButtonDisabled,
-            ]}
+            style={styles.submitButton}
             onPress={handleSubmit}
             activeOpacity={0.8}
-            disabled={!isFormValid() || isSubmitting}
+            disabled={isSubmitting}
           >
             <LinearGradient
-              colors={
-                isFormValid() && !isSubmitting ? ['#CF2E4E', '#FF6B35'] : ['#4A4A4A', '#3A3A3A']
-              }
+              colors={['#CF2E4E', '#FF6B35']}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 0 }}
               style={styles.submitGradient}
@@ -358,6 +369,16 @@ const createStyles = (colors: ThemeColors) =>
     },
     errorText: {
       color: '#CF2E4E',
+      fontSize: scaleSize(14),
+      textAlign: 'center',
+    },
+    submitErrorContainer: {
+      marginTop: scaleSize(12),
+      marginBottom: scaleSize(8),
+      alignItems: 'center',
+    },
+
+    submitErrorText: {
       fontSize: scaleSize(14),
       textAlign: 'center',
     },

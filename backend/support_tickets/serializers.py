@@ -194,6 +194,8 @@ class SupportTicketDetailSerializer(serializers.ModelSerializer):
 class SupportTicketCreateSerializer(serializers.ModelSerializer):
     """Serializer for creating support tickets from the app (authenticated users)."""
 
+    email = serializers.EmailField(required=True)
+
     images = serializers.ListField(
         child=serializers.ImageField(),
         write_only=True,
@@ -236,6 +238,7 @@ class SupportTicketCreateSerializer(serializers.ModelSerializer):
 class WebSupportTicketSerializer(serializers.ModelSerializer):
     """Serializer for creating support tickets from web (anonymous submissions)."""
 
+    email = serializers.EmailField(required=True)
     images = serializers.ListField(
         child=serializers.ImageField(),
         write_only=True,

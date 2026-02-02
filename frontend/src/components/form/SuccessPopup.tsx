@@ -46,7 +46,7 @@ const SuccessPopup: React.FC<SuccessPopupProps> = ({
         </View>
 
         {/* Title */}
-        <GlobalText style={styles.title}>{title}</GlobalText>
+        <GlobalText style={[styles.title, { color: colors.text.primary }]}>{title}</GlobalText>
 
         {/* Message */}
         <GlobalText style={[styles.message, { color: colors.text.muted }]}>{message}</GlobalText>
@@ -59,7 +59,9 @@ const SuccessPopup: React.FC<SuccessPopupProps> = ({
             end={{ x: 1, y: 0 }}
             style={styles.button}
           >
-            <GlobalText style={styles.buttonText}>{buttonText}</GlobalText>
+            <GlobalText style={[styles.buttonText, { color: colors.text.primary }]}>
+              {buttonText}
+            </GlobalText>
           </LinearGradient>
         </TouchableOpacity>
       </View>
