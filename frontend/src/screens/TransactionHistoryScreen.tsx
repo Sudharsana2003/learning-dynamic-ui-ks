@@ -138,7 +138,7 @@ const TransactionHistoryScreen = () => {
 
   if (hasError && error && !loading) {
     return (
-      <SafeAreaView style={styles.container}>
+      <SafeAreaView style={styles.container} edges={['left', 'right']}>
         <View style={styles.header}>
           <BackButton
             onPress={handleGoBack}
@@ -157,7 +157,7 @@ const TransactionHistoryScreen = () => {
   }
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={['left', 'right']}>
       <View style={styles.header}>
         <BackButton onPress={handleBackPress} color={colors.icon.primary} />
         <GlobalText style={styles.headerTitle}>

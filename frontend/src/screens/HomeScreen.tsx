@@ -499,7 +499,21 @@ const HomeScreen = () => {
           });
 
           // Navigate with first episode if available (for immediate player display)
-          const firstEpisodeId = show.episodes?.[0]?.id;
+          let firstEpisodeId = null;
+
+          if (
+            (show as any).seasons &&
+            Array.isArray((show as any).seasons) &&
+            (show as any).seasons.length > 0
+          ) {
+            const firstSeason = (show as any).seasons[0];
+            firstEpisodeId = firstSeason.episodes?.[0]?.id;
+          }
+
+          if (!firstEpisodeId) {
+            firstEpisodeId = show.episodes?.[0]?.id;
+          }
+
           navigation.navigate('VideoFeedScreen', {
             showId: show.id,
             ...(firstEpisodeId && { episodeId: firstEpisodeId }),

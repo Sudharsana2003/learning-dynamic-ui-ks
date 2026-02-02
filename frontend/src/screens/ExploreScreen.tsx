@@ -12,6 +12,7 @@ import { useIsFocused, useNavigation, useRoute } from '@react-navigation/native'
 import { Show, ExploreRouteParams } from '../types/types';
 import { getExploreShows } from '../api/home';
 import { getTrailersForShow } from '../api/trailer';
+import { getShowEpisodes } from '../api/video';
 import ExploreVideoItem from '../components/ExploreVideoItem';
 import { useScreenAnalytics } from '../hooks/useAnalytics';
 import { useErrorHandling } from '../hooks/useErrorHandling';
@@ -156,14 +157,26 @@ const ExploreScreen: React.FC = () => {
       const showsWithTrailers = await Promise.all(
         showsToDisplay.map(async (show) => {
           try {
-            const trailersResponse = await getTrailersForShow(show.id);
+            const [trailersResponse, episodesResponse] = await Promise.all([
+              getTrailersForShow(show.id),
+              getShowEpisodes(show.id).catch(() => ({ data: null })),
+            ]);
+
+            const seasons = episodesResponse?.data?.seasons || [];
+            const episodes =
+              seasons.length > 0
+                ? seasons[0]?.episodes || []
+                : episodesResponse?.data?.episodes || [];
+
             return {
               ...show,
               trailers: trailersResponse.data || [],
+              seasons: seasons,
+              episodes: episodes,
             };
           } catch (error) {
             console.error(`Failed to fetch trailers for show ${show.id}:`, error);
-            return { ...show, trailers: [] };
+            return { ...show, trailers: [], seasons: [], episodes: [] };
           }
         })
       );
@@ -186,6 +199,9 @@ const ExploreScreen: React.FC = () => {
       await trackEvent('explore_trailers_loaded', {
         total_shows: showsWithValidTrailers.length,
         total_trailers: expandedTrailers.length,
+        shows_with_episodes: showsWithValidTrailers.filter(
+          (s) => (s.seasons && s.seasons.length > 0) || (s.episodes && s.episodes.length > 0)
+        ).length,
       });
     } catch (err: any) {
       console.error('Failed to load explore trailers:', err);

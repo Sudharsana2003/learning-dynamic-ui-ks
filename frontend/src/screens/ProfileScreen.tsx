@@ -193,7 +193,7 @@ const ProfileScreen = () => {
   };
 
   const handleMyWallet = () => {
-    navigation.navigate('MyWalletScreen' as never);
+    navigation.navigate('MyWalletScreen');
   };
 
   const handleEarnRewards = () => {
@@ -203,7 +203,7 @@ const ProfileScreen = () => {
   // Show error fallback if profile failed to load
   if (hasError && profileError && !isProfileLoading) {
     return (
-      <SafeAreaView style={styles.container}>
+      <SafeAreaView style={styles.container} edges={['left', 'right']}>
         <NetworkErrorFallback
           error={profileError}
           onRetry={() => {
@@ -218,7 +218,7 @@ const ProfileScreen = () => {
 
   if (isProfileLoading) {
     return (
-      <SafeAreaView style={styles.container}>
+      <SafeAreaView style={styles.container} edges={['left', 'right']}>
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color={colors.text.primary} />
         </View>
@@ -228,7 +228,7 @@ const ProfileScreen = () => {
 
   return (
     <ErrorBoundary>
-      <SafeAreaView style={styles.container}>
+      <SafeAreaView style={styles.container} edges={['left', 'right']}>
         <ScrollView
           contentContainerStyle={styles.content}
           showsVerticalScrollIndicator={false}

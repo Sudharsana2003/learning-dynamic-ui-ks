@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useMemo } from 'react';
-import { View, TouchableOpacity, Alert, Image } from 'react-native';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { View, TouchableOpacity, Alert, Image, Animated } from 'react-native';
 import GlobalText from '../common/GlobalText';
 import BottomSheet from '../common/BottomSheet';
 import { useTranslation } from 'react-i18next';
@@ -7,6 +7,7 @@ import RatingIcon from '@assets/videoPlayer/episodeDrawerIcons/RatingIcon.svg';
 import RightArrow from '@assets/videoPlayer/episodeDrawerIcons/RightArrow.svg';
 import SynopsisTab from './SynopsisTab';
 import EpisodesTab from './EpisodesTab';
+import SeasonPickerView from './SeasonPickerView';
 import { useUserBalance } from '../../contexts/UserBalanceContext';
 import { getShowEpisodes } from '../../api/video';
 import { typography } from 'theme/typography';
@@ -23,7 +24,6 @@ type Props = {
   onPauseVideo?: () => void;
   onResumeVideo?: () => void;
   onRequestUnlockModal?: (episode: Episode) => void;
-  onRequestSeasonPicker?: (seasons: Season[], selectedSeason: number) => void;
   selectedSeasonNumberProp?: number;
 };
 
@@ -35,7 +35,6 @@ const EpisodesModalEnhanced: React.FC<Props> = ({
   onRefreshEpisodes,
   refreshPlaybackData,
   onRequestUnlockModal,
-  onRequestSeasonPicker,
   selectedSeasonNumberProp,
   onPauseVideo,
   onResumeVideo,
@@ -53,10 +52,15 @@ const EpisodesModalEnhanced: React.FC<Props> = ({
   const [seasons, setSeasons] = useState<Season[]>([]);
   const [totalEpisodes, setTotalEpisodes] = useState(0);
 
+  // Season picker state
+  const [seasonPickerVisible, setSeasonPickerVisible] = useState(false);
+  const seasonPickerSlideAnim = useRef(new Animated.Value(500)).current;
+
   const { balance: userBalance, refreshBalance, spendCoins: deductCoins } = useUserBalance();
 
   useEffect(() => {
     if (visible) {
+      setSelectedTab('episodes');
       if (onPauseVideo) {
         onPauseVideo();
       }
@@ -180,6 +184,30 @@ const EpisodesModalEnhanced: React.FC<Props> = ({
     } else {
       onEpisodePress(item);
     }
+  };
+
+  const showSeasonPicker = () => {
+    setSeasonPickerVisible(true);
+    Animated.spring(seasonPickerSlideAnim, {
+      toValue: 0,
+      useNativeDriver: true,
+      tension: 65,
+      friction: 11,
+    }).start();
+  };
+
+  const hideSeasonPicker = () => {
+    Animated.timing(seasonPickerSlideAnim, {
+      toValue: 500,
+      duration: 250,
+      useNativeDriver: true,
+    }).start(() => {
+      setSeasonPickerVisible(false);
+    });
+  };
+
+  const handleSelectSeason = (seasonNumber: number) => {
+    setSelectedSeasonNumber(seasonNumber);
   };
 
   return (
@@ -350,12 +378,22 @@ const EpisodesModalEnhanced: React.FC<Props> = ({
             onRefresh={() => fetchShowEpisodes(true)}
             onRetry={() => fetchShowEpisodes(false)}
             onEpisodePress={handleEpisodePress}
-            onSeasonSelectorPress={() =>
-              onRequestSeasonPicker?.(displaySeasons, selectedSeasonNumber)
-            }
+            onSeasonSelectorPress={showSeasonPicker}
           />
         )}
       </View>
+
+      {/* Season Picker View - slides up from bottom */}
+      {seasonPickerVisible && (
+        <SeasonPickerView
+          visible={seasonPickerVisible}
+          seasons={displaySeasons}
+          selectedSeasonNumber={selectedSeasonNumber}
+          onSelectSeason={handleSelectSeason}
+          onClose={hideSeasonPicker}
+          slideAnim={seasonPickerSlideAnim}
+        />
+      )}
     </BottomSheet>
   );
 };

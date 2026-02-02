@@ -176,15 +176,32 @@ const ExploreVideoItem: React.FC<ExploreVideoItemProps> = ({
   const handleWatchShowPress = async () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
 
+    let firstEpisode = null;
+
+    if (
+      (show as any).seasons &&
+      Array.isArray((show as any).seasons) &&
+      (show as any).seasons.length > 0
+    ) {
+      const firstSeason = (show as any).seasons[0];
+      if (firstSeason.episodes && firstSeason.episodes.length > 0) {
+        firstEpisode = firstSeason.episodes[0];
+      }
+    }
+
+    if (!firstEpisode && show.episodes && show.episodes.length > 0) {
+      firstEpisode = show.episodes[0];
+    }
+
+    const hasEpisodes = !!firstEpisode;
+
     await trackEvent('explore_watch_show_clicked', {
       show_id: show.id,
       show_title: show.title,
       content_type: 'trailer',
-      has_episodes: show.episodes && show.episodes.length > 0,
+      has_episodes: hasEpisodes,
     });
 
-    // Navigate to video feed with first episode of the show
-    const firstEpisode = show.episodes && show.episodes.length > 0 ? show.episodes[0] : null;
     if (firstEpisode) {
       (navigation as any).navigate('VideoFeedScreen', {
         showId: show.id,

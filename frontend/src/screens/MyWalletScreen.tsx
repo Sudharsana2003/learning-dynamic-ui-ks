@@ -3,6 +3,8 @@ import { View, Text, TouchableOpacity, StyleSheet, Platform, StatusBar } from 'r
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useNavigation } from '@react-navigation/native';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { RootStackParamList } from '@/types/navigation';
 import DualCoinIcon from '../assets/profilePage/DualCoinIcon.svg';
 import LeftArrowIcon from '../assets/profilePage/LeftArrow.svg';
 import RightArrowIcon from '../assets/profilePage/RightArrow.svg';
@@ -10,17 +12,23 @@ import { useTranslation } from 'react-i18next';
 import { useTheme } from '../contexts/ThemeContext';
 import { useUserBalance } from '../contexts/UserBalanceContext';
 import ComingSoonPopup from '../components/common/ComingSoonPopup';
+import { scaleSize, scaleFontSize } from '../utils/responsiveUtils';
+
+type MyWalletScreenNavigationProp = NativeStackNavigationProp<RootStackParamList, 'MyWalletScreen'>;
 
 const MyWalletScreen: React.FC = () => {
   const [autoplay, setAutoplay] = useState(true);
   const [isComingSoonPopupVisible, setIsComingSoonPopupVisible] = useState(false);
-  const navigation = useNavigation();
+  const navigation = useNavigation<MyWalletScreenNavigationProp>();
   const { t } = useTranslation();
   const { colors } = useTheme();
   const { balance: coinBalance } = useUserBalance();
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: colors.background.primary }]}>
+    <SafeAreaView
+      style={[styles.container, { backgroundColor: colors.background.primary }]}
+      edges={['left', 'right']}
+    >
       <StatusBar barStyle="light-content" />
 
       {/* --- Header Section --- */}
@@ -31,8 +39,8 @@ const MyWalletScreen: React.FC = () => {
           onPress={() => navigation.goBack()}
         >
           <LeftArrowIcon
-            width={10}
-            height={18}
+            width={scaleSize(10)}
+            height={scaleSize(18)}
             fill={colors.text.primary}
             color={colors.text.primary}
           />
@@ -45,7 +53,7 @@ const MyWalletScreen: React.FC = () => {
 
       {/* --- Coin Display Section --- */}
       <View style={styles.content}>
-        <DualCoinIcon width={111.4} height={90} />
+        <DualCoinIcon width={scaleSize(111.4)} height={scaleSize(90)} />
 
         {/* Balance Information */}
         <View style={styles.balanceRow}>
@@ -66,7 +74,7 @@ const MyWalletScreen: React.FC = () => {
         <TouchableOpacity
           activeOpacity={0.8}
           style={styles.btnContainer}
-          onPress={() => navigation.navigate('MembershipScreen' as never)}
+          onPress={() => navigation.navigate('MembershipScreen')}
         >
           <LinearGradient
             colors={['#CF2E4E', '#FF9500']}
@@ -86,17 +94,17 @@ const MyWalletScreen: React.FC = () => {
         <MenuRow
           label={t('my_wallet_screen.transaction_history')}
           textColor={colors.text.primary}
-          onPress={() => navigation.navigate('TransactionHistoryScreen' as never)}
+          onPress={() => navigation.navigate('TransactionHistoryScreen')}
         />
         <MenuRow
           label={t('my_wallet_screen.reward_coins')}
           textColor={colors.text.primary}
-          onPress={() => navigation.navigate('RewardsScreen' as never)}
+          onPress={() => navigation.navigate('RewardsScreen')}
         />
         <MenuRow
           label={t('my_wallet_screen.consumption_records')}
           textColor={colors.text.primary}
-          onPress={() => navigation.navigate('ConsumptionRecordsScreen' as never)}
+          onPress={() => navigation.navigate('ConsumptionRecordsScreen')}
         />
 
         {/* Toggle Switch Row */}
@@ -138,7 +146,12 @@ const MenuRow = ({
   return (
     <TouchableOpacity style={styles.listItem} activeOpacity={0.6} onPress={onPress}>
       <Text style={[styles.listItemText, { color: textColor }]}>{label}</Text>
-      <RightArrowIcon width={6} height={10} fill={textColor} color={textColor} />
+      <RightArrowIcon
+        width={scaleSize(6)}
+        height={scaleSize(10)}
+        fill={textColor}
+        color={textColor}
+      />
     </TouchableOpacity>
   );
 };
@@ -150,27 +163,28 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingVertical: 8,
-    marginTop: Platform.OS === 'android' ? 20 : 0,
+    paddingHorizontal: scaleSize(20),
+    paddingVertical: scaleSize(8),
+    marginTop: Platform.OS === 'android' ? scaleSize(20) : 0,
   },
   backButton: {
-    marginRight: 16,
+    marginRight: scaleSize(16),
   },
   headerTitle: {
-    fontSize: 20,
+    fontSize: scaleFontSize(20),
     fontWeight: '500',
     fontFamily: 'Inter',
+    lineHeight: 20,
   },
   content: {
     alignItems: 'center',
-    marginTop: 40,
+    marginTop: scaleSize(40),
   },
   balanceRow: {
     flexDirection: 'row',
-    width: 206,
+    width: scaleSize(206),
     justifyContent: 'space-between',
-    marginVertical: 32,
+    marginVertical: scaleSize(32),
   },
   balanceItem: {
     alignItems: 'center',
@@ -178,21 +192,21 @@ const styles = StyleSheet.create({
   balanceLabel: {
     fontFamily: 'Roboto',
     fontWeight: '400',
-    fontSize: 14,
+    fontSize: scaleFontSize(14),
     lineHeight: 14,
     textAlign: 'center',
-    marginBottom: 8,
+    marginBottom: scaleSize(8),
   },
   balanceValue: {
-    fontSize: 30,
+    fontSize: scaleFontSize(30),
     fontWeight: 'bold',
   },
   btnContainer: {
-    width: 251,
-    height: 35,
-    borderRadius: 25,
+    width: scaleSize(251),
+    height: scaleSize(35),
+    borderRadius: scaleSize(25),
     overflow: 'hidden',
-    borderWidth: 1,
+    borderWidth: scaleSize(1),
     borderColor: '#CF2E4E',
   },
   gradientBtn: {
@@ -202,38 +216,40 @@ const styles = StyleSheet.create({
   },
   btnText: {
     fontWeight: '500',
-    fontSize: 16,
+    fontSize: scaleFontSize(16),
   },
   listSection: {
-    marginTop: 48,
-    paddingHorizontal: 20,
+    marginTop: scaleSize(48),
+    paddingHorizontal: scaleSize(20),
   },
   listItem: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingVertical: 4,
-    marginBottom: 16,
+    paddingVertical: scaleSize(4),
+    marginBottom: scaleSize(16),
   },
   listItemText: {
-    fontSize: 16,
+    fontSize: scaleFontSize(16),
     fontFamily: 'Roboto',
+    fontWeight: '400',
+    lineHeight: 16,
   },
   toggleTrack: {
-    width: 34,
-    height: 18,
-    borderRadius: 100,
-    paddingHorizontal: 2,
+    width: scaleSize(34),
+    height: scaleSize(18),
+    borderRadius: scaleSize(100),
+    paddingHorizontal: scaleSize(2),
     justifyContent: 'center',
   },
   toggleThumb: {
-    width: 14,
-    height: 14,
+    width: scaleSize(14),
+    height: scaleSize(14),
     backgroundColor: '#FFF',
-    borderRadius: 7,
+    borderRadius: scaleSize(7),
     elevation: 2,
     shadowColor: '#272727',
-    shadowOffset: { width: 0, height: 2 },
+    shadowOffset: { width: 0, height: scaleSize(2) },
     shadowOpacity: 0.1,
   },
 });

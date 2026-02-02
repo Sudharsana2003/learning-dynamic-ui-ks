@@ -1401,7 +1401,10 @@ class UserVideoHistoryView(APIView):
         watch_list = [
             history
             for history in watch_history
-            if not history.episode.season or history.episode.season.is_active
+            if history.episode.show.is_active
+            and not history.episode.show.is_coming_soon
+            and history.episode.is_active
+            and (not history.episode.season or history.episode.season.is_active)
         ]
 
         # Calculate pagination metadata

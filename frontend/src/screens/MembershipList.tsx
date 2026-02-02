@@ -69,7 +69,7 @@ const MembershipList = () => {
   const tips = Array.isArray(tipsData) ? tipsData : [];
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={['left', 'right']}>
       {/* HEADER */}
       <View style={styles.headerContainer}>
         <View style={styles.sideHeaderSlot}>

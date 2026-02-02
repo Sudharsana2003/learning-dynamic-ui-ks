@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { View, StyleSheet, Pressable, Switch, Platform } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import GlobalText from '../components/common/GlobalText';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -254,7 +255,7 @@ const SettingsScreen = () => {
   // Show error fallback if critical settings fail to load
   if (hasError && settingsError) {
     return (
-      <View style={styles.body}>
+      <SafeAreaView style={styles.body} edges={['left', 'right']}>
         <BackButton
           onPress={handleGoBack}
           color="#FFFFFF"
@@ -270,13 +271,13 @@ const SettingsScreen = () => {
             loadNotificationPreference();
           }}
         />
-      </View>
+      </SafeAreaView>
     );
   }
 
   return (
     <ErrorBoundary>
-      <View style={styles.body}>
+      <SafeAreaView style={styles.body} edges={['left', 'right']}>
         <BackButton
           onPress={handleGoBack}
           color={colors.text.primary}
@@ -412,7 +413,7 @@ const SettingsScreen = () => {
         <View style={styles.versionContainer}>
           <GlobalText style={styles.versionText}>App Version {APP_VERSION}</GlobalText>
         </View>
-      </View>
+      </SafeAreaView>
     </ErrorBoundary>
   );
 };
@@ -420,7 +421,8 @@ const SettingsScreen = () => {
 const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     body: {
-      paddingVertical: scaleSize(30),
+      paddingTop: scaleSize(16),
+      paddingBottom: scaleSize(30),
       paddingHorizontal: scaleSize(20),
       flex: 1,
       backgroundColor: colors.background.primary,

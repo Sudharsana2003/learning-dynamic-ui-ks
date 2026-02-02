@@ -25,6 +25,7 @@ import CoinIcon from '../assets/RewardsScreen/coin.svg';
 import BackIcon from '../assets/RewardsScreen/LeftArrow.svg';
 
 import RewardsClaimedPopUp from '../screens/RewardsClaimedPopUp';
+import ComingSoonPopup from '../components/common/ComingSoonPopup';
 
 const RewardsScreen = () => {
   const { t } = useTranslation();
@@ -34,6 +35,9 @@ const RewardsScreen = () => {
   const [popupVisible, setPopupVisible] = React.useState(false);
   const showPopup = () => setPopupVisible(true);
   const hidePopup = () => setPopupVisible(false);
+  const [comingSoonVisible, setComingSoonVisible] = React.useState(false);
+  const showComingSoon = () => setComingSoonVisible(true);
+  const hideComingSoon = () => setComingSoonVisible(false);
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background.primary }]}>
@@ -155,7 +159,7 @@ const RewardsScreen = () => {
             })}
           </View>
 
-          <TouchableOpacity activeOpacity={0.8}>
+          <TouchableOpacity activeOpacity={0.8} onPress={showComingSoon}>
             <LinearGradient
               colors={['#CF2E4E', '#FF9500']}
               start={{ x: 0, y: 0 }}
@@ -182,6 +186,7 @@ const RewardsScreen = () => {
           themeTextColor={themeTextColor}
           isDark={isDark}
           bgColor={isDark ? '#212121' : colors.background.secondary}
+          onPress={showComingSoon}
         />
         <TaskItem
           Icon={BellIcon}
@@ -191,6 +196,7 @@ const RewardsScreen = () => {
           themeTextColor={themeTextColor}
           isDark={isDark}
           bgColor={isDark ? '#212121' : colors.background.secondary}
+          onPress={showComingSoon}
         />
         <TaskItem
           Icon={YTIcon}
@@ -200,6 +206,7 @@ const RewardsScreen = () => {
           themeTextColor={themeTextColor}
           isDark={isDark}
           bgColor={isDark ? '#212121' : colors.background.secondary}
+          onPress={showComingSoon}
         />
         <TaskItem
           Icon={InstaIcon}
@@ -209,6 +216,7 @@ const RewardsScreen = () => {
           themeTextColor={themeTextColor}
           isDark={isDark}
           bgColor={isDark ? '#212121' : colors.background.secondary}
+          onPress={showComingSoon}
         />
         <TaskItem
           Icon={FBIcon}
@@ -218,6 +226,7 @@ const RewardsScreen = () => {
           themeTextColor={themeTextColor}
           isDark={isDark}
           bgColor={isDark ? '#212121' : colors.background.secondary}
+          onPress={showComingSoon}
         />
         <TaskItem
           Icon={TwitterIcon}
@@ -227,13 +236,19 @@ const RewardsScreen = () => {
           themeTextColor={themeTextColor}
           isDark={isDark}
           bgColor={isDark ? '#212121' : colors.background.secondary}
+          onPress={showComingSoon}
         />
       </ScrollView>
+      <ComingSoonPopup
+        visible={comingSoonVisible}
+        message={t('common.coming_soon_popup.message')}
+        onClose={hideComingSoon}
+      />
     </SafeAreaView>
   );
 };
 
-const TaskItem = ({ Icon, title, reward, btnText, themeTextColor, bgColor }: any) => (
+const TaskItem = ({ Icon, title, reward, btnText, themeTextColor, bgColor, onPress }: any) => (
   <View style={[styles.taskContainer, { backgroundColor: bgColor }]}>
     <View style={styles.taskLeftSection}>
       <View style={styles.iconContainer}>
@@ -248,7 +263,7 @@ const TaskItem = ({ Icon, title, reward, btnText, themeTextColor, bgColor }: any
       </View>
     </View>
 
-    <TouchableOpacity activeOpacity={0.8}>
+    <TouchableOpacity activeOpacity={0.8} onPress={onPress}>
       <LinearGradient
         colors={['#CF2E4E', '#FF9500']}
         start={{ x: 0, y: 0 }}

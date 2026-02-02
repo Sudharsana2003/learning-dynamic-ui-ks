@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { View, FlatList, StyleSheet, RefreshControl, ActivityIndicator } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '../contexts/ThemeContext';
@@ -10,7 +11,7 @@ import ConsumptionRecordCard from '../components/consumption/ConsumptionRecordCa
 import EmptySelectionState from '../components/common/EmptySelectionState';
 import { ConsumptionRecord } from '../types/types';
 import { getConsumptionRecords } from '../api/coin';
-import { scaleSize } from '../utils/responsiveUtils';
+import { scaleFontSize, scaleSize } from '../utils/responsiveUtils';
 import { typography } from '../theme/typography';
 import { trackScreenView, trackEvent } from '../services/posthog';
 import { ThemeColors } from '../theme/colors';
@@ -119,13 +120,11 @@ const ConsumptionRecordsScreen = () => {
 
   if (hasError) {
     return (
-      <View style={styles.body}>
-        <BackButton
-          onPress={handleGoBack}
-          color={colors.text.primary}
-          label={t('consumption_records.title')}
-          labelStyle={typography.heading1}
-        />
+      <SafeAreaView style={styles.container} edges={['left', 'right']}>
+        <View style={styles.header}>
+          <BackButton onPress={handleGoBack} color={colors.text.primary} />
+          <GlobalText style={styles.headerTitle}>{t('consumption_records.title')}</GlobalText>
+        </View>
         <View style={styles.errorContainer}>
           <GlobalText style={[typography.heading2, { color: colors.text.primary }]}>
             Something went wrong
@@ -134,18 +133,16 @@ const ConsumptionRecordsScreen = () => {
             Unable to load consumption records
           </GlobalText>
         </View>
-      </View>
+      </SafeAreaView>
     );
   }
 
   return (
-    <View style={styles.body}>
-      <BackButton
-        onPress={handleGoBack}
-        color={colors.text.primary}
-        label={t('consumption_records.title')}
-        labelStyle={typography.heading1}
-      />
+    <SafeAreaView style={styles.container} edges={['left', 'right']}>
+      <View style={styles.header}>
+        <BackButton onPress={handleGoBack} color={colors.text.primary} />
+        <GlobalText style={styles.headerTitle}>{t('consumption_records.title')}</GlobalText>
+      </View>
       {loading && records.length === 0 ? (
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color={colors.ui.accent} />
@@ -168,30 +165,38 @@ const ConsumptionRecordsScreen = () => {
           contentContainerStyle={
             records.length === 0 ? styles.emptyListContent : styles.listContent
           }
-          style={styles.list}
         />
       )}
-    </View>
+    </SafeAreaView>
   );
 };
 
 const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
-    body: {
-      paddingVertical: scaleSize(30),
-      paddingHorizontal: scaleSize(20),
+    container: {
       flex: 1,
       backgroundColor: colors.background.primary,
     },
-    list: {
-      flex: 1,
-      marginTop: scaleSize(30),
+    header: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'flex-start',
+      paddingHorizontal: scaleSize(16),
+      paddingVertical: scaleSize(16),
+    },
+    headerTitle: {
+      fontSize: scaleFontSize(20),
+      color: colors.text.primary,
+      marginLeft: scaleSize(12),
     },
     listContent: {
-      paddingBottom: scaleSize(20),
+      padding: scaleSize(16),
+      paddingBottom: scaleSize(32),
     },
     emptyListContent: {
       flexGrow: 1,
+      justifyContent: 'center',
+      alignItems: 'center',
     },
     emptyContainer: {
       flex: 1,

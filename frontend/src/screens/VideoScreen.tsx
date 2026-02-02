@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
-import { View, Share, BackHandler, Platform, Animated } from 'react-native';
+import { View, Share, BackHandler, Platform, Animated, LayoutChangeEvent } from 'react-native';
 import GlobalText from '../components/common/GlobalText';
 import { useNavigation } from '@react-navigation/native'; // 1. Add useNavigation
 import BackButton from '@/components/StyledBackButton'; // 3. Add BackButton
@@ -26,7 +26,6 @@ import QualitySelectionModal from '../components/video/QualitySelectionModal';
 import VideoLoadingScreen from '../components/video/VideoLoadingScreen';
 import PlaylistIcon from '@assets/videoPlayer/episodPlayIcon.svg';
 import EpisodesModalEnhanced from '@components/video/EpisodesModalEnhanced';
-import SeasonPickerModal from '@components/video/SeasonPickerModal';
 import UnlockEpisodeModal from '@components/video/UnlockEpisodeModal';
 import UnlockSuccessModal from '@components/video/UnlockSuccessModal';
 import BuyCoinsModal from '@components/video/BuyCoinsModal';
@@ -181,9 +180,6 @@ const VideoScreen = ({
   const [qualityVisible, setQualityVisible] = useState(false);
   const [episodesVisible, setEpisodesVisible] = useState(false);
   const [languageVisible, setLanguageVisible] = useState(false);
-  const [seasonPickerVisible, setSeasonPickerVisible] = useState(false);
-  const [seasonsData, setSeasonsData] = useState<any[]>([]);
-  const [selectedSeasonNumber, setSelectedSeasonNumber] = useState<number>(1);
   // selectedLanguage now comes from context - see useUserPreferences below
   const [selectedQuality, setSelectedQuality] = useState(DEFAULT_QUALITY);
   const [availableQualities, setAvailableQualities] = useState<string[]>([]);
@@ -232,6 +228,12 @@ const VideoScreen = ({
   const [audioTrackChangeTimestamp, setAudioTrackChangeTimestamp] = useState(0);
 
   const controlTimeoutRef = useRef<any>(null);
+  const videoLayoutRef = useRef<{ width: number; height: number }>({
+    width: 0,
+    height: 0,
+  });
+  const lastTapRef = useRef<{ x: number; y: number } | null>(null);
+
   // Overlay auto-hide state
   const [overlayVisible, setOverlayVisible] = useState(true);
 
@@ -240,6 +242,17 @@ const VideoScreen = ({
 
   // Track user interaction (slider, taps, etc.)
   const isInteractingRef = useRef(false);
+  const blockOverlayToggleRef = useRef(false);
+
+  const blockOverlayToggle = () => {
+    blockOverlayToggleRef.current = true;
+  };
+
+  const unblockOverlayToggle = () => {
+    setTimeout(() => {
+      blockOverlayToggleRef.current = false;
+    }, 0);
+  };
 
   // Overlay auto-hide timer
   const overlayHideTimerRef = useRef<NodeJS.Timeout | null>(null);
@@ -299,6 +312,57 @@ const VideoScreen = ({
     startOverlayAutoHide();
   };
 
+  const toggleOverlay = () => {
+    if (blockOverlayToggleRef.current) {
+      return;
+    }
+
+    if (overlayVisible) {
+      Animated.timing(overlayOpacity, {
+        toValue: 0,
+        duration: 200,
+        useNativeDriver: true,
+      }).start(() => {
+        setOverlayVisible(false);
+      });
+
+      if (overlayHideTimerRef.current) {
+        clearTimeout(overlayHideTimerRef.current);
+        overlayHideTimerRef.current = null;
+      }
+    } else {
+      setOverlayVisible(true);
+
+      Animated.timing(overlayOpacity, {
+        toValue: 1,
+        duration: 200,
+        useNativeDriver: true,
+      }).start();
+
+      startOverlayAutoHide();
+    }
+  };
+
+  const handleScreenTap = () => {
+    if (blockOverlayToggleRef.current) {
+      return;
+    }
+
+    const layout = videoLayoutRef.current;
+    const tap = lastTapRef.current;
+
+    if (!layout.width || !layout.height || !tap) {
+      toggleOverlay(); // fallback safety
+      return;
+    }
+
+    if (isTouchInRedZone(tap.x, tap.y, layout.width, layout.height)) {
+      return; // swallow tap
+    }
+
+    toggleOverlay();
+  };
+
   // Derived fields
   const thumbnailUrl = streamData?.thumbnail_url;
   const durationSeconds = streamData?.video_duration_seconds ?? 0;
@@ -354,6 +418,24 @@ const VideoScreen = ({
     setSelectedLanguage: setUserLanguage,
     isLoading: preferencesLoading,
   } = useUserPreferences();
+
+  const RED_ZONES = {
+    BOTTOM: scaleSize(120), // Slider + episode info
+    RIGHT: scaleSize(80), // Settings / episodes / share
+  };
+
+  const isTouchInRedZone = (x: number, y: number, width: number, height: number): boolean => {
+    if (y >= height - RED_ZONES.BOTTOM) {
+      return true;
+    }
+
+    // Right-side dead zone (settings / episodes / share)
+    if (x >= width - RED_ZONES.RIGHT) {
+      return true;
+    }
+
+    return false;
+  };
 
   // Initialize selectedLanguage state from context when loaded
   useEffect(() => {
@@ -1650,7 +1732,17 @@ const VideoScreen = ({
               player={player}
               isPlaying={isPlaying && !isLocked && !loadingStream} // Don't play if locked or loading
               togglePlayback={isLocked ? () => {} : togglePlayback} // Disable toggle if locked
-              onScreenTap={showOverlay}
+              onScreenTap={handleScreenTap}
+              onTouch={(e) => {
+                lastTapRef.current = {
+                  x: e.nativeEvent.locationX,
+                  y: e.nativeEvent.locationY,
+                };
+              }}
+              onLayout={(e) => {
+                const { width, height } = e.nativeEvent.layout;
+                videoLayoutRef.current = { width, height };
+              }}
               thumbnailUrl={displayThumbnail}
               duration={duration}
               episodeTitle={episodeTitle}
@@ -1682,13 +1774,27 @@ const VideoScreen = ({
         {overlayVisible && (
           <OverlayControls
             onSettingsPress={() => {
+              blockOverlayToggle();
               setSettingsVisible(true);
               refetchAudioTracks();
+              unblockOverlayToggle();
             }}
-            onAddToList={handleAddToList}
+            onAddToList={() => {
+              blockOverlayToggle();
+              handleAddToList();
+              unblockOverlayToggle();
+            }}
             isInList={isInList}
-            onShare={handleShare}
-            onEpisodesPress={() => setEpisodesVisible(true)}
+            onShare={() => {
+              blockOverlayToggle();
+              handleShare();
+              unblockOverlayToggle();
+            }}
+            onEpisodesPress={() => {
+              blockOverlayToggle();
+              setEpisodesVisible(true);
+              unblockOverlayToggle();
+            }}
           />
         )}
 
@@ -1783,28 +1889,8 @@ const VideoScreen = ({
               setCurrentEpisode(episode);
               modalStateMachine.transitionToModal('unlock', episode);
             }}
-            onRequestSeasonPicker={(seasons, selectedSeason) => {
-              setSeasonsData(seasons);
-              setSelectedSeasonNumber(selectedSeason);
-              setEpisodesVisible(false); // Close episodes modal first (iOS nested modal issue)
-              setTimeout(() => setSeasonPickerVisible(true), 350); // Open season picker after close animation
-            }}
-            selectedSeasonNumberProp={selectedSeasonNumber}
           />
         )}
-
-        <SeasonPickerModal
-          visible={seasonPickerVisible}
-          onClose={() => {
-            setSeasonPickerVisible(false);
-            setTimeout(() => setEpisodesVisible(true), 350); // Reopen episodes modal
-          }}
-          seasons={seasonsData}
-          selectedSeasonNumber={selectedSeasonNumber}
-          onSelectSeason={(seasonNumber) => {
-            setSelectedSeasonNumber(seasonNumber);
-          }}
-        />
 
         {/* Unlock Episode Modal */}
         <UnlockEpisodeModal
@@ -1906,11 +1992,18 @@ const VideoScreen = ({
             maximumTrackTintColor="#999"
             thumbTintColor="#fff"
             tapToSeek={true}
+            onSlidingStart={() => {
+              isInteractingRef.current = true;
+              blockOverlayToggle();
+            }}
             onValueChange={(value) => {
               // Provide immediate visual feedback during dragging
               setSliderCurrentTime(value);
             }}
             onSlidingComplete={(value) => {
+              isInteractingRef.current = false;
+              unblockOverlayToggle();
+
               if (player) {
                 const oldTime = sliderCurrentTime;
 

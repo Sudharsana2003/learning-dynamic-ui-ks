@@ -70,7 +70,7 @@ const MembershipScreen = () => {
   }) || []) as string[];
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={['left', 'right']}>
       {/* HEADER: Centered title with gradient and Restore on the right */}
       <View style={styles.headerContainer}>
         <View style={styles.sideHeaderSlot}>

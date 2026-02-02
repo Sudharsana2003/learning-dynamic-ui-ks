@@ -364,6 +364,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
             if (result.success) {
                 thumbnailUrlInput.value = result.thumbnail_url;
+                thumbnailUrlInput.dispatchEvent(new Event('change', { bubbles: true }));
                 uploadStatus.innerHTML = '<div class="alert alert-success"><i class="fas fa-check-circle"></i> Uploaded to Cloudflare successfully!</div>';
                 previewContainer.innerHTML = `
                     <small class="text-muted">Uploaded thumbnail:</small><br>

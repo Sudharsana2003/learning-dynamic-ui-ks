@@ -46,7 +46,7 @@ const DetailedMembershipScreen = () => {
   const plan = route.params.plan;
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={['left', 'right']}>
       {/* HEADER */}
       <View style={styles.headerContainer}>
         <View style={styles.sideHeaderSlot}>

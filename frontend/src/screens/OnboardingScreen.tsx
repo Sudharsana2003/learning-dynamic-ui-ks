@@ -46,7 +46,7 @@ const Subheading: React.FC<{ text: string; width: number; color: string }> = ({
           fontSize: scaleFontSize(20),
           fontWeight: '400',
           fontFamily: 'Roboto',
-          lineHeight: scaleSize(28),
+          lineHeight: scaleFontSize(28),
           color,
           textAlign: 'center',
         }}
@@ -173,16 +173,20 @@ const createStyles = (colors: any) =>
       flex: 1,
       alignItems: 'center',
       width: '100%',
+      justifyContent: 'flex-start',
     },
     imageWrapper: {
       height: scaleSize(SCREEN_DIMENSIONS.height * 0.35),
       justifyContent: 'center',
       alignItems: 'center',
-      marginTop: scaleSize(80),
+      marginTop: scaleSize(40),
+      flexShrink: 1,
     },
     textContainer: {
-      marginBottom: scaleSize(40),
+      marginBottom: scaleSize(20),
       width: SCREEN_DIMENSIONS.width - scaleSize(80),
+      paddingVertical: scaleSize(5),
+      flexShrink: 0,
     },
     title: {
       fontSize: scaleFontSize(34),
@@ -190,12 +194,12 @@ const createStyles = (colors: any) =>
       fontFamily: 'Roboto',
       color: colors.text.primary,
       textAlign: 'center',
-      lineHeight: scaleSize(40),
-      minHeight: scaleSize(80),
+      lineHeight: scaleFontSize(40),
       marginTop: scaleSize(60),
+      minHeight: scaleFontSize(80),
     },
     titleSubtitleGap: {
-      height: scaleSize(30),
+      height: scaleSize(20),
     },
     dotsContainer: {
       flexDirection: 'row',
@@ -214,7 +218,7 @@ const createStyles = (colors: any) =>
       width: scaleSize(11),
       height: scaleSize(11),
       borderRadius: scaleSize(11),
-      backgroundColor: colors.background.secondary,
+      backgroundColor: '#212121',
     },
     footer: {
       flexDirection: 'row',
