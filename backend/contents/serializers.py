@@ -215,8 +215,8 @@ class TrailerSerializer(serializers.ModelSerializer):
         return get_translated_field_value(obj.show, "title")
 
     def get_title(self, obj):
-        """Return translated trailer title based on current language"""
-        return get_translated_field_value(obj, "title")
+        """Return translated show title (trailer uses show name)"""
+        return get_translated_field_value(obj.show, "title")
 
 
 class TrailerListSerializer(serializers.ModelSerializer):
@@ -246,8 +246,8 @@ class TrailerListSerializer(serializers.ModelSerializer):
         return get_translated_field_value(obj.show, "title")
 
     def get_title(self, obj):
-        """Return translated trailer title based on current language"""
-        return get_translated_field_value(obj, "title")
+        """Return translated show title (trailer uses show name)"""
+        return get_translated_field_value(obj.show, "title")
 
     def get_is_liked(self, obj):
         """Check if current user has liked this trailer"""

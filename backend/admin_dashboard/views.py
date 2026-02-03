@@ -2116,49 +2116,17 @@ def trailer_create(request, show_id):
         try:
             with transaction.atomic():
                 # Get and normalize inputs
-                title = request.POST.get("title", "").strip()
-                title_ta = request.POST.get("title_ta", "").strip() or None
-                title_te = request.POST.get("title_te", "").strip() or None
-                title_kn = request.POST.get("title_kn", "").strip() or None
-                title_ml = request.POST.get("title_ml", "").strip() or None
                 order = int(request.POST.get("order", 0))
 
                 trailer = Trailer.objects.create(
                     show=show,
-                    # English (required)
-                    title=title,
-                    # Tamil translation
-                    title_ta=title_ta,
-                    # Telugu translation
-                    title_te=title_te,
-                    # Kannada translation
-                    title_kn=title_kn,
-                    # Malayalam translation
-                    title_ml=title_ml,
-                    # Other fields
                     order=order,
                     is_active=request.POST.get("is_active") == "on",
                 )
 
-                # Count translations
-                translation_count = sum(
-                    [
-                        bool(trailer.title_ta),
-                        bool(trailer.title_te),
-                        bool(trailer.title_kn),
-                        bool(trailer.title_ml),
-                    ]
+                messages.success(
+                    request, f'Trailer for "{show.title}" created successfully!'
                 )
-
-                if translation_count > 0:
-                    messages.success(
-                        request,
-                        f'Trailer "{trailer.title}" created with {translation_count + 1} language(s)!',
-                    )
-                else:
-                    messages.success(
-                        request, f'Trailer "{trailer.title}" created successfully!'
-                    )
 
                 # Track trailer creation in PostHog
                 from core.posthog_client import capture_event
@@ -2168,25 +2136,15 @@ def trailer_create(request, show_id):
                     request.user.id,
                     {
                         "trailer_id": trailer.id,
-                        "trailer_title": trailer.title,
                         "show_id": show.id,
                         "show_name": show.title,
                         "order": trailer.order,
-                        "translations_count": translation_count,
-                        "has_translations": translation_count > 0,
                     },
                 )
 
                 return redirect("admin_dashboard:trailer_detail", trailer_id=trailer.id)
         except IntegrityError as e:
-            if "unique constraint" in str(e).lower() or "UNIQUE constraint" in str(e):
-                trailer_title = request.POST.get("title")
-                messages.error(
-                    request,
-                    f'Trailer with title "{trailer_title}" already exists for this show.',
-                )
-            else:
-                messages.error(request, f"Database error: {str(e)}")
+            messages.error(request, f"Database error: {str(e)}")
         except Exception as e:
             messages.error(request, f"Failed to create trailer: {str(e)}")
 
@@ -2208,27 +2166,17 @@ def trailer_edit(request, trailer_id):
     if request.method == "POST":
         try:
             # Update fields
-            trailer.title = request.POST.get("title", "").strip()
-            trailer.title_ta = request.POST.get("title_ta", "").strip() or None
-            trailer.title_te = request.POST.get("title_te", "").strip() or None
-            trailer.title_kn = request.POST.get("title_kn", "").strip() or None
-            trailer.title_ml = request.POST.get("title_ml", "").strip() or None
             trailer.order = int(request.POST.get("order", 0))
             trailer.is_active = request.POST.get("is_active") == "on"
             trailer.save(
                 update_fields=[
-                    "title",
-                    "title_ta",
-                    "title_te",
-                    "title_kn",
-                    "title_ml",
                     "order",
                     "is_active",
                 ]
             )
 
             messages.success(
-                request, f'Trailer "{trailer.title}" updated successfully!'
+                request, f'Trailer for "{trailer.show.title}" updated successfully!'
             )
 
             # Track trailer update in PostHog
@@ -2239,7 +2187,6 @@ def trailer_edit(request, trailer_id):
                 request.user.id,
                 {
                     "trailer_id": trailer.id,
-                    "trailer_title": trailer.title,
                     "show_id": trailer.show.id,
                     "show_name": trailer.show.title,
                 },

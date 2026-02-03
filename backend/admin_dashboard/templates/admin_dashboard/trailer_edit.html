@@ -1,10 +1,10 @@
 {% extends 'admin_dashboard/base.html' %}
 
-{% block title %}Edit Trailer - {{ trailer.title }} - Kadhai Shorts Admin{% endblock %}
+{% block title %}Edit Trailer - {{ trailer.show.title }} - Kadhai Shorts Admin{% endblock %}
 
 {% block content %}
 <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
-    <h1 class="h2">Edit Trailer: {{ trailer.title }}</h1>
+    <h1 class="h2">Edit Trailer for {{ trailer.show.title }}</h1>
     <div class="btn-toolbar mb-2 mb-md-0">
         <div class="btn-group me-2">
             <a href="{% url 'admin_dashboard:trailer_detail' trailer.id %}" class="btn btn-sm btn-outline-secondary">
@@ -25,122 +25,6 @@
             <div class="card-body">
                 <form method="post" novalidate id="trailerForm" data-unsaved-guard>
                     {% csrf_token %}
-
-                    <!-- Language Tabs -->
-                    <div class="mb-4">
-                        <div class="d-flex justify-content-between align-items-center mb-3">
-                            <h6 class="mb-0">
-                                <i class="fas fa-language"></i> Multi-Language Trailer Title
-                            </h6>
-                            <small class="text-muted">
-                                <i class="fas fa-info-circle"></i> English is required, others optional
-                            </small>
-                        </div>
-
-                        <ul class="nav nav-pills mb-3" id="languageTabs" role="tablist">
-                            <li class="nav-item" role="presentation">
-                                <button class="nav-link active" id="lang-en-tab" data-bs-toggle="pill"
-                                        data-bs-target="#lang-en" type="button" role="tab">
-                                    🇬🇧 English <span class="badge bg-danger ms-1">Required</span>
-                                </button>
-                            </li>
-                            <li class="nav-item" role="presentation">
-                                <button class="nav-link" id="lang-ta-tab" data-bs-toggle="pill"
-                                        data-bs-target="#lang-ta" type="button" role="tab">
-                                    தமிழ் Tamil
-                                    <span class="badge bg-success ms-1 translation-indicator translation-ta" style="display: {% if trailer.title_ta %}inline-block{% else %}none{% endif %};">
-                                        <i class="fas fa-check"></i>
-                                    </span>
-                                </button>
-                            </li>
-                            <li class="nav-item" role="presentation">
-                                <button class="nav-link" id="lang-te-tab" data-bs-toggle="pill"
-                                        data-bs-target="#lang-te" type="button" role="tab">
-                                    తెలుగు Telugu
-                                    <span class="badge bg-success ms-1 translation-indicator translation-te" style="display: {% if trailer.title_te %}inline-block{% else %}none{% endif %};">
-                                        <i class="fas fa-check"></i>
-                                    </span>
-                                </button>
-                            </li>
-                            <li class="nav-item" role="presentation">
-                                <button class="nav-link" id="lang-kn-tab" data-bs-toggle="pill"
-                                        data-bs-target="#lang-kn" type="button" role="tab">
-                                    ಕನ್ನಡ Kannada
-                                    <span class="badge bg-success ms-1 translation-indicator translation-kn" style="display: {% if trailer.title_kn %}inline-block{% else %}none{% endif %};">
-                                        <i class="fas fa-check"></i>
-                                    </span>
-                                </button>
-                            </li>
-                            <li class="nav-item" role="presentation">
-                                <button class="nav-link" id="lang-ml-tab" data-bs-toggle="pill"
-                                        data-bs-target="#lang-ml" type="button" role="tab">
-                                    മലയാളം Malayalam
-                                    <span class="badge bg-success ms-1 translation-indicator translation-ml" style="display: {% if trailer.title_ml %}inline-block{% else %}none{% endif %};">
-                                        <i class="fas fa-check"></i>
-                                    </span>
-                                </button>
-                            </li>
-                        </ul>
-
-                        <div class="tab-content border rounded p-4 bg-light" id="languageTabContent">
-                            <div class="tab-pane fade show active" id="lang-en" role="tabpanel">
-                                <h5 class="mb-3">🇬🇧 English Version</h5>
-                                <div class="mb-3">
-                                    <label for="title" class="form-label">Trailer Title *</label>
-                                    <input type="text" class="form-control title-field" id="title" name="title"
-                                           data-lang="en" required value="{{ trailer.title }}"
-                                           placeholder="Enter trailer title in English...">
-                                    <div class="form-text">The title of this trailer</div>
-                                </div>
-                            </div>
-
-                            <div class="tab-pane fade" id="lang-ta" role="tabpanel">
-                                <h5 class="mb-3">தமிழ் Tamil Version</h5>
-                                <div class="mb-3">
-                                    <label for="title_ta" class="form-label">Trailer Title</label>
-                                    <input type="text" class="form-control title-field" id="title_ta" name="title_ta"
-                                           data-lang="ta" value="{{ trailer.title_ta|default:'' }}"
-                                           placeholder="Enter trailer title in Tamil...">
-                                    <div class="form-text">Translated title for Tamil speakers (optional)</div>
-                                </div>
-                            </div>
-
-                            <div class="tab-pane fade" id="lang-te" role="tabpanel">
-                                <h5 class="mb-3">తెలుగు Telugu Version</h5>
-                                <div class="mb-3">
-                                    <label for="title_te" class="form-label">Trailer Title</label>
-                                    <input type="text" class="form-control title-field" id="title_te" name="title_te"
-                                           data-lang="te" value="{{ trailer.title_te|default:'' }}"
-                                           placeholder="Enter trailer title in Telugu...">
-                                    <div class="form-text">Translated title for Telugu speakers (optional)</div>
-                                </div>
-                            </div>
-
-                            <div class="tab-pane fade" id="lang-kn" role="tabpanel">
-                                <h5 class="mb-3">ಕನ್ನಡ Kannada Version</h5>
-                                <div class="mb-3">
-                                    <label for="title_kn" class="form-label">Trailer Title</label>
-                                    <input type="text" class="form-control title-field" id="title_kn" name="title_kn"
-                                           data-lang="kn" value="{{ trailer.title_kn|default:'' }}"
-                                           placeholder="Enter trailer title in Kannada...">
-                                    <div class="form-text">Translated title for Kannada speakers (optional)</div>
-                                </div>
-                            </div>
-
-                            <div class="tab-pane fade" id="lang-ml" role="tabpanel">
-                                <h5 class="mb-3">മലയാളം Malayalam Version</h5>
-                                <div class="mb-3">
-                                    <label for="title_ml" class="form-label">Trailer Title</label>
-                                    <input type="text" class="form-control title-field" id="title_ml" name="title_ml"
-                                           data-lang="ml" value="{{ trailer.title_ml|default:'' }}"
-                                           placeholder="Enter trailer title in Malayalam...">
-                                    <div class="form-text">Translated title for Malayalam speakers (optional)</div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <hr class="my-4">
 
                     <!-- Trailer Settings -->
                     <h6 class="mb-3">
@@ -201,48 +85,6 @@
             </div>
         </div>
 
-        <div class="card mb-3">
-            <div class="card-header">
-                <h6 class="card-title mb-0">
-                    <i class="fas fa-chart-bar"></i> Translation Status
-                </h6>
-            </div>
-            <div class="card-body">
-                <div class="mb-2">
-                    <strong>Tamil:</strong>
-                    {% if trailer.title_ta %}
-                        <span class="badge bg-success">Translated</span>
-                    {% else %}
-                        <span class="badge bg-secondary">Not Set</span>
-                    {% endif %}
-                </div>
-                <div class="mb-2">
-                    <strong>Telugu:</strong>
-                    {% if trailer.title_te %}
-                        <span class="badge bg-success">Translated</span>
-                    {% else %}
-                        <span class="badge bg-secondary">Not Set</span>
-                    {% endif %}
-                </div>
-                <div class="mb-2">
-                    <strong>Kannada:</strong>
-                    {% if trailer.title_kn %}
-                        <span class="badge bg-success">Translated</span>
-                    {% else %}
-                        <span class="badge bg-secondary">Not Set</span>
-                    {% endif %}
-                </div>
-                <div class="mb-2">
-                    <strong>Malayalam:</strong>
-                    {% if trailer.title_ml %}
-                        <span class="badge bg-success">Translated</span>
-                    {% else %}
-                        <span class="badge bg-secondary">Not Set</span>
-                    {% endif %}
-                </div>
-            </div>
-        </div>
-
         <div class="card">
             <div class="card-header">
                 <h6 class="card-title mb-0">
@@ -275,35 +117,8 @@
 {% block extra_js %}
 <script>
 document.addEventListener('DOMContentLoaded', function() {
-    // Translation indicator update
-    function updateTranslationIndicators() {
-        const languages = ['ta', 'te', 'kn', 'ml'];
-        languages.forEach(lang => {
-            const titleField = document.querySelector(`[name="title_${lang}"]`);
-            const indicator = document.querySelector(`.translation-${lang}`);
-
-            if (indicator) {
-                const hasContent = titleField && titleField.value.trim();
-                indicator.style.display = hasContent ? 'inline-block' : 'none';
-            }
-        });
-    }
-
-    // Update indicators on input
-    document.querySelectorAll('.title-field').forEach(field => {
-        field.addEventListener('input', updateTranslationIndicators);
-    });
-
-    // Form validation
-    document.getElementById('trailerForm').addEventListener('submit', function(e) {
-        const titleEn = document.getElementById('title');
-        if (!titleEn.value.trim()) {
-            e.preventDefault();
-            alert('English title is required!');
-            document.getElementById('lang-en-tab').click();
-            titleEn.focus();
-        }
-    });
+    // Form is ready for submission
+    console.log('Trailer edit form ready');
 });
 </script>
 {% endblock %}

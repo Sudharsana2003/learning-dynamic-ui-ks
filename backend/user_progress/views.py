@@ -3259,7 +3259,7 @@ class TrailerPlaybackView(APIView):
                 "trailer_id": trailer.id,
                 "show_id": trailer.show.id,
                 "show_title": trailer.show.title,
-                "title": trailer.title,
+                "title": trailer.show.title,
                 "order": trailer.order,
                 "video_duration": trailer.video_duration or 0,
                 "primary_provider": trailer.primary_provider,

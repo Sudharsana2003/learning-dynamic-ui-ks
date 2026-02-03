@@ -10,7 +10,7 @@ import {
   ScrollView,
 } from 'react-native';
 import GlobalText from '../components/common/GlobalText';
-import BackButton from '../assets/homeScreen/BackButton.svg';
+import BackButton from '../components/StyledBackButton';
 import SearchIcon from '../assets/topBar/Search.svg';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { typography } from 'theme/typography';
@@ -312,10 +312,8 @@ const SearchScreen = () => {
         </View>
 
         {/* Views pill */}
-        <View style={[styles.viewsPill, { backgroundColor: colors.background.secondary }]}>
-          <GlobalText
-            style={[typography.smallText, styles.viewsText, { backgroundColor: '#929596' }]}
-          >
+        <View style={[styles.viewsPill, { backgroundColor: '#3D3D3D' }]}>
+          <GlobalText style={[typography.smallText, styles.viewsText, { color: '#FFFFFF' }]}>
             {`${formatViews(item.total_views || 0)} ${t('search_screen.views_suffix')}`}
           </GlobalText>
         </View>
@@ -440,12 +438,7 @@ const SearchScreen = () => {
 
   const Header = (
     <View style={styles.header}>
-      <TouchableOpacity
-        onPress={() => navigation.navigate('Root')}
-        style={{ paddingHorizontal: 5 }}
-      >
-        <BackButton width={scaleSize(13)} height={scaleSize(24)} />
-      </TouchableOpacity>
+      <BackButton onPress={() => navigation.navigate('Root')} color={colors.text.primary} />
 
       <View
         style={[
