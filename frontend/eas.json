@@ -11,10 +11,12 @@
       "environment": "development"
     },
     "preview": {
-      "distribution": "internal",
-      "channel": "preview"
+      "distribution": "store",
+      "channel": "preview",
+      "environment": "production"
     },
     "production": {
+      "distribution": "store",
       "autoIncrement": true,
       "environment": "production",
       "channel": "production"
@@ -38,6 +40,9 @@
         "track": "internal",
         "releaseStatus": "draft"
       }
+    },
+    "preview": {
+      "ios": {}
     }
   }
 }

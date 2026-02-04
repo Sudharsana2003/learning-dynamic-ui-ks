@@ -13,8 +13,14 @@
     "scheme": "kadhaishorts",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.kadhaishorts.app",
-      "appleTeamId": "U26Y6X36XR"
+      "bundleIdentifier": "com.app.kadhaishorts",
+      "appleTeamId": "U26Y6X36XR",
+      "infoPlist": {
+        "NSSupportsLiveActivities": true,
+        "NSSupportsLiveActivitiesFrequentUpdates": false,
+        "ITSAppUsesNonExemptEncryption": false
+      },
+      "entitlements": {}
     },
     "android": {
       "package": "com.kadhaishorts.app",
