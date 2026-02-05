@@ -19,7 +19,7 @@ interface AuthSyncProps {
 }
 
 export const AuthSync: React.FC<AuthSyncProps> = ({ isAuthenticated }) => {
-  const { syncFromBackend } = useUserPreferences();
+  const { syncFromBackend, clearUserData } = useUserPreferences();
   const { fetchIfAuthenticated } = useLanguages();
   const hasSynced = useRef(false);
 
@@ -42,12 +42,13 @@ export const AuthSync: React.FC<AuthSyncProps> = ({ isAuthenticated }) => {
         });
     }
 
-    // Reset sync flag when user logs out
+    // Reset sync flag and clear user data when user logs out
     if (!isAuthenticated && hasSynced.current) {
-      console.log('[AuthSync] User logged out, resetting sync flag');
+      console.log('[AuthSync] User logged out, clearing user data and resetting sync flag');
+      clearUserData();
       hasSynced.current = false;
     }
-  }, [isAuthenticated]);
+  }, [isAuthenticated, syncFromBackend, fetchIfAuthenticated, clearUserData]);
 
   return null; // This component doesn't render anything
 };
