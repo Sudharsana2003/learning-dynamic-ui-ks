@@ -8,26 +8,28 @@ import {
   RefreshControl,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useIsFocused, useNavigation, useRoute } from '@react-navigation/native';
-import { Show, ExploreRouteParams } from '../types/types';
+import { useIsFocused, useNavigation, useFocusEffect } from '@react-navigation/native';
+import { Show } from '../types/types';
 import { getExploreShows } from '../api/home';
 import { getTrailersForShow } from '../api/trailer';
 import { getShowEpisodes } from '../api/video';
 import ExploreVideoItem from '../components/ExploreVideoItem';
 import { useScreenAnalytics } from '../hooks/useAnalytics';
 import { useErrorHandling } from '../hooks/useErrorHandling';
+import { useScrollRestriction } from '../hooks/useScrollRestriction';
 import NetworkErrorFallback from '../components/NetworkErrorFallback';
 import ErrorBoundary from '../components/ErrorBoundary';
 import { trackScreenView, trackEvent } from '../services/posthog';
 import GlobalText from '../components/common/GlobalText';
 import { typography } from '../theme/typography';
 import { scaleSize } from '../utils/responsiveUtils';
+import { useExploreNavigation } from '../contexts/ExploreNavigationContext';
 
 const { height } = Dimensions.get('window');
 
 const ExploreScreen: React.FC = () => {
-  const route = useRoute();
-  const { showId } = (route.params as ExploreRouteParams) || {};
+  const { navigationState, clearExploreNavigation } = useExploreNavigation();
+  const { showId, trailerId } = navigationState;
   const insets = useSafeAreaInsets();
   const tabBarHeight = scaleSize(70);
   const safeHeight = height - insets.top - tabBarHeight;
@@ -40,8 +42,12 @@ const ExploreScreen: React.FC = () => {
   const [activeIndex, setActiveIndex] = useState(0);
   const flatListRef = useRef<FlatList>(null);
   const lastProcessedShowId = useRef<number | null>(null);
+  const lastProcessedTrailerId = useRef<number | null>(null);
   const isReordering = useRef(false);
   const targetActiveIndex = useRef<number | null>(null);
+  const isInitialMount = useRef(true);
+  const hasDeepLinkPending = useRef(false);
+  const wasFocused = useRef(isFocused);
 
   const VIRTUAL_LIST_SIZE = 1000;
   const virtualData = shows.length > 0 ? Array(VIRTUAL_LIST_SIZE).fill(null) : [];
@@ -68,8 +74,42 @@ const ExploreScreen: React.FC = () => {
     );
   }, []);
 
+  const handleReserveUpdate = useCallback((showId: number, isReserved: boolean) => {
+    setShows((prevShows) =>
+      prevShows.map((show) => {
+        if (show.id === showId) {
+          return {
+            ...show,
+            is_reserved: isReserved,
+          };
+        }
+        return show;
+      })
+    );
+  }, []);
+
   // Error handling
   const { error, hasError, setError, clearError } = useErrorHandling('ExploreScreen');
+
+  const scrollRestriction = useScrollRestriction(
+    shows,
+    activeIndex,
+    flatListRef,
+    () => false,
+    safeHeight
+  );
+
+  // Reset navigation tracking when screen loses focus (not when gaining focus)
+  useEffect(() => {
+    // Only reset when transitioning from focused to unfocused
+    if (wasFocused.current && !isFocused) {
+      console.log('[ExploreScreen] Screen unfocused - resetting navigation tracking');
+      lastProcessedShowId.current = null;
+      lastProcessedTrailerId.current = null;
+      hasDeepLinkPending.current = false;
+    }
+    wasFocused.current = isFocused;
+  }, [isFocused]);
 
   // Track screen view
   useEffect(() => {
@@ -83,53 +123,131 @@ const ExploreScreen: React.FC = () => {
   // Fetch shows on mount
   useEffect(() => {
     loadShows();
+    isInitialMount.current = false;
   }, []);
 
+  useFocusEffect(
+    useCallback(() => {
+      if (isInitialMount.current) {
+        return;
+      }
+
+      if (hasDeepLinkPending.current) {
+        return;
+      }
+
+      loadShows().then(() => {
+        (async () => {
+          await trackEvent('explore_auto_refresh', {
+            trigger: 'tab_focus',
+            shows_count: shows.length,
+          });
+        })();
+      });
+    }, [shows.length])
+  );
+
   useEffect(() => {
-    if (showId && shows.length > 0 && lastProcessedShowId.current !== showId) {
-      const selectedShowTrailers = shows.filter((item) => item.id === showId);
-      const otherShowTrailers = shows.filter((item) => item.id !== showId);
+    if (trailerId || showId) {
+      hasDeepLinkPending.current = true;
+    }
+  }, [trailerId, showId]);
 
-      if (selectedShowTrailers.length > 0) {
-        const reorderedShows = [...selectedShowTrailers, ...otherShowTrailers];
-        setShows(reorderedShows);
-        setActiveIndex(0);
-        lastProcessedShowId.current = showId;
+  useEffect(() => {
+    // Handle deep link navigation - prioritize trailerId over showId
+    const targetId = trailerId || showId;
+    const isTrailerLink = !!trailerId;
 
-        const handleScrollAndCleanup = async () => {
-          await new Promise((resolve) => setTimeout(resolve, 50));
+    if (!targetId) {
+      return;
+    }
 
+    const alreadyProcessed = isTrailerLink
+      ? lastProcessedTrailerId.current === trailerId
+      : lastProcessedShowId.current === showId;
+
+    if (alreadyProcessed) {
+      return;
+    }
+
+    if (shows.length > 0) {
+      lastProcessedShowId.current = showId ?? null;
+      lastProcessedTrailerId.current = trailerId ?? null;
+      let targetTrailerIndex = -1;
+
+      if (isTrailerLink) {
+        // Search by trailer ID in flattened array (each show has one trailer)
+        targetTrailerIndex = shows.findIndex((show) => {
+          const hasMatch =
+            show.trailers && show.trailers.length > 0 && show.trailers[0].id === trailerId;
+          return hasMatch;
+        });
+        console.log(
+          '[ExploreScreen] Searching for trailerId:',
+          trailerId,
+          'Found at index:',
+          targetTrailerIndex
+        );
+      } else {
+        // Search for first occurrence of show ID (multiple trailers may share same show ID)
+        targetTrailerIndex = shows.findIndex((show) => show.id === showId);
+        console.log(
+          '[ExploreScreen] Searching for showId:',
+          showId,
+          'Found at index:',
+          targetTrailerIndex
+        );
+      }
+
+      if (targetTrailerIndex >= 0) {
+        setActiveIndex(targetTrailerIndex);
+        targetActiveIndex.current = targetTrailerIndex;
+        isReordering.current = true;
+
+        try {
+          flatListRef.current?.scrollToIndex({
+            index: targetTrailerIndex,
+            animated: false,
+            viewPosition: 0,
+          });
+        } catch (e) {
+          // Fallback to scrollToOffset
           flatListRef.current?.scrollToOffset({
-            offset: 0,
+            offset: targetTrailerIndex * safeHeight,
             animated: false,
           });
+          console.log('[DeepLink] scrollToOffset executed as fallback');
+        }
 
-          await new Promise((resolve) => setTimeout(resolve, 50));
-          targetActiveIndex.current = 0;
-          isReordering.current = true;
+        setTimeout(() => {
+          setActiveIndex(targetTrailerIndex);
+          console.log('[DeepLink] Re-enforcing activeIndex to:', targetTrailerIndex);
+        }, 100);
 
-          await new Promise((resolve) => setTimeout(resolve, 1000));
-          if (targetActiveIndex.current === 0) {
-            targetActiveIndex.current = null;
-            isReordering.current = false;
-          }
-        };
-
-        const clearParams = async () => {
-          await new Promise((resolve) => setTimeout(resolve, 100));
-          navigation.setParams({ showId: undefined } as any);
-
-          await new Promise((resolve) => setTimeout(resolve, 50));
-          lastProcessedShowId.current = null;
-        };
-
-        handleScrollAndCleanup();
-        clearParams();
+        setTimeout(() => {
+          targetActiveIndex.current = null;
+          isReordering.current = false;
+          hasDeepLinkPending.current = false;
+          clearExploreNavigation();
+          console.log('[DeepLink] Cleanup complete');
+        }, 1000);
       } else {
-        console.log('⚠️ No trailers found for showId:', showId);
+        console.warn(
+          '[ExploreScreen] Trailer not found. Total shows:',
+          shows.length,
+          'Looking for:',
+          isTrailerLink ? `trailerId ${trailerId}` : `showId ${showId}`
+        );
+        // Still clear navigation state even if not found
+        setTimeout(() => {
+          hasDeepLinkPending.current = false;
+          clearExploreNavigation();
+        }, 1000);
       }
+    } else {
+      console.log('[ExploreScreen] Shows not loaded yet, waiting...');
     }
-  }, [showId, shows, navigation]);
+  }, [showId, trailerId, shows, clearExploreNavigation, safeHeight]);
 
   const loadShows = async () => {
     setIsLoading(true);
@@ -297,11 +415,13 @@ const ExploreScreen: React.FC = () => {
           index={index}
           activeIndex={activeIndex}
           isActive={isActive}
+          isFocused={isFocused}
           onLikeUpdate={handleLikeUpdate}
+          onReserveUpdate={handleReserveUpdate}
         />
       );
     },
-    [shows, activeIndex, handleLikeUpdate]
+    [shows, activeIndex, handleLikeUpdate, handleReserveUpdate, isFocused]
   );
 
   // Loading state
@@ -345,7 +465,12 @@ const ExploreScreen: React.FC = () => {
           snapToInterval={safeHeight}
           snapToAlignment="start"
           decelerationRate="fast"
+          disableIntervalMomentum={true}
           showsVerticalScrollIndicator={false}
+          onScroll={scrollRestriction.onScroll}
+          onScrollBeginDrag={scrollRestriction.onScrollBeginDrag}
+          onScrollEndDrag={scrollRestriction.onScrollEndDrag}
+          onMomentumScrollEnd={scrollRestriction.onMomentumScrollEnd}
           onViewableItemsChanged={onViewableItemsChanged}
           viewabilityConfig={viewabilityConfig}
           getItemLayout={(_, index) => ({

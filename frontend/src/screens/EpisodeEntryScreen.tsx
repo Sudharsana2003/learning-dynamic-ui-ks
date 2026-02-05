@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { View, ActivityIndicator, Text, Platform } from 'react-native';
 import { useRoute, useNavigation } from '@react-navigation/native';
 import { getEpisodeDetail } from 'api/video';
@@ -25,20 +25,28 @@ const EpisodeEntryScreen: React.FC = () => {
   const navigation = useNavigation<any>();
   const { episodeId, showId, rewindSeconds } = route.params as RouteParams;
   const { colors } = useTheme();
+  const hasNavigated = useRef(false);
 
   useEffect(() => {
+    if (hasNavigated.current) return;
     let cancelled = false;
 
     const forward = (resolvedShowId: number) => {
-      if (cancelled) return;
-      // Replace so the intermediate screen does not remain in history
-      // Pass rewindSeconds to VideoFeedScreen for seeking back on arrival
-      navigation.replace('VideoFeedScreen', { showId: resolvedShowId, episodeId, rewindSeconds });
+      if (cancelled || hasNavigated.current) return;
+      hasNavigated.current = true;
+      navigation.reset({
+        index: 1,
+        routes: [
+          { name: 'Root' },
+          { name: 'VideoFeedScreen', params: { showId: resolvedShowId, episodeId, rewindSeconds } },
+        ],
+      });
     };
 
     const resolveAndForward = async () => {
       if (!episodeId) {
-        if (!cancelled) {
+        if (!cancelled && !hasNavigated.current) {
+          hasNavigated.current = true;
           // Missing episode id entirely – send user to Root
           navigation.reset({ index: 0, routes: [{ name: 'Root' }] });
         }
@@ -67,7 +75,10 @@ const EpisodeEntryScreen: React.FC = () => {
           forward(sid);
         } else {
           console.warn('Episode detail returned no show id for episode', episodeId);
-          navigation.reset({ index: 0, routes: [{ name: 'Root' }] });
+          if (!hasNavigated.current) {
+            hasNavigated.current = true;
+            navigation.reset({ index: 0, routes: [{ name: 'Root' }] });
+          }
         }
       } catch (e: any) {
         console.warn('Failed to resolve showId for episode', episodeId, e);
@@ -84,14 +95,15 @@ const EpisodeEntryScreen: React.FC = () => {
       forward(showId);
     } else if (episodeId) {
       resolveAndForward();
-    } else {
+    } else if (!hasNavigated.current) {
+      hasNavigated.current = true;
       navigation.reset({ index: 0, routes: [{ name: 'Root' }] });
     }
 
     return () => {
       cancelled = true;
     };
-  }, [episodeId, showId, navigation]);
+  }, [episodeId, showId, rewindSeconds]);
 
   return (
     <View

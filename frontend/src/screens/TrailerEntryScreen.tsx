@@ -1,29 +1,36 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { View, ActivityIndicator, Text, Platform } from 'react-native';
 import { useRoute, useNavigation } from '@react-navigation/native';
 import { getTrailerPlayback } from 'api/trailer';
 import { trackEvent } from '@/services/posthog';
 import { TrailerEntryRouteParams } from '@/types/types';
+import { useExploreNavigation } from '@/contexts/ExploreNavigationContext';
 
 const TrailerEntryScreen: React.FC = () => {
   const route = useRoute();
   const navigation = useNavigation<any>();
   const { trailerId } = route.params as TrailerEntryRouteParams;
+  const { setExploreNavigation } = useExploreNavigation();
+  const hasNavigated = useRef(false);
 
   useEffect(() => {
+    if (hasNavigated.current) {
+      return;
+    }
     let cancelled = false;
 
     const forward = () => {
-      if (cancelled) return;
-      navigation.navigate('Root', {
-        screen: 'Explore',
-        params: { trailerId: trailerId },
-      });
+      if (cancelled || hasNavigated.current) return;
+      hasNavigated.current = true;
+      setExploreNavigation({ trailerId });
+      // Navigate directly to Root > Explore in one call
+      navigation.navigate('Root', { screen: 'Explore' });
     };
 
     const resolveAndForward = async () => {
       if (!trailerId) {
-        if (!cancelled) {
+        if (!cancelled && !hasNavigated.current) {
+          hasNavigated.current = true;
           navigation.reset({ index: 0, routes: [{ name: 'Root' }] });
         }
         return;
@@ -31,6 +38,7 @@ const TrailerEntryScreen: React.FC = () => {
       try {
         const res = await getTrailerPlayback(trailerId);
         const sid = res?.data?.show?.id ?? res?.data?.show_id;
+
         if (sid) {
           await trackEvent('trailer_detail_viewed', {
             trailer_id: trailerId,
@@ -41,25 +49,35 @@ const TrailerEntryScreen: React.FC = () => {
 
           forward();
         } else {
-          console.warn('Trailer playback returned no show id for trailer', trailerId);
-          navigation.reset({ index: 0, routes: [{ name: 'Root' }] });
+          console.warn(
+            '[TrailerEntry] Trailer playback returned no show id for trailer',
+            trailerId
+          );
+          if (!hasNavigated.current) {
+            hasNavigated.current = true;
+            navigation.reset({ index: 0, routes: [{ name: 'Root' }] });
+          }
         }
       } catch (e) {
-        console.warn('Failed to resolve showId for trailer', trailerId, e);
-        navigation.reset({ index: 0, routes: [{ name: 'Root' }] });
+        console.warn('[TrailerEntry] Failed to resolve showId for trailer', trailerId, e);
+        if (!hasNavigated.current) {
+          hasNavigated.current = true;
+          navigation.reset({ index: 0, routes: [{ name: 'Root' }] });
+        }
       }
     };
 
     if (trailerId) {
       resolveAndForward();
-    } else {
+    } else if (!hasNavigated.current) {
+      hasNavigated.current = true;
       navigation.reset({ index: 0, routes: [{ name: 'Root' }] });
     }
 
     return () => {
       cancelled = true;
     };
-  }, [trailerId, navigation]);
+  }, [trailerId]);
 
   return (
     <View

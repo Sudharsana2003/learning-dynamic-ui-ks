@@ -75,6 +75,7 @@ import { LanguagesProvider } from "./src/contexts/LanguagesContext";
 import { PopupProvider } from "./src/contexts/PopupContext";
 import { ThemeProvider } from "./src/contexts/ThemeContext";
 import { LiveNotificationProvider } from "./src/contexts/LiveNotificationContext";
+import { ExploreNavigationProvider } from "./src/contexts/ExploreNavigationContext";
 import { AuthContext, AuthContextType } from "./src/contexts/AuthContext";
 import { AuthSync } from "./src/components/AuthSync";
 import { ThemeSync } from "./src/components/ThemeSync";
@@ -160,6 +161,25 @@ export default function App() {
   const navigationRef = useNavigationContainerRef();
   const routeNameRef = useRef<string | undefined>(undefined);
   const [hasSeenOnboarding, setHasSeenOnboarding] = useState<boolean | null>(null);
+  const [initialDeepLink, setInitialDeepLink] = useState<string | null>(null);
+  const deepLinkCheckedRef = useRef(false);
+
+  useEffect(() => {
+    if (!deepLinkCheckedRef.current) {
+      deepLinkCheckedRef.current = true;
+      (async () => {
+        try {
+          const url = await Linking.getInitialURL();
+          if (url) {
+            console.log('[App] Initial deep link detected:', url);
+            setInitialDeepLink(url);
+          }
+        } catch (error) {
+          console.error('[App] Failed to get initial URL:', error);
+        }
+      })();
+    }
+  }, []);
 
   // Initialize AuthManager with lifecycle monitoring
   useEffect(() => {
@@ -418,6 +438,7 @@ export default function App() {
             <UserBalanceProvider>
               <UserPreferencesProvider>
                 <LanguagesProvider>
+                  <ExploreNavigationProvider>
                   <PopupProvider>
                     <LiveNotificationProvider>
                     <PopupSetup />
@@ -532,11 +553,13 @@ export default function App() {
                           }
                           screenOptions={{ headerShown: false }}
                           initialRouteName={
-                            isAuthenticated
-                              ? "Root"
-                              : hasSeenOnboarding === false
-                                ? "Onboarding"
-                                : "PhoneNumber"
+                            isAuthenticated && initialDeepLink
+                              ? undefined
+                              : isAuthenticated
+                                ? "Root"
+                                : hasSeenOnboarding === false
+                                  ? "Onboarding"
+                                  : "PhoneNumber"
                           }
                         >
                           {isAuthenticated ? (
@@ -695,6 +718,7 @@ export default function App() {
                   <TokenDebugPanel />
                     </LiveNotificationProvider>
                   </PopupProvider>
+                  </ExploreNavigationProvider>
                 </LanguagesProvider>
               </UserPreferencesProvider>
             </UserBalanceProvider>

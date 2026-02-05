@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import { getGenres, getPaginatedHomeData, loadMoreSectionData, reserveShowApi } from '../api/home';
 import { deleteReservedShows } from '../api/mylist';
+import { getTrailersForShow } from '../api/trailer';
 import { Show, PaginationInfo, PaginatedHomeData } from '../types/types';
 import Topbar from '../components/home/Topbar';
 import GenreTabs from '../components/home/GenreTabs';
@@ -29,6 +30,7 @@ import {
   useEngagementAnalytics,
   useContentAnalytics,
 } from '../hooks/useAnalytics';
+import { useExploreNavigation } from '../contexts/ExploreNavigationContext';
 import { useTheme } from '../contexts/ThemeContext';
 import { useErrorHandling } from '../hooks/useErrorHandling';
 import { ThemeColors } from '../theme/colors';
@@ -78,6 +80,7 @@ const HomeScreen = () => {
   useScreenAnalytics('HomeScreen');
   const { logUserInteraction, logEngagementMetric } = useEngagementAnalytics();
   const { logContentInteraction } = useContentAnalytics();
+  const { setExploreNavigation } = useExploreNavigation();
 
   // Error handling
   const { handleError, executeWithErrorHandling, error, hasError, clearError } =
@@ -363,7 +366,7 @@ const HomeScreen = () => {
 
   // Open drawer instead of reserving directly
   const handleReservePress = useCallback(
-    (show: Show) => {
+    async (show: Show) => {
       const freshHomeData = homeDataByGenre[activeGenreIndex];
       let freshShow = show;
 
@@ -385,6 +388,15 @@ const HomeScreen = () => {
             }
           }
         }
+      }
+
+      try {
+        const trailersResponse = await getTrailersForShow(freshShow.id);
+        if (trailersResponse.data) {
+          freshShow = { ...freshShow, trailers: trailersResponse.data };
+        }
+      } catch (error) {
+        console.error('Failed to fetch trailers for show:', freshShow.id, error);
       }
 
       setSelectedShow(freshShow);
@@ -462,10 +474,16 @@ const HomeScreen = () => {
 
   const handleWatchTrailer = useCallback(() => {
     if (selectedShow) {
+      const firstTrailer = selectedShow.trailers?.[0];
       setDrawerVisible(false);
-      navigation.navigate('Explore', { showId: selectedShow.id });
+
+      if (firstTrailer) {
+        setExploreNavigation({ trailerId: firstTrailer.id });
+      }
+
+      navigation.navigate('Root', { screen: 'Explore' });
     }
-  }, [selectedShow, navigation]);
+  }, [selectedShow, navigation, setExploreNavigation]);
   useFocusEffect(
     useCallback(() => {
       flatListRef.current?.scrollToOffset({

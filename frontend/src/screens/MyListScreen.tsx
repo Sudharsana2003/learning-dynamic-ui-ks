@@ -31,6 +31,7 @@ import {
   getComingSoonShows,
 } from 'api/mylist';
 import { reserveShowApi } from 'api/home';
+import { getTrailersForShow } from 'api/trailer';
 
 import { useNavigation, useRoute, RouteProp, useFocusEffect } from '@react-navigation/native';
 import { createMaterialTopTabNavigator } from '@react-navigation/material-top-tabs';
@@ -46,6 +47,7 @@ import HistoryTabContent from '../components/myList/HistoryTabContent';
 import ReservedTabContent from '../components/myList/ReservedTabContent';
 import FollowingTabContent from '../components/myList/FollowingTabContent';
 import ReserveDrawer from '../components/home/ReserveDrawer';
+import { useExploreNavigation } from '../contexts/ExploreNavigationContext';
 import StyledReservedPopup from '../components/StyledReservedPopup';
 import { ThemeColors } from '../theme/colors';
 import {
@@ -70,6 +72,7 @@ export default function MyListScreen() {
   const { t } = useTranslation();
   const { handleError } = useErrorHandling('MyListScreen');
   const { colors } = useTheme();
+  const { setExploreNavigation } = useExploreNavigation();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   // Get initial tab from route params (e.g., when navigating from Profile)
@@ -416,7 +419,7 @@ export default function MyListScreen() {
     setPopupVisible(false);
   }, []);
 
-  const handleReservePress = useCallback((show: TrendingShow) => {
+  const handleReservePress = useCallback(async (show: TrendingShow) => {
     const fullShow: Show = {
       id: show.id,
       title: show.title,
@@ -435,6 +438,16 @@ export default function MyListScreen() {
       tags: '',
       episodes: [],
     };
+
+    try {
+      const trailersResponse = await getTrailersForShow(fullShow.id);
+      if (trailersResponse.data) {
+        fullShow.trailers = trailersResponse.data;
+      }
+    } catch (error) {
+      console.error('Failed to fetch trailers for show:', fullShow.id, error);
+    }
+
     setSelectedShow(fullShow);
     setDrawerVisible(true);
   }, []);
@@ -471,10 +484,16 @@ export default function MyListScreen() {
 
   const handleWatchTrailer = useCallback(() => {
     if (selectedShow) {
+      const firstTrailer = selectedShow.trailers?.[0];
       setDrawerVisible(false);
-      navigation.navigate('Explore', { showId: selectedShow.id });
+
+      if (firstTrailer) {
+        setExploreNavigation({ trailerId: firstTrailer.id });
+      }
+
+      navigation.navigate('Root', { screen: 'Explore' });
     }
-  }, [selectedShow, navigation]);
+  }, [selectedShow, navigation, setExploreNavigation]);
 
   const removeDisabled = () => {
     if (!isChoosing) return true;

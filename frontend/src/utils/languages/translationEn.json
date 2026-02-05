@@ -313,7 +313,9 @@
     "share": "Share",
     "like": "Like",
     "liked": "Liked",
-    "watch_show": "Watch Show"
+    "watch_show": "Watch Show",
+    "reserve_now": "Reserve Now",
+    "unreserve": "Unreserve"
   },
   "unlock_episode_modal": {
     "title": "Unlock Episode",

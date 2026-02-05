@@ -103,4 +103,5 @@ export type TrailerEntryRouteParams = {
 
 export type ExploreRouteParams = {
   showId?: number;
+  trailerId?: number;
 };
