@@ -2395,7 +2395,7 @@ def get_episodes_list(request, show_id):
     all_episodes = (
         Episode.objects.filter(show_id=show_id, is_active=True, show__is_active=True)
         .select_related("season")
-        .order_by("episode_number")
+        .order_by("season__number", "episode_number")
     )
     # Filter to only streamable episodes
     episodes = [

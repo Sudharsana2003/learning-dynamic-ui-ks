@@ -25,6 +25,7 @@ type Props = {
   onResumeVideo?: () => void;
   onRequestUnlockModal?: (episode: Episode) => void;
   selectedSeasonNumberProp?: number;
+  onShowPress?: (showId: number) => void;
 };
 
 const EpisodesModalEnhanced: React.FC<Props> = ({
@@ -38,6 +39,7 @@ const EpisodesModalEnhanced: React.FC<Props> = ({
   selectedSeasonNumberProp,
   onPauseVideo,
   onResumeVideo,
+  onShowPress,
 }) => {
   const { t } = useTranslation();
   const { colors } = useTheme();
@@ -366,6 +368,7 @@ const EpisodesModalEnhanced: React.FC<Props> = ({
             totalEpisodes={totalEpisodes}
             isRefreshing={isRefreshing}
             onRefresh={() => fetchShowEpisodes(true)}
+            onShowPress={onShowPress}
           />
         ) : (
           <EpisodesTab

@@ -41,13 +41,14 @@ const SynopsisTab: React.FC<Props> = ({ showData, isRefreshing, onRefresh, onSho
 
           if (section?.items && Array.isArray(section.items)) {
             section.items.forEach((item: any) => {
-              if (item.id !== showData.id && !seenIds.has(item.id)) {
+              if (item.id !== showData.id && !seenIds.has(item.id) && !item.is_coming_soon) {
                 seenIds.add(item.id);
                 allShows.push({
                   id: item.id,
                   title: item.title,
                   thumbnail: item.thumbnail,
                   genre: item.genre || showData.genre,
+                  is_coming_soon: item.is_coming_soon,
                 });
               }
             });
@@ -83,95 +84,87 @@ const SynopsisTab: React.FC<Props> = ({ showData, isRefreshing, onRefresh, onSho
       </View>
 
       {/* More Like This section */}
-      <View>
-        <GlobalText
-          style={[
-            typography.heading2,
-            { fontSize: 16, marginBottom: 12, color: colors.text.primary },
-          ]}
-        >
-          More Like this
-        </GlobalText>
+      {moreLikeThisShows.length > 0 && (
+        <View>
+          <GlobalText
+            style={[
+              typography.heading2,
+              { fontSize: 16, marginBottom: 12, color: colors.text.primary },
+            ]}
+          >
+            More Like this
+          </GlobalText>
 
-        {/* Grid Layout - 3 columns */}
-        {isLoadingShows ? (
-          <View style={{ padding: 20, alignItems: 'center' }}>
-            <GlobalText style={[typography.bodyText, { color: colors.text.muted }]}>
-              Loading shows...
-            </GlobalText>
-          </View>
-        ) : (
-          moreLikeThisShows.length > 0 && (
-            <View
-              style={{
-                flexDirection: 'row',
-                flexWrap: 'wrap',
-                gap: 8,
-              }}
-            >
-              {moreLikeThisShows.map((show) => (
-                <TouchableOpacity
-                  key={show.id}
-                  style={{ width: '31%' }}
-                  onPress={() => onShowPress?.(show.id)}
-                  activeOpacity={0.7}
+          {/* Grid Layout - 3 columns */}
+          <View
+            style={{
+              flexDirection: 'row',
+              flexWrap: 'wrap',
+              gap: 8,
+            }}
+          >
+            {moreLikeThisShows.map((show) => (
+              <TouchableOpacity
+                key={show.id}
+                style={{ width: '31%' }}
+                onPress={() => onShowPress?.(show.id)}
+                activeOpacity={0.7}
+              >
+                {/* Show Thumbnail */}
+                <View
+                  style={{
+                    width: '100%',
+                    aspectRatio: 2 / 3,
+                    backgroundColor: colors.background.tertiary,
+                    borderRadius: 8,
+                    overflow: 'hidden',
+                    marginBottom: 6,
+                  }}
                 >
-                  {/* Show Thumbnail */}
-                  <View
-                    style={{
-                      width: '100%',
-                      aspectRatio: 2 / 3,
-                      backgroundColor: colors.background.tertiary,
-                      borderRadius: 8,
-                      overflow: 'hidden',
-                      marginBottom: 6,
-                    }}
-                  >
-                    {show.thumbnail ? (
-                      <Image
-                        source={{ uri: show.thumbnail }}
-                        style={{ width: '100%', height: '100%' }}
-                        resizeMode="cover"
-                      />
-                    ) : (
-                      <View
-                        style={{
-                          flex: 1,
-                          justifyContent: 'center',
-                          alignItems: 'center',
-                        }}
-                      >
-                        <GlobalText style={[typography.smallText, { color: colors.text.tertiary }]}>
-                          No Image
-                        </GlobalText>
-                      </View>
-                    )}
-                  </View>
+                  {show.thumbnail ? (
+                    <Image
+                      source={{ uri: show.thumbnail }}
+                      style={{ width: '100%', height: '100%' }}
+                      resizeMode="cover"
+                    />
+                  ) : (
+                    <View
+                      style={{
+                        flex: 1,
+                        justifyContent: 'center',
+                        alignItems: 'center',
+                      }}
+                    >
+                      <GlobalText style={[typography.smallText, { color: colors.text.tertiary }]}>
+                        No Image
+                      </GlobalText>
+                    </View>
+                  )}
+                </View>
 
-                  {/* Show Title */}
-                  <GlobalText
-                    style={[
-                      typography.bodyText,
-                      { fontSize: 12, marginBottom: 2, color: colors.text.primary },
-                    ]}
-                    numberOfLines={2}
-                  >
-                    {show.title}
-                  </GlobalText>
+                {/* Show Title */}
+                <GlobalText
+                  style={[
+                    typography.bodyText,
+                    { fontSize: 12, marginBottom: 2, color: colors.text.primary },
+                  ]}
+                  numberOfLines={2}
+                >
+                  {show.title}
+                </GlobalText>
 
-                  {/* Genre */}
-                  <GlobalText
-                    style={[typography.smallText, { color: colors.text.muted, fontSize: 11 }]}
-                    numberOfLines={1}
-                  >
-                    {show.genre?.name || 'Unknown'}
-                  </GlobalText>
-                </TouchableOpacity>
-              ))}
-            </View>
-          )
-        )}
-      </View>
+                {/* Genre */}
+                <GlobalText
+                  style={[typography.smallText, { color: colors.text.muted, fontSize: 11 }]}
+                  numberOfLines={1}
+                >
+                  {show.genre?.name || 'Unknown'}
+                </GlobalText>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </View>
+      )}
     </ScrollView>
   );
 };

@@ -46,6 +46,13 @@ const EpisodeEntryScreen: React.FC = () => {
       }
       try {
         const res = await getEpisodeDetail(episodeId);
+
+        if (!res || !res.data) {
+          console.warn('Episode detail returned no data for episode', episodeId);
+          navigation.reset({ index: 0, routes: [{ name: 'Root' }] });
+          return;
+        }
+
         // Support both possible backend shapes: show:{id: X} or show_id: X
         const sid = res?.data?.show?.id ?? res?.data?.show_id;
         if (sid) {
@@ -62,8 +69,13 @@ const EpisodeEntryScreen: React.FC = () => {
           console.warn('Episode detail returned no show id for episode', episodeId);
           navigation.reset({ index: 0, routes: [{ name: 'Root' }] });
         }
-      } catch (e) {
+      } catch (e: any) {
         console.warn('Failed to resolve showId for episode', episodeId, e);
+
+        if (e?.response?.status === 403) {
+          console.log('Show is not available (inactive or coming soon)');
+        }
+
         navigation.reset({ index: 0, routes: [{ name: 'Root' }] });
       }
     };

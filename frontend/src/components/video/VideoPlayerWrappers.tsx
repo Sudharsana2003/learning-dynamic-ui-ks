@@ -142,6 +142,10 @@ const VideoPlayerWrapper: React.FC<VideoPlayerWrapperProps> = ({
 
   const safeHeight = height - insets.top - insets.bottom;
 
+  const playerControlsHeight = 75;
+  const titleBottomPosition = playerControlsHeight + 5;
+  const badgeBottomPosition = titleBottomPosition + 30;
+
   // Validate player is in a usable state and has content before rendering
   // Note: expo-video player doesn't expose source property directly
   // We validate based on player existence and stream data availability
@@ -349,7 +353,7 @@ const VideoPlayerWrapper: React.FC<VideoPlayerWrapperProps> = ({
           style={[
             {
               position: 'absolute',
-              bottom: 130,
+              bottom: badgeBottomPosition + insets.bottom,
               left: 10,
               backgroundColor: '#5C5C5C',
               paddingHorizontal: 8,
@@ -370,7 +374,7 @@ const VideoPlayerWrapper: React.FC<VideoPlayerWrapperProps> = ({
           style={[
             {
               position: 'absolute',
-              bottom: 100,
+              bottom: titleBottomPosition + insets.bottom,
               left: 10,
               flexDirection: 'row',
               alignItems: 'center',

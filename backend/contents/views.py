@@ -39,6 +39,12 @@ class EpisodeDetailAPIView(TranslationMixin, APIView):
         episode = Episode.objects.filter(id=episode_id).select_related("show").first()
         if not episode:
             return Response({"detail": "Episode not found"}, status=404)
+
+        if not episode.show.is_active or episode.show.is_coming_soon:
+            return Response(
+                {"detail": "This show is not currently available"}, status=403
+            )
+
         data = EpisodeDetailSerializer(episode).data
         return Response(data)
 
