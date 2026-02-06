@@ -24,7 +24,9 @@ class GenreListAPIView(TranslationMixin, APIView):
         Filters out genres with no shows to keep the list relevant.
         """
         genres = (
-            Genre.objects.filter(is_active=True, shows__isnull=False)
+            Genre.objects.filter(
+                is_active=True, shows__is_active=True, shows__isnull=False
+            )
             .distinct()
             .order_by("display_order", "name")
         )

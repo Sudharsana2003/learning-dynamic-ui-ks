@@ -233,7 +233,7 @@ const HistoryTabContent: React.FC<Props> = ({
           </GlobalText>
           <TouchableOpacity
             style={styles?.exploreButtonContainer}
-            onPress={() => navigation.navigate('Home')}
+            onPress={() => navigation.navigate('Home', { genreIndex: 0 })}
           >
             <LinearGradient
               colors={[colors?.brand?.gradientStart, colors?.brand?.gradientEnd]}

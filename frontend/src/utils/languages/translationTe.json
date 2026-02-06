@@ -65,7 +65,8 @@
     "coming_soon": "త్వరలో",
     "reserved": "{{count}} రిజర్వ్",
     "watch_trailer_button": "ట్రైలర్ చూడండి",
-    "reserve_button": "రిజర్వ్"
+    "reserve_button": "రిజర్వ్",
+    "unreserve_button": "రిజర్వేషన్ రద్దు చేయండి"
   },
   "buy_coins_modal": {
     "accessibility_label": "కాయిన్ కొనుగోలు మోడల్",

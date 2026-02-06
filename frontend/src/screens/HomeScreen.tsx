@@ -19,7 +19,7 @@ import ReserveDrawer from '../components/home/ReserveDrawer';
 import StyledReservedPopup from '../components/StyledReservedPopup';
 import ComingSoonCarousel from '../components/home/comingSoonCarousel';
 import CoinPurchaseModal from '../components/home/CoinPurchaseModal';
-import { useNavigation, useIsFocused } from '@react-navigation/native';
+import { useNavigation, useIsFocused, useRoute } from '@react-navigation/native';
 import { usePurchaseToast } from '../hooks/usePurchaseToast';
 import StyledPurchaseSuccessfulToast from '../components/common/StyledPurchaseSuccessfulToast';
 import DailyCheckInPopUp from '../components/home/DailyCheckInPopUp';
@@ -64,6 +64,7 @@ interface GenreTab {
 
 const HomeScreen = () => {
   const navigation = useNavigation<any>();
+  const route = useRoute<any>();
   const [dailyCheckInVisible, setDailyCheckInVisible] = useState(false);
   const isFocused = useIsFocused();
   const flatListRef = useRef<FlatList<Section>>(null);
@@ -103,6 +104,16 @@ const HomeScreen = () => {
       }
     }
   }, [activeGenreIndex, genres.length]);
+
+  useEffect(() => {
+    if (route.params?.genreIndex !== undefined && genres.length > 0) {
+      const targetIndex = route.params.genreIndex;
+      if (targetIndex >= 0 && targetIndex < genres.length) {
+        setActiveGenreIndex(targetIndex);
+      }
+      navigation.setParams({ genreIndex: undefined });
+    }
+  }, [route.params?.genreIndex, genres.length, navigation]);
 
   // Track screen view on mount
   useEffect(() => {

@@ -251,7 +251,7 @@ const ReservedTabContent: React.FC<Props> = ({
           </GlobalText>
           <TouchableOpacity
             style={styles?.exploreButtonContainer}
-            onPress={() => navigation.navigate('Home')}
+            onPress={() => navigation.navigate('Home', { genreIndex: 0 })}
           >
             <LinearGradient
               colors={[

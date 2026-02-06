@@ -147,7 +147,7 @@ const FollowingTabContent = React.memo(
         tab: 'following',
         trending_count: trending.length,
       }).catch(() => {});
-      navigation.navigate('Home');
+      navigation.navigate('Home', { genreIndex: 0 });
     };
 
     const SkeletonItem = ({ colors, styles }: { colors?: any; styles?: any }) => (

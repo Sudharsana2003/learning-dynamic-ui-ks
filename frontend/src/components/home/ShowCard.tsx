@@ -8,6 +8,7 @@ import { typography, createResponsiveTextStyle, cardTypography } from 'theme/typ
 import { getResponsiveCardDimensions, scaleSize } from '../../utils/responsiveUtils';
 import ReserveIcon from '@assets/homeScreen/ReserveButton.svg';
 import { useTheme } from '../../contexts/ThemeContext';
+import { useTranslation } from 'react-i18next';
 
 type Variant = 'default' | 'comingSoon' | 'wide' | 'small';
 
@@ -39,6 +40,7 @@ const ShowCard = React.memo(function ShowCard({
 }: Props) {
   const { W, H, IMAGE_H } = cardMetrics(variant);
   const { colors } = useTheme();
+  const { t } = useTranslation();
   const shouldShowReserve = showReserveButton || variant === 'comingSoon';
 
   return (
@@ -76,7 +78,9 @@ const ShowCard = React.memo(function ShowCard({
             <LinearGradient colors={['#C2C2C2', '#8C8C8CE5']} style={styles.reservePill}>
               <ReserveIcon width={scaleSize(14)} height={scaleSize(14)} />
               <GlobalText style={[createResponsiveTextStyle(12), { marginLeft: scaleSize(6) }]}>
-                Reserve
+                {show?.is_reserved
+                  ? t('home_screen.reserved_alert_title')
+                  : t('reserve_drawer.reserve_button')}
               </GlobalText>
             </LinearGradient>
           </Pressable>

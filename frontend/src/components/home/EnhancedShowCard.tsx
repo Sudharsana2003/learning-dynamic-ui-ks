@@ -16,6 +16,7 @@ import { scaleSize } from '../../utils/responsiveUtils';
 import ReserveIcon from '@assets/homeScreen/ReserveButton.svg';
 import { cardTypography } from '../../theme/typography';
 import { useTheme } from '../../contexts/ThemeContext';
+import { useTranslation } from 'react-i18next';
 
 type Variant = 'default' | 'comingSoon' | 'wide' | 'enhanced';
 
@@ -46,6 +47,7 @@ const EnhancedShowCard = React.memo(function EnhancedShowCard({
   onReservePress,
 }: Props) {
   const { colors } = useTheme();
+  const { t } = useTranslation();
   const { W, H, IMAGE_H } = enhancedCardMetrics();
 
   // Safety check: return null if show data is invalid
@@ -101,7 +103,9 @@ const EnhancedShowCard = React.memo(function EnhancedShowCard({
                   marginLeft: scaleSize(6),
                 }}
               >
-                Reserve
+                {show?.is_reserved
+                  ? t('home_screen.reserved_alert_title')
+                  : t('reserve_drawer.reserve_button')}
               </GlobalText>
             </LinearGradient>
           </Pressable>
