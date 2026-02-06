@@ -45,6 +45,7 @@ const SupportTicketScreen = () => {
   const [showSuccessPopup, setShowSuccessPopup] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+
   const handleEmailChange = (value: string) => {
     setEmail(value);
     if (errorMessage && validateEmail(value)) {
@@ -65,6 +66,7 @@ const SupportTicketScreen = () => {
       setErrorMessage('');
     }
   };
+
   // Categories state
   const [categories, setCategories] = useState<IssueCategory[]>([]);
   const [categoriesLoading, setCategoriesLoading] = useState(true);

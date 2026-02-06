@@ -265,15 +265,19 @@ const ProfileScreen = () => {
                 {userProfile?.full_name || 'Test User'}
               </GlobalText>
 
-              <View style={styles.userIdRow}>
+              <TouchableOpacity
+                style={styles.userIdRow}
+                onPress={handleCopyId}
+                activeOpacity={0.7}
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              >
                 <GlobalText
                   style={[typography.smallText, styles.userId, { color: colors.text.muted }]}
-                  onPress={handleCopyId}
                 >
                   ID {userProfile?.id || '000000'}
                 </GlobalText>
                 <CopyIcon width={scaleSize(12)} height={scaleSize(12)} color={colors.text.muted} />
-              </View>
+              </TouchableOpacity>
             </View>
           </View>
 

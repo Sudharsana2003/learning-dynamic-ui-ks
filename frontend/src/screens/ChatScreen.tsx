@@ -453,55 +453,73 @@ const ChatScreen: React.FC = () => {
 
         {/* ================= FOOTER ================= */}
         <View style={[styles.footerSection, { backgroundColor: colors.background.primary }]}>
-          {/* Selected Image Preview */}
-          {selectedImage && (
-            <View style={styles.selectedImageContainer}>
-              <Image
-                source={{ uri: selectedImage }}
-                style={styles.selectedImagePreview}
-                resizeMode="cover"
-              />
-              <Pressable style={styles.removeImageButton} onPress={() => setSelectedImage(null)}>
-                <GlobalText style={styles.removeImageText}>×</GlobalText>
-              </Pressable>
+          {ticket && (ticket.status === 'RESOLVED' || ticket.status === 'CLOSED') ? (
+            <View style={[styles.resolvedNotice, { backgroundColor: colors.background.secondary }]}>
+              <GlobalText style={[styles.resolvedNoticeText, { color: colors.text.secondary }]}>
+                This ticket is {ticket.status.toLowerCase()}.Chat is disabled.
+              </GlobalText>
+              <GlobalText style={[styles.resolvedNoticeSubtext, { color: colors.text.tertiary }]}>
+                Please create a new ticket for further assistance.
+              </GlobalText>
             </View>
-          )}
-
-          <View style={styles.chatBarLayout}>
-            <View style={[styles.inputWrapper, { backgroundColor: colors.background.secondary }]}>
-              <TextInput
-                value={message}
-                onChangeText={setMessage}
-                placeholder="Add a comment..."
-                placeholderTextColor={colors.text.tertiary}
-                style={[
-                  styles.textInput,
-                  {
-                    color: colors.background.primary === '#FFFFFF' ? '#000' : '#FFF',
-                  },
-                ]}
-                multiline
-                maxLength={500}
-              />
-            </View>
-            <Pressable
-              style={[styles.sendButton, { backgroundColor: colors.background.secondary }]}
-              onPress={handleSendMessage}
-              disabled={sending || (!message.trim() && !selectedImage)}
-            >
-              {sending ? (
-                <ActivityIndicator size="small" color="#000" />
-              ) : (
-                <SendArrowIcon width={scaleSize(22)} height={scaleSize(22)} />
+          ) : (
+            <>
+              {/* Selected Image Preview */}
+              {selectedImage && (
+                <View style={styles.selectedImageContainer}>
+                  <Image
+                    source={{ uri: selectedImage }}
+                    style={styles.selectedImagePreview}
+                    resizeMode="cover"
+                  />
+                  <Pressable
+                    style={styles.removeImageButton}
+                    onPress={() => setSelectedImage(null)}
+                  >
+                    <GlobalText style={styles.removeImageText}>×</GlobalText>
+                  </Pressable>
+                </View>
               )}
-            </Pressable>
-            <Pressable
-              style={[styles.plusButton, { backgroundColor: colors.background.secondary }]}
-              onPress={handleImagePick}
-            >
-              <PlusIcon width={scaleSize(22)} height={scaleSize(22)} />
-            </Pressable>
-          </View>
+
+              <View style={styles.chatBarLayout}>
+                <View
+                  style={[styles.inputWrapper, { backgroundColor: colors.background.secondary }]}
+                >
+                  <TextInput
+                    value={message}
+                    onChangeText={setMessage}
+                    placeholder="Add a comment..."
+                    placeholderTextColor={colors.text.tertiary}
+                    style={[
+                      styles.textInput,
+                      {
+                        color: colors.background.primary === '#FFFFFF' ? '#000' : '#FFF',
+                      },
+                    ]}
+                    multiline
+                    maxLength={500}
+                  />
+                </View>
+                <Pressable
+                  style={[styles.sendButton, { backgroundColor: colors.background.secondary }]}
+                  onPress={handleSendMessage}
+                  disabled={sending || (!message.trim() && !selectedImage)}
+                >
+                  {sending ? (
+                    <ActivityIndicator size="small" color="#000" />
+                  ) : (
+                    <SendArrowIcon width={scaleSize(22)} height={scaleSize(22)} />
+                  )}
+                </Pressable>
+                <Pressable
+                  style={[styles.plusButton, { backgroundColor: colors.background.secondary }]}
+                  onPress={handleImagePick}
+                >
+                  <PlusIcon width={scaleSize(22)} height={scaleSize(22)} />
+                </Pressable>
+              </View>
+            </>
+          )}
         </View>
       </KeyboardAvoidingView>
       {/* ================= IMAGE PREVIEW MODAL ================= */}
@@ -730,6 +748,23 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     paddingHorizontal: 16,
     justifyContent: 'center',
+  },
+  resolvedNotice: {
+    padding: scaleSize(16),
+    borderRadius: scaleSize(12),
+    marginHorizontal: scaleSize(16),
+    marginBottom: scaleSize(16),
+    alignItems: 'center',
+  },
+  resolvedNoticeText: {
+    fontSize: scaleSize(14),
+    fontWeight: '600',
+    textAlign: 'center',
+    marginBottom: scaleSize(4),
+  },
+  resolvedNoticeSubtext: {
+    fontSize: scaleSize(12),
+    textAlign: 'center',
   },
 });
 

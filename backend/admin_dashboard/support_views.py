@@ -147,6 +147,14 @@ def send_ticket_reply(request, ticket_id):
         )
         return redirect("admin_dashboard:ticket_detail", ticket_id=ticket_id)
 
+    # Check if ticket is resolved or closed
+    if ticket.status in ["RESOLVED", "CLOSED"]:
+        messages.error(
+            request,
+            "Cannot send replies to resolved or closed tickets. Please reopen the ticket first.",
+        )
+        return redirect("admin_dashboard:ticket_detail", ticket_id=ticket_id)
+
     message_text = request.POST.get("message", "").strip()
     image = request.FILES.get("image")
 

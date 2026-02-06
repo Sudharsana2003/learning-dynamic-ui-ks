@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, StyleSheet, Pressable } from 'react-native';
+import { View, StyleSheet, TouchableOpacity } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTranslation } from 'react-i18next'; // Added for translation
 import GlobalText from './GlobalText';
@@ -53,11 +53,11 @@ const JoinMembershipCard: React.FC<JoinMembershipCardProps> = ({
             <GlobalText style={styles.subtitle}>{t('membership_card.subtitle')}</GlobalText>
           </View>
 
-          <Pressable style={styles.joinButton} onPress={handleJoinPress}>
+          <TouchableOpacity style={styles.joinButton} onPress={handleJoinPress}>
             <GlobalText style={styles.joinButtonText}>
               {t('membership_card.join_button')}
             </GlobalText>
-          </Pressable>
+          </TouchableOpacity>
         </View>
 
         <View style={styles.lowerRow}>

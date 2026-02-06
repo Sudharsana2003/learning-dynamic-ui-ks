@@ -37,6 +37,7 @@ const MyWalletScreen: React.FC = () => {
           activeOpacity={0.7}
           style={styles.backButton}
           onPress={() => navigation.goBack()}
+          hitSlop={{ top: 15, bottom: 15, left: 15, right: 15 }}
         >
           <LeftArrowIcon
             width={scaleSize(10)}
@@ -174,7 +175,7 @@ const styles = StyleSheet.create({
     fontSize: scaleFontSize(20),
     fontWeight: '500',
     fontFamily: 'Inter',
-    lineHeight: 20,
+    lineHeight: scaleFontSize(24),
   },
   content: {
     alignItems: 'center',
@@ -193,13 +194,14 @@ const styles = StyleSheet.create({
     fontFamily: 'Roboto',
     fontWeight: '400',
     fontSize: scaleFontSize(14),
-    lineHeight: 14,
+    lineHeight: scaleFontSize(18),
     textAlign: 'center',
     marginBottom: scaleSize(8),
   },
   balanceValue: {
     fontSize: scaleFontSize(30),
     fontWeight: 'bold',
+    lineHeight: scaleFontSize(36),
   },
   btnContainer: {
     width: scaleSize(251),
@@ -217,6 +219,7 @@ const styles = StyleSheet.create({
   btnText: {
     fontWeight: '500',
     fontSize: scaleFontSize(16),
+    lineHeight: scaleFontSize(20),
   },
   listSection: {
     marginTop: scaleSize(48),
@@ -233,7 +236,7 @@ const styles = StyleSheet.create({
     fontSize: scaleFontSize(16),
     fontFamily: 'Roboto',
     fontWeight: '400',
-    lineHeight: 16,
+    lineHeight: scaleFontSize(20),
   },
   toggleTrack: {
     width: scaleSize(34),

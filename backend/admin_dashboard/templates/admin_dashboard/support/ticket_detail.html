@@ -351,6 +351,20 @@
         </div>
 
         <!-- Reply Form (APP only) -->
+        {% if ticket.status == 'RESOLVED' or ticket.status == 'CLOSED' %}
+        <div class="card">
+            <div class="card-body text-center py-5">
+                <i class="fas fa-lock fa-3x text-muted mb-3"></i>
+                <h5>Ticket is {{ ticket.status|title }}</h5>
+                <p class="text-muted mb-3">
+                    This ticket has been marked as {{ ticket.status|lower }}. Messages are disabled.
+                </p>
+                <p class="text-muted mb-0">
+                    <small>To continue conversation, please reopen the ticket by changing its status.</small>
+                </p>
+            </div>
+        </div>
+        {% else %}
         <div class="card">
             <div class="card-header bg-success text-white">
                 <i class="fas fa-reply me-2"></i>Send Reply
@@ -371,6 +385,7 @@
                 </form>
             </div>
         </div>
+        {% endif %}
         {% else %}
         <!-- Web Ticket Note -->
         <div class="card">

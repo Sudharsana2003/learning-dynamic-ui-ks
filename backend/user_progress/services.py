@@ -64,7 +64,10 @@ class EpisodeUnlockService:
                 account_service = CoinAccountService()
                 if unlock_method == "coins":
                     account_service.spend_coins(
-                        user, coins_to_spend, f"Unlocked episode: {episode.title}"
+                        user,
+                        coins_to_spend,
+                        f"Unlocked episode: {episode.title}",
+                        episode=episode,
                     )
                 elif unlock_method == "admin":
                     # Admin unlocks don't deduct from user, handled separately
