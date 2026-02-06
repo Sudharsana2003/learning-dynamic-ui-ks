@@ -1103,6 +1103,9 @@ class EpisodePlaybackView(APIView):
                 "already_unlocked": bool(unlock_info),
                 "unlock_method": unlock_info.unlock_method if unlock_info else None,
                 "unlocked_at": unlock_info.unlocked_at if unlock_info else None,
+                # Subscription information
+                "has_subscription": access_check.get("has_subscription", False),
+                "subscription_plan": access_check.get("subscription_plan"),
             }
 
             serializer = EpisodePlaybackSerializer(playback_data)

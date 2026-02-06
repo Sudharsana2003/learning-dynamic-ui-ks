@@ -208,6 +208,47 @@ urlpatterns = [
         views.coin_package_toggle_active,
         name="coin_package_toggle_active",
     ),
+    # Subscription Management
+    path(
+        "subscriptions/",
+        views.subscription_plan_management,
+        name="subscription_plan_management",
+    ),
+    path(
+        "subscriptions/<int:plan_id>/toggle-active/",
+        views.subscription_plan_toggle_active,
+        name="subscription_plan_toggle_active",
+    ),
+    path(
+        "subscriptions/<int:plan_id>/delete/",
+        views.subscription_plan_delete,
+        name="subscription_plan_delete",
+    ),
+    path(
+        "subscriptions/users/",
+        views.user_subscription_list,
+        name="user_subscription_list",
+    ),
+    path(
+        "subscriptions/users/<int:subscription_id>/",
+        views.user_subscription_detail,
+        name="user_subscription_detail",
+    ),
+    path(
+        "subscriptions/users/<int:subscription_id>/extend/",
+        views.user_subscription_extend,
+        name="user_subscription_extend",
+    ),
+    path(
+        "subscriptions/users/<int:subscription_id>/cancel/",
+        views.user_subscription_cancel,
+        name="user_subscription_cancel",
+    ),
+    path(
+        "subscriptions/users/<int:subscription_id>/delete/",
+        views.user_subscription_delete,
+        name="user_subscription_delete",
+    ),
     path("analytics/", views.analytics_dashboard, name="analytics_dashboard"),
     # Analytics endpoints
     path(

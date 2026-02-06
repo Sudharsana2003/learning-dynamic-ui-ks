@@ -192,6 +192,10 @@ class EpisodePlaybackSerializer(serializers.Serializer):
     unlock_method = serializers.CharField(required=False, allow_null=True)
     unlocked_at = serializers.DateTimeField(required=False, allow_null=True)
 
+    # Subscription information
+    has_subscription = serializers.BooleanField(required=False, default=False)
+    subscription_plan = serializers.CharField(required=False, allow_null=True)
+
 
 class VideoAccessRequestSerializer(serializers.Serializer):
     """Serializer for video access requests with language support"""
@@ -257,6 +261,7 @@ class EpisodeListSerializer(serializers.ModelSerializer):
         Determine if episode is locked for the current user.
         Returns False if:
         - Episode coin_cost is 0 (free episode)
+        - User has active subscription (premium access)
         - User has unlocked this episode (exists in UserEpisodeUnlock)
         """
         # If coin_cost is 0, episode is free (unlocked)
@@ -266,14 +271,62 @@ class EpisodeListSerializer(serializers.ModelSerializer):
         # Check if user has unlocked this episode
         request = self.context.get("request")
         if request and hasattr(request, "user") and request.user.is_authenticated:
-            from .models import UserEpisodeUnlock
+            # Check subscription status (cached per request to avoid N+1 queries)
+            has_subscription = self._get_cached_subscription_status(request)
+            if has_subscription:
+                return False
 
-            return not UserEpisodeUnlock.objects.filter(
-                user=request.user, episode=obj
-            ).exists()
+            # Check episode unlock status (cached per request to avoid N+1 queries)
+            unlocked_episode_ids = self._get_cached_unlocked_episodes(request)
+            return obj.id not in unlocked_episode_ids
 
         # If no authenticated user context, assume locked if coin_cost > 0
         return True
+
+    def _get_cached_subscription_status(self, request):
+        """
+        Get subscription status with request-level caching to avoid N+1 queries.
+        The status is cached on the request object for the duration of the request.
+        """
+        cache_key = "_kadhai_has_subscription"
+
+        # Check if already cached on request
+        if hasattr(request, cache_key):
+            return getattr(request, cache_key)
+
+        # Query subscription status once
+        from payment_integration.services import SubscriptionService
+
+        has_subscription = SubscriptionService().has_active_subscription(request.user)
+
+        # Cache on request object
+        setattr(request, cache_key, has_subscription)
+
+        return has_subscription
+
+    def _get_cached_unlocked_episodes(self, request):
+        """
+        Get set of unlocked episode IDs with request-level caching to avoid N+1 queries.
+        """
+        cache_key = "_kadhai_unlocked_episode_ids"
+
+        # Check if already cached on request
+        if hasattr(request, cache_key):
+            return getattr(request, cache_key)
+
+        # Query all unlocked episodes for this user in one query
+        from .models import UserEpisodeUnlock
+
+        unlocked_ids = set(
+            UserEpisodeUnlock.objects.filter(user=request.user).values_list(
+                "episode_id", flat=True
+            )
+        )
+
+        # Cache on request object
+        setattr(request, cache_key, unlocked_ids)
+
+        return unlocked_ids
 
     def get_thumbnail_url(self, obj):
         if obj.is_streamable:

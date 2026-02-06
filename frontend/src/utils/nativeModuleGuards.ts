@@ -93,6 +93,31 @@ export const safePurchases = {
       throw error;
     }
   },
+  getCustomerInfo: async () => {
+    if (__DEV__) {
+      console.log('RevenueCat getCustomerInfo skipped in development mode');
+      return null;
+    }
+    try {
+      const Purchases = require('react-native-purchases').default;
+      return await Purchases.getCustomerInfo();
+    } catch (error) {
+      console.log('RevenueCat getCustomerInfo failed:', error);
+      throw error;
+    }
+  },
+  restorePurchases: async () => {
+    if (__DEV__) {
+      throw new Error('Restore purchases not available in development mode');
+    }
+    try {
+      const Purchases = require('react-native-purchases').default;
+      return await Purchases.restorePurchases();
+    } catch (error) {
+      console.log('RevenueCat restorePurchases failed:', error);
+      throw error;
+    }
+  },
 };
 
 // Safe Clarity wrapper

@@ -1,0 +1,582 @@
+{% extends 'admin_dashboard/base.html' %}
+{% load static %}
+
+{% block title %}Subscription Plan Management - Kadhai Shorts Admin{% endblock %}
+
+{% block extra_css %}
+{% include 'admin_dashboard/includes/permission_styles.html' %}
+<style>
+.plan-card {
+    border: none;
+    border-radius: 0.75rem;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+    margin-bottom: 1.5rem;
+    overflow: hidden;
+}
+
+.plan-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 25px rgba(0,0,0,0.15);
+}
+
+.plan-header {
+    padding: 1.5rem;
+    color: white;
+    position: relative;
+}
+
+.plan-header.weekly {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+}
+
+.plan-header.monthly {
+    background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+}
+
+.plan-header.yearly {
+    background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+}
+
+.plan-header.quarterly {
+    background: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%);
+}
+
+.plan-header.lifetime {
+    background: linear-gradient(135deg, #fa709a 0%, #fee140 100%);
+}
+
+.plan-price {
+    font-size: 2rem;
+    font-weight: bold;
+}
+
+.plan-period {
+    opacity: 0.9;
+    font-size: 0.9rem;
+}
+
+.plan-body {
+    padding: 1.25rem;
+}
+
+.feature-badge {
+    display: inline-block;
+    padding: 0.25rem 0.5rem;
+    border-radius: 0.25rem;
+    font-size: 0.75rem;
+    margin-right: 0.25rem;
+    margin-bottom: 0.25rem;
+}
+
+.feature-badge.enabled {
+    background-color: #d1fae5;
+    color: #065f46;
+}
+
+.feature-badge.disabled {
+    background-color: #fee2e2;
+    color: #991b1b;
+}
+
+.status-badge {
+    position: absolute;
+    top: 1rem;
+    right: 1rem;
+    padding: 0.25rem 0.75rem;
+    border-radius: 0.25rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+}
+
+.status-badge.active {
+    background: rgba(34, 197, 94, 0.9);
+    color: white;
+}
+
+.status-badge.inactive {
+    background: rgba(239, 68, 68, 0.9);
+    color: white;
+}
+
+.stats-card {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+    border-radius: 0.5rem;
+    padding: 1.5rem;
+    margin-bottom: 1rem;
+}
+
+.subscriber-count {
+    font-size: 1.5rem;
+    font-weight: bold;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <!-- Header -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h1 class="h2 mb-0">Subscription Plan Management</h1>
+            <p class="text-muted">Manage subscription plans and pricing</p>
+        </div>
+        <div class="btn-group">
+            {% if is_super_admin or user_permissions.revenue.can_create %}
+                <button type="button" class="btn btn-success" data-bs-toggle="modal" data-bs-target="#createPlanModal">
+                    <i class="fas fa-plus"></i> Create Plan
+                </button>
+            {% endif %}
+            <a href="{% url 'admin_dashboard:user_subscription_list' %}" class="btn btn-outline-primary">
+                <i class="fas fa-users"></i> View Subscribers
+            </a>
+            <a href="{% url 'admin_dashboard:revenue_dashboard' %}" class="btn btn-outline-secondary">
+                <i class="fas fa-chart-line"></i> Revenue Dashboard
+            </a>
+        </div>
+    </div>
+
+    <!-- Statistics Overview -->
+    <div class="row mb-4">
+        <div class="col-md-3">
+            <div class="stats-card">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="mb-0">Total Plans</h6>
+                        <h2 class="mb-0">{{ total_plans }}</h2>
+                    </div>
+                    <i class="fas fa-layer-group fa-2x opacity-75"></i>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="stats-card" style="background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="mb-0">Active Plans</h6>
+                        <h2 class="mb-0">{{ active_plans_count }}</h2>
+                    </div>
+                    <i class="fas fa-check-circle fa-2x opacity-75"></i>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="stats-card" style="background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="mb-0">Active Subscribers</h6>
+                        <h2 class="mb-0">{{ active_subscribers }}</h2>
+                    </div>
+                    <i class="fas fa-users fa-2x opacity-75"></i>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="stats-card" style="background: linear-gradient(135deg, #fbbf24 0%, #f59e0b 100%);">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="mb-0">Total Revenue</h6>
+                        <h2 class="mb-0">{{ total_subscription_revenue|floatformat:0 }}</h2>
+                    </div>
+                    <i class="fas fa-rupee-sign fa-2x opacity-75"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Plans Grid -->
+    <div class="row">
+        {% for plan in plans %}
+        <div class="col-md-4">
+            <div class="plan-card">
+                <div class="plan-header {{ plan.billing_period }}">
+                    <span class="status-badge {% if plan.is_active %}active{% else %}inactive{% endif %}">
+                        {% if plan.is_active %}Active{% else %}Inactive{% endif %}
+                    </span>
+                    <h4 class="mb-2">{{ plan.name }}</h4>
+                    <div class="plan-price">{{ plan.price|floatformat:0 }} {{ plan.currency }}</div>
+                    <div class="plan-period">per {{ plan.billing_period }}</div>
+                </div>
+                <div class="plan-body">
+                    {% if plan.description %}
+                    <p class="text-muted small mb-3">{{ plan.description }}</p>
+                    {% endif %}
+
+                    <!-- Features -->
+                    <div class="mb-3">
+                        <span class="feature-badge {% if plan.ad_free %}enabled{% else %}disabled{% endif %}">
+                            <i class="fas fa-{% if plan.ad_free %}check{% else %}times{% endif %}"></i> Ad-Free
+                        </span>
+                        <span class="feature-badge {% if plan.early_access %}enabled{% else %}disabled{% endif %}">
+                            <i class="fas fa-{% if plan.early_access %}check{% else %}times{% endif %}"></i> Early Access
+                        </span>
+                        <span class="feature-badge {% if plan.exclusive_content %}enabled{% else %}disabled{% endif %}">
+                            <i class="fas fa-{% if plan.exclusive_content %}check{% else %}times{% endif %}"></i> Exclusive
+                        </span>
+                        {% if plan.monthly_coin_grant > 0 %}
+                        <span class="feature-badge enabled">
+                            <i class="fas fa-coins"></i> {{ plan.monthly_coin_grant }} coins/mo
+                        </span>
+                        {% endif %}
+                    </div>
+
+                    <!-- Subscriber Stats -->
+                    <div class="row text-center mb-3">
+                        <div class="col-6">
+                            <div class="small text-muted">Active Subscribers</div>
+                            <div class="subscriber-count text-primary">{{ plan.subscriber_count }}</div>
+                        </div>
+                        <div class="col-6">
+                            <div class="small text-muted">Total Subscribers</div>
+                            <div class="subscriber-count text-secondary">{{ plan.total_subscribers }}</div>
+                        </div>
+                    </div>
+
+                    <!-- RevenueCat Info -->
+                    <div class="small text-muted mb-3">
+                        <i class="fas fa-link"></i> {{ plan.revenuecat_product_id|default:"Not linked" }}
+                    </div>
+
+                    <!-- Actions -->
+                    <div class="d-flex gap-2">
+                        {% if is_super_admin or user_permissions.revenue.can_update %}
+                            <button type="button" class="btn btn-outline-primary btn-sm flex-fill"
+                                    onclick="editPlan({{ plan.id }}, '{{ plan.name }}', '{{ plan.description|escapejs }}', '{{ plan.price }}', '{{ plan.currency }}', '{{ plan.billing_period }}', {{ plan.monthly_coin_grant }}, {{ plan.ad_free|yesno:'true,false' }}, {{ plan.early_access|yesno:'true,false' }}, {{ plan.exclusive_content|yesno:'true,false' }}, '{{ plan.revenuecat_entitlement_id }}', '{{ plan.revenuecat_product_id|default:'' }}', {{ plan.display_order }}, {{ plan.is_active|yesno:'true,false' }})">
+                                <i class="fas fa-edit"></i> Edit
+                            </button>
+                            <form method="post" action="{% url 'admin_dashboard:subscription_plan_toggle_active' plan.id %}"
+                                  style="display: inline;">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-outline-secondary btn-sm"
+                                        title="{% if plan.is_active %}Disable Plan{% else %}Enable Plan{% endif %}">
+                                    {% if plan.is_active %}
+                                    <i class="fas fa-pause"></i>
+                                    {% else %}
+                                    <i class="fas fa-play"></i>
+                                    {% endif %}
+                                </button>
+                            </form>
+                            {% if is_super_admin %}
+                            <form method="post" action="{% url 'admin_dashboard:subscription_plan_delete' plan.id %}"
+                                  style="display: inline;"
+                                  onsubmit="return confirm('Are you sure you want to delete this plan? This cannot be undone.');">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-outline-danger btn-sm" title="Delete Plan">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            </form>
+                            {% endif %}
+                        {% else %}
+                            <button type="button" class="btn btn-outline-primary btn-sm flex-fill" disabled>
+                                <i class="fas fa-edit"></i> Edit <i class="fas fa-lock" style="font-size:0.6rem"></i>
+                            </button>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% empty %}
+        <div class="col-12">
+            <div class="text-center py-5">
+                <i class="fas fa-crown fa-3x text-muted mb-3"></i>
+                <h5>No Subscription Plans</h5>
+                <p class="text-muted">Create your first subscription plan to start offering premium memberships.</p>
+                {% if is_super_admin or user_permissions.revenue.can_create %}
+                    <button type="button" class="btn btn-success" data-bs-toggle="modal" data-bs-target="#createPlanModal">
+                        <i class="fas fa-plus"></i> Create First Plan
+                    </button>
+                {% endif %}
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+
+<!-- Create Plan Modal -->
+<div class="modal fade" id="createPlanModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Create Subscription Plan</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="create_plan">
+                <div class="modal-body">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="planName" class="form-label">Plan Name</label>
+                                <input type="text" class="form-control" id="planName" name="name" required
+                                       placeholder="e.g., Monthly Premium">
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="planBillingPeriod" class="form-label">Billing Period</label>
+                                <select class="form-control" id="planBillingPeriod" name="billing_period" required>
+                                    <option value="weekly">Weekly</option>
+                                    <option value="monthly" selected>Monthly</option>
+                                    <option value="quarterly">Quarterly</option>
+                                    <option value="yearly">Yearly</option>
+                                    <option value="lifetime">Lifetime</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label for="planPrice" class="form-label">Price</label>
+                                <input type="number" class="form-control" id="planPrice" name="price"
+                                       min="0" step="0.01" required>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label for="planCurrency" class="form-label">Currency</label>
+                                <select class="form-control" id="planCurrency" name="currency">
+                                    <option value="INR" selected>INR</option>
+                                    <option value="USD">USD</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label for="planCoinGrant" class="form-label">Monthly Coin Grant</label>
+                                <input type="number" class="form-control" id="planCoinGrant" name="monthly_coin_grant"
+                                       min="0" value="0">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="planDescription" class="form-label">Description</label>
+                        <textarea class="form-control" id="planDescription" name="description" rows="2"
+                                  placeholder="Brief description of plan benefits..."></textarea>
+                    </div>
+
+                    <div class="row mb-3">
+                        <div class="col-md-4">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="planAdFree" name="ad_free" checked>
+                                <label class="form-check-label" for="planAdFree">Ad-Free Experience</label>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="planEarlyAccess" name="early_access">
+                                <label class="form-check-label" for="planEarlyAccess">Early Access</label>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="planExclusive" name="exclusive_content" checked>
+                                <label class="form-check-label" for="planExclusive">Exclusive Content</label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <hr>
+                    <h6>RevenueCat Integration</h6>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="planEntitlementId" class="form-label">Entitlement ID</label>
+                                <input type="text" class="form-control" id="planEntitlementId" name="revenuecat_entitlement_id"
+                                       value="premium_access" placeholder="e.g., premium_access">
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="planProductId" class="form-label">Product ID</label>
+                                <input type="text" class="form-control" id="planProductId" name="revenuecat_product_id"
+                                       placeholder="e.g., kadhai_monthly_subscription">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="planDisplayOrder" class="form-label">Display Order</label>
+                                <input type="number" class="form-control" id="planDisplayOrder" name="display_order"
+                                       min="0" value="0">
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">&nbsp;</label>
+                                <div class="form-check mt-2">
+                                    <input class="form-check-input" type="checkbox" id="planActive" name="is_active" checked>
+                                    <label class="form-check-label" for="planActive">Active</label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-success">Create Plan</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Edit Plan Modal -->
+<div class="modal fade" id="editPlanModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Edit Subscription Plan</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="update_plan">
+                <input type="hidden" name="plan_id" id="editPlanId">
+                <div class="modal-body">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="editPlanName" class="form-label">Plan Name</label>
+                                <input type="text" class="form-control" id="editPlanName" name="name" required>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="editPlanBillingPeriod" class="form-label">Billing Period</label>
+                                <select class="form-control" id="editPlanBillingPeriod" name="billing_period" required>
+                                    <option value="weekly">Weekly</option>
+                                    <option value="monthly">Monthly</option>
+                                    <option value="quarterly">Quarterly</option>
+                                    <option value="yearly">Yearly</option>
+                                    <option value="lifetime">Lifetime</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label for="editPlanPrice" class="form-label">Price</label>
+                                <input type="number" class="form-control" id="editPlanPrice" name="price"
+                                       min="0" step="0.01" required>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label for="editPlanCurrency" class="form-label">Currency</label>
+                                <select class="form-control" id="editPlanCurrency" name="currency">
+                                    <option value="INR">INR</option>
+                                    <option value="USD">USD</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label for="editPlanCoinGrant" class="form-label">Monthly Coin Grant</label>
+                                <input type="number" class="form-control" id="editPlanCoinGrant" name="monthly_coin_grant"
+                                       min="0">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="editPlanDescription" class="form-label">Description</label>
+                        <textarea class="form-control" id="editPlanDescription" name="description" rows="2"></textarea>
+                    </div>
+
+                    <div class="row mb-3">
+                        <div class="col-md-4">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="editPlanAdFree" name="ad_free">
+                                <label class="form-check-label" for="editPlanAdFree">Ad-Free Experience</label>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="editPlanEarlyAccess" name="early_access">
+                                <label class="form-check-label" for="editPlanEarlyAccess">Early Access</label>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="editPlanExclusive" name="exclusive_content">
+                                <label class="form-check-label" for="editPlanExclusive">Exclusive Content</label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <hr>
+                    <h6>RevenueCat Integration</h6>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="editPlanEntitlementId" class="form-label">Entitlement ID</label>
+                                <input type="text" class="form-control" id="editPlanEntitlementId" name="revenuecat_entitlement_id">
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="editPlanProductId" class="form-label">Product ID</label>
+                                <input type="text" class="form-control" id="editPlanProductId" name="revenuecat_product_id">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="editPlanDisplayOrder" class="form-label">Display Order</label>
+                                <input type="number" class="form-control" id="editPlanDisplayOrder" name="display_order" min="0">
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">&nbsp;</label>
+                                <div class="form-check mt-2">
+                                    <input class="form-check-input" type="checkbox" id="editPlanActive" name="is_active">
+                                    <label class="form-check-label" for="editPlanActive">Active</label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Update Plan</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function editPlan(id, name, description, price, currency, billingPeriod, coinGrant, adFree, earlyAccess, exclusive, entitlementId, productId, displayOrder, isActive) {
+    document.getElementById('editPlanId').value = id;
+    document.getElementById('editPlanName').value = name;
+    document.getElementById('editPlanDescription').value = description;
+    document.getElementById('editPlanPrice').value = price;
+    document.getElementById('editPlanCurrency').value = currency;
+    document.getElementById('editPlanBillingPeriod').value = billingPeriod;
+    document.getElementById('editPlanCoinGrant').value = coinGrant;
+    document.getElementById('editPlanAdFree').checked = adFree;
+    document.getElementById('editPlanEarlyAccess').checked = earlyAccess;
+    document.getElementById('editPlanExclusive').checked = exclusive;
+    document.getElementById('editPlanEntitlementId').value = entitlementId;
+    document.getElementById('editPlanProductId').value = productId;
+    document.getElementById('editPlanDisplayOrder').value = displayOrder;
+    document.getElementById('editPlanActive').checked = isActive;
+
+    new bootstrap.Modal(document.getElementById('editPlanModal')).show();
+}
+</script>
+{% endblock %}
