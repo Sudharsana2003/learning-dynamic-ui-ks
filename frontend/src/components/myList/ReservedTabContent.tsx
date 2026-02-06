@@ -244,9 +244,21 @@ const ReservedTabContent: React.FC<Props> = ({
         }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       >
-        <View style={styles?.emptyStateContainer}>
-          <ReservedEmptyIcon width={scaleSize(180)} height={scaleSize(180)} />
-          <GlobalText style={[styles?.emptyStateTitle, { color: colors?.text?.secondary }]}>
+        <View
+          style={{
+            flex: 1,
+            justifyContent: 'center',
+            alignItems: 'center',
+            marginTop: scaleSize(10),
+          }}
+        >
+          <ReservedEmptyIcon width={scaleSize(150)} height={scaleSize(150)} />
+          <GlobalText
+            style={[
+              styles?.emptyStateTitle,
+              { color: colors?.text?.secondary, fontSize: scaleSize(20), marginTop: scaleSize(20) },
+            ]}
+          >
             {t('my_list_screen.no_upcoming_videos_reserved')}
           </GlobalText>
           <TouchableOpacity
@@ -254,16 +266,13 @@ const ReservedTabContent: React.FC<Props> = ({
             onPress={() => navigation.navigate('Home', { genreIndex: 0 })}
           >
             <LinearGradient
-              colors={[
-                colors?.brand?.gradientStart || '#CF2E4E',
-                colors?.brand?.gradientEnd || '#FF6B35',
-              ]}
+              colors={[colors?.brand?.gradientStart, colors?.brand?.gradientEnd]}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 0 }}
               style={styles?.exploreButton}
             >
               <GlobalText style={styles?.exploreButtonText}>
-                {t('my_list_screen.explore_more_button')}
+                {t('my_list_screen.discover_more_button')}
               </GlobalText>
             </LinearGradient>
           </TouchableOpacity>

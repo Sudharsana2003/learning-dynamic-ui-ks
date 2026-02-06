@@ -263,7 +263,7 @@ export const lightTheme: ThemeColors = {
     secondaryText: '#212121',
     dangerBackground: '#E53935',
     dangerText: '#FFFFFF',
-    deleteBackground: '#FF3B30',
+    deleteBackground: '#E0E0E0',
     disabledBackground: '#E0E0E0',
   },
 };

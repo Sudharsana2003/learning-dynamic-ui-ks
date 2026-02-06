@@ -874,6 +874,7 @@ const createStyles = (colors: ThemeColors) =>
       gap: scaleSize(8),
       paddingVertical: scaleSize(8),
       paddingHorizontal: scaleSize(16),
+      borderRadius: scaleSize(25),
     },
     onlineContainer: {
       flexDirection: 'row',
