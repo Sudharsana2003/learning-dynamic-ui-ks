@@ -117,6 +117,9 @@ const VideoFeedScreen: React.FC = () => {
     activeIndex,
     hasOpenModal,
     setHasOpenModal,
+    isPinching,
+    handlePinchStart,
+    handlePinchEnd,
     flatListRef,
     handleSelectEpisode,
     onViewableItemsChanged,
@@ -255,6 +258,8 @@ const VideoFeedScreen: React.FC = () => {
         onSelectEpisode={handleSelectEpisodeWithAnalytics}
         onRefreshEpisodes={refreshEpisodes}
         onModalStateChange={setHasOpenModal}
+        onPinchStart={handlePinchStart}
+        onPinchEnd={handlePinchEnd}
         episodePlayback={episodePlaybackData}
         refreshPlaybackData={refreshPlaybackData}
         isLoadingEpisodes={isLoading}
@@ -291,8 +296,8 @@ const VideoFeedScreen: React.FC = () => {
           ref={flatListRef}
           data={displayEpisodes}
           keyExtractor={(item) => item.id.toString()}
-          pagingEnabled={!hasOpenModal}
-          scrollEnabled={!hasOpenModal && displayEpisodes.length > 1}
+          pagingEnabled={!hasOpenModal && !isPinching}
+          scrollEnabled={!hasOpenModal && !isPinching && displayEpisodes.length > 1}
           snapToAlignment="start"
           decelerationRate="fast"
           disableIntervalMomentum={true}

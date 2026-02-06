@@ -14,6 +14,8 @@ interface VideoFeedItemProps {
   onSelectEpisode: (episodeId: number) => void;
   onRefreshEpisodes: () => Promise<void>;
   onModalStateChange: (hasModal: boolean) => void;
+  onPinchStart?: () => void;
+  onPinchEnd?: () => void;
   episodePlayback?: any;
   refreshPlaybackData: (episodeId: number) => Promise<void>;
   isLoadingEpisodes?: boolean;
@@ -48,6 +50,8 @@ const VideoFeedItem: React.FC<VideoFeedItemProps> = React.memo(
     onSelectEpisode,
     onRefreshEpisodes,
     onModalStateChange,
+    onPinchStart,
+    onPinchEnd,
     episodePlayback,
     refreshPlaybackData,
     isLoadingEpisodes = false,
@@ -87,6 +91,8 @@ const VideoFeedItem: React.FC<VideoFeedItemProps> = React.memo(
           onRefreshEpisodes={onRefreshEpisodes}
           refreshPlaybackData={refreshPlaybackData}
           onModalStateChange={onModalStateChange}
+          onPinchStart={onPinchStart}
+          onPinchEnd={onPinchEnd}
           isLoadingEpisodes={isLoadingEpisodes}
           isLoadingPlayback={isLoadingPlayback}
           rewindSeconds={rewindSeconds}

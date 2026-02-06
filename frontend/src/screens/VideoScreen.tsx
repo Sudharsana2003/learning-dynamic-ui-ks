@@ -87,6 +87,10 @@ type VideoScreenProps = {
   // callback to notify parent about modal state changes
   onModalStateChange?: (hasOpenModal: boolean) => void;
 
+  // callbacks to notify parent about pinch gesture state
+  onPinchStart?: () => void;
+  onPinchEnd?: () => void;
+
   // flag to indicate episodes are still loading
   isLoadingEpisodes?: boolean;
 
@@ -127,6 +131,8 @@ const VideoScreen = ({
   onRefreshEpisodes,
   refreshPlaybackData,
   onModalStateChange,
+  onPinchStart,
+  onPinchEnd,
   isLoadingEpisodes = false,
   isLoadingPlayback = false,
   rewindSeconds,
@@ -1775,6 +1781,8 @@ const VideoScreen = ({
                 forceShowPlay={userPaused}
                 showOverlayUI={overlayVisible}
                 onZoomChange={handleZoomChange}
+                onPinchStart={onPinchStart}
+                onPinchEnd={onPinchEnd}
               />
             )
           )}
