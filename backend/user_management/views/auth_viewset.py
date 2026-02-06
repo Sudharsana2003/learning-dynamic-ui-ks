@@ -174,18 +174,7 @@ def send_otp_view(request):
     if response.status_code == 200:
         return JsonResponse(response.json())
 
-    # Special case: REQUEST_ALREADY_EXISTS - pass through the response
-    try:
-        resp_json = response.json()
-        if (
-            response.status_code == 400
-            and resp_json.get("message") == "REQUEST_ALREADY_EXISTS"
-        ):
-            return JsonResponse(resp_json, status=400)
-    except Exception:
-        pass
-
-    # Classify the error response
+    # Classify the error response (includes user-friendly messages for all errors)
     user_message, status_code, internal_message = classify_message_central_error(
         response
     )
