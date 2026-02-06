@@ -1,4 +1,5 @@
 import React, { useRef, useState } from 'react';
+import { Animated } from 'react-native';
 import {
   View,
   Text,
@@ -63,6 +64,7 @@ const OnboardingScreen = () => {
   const navigation = useNavigation<NativeStackNavigationProp<any>>();
   const flatListRef = useRef<FlatList<Slide>>(null);
   const [index, setIndex] = useState(0);
+  const scrollX = useRef(new Animated.Value(0)).current;
 
   const onScrollEnd = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const newIndex = Math.round(e.nativeEvent.contentOffset.x / SCREEN_DIMENSIONS.width);
@@ -88,7 +90,7 @@ const OnboardingScreen = () => {
 
   return (
     <SafeAreaView style={styles.container}>
-      <FlatList
+      <Animated.FlatList
         ref={flatListRef}
         data={SLIDES}
         keyExtractor={(item) => item.key}
@@ -96,6 +98,10 @@ const OnboardingScreen = () => {
         pagingEnabled
         showsHorizontalScrollIndicator={false}
         onMomentumScrollEnd={onScrollEnd}
+        onScroll={Animated.event([{ nativeEvent: { contentOffset: { x: scrollX } } }], {
+          useNativeDriver: false,
+        })}
+        scrollEventThrottle={16}
         renderItem={({ item }) => {
           const SlideImage = item.Image;
           return (
@@ -126,11 +132,37 @@ const OnboardingScreen = () => {
         }}
       />
 
-      {/* Dots */}
+      {/* Worm/Fluid Pagination Dots */}
       <View style={styles.dotsContainer}>
-        {SLIDES.map((_, i) => (
-          <View key={i} style={i === index ? styles.activeDot : styles.inactiveDot} />
-        ))}
+        {SLIDES.map((_, i) => {
+          const inputRange = [
+            (i - 1) * SCREEN_DIMENSIONS.width,
+            i * SCREEN_DIMENSIONS.width,
+            (i + 1) * SCREEN_DIMENSIONS.width,
+          ];
+          const width = scrollX.interpolate({
+            inputRange,
+            outputRange: [scaleSize(11), scaleSize(46), scaleSize(11)],
+            extrapolate: 'clamp',
+          });
+          const backgroundColor = scrollX.interpolate({
+            inputRange,
+            outputRange: ['#212121', '#CF2E4E', '#212121'],
+            extrapolate: 'clamp',
+          });
+          return (
+            <Animated.View
+              key={i}
+              style={[
+                styles.inactiveDot,
+                {
+                  width,
+                  backgroundColor,
+                },
+              ]}
+            />
+          );
+        })}
       </View>
 
       {/* Footer Buttons */}
@@ -208,17 +240,12 @@ const createStyles = (colors: any) =>
       gap: scaleSize(8),
       paddingBottom: scaleSize(40),
     },
-    activeDot: {
-      width: scaleSize(46),
-      height: scaleSize(11),
-      borderRadius: scaleSize(12),
-      backgroundColor: '#CF2E4E',
-    },
     inactiveDot: {
       width: scaleSize(11),
       height: scaleSize(11),
       borderRadius: scaleSize(11),
       backgroundColor: '#212121',
+      marginHorizontal: scaleSize(4),
     },
     footer: {
       flexDirection: 'row',
