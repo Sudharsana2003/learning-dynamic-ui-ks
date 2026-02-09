@@ -6,6 +6,7 @@ from rest_framework.views import APIView
 
 from django.db.models import F
 
+from utils.etag_utils import etag_response
 from utils.translation_utils import TranslationMixin, get_translated_field_value
 
 from .models import Episode, Genre, Season, Show, Trailer, TrailerLike
@@ -31,7 +32,7 @@ class GenreListAPIView(TranslationMixin, APIView):
             .order_by("display_order", "name")
         )
         serializer = GenreSerializer(genres, many=True)
-        return Response(serializer.data)
+        return etag_response(request, serializer.data)
 
 
 class EpisodeDetailAPIView(TranslationMixin, APIView):

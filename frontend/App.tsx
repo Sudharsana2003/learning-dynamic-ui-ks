@@ -13,6 +13,7 @@ import { useAnalyticsInitialization, useAppLifecycleAnalytics } from './src/hook
 import AnalyticsDebugMenu from './src/components/AnalyticsDebugMenu';
 import { TokenDebugPanel } from './src/components/TokenDebugPanel';
 import ThemeDebugMenu from './src/components/ThemeDebugMenu';
+import CacheDebugPanel from './src/components/CacheDebugPanel';
 import { usePerformanceAnalytics } from './src/hooks/usePerformanceAnalytics';
 import { useAppInitialization } from './src/hooks/useAppInitialization';
 import InitializationErrorScreen from './src/components/InitializationErrorScreen';
@@ -708,14 +709,17 @@ export default function App() {
                     }}
                   />
 
-                    {/* Analytics Debug Menu - Development Environment */}
-                    <AnalyticsDebugMenu />
+                  {/* Analytics Debug Menu - Development Environment */}
+                  <AnalyticsDebugMenu />
 
                   {/* Theme Debug Menu - Development Only */}
                   <ThemeDebugMenu />
 
                   {/* Token Debug Panel - Development Only */}
                   <TokenDebugPanel />
+
+                  {/* Cache Debug Panel - Development Only */}
+                  <CacheDebugPanel />
                     </LiveNotificationProvider>
                   </PopupProvider>
                   </ExploreNavigationProvider>

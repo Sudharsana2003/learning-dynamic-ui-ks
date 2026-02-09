@@ -1,10 +1,7 @@
-import { useState, useEffect, useCallback } from 'react';
-import {
-  getWatchAgainSeries,
-  getWatchAgainEpisodes,
-  WatchAgainSeries,
-  WatchAgainEpisode,
-} from '../api/continueWatching';
+import { useState, useEffect, useCallback, useRef } from 'react';
+import { WatchAgainSeries, WatchAgainEpisode } from '../api/continueWatching';
+import { useCacheScope } from './useCacheScope';
+import { homeCacheService, HOME_WATCH_AGAIN_LIMIT } from '../services/cache';
 
 interface UseWatchAgainReturn {
   series: WatchAgainSeries[];
@@ -19,20 +16,56 @@ export const useWatchAgain = (genreId?: number | null): UseWatchAgainReturn => {
   const [episodes, setEpisodes] = useState<WatchAgainEpisode[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const inFlight = useRef(false);
+
+  const cacheScope = useCacheScope();
 
   const fetchWatchAgainData = useCallback(async () => {
+    if (inFlight.current) return;
+    inFlight.current = true;
+
     try {
-      setLoading(true);
       setError(null);
 
-      const genreIdParam = genreId ?? undefined;
-      const [seriesResponse, episodesResponse] = await Promise.all([
-        getWatchAgainSeries(6, genreIdParam),
-        getWatchAgainEpisodes(6, genreIdParam),
-      ]);
+      const cached = await homeCacheService.getCachedWatchAgain(
+        cacheScope,
+        genreId ?? null,
+        HOME_WATCH_AGAIN_LIMIT,
+        HOME_WATCH_AGAIN_LIMIT
+      );
 
-      setSeries(seriesResponse);
-      setEpisodes(episodesResponse);
+      if (cached?.data) {
+        setSeries(cached.data.series || []);
+        setEpisodes(cached.data.episodes || []);
+      }
+
+      const isStale = await homeCacheService.isWatchAgainStale(
+        cacheScope,
+        genreId ?? null,
+        HOME_WATCH_AGAIN_LIMIT,
+        HOME_WATCH_AGAIN_LIMIT
+      );
+
+      if (!isStale && cached) {
+        return;
+      }
+
+      if (!cached?.data) {
+        setLoading(true);
+      }
+
+      const result = await homeCacheService.fetchWatchAgain(
+        cacheScope,
+        genreId ?? null,
+        HOME_WATCH_AGAIN_LIMIT,
+        HOME_WATCH_AGAIN_LIMIT,
+        false
+      );
+
+      if (result.data) {
+        setSeries(result.data.series || []);
+        setEpisodes(result.data.episodes || []);
+      }
     } catch (err) {
       console.error('Error fetching watch again data:', err);
       setError('Failed to load watch again data');
@@ -40,8 +73,9 @@ export const useWatchAgain = (genreId?: number | null): UseWatchAgainReturn => {
       setEpisodes([]);
     } finally {
       setLoading(false);
+      inFlight.current = false;
     }
-  }, [genreId]);
+  }, [cacheScope, genreId]);
 
   useEffect(() => {
     fetchWatchAgainData();

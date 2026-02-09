@@ -23,6 +23,7 @@ from contents.models import Episode, Show
 from contents.serializers import ShowListSerializer
 from core.cache import cache_user_api
 from core.posthog_client import capture_event
+from utils.etag_utils import etag_response
 
 from .models import (
     EpisodeResumeState,
@@ -1971,7 +1972,7 @@ class HomeScreenView(APIView):
             },
         }
 
-        return Response(data)
+        return etag_response(request, data)
 
     def _paginate_list(self, items_list, offset, limit):
         """Helper to paginate a Python list"""
@@ -2104,20 +2105,19 @@ class HomeScreenView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        return Response(
-            {
-                "section": section_name,
-                "items": ShowListSerializer(
-                    paginated["items"], many=True, context={"request": request}
-                ).data,
-                "pagination": {
-                    "has_next_page": paginated["has_next_page"],
-                    "total_count": paginated["total_count"],
-                    "current_page": (offset // limit) + 1,
-                    "items_per_page": limit,
-                },
-            }
-        )
+        data = {
+            "section": section_name,
+            "items": ShowListSerializer(
+                paginated["items"], many=True, context={"request": request}
+            ).data,
+            "pagination": {
+                "has_next_page": paginated["has_next_page"],
+                "total_count": paginated["total_count"],
+                "current_page": (offset // limit) + 1,
+                "items_per_page": limit,
+            },
+        }
+        return etag_response(request, data)
 
 
 class ReserveShowView(APIView):
@@ -2788,7 +2788,7 @@ def continue_watching_episodes(request):
         reverse=True,
     )
 
-    return Response({"continue_watching": data[:limit]})
+    return etag_response(request, {"continue_watching": data[:limit]})
 
 
 @api_view(["GET"])
@@ -2935,7 +2935,9 @@ def continue_watching_series(request):
             seen_show_ids.add(item["show_id"])
             deduplicated_data.append(item)
 
-    return Response({"continue_watching_series": deduplicated_data[:limit]})
+    return etag_response(
+        request, {"continue_watching_series": deduplicated_data[:limit]}
+    )
 
 
 @api_view(["POST"])
@@ -3127,7 +3129,7 @@ def watch_again_series(request):
             if len(shows_data) >= limit:
                 break
 
-    return Response({"watch_again_series": shows_data})
+    return etag_response(request, {"watch_again_series": shows_data})
 
 
 @api_view(["GET"])
@@ -3181,7 +3183,7 @@ def watch_again_episodes(request):
         }
         data.append(episode_data)
 
-    return Response({"watch_again_episodes": data})
+    return etag_response(request, {"watch_again_episodes": data})
 
 
 def get_provider_metadata(episode):

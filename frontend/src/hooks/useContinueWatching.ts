@@ -5,26 +5,24 @@
  * Provides automatic refresh and error handling for resume data.
  */
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { AppState } from 'react-native';
-import {
-  continueWatchingAPI,
-  ContinueWatchingEpisode,
-  ContinueWatchingSeries,
-} from '../api/continueWatching';
+import { ContinueWatchingEpisode, ContinueWatchingSeries } from '../api/continueWatching';
+import { useCacheScope } from './useCacheScope';
+import { homeCacheService, HOME_CONTINUE_WATCHING_LIMIT } from '../services/cache';
 
 interface UseContinueWatchingResult {
   episodes: ContinueWatchingEpisode[];
   series: ContinueWatchingSeries[];
   isLoading: boolean;
   error: string | null;
-  refreshContinueWatching: () => Promise<void>;
+  refreshContinueWatching: (forceRefresh?: boolean) => Promise<void>;
   clearError: () => void;
 }
 
 export const useContinueWatching = (
-  limit = 10,
-  seriesLimit = 6,
+  limit = HOME_CONTINUE_WATCHING_LIMIT,
+  seriesLimit = HOME_CONTINUE_WATCHING_LIMIT,
   autoRefresh = true,
   genreId?: number | null,
   isScreenFocused = true
@@ -33,28 +31,67 @@ export const useContinueWatching = (
   const [series, setSeries] = useState<ContinueWatchingSeries[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const inFlight = useRef(false);
 
-  const refreshContinueWatching = useCallback(async () => {
-    try {
-      setIsLoading(true);
-      setError(null);
+  const cacheScope = useCacheScope();
 
-      // Fetch both episodes and series data in parallel
-      const genreIdParam = genreId ?? undefined;
-      const [episodesData, seriesData] = await Promise.all([
-        continueWatchingAPI.getContinueWatchingEpisodes(limit, genreIdParam),
-        continueWatchingAPI.getContinueWatchingSeries(seriesLimit, genreIdParam),
-      ]);
+  const refreshContinueWatching = useCallback(
+    async (forceRefresh: boolean = false) => {
+      if (inFlight.current) return;
+      inFlight.current = true;
 
-      setEpisodes(episodesData || []);
-      setSeries(seriesData || []);
-    } catch (err: any) {
-      setError(err.message || 'Failed to load continue watching data');
-      console.error('Error fetching continue watching data:', err);
-    } finally {
-      setIsLoading(false);
-    }
-  }, [limit, seriesLimit, genreId]);
+      try {
+        setError(null);
+
+        const cached = await homeCacheService.getCachedContinueWatching(
+          cacheScope,
+          genreId ?? null,
+          limit,
+          seriesLimit
+        );
+
+        if (cached?.data) {
+          setEpisodes(cached.data.episodes || []);
+          setSeries(cached.data.series || []);
+        }
+
+        const isStale = await homeCacheService.isContinueWatchingStale(
+          cacheScope,
+          genreId ?? null,
+          limit,
+          seriesLimit
+        );
+
+        if (!forceRefresh && !isStale && cached) {
+          return;
+        }
+
+        if (!cached?.data) {
+          setIsLoading(true);
+        }
+
+        const result = await homeCacheService.fetchContinueWatching(
+          cacheScope,
+          genreId ?? null,
+          limit,
+          seriesLimit,
+          forceRefresh
+        );
+
+        if (result.data) {
+          setEpisodes(result.data.episodes || []);
+          setSeries(result.data.series || []);
+        }
+      } catch (err: any) {
+        setError(err.message || 'Failed to load continue watching data');
+        console.error('Error fetching continue watching data:', err);
+      } finally {
+        setIsLoading(false);
+        inFlight.current = false;
+      }
+    },
+    [cacheScope, genreId, limit, seriesLimit]
+  );
 
   const clearError = useCallback(() => {
     setError(null);
@@ -63,7 +100,7 @@ export const useContinueWatching = (
   // Initial load
   useEffect(() => {
     refreshContinueWatching();
-  }, []);
+  }, [refreshContinueWatching]);
 
   // Auto-refresh when app comes to foreground (if enabled and screen is focused)
   useEffect(() => {
