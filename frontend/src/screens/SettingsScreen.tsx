@@ -8,7 +8,7 @@ import { RootStackParamList } from '../types/navigation';
 import { useTranslation } from 'react-i18next';
 import { typography } from '../theme/typography';
 import RightArrow from '../assets/profilePage/RightArrow.svg';
-import { scaleSize } from '../utils/responsiveUtils';
+import { scaleSize, scaleFontSize } from '../utils/responsiveUtils';
 import BackButton from '@/components/StyledBackButton';
 import NotificationIcon from '@/assets/settingsPage/notification.svg';
 import LanguageIcon from '@/assets/settingsPage/globe.svg';
@@ -256,12 +256,14 @@ const SettingsScreen = () => {
   if (hasError && settingsError) {
     return (
       <SafeAreaView style={styles.body} edges={['left', 'right']}>
-        <BackButton
-          onPress={handleGoBack}
-          color="#FFFFFF"
-          label={t('settings_screen.title')}
-          labelStyle={[typography.heading1]}
-        />
+        <View style={styles.header}>
+          <BackButton
+            onPress={handleGoBack}
+            color="#FFFFFF"
+            label={t('settings_screen.title')}
+            labelStyle={styles.headerTitle}
+          />
+        </View>
         <NetworkErrorFallback
           error={settingsError}
           onRetry={() => {
@@ -278,12 +280,14 @@ const SettingsScreen = () => {
   return (
     <ErrorBoundary>
       <SafeAreaView style={styles.body} edges={['left', 'right']}>
-        <BackButton
-          onPress={handleGoBack}
-          color={colors.text.primary}
-          label={t('settings_screen.title')}
-          labelStyle={[typography.heading1]} // label styles not applied
-        />
+        <View style={styles.header}>
+          <BackButton
+            onPress={handleGoBack}
+            color={colors.text.primary}
+            label={t('settings_screen.title')}
+            labelStyle={styles.headerTitle}
+          />
+        </View>
         <View style={styles.menuContainer}>
           <View style={styles.menuItem}>
             <View style={styles.menuItemText}>
@@ -421,14 +425,24 @@ const SettingsScreen = () => {
 const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     body: {
-      paddingTop: scaleSize(16),
       paddingBottom: scaleSize(30),
-      paddingHorizontal: scaleSize(20),
       flex: 1,
       backgroundColor: colors.background.primary,
     },
+    header: {
+      paddingHorizontal: scaleSize(20),
+      paddingVertical: scaleSize(8),
+      marginTop: Platform.OS === 'android' ? scaleSize(20) : scaleSize(16),
+    },
+    headerTitle: {
+      fontSize: scaleFontSize(20),
+      fontFamily: 'Roboto',
+      fontWeight: '500',
+      lineHeight: scaleFontSize(24),
+    },
     menuContainer: {
-      marginTop: scaleSize(50),
+      marginTop: scaleSize(40),
+      paddingHorizontal: scaleSize(20),
       flexDirection: 'column',
       gap: scaleSize(35),
     },

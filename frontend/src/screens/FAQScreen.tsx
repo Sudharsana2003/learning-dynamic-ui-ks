@@ -218,7 +218,7 @@ const FAQScreen = () => {
 
       <Pressable style={styles.header} onPress={handleGoBack}>
         <View style={styles.headerRow}>
-          <LeftArrow width={scaleSize(8)} height={scaleSize(14)} />
+          <LeftArrow width={scaleSize(8)} height={scaleSize(14)} color={colors.text.primary} />
           <GlobalText style={[typography.heading1, { color: colors.text.primary }]}>
             {t('faq.title', 'FAQs')}
           </GlobalText>

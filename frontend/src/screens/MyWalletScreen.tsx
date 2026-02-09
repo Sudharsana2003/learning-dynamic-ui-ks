@@ -6,13 +6,13 @@ import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '@/types/navigation';
 import DualCoinIcon from '../assets/profilePage/DualCoinIcon.svg';
-import LeftArrowIcon from '../assets/profilePage/LeftArrow.svg';
 import RightArrowIcon from '../assets/profilePage/RightArrow.svg';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '../contexts/ThemeContext';
 import { useUserBalance } from '../contexts/UserBalanceContext';
 import ComingSoonPopup from '../components/common/ComingSoonPopup';
 import { scaleSize, scaleFontSize } from '../utils/responsiveUtils';
+import BackButton from '@/components/StyledBackButton';
 
 type MyWalletScreenNavigationProp = NativeStackNavigationProp<RootStackParamList, 'MyWalletScreen'>;
 
@@ -33,23 +33,12 @@ const MyWalletScreen: React.FC = () => {
 
       {/* --- Header Section --- */}
       <View style={styles.header}>
-        <TouchableOpacity
-          activeOpacity={0.7}
-          style={styles.backButton}
+        <BackButton
           onPress={() => navigation.goBack()}
-          hitSlop={{ top: 15, bottom: 15, left: 15, right: 15 }}
-        >
-          <LeftArrowIcon
-            width={scaleSize(10)}
-            height={scaleSize(18)}
-            fill={colors.text.primary}
-            color={colors.text.primary}
-          />
-        </TouchableOpacity>
-
-        <Text style={[styles.headerTitle, { color: colors.text.primary }]}>
-          {t('my_wallet_screen.title')}
-        </Text>
+          color={colors.text.primary}
+          label={t('my_wallet_screen.title')}
+          labelStyle={styles.headerTitle}
+        />
       </View>
 
       {/* --- Coin Display Section --- */}
@@ -162,19 +151,14 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   header: {
-    flexDirection: 'row',
-    alignItems: 'center',
     paddingHorizontal: scaleSize(20),
     paddingVertical: scaleSize(8),
     marginTop: Platform.OS === 'android' ? scaleSize(20) : 0,
   },
-  backButton: {
-    marginRight: scaleSize(16),
-  },
   headerTitle: {
     fontSize: scaleFontSize(20),
+    fontFamily: 'Roboto',
     fontWeight: '500',
-    fontFamily: 'Inter',
     lineHeight: scaleFontSize(24),
   },
   content: {
