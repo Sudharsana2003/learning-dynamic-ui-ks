@@ -1,13 +1,5 @@
-import React, { useState, useRef, useEffect, useMemo } from 'react';
-import {
-  View,
-  Share,
-  BackHandler,
-  Platform,
-  Animated,
-  LayoutChangeEvent,
-  Dimensions,
-} from 'react-native';
+import React, { useState, useRef, useEffect } from 'react';
+import { View, Share, BackHandler, Platform, Animated, Dimensions } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import GlobalText from '../components/common/GlobalText';
 import { useNavigation } from '@react-navigation/native'; // 1. Add useNavigation
@@ -21,7 +13,6 @@ import Slider from '@react-native-community/slider';
 import { spendCoins } from '../api/coin';
 import { useUserPreferences } from '../contexts/UserPreferencesContext';
 import { useUserBalance } from '../contexts/UserBalanceContext';
-import { useLanguages } from '../contexts/LanguagesContext';
 import { useEpisodeAudioTracks } from '../hooks/useEpisodeAudioTracks';
 import { usePopup } from '../contexts/PopupContext';
 import { showErrorPopup } from '../utils/popupUtils';
@@ -292,6 +283,74 @@ const VideoScreen = ({
       }
     }
   }, [userPaused]);
+
+  // Manage overlay auto-hide timer when modals open/close
+  // Tracks previous modal states to detect open/close events
+  const prevModalStates = useRef({
+    settings: false,
+    speed: false,
+    quality: false,
+    language: false,
+    episodes: false,
+    stateMachine: false,
+  });
+
+  useEffect(() => {
+    const anyModalOpen =
+      settingsVisible ||
+      speedVisible ||
+      qualityVisible ||
+      languageVisible ||
+      episodesVisible ||
+      modalStateMachine.isModalOpen;
+    const anyPrevModalOpen = Object.values(prevModalStates.current).some((v) => v);
+
+    // Modal just opened (was false, now true)
+    const modalOpened = !anyPrevModalOpen && anyModalOpen;
+
+    // Modal just closed (was true, now false)
+    const modalClosed = anyPrevModalOpen && !anyModalOpen;
+
+    if (modalOpened) {
+      // Clear the auto-hide timer when opening a modal
+      if (overlayHideTimerRef.current) {
+        clearTimeout(overlayHideTimerRef.current);
+        overlayHideTimerRef.current = null;
+      }
+    } else if (modalClosed && !userPaused) {
+      // When modal closes, ensure overlay is visible and restart auto-hide timer
+      if (!overlayVisible) {
+        // Show overlay if it was hidden
+        setOverlayVisible(true);
+        Animated.timing(overlayOpacity, {
+          toValue: 1,
+          duration: 200,
+          useNativeDriver: true,
+        }).start();
+      }
+      // Restart the auto-hide timer with fresh 3 seconds
+      startOverlayAutoHide();
+    }
+
+    // Update previous states for next comparison
+    prevModalStates.current = {
+      settings: settingsVisible,
+      speed: speedVisible,
+      quality: qualityVisible,
+      language: languageVisible,
+      episodes: episodesVisible,
+      stateMachine: modalStateMachine.isModalOpen,
+    };
+  }, [
+    settingsVisible,
+    speedVisible,
+    qualityVisible,
+    languageVisible,
+    episodesVisible,
+    modalStateMachine.isModalOpen,
+    overlayVisible,
+    userPaused,
+  ]);
 
   const overlayPointerEvents = overlayVisible ? 'auto' : 'none';
 
@@ -1647,6 +1706,12 @@ const VideoScreen = ({
 
   const handleShare = async () => {
     try {
+      // Clear auto-hide timer while share sheet is open
+      if (overlayHideTimerRef.current) {
+        clearTimeout(overlayHideTimerRef.current);
+        overlayHideTimerRef.current = null;
+      }
+
       // Create enhanced deep link with episode-specific URL
       const { buildSmartShareUrl } = await import('../utils/deeplink');
       const shareUrl: string = buildSmartShareUrl('video', { episodeId });
@@ -1662,10 +1727,20 @@ const VideoScreen = ({
         message: shareMessage,
         title: episodeTitle || 'KadhaiShorts Episode',
       });
+
+      // Share sheet closed - restart overlay auto-hide timer if not paused
+      if (overlayVisible && !userPaused) {
+        startOverlayAutoHide();
+      }
     } catch {
       // Handle share error
       const options = showErrorPopup('Share', 'Failed to share episode.');
       showPopupWithAutoClose(options);
+
+      // Restart overlay timer even on error
+      if (overlayVisible && !userPaused) {
+        startOverlayAutoHide();
+      }
     }
   };
 
@@ -1820,9 +1895,9 @@ const VideoScreen = ({
                 unblockOverlayToggle();
               }}
               isInList={isInList}
-              onShare={() => {
+              onShare={async () => {
                 blockOverlayToggle();
-                handleShare();
+                await handleShare();
                 unblockOverlayToggle();
               }}
               onEpisodesPress={() => {
@@ -1918,8 +1993,6 @@ const VideoScreen = ({
               }}
               onRefreshEpisodes={onRefreshEpisodes}
               refreshPlaybackData={refreshPlaybackData}
-              onPauseVideo={safePause}
-              onResumeVideo={safePlay}
               onRequestUnlockModal={(episode) => {
                 setEpisodesVisible(false);
                 setCurrentEpisode(episode);

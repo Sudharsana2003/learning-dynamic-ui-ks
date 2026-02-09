@@ -21,8 +21,6 @@ type Props = {
   onEpisodePress: (episode: Episode) => void;
   onRefreshEpisodes?: () => void;
   refreshPlaybackData?: (episodeId: number) => Promise<void>;
-  onPauseVideo?: () => void;
-  onResumeVideo?: () => void;
   onRequestUnlockModal?: (episode: Episode) => void;
   selectedSeasonNumberProp?: number;
   onShowPress?: (showId: number) => void;
@@ -37,8 +35,6 @@ const EpisodesModalEnhanced: React.FC<Props> = ({
   refreshPlaybackData,
   onRequestUnlockModal,
   selectedSeasonNumberProp,
-  onPauseVideo,
-  onResumeVideo,
   onShowPress,
 }) => {
   const { t } = useTranslation();
@@ -63,15 +59,9 @@ const EpisodesModalEnhanced: React.FC<Props> = ({
   useEffect(() => {
     if (visible) {
       setSelectedTab('episodes');
-      if (onPauseVideo) {
-        onPauseVideo();
-      }
-    } else {
-      if (onResumeVideo) {
-        onResumeVideo();
-      }
+      // Don't pause video - let it continue playing while browsing episodes
     }
-  }, [visible, onPauseVideo, onResumeVideo]);
+  }, [visible]);
 
   // Fetch episodes data from new API when modal opens
   useEffect(() => {
