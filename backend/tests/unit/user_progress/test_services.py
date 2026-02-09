@@ -256,7 +256,14 @@ class TestEpisodeUnlockService:
         with (
             patch("user_progress.services.Episode.objects") as mock_episode_qs,
             patch("user_progress.services.UserEpisodeUnlock.objects") as mock_unlock_qs,
+            patch(
+                "payment_integration.services.SubscriptionService"
+            ) as mock_sub_service,
         ):
+            # Mock no active subscription
+            mock_sub_instance = MagicMock()
+            mock_sub_instance.get_active_subscription.return_value = None
+            mock_sub_service.return_value = mock_sub_instance
 
             mock_episode_qs.get.return_value = mock_episode
             mock_unlock_qs.filter.return_value.first.return_value = mock_unlock
@@ -280,7 +287,14 @@ class TestEpisodeUnlockService:
         with (
             patch("user_progress.services.Episode.objects") as mock_episode_qs,
             patch("user_progress.services.UserEpisodeUnlock.objects") as mock_unlock_qs,
+            patch(
+                "payment_integration.services.SubscriptionService"
+            ) as mock_sub_service,
         ):
+            # Mock no active subscription
+            mock_sub_instance = MagicMock()
+            mock_sub_instance.get_active_subscription.return_value = None
+            mock_sub_service.return_value = mock_sub_instance
 
             mock_episode_qs.get.return_value = mock_episode
             mock_unlock_qs.filter.return_value.first.return_value = None
@@ -308,7 +322,14 @@ class TestEpisodeUnlockService:
             patch("user_progress.services.Episode.objects") as mock_episode_qs,
             patch("user_progress.services.UserEpisodeUnlock.objects") as mock_unlock_qs,
             patch("user_progress.services.CoinAccountService") as mock_coin_service,
+            patch(
+                "payment_integration.services.SubscriptionService"
+            ) as mock_sub_service,
         ):
+            # Mock no active subscription
+            mock_sub_instance = MagicMock()
+            mock_sub_instance.get_active_subscription.return_value = None
+            mock_sub_service.return_value = mock_sub_instance
 
             mock_episode_qs.get.return_value = mock_episode
             mock_unlock_qs.filter.return_value.first.return_value = None

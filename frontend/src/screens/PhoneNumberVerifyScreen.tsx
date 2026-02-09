@@ -22,6 +22,7 @@ import { useTranslation } from 'react-i18next';
 import { useAuthAnalytics } from '../hooks/useAnalytics';
 import AnalyticsService from '../services/AnalyticsService';
 import KeyboardAwareContainer from '../components/KeyboardAwareContainer';
+import { Platform } from 'react-native';
 import { scaleSize } from '../utils/responsiveUtils';
 import { useTheme } from '../contexts/ThemeContext';
 
@@ -179,7 +180,11 @@ const PhoneNumberVerifyScreen: React.FC = () => {
       style={{ flex: 1, backgroundColor: colors.background.primary }}
       contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 60 }}
       footer={
-        <View style={{ marginBottom: scaleSize(54) }}>
+        <View
+          style={{
+            marginBottom: Platform.OS === 'ios' ? 0 : scaleSize(54),
+          }}
+        >
           <StyledSolidButton
             title={'Continue'}
             onPress={handleContinue}

@@ -24,11 +24,17 @@ type RouteParams = {
   showId: number;
   episodeId?: number;
   rewindSeconds?: number; // Seconds to rewind when arriving from notification
+  isBookmarked?: boolean; // Hint from My List that show is bookmarked
 };
 
 const VideoFeedScreen: React.FC = () => {
   const route = useRoute();
-  const { showId, episodeId: selectedEpisodeId, rewindSeconds } = route.params as RouteParams;
+  const {
+    showId,
+    episodeId: selectedEpisodeId,
+    rewindSeconds,
+    isBookmarked,
+  } = route.params as RouteParams;
   const insets = useSafeAreaInsets();
   const safeHeight = height - insets.top - insets.bottom;
 
@@ -48,7 +54,10 @@ const VideoFeedScreen: React.FC = () => {
   const [showBookmarkState, setShowBookmarkState] = React.useState<{
     showId: number;
     isBookmarked: boolean;
-  } | null>(null);
+  } | null>(
+    // Initialize with navigation hint if coming from My List
+    isBookmarked !== undefined ? { showId, isBookmarked } : null
+  );
 
   // Data management hooks
   const {
@@ -108,6 +117,9 @@ const VideoFeedScreen: React.FC = () => {
     activeIndex,
     hasOpenModal,
     setHasOpenModal,
+    isPinching,
+    handlePinchStart,
+    handlePinchEnd,
     flatListRef,
     handleSelectEpisode,
     onViewableItemsChanged,
@@ -246,6 +258,8 @@ const VideoFeedScreen: React.FC = () => {
         onSelectEpisode={handleSelectEpisodeWithAnalytics}
         onRefreshEpisodes={refreshEpisodes}
         onModalStateChange={setHasOpenModal}
+        onPinchStart={handlePinchStart}
+        onPinchEnd={handlePinchEnd}
         episodePlayback={episodePlaybackData}
         refreshPlaybackData={refreshPlaybackData}
         isLoadingEpisodes={isLoading}
@@ -282,8 +296,8 @@ const VideoFeedScreen: React.FC = () => {
           ref={flatListRef}
           data={displayEpisodes}
           keyExtractor={(item) => item.id.toString()}
-          pagingEnabled={!hasOpenModal}
-          scrollEnabled={!hasOpenModal && displayEpisodes.length > 1}
+          pagingEnabled={!hasOpenModal && !isPinching}
+          scrollEnabled={!hasOpenModal && !isPinching && displayEpisodes.length > 1}
           snapToAlignment="start"
           decelerationRate="fast"
           disableIntervalMomentum={true}

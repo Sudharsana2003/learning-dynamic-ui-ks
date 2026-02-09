@@ -40,4 +40,31 @@ urlpatterns = [
         views.PurchaseOrderStatusView.as_view(),
         name="purchase-order-status",
     ),
+    # ============================================================================
+    # SUBSCRIPTION ENDPOINTS
+    # ============================================================================
+    # Get available subscription plans
+    path(
+        "subscriptions/plans/",
+        views.SubscriptionPlansView.as_view(),
+        name="subscription-plans",
+    ),
+    # Check current subscription status
+    path(
+        "subscriptions/status/",
+        views.SubscriptionStatusView.as_view(),
+        name="subscription-status",
+    ),
+    # Check content access
+    path(
+        "subscriptions/access/",
+        views.ContentAccessView.as_view(),
+        name="content-access",
+    ),
+    # Restore purchases
+    path(
+        "subscriptions/restore/",
+        views.RestorePurchasesView.as_view(),
+        name="restore-purchases",
+    ),
 ]

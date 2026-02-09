@@ -224,17 +224,141 @@ DATABASES = {
     }
 }
 
-# Simple caching configuration to improve pagination performance
-CACHES = {
-    "default": {
-        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
-        "LOCATION": "unique-snowflake",
-        "TIMEOUT": 300,  # 5 minutes default timeout
-        "OPTIONS": {
-            "MAX_ENTRIES": 1000,
-        },
-    }
+# ============================================================================
+# Cache Configuration - Production-Grade Two-Tier Strategy
+# ============================================================================
+# TIER 1: API Response Cache (1 hour TTL) - View level
+# TIER 2: Service Layer Cache (1 hour TTL) - Business logic
+#
+# Redis configuration for 100k+ DAU with:
+# - Connection pooling
+# - Circuit breaker pattern
+# - Graceful fallback to LocMemCache
+# - Signal-based invalidation
+# ============================================================================
+
+# Cache configuration constants (defined here to avoid import issues during Django init)
+DJANGO_ENV = os.environ.get("DJANGO_ENVIRONMENT", "testing").lower()
+CACHE_KEY_PREFIXES = {
+    "production": "prod",
+    "testing": "test",
 }
+CACHE_ENV_PREFIX = CACHE_KEY_PREFIXES.get(DJANGO_ENV, "test")
+
+# Redis connection settings
+REDIS_MAX_CONNECTIONS = 50
+REDIS_SOCKET_TIMEOUT = 5
+REDIS_SOCKET_CONNECT_TIMEOUT = 5
+REDIS_SOCKET_KEEPALIVE = True
+REDIS_RETRY_ON_TIMEOUT = True
+
+# Check if Redis connection string is configured
+AZURE_REDIS_CONNECTIONSTRING = os.environ.get("AZURE_REDIS_CONNECTIONSTRING")
+
+if AZURE_REDIS_CONNECTIONSTRING:
+    # Detect if using SSL (Azure) or (local Docker)
+    is_ssl_connection = AZURE_REDIS_CONNECTIONSTRING.startswith("rediss://")
+
+    connection_pool_kwargs = {
+        "max_connections": REDIS_MAX_CONNECTIONS,
+        "socket_timeout": REDIS_SOCKET_TIMEOUT,
+        "socket_connect_timeout": REDIS_SOCKET_CONNECT_TIMEOUT,
+        "socket_keepalive": REDIS_SOCKET_KEEPALIVE,
+        "retry_on_timeout": REDIS_RETRY_ON_TIMEOUT,
+    }
+
+    if is_ssl_connection:
+        connection_pool_kwargs["ssl_cert_reqs"] = None
+
+    # Production: Use Azure Managed Redis with connection pooling
+    CACHES = {
+        "default": {
+            "BACKEND": "django_redis.cache.RedisCache",
+            "LOCATION": AZURE_REDIS_CONNECTIONSTRING,
+            "OPTIONS": {
+                "CLIENT_CLASS": "django_redis.client.DefaultClient",
+                "SERIALIZER": "django_redis.serializers.json.JSONSerializer",
+                "CONNECTION_POOL_KWARGS": connection_pool_kwargs,
+            },
+            "KEY_PREFIX": CACHE_ENV_PREFIX,  # Environment-specific prefix
+            "TIMEOUT": 3600,  # Default 1 hour
+        }
+    }
+
+    print(f"✓ Redis cache configured with prefix '{CACHE_ENV_PREFIX}'")
+
+else:
+    # Development/Fallback: Use in-memory cache
+    CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+            "LOCATION": "unique-snowflake",
+            "TIMEOUT": 300,  # 5 minutes
+            "OPTIONS": {
+                "MAX_ENTRIES": 1000,
+            },
+        }
+    }
+
+    print("⚠ Using LocMemCache fallback (AZURE_REDIS_CONNECTIONSTRING not set)")
+
+
+# ============================================================================
+# Cache Security Settings (Production Requirements)
+# ============================================================================
+
+# Cache encryption key for sensitive data (user balances, PII)
+# Generate with: python manage.py shell -c
+# "from core.cache.security import CacheEncryption; print(CacheEncryption.generate_key())"
+CACHE_ENCRYPTION_KEY = os.environ.get("CACHE_ENCRYPTION_KEY")
+
+if not CACHE_ENCRYPTION_KEY and DJANGO_ENV == "production":
+    print("⚠️  WARNING: CACHE_ENCRYPTION_KEY not set in production!")
+    print("    Sensitive data will not be encrypted in cache.")
+    print(
+        "    Generate key: from core.cache.security import CacheEncryption; print(CacheEncryption.generate_key())"
+    )
+
+# Cache security features
+CACHE_ENABLE_ENCRYPTION = (
+    os.environ.get("CACHE_ENABLE_ENCRYPTION", "false").lower() == "true"
+)
+CACHE_ENABLE_KEY_SIGNING = (
+    os.environ.get("CACHE_ENABLE_KEY_SIGNING", "true").lower() == "true"
+)
+CACHE_ENABLE_RATE_LIMITING = (
+    os.environ.get("CACHE_ENABLE_RATE_LIMITING", "true").lower() == "true"
+)
+CACHE_ENABLE_COMPRESSION = (
+    os.environ.get("CACHE_ENABLE_COMPRESSION", "true").lower() == "true"
+)
+
+# Rate limiting settings
+CACHE_RATE_LIMIT_REQUESTS = int(
+    os.environ.get("CACHE_RATE_LIMIT_REQUESTS", "100")
+)  # requests
+CACHE_RATE_LIMIT_WINDOW = int(
+    os.environ.get("CACHE_RATE_LIMIT_WINDOW", "60")
+)  # seconds
+
+# Circuit breaker settings
+CACHE_CIRCUIT_BREAKER_THRESHOLD = int(
+    os.environ.get("CACHE_CIRCUIT_BREAKER_THRESHOLD", "5")
+)  # failures
+CACHE_CIRCUIT_BREAKER_TIMEOUT = int(
+    os.environ.get("CACHE_CIRCUIT_BREAKER_TIMEOUT", "60")
+)  # seconds
+
+# Compression settings
+CACHE_COMPRESSION_THRESHOLD = int(
+    os.environ.get("CACHE_COMPRESSION_THRESHOLD", "1024")
+)  # bytes
+CACHE_COMPRESSION_LEVEL = int(os.environ.get("CACHE_COMPRESSION_LEVEL", "6"))  # 1-9
+
+# Audit logging for sensitive cache operations
+CACHE_ENABLE_AUDIT_LOGGING = (
+    os.environ.get("CACHE_ENABLE_AUDIT_LOGGING", "true").lower() == "true"
+)
 
 
 # Password validation

@@ -1,7 +1,9 @@
 import apiClient from 'api/apiClient';
+import type { AxiosRequestConfig } from 'axios';
 
 // Get all genres
-export const getGenres = () => apiClient.get('/contents/genres/');
+export const getGenres = (config?: AxiosRequestConfig) =>
+  apiClient.get('/contents/genres/', config);
 
 // Get home data
 export const getHomeData = (genreId?: number) =>
@@ -10,9 +12,17 @@ export const getHomeData = (genreId?: number) =>
   });
 
 // Get paginated home data
-export const getPaginatedHomeData = (page: number = 1, limit: number = 10, genreId?: number) =>
+// Optional config allows ETag headers (If-None-Match) and 304 handling for caching.
+export const getPaginatedHomeData = (
+  page: number = 1,
+  limit: number = 10,
+  genreId?: number,
+  config?: AxiosRequestConfig
+) =>
   apiClient.get('/user_progress/home/', {
+    ...config,
     params: {
+      ...(config?.params || {}),
       page,
       limit,
       ...(genreId ? { genre_id: genreId } : {}),
@@ -24,10 +34,13 @@ export const loadMoreSectionData = (
   section: string,
   page: number,
   limit: number = 10,
-  genreId?: number
+  genreId?: number,
+  config?: AxiosRequestConfig
 ) =>
   apiClient.get('/user_progress/home/', {
+    ...config,
     params: {
+      ...(config?.params || {}),
       page,
       limit,
       section,
@@ -43,10 +56,13 @@ export const getExploreShows = (
   page: number = 1,
   limit: number = 20,
   genreId?: number,
-  section?: string
+  section?: string,
+  config?: AxiosRequestConfig
 ) =>
   apiClient.get('/user_progress/home/', {
+    ...config,
     params: {
+      ...(config?.params || {}),
       page,
       limit,
       ...(section ? { section } : {}),

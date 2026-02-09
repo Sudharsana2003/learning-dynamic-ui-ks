@@ -884,7 +884,6 @@ class TrailerAdmin(TranslationAdmin):
     """Admin interface for Trailer model with dual CDN support"""
 
     list_display = (
-        "title",
         "show",
         "order",
         "preferred_provider",
@@ -900,7 +899,7 @@ class TrailerAdmin(TranslationAdmin):
         "bunny_processing_status",
         "metadata_synced",
     )
-    search_fields = ("title", "show__title")
+    search_fields = ("show__title",)
     readonly_fields = ("created_at", "metadata_synced")
     list_editable = ("order", "is_active")
     ordering = ("show", "order")
@@ -919,7 +918,7 @@ class TrailerAdmin(TranslationAdmin):
         (
             "Trailer Information",
             {
-                "fields": ("show", "title", "order", "is_active"),
+                "fields": ("show", "order", "is_active"),
                 "description": "Basic trailer information and display order",
             },
         ),

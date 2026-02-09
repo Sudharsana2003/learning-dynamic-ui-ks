@@ -79,7 +79,8 @@ const EpisodesTab: React.FC<Props> = ({
       <FlatList
         data={currentEpisodes}
         keyExtractor={(item) => item.id.toString()}
-        showsVerticalScrollIndicator={false}
+        showsVerticalScrollIndicator={true}
+        persistentScrollbar={true}
         contentContainerStyle={{ paddingBottom: 20 }}
         refreshControl={
           <RefreshControl

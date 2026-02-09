@@ -18,6 +18,17 @@ class GenreSerializer(serializers.ModelSerializer):
         return get_translated_field_value(obj, "name")
 
 
+class ShowMetadataSerializer(serializers.Serializer):
+    """Serializer for cached show metadata aggregations"""
+
+    show_id = serializers.IntegerField()
+    episode_count = serializers.IntegerField()
+    total_views = serializers.IntegerField(default=0)
+    average_rating = serializers.FloatField(default=0.0)
+    is_active = serializers.BooleanField()
+    last_updated = serializers.DateTimeField(required=False, allow_null=True)
+
+
 class ShowSerializer(serializers.ModelSerializer):
     genre = GenreSerializer(read_only=True)
     episode_count = serializers.SerializerMethodField(read_only=True)
@@ -215,8 +226,8 @@ class TrailerSerializer(serializers.ModelSerializer):
         return get_translated_field_value(obj.show, "title")
 
     def get_title(self, obj):
-        """Return translated trailer title based on current language"""
-        return get_translated_field_value(obj, "title")
+        """Return translated show title (trailer uses show name)"""
+        return get_translated_field_value(obj.show, "title")
 
 
 class TrailerListSerializer(serializers.ModelSerializer):
@@ -246,8 +257,8 @@ class TrailerListSerializer(serializers.ModelSerializer):
         return get_translated_field_value(obj.show, "title")
 
     def get_title(self, obj):
-        """Return translated trailer title based on current language"""
-        return get_translated_field_value(obj, "title")
+        """Return translated show title (trailer uses show name)"""
+        return get_translated_field_value(obj.show, "title")
 
     def get_is_liked(self, obj):
         """Check if current user has liked this trailer"""

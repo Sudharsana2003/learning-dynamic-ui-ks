@@ -41,6 +41,7 @@ interface UserPreferencesContextType {
   setAppUiLanguage: (language: string | null) => Promise<void>;
   resolvedAppLanguage: string; // actual language code being used (resolved from system default)
   syncFromBackend: () => Promise<void>;
+  clearUserData: () => void;
   isLoading: boolean;
   // User profile data (cached from backend)
   userProfile: UserProfile | null;
@@ -170,7 +171,7 @@ export const UserPreferencesProvider: React.FC<UserPreferencesProviderProps> = (
   // Sync language and profile from backend (called after login)
   const syncFromBackend = useCallback(async () => {
     // Don't sync if already loading or if profile already exists
-    if (isProfileLoading || userProfile !== null) {
+    if (isProfileLoading) {
       return;
     }
 
@@ -247,6 +248,12 @@ export const UserPreferencesProvider: React.FC<UserPreferencesProviderProps> = (
       console.error('[UserPreferences] Error saving language preference:', error);
       // State is already updated, so UI remains responsive even if storage fails
     }
+  }, []);
+
+  const clearUserData = useCallback(() => {
+    console.log('[UserPreferences] Clearing user data on logout');
+    setUserProfile(null);
+    setIsProfileLoading(false);
   }, []);
 
   // Update app (UI) language (null = system default)
@@ -343,6 +350,7 @@ export const UserPreferencesProvider: React.FC<UserPreferencesProviderProps> = (
         setAppUiLanguage,
         resolvedAppLanguage,
         syncFromBackend,
+        clearUserData,
         isLoading,
         userProfile,
         isProfileLoading,

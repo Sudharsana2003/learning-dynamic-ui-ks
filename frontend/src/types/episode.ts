@@ -41,4 +41,5 @@ export type ShowModal = {
     id: number;
     name: string;
   };
+  is_coming_soon?: boolean;
 };

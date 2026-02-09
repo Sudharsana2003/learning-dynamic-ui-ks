@@ -1,5 +1,6 @@
-import React, { useState, useRef, useEffect, useMemo } from 'react';
-import { View, Share, BackHandler, Platform, Animated, LayoutChangeEvent } from 'react-native';
+import React, { useState, useRef, useEffect } from 'react';
+import { View, Share, BackHandler, Platform, Animated, Dimensions } from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import GlobalText from '../components/common/GlobalText';
 import { useNavigation } from '@react-navigation/native'; // 1. Add useNavigation
 import BackButton from '@/components/StyledBackButton'; // 3. Add BackButton
@@ -12,7 +13,6 @@ import Slider from '@react-native-community/slider';
 import { spendCoins } from '../api/coin';
 import { useUserPreferences } from '../contexts/UserPreferencesContext';
 import { useUserBalance } from '../contexts/UserBalanceContext';
-import { useLanguages } from '../contexts/LanguagesContext';
 import { useEpisodeAudioTracks } from '../hooks/useEpisodeAudioTracks';
 import { usePopup } from '../contexts/PopupContext';
 import { showErrorPopup } from '../utils/popupUtils';
@@ -78,6 +78,10 @@ type VideoScreenProps = {
   // callback to notify parent about modal state changes
   onModalStateChange?: (hasOpenModal: boolean) => void;
 
+  // callbacks to notify parent about pinch gesture state
+  onPinchStart?: () => void;
+  onPinchEnd?: () => void;
+
   // flag to indicate episodes are still loading
   isLoadingEpisodes?: boolean;
 
@@ -118,6 +122,8 @@ const VideoScreen = ({
   onRefreshEpisodes,
   refreshPlaybackData,
   onModalStateChange,
+  onPinchStart,
+  onPinchEnd,
   isLoadingEpisodes = false,
   isLoadingPlayback = false,
   rewindSeconds,
@@ -132,6 +138,8 @@ const VideoScreen = ({
 }: VideoScreenProps) => {
   const navigation = useNavigation(); // Get navigation object
   const { showPopupWithAutoClose } = usePopup();
+  const insets = useSafeAreaInsets();
+  const { width: screenWidth, height: screenHeight } = Dimensions.get('window');
 
   // Initialize video analytics
   const {
@@ -276,9 +284,73 @@ const VideoScreen = ({
     }
   }, [userPaused]);
 
-  const overlayOpacityStyle = {
-    opacity: overlayVisible ? 1 : 0,
-  } as const;
+  // Manage overlay auto-hide timer when modals open/close
+  // Tracks previous modal states to detect open/close events
+  const prevModalStates = useRef({
+    settings: false,
+    speed: false,
+    quality: false,
+    language: false,
+    episodes: false,
+    stateMachine: false,
+  });
+
+  useEffect(() => {
+    const anyModalOpen =
+      settingsVisible ||
+      speedVisible ||
+      qualityVisible ||
+      languageVisible ||
+      episodesVisible ||
+      modalStateMachine.isModalOpen;
+    const anyPrevModalOpen = Object.values(prevModalStates.current).some((v) => v);
+
+    // Modal just opened (was false, now true)
+    const modalOpened = !anyPrevModalOpen && anyModalOpen;
+
+    // Modal just closed (was true, now false)
+    const modalClosed = anyPrevModalOpen && !anyModalOpen;
+
+    if (modalOpened) {
+      // Clear the auto-hide timer when opening a modal
+      if (overlayHideTimerRef.current) {
+        clearTimeout(overlayHideTimerRef.current);
+        overlayHideTimerRef.current = null;
+      }
+    } else if (modalClosed && !userPaused) {
+      // When modal closes, ensure overlay is visible and restart auto-hide timer
+      if (!overlayVisible) {
+        // Show overlay if it was hidden
+        setOverlayVisible(true);
+        Animated.timing(overlayOpacity, {
+          toValue: 1,
+          duration: 200,
+          useNativeDriver: true,
+        }).start();
+      }
+      // Restart the auto-hide timer with fresh 3 seconds
+      startOverlayAutoHide();
+    }
+
+    // Update previous states for next comparison
+    prevModalStates.current = {
+      settings: settingsVisible,
+      speed: speedVisible,
+      quality: qualityVisible,
+      language: languageVisible,
+      episodes: episodesVisible,
+      stateMachine: modalStateMachine.isModalOpen,
+    };
+  }, [
+    settingsVisible,
+    speedVisible,
+    qualityVisible,
+    languageVisible,
+    episodesVisible,
+    modalStateMachine.isModalOpen,
+    overlayVisible,
+    userPaused,
+  ]);
 
   const overlayPointerEvents = overlayVisible ? 'auto' : 'none';
 
@@ -524,7 +596,15 @@ const VideoScreen = ({
     if (setShowBookmarkState) {
       setShowBookmarkState({ showId: newShowId, isBookmarked: bookmarkStatus });
     }
-  }, [isActive, episodePlayback?.show_id, episodePlayback?.is_show_saved, showId, episodes]);
+  }, [
+    isActive,
+    episodePlayback?.show_id,
+    episodePlayback?.is_show_saved,
+    showId,
+    episodes,
+    showBookmarkState,
+    setShowBookmarkState,
+  ]);
 
   // Notify parent component about modal state changes to control FlatList scrolling
   useEffect(() => {
@@ -1481,6 +1561,11 @@ const VideoScreen = ({
   const handleQualityChange = async (newQuality: string) => {
     if (newQuality === selectedQuality) return;
 
+    if (streamData?.provider === 'bunny' && newQuality === '1080p') {
+      console.warn('[QualityChange] BunnyCDN does not support 1080p, falling back to 720p');
+      newQuality = '720p';
+    }
+
     const previousQuality = selectedQuality;
     const currentPosition = sliderCurrentTime;
     const wasPlaying = player?.playing || false;
@@ -1621,6 +1706,12 @@ const VideoScreen = ({
 
   const handleShare = async () => {
     try {
+      // Clear auto-hide timer while share sheet is open
+      if (overlayHideTimerRef.current) {
+        clearTimeout(overlayHideTimerRef.current);
+        overlayHideTimerRef.current = null;
+      }
+
       // Create enhanced deep link with episode-specific URL
       const { buildSmartShareUrl } = await import('../utils/deeplink');
       const shareUrl: string = buildSmartShareUrl('video', { episodeId });
@@ -1635,12 +1726,21 @@ const VideoScreen = ({
       await Share.share({
         message: shareMessage,
         title: episodeTitle || 'KadhaiShorts Episode',
-        url: shareUrl, // For platforms that support separate URL sharing
       });
+
+      // Share sheet closed - restart overlay auto-hide timer if not paused
+      if (overlayVisible && !userPaused) {
+        startOverlayAutoHide();
+      }
     } catch {
       // Handle share error
       const options = showErrorPopup('Share', 'Failed to share episode.');
       showPopupWithAutoClose(options);
+
+      // Restart overlay timer even on error
+      if (overlayVisible && !userPaused) {
+        startOverlayAutoHide();
+      }
     }
   };
 
@@ -1680,358 +1780,369 @@ const VideoScreen = ({
 
   return (
     <ErrorBoundary>
-      <View style={{ flex: 1, backgroundColor: 'black', overflow: 'hidden' }}>
-        {/* Back Button - Now placed here to be always visible */}
+      <SafeAreaView style={{ flex: 1, backgroundColor: 'black' }} edges={['left', 'right']}>
         <View
-          style={{
-            position: 'absolute',
-            top: scaleSize(20), // Position below status bar
-            left: scaleSize(16),
-            zIndex: 99, // Ensure it's on top of other UI
-          }}
-          pointerEvents="box-none"
+          style={{ flex: 1, backgroundColor: 'black', overflow: 'hidden', maxHeight: screenHeight }}
         >
-          <BackButton
-            onPress={() => {
-              if (episodesVisible) {
-                handleEpisodesModalClose();
-              } else {
-                if (navigation.canGoBack()) {
-                  navigation.goBack();
-                }
-              }
-            }}
-            label={episodesVisible ? episodes[0]?.show?.title : ' '}
-            color="#FFFFFF"
-          />
-        </View>
-
-        {/* Video Progress Tracker Component */}
-        <VideoProgressTracker
-          player={player}
-          episodeId={episodeId}
-          duration={duration}
-          isActive={isActive}
-          onCurrentTimeUpdate={handleCurrentTimeUpdate}
-        />
-
-        {/* Video Player - shows consistent loading screen for entire loading sequence */}
-        {isLoading ? (
-          <VideoLoadingScreen
-            episodeTitle={episodeTitle || 'Loading episode...'}
-            episodeNumber={currentEpisodeNumber}
-            thumbnailUrl={thumbnailUrl}
-            showEpisodeInfo={!!episodeTitle}
-            estimatedLoadTime={2000}
-          />
-        ) : (
-          // Only render player when we have both player and stream URL
-          player &&
-          streamData?.stream_url && (
-            <VideoPlayerWrapper
-              player={player}
-              isPlaying={isPlaying && !isLocked && !loadingStream} // Don't play if locked or loading
-              togglePlayback={isLocked ? () => {} : togglePlayback} // Disable toggle if locked
-              onScreenTap={handleScreenTap}
-              onTouch={(e) => {
-                lastTapRef.current = {
-                  x: e.nativeEvent.locationX,
-                  y: e.nativeEvent.locationY,
-                };
-              }}
-              onLayout={(e) => {
-                const { width, height } = e.nativeEvent.layout;
-                videoLayoutRef.current = { width, height };
-              }}
-              thumbnailUrl={displayThumbnail}
-              duration={duration}
-              episodeTitle={episodeTitle}
-              showThumbnailOverlay={isLocked || !videoStarted} // Show thumbnail until video starts or if locked
-              suppressPlayButton={sourceChangeInProgress || pendingPositionRestore !== null}
-              showLoader={sourceChangeInProgress}
-              forceShowPlay={userPaused}
-              showOverlayUI={overlayVisible}
-              onZoomChange={handleZoomChange}
-            />
-          )
-        )}
-
-        <LinearGradient
-          colors={['transparent', 'rgba(0,0,0,0.7)']}
-          style={[
-            {
-              position: 'absolute',
-              bottom: 0,
-              width: '100%',
-              height: 200,
-              zIndex: 5,
-            },
-            overlayOpacityStyle,
-          ]}
-        />
-
-        {/* Overlay Controls (My List wired) */}
-        {overlayVisible && (
-          <OverlayControls
-            onSettingsPress={() => {
-              blockOverlayToggle();
-              setSettingsVisible(true);
-              refetchAudioTracks();
-              unblockOverlayToggle();
-            }}
-            onAddToList={() => {
-              blockOverlayToggle();
-              handleAddToList();
-              unblockOverlayToggle();
-            }}
-            isInList={isInList}
-            onShare={() => {
-              blockOverlayToggle();
-              handleShare();
-              unblockOverlayToggle();
-            }}
-            onEpisodesPress={() => {
-              blockOverlayToggle();
-              setEpisodesVisible(true);
-              unblockOverlayToggle();
-            }}
-          />
-        )}
-
-        {/* Settings, Speed, Language, Quality Modals */}
-        <SettingsModal
-          visible={settingsVisible}
-          onClose={() => setSettingsVisible(false)}
-          onLanguagePress={() => {
-            // Close settings and open language modal
-            setSettingsVisible(false);
-            setTimeout(() => setLanguageVisible(true), 500);
-          }}
-          onSpeedPress={() => {
-            // Close settings and open speed modal
-            setSettingsVisible(false);
-            setTimeout(() => setSpeedVisible(true), 500);
-          }}
-          onQualityPress={() => {
-            // Close settings and open quality modal with longer delay
-            setSettingsVisible(false);
-            setTimeout(() => setQualityVisible(true), 500); // Increased to 500ms
-          }}
-          playbackSpeed={playbackSpeed}
-          selectedLanguage={
-            // Get language name from episode audio tracks using current playing language
-            // Falls back to user preference if current playing language not yet determined
-            audioTracks.find(
-              (track) => track.language_code === (currentPlayingLanguage || selectedLanguage)
-            )?.language_name ||
-            LANGUAGE_NAMES[currentPlayingLanguage || selectedLanguage] ||
-            currentPlayingLanguage ||
-            selectedLanguage
-          }
-          selectedQuality={selectedQuality}
-        />
-        <SpeedSelectionModal
-          visible={speedVisible}
-          onClose={() => setSpeedVisible(false)}
-          speeds={PLAYBACK_SPEEDS}
-          selectedSpeed={playbackSpeed}
-          onSelectSpeed={(speed: number) => {
-            const previousSpeed = playbackSpeed;
-            setPlaybackSpeed(speed);
-            setSpeedVisible(false);
-            // Don't reopen settings when a selection is made
-
-            // Track playback speed change analytics
-            AnalyticsService.logEvent('video_speed_changed', {
-              episode_id: episodeId,
-              previous_speed: previousSpeed,
-              new_speed: speed,
-              timestamp: new Date().toISOString(),
-              current_position: currentTime,
-            });
-          }}
-        />
-        <LanguageSelectionModal
-          visible={languageVisible}
-          onClose={() => setLanguageVisible(false)}
-          languages={audioTracks.map((track) => ({
-            code: track.language_code,
-            native: track.language_name, // Use language_name as native
-            english: track.language_name,
-          }))}
-          selectedLanguage={currentPlayingLanguage || selectedLanguage}
-          onSelectLanguage={handleLanguageChange}
-        />
-        {/* Quality Selection Modal */}
-        <QualitySelectionModal
-          visible={qualityVisible}
-          onClose={() => setQualityVisible(false)}
-          qualities={availableQualities}
-          selectedQuality={selectedQuality}
-          onSelectQuality={handleQualityChange}
-        />
-
-        {/* Episodes Drawer */}
-        {episodes[0]?.show?.id && (
-          <EpisodesModalEnhanced
-            visible={episodesVisible}
-            onClose={handleEpisodesModalClose}
-            showId={episodes[0].show.id}
-            onEpisodePress={(ep) => {
-              setEpisodesVisible(false);
-              onSelectEpisode?.(ep.id);
-            }}
-            onRefreshEpisodes={onRefreshEpisodes}
-            refreshPlaybackData={refreshPlaybackData}
-            onPauseVideo={safePause}
-            onResumeVideo={safePlay}
-            onRequestUnlockModal={(episode) => {
-              setCurrentEpisode(episode);
-              modalStateMachine.transitionToModal('unlock', episode);
-            }}
-          />
-        )}
-
-        {/* Unlock Episode Modal */}
-        <UnlockEpisodeModal
-          {...modalStateMachine.getModalProps('unlock')}
-          episode={modalStateMachine.modalData || currentEpisode}
-          userBalance={userBalance ?? 0}
-          onClose={handleUnlockModalClose}
-          onBuyCoins={() => {
-            modalStateMachine.transitionToModal('buyCoins', currentEpisode);
-          }}
-          onUnlock={handleUnlock}
-          onOpenEpisodesList={handleOpenEpisodesList}
-          allEpisodes={episodes}
-          showInsufficientMessage={showInsufficientCoinsMessage}
-        />
-
-        {/* UnlockSuccessModal integration */}
-        <UnlockSuccessModal
-          {...modalStateMachine.getModalProps('success')}
-          episode={modalStateMachine.modalData || currentEpisode}
-          coinsSpent={currentEpisode?.coin_cost || 0}
-          newBalance={userBalance ?? 0}
-          onClose={handleUnlockSuccessModalClose}
-        />
-
-        {/* BuyCoinsModal integration */}
-        <BuyCoinsModal
-          {...modalStateMachine.getModalProps('buyCoins')}
-          onClose={() => modalStateMachine.closeModal()}
-          onPurchaseSuccess={handlePurchaseSuccess}
-          userBalance={userBalance ?? 0}
-          episodeCost={currentEpisode?.coin_cost}
-        />
-
-        {showZoomPopup && (
+          {/* Back Button */}
           <Animated.View
             style={{
               position: 'absolute',
-              top: scaleSize(60),
-              alignSelf: 'center',
-              backgroundColor: 'rgba(0, 0, 0, 0.8)',
-              paddingVertical: scaleSize(12),
-              paddingHorizontal: scaleSize(24),
-              borderRadius: scaleSize(8),
-              zIndex: 100,
-              opacity: popupOpacity,
+              top: insets.top > 0 ? insets.top + screenHeight * 0.001 : scaleSize(20),
+              left: scaleSize(16),
+              zIndex: 99, // Ensure it's on top of other UI
+              opacity: overlayOpacity,
             }}
+            pointerEvents={overlayVisible ? 'box-none' : 'none'}
           >
-            <GlobalText
-              style={{
-                color: '#FFFFFF',
-                fontSize: scaleSize(14),
-                fontFamily: 'Roboto_500Medium',
-                textAlign: 'center',
+            <BackButton
+              onPress={() => {
+                if (episodesVisible) {
+                  handleEpisodesModalClose();
+                } else {
+                  if (navigation.canGoBack()) {
+                    navigation.goBack();
+                  }
+                }
               }}
-            >
-              {isZoomed ? 'Zoomed to Cover' : 'Original'}
-            </GlobalText>
+              label={episodesVisible ? episodes[0]?.show?.title : ' '}
+              color="#FFFFFF"
+            />
           </Animated.View>
-        )}
 
-        {/* Progress Slider */}
-        <View
-          style={[
-            {
-              position: 'absolute',
-              bottom: 20,
-              width: '100%',
-              backgroundColor: 'rgba(0,0,0,0.4)',
-              padding: 10,
-              zIndex: 15,
-            },
-            overlayOpacityStyle,
-          ]}
-        >
-          <View
-            pointerEvents={overlayPointerEvents}
+          {/* Video Progress Tracker Component */}
+          <VideoProgressTracker
+            player={player}
+            episodeId={episodeId}
+            duration={duration}
+            isActive={isActive}
+            onCurrentTimeUpdate={handleCurrentTimeUpdate}
+          />
+
+          {/* Video Player - shows consistent loading screen for entire loading sequence */}
+          {isLoading ? (
+            <VideoLoadingScreen
+              episodeTitle={episodeTitle || 'Loading episode...'}
+              episodeNumber={currentEpisodeNumber}
+              thumbnailUrl={thumbnailUrl}
+              showEpisodeInfo={!!episodeTitle}
+              estimatedLoadTime={2000}
+            />
+          ) : (
+            // Only render player when we have both player and stream URL
+            player &&
+            streamData?.stream_url && (
+              <VideoPlayerWrapper
+                player={player}
+                isPlaying={isPlaying && !isLocked && !loadingStream} // Don't play if locked or loading
+                togglePlayback={isLocked ? () => {} : togglePlayback} // Disable toggle if locked
+                onScreenTap={handleScreenTap}
+                onTouch={(e) => {
+                  lastTapRef.current = {
+                    x: e.nativeEvent.locationX,
+                    y: e.nativeEvent.locationY,
+                  };
+                }}
+                onLayout={(e) => {
+                  const { width, height } = e.nativeEvent.layout;
+                  videoLayoutRef.current = { width, height };
+                }}
+                thumbnailUrl={displayThumbnail}
+                duration={duration}
+                episodeTitle={episodeTitle}
+                showThumbnailOverlay={isLocked || !videoStarted} // Show thumbnail until video starts or if locked
+                suppressPlayButton={sourceChangeInProgress || pendingPositionRestore !== null}
+                showLoader={sourceChangeInProgress}
+                forceShowPlay={userPaused}
+                showOverlayUI={overlayVisible}
+                onZoomChange={handleZoomChange}
+                onPinchStart={onPinchStart}
+                onPinchEnd={onPinchEnd}
+              />
+            )
+          )}
+
+          <Animated.View
             style={[
               {
+                position: 'absolute',
+                bottom: 0,
+                width: '100%',
+                height: Platform.OS === 'android' ? 200 + Math.max(insets.bottom, 10) : 200,
+                zIndex: 5,
+              },
+              { opacity: overlayOpacity },
+            ]}
+          >
+            <LinearGradient
+              colors={['transparent', 'rgba(0,0,0,0.7)']}
+              style={{ width: '100%', height: '100%' }}
+            />
+          </Animated.View>
+
+          {/* Overlay Controls (My List wired) */}
+          {overlayVisible && (
+            <OverlayControls
+              onSettingsPress={() => {
+                blockOverlayToggle();
+                setSettingsVisible(true);
+                refetchAudioTracks();
+                unblockOverlayToggle();
+              }}
+              onAddToList={() => {
+                blockOverlayToggle();
+                handleAddToList();
+                unblockOverlayToggle();
+              }}
+              isInList={isInList}
+              onShare={async () => {
+                blockOverlayToggle();
+                await handleShare();
+                unblockOverlayToggle();
+              }}
+              onEpisodesPress={() => {
+                blockOverlayToggle();
+                setEpisodesVisible(true);
+                unblockOverlayToggle();
+              }}
+            />
+          )}
+
+          {/* Settings, Speed, Language, Quality Modals */}
+          <SettingsModal
+            visible={settingsVisible}
+            onClose={() => setSettingsVisible(false)}
+            onLanguagePress={() => {
+              // Close settings and open language modal
+              setSettingsVisible(false);
+              setTimeout(() => setLanguageVisible(true), 500);
+            }}
+            onSpeedPress={() => {
+              // Close settings and open speed modal
+              setSettingsVisible(false);
+              setTimeout(() => setSpeedVisible(true), 500);
+            }}
+            onQualityPress={() => {
+              // Close settings and open quality modal with longer delay
+              setSettingsVisible(false);
+              setTimeout(() => setQualityVisible(true), 500); // Increased to 500ms
+            }}
+            playbackSpeed={playbackSpeed}
+            selectedLanguage={
+              // Get language name from episode audio tracks using current playing language
+              // Falls back to user preference if current playing language not yet determined
+              audioTracks.find(
+                (track) => track.language_code === (currentPlayingLanguage || selectedLanguage)
+              )?.language_name ||
+              LANGUAGE_NAMES[currentPlayingLanguage || selectedLanguage] ||
+              currentPlayingLanguage ||
+              selectedLanguage
+            }
+            selectedQuality={selectedQuality}
+          />
+          <SpeedSelectionModal
+            visible={speedVisible}
+            onClose={() => setSpeedVisible(false)}
+            speeds={PLAYBACK_SPEEDS}
+            selectedSpeed={playbackSpeed}
+            onSelectSpeed={(speed: number) => {
+              const previousSpeed = playbackSpeed;
+              setPlaybackSpeed(speed);
+              setSpeedVisible(false);
+              // Don't reopen settings when a selection is made
+
+              // Track playback speed change analytics
+              AnalyticsService.logEvent('video_speed_changed', {
+                episode_id: episodeId,
+                previous_speed: previousSpeed,
+                new_speed: speed,
+                timestamp: new Date().toISOString(),
+                current_position: currentTime,
+              });
+            }}
+          />
+          <LanguageSelectionModal
+            visible={languageVisible}
+            onClose={() => setLanguageVisible(false)}
+            languages={audioTracks.map((track) => ({
+              code: track.language_code,
+              native: track.language_name, // Use language_name as native
+              english: track.language_name,
+            }))}
+            selectedLanguage={currentPlayingLanguage || selectedLanguage}
+            onSelectLanguage={handleLanguageChange}
+          />
+          {/* Quality Selection Modal */}
+          <QualitySelectionModal
+            visible={qualityVisible}
+            onClose={() => setQualityVisible(false)}
+            qualities={availableQualities}
+            selectedQuality={selectedQuality}
+            onSelectQuality={handleQualityChange}
+          />
+
+          {/* Episodes Drawer */}
+          {episodes[0]?.show?.id && (
+            <EpisodesModalEnhanced
+              visible={episodesVisible}
+              onClose={handleEpisodesModalClose}
+              showId={episodes[0].show.id}
+              onEpisodePress={(ep) => {
+                setEpisodesVisible(false);
+                onSelectEpisode?.(ep.id);
+              }}
+              onRefreshEpisodes={onRefreshEpisodes}
+              refreshPlaybackData={refreshPlaybackData}
+              onRequestUnlockModal={(episode) => {
+                setEpisodesVisible(false);
+                setCurrentEpisode(episode);
+                modalStateMachine.transitionToModal('unlock', episode);
+              }}
+              onShowPress={(showId) => {
+                setEpisodesVisible(false);
+                navigation.navigate('VideoFeedScreen', { showId });
+              }}
+            />
+          )}
+
+          {/* Unlock Episode Modal */}
+          <UnlockEpisodeModal
+            {...modalStateMachine.getModalProps('unlock')}
+            episode={modalStateMachine.modalData || currentEpisode}
+            userBalance={userBalance ?? 0}
+            onClose={handleUnlockModalClose}
+            onBuyCoins={() => {
+              modalStateMachine.transitionToModal('buyCoins', currentEpisode);
+            }}
+            onUnlock={handleUnlock}
+            onOpenEpisodesList={handleOpenEpisodesList}
+            allEpisodes={episodes}
+            showInsufficientMessage={showInsufficientCoinsMessage}
+          />
+
+          {/* UnlockSuccessModal integration */}
+          <UnlockSuccessModal
+            {...modalStateMachine.getModalProps('success')}
+            episode={modalStateMachine.modalData || currentEpisode}
+            coinsSpent={currentEpisode?.coin_cost || 0}
+            newBalance={userBalance ?? 0}
+            onClose={handleUnlockSuccessModalClose}
+          />
+
+          {/* BuyCoinsModal integration */}
+          <BuyCoinsModal
+            {...modalStateMachine.getModalProps('buyCoins')}
+            onClose={() => modalStateMachine.closeModal()}
+            onPurchaseSuccess={handlePurchaseSuccess}
+            userBalance={userBalance ?? 0}
+            episodeCost={currentEpisode?.coin_cost}
+          />
+
+          {showZoomPopup && (
+            <Animated.View
+              style={{
+                position: 'absolute',
+                top: Platform.OS === 'android' ? insets.top + scaleSize(60) : scaleSize(60),
+                alignSelf: 'center',
+                backgroundColor: 'rgba(0, 0, 0, 0.8)',
+                paddingVertical: scaleSize(12),
+                paddingHorizontal: scaleSize(24),
+                borderRadius: scaleSize(8),
+                zIndex: 100,
+                opacity: popupOpacity,
+              }}
+            >
+              <GlobalText
+                style={{
+                  color: '#FFFFFF',
+                  fontSize: scaleSize(14),
+                  fontFamily: 'Roboto_500Medium',
+                  textAlign: 'center',
+                }}
+              >
+                {isZoomed ? 'Zoomed to Cover' : 'Original'}
+              </GlobalText>
+            </Animated.View>
+          )}
+
+          {/* Progress Slider */}
+          <Animated.View
+            style={[
+              {
+                position: 'absolute',
+                bottom: Platform.OS === 'android' ? Math.max(insets.bottom, 10) : 20,
+                width: '100%',
+                backgroundColor: 'rgba(0,0,0,0.4)',
+                padding: 10,
+                zIndex: 15,
+              },
+              { opacity: overlayOpacity },
+            ]}
+          >
+            <View
+              pointerEvents={overlayPointerEvents}
+              style={{
                 flexDirection: 'row',
                 alignItems: 'center',
                 paddingLeft: 10,
-              },
-              overlayOpacityStyle,
-            ]}
-          >
-            <PlaylistIcon width={13} height={13} style={{ marginRight: 3, marginTop: 2 }} />
-            <GlobalText style={[typography.smallText, { color: '#FFFFFF' }]}>
-              EP.{currentEpisodeNumber} / EP.{episodesLength}
-            </GlobalText>
-          </View>
+              }}
+            >
+              <PlaylistIcon width={13} height={13} style={{ marginRight: 3, marginTop: 2 }} />
+              <GlobalText style={[typography.smallText, { color: '#FFFFFF' }]}>
+                EP.{currentEpisodeNumber} / EP.{episodesLength}
+              </GlobalText>
+            </View>
 
-          <Slider
-            style={{ width: '100%', height: 40 }}
-            minimumValue={0}
-            maximumValue={duration}
-            value={sliderCurrentTime}
-            minimumTrackTintColor="#fff"
-            maximumTrackTintColor="#999"
-            thumbTintColor="#fff"
-            tapToSeek={true}
-            onSlidingStart={() => {
-              isInteractingRef.current = true;
-              blockOverlayToggle();
-            }}
-            onValueChange={(value) => {
-              // Provide immediate visual feedback during dragging
-              setSliderCurrentTime(value);
-            }}
-            onSlidingComplete={(value) => {
-              isInteractingRef.current = false;
-              unblockOverlayToggle();
-
-              if (player) {
-                const oldTime = sliderCurrentTime;
-
-                // Haptic feedback for seek completion
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-
-                // Set pending seek value to prevent slider snap-back
-                setPendingSeekValue(value);
-
-                // Perform the seek operation
-                safeSeek(value);
-
-                // Keep the slider at the user's chosen position
+            <Slider
+              style={{ width: '100%', height: 40 }}
+              minimumValue={0}
+              maximumValue={duration}
+              value={sliderCurrentTime}
+              minimumTrackTintColor="#fff"
+              maximumTrackTintColor="#999"
+              thumbTintColor="#fff"
+              tapToSeek={true}
+              onSlidingStart={() => {
+                isInteractingRef.current = true;
+                blockOverlayToggle();
+              }}
+              onValueChange={(value) => {
+                // Provide immediate visual feedback during dragging
                 setSliderCurrentTime(value);
+              }}
+              onSlidingComplete={(value) => {
+                isInteractingRef.current = false;
+                unblockOverlayToggle();
 
-                // Log the seek operation
-                logSeek(oldTime, value);
+                if (player) {
+                  const oldTime = sliderCurrentTime;
 
-                // Safety fallback: clear pending seek after 3 seconds if not cleared by position detection
-                // This prevents the slider from getting stuck if seek detection fails
-                setTimeout(() => {
-                  setPendingSeekValue(null);
-                }, 3000);
-              }
-            }}
-          />
+                  // Haptic feedback for seek completion
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+
+                  // Set pending seek value to prevent slider snap-back
+                  setPendingSeekValue(value);
+
+                  // Perform the seek operation
+                  safeSeek(value);
+
+                  // Keep the slider at the user's chosen position
+                  setSliderCurrentTime(value);
+
+                  // Log the seek operation
+                  logSeek(oldTime, value);
+
+                  // Safety fallback: clear pending seek after 3 seconds if not cleared by position detection
+                  // This prevents the slider from getting stuck if seek detection fails
+                  setTimeout(() => {
+                    setPendingSeekValue(null);
+                  }, 3000);
+                }
+              }}
+            />
+          </Animated.View>
         </View>
-      </View>
+      </SafeAreaView>
     </ErrorBoundary>
   );
 };

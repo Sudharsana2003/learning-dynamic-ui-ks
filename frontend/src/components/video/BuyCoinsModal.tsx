@@ -71,27 +71,37 @@ const BuyCoinsModal: React.FC<BuyCoinsModalProps> = ({
       <View style={[styles.container, { backgroundColor: colors.background.secondary }]}>
         {/* Drag Handle */}
         <View style={[styles.dragHandle, { backgroundColor: colors.border.primary }]} />
-        <Text style={[typography.heading1, { marginBottom: 20 }]}>
+        <Text style={[typography.heading1, { marginBottom: 20, color: colors.text.primary }]}>
           {t('buy_coins_modal.title')}
         </Text>
 
         {/* Episode & Balance Info */}
         <View style={styles.infoRowWrapper}>
           <View style={[styles.infoRow, { marginRight: 20 }]}>
-            <Text style={[typography.smallText, { marginRight: 4 }]}>
+            <Text style={[typography.smallText, { marginRight: 4, color: colors.text.secondary }]}>
               {t('buy_coins_modal.this_episode')}{' '}
             </Text>
-            <CoinIcon style={{ marginTop: 3 }} width={16} height={16} />
-            <Text style={[typography.smallText, { fontWeight: 'bold', marginLeft: 4 }]}>
+            <CoinIcon width={16} height={16} />
+            <Text
+              style={[
+                typography.smallText,
+                { fontWeight: 'bold', marginLeft: 4, color: colors.text.primary },
+              ]}
+            >
               {episodeCost}
             </Text>
           </View>
           <View style={styles.infoRow}>
-            <Text style={[typography.smallText, { marginRight: 4 }]}>
+            <Text style={[typography.smallText, { marginRight: 4, color: colors.text.secondary }]}>
               {t('buy_coins_modal.balance')}{' '}
             </Text>
-            <CoinIcon style={{ marginTop: 3 }} width={16} height={16} />
-            <Text style={[typography.smallText, { fontWeight: 'bold', marginLeft: 4 }]}>
+            <CoinIcon width={16} height={16} />
+            <Text
+              style={[
+                typography.smallText,
+                { fontWeight: 'bold', marginLeft: 4, color: colors.text.primary },
+              ]}
+            >
               {userBalance}
             </Text>
           </View>
@@ -135,14 +145,16 @@ const BuyCoinsModal: React.FC<BuyCoinsModalProps> = ({
               >
                 <View style={styles.coinRow}>
                   <CoinIcon style={{ marginTop: 4 }} width={20} height={20} />
-                  <Text style={[typography.heading2, { marginLeft: 6 }]}>{item.coins}</Text>
+                  <Text style={[typography.heading2, { marginLeft: 6, color: '#FFFFFF' }]}>
+                    {item.coins}
+                  </Text>
                   {item.bonus_coins ? (
-                    <Text style={[typography.smallText, { marginLeft: 6 }]}>
+                    <Text style={[typography.smallText, { marginLeft: 6, color: '#FFFFFF' }]}>
                       +{item.bonus_coins}
                     </Text>
                   ) : null}
                 </View>
-                <Text style={typography.smallText}>
+                <Text style={[typography.smallText, { color: '#FFFFFF' }]}>
                   {item.currency === 'INR' ? '₹' : '$'} {item.price}
                 </Text>
               </LinearGradient>
@@ -191,7 +203,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     marginBottom: 16,
   },
-  infoRow: { flexDirection: 'row' },
+  infoRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
   row: {
     justifyContent: 'space-between',
   },

@@ -229,11 +229,11 @@ const HistoryTabContent: React.FC<Props> = ({
               { color: colors?.text?.secondary, fontSize: scaleSize(20), marginTop: scaleSize(20) },
             ]}
           >
-            No watch history found
+            {t('my_list_screen.no_watch_history')}
           </GlobalText>
           <TouchableOpacity
             style={styles?.exploreButtonContainer}
-            onPress={() => navigation.navigate('Home')}
+            onPress={() => navigation.navigate('Home', { genreIndex: 0 })}
           >
             <LinearGradient
               colors={[colors?.brand?.gradientStart, colors?.brand?.gradientEnd]}
@@ -277,8 +277,11 @@ const HistoryTabContent: React.FC<Props> = ({
       style={{ backgroundColor: colors?.background?.primary }}
       refreshing={false}
       onRefresh={onRefresh}
-      onEndReached={loadMore}
-      onEndReachedThreshold={0.5}
+      onEndReachedThreshold={0.3}
+      maintainVisibleContentPosition={{
+        minIndexForVisible: 0,
+        autoscrollToTopThreshold: 10,
+      }}
       ListFooterComponent={
         !isChoosing && trending.length > 0 ? (
           <View style={{ marginTop: scaleSize(24), marginHorizontal: -scaleSize(16) }}>

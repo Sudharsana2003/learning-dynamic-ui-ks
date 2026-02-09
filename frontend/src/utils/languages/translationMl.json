@@ -63,6 +63,8 @@
     "coins": "നാണയങ്ങൾ",
     "get_more_coins": "കൂടുതൽ നാണയങ്ങൾ നേടുക",
     "current_coin_balance": "നിലവിലെ നാണയ ബാലൻസ്",
+    "my_wallet": "എന്റെ വാലറ്റ്",
+    "earn_rewards": "പ്രതിഫലങ്ങൾ നേടുക",
     "settings": "ക്രമീകരണങ്ങൾ",
     "help_feedback": "സഹായം & ഫീഡ്ബാക്ക്",
     "logout": "ലോഗൗട്ട്",
@@ -185,7 +187,9 @@
     "share": "പങ്കിടുക",
     "like": "ഇഷ്ടം",
     "liked": "ഇഷ്ടപ്പെട്ടു",
-    "watch_show": "ഷോ കാണുക"
+    "watch_show": "ഷോ കാണുക",
+    "reserve_now": "ഇപ്പോൾ റിസർവ് ചെയ്യുക",
+    "unreserve": "റിസർവേഷൻ റദ്ദാക്കുക"
   },
   "unlock_episode_modal": {
     "title": "എപ്പിസോഡ് അൺലോക്ക് ചെയ്യുക",
@@ -238,6 +242,7 @@
     "coming_soon_title": "ഉടൻ വരുന്നു",
     "no_upcoming_videos_reserved": "വരാനിരിക്കുന്ന വീഡിയോകളൊന്നും റിസർവ് ചെയ്തിട്ടില്ല",
     "no_following_shows": "ഇതുവരെ ഷോകളൊന്നും ഫോളോ ചെയ്തിട്ടില്ല",
+    "no_watch_history": "കാണൽ ചരിത്രം കണ്ടെത്തിയില്ല",
     "no_items_to_select": "തിരഞ്ഞെടുക്കാൻ ഇനങ്ങളൊന്നുമില്ല",
     "failed_to_load_coming_soon": "ഉടൻ വരുന്ന ഷോകൾ ലോഡ് ചെയ്യാൻ പരാജയപ്പെട്ടു",
     "unreserve_failed_alert_title": "റിസർവേഷൻ റദ്ദാക്കൽ പരാജയപ്പെട്ടു",

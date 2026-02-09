@@ -1,0 +1,337 @@
+{% extends 'admin_dashboard/base.html' %}
+{% load static %}
+
+{% block title %}Subscription Details - Kadhai Shorts Admin{% endblock %}
+
+{% block extra_css %}
+<style>
+.status-badge {
+    padding: 0.5rem 1rem;
+    border-radius: 0.5rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+}
+
+.status-badge.active {
+    background-color: #d1fae5;
+    color: #065f46;
+}
+
+.status-badge.cancelled {
+    background-color: #fee2e2;
+    color: #991b1b;
+}
+
+.status-badge.expired {
+    background-color: #f3f4f6;
+    color: #6b7280;
+}
+
+.status-badge.grace_period {
+    background-color: #fef3c7;
+    color: #92400e;
+}
+
+.detail-card {
+    border: none;
+    border-radius: 0.75rem;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+}
+
+.detail-header {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+    border-radius: 0.75rem 0.75rem 0 0;
+    padding: 1.5rem;
+}
+
+.info-label {
+    color: #6b7280;
+    font-size: 0.875rem;
+    margin-bottom: 0.25rem;
+}
+
+.info-value {
+    font-weight: 600;
+    font-size: 1rem;
+}
+
+.feature-badge {
+    display: inline-block;
+    padding: 0.25rem 0.5rem;
+    border-radius: 0.25rem;
+    font-size: 0.75rem;
+    margin-right: 0.25rem;
+    background-color: #d1fae5;
+    color: #065f46;
+}
+
+.history-item {
+    border-left: 3px solid #667eea;
+    padding-left: 1rem;
+    margin-bottom: 1rem;
+}
+
+.history-item.cancelled {
+    border-color: #ef4444;
+}
+
+.history-item.expired {
+    border-color: #9ca3af;
+}
+
+.days-remaining {
+    font-size: 2rem;
+    font-weight: bold;
+}
+
+.days-remaining.warning {
+    color: #f59e0b;
+}
+
+.days-remaining.danger {
+    color: #ef4444;
+}
+
+.days-remaining.success {
+    color: #10b981;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <!-- Breadcrumb -->
+    <nav aria-label="breadcrumb" class="mb-4">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item">
+                <a href="{% url 'admin_dashboard:user_subscription_list' %}">Subscriptions</a>
+            </li>
+            <li class="breadcrumb-item active">{{ subscription.user.email }}</li>
+        </ol>
+    </nav>
+
+    <div class="row">
+        <!-- Main Details -->
+        <div class="col-lg-8">
+            <div class="detail-card card mb-4">
+                <div class="detail-header">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <div>
+                            <h4 class="mb-1">{{ subscription.plan.name }}</h4>
+                            <p class="mb-0 opacity-75">
+                                {{ subscription.plan.price|floatformat:0 }} {{ subscription.plan.currency }} / {{ subscription.plan.billing_period }}
+                            </p>
+                        </div>
+                        <span class="status-badge {{ subscription.status }}">
+                            {{ subscription.status|title }}
+                        </span>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <div class="row mb-4">
+                        <div class="col-md-6">
+                            <div class="info-label">Subscriber</div>
+                            <div class="info-value">{{ subscription.user.full_name|default:subscription.user.username }}</div>
+                            <small class="text-muted">{{ subscription.user.email }}</small>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="info-label">Days Remaining</div>
+                            <div class="days-remaining {% if days_remaining <= 0 %}danger{% elif days_remaining <= 7 %}warning{% else %}success{% endif %}">
+                                {% if days_remaining > 0 %}
+                                    {{ days_remaining }} days
+                                {% else %}
+                                    Expired
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="row mb-4">
+                        <div class="col-md-4">
+                            <div class="info-label">Started</div>
+                            <div class="info-value">{{ subscription.started_at|date:"M d, Y" }}</div>
+                            <small class="text-muted">{{ subscription.started_at|time:"H:i" }}</small>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="info-label">Expires</div>
+                            <div class="info-value">{{ subscription.expires_at|date:"M d, Y" }}</div>
+                            <small class="text-muted">{{ subscription.expires_at|time:"H:i" }}</small>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="info-label">Auto-Renew</div>
+                            <div class="info-value">
+                                {% if subscription.auto_renew %}
+                                    <span class="text-success"><i class="fas fa-check-circle"></i> Enabled</span>
+                                {% else %}
+                                    <span class="text-danger"><i class="fas fa-times-circle"></i> Disabled</span>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+
+                    {% if subscription.cancelled_at %}
+                    <div class="alert alert-warning mb-4">
+                        <i class="fas fa-exclamation-triangle me-2"></i>
+                        <strong>Cancelled on:</strong> {{ subscription.cancelled_at|date:"M d, Y H:i" }}
+                    </div>
+                    {% endif %}
+
+                    <!-- Plan Features -->
+                    <h6 class="mb-3">Plan Features</h6>
+                    <div class="mb-4">
+                        {% if subscription.plan.ad_free %}
+                            <span class="feature-badge"><i class="fas fa-check me-1"></i> Ad-Free</span>
+                        {% endif %}
+                        {% if subscription.plan.early_access %}
+                            <span class="feature-badge"><i class="fas fa-check me-1"></i> Early Access</span>
+                        {% endif %}
+                        {% if subscription.plan.exclusive_content %}
+                            <span class="feature-badge"><i class="fas fa-check me-1"></i> Exclusive Content</span>
+                        {% endif %}
+                        {% if subscription.plan.monthly_coin_grant > 0 %}
+                            <span class="feature-badge"><i class="fas fa-coins me-1"></i> {{ subscription.plan.monthly_coin_grant }} coins/month</span>
+                        {% endif %}
+                    </div>
+
+                    <!-- Transaction Info -->
+                    <h6 class="mb-3">Transaction Details</h6>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="info-label">RevenueCat Subscriber ID</div>
+                            <div class="info-value text-monospace small">
+                                {{ subscription.revenuecat_subscriber_id|default:"N/A" }}
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="info-label">Original Transaction ID</div>
+                            <div class="info-value text-monospace small">
+                                {{ subscription.original_transaction_id|default:"N/A" }}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Actions Card -->
+            {% if is_super_admin or user_permissions.revenue.can_update %}
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="fas fa-tools me-2"></i> Management Actions</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <!-- Extend Subscription -->
+                        <div class="col-md-6 mb-3">
+                            <h6>Extend Subscription</h6>
+                            <form method="post" action="{% url 'admin_dashboard:user_subscription_extend' subscription.id %}"
+                                  class="d-flex gap-2">
+                                {% csrf_token %}
+                                <input type="number" name="days" class="form-control" min="1" max="365"
+                                       placeholder="Days" style="width: 100px;" required>
+                                <button type="submit" class="btn btn-success">
+                                    <i class="fas fa-plus"></i> Extend
+                                </button>
+                            </form>
+                            <small class="text-muted">Add days to the current expiration date</small>
+                        </div>
+
+                        <!-- Cancel Subscription -->
+                        <div class="col-md-6 mb-3">
+                            <h6>Cancel Subscription</h6>
+                            {% if subscription.status == 'active' %}
+                            <form method="post" action="{% url 'admin_dashboard:user_subscription_cancel' subscription.id %}"
+                                  onsubmit="return confirm('Are you sure you want to cancel this subscription?');">
+                                {% csrf_token %}
+                                <div class="btn-group">
+                                    <button type="submit" name="immediate" value="false" class="btn btn-warning">
+                                        <i class="fas fa-pause"></i> Cancel (End of Period)
+                                    </button>
+                                    <button type="submit" name="immediate" value="true" class="btn btn-danger">
+                                        <i class="fas fa-stop"></i> Cancel Immediately
+                                    </button>
+                                </div>
+                            </form>
+                            <small class="text-muted">Cancel the user's subscription</small>
+                            {% else %}
+                            <p class="text-muted">Subscription is already {{ subscription.status }}</p>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    {% if is_super_admin %}
+                    <hr>
+                    <div class="row">
+                        <div class="col-12">
+                            <h6 class="text-danger">Danger Zone</h6>
+                            <form method="post" action="{% url 'admin_dashboard:user_subscription_delete' subscription.id %}"
+                                  onsubmit="return confirm('Are you sure you want to permanently delete this subscription record? This action cannot be undone.');">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-outline-danger">
+                                    <i class="fas fa-trash"></i> Delete Subscription Record
+                                </button>
+                            </form>
+                            <small class="text-muted">Permanently delete this subscription record from the database</small>
+                        </div>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+            {% endif %}
+        </div>
+
+        <!-- Sidebar -->
+        <div class="col-lg-4">
+            <!-- User Info Card -->
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="fas fa-user me-2"></i> User Info</h5>
+                </div>
+                <div class="card-body">
+                    <div class="text-center mb-3">
+                        <div class="rounded-circle bg-primary text-white d-inline-flex align-items-center justify-content-center"
+                             style="width: 64px; height: 64px; font-size: 1.5rem;">
+                            {{ subscription.user.email|first|upper }}
+                        </div>
+                    </div>
+                    <div class="mb-2">
+                        <strong>{{ subscription.user.full_name|default:subscription.user.username }}</strong>
+                    </div>
+                    <div class="text-muted small mb-3">{{ subscription.user.email }}</div>
+                    <a href="{% url 'admin_dashboard:user_detail' subscription.user.id %}" class="btn btn-outline-primary btn-sm w-100">
+                        <i class="fas fa-external-link-alt me-1"></i> View User Profile
+                    </a>
+                </div>
+            </div>
+
+            <!-- Subscription History -->
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="fas fa-history me-2"></i> Subscription History</h5>
+                </div>
+                <div class="card-body">
+                    {% for sub in user_subscriptions %}
+                    <div class="history-item {{ sub.status }}">
+                        <div class="d-flex justify-content-between align-items-start">
+                            <div>
+                                <strong>{{ sub.plan.name }}</strong>
+                                <br>
+                                <small class="text-muted">{{ sub.started_at|date:"M d, Y" }} - {{ sub.expires_at|date:"M d, Y" }}</small>
+                            </div>
+                            <span class="badge bg-{% if sub.status == 'active' %}success{% elif sub.status == 'cancelled' %}danger{% else %}secondary{% endif %}">
+                                {{ sub.status }}
+                            </span>
+                        </div>
+                        {% if sub.id == subscription.id %}
+                        <small class="text-primary"><i class="fas fa-arrow-left"></i> Current</small>
+                        {% endif %}
+                    </div>
+                    {% empty %}
+                    <p class="text-muted text-center">No subscription history</p>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

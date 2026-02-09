@@ -88,6 +88,11 @@ const ProfilePictureScreen = () => {
   const handleCameraPress = async () => {
     setIsBottomSheetVisible(false);
 
+    // Wait for bottom sheet animation to complete on iOS
+    if (Platform.OS === 'ios') {
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    }
+
     const hasPermission = await requestCameraPermission();
     if (!hasPermission) return;
 
@@ -114,6 +119,11 @@ const ProfilePictureScreen = () => {
 
   const handleGalleryPress = async () => {
     setIsBottomSheetVisible(false);
+
+    // Wait for bottom sheet animation to complete on iOS
+    if (Platform.OS === 'ios') {
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    }
 
     const hasPermission = await requestGalleryPermission();
     if (!hasPermission) return;
@@ -159,8 +169,11 @@ const ProfilePictureScreen = () => {
     }
   };
 
-  const handleDeletePress = () => {
+  const handleDeletePress = async () => {
     setIsBottomSheetVisible(false);
+
+    // Wait for bottom sheet animation to complete before showing confirmation popup
+    await new Promise((resolve) => setTimeout(resolve, 300));
 
     showPopupWithAutoClose({
       title: t('profile_picture.delete_title'),
@@ -175,6 +188,8 @@ const ProfilePictureScreen = () => {
             await trackEvent('profile_picture_deleted', {
               platform: Platform.OS,
             });
+            // Navigate back immediately after successful deletion
+            navigation.goBack();
           } catch (error) {
             console.error('Error deleting profile image:', error);
             const errorOptions = showErrorPopup(

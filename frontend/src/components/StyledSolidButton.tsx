@@ -15,6 +15,7 @@ interface StyledSolidButtonProps extends TouchableOpacityProps {
   title: string;
   loading?: boolean;
   style?: StyleProp<ViewStyle>;
+  textStyle?: StyleProp<any>;
 }
 
 const StyledSolidButton: React.FC<StyledSolidButtonProps> = ({
@@ -22,6 +23,7 @@ const StyledSolidButton: React.FC<StyledSolidButtonProps> = ({
   loading,
   disabled,
   style, // <-- grab style
+  textStyle, // <-- grab textStyle
   ...props
 }) => {
   const { colors } = useTheme();
@@ -40,7 +42,9 @@ const StyledSolidButton: React.FC<StyledSolidButtonProps> = ({
       {loading ? (
         <ActivityIndicator color={colors.text.primary} />
       ) : (
-        <GlobalText style={[styles.buttonText, { color: colors.text.primary }]}>{title}</GlobalText>
+        <GlobalText style={[styles.buttonText, { color: colors.text.primary }, textStyle]}>
+          {title}
+        </GlobalText>
       )}
     </TouchableOpacity>
   );

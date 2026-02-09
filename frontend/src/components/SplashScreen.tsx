@@ -1,14 +1,13 @@
 import React, { useEffect } from 'react';
 import { View, Image, StyleSheet } from 'react-native';
 import { useTheme } from '@/contexts/ThemeContext';
-import KsSplashLogo from '../assets/ks_splash_screen_logo.svg';
 
 type Props = {
   onAnimationFinish: () => void;
 };
 
 const SplashScreen = ({ onAnimationFinish }: Props) => {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -21,7 +20,15 @@ const SplashScreen = ({ onAnimationFinish }: Props) => {
   return (
     <View style={styles.container}>
       <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.background.primary }]} />
-      <KsSplashLogo width={240} height={240} color={colors.text.primary} />
+      <Image
+        source={
+          isDark
+            ? require('../assets/splash/ks_splash_dark.png')
+            : require('../assets/splash/ks_splash_light.png')
+        }
+        style={styles.logo}
+        resizeMode="contain"
+      />
     </View>
   );
 };

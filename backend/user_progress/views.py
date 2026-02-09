@@ -21,7 +21,9 @@ from coin_management.services import CoinAccountService
 from contents.bunny_stream_utils import BunnyStreamClient
 from contents.models import Episode, Show
 from contents.serializers import ShowListSerializer
+from core.cache import cache_user_api
 from core.posthog_client import capture_event
+from utils.etag_utils import etag_response
 
 from .models import (
     EpisodeResumeState,
@@ -1103,6 +1105,9 @@ class EpisodePlaybackView(APIView):
                 "already_unlocked": bool(unlock_info),
                 "unlock_method": unlock_info.unlock_method if unlock_info else None,
                 "unlocked_at": unlock_info.unlocked_at if unlock_info else None,
+                # Subscription information
+                "has_subscription": access_check.get("has_subscription", False),
+                "subscription_plan": access_check.get("subscription_plan"),
             }
 
             serializer = EpisodePlaybackSerializer(playback_data)
@@ -1322,6 +1327,7 @@ class UserVideoHistoryView(APIView):
 
     permission_classes = [IsAuthenticated]
 
+    @cache_user_api(ttl=3600)
     def get(self, request):
         """Get user's video viewing history with access to re-watch
 
@@ -1782,6 +1788,7 @@ class UserProgressStatsView(APIView):
 class HomeScreenView(APIView):
     permission_classes = [IsAuthenticated]
 
+    @cache_user_api(ttl=3600)  # 1 hour cache for home screen data
     def get(self, request):
         # Activate translation based on request language
         from utils.translation_utils import (
@@ -1965,7 +1972,7 @@ class HomeScreenView(APIView):
             },
         }
 
-        return Response(data)
+        return etag_response(request, data)
 
     def _paginate_list(self, items_list, offset, limit):
         """Helper to paginate a Python list"""
@@ -2098,20 +2105,19 @@ class HomeScreenView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        return Response(
-            {
-                "section": section_name,
-                "items": ShowListSerializer(
-                    paginated["items"], many=True, context={"request": request}
-                ).data,
-                "pagination": {
-                    "has_next_page": paginated["has_next_page"],
-                    "total_count": paginated["total_count"],
-                    "current_page": (offset // limit) + 1,
-                    "items_per_page": limit,
-                },
-            }
-        )
+        data = {
+            "section": section_name,
+            "items": ShowListSerializer(
+                paginated["items"], many=True, context={"request": request}
+            ).data,
+            "pagination": {
+                "has_next_page": paginated["has_next_page"],
+                "total_count": paginated["total_count"],
+                "current_page": (offset // limit) + 1,
+                "items_per_page": limit,
+            },
+        }
+        return etag_response(request, data)
 
 
 class ReserveShowView(APIView):
@@ -2395,7 +2401,7 @@ def get_episodes_list(request, show_id):
     all_episodes = (
         Episode.objects.filter(show_id=show_id, is_active=True, show__is_active=True)
         .select_related("season")
-        .order_by("episode_number")
+        .order_by("season__number", "episode_number")
     )
     # Filter to only streamable episodes
     episodes = [
@@ -2529,6 +2535,7 @@ class FollowingShowsView(APIView):
     permission_classes = [IsAuthenticated]
 
     # GET /following/shows/
+    @cache_user_api(ttl=3600)  # 1 hour cache for following shows
     def get(self, request):
         saved_qs = (
             SavedShow.objects.filter(
@@ -2657,6 +2664,7 @@ class FollowingShowsActionsViewSet(viewsets.GenericViewSet):
 
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
+@cache_user_api(ttl=3600)  # 1 hour cache for continue watching episodes
 def continue_watching_episodes(request):
     """Returns episodes for continue watching based on: most recent episode is NOT last OR is last but NOT completed"""
     limit = int(request.GET.get("limit", 10))
@@ -2780,11 +2788,12 @@ def continue_watching_episodes(request):
         reverse=True,
     )
 
-    return Response({"continue_watching": data[:limit]})
+    return etag_response(request, {"continue_watching": data[:limit]})
 
 
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
+@cache_user_api(ttl=3600)  # 1 hour cache for continue watching series
 def continue_watching_series(request):
     """Returns series for continue watching based on: most recent episode is NOT last OR is last but NOT completed"""
     limit = int(request.GET.get("limit", 6))
@@ -2926,7 +2935,9 @@ def continue_watching_series(request):
             seen_show_ids.add(item["show_id"])
             deduplicated_data.append(item)
 
-    return Response({"continue_watching_series": deduplicated_data[:limit]})
+    return etag_response(
+        request, {"continue_watching_series": deduplicated_data[:limit]}
+    )
 
 
 @api_view(["POST"])
@@ -3118,7 +3129,7 @@ def watch_again_series(request):
             if len(shows_data) >= limit:
                 break
 
-    return Response({"watch_again_series": shows_data})
+    return etag_response(request, {"watch_again_series": shows_data})
 
 
 @api_view(["GET"])
@@ -3172,7 +3183,7 @@ def watch_again_episodes(request):
         }
         data.append(episode_data)
 
-    return Response({"watch_again_episodes": data})
+    return etag_response(request, {"watch_again_episodes": data})
 
 
 def get_provider_metadata(episode):
@@ -3259,7 +3270,7 @@ class TrailerPlaybackView(APIView):
                 "trailer_id": trailer.id,
                 "show_id": trailer.show.id,
                 "show_title": trailer.show.title,
-                "title": trailer.title,
+                "title": trailer.show.title,
                 "order": trailer.order,
                 "video_duration": trailer.video_duration or 0,
                 "primary_provider": trailer.primary_provider,

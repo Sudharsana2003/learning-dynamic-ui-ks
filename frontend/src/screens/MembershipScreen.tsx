@@ -1,5 +1,12 @@
-import React, { useMemo } from 'react';
-import { View, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
+import React, { useMemo, useEffect, useState, useCallback } from 'react';
+import {
+  View,
+  StyleSheet,
+  ScrollView,
+  TouchableOpacity,
+  ActivityIndicator,
+  Alert,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { useNavigation } from '@react-navigation/native';
@@ -13,13 +20,14 @@ import MaskedView from '@react-native-masked-view/masked-view';
 import { useTheme } from '../contexts/ThemeContext';
 import { ThemeColors } from '../theme/colors';
 import { RootStackParamList } from '@/types/navigation';
+import { SubscriptionService } from '@/services/SubscriptionService';
+import { SubscriptionPlan, SubscriptionStatus } from '@/types/payment';
+import { useUserBalance } from '@/contexts/UserBalanceContext';
 
 type MembershipScreenNavigationProp = NativeStackNavigationProp<
   RootStackParamList,
   'MembershipScreen'
 >;
-
-const GAP = scaleSize(24);
 
 const COIN_PACKS = [
   { amount: '100', bonus: '+200', price: '₹95.00' },
@@ -28,46 +36,103 @@ const COIN_PACKS = [
   { amount: '1000', price: '₹950.00' },
 ];
 
-const MEMBERSHIP_PLANS = [
-  {
-    id: 'weekly',
-    title: 'Weekly Subscription',
-    desc: 'Unlock all series for 7 days',
-    price: '₹410.00/week',
-    priceValue: '₹410.00',
-    duration: 'week',
-    strike: '₹620.00',
-    autoRenew: 'Auto renew- Cancel anytime',
-  },
-  {
-    id: 'monthly',
-    title: 'Monthly Subscription',
-    desc: 'Unlock all series for 30 days',
-    price: '₹1500.00/month',
-    priceValue: '₹1500.00',
-    duration: 'month',
-    autoRenew: 'Auto renew- Cancel anytime',
-  },
-  {
-    id: 'annual',
-    title: 'Annual Subscription',
-    desc: 'Unlock all series for 1 year',
-    price: '₹10,000/year',
-    priceValue: '₹10,000',
-    duration: 'year',
-    autoRenew: 'Auto renew- Cancel anytime',
-  },
-];
+// Duration descriptions for each billing period
+const DURATION_DESC: Record<string, string> = {
+  weekly: 'Unlock all series for 7 days',
+  monthly: 'Unlock all series for 30 days',
+  quarterly: 'Unlock all series for 3 months',
+  yearly: 'Unlock all series for 1 year',
+  lifetime: 'Unlock all series forever',
+};
+
+const DURATION_LABEL: Record<string, string> = {
+  weekly: 'week',
+  monthly: 'month',
+  quarterly: 'quarter',
+  yearly: 'year',
+  lifetime: '',
+};
 
 const MembershipScreen = () => {
   const { t } = useTranslation();
   const navigation = useNavigation<MembershipScreenNavigationProp>();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const { balance } = useUserBalance();
+
+  const [plans, setPlans] = useState<SubscriptionPlan[]>([]);
+  const [subscriptionStatus, setSubscriptionStatus] = useState<SubscriptionStatus | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isRestoring, setIsRestoring] = useState(false);
 
   const tips = (t('coins.tips.items', {
     returnObjects: true,
   }) || []) as string[];
+
+  // Fetch subscription plans and status on mount
+  useEffect(() => {
+    const fetchData = async () => {
+      setIsLoading(true);
+      try {
+        const [plansData, statusData] = await Promise.all([
+          SubscriptionService.getPlans(),
+          SubscriptionService.getStatus(),
+        ]);
+        setPlans(plansData);
+        setSubscriptionStatus(statusData);
+      } catch (error) {
+        console.error('Failed to fetch membership data:', error);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+    fetchData();
+  }, []);
+
+  // Handle restore purchases
+  const handleRestore = useCallback(async () => {
+    setIsRestoring(true);
+    try {
+      await SubscriptionService.restorePurchases({
+        onSuccess: (subscription) => {
+          setSubscriptionStatus(subscription);
+          Alert.alert(
+            t('common.success'),
+            t('coins.restore_success', { defaultValue: 'Purchases restored successfully!' })
+          );
+        },
+        onError: (error) => {
+          Alert.alert(t('common.error'), error);
+        },
+      });
+    } catch (error) {
+      Alert.alert(
+        t('common.error'),
+        t('coins.restore_failed', { defaultValue: 'Failed to restore purchases' })
+      );
+    } finally {
+      setIsRestoring(false);
+    }
+  }, [t]);
+
+  // Format plan for display
+  const formatPlanForDisplay = useCallback((plan: SubscriptionPlan) => {
+    const priceSymbol = plan.currency === 'INR' ? '₹' : plan.currency;
+    const periodSuffix = DURATION_LABEL[plan.billing_period]
+      ? `/${DURATION_LABEL[plan.billing_period]}`
+      : '';
+    return {
+      id: plan.id.toString(),
+      title: plan.name,
+      desc: plan.description || DURATION_DESC[plan.billing_period] || 'Unlock all series',
+      price: `${priceSymbol}${plan.price}${periodSuffix}`,
+      priceValue: `${priceSymbol}${plan.price}`,
+      duration: DURATION_LABEL[plan.billing_period] || '',
+      autoRenew:
+        plan.billing_period !== 'lifetime' ? 'Auto renew- Cancel anytime' : 'One-time purchase',
+      subscriptionPlan: plan, // Original API plan for purchase flow
+    };
+  }, []);
 
   return (
     <SafeAreaView style={styles.container} edges={['left', 'right']}>
@@ -87,10 +152,18 @@ const MembershipScreen = () => {
             style={{ flex: 1 }}
           />
         </MaskedView>
-        <TouchableOpacity style={styles.sideHeaderSlot}>
-          <GlobalText style={[styles.restoreText, { color: colors.text.primary }]}>
-            Restore
-          </GlobalText>
+        <TouchableOpacity
+          style={styles.sideHeaderSlot}
+          onPress={handleRestore}
+          disabled={isRestoring}
+        >
+          {isRestoring ? (
+            <ActivityIndicator size="small" color={colors.text.primary} />
+          ) : (
+            <GlobalText style={[styles.restoreText, { color: colors.text.primary }]}>
+              Restore
+            </GlobalText>
+          )}
         </TouchableOpacity>
       </View>
 
@@ -111,7 +184,9 @@ const MembershipScreen = () => {
               {t('coin_purchase_modal.balance')}
             </GlobalText>
             <CoinIcon width={16} height={16} />
-            <GlobalText style={[styles.balanceText, { color: colors.text.primary }]}>02</GlobalText>
+            <GlobalText style={[styles.balanceText, { color: colors.text.primary }]}>
+              {balance?.toString().padStart(2, '0') || '00'}
+            </GlobalText>
           </View>
         </View>
 
@@ -141,19 +216,56 @@ const MembershipScreen = () => {
           ))}
         </View>
 
+        {/* ACTIVE SUBSCRIPTION BANNER */}
+        {subscriptionStatus?.has_subscription && (
+          <View style={styles.activeSubscriptionBanner}>
+            <LinearGradient
+              colors={['rgba(46, 125, 50, 0.3)', 'rgba(27, 94, 32, 0.3)']}
+              style={styles.activeSubscriptionGradient}
+            >
+              <GlobalText style={styles.activeSubscriptionText}>
+                {t('coins.active_subscription', {
+                  defaultValue: `Active: ${subscriptionStatus.plan_name}`,
+                  plan: subscriptionStatus.plan_name,
+                })}
+              </GlobalText>
+              <GlobalText style={styles.activeSubscriptionExpiry}>
+                {t('coins.expires_in', {
+                  defaultValue: `${subscriptionStatus.days_remaining} days remaining`,
+                  days: subscriptionStatus.days_remaining,
+                })}
+              </GlobalText>
+            </LinearGradient>
+          </View>
+        )}
+
         {/* MEMBERSHIP */}
         <View style={[styles.block, styles.membershipBlock]}>
           <GlobalText style={[styles.membershipTitle, { color: colors.text.primary }]}>
             Membership
           </GlobalText>
-          {MEMBERSHIP_PLANS.map((plan) => (
-            <SubscriptionCard
-              key={plan.id}
-              plan={plan}
-              styles={styles}
-              onPress={() => navigation.navigate('DetailedMembershipScreen', { plan })}
-            />
-          ))}
+          {isLoading ? (
+            <ActivityIndicator size="large" color={colors.text.primary} style={{ marginTop: 20 }} />
+          ) : plans.length > 0 ? (
+            plans.map((plan) => {
+              const displayPlan = formatPlanForDisplay(plan);
+              return (
+                <SubscriptionCard
+                  key={plan.id}
+                  plan={displayPlan}
+                  styles={styles}
+                  isActive={subscriptionStatus?.plan_id === plan.id}
+                  onPress={() =>
+                    navigation.navigate('DetailedMembershipScreen', { plan: displayPlan })
+                  }
+                />
+              );
+            })
+          ) : (
+            <GlobalText style={[styles.tipText, { color: colors.text.muted, textAlign: 'center' }]}>
+              {t('coins.no_plans', { defaultValue: 'No subscription plans available' })}
+            </GlobalText>
+          )}
         </View>
 
         {/* TIPS */}
@@ -176,23 +288,31 @@ const MembershipScreen = () => {
 
 /* ---------------- SUBSCRIPTION CARD ---------------- */
 
-const SubscriptionCard = ({ plan, styles, onPress }: any) => {
+const SubscriptionCard = ({ plan, styles, onPress, isActive }: any) => {
   const { colors } = useTheme();
   return (
     <TouchableOpacity onPress={onPress} activeOpacity={0.8}>
       <LinearGradient
-        // Your exact requested background: rgba(251, 215, 133, 0.2) to rgba(34, 25, 5, 0.2)
-        colors={['rgba(251, 215, 133, 0.2)', 'rgba(34, 25, 5, 0.2)']}
-        // Logic for 98.77deg: roughly horizontal with a slight downward tilt
+        colors={
+          isActive
+            ? ['rgba(46, 125, 50, 0.3)', 'rgba(27, 94, 32, 0.3)']
+            : ['rgba(251, 215, 133, 0.2)', 'rgba(34, 25, 5, 0.2)']
+        }
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 0.15 }}
-        // CSS stops: -30.46% translates to 0, and 134.08% translates to 1 in RN
         locations={[0, 1]}
-        style={styles?.subscriptionCard}
+        style={[styles?.subscriptionCard, isActive && styles?.activeCard]}
       >
+        {isActive && (
+          <View style={styles?.activeBadge}>
+            <GlobalText style={styles?.activeBadgeText}>Active</GlobalText>
+          </View>
+        )}
         <View style={styles?.cardContentRow}>
           <View style={styles?.leftColumn}>
-            <GlobalText style={styles?.subTitle}>{plan.title}</GlobalText>
+            <GlobalText style={[styles?.subTitle, isActive && { color: '#4CAF50' }]}>
+              {plan.title}
+            </GlobalText>
             <GlobalText style={[styles?.subDesc, { color: colors.text.primary }]}>
               {plan.desc}
             </GlobalText>
@@ -304,6 +424,47 @@ const createStyles = (colors: ThemeColors) =>
     tipText: { fontSize: 14, color: '#B0B0B0', lineHeight: 20 },
     membershipBlock: {
       marginVertical: 24,
+    },
+
+    /* ACTIVE SUBSCRIPTION BANNER */
+    activeSubscriptionBanner: {
+      marginBottom: 16,
+    },
+    activeSubscriptionGradient: {
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: '#4CAF50',
+      padding: 16,
+      alignItems: 'center',
+    },
+    activeSubscriptionText: {
+      fontSize: 16,
+      fontWeight: '700',
+      color: '#4CAF50',
+    },
+    activeSubscriptionExpiry: {
+      fontSize: 12,
+      color: '#81C784',
+      marginTop: 4,
+    },
+
+    /* ACTIVE CARD */
+    activeCard: {
+      borderColor: '#4CAF50',
+    },
+    activeBadge: {
+      position: 'absolute',
+      top: -8,
+      right: 16,
+      backgroundColor: '#4CAF50',
+      paddingHorizontal: 12,
+      paddingVertical: 4,
+      borderRadius: 12,
+    },
+    activeBadgeText: {
+      fontSize: 10,
+      fontWeight: '700',
+      color: '#FFFFFF',
     },
   });
 

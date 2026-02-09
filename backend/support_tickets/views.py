@@ -137,6 +137,16 @@ class SupportTicketViewSet(viewsets.ModelViewSet):
         """Send a message/comment on a ticket."""
         ticket = self.get_object()
 
+        # Check if ticket is resolved or closed
+        if ticket.status in ["RESOLVED", "CLOSED"]:
+            return Response(
+                {
+                    "error": "Cannot send messages to resolved or closed tickets",
+                    "message": "This ticket has been resolved. Please create a new ticket for further assistance.",
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
         # Prepare data
         data = request.data.copy()
         data["ticket"] = ticket.id

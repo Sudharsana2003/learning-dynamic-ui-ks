@@ -1,4 +1,14 @@
 import apiClient from 'api/apiClient';
+import type {
+  SubscriptionPlan,
+  SubscriptionStatus,
+  ContentAccess,
+  RestorePurchasesResponse,
+} from '@/types/payment';
+
+// ============================================================================
+// COIN PACKAGES
+// ============================================================================
 
 // Get available coin packages
 export const getCoinPackages = () => apiClient.get('/payments/packages/');
@@ -19,3 +29,23 @@ export const getUserPaymentDashboard = () => apiClient.get('/payments/dashboard/
 
 // Get purchase history
 export const getPurchaseHistory = () => apiClient.get('/payments/history/');
+
+// ============================================================================
+// SUBSCRIPTIONS
+// ============================================================================
+
+// Get available subscription plans
+export const getSubscriptionPlans = () =>
+  apiClient.get<SubscriptionPlan[]>('/payments/subscriptions/plans/');
+
+// Get current user's subscription status
+export const getSubscriptionStatus = () =>
+  apiClient.get<SubscriptionStatus>('/payments/subscriptions/status/');
+
+// Check content access (premium content)
+export const checkContentAccess = () =>
+  apiClient.get<ContentAccess>('/payments/subscriptions/access/');
+
+// Restore purchases from RevenueCat
+export const restorePurchases = () =>
+  apiClient.post<RestorePurchasesResponse>('/payments/subscriptions/restore/');

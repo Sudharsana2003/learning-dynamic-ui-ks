@@ -13,6 +13,7 @@ import { useAnalyticsInitialization, useAppLifecycleAnalytics } from './src/hook
 import AnalyticsDebugMenu from './src/components/AnalyticsDebugMenu';
 import { TokenDebugPanel } from './src/components/TokenDebugPanel';
 import ThemeDebugMenu from './src/components/ThemeDebugMenu';
+import CacheDebugPanel from './src/components/CacheDebugPanel';
 import { usePerformanceAnalytics } from './src/hooks/usePerformanceAnalytics';
 import { useAppInitialization } from './src/hooks/useAppInitialization';
 import InitializationErrorScreen from './src/components/InitializationErrorScreen';
@@ -62,7 +63,7 @@ import TicketDetailsScreen from "./src/screens/TicketDetailsScreen";
 import ChatScreen from "./src/screens/ChatScreen";
 import FAQScreen from "./src/screens/FAQScreen";
 import MyTicketsScreen from "./src/screens/MyTicketsScreen";
-import ForcedUpdateScreen from "./src/components/ForcedUpdateScreen";
+import AppUpdatePopup from "./src/components/AppUpdatePopUp";
 import MembershipScreen from "./src/screens/MembershipScreen";
 import MembershipList from "./src/screens/MembershipList";
 import DetailedMembershipScreen from "./src/screens/DetailedMembershipScreen";
@@ -75,6 +76,7 @@ import { LanguagesProvider } from "./src/contexts/LanguagesContext";
 import { PopupProvider } from "./src/contexts/PopupContext";
 import { ThemeProvider } from "./src/contexts/ThemeContext";
 import { LiveNotificationProvider } from "./src/contexts/LiveNotificationContext";
+import { ExploreNavigationProvider } from "./src/contexts/ExploreNavigationContext";
 import { AuthContext, AuthContextType } from "./src/contexts/AuthContext";
 import { AuthSync } from "./src/components/AuthSync";
 import { ThemeSync } from "./src/components/ThemeSync";
@@ -87,8 +89,7 @@ import * as Notifications from "expo-notifications";
 import { useEpisodePushDeeplink } from "./src/hooks/useEpisodePushDeeplink";
 import { performCacheCleanup } from "./src/utils/cacheManager";
 import { useVersionCheck } from "./src/hooks/useVersionCheck";
-import { openAppStore } from "./src/components/ForcedUpdateScreen";
-import { useTranslation } from "react-i18next";
+import { openAppStore } from './src/components/AppUpdatePopUp';
 
 const Stack = createNativeStackNavigator();
 
@@ -118,43 +119,24 @@ function PopupSetup() {
  */
 function VersionCheckHandler({
   isAuthenticated,
-  setForceUpdate,
+  showUpdatePopup,
+  setUpdatePopupConfig,
 }: {
   isAuthenticated: boolean;
-  setForceUpdate: (value: boolean) => void;
+  showUpdatePopup: boolean;
+  setUpdatePopupConfig: (config: { visible: boolean; dismissable: boolean }) => void;
 }) {
   const { versionStatus } = useVersionCheck(isAuthenticated);
-  const { showPopupWithAutoClose } = (() => {
-    try {
-      const { usePopup } = require('./src/contexts/PopupContext');
-      return usePopup();
-    } catch (e) {
-      return { showPopupWithAutoClose: null };
-    }
-  })();
-  const { t } = useTranslation();
 
   useEffect(() => {
     if (!versionStatus || !versionStatus.needs_update) return;
 
     if (versionStatus.update_type === 'force') {
-      setForceUpdate(true);
-    } else if (versionStatus.update_type === 'dismissable' && showPopupWithAutoClose) {
-      showPopupWithAutoClose({
-        title: t('update_available.title'),
-        message: t('update_available.message', { version: versionStatus.latest_version }),
-        type: 'normal',
-        primaryAction: {
-          text: t('update_available.update_button'),
-          onPress: () => openAppStore(),
-        },
-        secondaryAction: {
-          text: t('update_available.later_button'),
-          onPress: () => {},
-        },
-      });
+      setUpdatePopupConfig({ visible: true, dismissable: false });
+    } else if (versionStatus.update_type === 'dismissable') {
+      setUpdatePopupConfig({ visible: true, dismissable: true });
     }
-  }, [versionStatus, showPopupWithAutoClose, setForceUpdate, t]);
+  }, [versionStatus, setUpdatePopupConfig]);
 
   return null;
 }
@@ -180,6 +162,25 @@ export default function App() {
   const navigationRef = useNavigationContainerRef();
   const routeNameRef = useRef<string | undefined>(undefined);
   const [hasSeenOnboarding, setHasSeenOnboarding] = useState<boolean | null>(null);
+  const [initialDeepLink, setInitialDeepLink] = useState<string | null>(null);
+  const deepLinkCheckedRef = useRef(false);
+
+  useEffect(() => {
+    if (!deepLinkCheckedRef.current) {
+      deepLinkCheckedRef.current = true;
+      (async () => {
+        try {
+          const url = await Linking.getInitialURL();
+          if (url) {
+            console.log('[App] Initial deep link detected:', url);
+            setInitialDeepLink(url);
+          }
+        } catch (error) {
+          console.error('[App] Failed to get initial URL:', error);
+        }
+      })();
+    }
+  }, []);
 
   // Initialize AuthManager with lifecycle monitoring
   useEffect(() => {
@@ -218,6 +219,7 @@ export default function App() {
   });
 
   const [forceUpdate, setForceUpdate] = useState(false);
+  const [updatePopupConfig, setUpdatePopupConfig] = useState({ visible: false, dismissable: true });
   const [navReady, setNavReady] = useState(false);
 
   // Initialize analytics system
@@ -434,18 +436,19 @@ export default function App() {
 
         <AuthContext.Provider value={auth}>
           <ThemeProvider defaultTheme="system" syncToBackend={true}>
-            {/* Show forced update screen if required - inside ThemeProvider for theme access */}
-            {forceUpdate ? (
-              <ForcedUpdateScreen />
-            ) : (
             <UserBalanceProvider>
               <UserPreferencesProvider>
                 <LanguagesProvider>
+                  <ExploreNavigationProvider>
                   <PopupProvider>
                     <LiveNotificationProvider>
                     <PopupSetup />
                   {/* Version check handler - must be inside PopupProvider */}
-                  <VersionCheckHandler isAuthenticated={isAuthenticated} setForceUpdate={setForceUpdate} />
+                  <VersionCheckHandler
+                    isAuthenticated={isAuthenticated}
+                    showUpdatePopup={updatePopupConfig.visible}
+                    setUpdatePopupConfig={setUpdatePopupConfig}
+                  />
                   {/* Sync user preferences from backend after authentication */}
                   <AuthSync isAuthenticated={isAuthenticated} />
                   <ThemeSync />
@@ -551,11 +554,13 @@ export default function App() {
                           }
                           screenOptions={{ headerShown: false }}
                           initialRouteName={
-                            isAuthenticated
-                              ? "Root"
-                              : hasSeenOnboarding === false
-                                ? "Onboarding"
-                                : "PhoneNumber"
+                            isAuthenticated && initialDeepLink
+                              ? undefined
+                              : isAuthenticated
+                                ? "Root"
+                                : hasSeenOnboarding === false
+                                  ? "Onboarding"
+                                  : "PhoneNumber"
                           }
                         >
                           {isAuthenticated ? (
@@ -692,20 +697,35 @@ export default function App() {
                     </SafeAreaFullscreen>
                   )}
 
-                    {/* Analytics Debug Menu - Development Environment */}
-                    <AnalyticsDebugMenu />
+                  <AppUpdatePopup
+                    visible={updatePopupConfig.visible}
+                    dismissable={updatePopupConfig.dismissable}
+                    onClose={() => setUpdatePopupConfig({ ...updatePopupConfig, visible: false })}
+                    onUpdatePress={() => {
+                      openAppStore();
+                      if (updatePopupConfig.dismissable) {
+                        setUpdatePopupConfig({ ...updatePopupConfig, visible: false });
+                      }
+                    }}
+                  />
+
+                  {/* Analytics Debug Menu - Development Environment */}
+                  <AnalyticsDebugMenu />
 
                   {/* Theme Debug Menu - Development Only */}
                   <ThemeDebugMenu />
 
                   {/* Token Debug Panel - Development Only */}
                   <TokenDebugPanel />
+
+                  {/* Cache Debug Panel - Development Only */}
+                  <CacheDebugPanel />
                     </LiveNotificationProvider>
                   </PopupProvider>
+                  </ExploreNavigationProvider>
                 </LanguagesProvider>
               </UserPreferencesProvider>
             </UserBalanceProvider>
-            )}
           </ThemeProvider>
         </AuthContext.Provider>
       </SafeAreaProvider>

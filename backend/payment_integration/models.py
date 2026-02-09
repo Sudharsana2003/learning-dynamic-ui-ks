@@ -194,6 +194,7 @@ class SubscriptionPlan(models.Model):
     """Subscription plans for premium features"""
 
     BILLING_PERIODS = [
+        ("weekly", "Weekly"),
         ("monthly", "Monthly"),
         ("quarterly", "Quarterly"),
         ("yearly", "Yearly"),
@@ -213,7 +214,7 @@ class SubscriptionPlan(models.Model):
     exclusive_content = models.BooleanField(default=False)
 
     # RevenueCat integration
-    revenuecat_entitlement_id = models.CharField(max_length=255, unique=True)
+    revenuecat_entitlement_id = models.CharField(max_length=255)
     revenuecat_product_id = models.CharField(max_length=255, unique=True)
 
     is_active = models.BooleanField(default=True)

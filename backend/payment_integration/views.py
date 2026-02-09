@@ -8,15 +8,27 @@ from rest_framework.views import APIView
 
 from django.conf import settings
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import csrf_exempt
 
 from coin_management.services import CoinAccountService
 from utils.request_utils import get_client_ip
 
-from .models import CoinPackage, PurchaseFailure, PurchaseOrder
-from .serializers import CoinPackageSerializer, PurchaseOrderSerializer
-from .services import PaymentService
+from .models import (
+    CoinPackage,
+    PurchaseFailure,
+    PurchaseOrder,
+    SubscriptionPlan,
+    UserSubscription,
+)
+from .serializers import (
+    CoinPackageSerializer,
+    PurchaseOrderSerializer,
+    SubscriptionPlanSerializer,
+    UserSubscriptionSerializer,
+)
+from .services import PaymentService, SubscriptionService
 
 logger = logging.getLogger(__name__)
 
@@ -470,9 +482,19 @@ class RevenueCatWebhookView(APIView):
             logger.info(f"Processing RevenueCat webhook event: {event_type}")
             logger.debug(f"Event data: {json.dumps(event_data, indent=2)}")
 
-            # Handle purchase events (coin packages)
+            # Handle purchase events (coin packages - non-subscription)
             if event_type in ["INITIAL_PURCHASE", "NON_RENEWING_PURCHASE"]:
-                result = self._handle_purchase_event(event_data)
+                # Check if this is a subscription or coin package
+                product_id = event_data.get("product_id", "")
+                is_subscription = SubscriptionPlan.objects.filter(
+                    revenuecat_product_id=product_id
+                ).exists()
+
+                if is_subscription:
+                    result = self._handle_subscription_purchase(event_data)
+                else:
+                    result = self._handle_purchase_event(event_data)
+
                 if result["success"]:
                     return Response(
                         {"status": "success", "order_id": result.get("order_id")},
@@ -483,6 +505,46 @@ class RevenueCatWebhookView(APIView):
                         {"status": "failed", "error": result.get("error")},
                         status=status.HTTP_200_OK,  # Return 200 to prevent retry
                     )
+
+            # Handle subscription renewal
+            if event_type == "RENEWAL":
+                result = self._handle_subscription_renewal(event_data)
+                return Response(
+                    {"status": "success" if result["success"] else "failed"},
+                    status=status.HTTP_200_OK,
+                )
+
+            # Handle subscription cancellation
+            if event_type == "CANCELLATION":
+                result = self._handle_subscription_cancellation(event_data)
+                return Response(
+                    {"status": "success" if result["success"] else "failed"},
+                    status=status.HTTP_200_OK,
+                )
+
+            # Handle subscription expiration
+            if event_type == "EXPIRATION":
+                result = self._handle_subscription_expiration(event_data)
+                return Response(
+                    {"status": "success" if result["success"] else "failed"},
+                    status=status.HTTP_200_OK,
+                )
+
+            # Handle billing issues (grace period)
+            if event_type == "BILLING_ISSUE":
+                result = self._handle_billing_issue(event_data)
+                return Response(
+                    {"status": "success" if result["success"] else "failed"},
+                    status=status.HTTP_200_OK,
+                )
+
+            # Handle product change (plan upgrade/downgrade)
+            if event_type == "PRODUCT_CHANGE":
+                result = self._handle_product_change(event_data)
+                return Response(
+                    {"status": "success" if result["success"] else "failed"},
+                    status=status.HTTP_200_OK,
+                )
 
             # Acknowledge other events without processing
             logger.info(f"Event {event_type} acknowledged but not processed")
@@ -708,6 +770,338 @@ class RevenueCatWebhookView(APIView):
 
         return is_valid
 
+    def _handle_subscription_purchase(self, event_data):
+        """
+        Handle new subscription purchase event.
+
+        Creates a new UserSubscription record when user subscribes.
+        """
+        from datetime import datetime
+
+        from django.contrib.auth import get_user_model
+
+        User = get_user_model()
+
+        app_user_id = event_data.get("app_user_id", "")
+        product_id = event_data.get("product_id", "")
+        transaction_id = event_data.get("transaction_id", "")
+        expires_date = event_data.get("expiration_at_ms") or event_data.get(
+            "expires_date"
+        )
+
+        logger.info(
+            f"📥 Processing subscription purchase - User: {app_user_id}, "
+            f"Product: {product_id}"
+        )
+
+        try:
+            user = User.objects.get(id=app_user_id)
+            plan = SubscriptionPlan.objects.get(revenuecat_product_id=product_id)
+
+            # Parse expiration date
+            expires_at = None
+            if expires_date:
+                if isinstance(expires_date, (int, float)):
+                    # Milliseconds timestamp
+                    expires_at = datetime.fromtimestamp(
+                        expires_date / 1000, tz=timezone.utc
+                    )
+                else:
+                    # ISO string
+                    expires_at = datetime.fromisoformat(
+                        str(expires_date).replace("Z", "+00:00")
+                    )
+
+            subscription_service = SubscriptionService()
+            subscription = subscription_service.create_subscription(
+                user=user,
+                plan=plan,
+                revenuecat_subscriber_id=app_user_id,
+                original_transaction_id=transaction_id,
+                expires_at=expires_at,
+            )
+
+            logger.info(
+                f"✅ Subscription created - ID: {subscription.id}, "
+                f"User: {user.email}, Plan: {plan.name}"
+            )
+
+            return {"success": True, "subscription_id": subscription.id}
+
+        except User.DoesNotExist:
+            logger.error(f"❌ User not found: {app_user_id}")
+            return {"success": False, "error": "User not found"}
+        except SubscriptionPlan.DoesNotExist:
+            logger.error(f"❌ Subscription plan not found: {product_id}")
+            return {"success": False, "error": "Subscription plan not found"}
+        except Exception as e:
+            logger.error(f"❌ Error handling subscription purchase: {e}", exc_info=True)
+            return {"success": False, "error": str(e)}
+
+    def _handle_subscription_renewal(self, event_data):
+        """
+        Handle subscription renewal event.
+
+        Updates the expiration date when subscription auto-renews.
+        """
+        from datetime import datetime
+
+        from django.contrib.auth import get_user_model
+
+        User = get_user_model()
+
+        app_user_id = event_data.get("app_user_id", "")
+        product_id = event_data.get("product_id", "")
+        expires_date = event_data.get("expiration_at_ms") or event_data.get(
+            "expires_date"
+        )
+
+        logger.info(f"🔄 Processing subscription renewal - User: {app_user_id}")
+
+        try:
+            user = User.objects.get(id=app_user_id)
+            plan = SubscriptionPlan.objects.get(revenuecat_product_id=product_id)
+
+            # Find active subscription
+            subscription = UserSubscription.objects.filter(
+                user=user,
+                plan=plan,
+                status__in=["active", "grace_period"],
+            ).first()
+
+            if not subscription:
+                logger.warning("⚠️ No active subscription found for renewal")
+                # Create new subscription if none exists
+                subscription_service = SubscriptionService()
+                return self._handle_subscription_purchase(event_data)
+
+            # Parse new expiration date
+            new_expires_at = None
+            if expires_date:
+                if isinstance(expires_date, (int, float)):
+                    new_expires_at = datetime.fromtimestamp(
+                        expires_date / 1000, tz=timezone.utc
+                    )
+                else:
+                    new_expires_at = datetime.fromisoformat(
+                        str(expires_date).replace("Z", "+00:00")
+                    )
+
+            subscription_service = SubscriptionService()
+            subscription_service.renew_subscription(subscription, new_expires_at)
+
+            logger.info(
+                f"✅ Subscription renewed - ID: {subscription.id}, "
+                f"New expires: {new_expires_at}"
+            )
+
+            return {"success": True, "subscription_id": subscription.id}
+
+        except User.DoesNotExist:
+            logger.error(f"❌ User not found: {app_user_id}")
+            return {"success": False, "error": "User not found"}
+        except Exception as e:
+            logger.error(f"❌ Error handling subscription renewal: {e}", exc_info=True)
+            return {"success": False, "error": str(e)}
+
+    def _handle_subscription_cancellation(self, event_data):
+        """
+        Handle subscription cancellation event.
+
+        Marks subscription as cancelled (will expire at end of period).
+        """
+        from django.contrib.auth import get_user_model
+
+        User = get_user_model()
+
+        app_user_id = event_data.get("app_user_id", "")
+        product_id = event_data.get("product_id", "")
+
+        logger.info(f"❌ Processing subscription cancellation - User: {app_user_id}")
+
+        try:
+            user = User.objects.get(id=app_user_id)
+            plan = SubscriptionPlan.objects.get(revenuecat_product_id=product_id)
+
+            subscription = UserSubscription.objects.filter(
+                user=user,
+                plan=plan,
+                status="active",
+            ).first()
+
+            if not subscription:
+                logger.warning("⚠️ No active subscription found to cancel")
+                return {"success": True, "message": "No active subscription"}
+
+            subscription_service = SubscriptionService()
+            subscription_service.cancel_subscription(subscription, immediate=False)
+
+            logger.info(f"✅ Subscription cancelled - ID: {subscription.id}")
+
+            return {"success": True, "subscription_id": subscription.id}
+
+        except User.DoesNotExist:
+            logger.error(f"❌ User not found: {app_user_id}")
+            return {"success": False, "error": "User not found"}
+        except Exception as e:
+            logger.error(f"❌ Error handling cancellation: {e}", exc_info=True)
+            return {"success": False, "error": str(e)}
+
+    def _handle_subscription_expiration(self, event_data):
+        """
+        Handle subscription expiration event.
+
+        Marks subscription as expired when it ends.
+        """
+        from django.contrib.auth import get_user_model
+
+        User = get_user_model()
+
+        app_user_id = event_data.get("app_user_id", "")
+        product_id = event_data.get("product_id", "")
+
+        logger.info(f"⏰ Processing subscription expiration - User: {app_user_id}")
+
+        try:
+            user = User.objects.get(id=app_user_id)
+            plan = SubscriptionPlan.objects.get(revenuecat_product_id=product_id)
+
+            subscription = UserSubscription.objects.filter(
+                user=user,
+                plan=plan,
+                status__in=["active", "cancelled", "grace_period"],
+            ).first()
+
+            if not subscription:
+                logger.warning("⚠️ No subscription found to expire")
+                return {"success": True, "message": "No subscription found"}
+
+            subscription_service = SubscriptionService()
+            subscription_service.expire_subscription(subscription)
+
+            logger.info(f"✅ Subscription expired - ID: {subscription.id}")
+
+            return {"success": True, "subscription_id": subscription.id}
+
+        except User.DoesNotExist:
+            logger.error(f"❌ User not found: {app_user_id}")
+            return {"success": False, "error": "User not found"}
+        except Exception as e:
+            logger.error(f"❌ Error handling expiration: {e}", exc_info=True)
+            return {"success": False, "error": str(e)}
+
+    def _handle_billing_issue(self, event_data):
+        """
+        Handle billing issue event (grace period).
+
+        Sets subscription to grace period when payment fails.
+        """
+        from django.contrib.auth import get_user_model
+
+        User = get_user_model()
+
+        app_user_id = event_data.get("app_user_id", "")
+        product_id = event_data.get("product_id", "")
+
+        logger.info(f"💳 Processing billing issue - User: {app_user_id}")
+
+        try:
+            user = User.objects.get(id=app_user_id)
+            plan = SubscriptionPlan.objects.get(revenuecat_product_id=product_id)
+
+            subscription = UserSubscription.objects.filter(
+                user=user,
+                plan=plan,
+                status="active",
+            ).first()
+
+            if not subscription:
+                logger.warning("⚠️ No active subscription found for billing issue")
+                return {"success": True, "message": "No active subscription"}
+
+            subscription_service = SubscriptionService()
+            subscription_service.set_grace_period(subscription)
+
+            logger.info(f"✅ Subscription set to grace period - ID: {subscription.id}")
+
+            return {"success": True, "subscription_id": subscription.id}
+
+        except User.DoesNotExist:
+            logger.error(f"❌ User not found: {app_user_id}")
+            return {"success": False, "error": "User not found"}
+        except Exception as e:
+            logger.error(f"❌ Error handling billing issue: {e}", exc_info=True)
+            return {"success": False, "error": str(e)}
+
+    def _handle_product_change(self, event_data):
+        """
+        Handle product change event (upgrade/downgrade).
+
+        Updates subscription to new plan.
+        """
+        from datetime import datetime
+
+        from django.contrib.auth import get_user_model
+
+        User = get_user_model()
+
+        app_user_id = event_data.get("app_user_id", "")
+        new_product_id = event_data.get("new_product_id") or event_data.get(
+            "product_id", ""
+        )
+        expires_date = event_data.get("expiration_at_ms") or event_data.get(
+            "expires_date"
+        )
+
+        logger.info(
+            f"🔀 Processing product change - User: {app_user_id}, "
+            f"New product: {new_product_id}"
+        )
+
+        try:
+            user = User.objects.get(id=app_user_id)
+            new_plan = SubscriptionPlan.objects.get(
+                revenuecat_product_id=new_product_id
+            )
+
+            # Parse expiration date
+            expires_at = None
+            if expires_date:
+                if isinstance(expires_date, (int, float)):
+                    expires_at = datetime.fromtimestamp(
+                        expires_date / 1000, tz=timezone.utc
+                    )
+                else:
+                    expires_at = datetime.fromisoformat(
+                        str(expires_date).replace("Z", "+00:00")
+                    )
+
+            # Create subscription with new plan (will cancel old one)
+            subscription_service = SubscriptionService()
+            subscription = subscription_service.create_subscription(
+                user=user,
+                plan=new_plan,
+                revenuecat_subscriber_id=app_user_id,
+                expires_at=expires_at,
+            )
+
+            logger.info(
+                f"✅ Product changed - New subscription: {subscription.id}, "
+                f"Plan: {new_plan.name}"
+            )
+
+            return {"success": True, "subscription_id": subscription.id}
+
+        except User.DoesNotExist:
+            logger.error(f"❌ User not found: {app_user_id}")
+            return {"success": False, "error": "User not found"}
+        except SubscriptionPlan.DoesNotExist:
+            logger.error(f"❌ New subscription plan not found: {new_product_id}")
+            return {"success": False, "error": "Subscription plan not found"}
+        except Exception as e:
+            logger.error(f"❌ Error handling product change: {e}", exc_info=True)
+            return {"success": False, "error": str(e)}
+
 
 class PurchaseOrderStatusView(APIView):
     """
@@ -761,5 +1155,167 @@ class PurchaseOrderStatusView(APIView):
             logger.error(f"Error checking order status: {e}", exc_info=True)
             return Response(
                 {"error": "Failed to check order status"},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
+
+
+# ============================================================================
+# SUBSCRIPTION VIEWS
+# ============================================================================
+
+
+class SubscriptionPlansView(APIView):
+    """Get available subscription plans"""
+
+    def get(self, request):
+        """Get all active subscription plans"""
+        plans = SubscriptionPlan.objects.filter(is_active=True).order_by(
+            "display_order"
+        )
+        serializer = SubscriptionPlanSerializer(plans, many=True)
+        return Response(serializer.data)
+
+
+class SubscriptionStatusView(APIView):
+    """Check user's subscription status"""
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        """Get current user's subscription status"""
+        try:
+            subscription_service = SubscriptionService()
+            status_data = subscription_service.get_subscription_status(request.user)
+            return Response(status_data)
+        except Exception as e:
+            logger.error(f"Error getting subscription status: {e}", exc_info=True)
+            return Response(
+                {"error": "Failed to get subscription status"},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
+
+
+class ContentAccessView(APIView):
+    """Check user's content access status"""
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        """Check if user has access to premium content"""
+        try:
+            subscription_service = SubscriptionService()
+            access_data = subscription_service.check_content_access(request.user)
+            return Response(access_data)
+        except Exception as e:
+            logger.error(f"Error checking content access: {e}", exc_info=True)
+            return Response(
+                {"error": "Failed to check content access"},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
+
+
+class RestorePurchasesView(APIView):
+    """Restore user's purchases from RevenueCat"""
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        """
+        Restore purchases by syncing with RevenueCat.
+
+        Called when user wants to restore purchases on a new device or
+        after reinstalling the app.
+        """
+        try:
+            from .revenuecat_service import RevenueCatService
+
+            revenuecat = RevenueCatService()
+            subscriber_info = revenuecat.get_subscriber_info(str(request.user.id))
+
+            if not subscriber_info:
+                return Response(
+                    {
+                        "restored": False,
+                        "message": "No purchases found to restore",
+                        "subscriptions": [],
+                        "non_subscriptions": [],
+                    }
+                )
+
+            subscription_service = SubscriptionService()
+            restored_subscriptions = []
+            restored_coins = []
+
+            # Process active entitlements (subscriptions)
+            entitlements = subscriber_info.get("entitlements", {}).get("active", {})
+            for entitlement_id, entitlement_data in entitlements.items():
+                product_id = entitlement_data.get("product_identifier")
+                expires_date = entitlement_data.get("expires_date")
+
+                try:
+                    plan = SubscriptionPlan.objects.get(
+                        revenuecat_product_id=product_id, is_active=True
+                    )
+
+                    # Parse expiration date
+                    from datetime import datetime
+
+                    expires_at = (
+                        datetime.fromisoformat(expires_date.replace("Z", "+00:00"))
+                        if expires_date
+                        else None
+                    )
+
+                    # Create or update subscription
+                    subscription = subscription_service.create_subscription(
+                        user=request.user,
+                        plan=plan,
+                        revenuecat_subscriber_id=str(request.user.id),
+                        original_transaction_id=entitlement_data.get(
+                            "original_purchase_date", ""
+                        ),
+                        expires_at=expires_at,
+                    )
+
+                    restored_subscriptions.append(
+                        {
+                            "plan_name": plan.name,
+                            "expires_at": subscription.expires_at.isoformat(),
+                        }
+                    )
+
+                except SubscriptionPlan.DoesNotExist:
+                    logger.warning(
+                        f"Subscription plan not found for product: {product_id}"
+                    )
+
+            # Process non-subscriptions (coin packages) - just log them
+            non_subscriptions = subscriber_info.get("non_subscriptions", {})
+            for product_id, purchases in non_subscriptions.items():
+                for purchase in purchases:
+                    restored_coins.append(
+                        {
+                            "product_id": product_id,
+                            "purchase_date": purchase.get("purchase_date"),
+                        }
+                    )
+
+            return Response(
+                {
+                    "restored": bool(restored_subscriptions),
+                    "message": (
+                        f"Restored {len(restored_subscriptions)} subscription(s)"
+                        if restored_subscriptions
+                        else "No active subscriptions found"
+                    ),
+                    "subscriptions": restored_subscriptions,
+                    "non_subscriptions": restored_coins,
+                }
+            )
+
+        except Exception as e:
+            logger.error(f"Error restoring purchases: {e}", exc_info=True)
+            return Response(
+                {"error": "Failed to restore purchases"},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )

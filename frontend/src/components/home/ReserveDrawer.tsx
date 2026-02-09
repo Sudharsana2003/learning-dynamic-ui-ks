@@ -90,9 +90,10 @@ const ReserveDrawer: React.FC<ReserveDrawerProps> = ({
             style={{
               flex: 1,
               marginRight: 8,
-              backgroundColor: colors.background.card,
+              backgroundColor: colors.button.secondaryBackground,
               width: '50%',
             }}
+            textStyle={{ color: colors.button.secondaryText }}
           />
           <StyledSolidButton
             title={

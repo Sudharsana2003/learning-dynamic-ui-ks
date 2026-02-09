@@ -27,8 +27,7 @@ const makeLabel =
   (text: string) =>
   ({ color }: { focused: boolean; color: string }) => (
     <GlobalText
-      style={[typography.bodyText, styles.tabLabel, { color }]}
-      adjustsFontSizeToFit
+      style={[typography.caption, styles.tabLabel, { color }]}
       numberOfLines={1}
       minimumFontScale={0.7}
     >

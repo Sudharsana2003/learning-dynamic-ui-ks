@@ -65,7 +65,8 @@
     "coming_soon": "త్వరలో",
     "reserved": "{{count}} రిజర్వ్",
     "watch_trailer_button": "ట్రైలర్ చూడండి",
-    "reserve_button": "రిజర్వ్"
+    "reserve_button": "రిజర్వ్",
+    "unreserve_button": "రిజర్వేషన్ రద్దు చేయండి"
   },
   "buy_coins_modal": {
     "accessibility_label": "కాయిన్ కొనుగోలు మోడల్",
@@ -177,6 +178,7 @@
     "coming_soon_title": "త్వరలో వస్తోంది",
     "no_upcoming_videos_reserved": "రాబోయే వీడియోలు ఏవీ రిజర్వ్ చేయబడలేదు",
     "no_following_shows": "ఇంకా షోలను ఫాలో చేయలేదు",
+    "no_watch_history": "వీక్షణ చరిత్ర కనుగొనబడలేదు",
     "no_items_to_select": "ఎంపిక చేయడానికి అంశాలు లేవు",
     "failed_to_load_coming_soon": "త్వరలో వచ్చే షోలను లోడ్ చేయడంలో విఫలమైంది",
     "unreserve_failed_alert_title": "రిజర్వ్ రద్దు విఫలమైంది",
@@ -189,6 +191,8 @@
     "coins": "కాయిన్లు",
     "get_more_coins": "మరిన్ని కాయిన్లు పొందండి",
     "current_coin_balance": "ప్రస్తుత కాయిన్ బ్యాలెన్స్",
+    "my_wallet": "నా వాలెట్",
+    "earn_rewards": "బహుమతులు సంపాదించండి",
     "settings": "సెట్టింగ్లు",
     "help_feedback": "సహాయం & ఫీడ్బ్యాక్",
     "logout": "లాగ్అవుట్",
@@ -303,7 +307,9 @@
     "share": "షేర్ చేయండి",
     "like": "ఇష్టపడు",
     "liked": "ఇష్టపడ్డారు",
-    "watch_show": "షో చూడండి"
+    "watch_show": "షో చూడండి",
+    "reserve_now": "ఇప్పుడు రిజర్వ్ చేయండి",
+    "unreserve": "రిజర్వేషన్ రద్దు చేయండి"
   },
   "unlock_episode_modal": {
     "title": "ఎపిసోడ్ అన్‌లాక్ చేయండి",

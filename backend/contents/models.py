@@ -108,9 +108,6 @@ class Trailer(models.Model):
     show = models.ForeignKey(Show, on_delete=models.CASCADE, related_name="trailers")
 
     # Basic Fields
-    title = models.CharField(
-        max_length=255, help_text="Trailer title (e.g., 'Official Trailer', 'Teaser')"
-    )
     order = models.PositiveIntegerField(
         default=0, help_text="Display order for multiple trailers (0 = first)"
     )
@@ -195,12 +192,11 @@ class Trailer(models.Model):
 
     class Meta:
         ordering = ["show", "order"]
-        unique_together = [("show", "title")]
         verbose_name = "Trailer"
         verbose_name_plural = "Trailers"
 
     def __str__(self):
-        return f"{self.show.title} - {self.title}"
+        return f"{self.show.title} - Trailer {self.order}"
 
     @property
     def primary_provider(self):
@@ -696,7 +692,7 @@ class TrailerLike(models.Model):
         verbose_name_plural = "Trailer Likes"
 
     def __str__(self):
-        return f"{self.user.username} likes {self.trailer.title}"
+        return f"{self.user.username} likes {self.trailer.show.title} trailer"
 
 
 class Episode(models.Model):

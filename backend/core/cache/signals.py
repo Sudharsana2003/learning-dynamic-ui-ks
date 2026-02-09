@@ -1,0 +1,447 @@
+"""
+Django Signal Handlers for Cache Invalidation.
+
+Implements automatic cache invalidation when models change:
+- Episode changes → invalidate show episode list cache
+- Show changes → invalidate show metadata cache
+- CoinTransaction changes → invalidate user balance cache
+- ViewEvent changes → invalidate show metadata cache
+
+Trade-offs:
+- Pro: Automatic, consistent invalidation
+- Pro: No manual invalidation code in views/services
+- Con: Signal overhead on every save
+- Con: Bulk operations may trigger many signals
+
+Mitigation: Use bulk-safe invalidation patterns.
+"""
+
+import logging
+
+from django.db.models.signals import post_delete, post_save
+from django.dispatch import receiver
+
+logger = logging.getLogger(__name__)
+
+# ============================================================================
+# Content Model Signals
+# ============================================================================
+
+
+@receiver(post_save, sender="contents.Episode")
+def invalidate_episode_caches(sender, instance, created, **kwargs):
+    """
+    Invalidate caches when an Episode is saved.
+
+    Invalidates:
+    - Show episode list cache (all language variants)
+    - Show metadata cache (episode count changed if created/deleted)
+
+    Triggered by:
+    - New episode created
+    - Episode updated (title, status, video, etc.)
+    """
+    try:
+        from contents.cache_service import content_cache
+
+        episode = instance
+        show_id = episode.show_id
+
+        # Invalidate episode list cache for all languages
+        deleted = content_cache.invalidate_show_episodes(show_id=show_id)
+
+        # If new episode created, also invalidate metadata (count changed)
+        if created:
+            content_cache.invalidate_show_metadata(show_id=show_id)
+            logger.info(
+                f"Cache invalidated for show {show_id} after episode created (id: {episode.id})"
+            )
+        else:
+            logger.debug(
+                f"Episode list cache invalidated for show {show_id} ({deleted} keys)"
+            )
+
+    except Exception as e:
+        logger.error(f"Error invalidating cache after Episode save: {e}")
+
+
+@receiver(post_delete, sender="contents.Episode")
+def invalidate_episode_caches_on_delete(sender, instance, **kwargs):
+    """
+    Invalidate caches when an Episode is deleted.
+
+    Invalidates:
+    - Show episode list cache
+    - Show metadata cache (episode count changed)
+    """
+    try:
+        from contents.cache_service import content_cache
+
+        episode = instance
+        show_id = episode.show_id
+
+        # Invalidate both episode list and metadata
+        content_cache.invalidate_show_episodes(show_id=show_id)
+        content_cache.invalidate_show_metadata(show_id=show_id)
+
+        logger.info(
+            f"Cache invalidated for show {show_id} after episode deleted (id: {episode.id})"
+        )
+
+    except Exception as e:
+        logger.error(f"Error invalidating cache after Episode delete: {e}")
+
+
+@receiver(post_save, sender="contents.Show")
+def invalidate_show_caches(sender, instance, created, **kwargs):
+    """
+    Invalidate caches when a Show is saved.
+
+    Invalidates:
+    - Show metadata cache
+
+    Note: Does NOT invalidate episode list cache unless show is deactivated
+    (optimization to avoid over-invalidation).
+    """
+    try:
+        from contents.cache_service import content_cache
+
+        show = instance
+
+        # Always invalidate metadata
+        content_cache.invalidate_show_metadata(show_id=show.id)
+
+        # If show is deactivated, invalidate episode list too
+        if not show.is_active:
+            content_cache.invalidate_show_episodes(show_id=show.id)
+            logger.info(f"Show {show.id} deactivated - all caches invalidated")
+        else:
+            logger.debug(f"Show metadata cache invalidated for show {show.id}")
+
+    except Exception as e:
+        logger.error(f"Error invalidating cache after Show save: {e}")
+
+
+# ============================================================================
+# Coin Management Signals
+# ============================================================================
+
+
+@receiver(post_save, sender="coin_management.CoinTransaction")
+def invalidate_user_balance_cache(sender, instance, created, **kwargs):
+    """
+    Invalidate user balance cache when a transaction is created/updated.
+
+    Invalidates:
+    - User coin balance cache
+
+    Triggered by:
+    - Coin purchase
+    - Episode unlock (coins deducted)
+    - Refund
+    - Admin adjustment
+    """
+    try:
+        from coin_management.cache_service import coin_cache
+
+        transaction = instance
+        user_id = transaction.user_id
+
+        # Invalidate user's balance cache
+        coin_cache.invalidate_user_balance(user_id=user_id)
+
+        if created:
+            logger.debug(
+                f"Balance cache invalidated for user {user_id} after transaction {transaction.id}"
+            )
+
+    except Exception as e:
+        logger.error(f"Error invalidating balance cache after Transaction save: {e}")
+
+
+@receiver(post_save, sender="coin_management.UserCoin")
+def invalidate_coin_account_cache(sender, instance, created, **kwargs):
+    """
+    Invalidate balance cache when UserCoin is directly modified.
+
+    This catches admin edits or balance adjustments not via transactions.
+    """
+    try:
+        from coin_management.cache_service import coin_cache
+
+        coin_account = instance
+        user_id = coin_account.user_id
+
+        coin_cache.invalidate_user_balance(user_id=user_id)
+
+        if not created:  # Only log updates, not new accounts
+            logger.info(
+                f"Balance cache invalidated for user {user_id} after UserCoin update"
+            )
+
+    except Exception as e:
+        logger.error(f"Error invalidating cache after UserCoin save: {e}")
+
+
+# ============================================================================
+# Analytics Signals (Optional - Commented out as ViewEvent/AnalyticsEvent model doesn't exist)
+# ============================================================================
+
+# ViewEvent model doesn't exist in analytics app
+# Uncomment and update if view count tracking needs cache invalidation:
+"""
+try:
+
+    @receiver(post_save, sender="analytics.AnalyticsEvent")
+    def invalidate_show_view_count_cache(sender, instance, created, **kwargs):
+        \"\"\"
+        Invalidate show metadata cache when view count changes.
+
+        Trade-off: This can be VERY high volume (every video view).
+        Consider:
+        1. Longer TTL on metadata cache (let it expire naturally)
+        2. Batch invalidation (every N views)
+        3. Async invalidation (celery task)
+
+        Default: Enabled but logged at DEBUG level to reduce noise.
+        \"\"\"
+        if not created:
+            return  # Only invalidate on new views, not updates
+
+        try:
+            from contents.cache_service import content_cache
+
+            view_event = instance
+
+            # Get show_id from episode (requires episode relationship)
+            if hasattr(view_event, "episode") and view_event.episode:
+                show_id = view_event.episode.show_id
+
+                # Invalidate show metadata (includes view count)
+                content_cache.invalidate_show_metadata(show_id=show_id)
+
+                logger.debug(
+                    f"Show metadata cache invalidated for show {show_id} after view event"
+                )
+
+        except Exception as e:
+            logger.error(f"Error invalidating cache after AnalyticsEvent save: {e}")
+
+except Exception:
+    # AnalyticsEvent model doesn't exist yet - skip signal registration
+    pass
+"""
+
+
+# ============================================================================
+# Bulk Operation Optimization
+# ============================================================================
+
+
+def bulk_invalidate_show_caches(show_ids: list) -> int:
+    """
+    Utility function for bulk cache invalidation.
+
+    Use this when performing bulk operations instead of relying on signals
+    to avoid triggering hundreds of individual invalidations.
+
+    Example:
+        # Bulk update episodes
+        Episode.objects.filter(show_id=123).update(is_active=False)
+        # Manually invalidate once
+        bulk_invalidate_show_caches([123])
+
+    Args:
+        show_ids: List of show IDs to invalidate
+
+    Returns:
+        Total number of cache keys deleted
+    """
+    from contents.cache_service import content_cache
+
+    total_deleted = 0
+    for show_id in show_ids:
+        deleted = content_cache.invalidate_show_all_caches(show_id)
+        total_deleted += deleted
+
+    logger.info(
+        f"Bulk invalidated {total_deleted} cache keys for {len(show_ids)} shows"
+    )
+    return total_deleted
+
+
+def bulk_invalidate_user_balances(user_ids: list) -> int:
+    """
+    Utility function for bulk user balance cache invalidation.
+
+    Use this when performing bulk coin operations.
+
+    Args:
+        user_ids: List of user IDs to invalidate
+
+    Returns:
+        Number of caches invalidated
+    """
+    from coin_management.cache_service import coin_cache
+
+    deleted = coin_cache.invalidate_multiple_users(user_ids)
+    logger.info(f"Bulk invalidated {deleted} user balance caches")
+    return deleted
+
+
+# ============================================================================
+# User-Specific API Cache Invalidation
+# ============================================================================
+
+
+def invalidate_user_api_cache(user_id: int, endpoints: list = None) -> int:
+    """
+    Invalidate user-specific API caches.
+
+    Args:
+        user_id: User ID whose caches to invalidate
+        endpoints: Optional list of specific endpoints to invalidate.
+                   If None, invalidates all user API caches.
+
+    Returns:
+        Number of cache keys deleted
+    """
+    from django.core.cache import cache
+
+    from core.cache.config import CACHE_ENV_PREFIX
+
+    deleted = 0
+
+    if endpoints:
+        # Invalidate specific endpoints
+        for endpoint in endpoints:
+            pattern = f"{CACHE_ENV_PREFIX}:api:*user={user_id}*"
+            try:
+                # Use delete_pattern if available (django-redis)
+                if hasattr(cache, "delete_pattern"):
+                    deleted += cache.delete_pattern(pattern)
+            except Exception as e:
+                logger.warning(f"Could not delete pattern {pattern}: {e}")
+    else:
+        # Invalidate all user API caches
+        pattern = f"{CACHE_ENV_PREFIX}:api:*user={user_id}*"
+        try:
+            if hasattr(cache, "delete_pattern"):
+                deleted = cache.delete_pattern(pattern)
+        except Exception as e:
+            logger.warning(f"Could not delete pattern {pattern}: {e}")
+
+    if deleted:
+        logger.debug(f"Invalidated {deleted} API cache keys for user {user_id}")
+
+    return deleted
+
+
+# ============================================================================
+# User Progress / Following Signals
+# ============================================================================
+
+
+@receiver(post_save, sender="user_progress.SavedShow")
+def invalidate_following_cache_on_save(sender, instance, created, **kwargs):
+    """
+    Invalidate user's following/bookmarks cache when a show is bookmarked.
+    """
+    try:
+        user_id = instance.user_id
+        invalidate_user_api_cache(user_id)
+
+        if created:
+            logger.debug(
+                f"Following cache invalidated for user {user_id} (show bookmarked)"
+            )
+
+    except Exception as e:
+        logger.error(f"Error invalidating following cache after SavedShow save: {e}")
+
+
+@receiver(post_delete, sender="user_progress.SavedShow")
+def invalidate_following_cache_on_delete(sender, instance, **kwargs):
+    """
+    Invalidate user's following/bookmarks cache when a show is unbookmarked.
+    """
+    try:
+        user_id = instance.user_id
+        invalidate_user_api_cache(user_id)
+        logger.debug(
+            f"Following cache invalidated for user {user_id} (show unbookmarked)"
+        )
+
+    except Exception as e:
+        logger.error(f"Error invalidating following cache after SavedShow delete: {e}")
+
+
+@receiver(post_save, sender="user_progress.EpisodeResumeState")
+def invalidate_continue_watching_cache(sender, instance, created, **kwargs):
+    """
+    Invalidate user's continue watching cache when watch progress updates.
+    """
+    try:
+        user_id = instance.user_id
+        invalidate_user_api_cache(user_id)
+
+        logger.debug(f"Continue watching cache invalidated for user {user_id}")
+
+    except Exception as e:
+        logger.error(f"Error invalidating continue watching cache: {e}")
+
+
+@receiver(post_save, sender="user_progress.VideoWatchHistory")
+def invalidate_watch_history_cache(sender, instance, created, **kwargs):
+    """
+    Invalidate user's watch history cache when new history is recorded.
+    """
+    try:
+        user_id = instance.user_id
+        invalidate_user_api_cache(user_id)
+
+        if created:
+            logger.debug(f"Watch history cache invalidated for user {user_id}")
+
+    except Exception as e:
+        logger.error(f"Error invalidating watch history cache: {e}")
+
+
+@receiver(post_delete, sender="user_progress.VideoWatchHistory")
+def invalidate_watch_history_cache_on_delete(sender, instance, **kwargs):
+    """
+    Invalidate user's watch history cache when history entries are deleted.
+    """
+    try:
+        user_id = instance.user_id
+        invalidate_user_api_cache(user_id)
+        logger.debug(
+            f"Watch history cache invalidated for user {user_id} (entry deleted)"
+        )
+
+    except Exception as e:
+        logger.error(f"Error invalidating watch history cache on delete: {e}")
+
+
+# ============================================================================
+# User Profile Signals
+# ============================================================================
+
+
+@receiver(post_save, sender="user_management.CustomUser")
+def invalidate_user_profile_cache(sender, instance, created, **kwargs):
+    """
+    Invalidate user profile cache when profile is updated.
+
+    Note: Does not trigger on new user creation (no cache exists yet).
+    """
+    if created:
+        return  # No cache to invalidate for new users
+
+    try:
+        user_id = instance.id
+        invalidate_user_api_cache(user_id)
+        logger.debug(f"User profile cache invalidated for user {user_id}")
+
+    except Exception as e:
+        logger.error(f"Error invalidating user profile cache: {e}")

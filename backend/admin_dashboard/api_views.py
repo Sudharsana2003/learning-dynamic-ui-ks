@@ -1309,9 +1309,7 @@ def upload_bunny_trailer_video(request, trailer_id):
         client = BunnyStreamClient()
 
         # Create video and get upload URL
-        response = client.create_direct_upload(
-            title=f"{trailer.show.title} - {trailer.title}"
-        )
+        response = client.create_direct_upload(title=f"{trailer.show.title} - Trailer")
 
         if not response.success:
             return JsonResponse({"error": response.error}, status=500)
@@ -1643,7 +1641,7 @@ def upload_bunny_language_trailer_video(request, track_id):
 
         # Create video and get upload URL
         response = client.create_direct_upload(
-            title=f"{trailer.show.title} - {trailer.title} ({language.name})"
+            title=f"{trailer.show.title} - Trailer ({language.name})"
         )
 
         if not response.success:

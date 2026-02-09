@@ -60,42 +60,46 @@ const CoinPurchaseBottomSheet: React.FC<CoinPurchaseBottomSheetProps> = ({
       coverScreen
       statusBarTranslucent
     >
-      <ScrollView
+      <View
         style={[
           styles.bottomContainer,
           {
-            backgroundColor: `${colors.background.secondary}E6`,
-            borderColor: colors.border.primary,
+            backgroundColor: colors.background.secondary,
           },
         ]}
-        showsVerticalScrollIndicator={false}
       >
-        {/* Close Button */}
-        <Pressable style={styles.closeButton} onPress={onClose}>
-          <CloseIcon size={24} color={colors.text.primary} />
-        </Pressable>
+        <ScrollView
+          style={styles.scrollView}
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+        >
+          {/* Close Button */}
+          <Pressable style={styles.closeButton} onPress={onClose}>
+            <CloseIcon size={24} color={colors.text.primary} />
+          </Pressable>
 
-        {/* Header */}
-        <View style={styles.header}>
-          <View style={styles.balanceRow}>
-            <GlobalText style={[typography.heading1, { color: colors.text.primary }]}>
-              {t('coin_purchase_modal.title')}
+          {/* Header */}
+          <View style={styles.header}>
+            <View style={styles.balanceRow}>
+              <GlobalText style={[typography.heading1, { color: colors.text.primary }]}>
+                {t('coin_purchase_modal.title')}
+              </GlobalText>
+            </View>
+          </View>
+
+          <View style={styles.profileMessageContainer}>
+            <GlobalText style={[styles.messageText, { color: colors.text.secondary }]}>
+              {t('coin_purchase_modal.profile_message')}
             </GlobalText>
           </View>
-        </View>
 
-        <View style={styles.profileMessageContainer}>
-          <GlobalText style={[styles.messageText, { color: colors.text.secondary }]}>
-            {t('coin_purchase_modal.profile_message')}
-          </GlobalText>
-        </View>
-
-        {/* Purchase Options */}
-        <CoinPurchaseComponent
-          fetchCallback={() => refreshBalance(true)}
-          onPurchaseSuccess={onPurchaseSuccess}
-        />
-      </ScrollView>
+          {/* Purchase Options */}
+          <CoinPurchaseComponent
+            fetchCallback={() => refreshBalance(true)}
+            onPurchaseSuccess={onPurchaseSuccess}
+          />
+        </ScrollView>
+      </View>
     </Modal>
   );
 };
@@ -113,10 +117,14 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 20,
     padding: 16,
     maxHeight: '85%',
-    borderTopWidth: 1,
-    borderLeftWidth: 1,
-    borderRightWidth: 1,
-    borderBottomWidth: 0,
+  },
+
+  scrollView: {
+    flexShrink: 1,
+  },
+
+  scrollContent: {
+    paddingBottom: 16,
   },
 
   header: {

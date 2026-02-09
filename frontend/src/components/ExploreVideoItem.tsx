@@ -14,6 +14,8 @@ import { useNavigation } from '@react-navigation/native';
 import { trackEvent } from '../services/posthog';
 import { getVideoStream } from '../api/video';
 import { getTrailerStream, toggleTrailerLike } from '../api/trailer';
+import { reserveShowApi } from '../api/home';
+import { deleteReservedShows } from '../api/mylist';
 import { useTranslation } from 'react-i18next';
 import { buildSmartShareUrl } from '../utils/deeplink';
 
@@ -23,6 +25,7 @@ import FilledLikeIcon from '@assets/exploreScreen/FilledLikeIcon.svg';
 import PlayIcon from '@assets/videoPlayer/Play.svg';
 import PauseIcon from '@assets/videoPlayer/Pause.svg';
 import WatchShow from '@assets/exploreScreen/WatchShowIcon.svg';
+import ReserveIcon from '@assets/homeScreen/ReserveButton.svg';
 
 const { height } = Dimensions.get('window');
 
@@ -31,7 +34,9 @@ interface ExploreVideoItemProps {
   index: number;
   activeIndex: number;
   isActive: boolean;
+  isFocused: boolean;
   onLikeUpdate?: (trailerId: number, isLiked: boolean) => void;
+  onReserveUpdate?: (showId: number, isReserved: boolean) => void;
 }
 
 const ExploreVideoItem: React.FC<ExploreVideoItemProps> = ({
@@ -39,7 +44,9 @@ const ExploreVideoItem: React.FC<ExploreVideoItemProps> = ({
   index,
   activeIndex,
   isActive,
+  isFocused,
   onLikeUpdate,
+  onReserveUpdate,
 }) => {
   const insets = useSafeAreaInsets();
   const tabBarHeight = scaleSize(70);
@@ -48,11 +55,13 @@ const ExploreVideoItem: React.FC<ExploreVideoItemProps> = ({
   const { t } = useTranslation();
 
   const [isLiked, setIsLiked] = useState(false);
+  const [isReserved, setIsReserved] = useState(false);
   const [streamUrl, setStreamUrl] = useState<string | null>(null);
   const [isLoadingStream, setIsLoadingStream] = useState(false);
   const [hasStartedPlaying, setHasStartedPlaying] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
   const [showPauseIcon, setShowPauseIcon] = useState(false);
+  const [isLoadingWatchShow, setIsLoadingWatchShow] = useState(false);
   const pauseIconTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   // ExploreScreen ONLY shows trailers (no episodes)
@@ -65,10 +74,16 @@ const ExploreVideoItem: React.FC<ExploreVideoItemProps> = ({
     }
   }, [trailer?.id, trailer?.is_liked]);
 
+  useEffect(() => {
+    if (show.is_reserved !== undefined) {
+      setIsReserved(show.is_reserved);
+    }
+  }, [show.id, show.is_reserved]);
+
   // Initialize video player immediately to prevent useEvent errors
   const player = useVideoPlayer('', (player) => {
     player.loop = true;
-    player.muted = true; // Start muted for autoplay
+    player.muted = false;
   });
 
   // Track playback status
@@ -83,16 +98,43 @@ const ExploreVideoItem: React.FC<ExploreVideoItemProps> = ({
 
   // Play/pause based on active state
   useEffect(() => {
-    if (player && streamUrl) {
-      if (isActive && status === 'readyToPlay' && !hasStartedPlaying) {
+    if (!player || !streamUrl) return;
+
+    try {
+      if (isActive && isFocused && status === 'readyToPlay' && !hasStartedPlaying) {
+        player.muted = false;
+        setIsPaused(false);
         player.play();
         setHasStartedPlaying(true);
-      } else if (!isActive && player.playing) {
-        player.pause();
+      } else if (!isActive || !isFocused) {
+        if (player.playing) {
+          player.pause();
+        }
         setHasStartedPlaying(false);
+        setIsPaused(false);
       }
+    } catch (error) {
+      console.log('Player operation failed:', error);
     }
-  }, [isActive, player, streamUrl, status, hasStartedPlaying]);
+  }, [isActive, isFocused, player, streamUrl, status, hasStartedPlaying]);
+
+  useEffect(() => {
+    return () => {
+      try {
+        if (player && player.playing) {
+          player.pause();
+        }
+      } catch (error) {
+        console.log('Player cleanup skipped (already released)');
+      }
+    };
+  }, [player]);
+
+  useEffect(() => {
+    if (!isActive || !isFocused) {
+      setIsLoadingWatchShow(false);
+    }
+  }, [isActive, isFocused]);
 
   const loadStreamUrl = async () => {
     if (!trailer || !player) return;
@@ -109,7 +151,11 @@ const ExploreVideoItem: React.FC<ExploreVideoItemProps> = ({
 
       if (streamUrl) {
         setStreamUrl(streamUrl);
-        await player.replaceAsync(streamUrl);
+        try {
+          await player.replaceAsync(streamUrl);
+        } catch (playerError) {
+          console.log('Player replaceAsync failed (player may be released):', playerError);
+        }
       } else {
         console.error('No stream URL in trailer response');
       }
@@ -148,6 +194,39 @@ const ExploreVideoItem: React.FC<ExploreVideoItemProps> = ({
     }
   };
 
+  const handleReservePress = async () => {
+    if (!show.is_coming_soon) return;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+
+    const newIsReserved = !isReserved;
+    setIsReserved(newIsReserved);
+    onReserveUpdate?.(show.id, newIsReserved);
+
+    try {
+      if (newIsReserved) {
+        await reserveShowApi(show.id);
+        await trackEvent('explore_reserve_toggled', {
+          show_id: show.id,
+          show_title: show.title,
+          action: 'reserve',
+          content_type: 'trailer',
+        });
+      } else {
+        await deleteReservedShows([show.id]);
+        await trackEvent('explore_reserve_toggled', {
+          show_id: show.id,
+          show_title: show.title,
+          action: 'unreserve',
+          content_type: 'trailer',
+        });
+      }
+    } catch (error) {
+      setIsReserved(!newIsReserved);
+      onReserveUpdate?.(show.id, !newIsReserved);
+      console.error('Failed to toggle reservation:', error);
+    }
+  };
+
   const handleSharePress = async () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
 
@@ -174,42 +253,78 @@ const ExploreVideoItem: React.FC<ExploreVideoItemProps> = ({
   };
 
   const handleWatchShowPress = async () => {
+    if (isLoadingWatchShow) return;
+
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    setIsLoadingWatchShow(true);
 
-    let firstEpisode = null;
+    try {
+      let firstEpisode = null;
 
-    if (
-      (show as any).seasons &&
-      Array.isArray((show as any).seasons) &&
-      (show as any).seasons.length > 0
-    ) {
-      const firstSeason = (show as any).seasons[0];
-      if (firstSeason.episodes && firstSeason.episodes.length > 0) {
-        firstEpisode = firstSeason.episodes[0];
+      if (
+        (show as any).seasons &&
+        Array.isArray((show as any).seasons) &&
+        (show as any).seasons.length > 0
+      ) {
+        const firstSeason = (show as any).seasons[0];
+        if (firstSeason.episodes && firstSeason.episodes.length > 0) {
+          firstEpisode = firstSeason.episodes[0];
+        }
       }
-    }
 
-    if (!firstEpisode && show.episodes && show.episodes.length > 0) {
-      firstEpisode = show.episodes[0];
-    }
+      if (!firstEpisode && show.episodes && show.episodes.length > 0) {
+        firstEpisode = show.episodes[0];
+      }
 
-    const hasEpisodes = !!firstEpisode;
+      const hasEpisodes = !!firstEpisode;
 
-    await trackEvent('explore_watch_show_clicked', {
-      show_id: show.id,
-      show_title: show.title,
-      content_type: 'trailer',
-      has_episodes: hasEpisodes,
-    });
-
-    if (firstEpisode) {
-      (navigation as any).navigate('VideoFeedScreen', {
-        showId: show.id,
-        episodeId: firstEpisode.id,
+      await trackEvent('explore_watch_show_clicked', {
+        show_id: show.id,
+        show_title: show.title,
+        content_type: 'trailer',
+        has_episodes: hasEpisodes,
       });
+
+      if (firstEpisode) {
+        (navigation as any).navigate('VideoFeedScreen', {
+          showId: show.id,
+          episodeId: firstEpisode.id,
+        });
+      } else {
+        // No episodes available - show has trailers but no episodes yet
+        console.log('No episodes available for show:', show.id);
+        setIsLoadingWatchShow(false);
+      }
+    } catch (error) {
+      console.error('Failed to navigate to show:', error);
+      setIsLoadingWatchShow(false);
+    }
+  };
+
+  const handleScreenTap = () => {
+    if (showPauseIcon) {
+      setShowPauseIcon(false);
+      if (pauseIconTimeoutRef.current) {
+        clearTimeout(pauseIconTimeoutRef.current);
+      }
     } else {
-      // No episodes available - show has trailers but no episodes yet
-      console.log('No episodes available for show:', show.id);
+      setShowPauseIcon(true);
+
+      if (!isPaused) {
+        if (pauseIconTimeoutRef.current) {
+          clearTimeout(pauseIconTimeoutRef.current);
+        }
+        pauseIconTimeoutRef.current = setTimeout(() => {
+          setShowPauseIcon(false);
+        }, 3000);
+      } else {
+        if (pauseIconTimeoutRef.current) {
+          clearTimeout(pauseIconTimeoutRef.current);
+        }
+        pauseIconTimeoutRef.current = setTimeout(() => {
+          setShowPauseIcon(false);
+        }, 3000);
+      }
     }
   };
 
@@ -218,42 +333,45 @@ const ExploreVideoItem: React.FC<ExploreVideoItemProps> = ({
 
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
 
-    if (player.playing) {
-      player.pause();
-      setIsPaused(true);
-      setShowPauseIcon(true);
+    try {
+      if (player.playing) {
+        player.pause();
+        setIsPaused(true);
+        setShowPauseIcon(true);
 
-      await trackEvent('explore_video_paused', {
-        show_id: show.id,
-        show_title: show.title,
-        content_type: 'trailer',
-      });
-    } else {
-      player.play();
-      setIsPaused(false);
-      setShowPauseIcon(true);
+        await trackEvent('explore_video_paused', {
+          show_id: show.id,
+          show_title: show.title,
+          content_type: 'trailer',
+        });
 
-      await trackEvent('explore_video_resumed', {
-        show_id: show.id,
-        show_title: show.title,
-        content_type: 'trailer',
-      });
+        if (pauseIconTimeoutRef.current) {
+          clearTimeout(pauseIconTimeoutRef.current);
+        }
+        pauseIconTimeoutRef.current = setTimeout(() => {
+          setShowPauseIcon(false);
+        }, 3000);
+      } else {
+        player.play();
+        setIsPaused(false);
+        setShowPauseIcon(true);
 
-      if (pauseIconTimeoutRef.current) {
-        clearTimeout(pauseIconTimeoutRef.current);
+        await trackEvent('explore_video_resumed', {
+          show_id: show.id,
+          show_title: show.title,
+          content_type: 'trailer',
+        });
+
+        if (pauseIconTimeoutRef.current) {
+          clearTimeout(pauseIconTimeoutRef.current);
+        }
+        pauseIconTimeoutRef.current = setTimeout(() => {
+          setShowPauseIcon(false);
+        }, 3000);
       }
-      pauseIconTimeoutRef.current = setTimeout(() => {
-        setShowPauseIcon(false);
-      }, 3000);
+    } catch (error) {
+      console.log('Player control failed:', error);
     }
-  };
-
-  const isNew = () => {
-    // Check if show was created in the last 7 days
-    const createdDate = new Date(show.created_at);
-    const weekAgo = new Date();
-    weekAgo.setDate(weekAgo.getDate() - 7);
-    return createdDate > weekAgo;
   };
 
   return (
@@ -262,25 +380,25 @@ const ExploreVideoItem: React.FC<ExploreVideoItemProps> = ({
       <View style={StyleSheet.absoluteFill}>
         {player && streamUrl ? (
           <>
-            <Pressable onPress={handleVideoPress} style={StyleSheet.absoluteFill}>
-              <VideoView
-                player={player}
-                style={StyleSheet.absoluteFill}
-                nativeControls={false}
-                contentFit="cover"
-              />
-            </Pressable>
+            <VideoView
+              player={player}
+              style={StyleSheet.absoluteFill}
+              nativeControls={false}
+              contentFit="cover"
+            />
+
+            <Pressable style={StyleSheet.absoluteFill} onPress={handleScreenTap} />
 
             {/* Pause/Play Icon Overlay */}
             {showPauseIcon && (
-              <View style={styles.pauseIconContainer}>
-                <View style={styles.pauseIconBackground}>
+              <View style={styles.pauseIconContainer} pointerEvents="box-none">
+                <Pressable onPress={handleVideoPress} style={styles.pauseIconBackground}>
                   {isPaused ? (
-                    <PlayIcon width={scaleSize(48)} height={scaleSize(48)} fill="#fff" />
+                    <PlayIcon width={scaleSize(60)} height={scaleSize(60)} fill="#fff" />
                   ) : (
-                    <PauseIcon width={scaleSize(48)} height={scaleSize(48)} fill="#fff" />
+                    <PauseIcon width={scaleSize(60)} height={scaleSize(60)} fill="#fff" />
                   )}
-                </View>
+                </Pressable>
               </View>
             )}
           </>
@@ -325,16 +443,11 @@ const ExploreVideoItem: React.FC<ExploreVideoItemProps> = ({
 
       {/* Bottom Info Section */}
       <View style={styles.bottomInfo}>
-        {/* Show Title and New Badge */}
+        {/* Show Title */}
         <View style={styles.titleRow}>
           <GlobalText style={styles.showTitle} numberOfLines={1}>
             {trailer?.title || show.title}
           </GlobalText>
-          {isNew() && (
-            <View style={styles.newBadge}>
-              <GlobalText style={styles.newBadgeText}>New</GlobalText>
-            </View>
-          )}
         </View>
 
         {/* Description */}
@@ -342,11 +455,30 @@ const ExploreVideoItem: React.FC<ExploreVideoItemProps> = ({
           {show.description}
         </GlobalText>
 
-        {/* Watch Show Button */}
-        <Pressable style={styles.watchButton} onPress={handleWatchShowPress}>
-          <WatchShow width={scaleSize(20)} height={scaleSize(20)} fill="#fff" />
-          <GlobalText style={styles.watchButtonText}>{t('overlay_controls.watch_show')}</GlobalText>
-        </Pressable>
+        {/* Reserve or Watch Show Button */}
+        {show.is_coming_soon ? (
+          <Pressable style={styles.watchButton} onPress={handleReservePress}>
+            <ReserveIcon width={scaleSize(20)} height={scaleSize(20)} color="#fff" />
+            <GlobalText style={styles.watchButtonText}>
+              {isReserved ? t('overlay_controls.unreserve') : t('overlay_controls.reserve_now')}
+            </GlobalText>
+          </Pressable>
+        ) : (
+          <Pressable
+            style={[styles.watchButton, isLoadingWatchShow && styles.watchButtonLoading]}
+            onPress={handleWatchShowPress}
+            disabled={isLoadingWatchShow}
+          >
+            {isLoadingWatchShow ? (
+              <ActivityIndicator size="small" color="#fff" />
+            ) : (
+              <WatchShow width={scaleSize(20)} height={scaleSize(20)} fill="#fff" />
+            )}
+            <GlobalText style={styles.watchButtonText}>
+              {t('overlay_controls.watch_show')}
+            </GlobalText>
+          </Pressable>
+        )}
       </View>
     </View>
   );
@@ -411,19 +543,6 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     flex: 1,
   },
-  newBadge: {
-    backgroundColor: '#E50914',
-    paddingHorizontal: scaleSize(8),
-    paddingVertical: scaleSize(4),
-    borderRadius: scaleSize(4),
-  },
-  newBadgeText: {
-    ...typography.caption,
-    color: '#fff',
-    fontSize: scaleSize(10),
-    fontWeight: '700',
-    textTransform: 'uppercase',
-  },
   description: {
     ...typography.bodyText,
     color: '#CCCCCC',
@@ -442,6 +561,10 @@ const styles = StyleSheet.create({
     gap: scaleSize(8),
     alignSelf: 'flex-start',
     width: '100%',
+  },
+  watchButtonLoading: {
+    backgroundColor: '#666',
+    opacity: 0.7,
   },
   watchButtonText: {
     ...typography.bodyText,

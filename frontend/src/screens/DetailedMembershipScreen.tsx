@@ -1,5 +1,12 @@
-import React, { useMemo, useState } from 'react';
-import { View, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
+import React, { useMemo, useState, useCallback } from 'react';
+import {
+  View,
+  StyleSheet,
+  ScrollView,
+  TouchableOpacity,
+  ActivityIndicator,
+  Alert,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -17,7 +24,7 @@ import HDIcon from '@/assets/membership/HD.svg';
 import ADIcon from '@/assets/membership/AD.svg';
 import AudioIcon from '@/assets/membership/Audio.svg';
 import CloudDownloadIcon from '@/assets/membership/CloudDownload.svg';
-import ComingSoonPopup from '@/components/common/ComingSoonPopup';
+import { SubscriptionService } from '@/services/SubscriptionService';
 
 type DetailedMembershipScreenNavigationProp = NativeStackNavigationProp<
   RootStackParamList,
@@ -31,7 +38,7 @@ const DetailedMembershipScreen = () => {
   const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const [isComingSoonPopupVisible, setIsComingSoonPopupVisible] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
 
   const BENEFITS = [
     { icon: VideoIcon, label: t('coins.benefits.unlimited_viewing') },
@@ -44,6 +51,53 @@ const DetailedMembershipScreen = () => {
   const tips = (t('coins.tips.items', { returnObjects: true }) || []) as string[];
 
   const plan = route.params.plan;
+  const subscriptionPlan = plan.subscriptionPlan; // Original API plan for purchase
+
+  // Handle subscription purchase
+  const handlePurchase = useCallback(async () => {
+    if (!subscriptionPlan) {
+      Alert.alert(
+        t('common.error'),
+        t('coins.plan_not_available', { defaultValue: 'Subscription plan not available' })
+      );
+      return;
+    }
+
+    setIsLoading(true);
+    try {
+      await SubscriptionService.purchaseSubscription(subscriptionPlan, {
+        onSuccess: (subscription) => {
+          Alert.alert(
+            t('common.success'),
+            t('coins.subscription_success', {
+              defaultValue: `You're now subscribed to ${subscription.plan_name}!`,
+              plan: subscription.plan_name,
+            }),
+            [
+              {
+                text: t('common.ok'),
+                onPress: () => navigation.goBack(),
+              },
+            ]
+          );
+        },
+        onError: (error) => {
+          if (!error.includes('cancelled')) {
+            Alert.alert(t('common.error'), error);
+          }
+        },
+        onLoading: setIsLoading,
+      });
+    } catch (error) {
+      console.error('Purchase error:', error);
+      Alert.alert(
+        t('common.error'),
+        t('coins.purchase_failed', { defaultValue: 'Purchase failed. Please try again.' })
+      );
+    } finally {
+      setIsLoading(false);
+    }
+  }, [subscriptionPlan, navigation, t]);
 
   return (
     <SafeAreaView style={styles.container} edges={['left', 'right']}>
@@ -155,27 +209,28 @@ const DetailedMembershipScreen = () => {
         </View>
 
         {/* JOIN NOW BUTTON */}
-        <TouchableOpacity style={styles.joinButton} activeOpacity={0.8}>
+        <TouchableOpacity
+          style={styles.joinButton}
+          activeOpacity={0.8}
+          onPress={handlePurchase}
+          disabled={isLoading}
+        >
           <LinearGradient
-            colors={['#F9D684', '#FBF1BF']}
+            colors={isLoading ? ['#B0B0B0', '#909090'] : ['#F9D684', '#FBF1BF']}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 0 }}
             locations={[0.5395, 1]}
             style={styles.joinButtonGradient}
           >
-            <GlobalText
-              onPress={() => setIsComingSoonPopupVisible(true)}
-              style={styles.joinButtonText}
-            >
-              {t('coins.membership.join_now')}
-            </GlobalText>
+            {isLoading ? (
+              <ActivityIndicator size="small" color="#000000" />
+            ) : (
+              <GlobalText style={styles.joinButtonText}>
+                {t('coins.membership.join_now')}
+              </GlobalText>
+            )}
           </LinearGradient>
         </TouchableOpacity>
-        <ComingSoonPopup
-          visible={isComingSoonPopupVisible}
-          message={t('common.coming_soon_popup.message')}
-          onClose={() => setIsComingSoonPopupVisible(false)}
-        />
       </ScrollView>
     </SafeAreaView>
   );

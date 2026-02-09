@@ -1,6 +1,6 @@
 {% extends 'admin_dashboard/base.html' %}
 
-{% block title %}{{ trailer.title }} - Trailer Video Management - Kadhai Shorts Admin{% endblock %}
+{% block title %}{{ trailer.show.title }} - Trailer Video Management - Kadhai Shorts Admin{% endblock %}
 
 {% block extra_css %}
 <style>
@@ -292,10 +292,10 @@
     <div class="d-flex justify-content-between align-items-center mb-4">
         <div>
             <h1 class="h2">
-                <i class="fas fa-video"></i> {{ trailer.title }}
+                <i class="fas fa-video"></i> {{ trailer.show.title }} - Trailer {{ trailer.order }}
             </h1>
             <p class="text-muted mb-0">
-                {{ trailer.show.title }} - Trailer Video Management
+                Trailer Video Management
             </p>
         </div>
         <div class="btn-group">

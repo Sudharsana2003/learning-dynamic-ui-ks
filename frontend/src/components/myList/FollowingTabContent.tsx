@@ -39,7 +39,7 @@ const FollowingListItem = React.memo(
           if (inChoose) {
             onToggleSelect(item.id);
           } else {
-            navigation.navigate('VideoFeedScreen', { showId });
+            navigation.navigate('VideoFeedScreen', { showId, isBookmarked: true });
           }
         }}
         style={styles.rowContainer}
@@ -47,7 +47,15 @@ const FollowingListItem = React.memo(
       >
         {inChoose && (
           <TouchableOpacity onPress={() => onToggleSelect(item.id)} style={{ alignSelf: 'center' }}>
-            {isChecked ? <CircleTickIcon /> : <UnTickIcon />}
+            {isChecked ? (
+              <CircleTickIcon width={scaleSize(22)} height={scaleSize(22)} />
+            ) : (
+              <UnTickIcon
+                width={scaleSize(22)}
+                height={scaleSize(22)}
+                color={colors?.icon?.secondary}
+              />
+            )}
           </TouchableOpacity>
         )}
 
@@ -135,11 +143,12 @@ const FollowingTabContent = React.memo(
             onToggleSelect={() => onToggleSelect(item.id)}
             onBookmarkPress={onBookmarkPress}
             navigation={navigation}
+            colors={colors}
             styles={styles}
           />
         );
       },
-      [isChoosing, selectedShows, onToggleSelect, onBookmarkPress, navigation]
+      [isChoosing, selectedShows, onToggleSelect, onBookmarkPress, navigation, colors, styles]
     );
 
     const navigateToHome = () => {
@@ -147,7 +156,7 @@ const FollowingTabContent = React.memo(
         tab: 'following',
         trending_count: trending.length,
       }).catch(() => {});
-      navigation.navigate('Home');
+      navigation.navigate('Home', { genreIndex: 0 });
     };
 
     const SkeletonItem = ({ colors, styles }: { colors?: any; styles?: any }) => (
@@ -257,7 +266,7 @@ const FollowingTabContent = React.memo(
                 style={styles?.exploreButton}
               >
                 <GlobalText style={styles?.exploreButtonText}>
-                  {t('my_list_screen.discover_more_button')}
+                  {t('my_list_screen.explore_more_button')}
                 </GlobalText>
               </LinearGradient>
             </TouchableOpacity>

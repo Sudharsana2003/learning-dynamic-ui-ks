@@ -292,7 +292,6 @@ class TrailerLikeAPITestCase(APITestCase):
         )
         self.trailer = Trailer.objects.create(
             show=self.show,
-            title="Official Trailer",
             is_active=True,
         )
 

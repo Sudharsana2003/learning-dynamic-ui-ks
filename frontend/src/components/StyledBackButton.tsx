@@ -22,8 +22,8 @@ const BackButton = ({ onPress, label, labelStyle, color }: BackButtonProps) => {
       {label && (
         <GlobalText
           style={{
-            ...labelStyle,
             ...typography.bodyText,
+            ...labelStyle,
             includeFontPadding: false,
             color: color || '#ffffff',
           }}

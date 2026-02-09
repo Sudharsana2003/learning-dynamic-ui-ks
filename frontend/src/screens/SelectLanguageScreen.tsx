@@ -22,6 +22,7 @@ import TickIcon from '@assets/audioSelection/tick icon.svg';
 import InfoIcon from '@assets/audioSelection/info-icon.svg';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '../contexts/ThemeContext';
+import BackButton from '@/components/StyledBackButton';
 
 export default function SelectLanguageScreen() {
   const { t } = useTranslation();
@@ -142,6 +143,20 @@ export default function SelectLanguageScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background.primary, paddingHorizontal: 34 }}>
+      {/* Back button when from settings */}
+      {fromSettings && (
+        <View
+          style={{
+            position: 'absolute',
+            top: 30,
+            left: 20,
+            zIndex: 10,
+          }}
+        >
+          <BackButton onPress={() => navigation.goBack()} color={colors.text.primary} />
+        </View>
+      )}
+
       {/* Top scrollable content */}
       <ScrollView style={{ marginTop: 30 }} showsVerticalScrollIndicator={false}>
         {/* Header */}

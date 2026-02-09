@@ -6,6 +6,7 @@ from rest_framework.views import APIView
 
 from django.db.models import F
 
+from utils.etag_utils import etag_response
 from utils.translation_utils import TranslationMixin, get_translated_field_value
 
 from .models import Episode, Genre, Season, Show, Trailer, TrailerLike
@@ -24,12 +25,14 @@ class GenreListAPIView(TranslationMixin, APIView):
         Filters out genres with no shows to keep the list relevant.
         """
         genres = (
-            Genre.objects.filter(is_active=True, shows__isnull=False)
+            Genre.objects.filter(
+                is_active=True, shows__is_active=True, shows__isnull=False
+            )
             .distinct()
             .order_by("display_order", "name")
         )
         serializer = GenreSerializer(genres, many=True)
-        return Response(serializer.data)
+        return etag_response(request, serializer.data)
 
 
 class EpisodeDetailAPIView(TranslationMixin, APIView):
@@ -39,6 +42,12 @@ class EpisodeDetailAPIView(TranslationMixin, APIView):
         episode = Episode.objects.filter(id=episode_id).select_related("show").first()
         if not episode:
             return Response({"detail": "Episode not found"}, status=404)
+
+        if not episode.show.is_active or episode.show.is_coming_soon:
+            return Response(
+                {"detail": "This show is not currently available"}, status=403
+            )
+
         data = EpisodeDetailSerializer(episode).data
         return Response(data)
 

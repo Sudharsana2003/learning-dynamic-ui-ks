@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   View,
   StyleSheet,
@@ -7,9 +7,10 @@ import {
   TouchableOpacity,
   Text,
 } from 'react-native';
-import { getGenres, getPaginatedHomeData, loadMoreSectionData, reserveShowApi } from '../api/home';
+import { loadMoreSectionData, reserveShowApi } from '../api/home';
 import { deleteReservedShows } from '../api/mylist';
-import { Show, PaginationInfo, PaginatedHomeData } from '../types/types';
+import { getTrailersForShow } from '../api/trailer';
+import { Genre, Show, PaginationInfo, PaginatedHomeData } from '../types/types';
 import Topbar from '../components/home/Topbar';
 import GenreTabs from '../components/home/GenreTabs';
 import SwipableGenreContainer from '../components/home/SwipableGenreContainer';
@@ -18,29 +19,36 @@ import ReserveDrawer from '../components/home/ReserveDrawer';
 import StyledReservedPopup from '../components/StyledReservedPopup';
 import ComingSoonCarousel from '../components/home/comingSoonCarousel';
 import CoinPurchaseModal from '../components/home/CoinPurchaseModal';
-import { useNavigation, useIsFocused } from '@react-navigation/native';
+import { useNavigation, useIsFocused, useRoute } from '@react-navigation/native';
 import { usePurchaseToast } from '../hooks/usePurchaseToast';
 import StyledPurchaseSuccessfulToast from '../components/common/StyledPurchaseSuccessfulToast';
 import DailyCheckInPopUp from '../components/home/DailyCheckInPopUp';
 import { useTranslation } from 'react-i18next';
-import i18n from '../i18n';
 import {
   useScreenAnalytics,
   useEngagementAnalytics,
   useContentAnalytics,
 } from '../hooks/useAnalytics';
+import { useExploreNavigation } from '../contexts/ExploreNavigationContext';
 import { useTheme } from '../contexts/ThemeContext';
+import { useCacheScope } from '../hooks/useCacheScope';
 import { useErrorHandling } from '../hooks/useErrorHandling';
+import { useCacheRefreshEvents } from '../hooks/useCacheRefreshEvents';
 import { ThemeColors } from '../theme/colors';
 import NetworkErrorFallback from '../components/NetworkErrorFallback';
 import ErrorBoundary from '../components/ErrorBoundary';
 import { ContinueWatchingSection } from '../components/ContinueWatchingSection';
 import { WatchAgainSection } from '../components/WatchAgainSection';
-import { getResponsiveSpacing } from '../utils/responsiveUtils';
 import { trackScreenView } from '../services/posthog';
 import { useFocusEffect } from '@react-navigation/native';
-import { useRef } from 'react';
 import AppUpdatePopUp from '../components/AppUpdatePopUp';
+import {
+  DEFAULT_FOREGROUND_POLICY,
+  homeCacheService,
+  HOME_CONTINUE_WATCHING_LIMIT,
+  HOME_SECTION_PAGE_LIMIT,
+  HOME_WATCH_AGAIN_LIMIT,
+} from '../services/cache';
 
 type Section = {
   key: string;
@@ -62,26 +70,37 @@ interface GenreTab {
 
 const HomeScreen = () => {
   const navigation = useNavigation<any>();
+  const route = useRoute<any>();
   const [dailyCheckInVisible, setDailyCheckInVisible] = useState(false);
   const isFocused = useIsFocused();
   const flatListRef = useRef<FlatList<Section>>(null);
-  const wasUnfocused = useRef(false);
   const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [appUpdateVisible, setAppUpdateVisible] = useState(false);
+
+  const cacheScope = useCacheScope();
+  const homeRequestInFlight = useRef<Set<string>>(new Set());
+
+  const mapGenresToTabs = useCallback(
+    (items: Genre[]): GenreTab[] => [
+      { id: null, name: t('home_screen.new_genre') },
+      ...items.map((genre) => ({ id: genre.id, name: genre.name })),
+    ],
+    [t]
+  );
 
   // Toast hook for purchase success
   const { toastOpacity, toastMessage, toastSubMessage, showToast } = usePurchaseToast();
 
   // Initialize analytics
   useScreenAnalytics('HomeScreen');
-  const { logUserInteraction, logEngagementMetric } = useEngagementAnalytics();
+  const { logUserInteraction } = useEngagementAnalytics();
   const { logContentInteraction } = useContentAnalytics();
+  const { setExploreNavigation } = useExploreNavigation();
 
   // Error handling
-  const { handleError, executeWithErrorHandling, error, hasError, clearError } =
-    useErrorHandling('HomeScreen');
+  const { handleError, error, hasError, clearError } = useErrorHandling('HomeScreen');
 
   // Store home data for each genre separately
   const [homeDataByGenre, setHomeDataByGenre] = useState<{
@@ -100,6 +119,16 @@ const HomeScreen = () => {
       }
     }
   }, [activeGenreIndex, genres.length]);
+
+  useEffect(() => {
+    if (route.params?.genreIndex !== undefined && genres.length > 0) {
+      const targetIndex = route.params.genreIndex;
+      if (targetIndex >= 0 && targetIndex < genres.length) {
+        setActiveGenreIndex(targetIndex);
+      }
+      navigation.setParams({ genreIndex: undefined });
+    }
+  }, [route.params?.genreIndex, genres.length, navigation]);
 
   // Track screen view on mount
   useEffect(() => {
@@ -153,18 +182,19 @@ const HomeScreen = () => {
   // Re-fetch genres and clear cached home data when language changes
   useEffect(() => {
     let mounted = true;
-    (async () => {
+    const loadGenres = async () => {
       try {
         // Clear cached home data since translations will be different
         setHomeDataByGenre({});
 
-        const genreRes = await getGenres();
-        if (mounted && Array.isArray(genreRes.data)) {
-          const allGenres: GenreTab[] = [
-            { id: null, name: t('home_screen.new_genre') }, // "New" tab has no id
-            ...genreRes.data.map((g: any) => ({ id: g.id, name: g.name })),
-          ];
-          setGenres(allGenres);
+        const cachedGenres = await homeCacheService.getCachedGenres(cacheScope);
+        if (mounted && cachedGenres?.data) {
+          setGenres(mapGenresToTabs(cachedGenres.data));
+        }
+
+        const genreResult = await homeCacheService.fetchGenres(cacheScope);
+        if (mounted && genreResult.data) {
+          setGenres(mapGenresToTabs(genreResult.data));
         }
       } catch (e) {
         // Graceful degradation: Use default translated "New" genre if fetch fails
@@ -174,38 +204,110 @@ const HomeScreen = () => {
           handleError(e, 'fetchGenres', { showAlert: false });
         }
       }
-    })();
+    };
+
+    loadGenres();
     return () => {
       mounted = false;
     };
-  }, [handleError, t, i18n.language]); // Re-fetch when app language changes
+  }, [cacheScope, handleError, mapGenresToTabs, t]); // Re-fetch when app language changes
 
   // Load home data for the current genre
   const loadHomeDataForGenre = useCallback(
-    async (genreIndex: number, forceRefresh: boolean = false) => {
-      if (!forceRefresh && homeDataByGenre[genreIndex]) {
-        return; // Data already loaded for this genre
+    async (genreIndex: number, forceRefresh: boolean = false, includeGenres: boolean = false) => {
+      const genre = genres[genreIndex];
+      const genreId = genre?.id ?? null;
+      const requestKey = `${cacheScope.language}:${cacheScope.userId ?? 'anon'}:${genreId ?? 'new'}:${includeGenres ? 'bundle' : 'home'}`;
+      const prefetchExtras = () => {
+        homeCacheService
+          .fetchHomeExtras(
+            cacheScope,
+            genreId,
+            forceRefresh,
+            HOME_CONTINUE_WATCHING_LIMIT,
+            HOME_WATCH_AGAIN_LIMIT
+          )
+          .catch((error) => console.warn('[HomeCache] Failed to prefetch extras:', error));
+      };
+
+      if (homeRequestInFlight.current.has(requestKey)) {
+        return;
       }
 
+      homeRequestInFlight.current.add(requestKey);
+
       try {
-        const genre = genres[genreIndex];
-        const genreId = genre?.id ?? undefined;
+        if (!forceRefresh && homeDataByGenre[genreIndex]) {
+          const isStale = includeGenres
+            ? await homeCacheService.isBundleStale(cacheScope, genreId)
+            : await homeCacheService.isHomeDataStale(cacheScope, genreId);
+          if (!isStale) {
+            prefetchExtras();
+            return; // Data already loaded and fresh for this genre
+          }
+        }
 
-        const res = await getPaginatedHomeData(1, 10, genreId);
+        if (!homeDataByGenre[genreIndex]) {
+          const cachedHome = await homeCacheService.getCachedHomeData(cacheScope, genreId);
+          if (cachedHome?.data) {
+            setHomeDataByGenre((prev) => ({
+              ...prev,
+              [genreIndex]: cachedHome.data,
+            }));
+          }
 
-        setHomeDataByGenre((prev) => ({
-          ...prev,
-          [genreIndex]: res.data,
-        }));
+          if (!forceRefresh && cachedHome) {
+            const isStale = includeGenres
+              ? await homeCacheService.isBundleStale(cacheScope, genreId)
+              : await homeCacheService.isHomeDataStale(cacheScope, genreId);
+            if (!isStale) {
+              prefetchExtras();
+              return; // Cached data is fresh; skip network
+            }
+          }
+        }
+
+        if (includeGenres) {
+          const bundle = await homeCacheService.fetchBundle(
+            cacheScope,
+            genreId,
+            forceRefresh,
+            true
+          );
+
+          if (bundle.genres?.data) {
+            setGenres(mapGenresToTabs(bundle.genres.data));
+          }
+
+          if (bundle.homeData?.data) {
+            setHomeDataByGenre((prev) => ({
+              ...prev,
+              [genreIndex]: bundle.homeData.data!,
+            }));
+          }
+          prefetchExtras();
+          return;
+        }
+
+        const homeResult = await homeCacheService.fetchHomeData(cacheScope, genreId, forceRefresh);
+        if (homeResult.data) {
+          setHomeDataByGenre((prev) => ({
+            ...prev,
+            [genreIndex]: homeResult.data!,
+          }));
+        }
+        prefetchExtras();
       } catch (e) {
         handleError(e, 'fetchHomeData', {
           showAlert: true,
           fallbackMessage: 'Unable to load content. Please check your connection and try again.',
-          retryCallback: () => loadHomeDataForGenre(genreIndex, forceRefresh),
+          retryCallback: () => loadHomeDataForGenre(genreIndex, forceRefresh, includeGenres),
         });
+      } finally {
+        homeRequestInFlight.current.delete(requestKey);
       }
     },
-    [genres, homeDataByGenre, handleError, t]
+    [cacheScope, genres, homeDataByGenre, handleError, mapGenresToTabs]
   );
 
   // Refresh function for pull-to-refresh
@@ -214,13 +316,12 @@ const HomeScreen = () => {
     try {
       // Clear existing data for current genre to force refetch
       setHomeDataByGenre((prev) => {
-        const newData = { ...prev };
-        delete newData[activeGenreIndex];
+        const { [activeGenreIndex]: _, ...newData } = prev;
         return newData;
       });
 
-      // Reload genre data
-      await loadHomeDataForGenre(activeGenreIndex);
+      // Reload genre data (bundle includes genres + sections)
+      await loadHomeDataForGenre(activeGenreIndex, true, true);
 
       // If on "New" tab, refresh Continue Watching (Watch Again will refresh itself)
       if (isNewGenreSelected) {
@@ -233,19 +334,23 @@ const HomeScreen = () => {
     }
   }, [activeGenreIndex, loadHomeDataForGenre, isNewGenreSelected, handleError]);
 
-  useEffect(() => {
-    if (!isFocused) {
-      wasUnfocused.current = true;
-    } else if (wasUnfocused.current && genres.length > 0 && activeGenreIndex >= 0) {
-      loadHomeDataForGenre(activeGenreIndex, true);
-      wasUnfocused.current = false;
-    }
-  }, [isFocused, genres.length, activeGenreIndex, loadHomeDataForGenre]);
+  const hasCurrentHomeData = useMemo(
+    () => !!homeDataByGenre[activeGenreIndex],
+    [homeDataByGenre, activeGenreIndex]
+  );
+
+  useCacheRefreshEvents({
+    isFocused,
+    isEnabled: hasCurrentHomeData,
+    policy: DEFAULT_FOREGROUND_POLICY,
+    isStale: () => homeCacheService.isHomeDataStale(cacheScope, currentGenreId),
+    onRefresh: () => loadHomeDataForGenre(activeGenreIndex, false, false),
+  });
 
   // Load initial data when genres are available
   useEffect(() => {
     if (genres.length > 0) {
-      loadHomeDataForGenre(activeGenreIndex);
+      loadHomeDataForGenre(activeGenreIndex, false, false);
     }
   }, [genres, activeGenreIndex, loadHomeDataForGenre]);
 
@@ -270,18 +375,31 @@ const HomeScreen = () => {
         const nextPage = (currentData.pagination?.current_page ?? 0) + 1;
         const genreId = currentGenreId ?? undefined;
 
-        const res = await loadMoreSectionData(sectionName, nextPage, 10, genreId);
+        const res = await loadMoreSectionData(
+          sectionName,
+          nextPage,
+          HOME_SECTION_PAGE_LIMIT,
+          genreId
+        );
+
+        const updatedHomeData: PaginatedHomeData = {
+          ...currentHomeData,
+          [sectionName]: {
+            items: [...currentData.items, ...res.data.items],
+            pagination: res.data.pagination,
+          },
+        };
 
         setHomeDataByGenre((prev) => ({
           ...prev,
-          [activeGenreIndex]: {
-            ...prev[activeGenreIndex],
-            [sectionName]: {
-              items: [...currentData.items, ...res.data.items],
-              pagination: res.data.pagination,
-            },
-          },
+          [activeGenreIndex]: updatedHomeData,
         }));
+
+        homeCacheService
+          .setHomeData(cacheScope, genreId ?? null, updatedHomeData)
+          .catch((error) =>
+            console.warn('[HomeCache] Failed to persist pagination update:', error)
+          );
       } catch (e) {
         // Silent failure for pagination - keep existing content
         handleError(e, 'loadMoreForSection', { showAlert: false });
@@ -289,7 +407,7 @@ const HomeScreen = () => {
         setSectionLoading((prev) => ({ ...prev, [sectionKey]: false }));
       }
     },
-    [activeGenreIndex, currentGenreId, currentHomeData, handleError]
+    [activeGenreIndex, cacheScope, currentGenreId, currentHomeData, handleError]
   );
 
   // Filter coming soon data for the active genre
@@ -363,7 +481,7 @@ const HomeScreen = () => {
 
   // Open drawer instead of reserving directly
   const handleReservePress = useCallback(
-    (show: Show) => {
+    async (show: Show) => {
       const freshHomeData = homeDataByGenre[activeGenreIndex];
       let freshShow = show;
 
@@ -385,6 +503,15 @@ const HomeScreen = () => {
             }
           }
         }
+      }
+
+      try {
+        const trailersResponse = await getTrailersForShow(freshShow.id);
+        if (trailersResponse.data) {
+          freshShow = { ...freshShow, trailers: trailersResponse.data };
+        }
+      } catch (error) {
+        console.error('Failed to fetch trailers for show:', freshShow.id, error);
       }
 
       setSelectedShow(freshShow);
@@ -462,10 +589,16 @@ const HomeScreen = () => {
 
   const handleWatchTrailer = useCallback(() => {
     if (selectedShow) {
+      const firstTrailer = selectedShow.trailers?.[0];
       setDrawerVisible(false);
-      navigation.navigate('Explore', { showId: selectedShow.id });
+
+      if (firstTrailer) {
+        setExploreNavigation({ trailerId: firstTrailer.id });
+      }
+
+      navigation.navigate('Root', { screen: 'Explore' });
     }
-  }, [selectedShow, navigation]);
+  }, [selectedShow, navigation, setExploreNavigation]);
   useFocusEffect(
     useCallback(() => {
       flatListRef.current?.scrollToOffset({
@@ -602,7 +735,7 @@ const HomeScreen = () => {
           onRetry={() => {
             clearError();
             // Trigger re-fetch by reloading current genre data
-            loadHomeDataForGenre(activeGenreIndex);
+            loadHomeDataForGenre(activeGenreIndex, true, true);
           }}
           isRetrying={false}
         />
@@ -629,7 +762,6 @@ const HomeScreen = () => {
           activeGenreIndex={activeGenreIndex}
           onGenreChange={(genreIndex) => {
             setActiveGenreIndex(genreIndex);
-            loadHomeDataForGenre(genreIndex);
           }}
         >
           {(genre, index) => (

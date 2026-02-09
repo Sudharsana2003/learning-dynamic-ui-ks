@@ -15,6 +15,7 @@ export const useVideoFeedNavigation = (episodes: Episode[], selectedEpisodeId?: 
 
   const [activeIndex, setActiveIndex] = useState(() => getInitialIndex());
   const [hasOpenModal, setHasOpenModal] = useState(false);
+  const [isPinching, setIsPinching] = useState(false);
   const flatListRef = useRef<FlatList<Episode>>(null);
   const hasInitialized = useRef(false);
   const isInitialScrolling = useRef(false);
@@ -132,6 +133,9 @@ export const useVideoFeedNavigation = (episodes: Episode[], selectedEpisodeId?: 
     activeIndex,
     hasOpenModal,
     setHasOpenModal,
+    isPinching,
+    handlePinchStart: () => setIsPinching(true),
+    handlePinchEnd: () => setIsPinching(false),
     flatListRef,
     handleSelectEpisode,
     onViewableItemsChanged,

@@ -314,6 +314,16 @@
                                 </li>
                                 {% endif %}
 
+                                <!-- Subscriptions -->
+                                {% if user_permissions.revenue.can_read %}
+                                <li class="nav-item">
+                                    <a class="nav-link {% if 'subscription' in request.resolver_match.url_name %}active{% endif %}"
+                                       href="{% url 'admin_dashboard:subscription_plan_management' %}">
+                                        <i class="fas fa-crown me-2"></i>Subscriptions
+                                    </a>
+                                </li>
+                                {% endif %}
+
                                 <!-- Analytics -->
                                 {% if user_permissions.revenue.can_read %}
                                 <li class="nav-item">

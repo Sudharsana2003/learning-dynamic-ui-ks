@@ -178,6 +178,7 @@
     "coming_soon_title": "Coming Soon",
     "no_upcoming_videos_reserved": "No upcoming videos reserved",
     "no_following_shows": "No shows followed yet",
+    "no_watch_history": "No watch history found",
     "no_items_to_select": "No items to select",
     "failed_to_load_coming_soon": "Failed to load coming soon shows",
     "unreserve_failed_alert_title": "Unreserve Failed",
@@ -190,6 +191,8 @@
     "coins": "Coins",
     "get_more_coins": "Get More Coins",
     "current_coin_balance": "Current coin balance",
+    "my_wallet": "My Wallet",
+    "earn_rewards": "Earn Rewards",
     "settings": "Settings",
     "help_feedback": "Helps & feedback",
     "logout": "Logout",
@@ -311,7 +314,9 @@
     "share": "Share",
     "like": "Like",
     "liked": "Liked",
-    "watch_show": "Watch Show"
+    "watch_show": "Watch Show",
+    "reserve_now": "Reserve Now",
+    "unreserve": "Unreserve"
   },
   "unlock_episode_modal": {
     "title": "Unlock Episode",

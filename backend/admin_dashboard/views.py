@@ -2115,50 +2115,28 @@ def trailer_create(request, show_id):
     if request.method == "POST":
         try:
             with transaction.atomic():
-                # Get and normalize inputs
-                title = request.POST.get("title", "").strip()
-                title_ta = request.POST.get("title_ta", "").strip() or None
-                title_te = request.POST.get("title_te", "").strip() or None
-                title_kn = request.POST.get("title_kn", "").strip() or None
-                title_ml = request.POST.get("title_ml", "").strip() or None
-                order = int(request.POST.get("order", 0))
+                # Get display order - default to next sequential number
+                if request.POST.get("order"):
+                    order = int(request.POST.get("order"))
+                else:
+                    # Auto-calculate next order number
+                    max_order = show.trailers.aggregate(models.Max("order"))[
+                        "order__max"
+                    ]
+                    order = (max_order + 1) if max_order is not None else 0
+
+                # Get is_active - default to True if not provided
+                is_active = request.POST.get("is_active", "on") == "on"
 
                 trailer = Trailer.objects.create(
                     show=show,
-                    # English (required)
-                    title=title,
-                    # Tamil translation
-                    title_ta=title_ta,
-                    # Telugu translation
-                    title_te=title_te,
-                    # Kannada translation
-                    title_kn=title_kn,
-                    # Malayalam translation
-                    title_ml=title_ml,
-                    # Other fields
                     order=order,
-                    is_active=request.POST.get("is_active") == "on",
+                    is_active=is_active,
                 )
 
-                # Count translations
-                translation_count = sum(
-                    [
-                        bool(trailer.title_ta),
-                        bool(trailer.title_te),
-                        bool(trailer.title_kn),
-                        bool(trailer.title_ml),
-                    ]
+                messages.success(
+                    request, f'Trailer for "{show.title}" created successfully!'
                 )
-
-                if translation_count > 0:
-                    messages.success(
-                        request,
-                        f'Trailer "{trailer.title}" created with {translation_count + 1} language(s)!',
-                    )
-                else:
-                    messages.success(
-                        request, f'Trailer "{trailer.title}" created successfully!'
-                    )
 
                 # Track trailer creation in PostHog
                 from core.posthog_client import capture_event
@@ -2168,31 +2146,26 @@ def trailer_create(request, show_id):
                     request.user.id,
                     {
                         "trailer_id": trailer.id,
-                        "trailer_title": trailer.title,
                         "show_id": show.id,
                         "show_name": show.title,
                         "order": trailer.order,
-                        "translations_count": translation_count,
-                        "has_translations": translation_count > 0,
                     },
                 )
 
                 return redirect("admin_dashboard:trailer_detail", trailer_id=trailer.id)
         except IntegrityError as e:
-            if "unique constraint" in str(e).lower() or "UNIQUE constraint" in str(e):
-                trailer_title = request.POST.get("title")
-                messages.error(
-                    request,
-                    f'Trailer with title "{trailer_title}" already exists for this show.',
-                )
-            else:
-                messages.error(request, f"Database error: {str(e)}")
+            messages.error(request, f"Database error: {str(e)}")
         except Exception as e:
             messages.error(request, f"Failed to create trailer: {str(e)}")
+
+    # Calculate next order number for display
+    max_order = show.trailers.aggregate(models.Max("order"))["order__max"]
+    next_order = (max_order + 1) if max_order is not None else 0
 
     context = {
         "show": show,
         "user_role": get_user_role(request.user),
+        "next_order": next_order,
     }
     return render(request, "admin_dashboard/trailer_create.html", context)
 
@@ -2208,27 +2181,17 @@ def trailer_edit(request, trailer_id):
     if request.method == "POST":
         try:
             # Update fields
-            trailer.title = request.POST.get("title", "").strip()
-            trailer.title_ta = request.POST.get("title_ta", "").strip() or None
-            trailer.title_te = request.POST.get("title_te", "").strip() or None
-            trailer.title_kn = request.POST.get("title_kn", "").strip() or None
-            trailer.title_ml = request.POST.get("title_ml", "").strip() or None
             trailer.order = int(request.POST.get("order", 0))
             trailer.is_active = request.POST.get("is_active") == "on"
             trailer.save(
                 update_fields=[
-                    "title",
-                    "title_ta",
-                    "title_te",
-                    "title_kn",
-                    "title_ml",
                     "order",
                     "is_active",
                 ]
             )
 
             messages.success(
-                request, f'Trailer "{trailer.title}" updated successfully!'
+                request, f'Trailer for "{trailer.show.title}" updated successfully!'
             )
 
             # Track trailer update in PostHog
@@ -2239,7 +2202,6 @@ def trailer_edit(request, trailer_id):
                 request.user.id,
                 {
                     "trailer_id": trailer.id,
-                    "trailer_title": trailer.title,
                     "show_id": trailer.show.id,
                     "show_name": trailer.show.title,
                 },
@@ -3996,6 +3958,466 @@ def coin_package_toggle_active(request, package_id):
             pass  # Analytics is optional
 
     return redirect("admin_dashboard:coin_package_management")
+
+
+# ============================================================
+# SUBSCRIPTION MANAGEMENT VIEWS
+# ============================================================
+
+
+@login_required
+@requires_revenue_reader
+def subscription_plan_management(request):
+    """Subscription plan management view - Revenue Reader+ access"""
+    from decimal import Decimal
+
+    from django.db.models import Count, Sum
+
+    from payment_integration.models import SubscriptionPlan, UserSubscription
+
+    # Handle POST requests for plan operations
+    if request.method == "POST":
+        action = request.POST.get("action")
+
+        if action == "create_plan":
+            # Check create permission (super admin or revenue manager)
+            if not (
+                request.user.is_superuser
+                or check_role_permission(request.user, "revenue", "create")
+            ):
+                messages.error(
+                    request, "You do not have permission to create subscription plans."
+                )
+                return redirect("admin_dashboard:subscription_plan_management")
+
+            try:
+                plan = SubscriptionPlan.objects.create(
+                    name=request.POST.get("name"),
+                    description=request.POST.get("description", ""),
+                    price=Decimal(request.POST.get("price")),
+                    currency=request.POST.get("currency", "INR"),
+                    billing_period=request.POST.get("billing_period"),
+                    monthly_coin_grant=int(request.POST.get("monthly_coin_grant", 0)),
+                    ad_free=bool(request.POST.get("ad_free")),
+                    early_access=bool(request.POST.get("early_access")),
+                    exclusive_content=bool(request.POST.get("exclusive_content")),
+                    revenuecat_entitlement_id=request.POST.get(
+                        "revenuecat_entitlement_id", "premium_access"
+                    ),
+                    revenuecat_product_id=request.POST.get("revenuecat_product_id")
+                    or None,
+                    display_order=int(request.POST.get("display_order", 0)),
+                    is_active=bool(request.POST.get("is_active")),
+                )
+                messages.success(
+                    request, f'Subscription plan "{plan.name}" created successfully!'
+                )
+            except Exception as e:
+                messages.error(request, f"Error creating plan: {str(e)}")
+
+        elif action == "update_plan":
+            # Check update permission
+            if not (
+                request.user.is_superuser
+                or check_role_permission(request.user, "revenue", "update")
+            ):
+                messages.error(
+                    request, "You do not have permission to update subscription plans."
+                )
+                return redirect("admin_dashboard:subscription_plan_management")
+
+            try:
+                plan_id = request.POST.get("plan_id")
+                plan = SubscriptionPlan.objects.get(id=plan_id)
+
+                plan.name = request.POST.get("name")
+                plan.description = request.POST.get("description", "")
+                plan.price = Decimal(request.POST.get("price"))
+                plan.currency = request.POST.get("currency", "INR")
+                plan.billing_period = request.POST.get("billing_period")
+                plan.monthly_coin_grant = int(request.POST.get("monthly_coin_grant", 0))
+                plan.ad_free = bool(request.POST.get("ad_free"))
+                plan.early_access = bool(request.POST.get("early_access"))
+                plan.exclusive_content = bool(request.POST.get("exclusive_content"))
+                plan.revenuecat_entitlement_id = request.POST.get(
+                    "revenuecat_entitlement_id", "premium_access"
+                )
+                plan.revenuecat_product_id = (
+                    request.POST.get("revenuecat_product_id") or None
+                )
+                plan.display_order = int(request.POST.get("display_order", 0))
+                plan.is_active = bool(request.POST.get("is_active"))
+                plan.save()
+
+                messages.success(
+                    request, f'Subscription plan "{plan.name}" updated successfully!'
+                )
+            except SubscriptionPlan.DoesNotExist:
+                messages.error(request, "Plan not found.")
+            except Exception as e:
+                messages.error(request, f"Error updating plan: {str(e)}")
+
+        return redirect("admin_dashboard:subscription_plan_management")
+
+    # Get all subscription plans
+    plans = SubscriptionPlan.objects.all().order_by("display_order", "-created_at")
+
+    # Calculate aggregate statistics
+    total_plans = plans.count()
+    active_plans_count = plans.filter(is_active=True).count()
+
+    # Get subscriber statistics
+    active_subscribers = UserSubscription.objects.filter(
+        status="active", expires_at__gt=timezone.now()
+    ).count()
+
+    total_subscription_revenue = (
+        UserSubscription.objects.filter(status__in=["active", "cancelled", "expired"])
+        .select_related("plan")
+        .aggregate(total=Sum("plan__price"))["total"]
+        or 0
+    )
+
+    # Add subscriber count to each plan
+    for plan in plans:
+        plan.subscriber_count = UserSubscription.objects.filter(
+            plan=plan, status="active", expires_at__gt=timezone.now()
+        ).count()
+        plan.total_subscribers = UserSubscription.objects.filter(plan=plan).count()
+
+    # Get user permissions for template
+    from .permissions import user_permissions as get_user_permissions
+
+    permissions_context = get_user_permissions(request)
+
+    context = {
+        "plans": plans,
+        "total_plans": total_plans,
+        "active_plans_count": active_plans_count,
+        "active_subscribers": active_subscribers,
+        "total_subscription_revenue": total_subscription_revenue,
+        "is_super_admin": request.user.is_superuser,
+        **permissions_context,
+    }
+
+    return render(request, "admin_dashboard/subscription_plan_management.html", context)
+
+
+@login_required
+@requires_revenue_reader
+def subscription_plan_toggle_active(request, plan_id):
+    """Toggle subscription plan active status - Revenue Reader+ access"""
+    if request.method == "POST":
+        from payment_integration.models import SubscriptionPlan
+
+        # Check update permission
+        if not (
+            request.user.is_superuser
+            or check_role_permission(request.user, "revenue", "update")
+        ):
+            messages.error(
+                request, "You do not have permission to modify subscription plans."
+            )
+            return redirect("admin_dashboard:subscription_plan_management")
+
+        plan = get_object_or_404(SubscriptionPlan, id=plan_id)
+        plan.is_active = not plan.is_active
+        plan.save()
+
+        status = "enabled" if plan.is_active else "disabled"
+        messages.success(request, f'Plan "{plan.name}" {status}')
+
+    return redirect("admin_dashboard:subscription_plan_management")
+
+
+@login_required
+@requires_super_admin
+def subscription_plan_delete(request, plan_id):
+    """Delete a subscription plan - Super Admin only"""
+    if request.method == "POST":
+        from payment_integration.models import SubscriptionPlan, UserSubscription
+
+        plan = get_object_or_404(SubscriptionPlan, id=plan_id)
+
+        # Check if there are active subscribers
+        active_subscribers = UserSubscription.objects.filter(
+            plan=plan, status="active", expires_at__gt=timezone.now()
+        ).count()
+
+        if active_subscribers > 0:
+            messages.error(
+                request,
+                f'Cannot delete "{plan.name}" - there are {active_subscribers} active subscribers. '
+                f"Deactivate the plan instead or wait for subscriptions to expire.",
+            )
+            return redirect("admin_dashboard:subscription_plan_management")
+
+        plan_name = plan.name
+        plan.delete()
+
+        messages.success(request, f'Subscription plan "{plan_name}" has been deleted.')
+
+        logger.info(
+            f"Subscription plan {plan_id} ({plan_name}) deleted by {request.user.email}"
+        )
+
+    return redirect("admin_dashboard:subscription_plan_management")
+
+
+@login_required
+@requires_revenue_reader
+def user_subscription_list(request):
+    """List all user subscriptions - Revenue Reader+ access"""
+    from payment_integration.models import SubscriptionPlan, UserSubscription
+
+    # Get filter parameters
+    status_filter = request.GET.get("status", "all")
+    plan_filter = request.GET.get("plan", "all")
+    search_query = request.GET.get("search", "").strip()
+
+    # Base queryset
+    subscriptions = (
+        UserSubscription.objects.all()
+        .select_related("user", "plan")
+        .order_by("-created_at")
+    )
+
+    # Apply filters
+    if status_filter != "all":
+        if status_filter == "active":
+            subscriptions = subscriptions.filter(
+                status="active", expires_at__gt=timezone.now()
+            )
+        elif status_filter == "expiring_soon":
+            week_from_now = timezone.now() + timedelta(days=7)
+            subscriptions = subscriptions.filter(
+                status="active",
+                expires_at__gt=timezone.now(),
+                expires_at__lte=week_from_now,
+            )
+        else:
+            subscriptions = subscriptions.filter(status=status_filter)
+
+    if plan_filter != "all":
+        subscriptions = subscriptions.filter(plan_id=plan_filter)
+
+    if search_query:
+        subscriptions = subscriptions.filter(
+            models.Q(user__email__icontains=search_query)
+            | models.Q(user__username__icontains=search_query)
+            | models.Q(user__full_name__icontains=search_query)
+        )
+
+    # Pagination
+    paginator = Paginator(subscriptions, 25)
+    page_number = request.GET.get("page")
+    page_obj = paginator.get_page(page_number)
+
+    # Get statistics
+    total_subscriptions = UserSubscription.objects.count()
+    active_subscriptions = UserSubscription.objects.filter(
+        status="active", expires_at__gt=timezone.now()
+    ).count()
+    expiring_soon = UserSubscription.objects.filter(
+        status="active",
+        expires_at__gt=timezone.now(),
+        expires_at__lte=timezone.now() + timedelta(days=7),
+    ).count()
+
+    # Get plans for filter dropdown
+    plans = SubscriptionPlan.objects.filter(is_active=True).order_by("display_order")
+
+    context = {
+        "page_obj": page_obj,
+        "subscriptions": page_obj,
+        "status_filter": status_filter,
+        "plan_filter": plan_filter,
+        "search_query": search_query,
+        "plans": plans,
+        "total_subscriptions": total_subscriptions,
+        "active_subscriptions": active_subscriptions,
+        "expiring_soon": expiring_soon,
+    }
+
+    return render(request, "admin_dashboard/user_subscription_list.html", context)
+
+
+@login_required
+@requires_revenue_reader
+def user_subscription_detail(request, subscription_id):
+    """View subscription details - Revenue Reader+ access"""
+    from payment_integration.models import UserSubscription
+
+    subscription = get_object_or_404(
+        UserSubscription.objects.select_related("user", "plan"), id=subscription_id
+    )
+
+    # Calculate days remaining
+    if subscription.expires_at > timezone.now():
+        days_remaining = (subscription.expires_at - timezone.now()).days
+    else:
+        days_remaining = 0
+
+    # Get subscription history for this user
+    user_subscriptions = (
+        UserSubscription.objects.filter(user=subscription.user)
+        .select_related("plan")
+        .order_by("-created_at")[:10]
+    )
+
+    # Get user permissions for template
+    from .permissions import user_permissions as get_user_permissions
+
+    permissions_context = get_user_permissions(request)
+
+    context = {
+        "subscription": subscription,
+        "days_remaining": days_remaining,
+        "user_subscriptions": user_subscriptions,
+        "is_super_admin": request.user.is_superuser,
+        **permissions_context,
+    }
+
+    return render(request, "admin_dashboard/user_subscription_detail.html", context)
+
+
+@login_required
+@requires_revenue_reader
+def user_subscription_extend(request, subscription_id):
+    """Extend a user's subscription - Revenue Manager+ access"""
+    if request.method == "POST":
+        from payment_integration.models import UserSubscription
+        from payment_integration.services import BILLING_PERIOD_DAYS
+
+        # Check update permission
+        if not (
+            request.user.is_superuser
+            or check_role_permission(request.user, "revenue", "update")
+        ):
+            messages.error(
+                request, "You do not have permission to extend subscriptions."
+            )
+            return redirect(
+                "admin_dashboard:user_subscription_detail",
+                subscription_id=subscription_id,
+            )
+
+        subscription = get_object_or_404(UserSubscription, id=subscription_id)
+        days_to_extend = int(request.POST.get("days", 0))
+
+        if days_to_extend > 0:
+            # Extend from current expiry or now, whichever is later
+            base_date = max(subscription.expires_at, timezone.now())
+            subscription.expires_at = base_date + timedelta(days=days_to_extend)
+            subscription.status = "active"
+            subscription.save()
+
+            messages.success(
+                request,
+                f"Subscription extended by {days_to_extend} days until {subscription.expires_at.strftime('%Y-%m-%d')}",
+            )
+
+            # Log the action
+            logger.info(
+                f"Subscription {subscription_id} extended by {days_to_extend} days "
+                f"by admin {request.user.email}"
+            )
+        else:
+            messages.error(request, "Please enter a valid number of days to extend.")
+
+    return redirect(
+        "admin_dashboard:user_subscription_detail", subscription_id=subscription_id
+    )
+
+
+@login_required
+@requires_revenue_reader
+def user_subscription_cancel(request, subscription_id):
+    """Cancel a user's subscription - Revenue Manager+ access"""
+    if request.method == "POST":
+        from payment_integration.models import UserSubscription
+
+        # Check update permission
+        if not (
+            request.user.is_superuser
+            or check_role_permission(request.user, "revenue", "update")
+        ):
+            messages.error(
+                request, "You do not have permission to cancel subscriptions."
+            )
+            return redirect(
+                "admin_dashboard:user_subscription_detail",
+                subscription_id=subscription_id,
+            )
+
+        subscription = get_object_or_404(UserSubscription, id=subscription_id)
+        immediate = request.POST.get("immediate") == "true"
+
+        subscription.cancelled_at = timezone.now()
+        subscription.auto_renew = False
+
+        if immediate:
+            subscription.status = "cancelled"
+            subscription.expires_at = timezone.now()
+            messages.success(request, "Subscription cancelled immediately.")
+        else:
+            subscription.status = "cancelled"
+            messages.success(
+                request,
+                f"Subscription cancelled. Access continues until {subscription.expires_at.strftime('%Y-%m-%d')}",
+            )
+
+        subscription.save()
+
+        # Log the action
+        logger.info(
+            f"Subscription {subscription_id} cancelled (immediate={immediate}) "
+            f"by admin {request.user.email}"
+        )
+
+    return redirect(
+        "admin_dashboard:user_subscription_detail", subscription_id=subscription_id
+    )
+
+
+@login_required
+@requires_revenue_reader
+def user_subscription_delete(request, subscription_id):
+    """Delete a user's subscription record - Super Admin only"""
+    if request.method == "POST":
+        from payment_integration.models import UserSubscription
+
+        # Only super admin can delete subscription records
+        if not request.user.is_superuser:
+            messages.error(
+                request, "Only super admins can delete subscription records."
+            )
+            return redirect(
+                "admin_dashboard:user_subscription_detail",
+                subscription_id=subscription_id,
+            )
+
+        subscription = get_object_or_404(UserSubscription, id=subscription_id)
+        user_email = subscription.user.email
+        plan_name = subscription.plan.name
+
+        subscription.delete()
+
+        messages.success(
+            request,
+            f"Subscription for {user_email} ({plan_name}) has been deleted.",
+        )
+
+        # Log the action
+        logger.info(
+            f"Subscription {subscription_id} deleted by admin {request.user.email}"
+        )
+
+        return redirect("admin_dashboard:user_subscription_list")
+
+    return redirect(
+        "admin_dashboard:user_subscription_detail", subscription_id=subscription_id
+    )
 
 
 @login_required

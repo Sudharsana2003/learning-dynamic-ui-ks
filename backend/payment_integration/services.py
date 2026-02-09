@@ -1,13 +1,24 @@
 import logging
+from datetime import timedelta
 
 from django.db import transaction
+from django.utils import timezone
 
 from coin_management.services import CoinAccountService
 
-from .models import PurchaseOrder
+from .models import PurchaseOrder, UserSubscription
 from .revenuecat_service import RevenueCatService
 
 logger = logging.getLogger(__name__)
+
+# Billing period to days mapping
+BILLING_PERIOD_DAYS = {
+    "weekly": 7,
+    "monthly": 30,
+    "quarterly": 90,
+    "yearly": 365,
+    "lifetime": 36500,  # ~100 years
+}
 
 
 class PaymentService:
@@ -262,6 +273,327 @@ class PaymentService:
                     "completed_at": (
                         order.completed_at.isoformat() if order.completed_at else None
                     ),
+                }
+            )
+
+        return history
+
+
+class SubscriptionService:
+    """Service for handling subscription management"""
+
+    def __init__(self):
+        self.revenuecat = RevenueCatService()
+
+    def get_active_subscription(self, user):
+        """
+        Get user's active subscription if any.
+
+        Args:
+            user: User instance
+
+        Returns:
+            UserSubscription instance or None
+        """
+        return (
+            UserSubscription.objects.filter(
+                user=user,
+                status="active",
+                expires_at__gt=timezone.now(),
+            )
+            .select_related("plan")
+            .first()
+        )
+
+    def has_active_subscription(self, user):
+        """
+        Check if user has an active subscription.
+
+        Args:
+            user: User instance
+
+        Returns:
+            bool: True if user has active subscription
+        """
+        return self.get_active_subscription(user) is not None
+
+    def get_subscription_status(self, user):
+        """
+        Get detailed subscription status for a user.
+
+        Args:
+            user: User instance
+
+        Returns:
+            dict: Subscription status details
+        """
+        subscription = self.get_active_subscription(user)
+
+        if subscription:
+            days_remaining = (subscription.expires_at - timezone.now()).days
+            return {
+                "has_subscription": True,
+                "subscription_id": subscription.id,
+                "plan_name": subscription.plan.name,
+                "plan_id": subscription.plan.id,
+                "status": subscription.status,
+                "started_at": subscription.started_at.isoformat(),
+                "expires_at": subscription.expires_at.isoformat(),
+                "days_remaining": max(0, days_remaining),
+                "auto_renew": subscription.auto_renew,
+                "benefits": {
+                    "ad_free": subscription.plan.ad_free,
+                    "early_access": subscription.plan.early_access,
+                    "exclusive_content": subscription.plan.exclusive_content,
+                    "monthly_coin_grant": subscription.plan.monthly_coin_grant,
+                },
+            }
+
+        return {
+            "has_subscription": False,
+            "subscription_id": None,
+            "plan_name": None,
+            "plan_id": None,
+            "status": None,
+            "started_at": None,
+            "expires_at": None,
+            "days_remaining": 0,
+            "auto_renew": False,
+            "benefits": None,
+        }
+
+    @transaction.atomic
+    def create_subscription(
+        self,
+        user,
+        plan,
+        revenuecat_subscriber_id="",
+        original_transaction_id="",
+        purchased_at=None,
+        expires_at=None,
+    ):
+        """
+        Create or renew a subscription for a user.
+
+        Args:
+            user: User instance
+            plan: SubscriptionPlan instance
+            revenuecat_subscriber_id: RevenueCat subscriber ID
+            original_transaction_id: Store transaction ID
+            purchased_at: When the subscription was purchased
+            expires_at: When the subscription expires (optional, calculated if not provided)
+
+        Returns:
+            UserSubscription instance
+        """
+        now = timezone.now()
+        started_at = purchased_at or now
+
+        # Calculate expiration if not provided
+        if not expires_at:
+            days = BILLING_PERIOD_DAYS.get(plan.billing_period, 30)
+            expires_at = started_at + timedelta(days=days)
+
+        # Check for existing active subscription
+        existing = self.get_active_subscription(user)
+        if existing:
+            # If same plan, extend the subscription
+            if existing.plan_id == plan.id:
+                existing.expires_at = expires_at
+                existing.auto_renew = True
+                existing.save()
+                logger.info(
+                    f"Extended subscription for user {user.email} "
+                    f"to {expires_at.isoformat()}"
+                )
+                return existing
+            else:
+                # Different plan - cancel old and create new
+                existing.status = "cancelled"
+                existing.cancelled_at = now
+                existing.save()
+                logger.info(
+                    f"Cancelled old subscription {existing.id} for user {user.email}"
+                )
+
+        # Create new subscription
+        subscription = UserSubscription.objects.create(
+            user=user,
+            plan=plan,
+            status="active",
+            started_at=started_at,
+            expires_at=expires_at,
+            revenuecat_subscriber_id=revenuecat_subscriber_id,
+            original_transaction_id=original_transaction_id,
+            auto_renew=True,
+        )
+
+        logger.info(
+            f"Created subscription {subscription.id} for user {user.email} "
+            f"- Plan: {plan.name}, Expires: {expires_at.isoformat()}"
+        )
+
+        return subscription
+
+    @transaction.atomic
+    def renew_subscription(self, subscription, new_expires_at=None):
+        """
+        Renew an existing subscription.
+
+        Args:
+            subscription: UserSubscription instance
+            new_expires_at: New expiration date (optional)
+
+        Returns:
+            Updated UserSubscription instance
+        """
+        if not new_expires_at:
+            days = BILLING_PERIOD_DAYS.get(subscription.plan.billing_period, 30)
+            new_expires_at = subscription.expires_at + timedelta(days=days)
+
+        subscription.expires_at = new_expires_at
+        subscription.status = "active"
+        subscription.auto_renew = True
+        subscription.save()
+
+        logger.info(
+            f"Renewed subscription {subscription.id} for user {subscription.user.email} "
+            f"until {new_expires_at.isoformat()}"
+        )
+
+        return subscription
+
+    @transaction.atomic
+    def cancel_subscription(self, subscription, immediate=False):
+        """
+        Cancel a subscription.
+
+        Args:
+            subscription: UserSubscription instance
+            immediate: If True, expire immediately; if False, let it run until expires_at
+
+        Returns:
+            Updated UserSubscription instance
+        """
+        subscription.cancelled_at = timezone.now()
+        subscription.auto_renew = False
+
+        if immediate:
+            subscription.status = "cancelled"
+            subscription.expires_at = timezone.now()
+        else:
+            # Will expire at the end of current period
+            subscription.status = "cancelled"
+
+        subscription.save()
+
+        logger.info(
+            f"Cancelled subscription {subscription.id} for user {subscription.user.email} "
+            f"- Immediate: {immediate}"
+        )
+
+        return subscription
+
+    @transaction.atomic
+    def expire_subscription(self, subscription):
+        """
+        Mark a subscription as expired.
+
+        Args:
+            subscription: UserSubscription instance
+
+        Returns:
+            Updated UserSubscription instance
+        """
+        subscription.status = "expired"
+        subscription.auto_renew = False
+        subscription.save()
+
+        logger.info(
+            f"Expired subscription {subscription.id} for user {subscription.user.email}"
+        )
+
+        return subscription
+
+    @transaction.atomic
+    def set_grace_period(self, subscription):
+        """
+        Set subscription to grace period (billing issue).
+
+        Args:
+            subscription: UserSubscription instance
+
+        Returns:
+            Updated UserSubscription instance
+        """
+        subscription.status = "grace_period"
+        subscription.save()
+
+        logger.info(
+            f"Set grace period for subscription {subscription.id} "
+            f"- User: {subscription.user.email}"
+        )
+
+        return subscription
+
+    def check_content_access(self, user):
+        """
+        Check if user has access to premium content.
+
+        Args:
+            user: User instance
+
+        Returns:
+            dict: Access status and details
+        """
+        subscription = self.get_active_subscription(user)
+
+        if subscription:
+            return {
+                "has_access": True,
+                "access_type": "subscription",
+                "plan_name": subscription.plan.name,
+                "expires_at": subscription.expires_at.isoformat(),
+            }
+
+        return {
+            "has_access": False,
+            "access_type": None,
+            "plan_name": None,
+            "expires_at": None,
+        }
+
+    def get_subscription_history(self, user, limit=10):
+        """
+        Get user's subscription history.
+
+        Args:
+            user: User instance
+            limit: Maximum number of subscriptions to return
+
+        Returns:
+            List of subscription data
+        """
+        subscriptions = (
+            UserSubscription.objects.filter(user=user)
+            .select_related("plan")
+            .order_by("-created_at")[:limit]
+        )
+
+        history = []
+        for sub in subscriptions:
+            history.append(
+                {
+                    "subscription_id": sub.id,
+                    "plan_name": sub.plan.name,
+                    "plan_id": sub.plan.id,
+                    "status": sub.status,
+                    "started_at": sub.started_at.isoformat(),
+                    "expires_at": sub.expires_at.isoformat(),
+                    "cancelled_at": (
+                        sub.cancelled_at.isoformat() if sub.cancelled_at else None
+                    ),
+                    "auto_renew": sub.auto_renew,
                 }
             )
 

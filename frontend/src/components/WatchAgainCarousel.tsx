@@ -13,6 +13,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { WatchAgainSeries } from '../api/continueWatching';
 import { cardTypography } from '../theme/typography';
+import { scaleSize } from '@/utils/responsiveUtils';
 import { useTheme } from '../contexts/ThemeContext';
 
 interface WatchAgainCarouselProps {
@@ -100,8 +101,10 @@ export const WatchAgainCarousel: React.FC<WatchAgainCarouselProps> = ({
               </View>
 
               {/* Episode Info */}
-              <View style={styles.episodeOverlay}>
-                <GlobalText style={styles.restartEpisodeText}>
+              <View
+                style={[styles.episodeOverlay, { backgroundColor: colors.background.secondary }]}
+              >
+                <GlobalText style={[styles.restartEpisodeText, { color: colors.text.primary }]}>
                   Restart: Episode {item.first_episode.episode_number}
                 </GlobalText>
               </View>
@@ -138,7 +141,7 @@ const styles = StyleSheet.create({
     marginHorizontal: 16,
   },
   scrollContainer: {
-    paddingHorizontal: 12,
+    paddingHorizontal: scaleSize(10),
   },
   seriesCard: {
     width: ITEM_WIDTH,
@@ -184,15 +187,14 @@ const styles = StyleSheet.create({
   },
   episodeOverlay: {
     position: 'absolute',
-    bottom: 12,
-    left: 12,
-    right: 12,
+    bottom: 8,
+    left: 8,
+    paddingHorizontal: scaleSize(8),
+    paddingVertical: scaleSize(4),
+    borderRadius: 5,
   },
   restartEpisodeText: {
-    ...cardTypography.overlayText,
-    textShadowColor: 'rgba(0,0,0,0.5)',
-    textShadowOffset: { width: 1, height: 1 },
-    textShadowRadius: 2,
+    ...cardTypography.episodeTitle,
   },
   seriesInfo: {
     marginTop: 8,

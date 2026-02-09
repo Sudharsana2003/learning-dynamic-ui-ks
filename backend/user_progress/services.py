@@ -64,7 +64,10 @@ class EpisodeUnlockService:
                 account_service = CoinAccountService()
                 if unlock_method == "coins":
                     account_service.spend_coins(
-                        user, coins_to_spend, f"Unlocked episode: {episode.title}"
+                        user,
+                        coins_to_spend,
+                        f"Unlocked episode: {episode.title}",
+                        episode=episode,
                     )
                 elif unlock_method == "admin":
                     # Admin unlocks don't deduct from user, handled separately
@@ -194,9 +197,11 @@ class EpisodeUnlockService:
         - user_balance: Current coin balance
         - can_afford: Whether user can afford to unlock
         - already_unlocked: Whether episode is already unlocked
+        - has_subscription: Whether user has active subscription
         """
         from coin_management.services import CoinAccountService
         from contents.models import Episode
+        from payment_integration.services import SubscriptionService
 
         try:
             episode = Episode.objects.get(id=episode_id, is_active=True)
@@ -206,6 +211,22 @@ class EpisodeUnlockService:
                 "access_reason": "Episode not found or not available",
                 "can_afford": False,
                 "already_unlocked": False,
+                "has_subscription": False,
+            }
+
+        # Check if user has active subscription (premium access)
+        subscription_service = SubscriptionService()
+        active_subscription = subscription_service.get_active_subscription(user)
+
+        if active_subscription:
+            return {
+                "has_access": True,
+                "access_reason": "Premium subscription active",
+                "can_afford": True,
+                "already_unlocked": False,
+                "has_subscription": True,
+                "subscription_plan": active_subscription.plan.name,
+                "subscription_expires_at": active_subscription.expires_at.isoformat(),
             }
 
         # Check if already unlocked
@@ -219,6 +240,7 @@ class EpisodeUnlockService:
                 "access_reason": "Already unlocked",
                 "can_afford": True,
                 "already_unlocked": True,
+                "has_subscription": False,
                 "unlock_method": existing_unlock.unlock_method,
                 "unlocked_at": existing_unlock.unlocked_at,
             }
@@ -230,6 +252,7 @@ class EpisodeUnlockService:
                 "access_reason": "Free episode",
                 "can_afford": True,
                 "already_unlocked": False,
+                "has_subscription": False,
             }
 
         # Check user's coin balance for paid episodes
@@ -249,6 +272,7 @@ class EpisodeUnlockService:
             "user_balance": user_balance,
             "can_afford": can_afford,
             "already_unlocked": False,
+            "has_subscription": False,
             "coin_cost": episode.coin_cost,
         }
 

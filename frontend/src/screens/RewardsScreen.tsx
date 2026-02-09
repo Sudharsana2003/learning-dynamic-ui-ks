@@ -8,11 +8,13 @@ import {
   SafeAreaView,
   Modal,
 } from 'react-native';
-import { scaleSize } from '../utils/responsiveUtils';
+import { scaleSize, scaleFontSize } from '../utils/responsiveUtils';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '../contexts/ThemeContext';
 import { useNavigation } from '@react-navigation/native';
+import BackButton from '@/components/StyledBackButton';
+import GlobalText from '../components/common/GlobalText';
 
 import LoginIcon from '../assets/RewardsScreen/login.svg';
 import BellIcon from '../assets/RewardsScreen/bell.svg';
@@ -22,7 +24,6 @@ import FBIcon from '../assets/RewardsScreen/fb.svg';
 import TwitterIcon from '../assets/RewardsScreen/twitter.svg';
 import TickIcon from '../assets/RewardsScreen/tick.svg';
 import CoinIcon from '../assets/RewardsScreen/coin.svg';
-import BackIcon from '../assets/RewardsScreen/LeftArrow.svg';
 
 import RewardsClaimedPopUp from '../screens/RewardsClaimedPopUp';
 import ComingSoonPopup from '../components/common/ComingSoonPopup';
@@ -44,18 +45,10 @@ const RewardsScreen = () => {
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
         {/* Header Section */}
         <View style={styles.header}>
-          <TouchableOpacity activeOpacity={0.7} onPress={() => navigation.goBack()}>
-            <BackIcon
-              width={scaleSize(24)}
-              height={scaleSize(24)}
-              fill={themeTextColor}
-              color={themeTextColor}
-            />
-          </TouchableOpacity>
-
-          <Text style={[styles.headerTitle, { color: themeTextColor }]}>
+          <BackButton onPress={() => navigation.goBack()} color={themeTextColor} />
+          <GlobalText style={[styles.headerTitle, { color: themeTextColor }]}>
             {t('rewards_screen.header.title')}
-          </Text>
+          </GlobalText>
         </View>
 
         {/* Balance Section */}
@@ -279,25 +272,25 @@ const TaskItem = ({ Icon, title, reward, btnText, themeTextColor, bgColor, onPre
 const styles = StyleSheet.create({
   container: { flex: 1 },
   scrollContent: {
-    paddingHorizontal: scaleSize(16),
-    paddingTop: scaleSize(10),
+    paddingTop: scaleSize(16),
     paddingBottom: scaleSize(40),
   },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: scaleSize(6),
-    height: scaleSize(24),
+    justifyContent: 'flex-start',
+    paddingHorizontal: scaleSize(16),
+    paddingBottom: scaleSize(6),
   },
   headerTitle: {
-    fontFamily: 'Roboto',
-    fontWeight: '600',
-    fontSize: scaleSize(20),
-    marginLeft: scaleSize(20),
+    fontSize: scaleFontSize(20),
+    fontWeight: '500',
+    marginLeft: scaleSize(12),
   },
   balanceSection: {
     flexDirection: 'row',
     alignItems: 'center',
+    paddingHorizontal: scaleSize(16),
     marginTop: scaleSize(10),
     marginBottom: scaleSize(20),
   },
@@ -309,7 +302,13 @@ const styles = StyleSheet.create({
     marginBottom: scaleSize(8),
   },
   balanceLabel: { fontFamily: 'Roboto', fontWeight: '400', fontSize: scaleSize(14) },
-  frame1: { width: '100%', borderRadius: 6, padding: scaleSize(16), marginBottom: scaleSize(24) },
+  frame1: {
+    width: '100%',
+    borderRadius: 6,
+    padding: scaleSize(16),
+    marginBottom: scaleSize(24),
+    marginHorizontal: scaleSize(16),
+  },
   checkInText: {
     fontFamily: 'Roboto',
     fontSize: scaleSize(16),
@@ -355,6 +354,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     fontSize: scaleSize(20),
     marginBottom: scaleSize(16),
+    paddingHorizontal: scaleSize(16),
   },
   taskContainer: {
     width: '100%',
@@ -363,7 +363,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 12,
+    paddingHorizontal: scaleSize(16),
+    marginHorizontal: scaleSize(16),
     marginBottom: 16,
   },
   taskLeftSection: { flexDirection: 'row', alignItems: 'center' },

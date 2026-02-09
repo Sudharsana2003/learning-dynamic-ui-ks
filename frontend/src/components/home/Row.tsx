@@ -58,8 +58,8 @@ const Row = React.memo(function Row({
 
   const renderCard = useCallback(
     ({ item }: ListRenderItemInfo<Show>) => {
-      // Use EnhancedShowCard for "enhanced" variant, regular ShowCard otherwise
-      if (variant === 'enhanced') {
+      // Use EnhancedShowCard for "enhanced" and "comingSoon" variants
+      if (variant === 'enhanced' || variant === 'comingSoon') {
         return (
           <EnhancedShowCard
             show={item}
