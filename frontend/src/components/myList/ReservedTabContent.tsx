@@ -131,7 +131,7 @@ const ReservedTabContent: React.FC<Props> = ({
                 thumbnail: show.thumbnail || undefined,
                 genre: show.genre || undefined,
                 is_coming_soon: show.is_coming_soon,
-                description: '',
+                description: show.description || '',
                 episode_count: show.episode_count || 0,
                 reserved_count: show.reserved_count || 0,
               };

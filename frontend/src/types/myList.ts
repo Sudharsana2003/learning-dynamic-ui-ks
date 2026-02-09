@@ -43,6 +43,7 @@ export type ReservationItem = {
   show: {
     id: number;
     title: string;
+    description?: string | null;
     thumbnail?: string | null;
     genre?: { id?: number; name?: string } | null;
     is_coming_soon?: boolean;
