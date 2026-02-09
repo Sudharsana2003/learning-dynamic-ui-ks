@@ -33,10 +33,10 @@
 
                     <div class="row">
                         <div class="col-md-6 mb-3">
-                            <label for="order" class="form-label">Display Order</label>
+                            <label for="order" class="form-label">Display Order <span class="text-muted">(Auto-assigned)</span></label>
                             <input type="number" class="form-control" id="order" name="order"
-                                   value="{{ trailer.order }}" min="0">
-                            <div class="form-text">Lower numbers appear first (0 = first)</div>
+                                   value="{{ trailer.order }}" readonly>
+                            <div class="form-text">Display order is automatically managed. Current order: #{{ trailer.order }}</div>
                         </div>
                     </div>
 

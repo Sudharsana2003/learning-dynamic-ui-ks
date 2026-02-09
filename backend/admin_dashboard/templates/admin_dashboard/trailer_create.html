@@ -23,7 +23,7 @@
                 </h5>
             </div>
             <div class="card-body">
-                <form method="post" novalidate id="trailerForm" data-unsaved-guard>
+                <form method="post" novalidate id="trailerForm">
                     {% csrf_token %}
 
                     <!-- Trailer Settings -->
@@ -33,9 +33,9 @@
 
                     <div class="row">
                         <div class="col-md-6 mb-3">
-                            <label for="order" class="form-label">Display Order</label>
-                            <input type="number" class="form-control" id="order" name="order" value="0" min="0">
-                            <div class="form-text">Lower numbers appear first (0 = first)</div>
+                            <label for="order" class="form-label">Display Order <span class="text-muted">(Auto-assigned)</span></label>
+                            <input type="number" class="form-control" id="order" name="order" value="{{ next_order }}" readonly>
+                            <div class="form-text">Will be automatically assigned as order #{{ next_order }}. Lower numbers appear first.</div>
                         </div>
                     </div>
 

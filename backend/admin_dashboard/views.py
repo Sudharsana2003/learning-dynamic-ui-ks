@@ -2115,13 +2115,23 @@ def trailer_create(request, show_id):
     if request.method == "POST":
         try:
             with transaction.atomic():
-                # Get and normalize inputs
-                order = int(request.POST.get("order", 0))
+                # Get display order - default to next sequential number
+                if request.POST.get("order"):
+                    order = int(request.POST.get("order"))
+                else:
+                    # Auto-calculate next order number
+                    max_order = show.trailers.aggregate(models.Max("order"))[
+                        "order__max"
+                    ]
+                    order = (max_order + 1) if max_order is not None else 0
+
+                # Get is_active - default to True if not provided
+                is_active = request.POST.get("is_active", "on") == "on"
 
                 trailer = Trailer.objects.create(
                     show=show,
                     order=order,
-                    is_active=request.POST.get("is_active") == "on",
+                    is_active=is_active,
                 )
 
                 messages.success(
@@ -2148,9 +2158,14 @@ def trailer_create(request, show_id):
         except Exception as e:
             messages.error(request, f"Failed to create trailer: {str(e)}")
 
+    # Calculate next order number for display
+    max_order = show.trailers.aggregate(models.Max("order"))["order__max"]
+    next_order = (max_order + 1) if max_order is not None else 0
+
     context = {
         "show": show,
         "user_role": get_user_role(request.user),
+        "next_order": next_order,
     }
     return render(request, "admin_dashboard/trailer_create.html", context)
 
