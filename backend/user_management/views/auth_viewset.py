@@ -19,6 +19,7 @@ from django.db import transaction
 from django.http import JsonResponse
 from django.utils import timezone
 
+from core.cache import cache_user_api
 from core.posthog_client import capture_event, identify_user
 from language.models import Language
 from user_management.app_integrity import verify_request_integrity
@@ -835,6 +836,7 @@ def update_theme(request):
 
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
+@cache_user_api(ttl=600)
 def get_user_profile(request):
     """Get current user's profile information"""
     serializer = UserProfileSerializer(request.user, context={"request": request})

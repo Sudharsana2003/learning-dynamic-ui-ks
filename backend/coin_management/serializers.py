@@ -27,6 +27,16 @@ class UserCoinSerializer(serializers.ModelSerializer):
         ]
 
 
+class UserCoinBalanceSerializer(serializers.Serializer):
+    """Serializer for cached user balance with metadata"""
+
+    user_id = serializers.IntegerField()
+    balance = serializers.DecimalField(max_digits=10, decimal_places=2)
+    currency = serializers.CharField(default="coins")
+    last_transaction_date = serializers.DateTimeField(required=False, allow_null=True)
+    cached = serializers.BooleanField(default=False)
+
+
 class CoinTransactionSerializer(serializers.ModelSerializer):
     """Serializer for coin transactions"""
 

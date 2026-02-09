@@ -18,6 +18,17 @@ class GenreSerializer(serializers.ModelSerializer):
         return get_translated_field_value(obj, "name")
 
 
+class ShowMetadataSerializer(serializers.Serializer):
+    """Serializer for cached show metadata aggregations"""
+
+    show_id = serializers.IntegerField()
+    episode_count = serializers.IntegerField()
+    total_views = serializers.IntegerField(default=0)
+    average_rating = serializers.FloatField(default=0.0)
+    is_active = serializers.BooleanField()
+    last_updated = serializers.DateTimeField(required=False, allow_null=True)
+
+
 class ShowSerializer(serializers.ModelSerializer):
     genre = GenreSerializer(read_only=True)
     episode_count = serializers.SerializerMethodField(read_only=True)

@@ -12,4 +12,6 @@ class CoreConfig(AppConfig):
         register_jwt_patched_signal()
 
         # Import signals to register them
+        # Import cache invalidation signals
+        import core.cache.signals  # noqa: F401
         import core.signals  # noqa: F401

@@ -21,6 +21,7 @@ from coin_management.services import CoinAccountService
 from contents.bunny_stream_utils import BunnyStreamClient
 from contents.models import Episode, Show
 from contents.serializers import ShowListSerializer
+from core.cache import cache_user_api
 from core.posthog_client import capture_event
 
 from .models import (
@@ -1325,6 +1326,7 @@ class UserVideoHistoryView(APIView):
 
     permission_classes = [IsAuthenticated]
 
+    @cache_user_api(ttl=3600)
     def get(self, request):
         """Get user's video viewing history with access to re-watch
 
@@ -1785,6 +1787,7 @@ class UserProgressStatsView(APIView):
 class HomeScreenView(APIView):
     permission_classes = [IsAuthenticated]
 
+    @cache_user_api(ttl=3600)  # 1 hour cache for home screen data
     def get(self, request):
         # Activate translation based on request language
         from utils.translation_utils import (
@@ -2532,6 +2535,7 @@ class FollowingShowsView(APIView):
     permission_classes = [IsAuthenticated]
 
     # GET /following/shows/
+    @cache_user_api(ttl=3600)  # 1 hour cache for following shows
     def get(self, request):
         saved_qs = (
             SavedShow.objects.filter(
@@ -2660,6 +2664,7 @@ class FollowingShowsActionsViewSet(viewsets.GenericViewSet):
 
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
+@cache_user_api(ttl=3600)  # 1 hour cache for continue watching episodes
 def continue_watching_episodes(request):
     """Returns episodes for continue watching based on: most recent episode is NOT last OR is last but NOT completed"""
     limit = int(request.GET.get("limit", 10))
@@ -2788,6 +2793,7 @@ def continue_watching_episodes(request):
 
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
+@cache_user_api(ttl=3600)  # 1 hour cache for continue watching series
 def continue_watching_series(request):
     """Returns series for continue watching based on: most recent episode is NOT last OR is last but NOT completed"""
     limit = int(request.GET.get("limit", 6))
