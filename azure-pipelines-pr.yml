@@ -77,6 +77,8 @@ stages:
               python -m venv .venv
               source .venv/bin/activate
               python -m pip install --upgrade pip
+              python -m pip install --upgrade --no-cache-dir pip setuptools wheel
+              python -m pip install --force-reinstall --no-cache-dir setuptools wheel
               pip install -r requirements.txt
               pip install -r requirements-dev.txt
               echo "Verifying Django installation..."
