@@ -1,5 +1,6 @@
 import json
 import logging
+from datetime import timezone as dt_timezone
 
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
@@ -8,7 +9,6 @@ from rest_framework.views import APIView
 
 from django.conf import settings
 from django.shortcuts import get_object_or_404
-from django.utils import timezone
 from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import csrf_exempt
 
@@ -793,6 +793,9 @@ class RevenueCatWebhookView(APIView):
             f"📥 Processing subscription purchase - User: {app_user_id}, "
             f"Product: {product_id}"
         )
+        logger.info(
+            f"🔍 Raw expires_date from webhook: {expires_date} (type: {type(expires_date).__name__})"
+        )
 
         try:
             user = User.objects.get(id=app_user_id)
@@ -804,13 +807,19 @@ class RevenueCatWebhookView(APIView):
                 if isinstance(expires_date, (int, float)):
                     # Milliseconds timestamp
                     expires_at = datetime.fromtimestamp(
-                        expires_date / 1000, tz=timezone.utc
+                        expires_date / 1000, tz=dt_timezone.utc
                     )
+                    logger.info(f"📅 Parsed expiration from timestamp: {expires_at}")
                 else:
                     # ISO string
                     expires_at = datetime.fromisoformat(
                         str(expires_date).replace("Z", "+00:00")
                     )
+                    logger.info(f"📅 Parsed expiration from ISO string: {expires_at}")
+            else:
+                logger.warning(
+                    "⚠️  No expiration date in webhook - will use plan default"
+                )
 
             subscription_service = SubscriptionService()
             subscription = subscription_service.create_subscription(
@@ -880,7 +889,7 @@ class RevenueCatWebhookView(APIView):
             if expires_date:
                 if isinstance(expires_date, (int, float)):
                     new_expires_at = datetime.fromtimestamp(
-                        expires_date / 1000, tz=timezone.utc
+                        expires_date / 1000, tz=dt_timezone.utc
                     )
                 else:
                     new_expires_at = datetime.fromisoformat(
@@ -1069,7 +1078,7 @@ class RevenueCatWebhookView(APIView):
             if expires_date:
                 if isinstance(expires_date, (int, float)):
                     expires_at = datetime.fromtimestamp(
-                        expires_date / 1000, tz=timezone.utc
+                        expires_date / 1000, tz=dt_timezone.utc
                     )
                 else:
                     expires_at = datetime.fromisoformat(
