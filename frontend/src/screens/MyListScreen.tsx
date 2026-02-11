@@ -624,21 +624,34 @@ export default function MyListScreen() {
                   })}
                 </View>
               </View>
-              <TouchableOpacity
+              <View
                 style={{
                   padding: scaleSize(12),
                   justifyContent: 'center',
                   alignItems: 'center',
                 }}
-                onPress={enterChoose}
-                activeOpacity={0.7}
               >
-                <MenuIcon
-                  height={scaleSize(22)}
-                  width={scaleSize(22)}
-                  color={colors.icon.secondary}
-                />
-              </TouchableOpacity>
+                {tabKey !== 'following' ? (
+                  <TouchableOpacity
+                    onPress={enterChoose}
+                    activeOpacity={0.7}
+                    hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                  >
+                    <MenuIcon
+                      height={scaleSize(22)}
+                      width={scaleSize(22)}
+                      color={colors.icon.secondary}
+                    />
+                  </TouchableOpacity>
+                ) : (
+                  <View
+                    style={{
+                      width: scaleSize(22),
+                      height: scaleSize(22),
+                    }}
+                  />
+                )}
+              </View>
             </View>
           );
         }}
