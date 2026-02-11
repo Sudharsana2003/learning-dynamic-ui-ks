@@ -377,6 +377,9 @@ export default function App() {
     const registerTokens = async () => {
       if (!mounted || registrationInProgress) return;
 
+      const { status } = await Notifications.getPermissionsAsync();
+      if (status === 'denied') return;
+
       registrationInProgress = true;
       try {
         const notificationsEnabled = await syncNotificationPreferenceFromServer();

@@ -15,7 +15,6 @@ import {
   Modal,
 } from 'react-native';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
-import * as ImagePicker from 'expo-image-picker';
 import { GlobalText } from '../components/common/GlobalText';
 import { scaleSize } from '../utils/responsiveUtils';
 import { typography } from '../theme/typography';
@@ -179,6 +178,7 @@ const ChatScreen: React.FC = () => {
 
   const handleImagePick = async () => {
     try {
+      const ImagePicker = await import('expo-image-picker');
       const permissionResult = await ImagePicker.requestMediaLibraryPermissionsAsync();
 
       if (!permissionResult.granted) {

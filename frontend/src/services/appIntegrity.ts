@@ -85,6 +85,13 @@ export class AppIntegrityService {
   private async _performInitialization(): Promise<boolean> {
     console.log('🔐 [AppIntegrity] Starting initialization for platform:', Platform.OS);
 
+    // Skip initialization in development mode
+    if (__DEV__) {
+      console.log('⚠️ [AppIntegrity] Skipping initialization in development mode');
+      this.isInitialized = false;
+      return false;
+    }
+
     try {
       if (Platform.OS === 'ios') {
         console.log('🔐 [AppIntegrity] Initializing iOS App Attest...');
@@ -189,6 +196,16 @@ export class AppIntegrityService {
       'Context:',
       context
     );
+
+    // Skip App Integrity in development mode
+    if (__DEV__) {
+      console.log('⚠️ [AppIntegrity] Skipping token generation in development mode');
+      return {
+        isSupported: false,
+        platform: Platform.OS as 'ios' | 'android',
+        error: 'Disabled in development mode',
+      };
+    }
 
     try {
       // Ensure service is initialized

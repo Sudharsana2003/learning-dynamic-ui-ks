@@ -4,7 +4,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import * as ImagePicker from 'expo-image-picker';
 import GlobalText from '../components/common/GlobalText';
 import BottomSheet from '../components/common/BottomSheet';
 import BackButton from '../components/StyledBackButton';
@@ -52,6 +51,7 @@ const ProfilePictureScreen = () => {
   };
 
   const requestCameraPermission = async (): Promise<boolean> => {
+    const ImagePicker = await import('expo-image-picker');
     const { status } = await ImagePicker.requestCameraPermissionsAsync();
     if (status !== 'granted') {
       showPopupWithAutoClose({
@@ -69,6 +69,7 @@ const ProfilePictureScreen = () => {
   };
 
   const requestGalleryPermission = async (): Promise<boolean> => {
+    const ImagePicker = await import('expo-image-picker');
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (status !== 'granted') {
       showPopupWithAutoClose({
@@ -97,6 +98,7 @@ const ProfilePictureScreen = () => {
     if (!hasPermission) return;
 
     try {
+      const ImagePicker = await import('expo-image-picker');
       const result = await ImagePicker.launchCameraAsync({
         mediaTypes: ImagePicker.MediaTypeOptions.Images,
         allowsEditing: true,
@@ -129,6 +131,7 @@ const ProfilePictureScreen = () => {
     if (!hasPermission) return;
 
     try {
+      const ImagePicker = await import('expo-image-picker');
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ImagePicker.MediaTypeOptions.Images,
         allowsEditing: true,
