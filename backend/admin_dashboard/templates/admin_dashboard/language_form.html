@@ -34,7 +34,7 @@
                                value="{% if is_edit %}{{ language.code }}{% elif form_data %}{{ form_data.code }}{% endif %}"
                                required maxlength="5" pattern="[a-z]{2,5}"
                                style="text-transform: lowercase;" autofocus
-                               {% if is_edit and not user_permissions.content.can_update %}disabled readonly{% elif not is_edit and not user_permissions.content.can_create %}disabled readonly{% endif %}>
+                               {% if is_readonly %}disabled readonly{% elif is_edit and not user_permissions.content.can_update %}disabled readonly{% elif not is_edit and not user_permissions.content.can_create %}disabled readonly{% endif %}>
                         <small class="form-text text-muted">
                             ISO 639 language code (2-5 lowercase letters, e.g., "en", "hi", "ta", "kn")
                         </small>
@@ -48,7 +48,7 @@
                         <input type="text" class="form-control" id="name" name="name"
                                value="{% if is_edit %}{{ language.name }}{% elif form_data %}{{ form_data.name }}{% endif %}"
                                required maxlength="50"
-                               {% if is_edit and not user_permissions.content.can_update %}disabled readonly{% elif not is_edit and not user_permissions.content.can_create %}disabled readonly{% endif %}>
+                               {% if is_readonly %}disabled readonly{% elif is_edit and not user_permissions.content.can_update %}disabled readonly{% elif not is_edit and not user_permissions.content.can_create %}disabled readonly{% endif %}>
                         <small class="form-text text-muted">
                             English name of the language (e.g., "Hindi", "Tamil", "Kannada")
                         </small>
@@ -62,7 +62,7 @@
                         <input type="text" class="form-control" id="native_name" name="native_name"
                                value="{% if is_edit %}{{ language.native_name }}{% elif form_data %}{{ form_data.native_name }}{% endif %}"
                                maxlength="50"
-                               {% if is_edit and not user_permissions.content.can_update %}disabled readonly{% elif not is_edit and not user_permissions.content.can_create %}disabled readonly{% endif %}>
+                               {% if is_readonly %}disabled readonly{% elif is_edit and not user_permissions.content.can_update %}disabled readonly{% elif not is_edit and not user_permissions.content.can_create %}disabled readonly{% endif %}>
                         <small class="form-text text-muted">
                             Name in native script (e.g., "हिंदी", "தமிழ்", "ಕನ್ನಡ"). If left blank, English name will be used.
                         </small>
@@ -75,19 +75,19 @@
                         <div class="mb-2">
                             <img src="{{ language.image.url }}" alt="{{ language.name }}"
                                  style="max-width: 200px; max-height: 200px; object-fit: cover; border-radius: 8px;">
-                            <p class="text-muted small mt-1">Current image{% if user_permissions.content.can_update %} (upload a new one to replace){% endif %}</p>
+                            <p class="text-muted small mt-1">Current image{% if not is_readonly and user_permissions.content.can_update %} (upload a new one to replace){% endif %}</p>
                         </div>
                         {% endif %}
                         <input type="file" class="form-control" id="image" name="image"
                                accept="image/*"
-                               {% if is_edit and not user_permissions.content.can_update %}disabled{% elif not is_edit and not user_permissions.content.can_create %}disabled{% endif %}>
+                               {% if is_readonly %}disabled{% elif is_edit and not user_permissions.content.can_update %}disabled{% elif not is_edit and not user_permissions.content.can_create %}disabled{% endif %}>
                         <small class="form-text text-muted">
                             Upload a flag or icon for this language (PNG, JPG, WebP - recommended size: 200x200px)
                         </small>
                     </div>
 
                     <!-- Actions -->
-                    {% include 'admin_dashboard/partials/_form_actions.html' with cancel_url="admin_dashboard:language_list" is_edit=is_edit entity_name="Language" can_update=user_permissions.content.can_update can_create=user_permissions.content.can_create %}
+                    {% include 'admin_dashboard/partials/_form_actions.html' with cancel_url="admin_dashboard:language_list" is_edit=is_edit entity_name="Language" can_update=user_permissions.content.can_update can_create=user_permissions.content.can_create is_readonly=is_readonly %}
                 </form>
             </div>
         </div>

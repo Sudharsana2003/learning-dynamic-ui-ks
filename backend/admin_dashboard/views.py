@@ -3324,8 +3324,11 @@ def export_purchase_orders(request):
         # Get filter parameters (same as purchase_list)
         status_filter = request.GET.get("status", "all")
         platform_filter = request.GET.get("platform", "all")
-        date_filter = request.GET.get("date_range", "all")
         package_filter = request.GET.get("package", "all")
+        date_range_type = request.GET.get("date_range_type", "all")
+        days = request.GET.get("days", "all")
+        date_from_str = request.GET.get("date_from", "")
+        date_to_str = request.GET.get("date_to", "")
 
         orders = (
             PurchaseOrder.objects.all()
@@ -3343,16 +3346,41 @@ def export_purchase_orders(request):
         if package_filter != "all":
             orders = orders.filter(package_id=package_filter)
 
-        if date_filter != "all":
-            if date_filter == "today":
-                start_date = timezone.now().date()
-                orders = orders.filter(created_at__date=start_date)
-            elif date_filter == "week":
-                start_date = timezone.now() - timedelta(days=7)
-                orders = orders.filter(created_at__gte=start_date)
-            elif date_filter == "month":
-                start_date = timezone.now() - timedelta(days=30)
-                orders = orders.filter(created_at__gte=start_date)
+        # Apply date filter (same logic as purchase_list)
+        if date_range_type == "quick" and days != "all":
+            try:
+                days_int = int(days)
+                date_from = timezone.now() - timedelta(days=days_int)
+                orders = orders.filter(created_at__gte=date_from)
+            except ValueError:
+                pass
+        elif date_range_type == "custom" and date_from_str and date_to_str:
+            try:
+                date_from = timezone.datetime.strptime(date_from_str, "%Y-%m-%d")
+                date_to = timezone.datetime.strptime(date_to_str, "%Y-%m-%d")
+
+                # Make timezone aware
+                date_from = timezone.make_aware(
+                    date_from.replace(hour=0, minute=0, second=0)
+                )
+                date_to = timezone.make_aware(
+                    date_to.replace(hour=23, minute=59, second=59)
+                )
+
+                # Validate 90-day range
+                if (date_to - date_from).days > 90:
+                    date_from = date_to - timedelta(days=90)
+
+                # Validate 6-month history limit
+                six_months_ago = timezone.now() - timedelta(days=180)
+                if date_from < six_months_ago:
+                    date_from = six_months_ago
+
+                orders = orders.filter(
+                    created_at__gte=date_from, created_at__lte=date_to
+                )
+            except ValueError:
+                pass
 
         # Create CSV response
         response = HttpResponse(content_type="text/csv")
@@ -4586,7 +4614,10 @@ def genre_edit(request, genre_id):
     """Edit existing genre with multi-language support - Content Manager+ access"""
     genre = get_object_or_404(Genre, id=genre_id)
 
-    if request.method == "POST":
+    # Check if this is a read-only view
+    is_readonly = request.GET.get("view") == "readonly"
+
+    if request.method == "POST" and not is_readonly:
         name = request.POST.get("name", "").strip()
         display_order = request.POST.get("display_order", 0)
         is_active = request.POST.get("is_active") == "on"
@@ -4686,6 +4717,7 @@ def genre_edit(request, genre_id):
     context = {
         "genre": genre,
         "is_edit": True,
+        "is_readonly": is_readonly,
         "languages": settings.LANGUAGES,
     }
 
@@ -4868,7 +4900,10 @@ def language_edit(request, language_id):
     """Edit existing language - Content Manager+ access"""
     language = get_object_or_404(Language, id=language_id)
 
-    if request.method == "POST":
+    # Check if this is a read-only view
+    is_readonly = request.GET.get("view") == "readonly"
+
+    if request.method == "POST" and not is_readonly:
         code = request.POST.get("code", "").strip().lower()
         name = request.POST.get("name", "").strip()
         native_name = request.POST.get("native_name", "").strip()
@@ -4945,6 +4980,7 @@ def language_edit(request, language_id):
     context = {
         "language": language,
         "is_edit": True,
+        "is_readonly": is_readonly,
     }
 
     return render(request, "admin_dashboard/language_form.html", context)

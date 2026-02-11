@@ -245,7 +245,7 @@
         <div class="card-header d-flex justify-content-between align-items-center">
             <h5 class="mb-0">Orders ({{ page_obj.paginator.count }} results)</h5>
             <div class="d-flex gap-2">
-                <button type="button" class="btn btn-sm btn-success" onclick="exportOrders()">
+                <button type="button" class="btn btn-sm btn-success" onclick="exportOrders(event)">
                     <i class="fas fa-file-export"></i> Export CSV
                 </button>
                 <button type="button" class="btn btn-sm btn-outline-secondary" onclick="refreshOrders()">
@@ -514,15 +514,15 @@ function refreshOrders() {
     location.reload();
 }
 
-function exportOrders() {
+function exportOrders(event) {
     // Get current filter parameters from the URL
     const urlParams = new URLSearchParams(window.location.search);
     const exportParams = new URLSearchParams();
 
-    // Copy relevant filter parameters
-    ['status', 'platform', 'package', 'date_range'].forEach(param => {
+    // Copy relevant filter parameters (including all date-related params)
+    ['status', 'platform', 'package', 'date_range_type', 'days', 'date_from', 'date_to'].forEach(param => {
         const value = urlParams.get(param);
-        if (value) {
+        if (value && value !== 'all' && value !== '') {
             exportParams.set(param, value);
         }
     });
@@ -530,11 +530,22 @@ function exportOrders() {
     // Build export URL with filters
     const exportUrl = `/dashboard/purchases/export/?${exportParams.toString()}`;
 
+    // Log for debugging
+    console.log('Exporting with filters:', Object.fromEntries(exportParams));
+
     // Show loading state
     const exportBtn = event.target.closest('button');
     const originalHtml = exportBtn.innerHTML;
     exportBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Exporting...';
     exportBtn.disabled = true;
+
+    // Show info about applied filters
+    const filterCount = Array.from(exportParams.keys()).length;
+    if (filterCount > 0) {
+        showAlert('info', `Exporting with ${filterCount} filter(s) applied...`);
+    } else {
+        showAlert('info', 'Exporting all orders...');
+    }
 
     // Trigger download
     fetch(exportUrl, {
@@ -560,7 +571,10 @@ function exportOrders() {
         window.URL.revokeObjectURL(url);
         document.body.removeChild(a);
 
-        showAlert('success', 'Orders exported successfully!');
+        const message = filterCount > 0
+            ? `Filtered orders exported successfully (${filterCount} filter(s) applied)!`
+            : 'All orders exported successfully!';
+        showAlert('success', message);
     })
     .catch(error => {
         console.error('Export error:', error);
