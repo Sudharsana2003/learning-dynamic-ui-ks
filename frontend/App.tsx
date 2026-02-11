@@ -670,6 +670,10 @@ export default function App() {
                                 name="ConsumptionRecordsScreen"
                                 component={ConsumptionRecordsScreen}
                               />
+                              <Stack.Screen
+                                name="OtpVerificationScreen"
+                                component={OtpVerificationScreen}
+                              />
                             </>
                           ) : (
                             <>

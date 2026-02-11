@@ -675,7 +675,6 @@ const HomeScreen = () => {
           {/* <TouchableOpacity style={styles.tempButton} onPress={() => setAppUpdateVisible(true)}>
             <Text style={styles.tempButtonText}>Show App Update Popup</Text>
           </TouchableOpacity>*/}
-
           {/* Continue Watching Section - available in all genres */}
           <ContinueWatchingSection
             key="home-continue-watching"

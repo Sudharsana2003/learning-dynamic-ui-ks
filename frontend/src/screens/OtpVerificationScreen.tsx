@@ -3,8 +3,7 @@ import { View, TextInput, Alert } from 'react-native';
 import GlobalText from '../components/common/GlobalText';
 import StyledSolidButton from '../components/StyledSolidButton';
 import { useNavigation, useRoute } from '@react-navigation/native';
-import SecondaryLogo from '@assets/loginVerification/Secondary-logo.svg';
-import SecondaryLogoLightMode from '@assets/loginVerification/Secondary-logo-lightmode.svg';
+import KSLogo from '@assets/KS Logo.svg';
 import MobileIcon from '@assets/loginVerification/Mobile-Illustration-OTP.svg';
 import { typography } from 'theme/typography';
 import { verifyOtp, verifyOtpWithIntegrity, sendOtp } from 'api/auth';
@@ -40,8 +39,6 @@ const OtpVerificationScreen: React.FC = () => {
 
   const { verificationId, phoneNumber, countryCode } = route.params;
   const [currentVerificationId, setCurrentVerificationId] = useState(verificationId);
-
-  const Logo = isDark ? SecondaryLogo : SecondaryLogoLightMode;
 
   useEffect(() => {
     if (timer > 0) {
@@ -284,12 +281,9 @@ const OtpVerificationScreen: React.FC = () => {
   return (
     <KeyboardAwareContainer
       style={{ flex: 1, backgroundColor: colors.background.primary }}
-      contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 60 }}
-      initialScrollToBottom
-      stickToBottomOnKeyboard
-      lockToBottomOnKeyboard
+      contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 24 }}
       footer={
-        <View style={{ marginBottom: scaleSize(54) }}>
+        <View style={{ marginBottom: Platform.OS === 'ios' ? scaleSize(0) : scaleSize(54) }}>
           <StyledSolidButton
             title={String(t('otp_verification_screen.verify_otp_button'))}
             onPress={handleVerify}
@@ -300,27 +294,27 @@ const OtpVerificationScreen: React.FC = () => {
       }
     >
       <View>
-        <View style={{ marginBottom: 16, alignItems: 'center' }}>
-          <Logo width={480} height={80} />
+        <View style={{ marginBottom: 8, alignItems: 'center' }}>
+          <KSLogo width={750} height={150} color={isDark ? '#FFFFFF' : '#000000'} />
         </View>
 
         <View
           style={{
             height: 1,
             backgroundColor: colors.border.primary,
-            marginBottom: 32,
+            marginBottom: 24,
           }}
         />
 
-        <View style={{ marginBottom: 24, alignItems: 'center' }}>
+        <View style={{ marginBottom: 16, alignItems: 'center' }}>
           <MobileIcon width={115} height={115} />
         </View>
 
-        <GlobalText style={[typography.heading1, { marginBottom: 12, color: colors.text.primary }]}>
+        <GlobalText style={[typography.heading1, { marginBottom: 8, color: colors.text.primary }]}>
           {t('otp_verification_screen.title')}
         </GlobalText>
         <GlobalText
-          style={[typography.smallText, { marginBottom: 24, color: colors.text.secondary }]}
+          style={[typography.smallText, { marginBottom: 16, color: colors.text.secondary }]}
         >
           {t('otp_verification_screen.subtitle')}
         </GlobalText>

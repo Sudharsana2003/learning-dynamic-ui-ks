@@ -5,8 +5,7 @@ import { View, TextInput, TouchableOpacity } from 'react-native';
 import StyledSolidButton from '../components/StyledSolidButton';
 import KeyboardAwareContainer from '../components/KeyboardAwareContainer';
 import { useNavigation, useRoute } from '@react-navigation/native';
-import SecondaryLogo from '@assets/loginVerification/Secondary-logo.svg';
-import SecondaryLogoLightMode from '@assets/loginVerification/Secondary-logo-lightmode.svg';
+import KSLogo from '@assets/KS Logo.svg';
 import { typography } from 'theme/typography';
 import { sendOtp } from 'api/auth';
 import { getErrorMessage } from 'utils/error.';
@@ -38,8 +37,6 @@ const AddUserInfoScreen: React.FC = () => {
   const [fullName, setFullName] = useState('');
   const [dob, setDob] = useState('');
   const [calendarVisible, setCalendarVisible] = useState(false);
-
-  const Logo = isDark ? SecondaryLogo : SecondaryLogoLightMode;
 
   const handleContinue = async () => {
     setErrors({});
@@ -93,10 +90,7 @@ const AddUserInfoScreen: React.FC = () => {
   return (
     <KeyboardAwareContainer
       style={{ flex: 1, backgroundColor: colors.background.primary }}
-      contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 60 }}
-      initialScrollToBottom
-      stickToBottomOnKeyboard
-      lockToBottomOnKeyboard
+      contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 24 }}
       footer={
         <View style={{ marginBottom: scaleSize(54) }}>
           {apiError && (
@@ -124,25 +118,25 @@ const AddUserInfoScreen: React.FC = () => {
     >
       <View>
         <View>
-          <View style={{ marginBottom: 16, alignItems: 'center' }}>
-            <Logo width={480} height={80} />
+          <View style={{ marginBottom: 8, alignItems: 'center' }}>
+            <KSLogo width={750} height={150} color={isDark ? '#FFFFFF' : '#000000'} />
           </View>
 
           <View
             style={{
               height: 1,
               backgroundColor: colors.border.primary,
-              marginBottom: 32,
+              marginBottom: 24,
             }}
           />
 
           <GlobalText
-            style={[typography.heading1, { color: colors.text.primary, marginBottom: 12 }]}
+            style={[typography.heading1, { color: colors.text.primary, marginBottom: 8 }]}
           >
             {t('add_user_info_screen.title')}
           </GlobalText>
           <GlobalText
-            style={[typography.bodyText, { color: colors.text.secondary, marginBottom: 24 }]}
+            style={[typography.bodyText, { color: colors.text.secondary, marginBottom: 16 }]}
           >
             {t('add_user_info_screen.subtitle')}
           </GlobalText>
