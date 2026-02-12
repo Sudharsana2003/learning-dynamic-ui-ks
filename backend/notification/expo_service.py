@@ -31,6 +31,9 @@ class ExpoPushService:
         data: Optional[Dict] = None,
         sound: str = "default",
         priority: str = "default",
+        badge: Optional[int] = None,
+        subtitle: Optional[str] = None,
+        category_id: Optional[str] = None,
     ) -> Dict:
         """
         Send push notification(s) via Expo Push API.
@@ -42,6 +45,9 @@ class ExpoPushService:
             data: Optional custom data payload
             sound: Sound to play (default, none, or custom sound name)
             priority: Priority level (default, normal, high)
+            badge: Badge count for iOS (optional)
+            subtitle: Subtitle text for iOS (optional)
+            category_id: Notification category for iOS (optional)
 
         Returns:
             Dict with success status and response details
@@ -76,6 +82,16 @@ class ExpoPushService:
 
         if data:
             message["data"] = data
+
+        # Add iOS-specific fields for rich notifications
+        if badge is not None:
+            message["badge"] = badge
+
+        if subtitle:
+            message["subtitle"] = subtitle
+
+        if category_id:
+            message["categoryId"] = category_id
 
         try:
             response = requests.post(

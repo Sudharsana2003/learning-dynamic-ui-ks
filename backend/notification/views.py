@@ -219,7 +219,7 @@ class NotificationViewSet(viewsets.ViewSet):
                             notification=notification, data=message_data, tokens=tokens
                         )
 
-                        # Add platform-specific configs without complex objects
+                        # Add platform-specific configs
                         multicast_message.android = messaging.AndroidConfig(
                             notification=messaging.AndroidNotification(
                                 image=image_url, channel_id="default"
@@ -228,8 +228,15 @@ class NotificationViewSet(viewsets.ViewSet):
 
                         multicast_message.apns = messaging.APNSConfig(
                             payload=messaging.APNSPayload(
-                                aps=messaging.Aps(mutable_content=True, sound="default")
-                            )
+                                aps=messaging.Aps(
+                                    mutable_content=True,
+                                    sound="default",
+                                    badge=0,
+                                    category="SHOW_NOTIFICATION",
+                                    thread_id=f"show_{show.id}",
+                                ),
+                            ),
+                            fcm_options=messaging.APNSFCMOptions(image=image_url),
                         )
 
                         logger.info(f"Image added to FCM notification: {image_url}")
@@ -380,8 +387,14 @@ class NotificationViewSet(viewsets.ViewSet):
                     )
                     batch_message.apns = messaging.APNSConfig(
                         payload=messaging.APNSPayload(
-                            aps=messaging.Aps(mutable_content=True, sound="default")
-                        )
+                            aps=messaging.Aps(
+                                mutable_content=True,
+                                sound="default",
+                                badge=0,
+                                category="GENERAL_NOTIFICATION",
+                            ),
+                        ),
+                        fcm_options=messaging.APNSFCMOptions(image=image_link),
                     )
                 except Exception:
                     # Non-critical enrichment failure
