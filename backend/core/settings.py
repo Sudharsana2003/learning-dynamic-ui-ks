@@ -279,6 +279,7 @@ if AZURE_REDIS_CONNECTIONSTRING:
                 "CLIENT_CLASS": "django_redis.client.DefaultClient",
                 "SERIALIZER": "django_redis.serializers.json.JSONSerializer",
                 "CONNECTION_POOL_KWARGS": connection_pool_kwargs,
+                "IGNORE_EXCEPTIONS": True,  # Fail gracefully if Redis is unavailable
             },
             "KEY_PREFIX": CACHE_ENV_PREFIX,  # Environment-specific prefix
             "TIMEOUT": 3600,  # Default 1 hour
