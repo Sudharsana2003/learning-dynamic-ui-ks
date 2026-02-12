@@ -21,7 +21,7 @@ type Props = {
   refreshing: boolean;
   isChoosing: boolean;
   selectedShows: number[];
-  comingSoonShows: TrendingShow[];
+  comingSoonShows?: TrendingShow[];
   onRefresh: () => void;
   onToggleSelect: (id: number, source: string) => void;
   onReservePress: (show: TrendingShow) => void;
@@ -91,7 +91,7 @@ const ReservedTabContent: React.FC<Props> = ({
   refreshing,
   isChoosing,
   selectedShows,
-  comingSoonShows,
+  comingSoonShows = [],
   onRefresh,
   onToggleSelect,
   onReservePress,
@@ -103,6 +103,9 @@ const ReservedTabContent: React.FC<Props> = ({
   styles,
 }) => {
   const filteredComingSoonShows = useMemo(() => {
+    if (!comingSoonShows || !Array.isArray(comingSoonShows)) {
+      return [];
+    }
     const reservedShowIds = new Set(data.map((item) => item.show?.id).filter(Boolean));
     return comingSoonShows.filter((show) => !reservedShowIds.has(show.id));
   }, [data, comingSoonShows]);

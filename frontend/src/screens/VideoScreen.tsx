@@ -13,6 +13,7 @@ import Slider from '@react-native-community/slider';
 import { spendCoins } from '../api/coin';
 import { useUserPreferences } from '../contexts/UserPreferencesContext';
 import { useUserBalance } from '../contexts/UserBalanceContext';
+import { useShowActions } from '../contexts/ShowActionsContext';
 import { useEpisodeAudioTracks } from '../hooks/useEpisodeAudioTracks';
 import { usePopup } from '../contexts/PopupContext';
 import { showErrorPopup } from '../utils/popupUtils';
@@ -171,6 +172,7 @@ const VideoScreen = ({
 
   // Live notification context for auto-play support
   const { autoPlayEpisodeId, consumeAutoPlay } = useLiveNotification();
+  const { addBookmarkedShow, removeBookmarkedShow } = useShowActions();
 
   // Track screen load performance
   useEffect(() => {
@@ -654,6 +656,7 @@ const VideoScreen = ({
     // Call API in background
     try {
       await bookmarkShow(showId);
+      addBookmarkedShow(showId);
       await trackEvent('show_bookmarked_from_video', {
         show_id: showId,
         episode_id: episodeId,
@@ -661,6 +664,7 @@ const VideoScreen = ({
     } catch (e) {
       // Revert on failure
       setLocalIsInList(false);
+      removeBookmarkedShow(showId);
       if (setShowBookmarkState) {
         setShowBookmarkState({ showId, isBookmarked: false });
       }
@@ -692,6 +696,7 @@ const VideoScreen = ({
     // Call API in background
     try {
       await unbookmarkShow(showId);
+      removeBookmarkedShow(showId);
       await trackEvent('show_unbookmarked_from_video', {
         show_id: showId,
         episode_id: episodeId,
@@ -699,6 +704,7 @@ const VideoScreen = ({
     } catch (e) {
       // Revert on failure
       setLocalIsInList(true);
+      addBookmarkedShow(showId);
       if (setShowBookmarkState) {
         setShowBookmarkState({ showId, isBookmarked: true });
       }

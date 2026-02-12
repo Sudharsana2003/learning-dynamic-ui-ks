@@ -21,7 +21,7 @@ from coin_management.services import CoinAccountService
 from contents.bunny_stream_utils import BunnyStreamClient
 from contents.models import Episode, Show
 from contents.serializers import ShowListSerializer
-from core.cache import cache_user_api
+from core.cache import cache_user_api, invalidate_user_api_cache
 from core.posthog_client import capture_event
 from utils.etag_utils import etag_response
 
@@ -1421,18 +1421,18 @@ class UserVideoHistoryView(APIView):
         # Serialize the data
         serializer = VideoWatchHistorySerializer(watch_list, many=True)
 
-        return Response(
-            {
-                "history": serializer.data,
-                "pagination": {
-                    "current_page": page_number,
-                    "total_pages": total_pages,
-                    "total_episodes": total_count,
-                    "has_next": has_next,
-                    "has_previous": has_previous,
-                },
-            }
-        )
+        data = {
+            "history": serializer.data,
+            "pagination": {
+                "current_page": page_number,
+                "total_pages": total_pages,
+                "total_episodes": total_count,
+                "has_next": has_next,
+                "has_previous": has_previous,
+            },
+        }
+
+        return etag_response(request, data)
 
     def delete(self, request):
         """Remove specific watch history entries by their IDs"""
@@ -1464,6 +1464,9 @@ class UserVideoHistoryView(APIView):
         deleted_count, _ = VideoWatchHistory.objects.filter(
             user=request.user, id__in=watch_history_ids
         ).delete()
+
+        if deleted_count > 0:
+            invalidate_user_api_cache(request.user.id)
 
         removed_ids = sorted(existing)
 
@@ -2154,7 +2157,7 @@ class ReserveShowView(APIView):
             .order_by("-created_at")
         )
         ser = ReservationSerializer(qs, many=True)
-        return Response(ser.data, status=status.HTTP_200_OK)
+        return etag_response(request, ser.data)
 
     def post(self, request):
         show_id = request.data.get("show_id")
@@ -2174,6 +2177,10 @@ class ReserveShowView(APIView):
         reservation, created = Reservation.objects.get_or_create(
             user=request.user, show=show
         )
+
+        if created:
+            invalidate_user_api_cache(request.user.id)
+
         serializer = ReservationSerializer(reservation)
         return Response(
             serializer.data,
@@ -2214,6 +2221,9 @@ class ReserveShowView(APIView):
         deleted_count, _ = Reservation.objects.filter(
             user=request.user, show_id__in=ids
         ).delete()
+
+        if deleted_count > 0:
+            invalidate_user_api_cache(request.user.id)
 
         removed_ids = sorted(existing)
         not_found_ids = [i for i in ids if i not in existing]
@@ -2559,13 +2569,12 @@ class FollowingShowsView(APIView):
             trending_qs, many=True, context={"request": request}
         )
 
-        return Response(
-            {
-                "following": following_serializer.data,
-                "trending": trending_serializer.data,
-            },
-            status=status.HTTP_200_OK,
-        )
+        data = {
+            "following": following_serializer.data,
+            "trending": trending_serializer.data,
+        }
+
+        return etag_response(request, data)
 
     # DELETE /following/shows/ (bulk removal)
     def delete(self, request):
@@ -2588,6 +2597,9 @@ class FollowingShowsView(APIView):
         deleted_count, _ = SavedShow.objects.filter(
             user=request.user, show_id__in=show_ids
         ).delete()
+
+        if deleted_count > 0:
+            invalidate_user_api_cache(request.user.id)
 
         return Response(
             {"message": f"Removed {len(show_ids)} shows from Following"},
@@ -2620,6 +2632,8 @@ class FollowingShowsActionsViewSet(viewsets.GenericViewSet):
                 },
             )
 
+        invalidate_user_api_cache(request.user.id)
+
         return Response(
             {"show_id": show.id, "bookmarked": True, "created": created},
             status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
@@ -2644,6 +2658,7 @@ class FollowingShowsActionsViewSet(viewsets.GenericViewSet):
                     "genre": show.genre.name if show.genre else "Unknown",
                 },
             )
+            invalidate_user_api_cache(request.user.id)
             return Response(
                 {
                     "show_id": show.id,

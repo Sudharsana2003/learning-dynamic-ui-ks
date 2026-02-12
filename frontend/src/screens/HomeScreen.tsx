@@ -1,12 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  View,
-  StyleSheet,
-  FlatList,
-  ListRenderItemInfo,
-  TouchableOpacity,
-  Text,
-} from 'react-native';
+import { View, StyleSheet, FlatList, ListRenderItemInfo } from 'react-native';
 import { loadMoreSectionData, reserveShowApi } from '../api/home';
 import { deleteReservedShows } from '../api/mylist';
 import { getTrailersForShow } from '../api/trailer';
@@ -31,6 +24,7 @@ import {
 } from '../hooks/useAnalytics';
 import { useExploreNavigation } from '../contexts/ExploreNavigationContext';
 import { useTheme } from '../contexts/ThemeContext';
+import { useShowActions } from '../contexts/ShowActionsContext';
 import { useCacheScope } from '../hooks/useCacheScope';
 import { useErrorHandling } from '../hooks/useErrorHandling';
 import { useCacheRefreshEvents } from '../hooks/useCacheRefreshEvents';
@@ -42,6 +36,7 @@ import { WatchAgainSection } from '../components/WatchAgainSection';
 import { trackScreenView } from '../services/posthog';
 import { useFocusEffect } from '@react-navigation/native';
 import AppUpdatePopUp from '../components/AppUpdatePopUp';
+import { myListCacheService } from '../services/cache/MyListCacheService';
 import {
   DEFAULT_FOREGROUND_POLICY,
   homeCacheService,
@@ -98,6 +93,8 @@ const HomeScreen = () => {
   const { logUserInteraction } = useEngagementAnalytics();
   const { logContentInteraction } = useContentAnalytics();
   const { setExploreNavigation } = useExploreNavigation();
+  const { isShowReserved, addReservedShow, removeReservedShow, setReservedShows } =
+    useShowActions();
 
   // Error handling
   const { handleError, error, hasError, clearError } = useErrorHandling('HomeScreen');
@@ -119,6 +116,24 @@ const HomeScreen = () => {
       }
     }
   }, [activeGenreIndex, genres.length]);
+
+  // Sync reserved shows from home data to context
+  useEffect(() => {
+    const reservedIds: number[] = [];
+    Object.values(homeDataByGenre).forEach((data) => {
+      if (data.coming_soon?.items) {
+        data.coming_soon.items.forEach((show) => {
+          if (show.is_reserved && !reservedIds.includes(show.id)) {
+            reservedIds.push(show.id);
+          }
+        });
+      }
+    });
+
+    if (reservedIds.length > 0) {
+      setReservedShows(reservedIds);
+    }
+  }, [homeDataByGenre, setReservedShows]);
 
   useEffect(() => {
     if (route.params?.genreIndex !== undefined && genres.length > 0) {
@@ -167,10 +182,48 @@ const HomeScreen = () => {
   // Extract genre names for child components (GenreTabs, SwipableGenreContainer)
   const genreNames = useMemo(() => genres.map((g) => g.name), [genres]);
 
+  const homeDataWithContextOverlay = useMemo(() => {
+    const overlayReservedStatus = (shows: Show[]): Show[] =>
+      shows.map((show) => ({
+        ...show,
+        is_reserved: isShowReserved(show.id),
+      }));
+
+    const overlayedData: { [genreIndex: number]: PaginatedHomeData } = {};
+    Object.keys(homeDataByGenre).forEach((genreIndexStr) => {
+      const genreIndex = Number(genreIndexStr);
+      const data = homeDataByGenre[genreIndex];
+      if (data) {
+        overlayedData[genreIndex] = {
+          ...data,
+          latest_releases: data.latest_releases
+            ? {
+                ...data.latest_releases,
+                items: overlayReservedStatus(data.latest_releases.items),
+              }
+            : data.latest_releases,
+          coming_soon: data.coming_soon
+            ? {
+                ...data.coming_soon,
+                items: overlayReservedStatus(data.coming_soon.items),
+              }
+            : data.coming_soon,
+          you_might_like: data.you_might_like
+            ? {
+                ...data.you_might_like,
+                items: overlayReservedStatus(data.you_might_like.items),
+              }
+            : data.you_might_like,
+        };
+      }
+    });
+    return overlayedData;
+  }, [homeDataByGenre, isShowReserved]);
+
   // Helper to get current home data (may be undefined before API loads)
   const currentHomeData = useMemo(
-    () => homeDataByGenre[activeGenreIndex],
-    [homeDataByGenre, activeGenreIndex]
+    () => homeDataWithContextOverlay[activeGenreIndex],
+    [homeDataWithContextOverlay, activeGenreIndex]
   );
 
   // Helper to check if current genre is "New"
@@ -550,19 +603,22 @@ const HomeScreen = () => {
   const reserveShow = useCallback(async () => {
     if (!selectedShow) return;
 
-    const isCurrentlyReserved = selectedShow.is_reserved || false;
+    // Use context as single source of truth for reserved state
+    const isCurrentlyReserved = isShowReserved(selectedShow.id);
 
     try {
       if (isCurrentlyReserved) {
         await deleteReservedShows([selectedShow.id]);
-        await loadHomeDataForGenre(activeGenreIndex, true);
-        setSelectedShow((prev) => (prev ? { ...prev, is_reserved: false } : prev));
+        removeReservedShow(selectedShow.id);
         setDrawerVisible(false);
+        // Invalidate MyList cache
+        await myListCacheService.invalidateReserved(cacheScope);
       } else {
         await reserveShowApi(selectedShow.id);
-        await loadHomeDataForGenre(activeGenreIndex, true);
-        setSelectedShow((prev) => (prev ? { ...prev, is_reserved: true } : prev));
+        addReservedShow(selectedShow.id);
         setDrawerVisible(false);
+        // Invalidate MyList cache
+        await myListCacheService.invalidateReserved(cacheScope);
       }
     } catch (e) {
       showPopup({
@@ -585,6 +641,10 @@ const HomeScreen = () => {
     currentGenreId,
     activeGenreIndex,
     loadHomeDataForGenre,
+    removeReservedShow,
+    addReservedShow,
+    isShowReserved,
+    cacheScope,
   ]);
 
   const handleWatchTrailer = useCallback(() => {
@@ -786,7 +846,7 @@ const HomeScreen = () => {
           onClose={() => setDrawerVisible(false)}
           onReserve={reserveShow}
           onWatchTrailer={handleWatchTrailer}
-          isReserved={selectedShow?.is_reserved || false}
+          isReserved={selectedShow ? isShowReserved(selectedShow.id) : false}
           show={
             selectedShow
               ? {

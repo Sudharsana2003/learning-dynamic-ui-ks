@@ -77,6 +77,7 @@ import { PopupProvider } from "./src/contexts/PopupContext";
 import { ThemeProvider } from "./src/contexts/ThemeContext";
 import { LiveNotificationProvider } from "./src/contexts/LiveNotificationContext";
 import { ExploreNavigationProvider } from "./src/contexts/ExploreNavigationContext";
+import { ShowActionsProvider } from "./src/contexts/ShowActionsContext";
 import { AuthContext, AuthContextType } from "./src/contexts/AuthContext";
 import { AuthSync } from "./src/components/AuthSync";
 import { ThemeSync } from "./src/components/ThemeSync";
@@ -440,10 +441,11 @@ export default function App() {
         <AuthContext.Provider value={auth}>
           <ThemeProvider defaultTheme="system" syncToBackend={true}>
             <UserBalanceProvider>
-              <UserPreferencesProvider>
-                <LanguagesProvider>
-                  <ExploreNavigationProvider>
-                  <PopupProvider>
+              <ShowActionsProvider>
+                <UserPreferencesProvider>
+                  <LanguagesProvider>
+                    <ExploreNavigationProvider>
+                    <PopupProvider>
                     <LiveNotificationProvider>
                     <PopupSetup />
                   {/* Version check handler - must be inside PopupProvider */}
@@ -732,6 +734,7 @@ export default function App() {
                   </ExploreNavigationProvider>
                 </LanguagesProvider>
               </UserPreferencesProvider>
+            </ShowActionsProvider>
             </UserBalanceProvider>
           </ThemeProvider>
         </AuthContext.Provider>
