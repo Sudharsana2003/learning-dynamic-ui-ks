@@ -2019,16 +2019,17 @@ def get_user_role(user):
         Multiple roles → ['Content Manager', 'Revenue Reader', 'Coin Manager']
         No roles → 'No CMS Access'
     """
-    from .models import CMSRole, UserCMSRole
+    from .models import CMSRole
+    from .permissions import _get_cached_user_roles
 
     # Check if user is Super Admin (superuser or has SUPER_ADMIN role)
     if user.is_superuser:
         return "Super Admin"
 
-    # Check for CMS roles
-    user_roles = UserCMSRole.objects.filter(user=user).select_related("role")
+    # Use cached roles to avoid redundant database queries
+    user_roles = _get_cached_user_roles(user)
 
-    if not user_roles.exists():
+    if not user_roles:
         return "No CMS Access"
 
     # Map role keys to display names
@@ -2645,15 +2646,31 @@ def get_analytics_chart_data(request):
         from datetime import timedelta
 
         from django.db.models import Count
+        from django.db.models.functions import TruncDate
         from django.utils import timezone
 
-        # Get daily views for the last 7 days
+        # Get daily views for the last 7 days - optimized with single query
+        seven_days_ago = timezone.now().date() - timedelta(days=6)
+
+        # Fetch all counts in a single query grouped by date
+        daily_counts = (
+            AnalyticsEvent.objects.filter(
+                event_type="episode_view", timestamp__date__gte=seven_days_ago
+            )
+            .annotate(date=TruncDate("timestamp"))
+            .values("date")
+            .annotate(views=Count("id"))
+            .order_by("date")
+        )
+
+        # Create a dictionary for quick lookup
+        counts_dict = {item["date"]: item["views"] for item in daily_counts}
+
+        # Build the response with all 7 days (including days with 0 views)
         daily_views = []
         for i in range(6, -1, -1):  # Last 7 days including today
             date = timezone.now().date() - timedelta(days=i)
-            views = AnalyticsEvent.objects.filter(
-                event_type="episode_view", timestamp__date=date
-            ).count()
+            views = counts_dict.get(date, 0)
 
             daily_views.append(
                 {

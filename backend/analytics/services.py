@@ -88,6 +88,111 @@ class AnalyticsService:
             return None
 
     @staticmethod
+    def bulk_log_events(events_data: list, request=None) -> tuple:
+        """
+        Bulk log multiple analytics events efficiently with a single database query.
+
+        Args:
+            events_data: List of event dictionaries with keys:
+                - event_type (required)
+                - user_id (optional)
+                - session_id (optional)
+                - episode_id (optional)
+                - show_id (optional)
+                - metadata (optional)
+            request: HTTP request object for extracting context
+
+        Returns:
+            Tuple of (created_events, failed_count)
+        """
+        try:
+            if not events_data:
+                return [], 0
+
+            # Collect all IDs to prefetch related objects
+            user_ids = {e.get("user_id") for e in events_data if e.get("user_id")}
+            episode_ids = {
+                e.get("episode_id") for e in events_data if e.get("episode_id")
+            }
+            show_ids = {e.get("show_id") for e in events_data if e.get("show_id")}
+
+            # Prefetch all related objects in bulk
+            users_map = User.objects.in_bulk(user_ids) if user_ids else {}
+            episodes_map = Episode.objects.in_bulk(episode_ids) if episode_ids else {}
+            shows_map = Show.objects.in_bulk(show_ids) if show_ids else {}
+
+            # Extract common request context
+            user_agent_string = ""
+            ip_address = ""
+            device_type = "unknown"
+            if request:
+                user_agent_string = request.META.get("HTTP_USER_AGENT", "")
+                ip_address = get_client_ip(request)
+                device_type = AnalyticsService._detect_device_type(user_agent_string)
+
+            # Prepare event objects for bulk creation
+            events_to_create = []
+            failed_count = 0
+            episode_views = set()
+
+            for event_data in events_data:
+                try:
+                    event_type = event_data.get("event_type")
+                    if not event_type:
+                        failed_count += 1
+                        continue
+
+                    user = users_map.get(event_data.get("user_id"))
+                    episode = episodes_map.get(event_data.get("episode_id"))
+                    show = shows_map.get(event_data.get("show_id"))
+
+                    event = AnalyticsEvent(
+                        event_type=event_type,
+                        user=user,
+                        session_id=event_data.get("session_id", "anonymous"),
+                        episode=episode,
+                        show=show,
+                        metadata=event_data.get("metadata", {}),
+                        user_agent=user_agent_string,
+                        ip_address=ip_address,
+                        device_type=device_type,
+                    )
+                    events_to_create.append(event)
+
+                    # Track episodes for metrics update
+                    if event_type == "episode_view" and episode:
+                        episode_views.add(episode.id)
+
+                except Exception as e:
+                    logger.error(f"Error preparing event for bulk creation: {e}")
+                    failed_count += 1
+
+            # Bulk create all events in a single query
+            created_events = AnalyticsEvent.objects.bulk_create(
+                events_to_create, ignore_conflicts=True
+            )
+
+            # Update view metrics for affected episodes (async if possible)
+            for episode_id in episode_views:
+                try:
+                    episode = episodes_map[episode_id]
+                    AnalyticsService._update_view_metrics(episode)
+                except Exception as e:
+                    logger.error(
+                        f"Failed to update metrics for episode {episode_id}: {e}"
+                    )
+
+            logger.info(
+                f"Bulk logged {len(created_events)} analytics events "
+                f"({failed_count} failed)"
+            )
+            return created_events, failed_count
+
+        except Exception as e:
+            logger.error(f"Failed to bulk log analytics events: {e}")
+            return [], len(events_data)
+
+    @staticmethod
     def _detect_device_type(user_agent_string: str) -> str:
         """Detect device type from user agent string"""
         try:
@@ -171,13 +276,28 @@ class AnalyticsService:
             .order_by("-view_count")[:10]
         )
 
-        # Daily trends (last 7 days)
+        # Daily trends (last 7 days) - optimized with single query
+        from django.db.models.functions import TruncDate
+
+        seven_days_ago = timezone.now().date() - timedelta(days=6)
+        daily_counts = (
+            events_qs.filter(
+                event_type="episode_view", timestamp__date__gte=seven_days_ago
+            )
+            .annotate(date=TruncDate("timestamp"))
+            .values("date")
+            .annotate(view_count=Count("id"))
+            .order_by("date")
+        )
+
+        # Create lookup dictionary
+        counts_dict = {item["date"]: item["view_count"] for item in daily_counts}
+
+        # Build daily views with all 7 days (including zeros)
         daily_views = []
         for i in range(7):
             date = (timezone.now() - timedelta(days=i)).date()
-            views = events_qs.filter(
-                event_type="episode_view", timestamp__date=date
-            ).count()
+            views = counts_dict.get(date, 0)
             daily_views.append({"date": date.strftime("%Y-%m-%d"), "views": views})
         daily_views.reverse()
 

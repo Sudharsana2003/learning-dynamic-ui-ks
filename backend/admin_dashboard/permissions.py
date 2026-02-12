@@ -20,6 +20,19 @@ def check_cms_access(user):
     return getattr(user, "allow_cms_login", False)
 
 
+def _get_cached_user_roles(user):
+    """
+    Get cached user CMS roles to avoid repeated database queries.
+    Caches roles on the user object for the duration of the request.
+
+    Returns:
+        List of UserCMSRole objects with prefetched role data
+    """
+    if not hasattr(user, "_cached_cms_roles"):
+        user._cached_cms_roles = list(user.cms_roles.select_related("role").all())
+    return user._cached_cms_roles
+
+
 def check_role_permission(user, module, permission_type):
     """
     Check if user has specific permission for a module
@@ -39,18 +52,20 @@ def check_role_permission(user, module, permission_type):
     if user.is_superuser:
         return True
 
+    # Get cached roles (single query per request)
+    user_roles = _get_cached_user_roles(user)
+
     # Check for Super Admin role
-    if user.cms_roles.filter(role__name=CMSRole.SUPER_ADMIN).exists():
+    if any(ur.role.name == CMSRole.SUPER_ADMIN for ur in user_roles):
         return True
 
-    # Get user's roles for this module
-    module_roles = user.cms_roles.filter(role__name__icontains=module).select_related(
-        "role"
-    )
-
-    # Check if any role has the required permission
-    for user_role in module_roles:
+    # Check if any role for this module has the required permission
+    for user_role in user_roles:
         role = user_role.role
+        # Check if role applies to this module
+        if module.lower() not in role.name.lower():
+            continue
+
         if permission_type == "create" and role.can_create:
             return True
         elif permission_type == "read" and role.can_read:
@@ -163,18 +178,16 @@ def user_permissions(request):
     # Import here to avoid circular dependency
     from .views import get_user_role
 
-    # Check if user is Super Admin (has ALL permissions)
-    is_super_admin = (
-        request.user.is_superuser
-        or request.user.cms_roles.filter(role__name=CMSRole.SUPER_ADMIN).exists()
+    # OPTIMIZATION: Use shared cache with decorator functions
+    user_cms_roles = _get_cached_user_roles(request.user)
+
+    # Check if user is Super Admin
+    is_super_admin = request.user.is_superuser or any(
+        role.role.name == CMSRole.SUPER_ADMIN for role in user_cms_roles
     )
 
-    # Get user's current CMS roles (cached for this request)
-    user_roles = list(
-        request.user.cms_roles.select_related("role").values_list(
-            "role__name", flat=True
-        )
-    )
+    # Get role names for context
+    user_role_names = [role.role.name for role in user_cms_roles]
 
     # Get display-friendly role name for UI badge
     user_role_display = get_user_role(request.user)
@@ -183,7 +196,7 @@ def user_permissions(request):
     if is_super_admin:
         return {
             "is_super_admin": True,
-            "user_roles": user_roles,
+            "user_roles": user_role_names,
             "user_role": user_role_display,
             "user_permissions": {
                 "content": {
@@ -213,35 +226,53 @@ def user_permissions(request):
             },
         }
 
-    # Build access matrix for non-super-admin users
+    # OPTIMIZATION: Build permissions from prefetched roles (no additional queries)
+    def check_permission_from_roles(module, permission_type):
+        """Check permission using already-fetched roles"""
+        for user_role in user_cms_roles:
+            role = user_role.role
+            if module.lower() not in role.name.lower():
+                continue
+
+            if permission_type == "create" and role.can_create:
+                return True
+            elif permission_type == "read" and role.can_read:
+                return True
+            elif permission_type == "update" and role.can_update:
+                return True
+            elif permission_type == "delete" and role.can_delete:
+                return True
+        return False
+
+    # Build access matrix for non-super-admin users (using cached roles)
     return {
         "is_super_admin": False,
-        "user_roles": user_roles,
+        "user_roles": user_role_names,
         "user_role": user_role_display,
         "user_permissions": {
             "content": {
-                "can_create": check_role_permission(request.user, "content", "create"),
-                "can_read": check_role_permission(request.user, "content", "read"),
-                "can_update": check_role_permission(request.user, "content", "update"),
-                "can_delete": check_role_permission(request.user, "content", "delete"),
+                "can_create": check_permission_from_roles("content", "create"),
+                "can_read": check_permission_from_roles("content", "read"),
+                "can_update": check_permission_from_roles("content", "update"),
+                "can_delete": check_permission_from_roles("content", "delete"),
             },
             "user": {
-                "can_create": check_role_permission(request.user, "user", "create"),
-                "can_read": check_role_permission(request.user, "user", "read"),
-                "can_update": check_role_permission(request.user, "user", "update"),
-                "can_delete": check_role_permission(request.user, "user", "delete"),
+                "can_create": check_permission_from_roles("user", "create"),
+                "can_read": check_permission_from_roles("user", "read"),
+                "can_update": check_permission_from_roles("user", "update"),
+                "can_delete": check_permission_from_roles("user", "delete"),
             },
             "coin": {
-                "can_create": check_role_permission(request.user, "coin", "create"),
-                "can_read": check_role_permission(request.user, "coin", "read"),
-                "can_update": check_role_permission(request.user, "coin", "update"),
-                "can_delete": check_role_permission(request.user, "coin", "delete"),
+                "can_create": check_permission_from_roles("coin", "create"),
+                "can_read": check_permission_from_roles("coin", "read"),
+                "can_update": check_permission_from_roles("coin", "update"),
+                "can_delete": check_permission_from_roles("coin", "delete"),
             },
             "revenue": {
-                "can_create": check_role_permission(request.user, "revenue", "create"),
-                "can_read": check_role_permission(request.user, "revenue", "read"),
-                "can_update": check_role_permission(request.user, "revenue", "update"),
-                "can_delete": check_role_permission(request.user, "revenue", "delete"),
+                "can_create": check_permission_from_roles("revenue", "create"),
+                "can_read": check_permission_from_roles("revenue", "read"),
+                "can_update": check_permission_from_roles("revenue", "update"),
+                "can_delete": check_permission_from_roles("revenue", "delete"),
             },
         },
     }
@@ -260,14 +291,21 @@ def has_role(user, role_name):
     if not user.is_authenticated:
         return False
 
-    # Super Admin has all roles
-    if (
-        user.is_superuser
-        or user.cms_roles.filter(role__name=CMSRole.SUPER_ADMIN).exists()
-    ):
+    # Superusers have all roles
+    if user.is_superuser:
         return True
 
-    return user.cms_roles.filter(role__name=role_name).exists()
+    # Get cached roles (single query per request)
+    user_roles = _get_cached_user_roles(user)
+
+    # Check for Super Admin or specific role
+    for user_role in user_roles:
+        if user_role.role.name == CMSRole.SUPER_ADMIN:
+            return True
+        if user_role.role.name == role_name:
+            return True
+
+    return False
 
 
 def has_any_role(user, role_names):
@@ -278,14 +316,22 @@ def has_any_role(user, role_names):
     if not user.is_authenticated:
         return False
 
-    # Super Admin has all roles
-    if (
-        user.is_superuser
-        or user.cms_roles.filter(role__name=CMSRole.SUPER_ADMIN).exists()
-    ):
+    # Superusers have all roles
+    if user.is_superuser:
         return True
 
-    return user.cms_roles.filter(role__name__in=role_names).exists()
+    # Get cached roles (single query per request)
+    user_roles = _get_cached_user_roles(user)
+
+    # Check for Super Admin or any of the specified roles
+    role_names_set = set(role_names)
+    for user_role in user_roles:
+        if user_role.role.name == CMSRole.SUPER_ADMIN:
+            return True
+        if user_role.role.name in role_names_set:
+            return True
+
+    return False
 
 
 def requires_role(role_name, role_display_name=None):

@@ -286,8 +286,12 @@ class UserPaymentDashboardView(APIView):
     def get(self, request):
         user = request.user
 
-        # Get recent orders
-        orders = PurchaseOrder.objects.filter(user=user).order_by("-created_at")[:10]
+        # Get recent orders - optimized with select_related to avoid N+1 queries
+        orders = (
+            PurchaseOrder.objects.filter(user=user)
+            .select_related("user", "package")  # Prefetch related user and package
+            .order_by("-created_at")[:10]
+        )
 
         # Get user coins using CoinAccountService
         current_coins = CoinAccountService.get_balance(user)
