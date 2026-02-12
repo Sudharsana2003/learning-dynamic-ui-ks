@@ -9,15 +9,16 @@ import { typography } from '../theme/typography';
 import { scaleSize } from '../utils/responsiveUtils';
 import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Show, Trailer, Episode } from '../types/types';
+import { Show } from '../types/types';
 import { useNavigation } from '@react-navigation/native';
 import { trackEvent } from '../services/posthog';
-import { getVideoStream } from '../api/video';
 import { getTrailerStream, toggleTrailerLike } from '../api/trailer';
 import { reserveShowApi } from '../api/home';
 import { deleteReservedShows } from '../api/mylist';
 import { useTranslation } from 'react-i18next';
 import { buildSmartShareUrl } from '../utils/deeplink';
+import { useCacheScope } from '../hooks/useCacheScope';
+import { myListCacheService } from '../services/cache/MyListCacheService';
 
 import ShareIcon from '@assets/exploreScreen/ShareIcon.svg';
 import LikeIcon from '@assets/exploreScreen/LikeIcon.svg';
@@ -53,6 +54,7 @@ const ExploreVideoItem: React.FC<ExploreVideoItemProps> = ({
   const safeHeight = height - insets.top - tabBarHeight;
   const navigation = useNavigation();
   const { t } = useTranslation();
+  const cacheScope = useCacheScope();
 
   const [isLiked, setIsLiked] = useState(false);
   const [isReserved, setIsReserved] = useState(false);
@@ -211,6 +213,8 @@ const ExploreVideoItem: React.FC<ExploreVideoItemProps> = ({
           action: 'reserve',
           content_type: 'trailer',
         });
+        // Invalidate MyList cache
+        await myListCacheService.invalidateReserved(cacheScope);
       } else {
         await deleteReservedShows([show.id]);
         await trackEvent('explore_reserve_toggled', {
@@ -219,6 +223,8 @@ const ExploreVideoItem: React.FC<ExploreVideoItemProps> = ({
           action: 'unreserve',
           content_type: 'trailer',
         });
+        // Invalidate MyList cache
+        await myListCacheService.invalidateReserved(cacheScope);
       }
     } catch (error) {
       setIsReserved(!newIsReserved);

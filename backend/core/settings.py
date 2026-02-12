@@ -279,6 +279,7 @@ if AZURE_REDIS_CONNECTIONSTRING:
                 "CLIENT_CLASS": "django_redis.client.DefaultClient",
                 "SERIALIZER": "django_redis.serializers.json.JSONSerializer",
                 "CONNECTION_POOL_KWARGS": connection_pool_kwargs,
+                "IGNORE_EXCEPTIONS": True,  # Fail gracefully if Redis is unavailable
             },
             "KEY_PREFIX": CACHE_ENV_PREFIX,  # Environment-specific prefix
             "TIMEOUT": 3600,  # Default 1 hour
@@ -288,19 +289,14 @@ if AZURE_REDIS_CONNECTIONSTRING:
     print(f"✓ Redis cache configured with prefix '{CACHE_ENV_PREFIX}'")
 
 else:
-    # Development/Fallback: Use in-memory cache
+    # Development/Fallback: Use dummy cache (no caching)
     CACHES = {
         "default": {
-            "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
-            "LOCATION": "unique-snowflake",
-            "TIMEOUT": 300,  # 5 minutes
-            "OPTIONS": {
-                "MAX_ENTRIES": 1000,
-            },
+            "BACKEND": "django.core.cache.backends.dummy.DummyCache",
         }
     }
 
-    print("⚠ Using LocMemCache fallback (AZURE_REDIS_CONNECTIONSTRING not set)")
+    print("⚠ Using DummyCache (no caching - AZURE_REDIS_CONNECTIONSTRING not set)")
 
 
 # ============================================================================

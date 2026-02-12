@@ -5,7 +5,6 @@ import { LinearGradient } from 'expo-linear-gradient';
 import CoinIcon from '../../assets/homeScreen/SingleCoin.svg';
 import SecurePaymentBg from '../../assets/profilePage/SecurePaymentBg.svg';
 import BuyCoinsError from '../../assets/profilePage/Buycoinserror.svg';
-import LottieView from 'lottie-react-native';
 import { getCoinPackages } from '../../api/payment';
 import { PurchaseService, CoinPackage } from '../../services/PurchaseService';
 import { typography } from '../../theme/typography';
@@ -36,9 +35,21 @@ const CoinPurchaseComponent: React.FC<CoinPurchaseComponentProps> = ({
   const [fetchLoading, setFetchLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fetchError, setFetchError] = useState<string | null>(null);
+  const [LottieView, setLottieView] = useState<any>(null);
 
   // Initialize commerce analytics
   const { logPurchaseStart, logPurchaseComplete, logPurchaseFailed } = useCommerceAnalytics();
+
+  useEffect(() => {
+    if (fetchLoading && !LottieView) {
+      import('lottie-react-native')
+        .then((module) => {
+          setLottieView(() => module.default);
+        })
+        .catch((err) => console.log('Failed to load lottie:', err));
+    }
+  }, [fetchLoading, LottieView]);
+
   const fetchCoinPackages = async () => {
     try {
       setFetchLoading(true);
@@ -191,12 +202,14 @@ const CoinPurchaseComponent: React.FC<CoinPurchaseComponentProps> = ({
         </View>
       ) : fetchLoading ? (
         <View style={styles.loadingContainer}>
-          <LottieView
-            source={require('../../assets/animations/coin_loading.json')}
-            autoPlay
-            loop
-            style={styles.lottieAnimation}
-          />
+          {LottieView && (
+            <LottieView
+              source={require('../../assets/animations/coin_loading.json')}
+              autoPlay
+              loop
+              style={styles.lottieAnimation}
+            />
+          )}
           <GlobalText style={[styles.loadingText, { color: colors.text.primary }]}>
             Loading packages...
           </GlobalText>
@@ -223,7 +236,7 @@ const CoinPurchaseComponent: React.FC<CoinPurchaseComponentProps> = ({
         </View>
       )}
 
-      {!fetchLoading && coinPackages.length > 0 && (
+      {!fetchLoading && coinPackages.length > 0 ? (
         <ScrollView showsVerticalScrollIndicator={false}>
           {coinPackages.map((pkg) => (
             <Pressable key={pkg.id} onPress={() => handlePurchase(pkg)} disabled={loading}>
@@ -247,11 +260,11 @@ const CoinPurchaseComponent: React.FC<CoinPurchaseComponentProps> = ({
                   </View>
 
                   <View style={styles.packageDetails}>
-                    {pkg.bonus_coins && (
+                    {pkg.bonus_coins && pkg.bonus_coins > 0 ? (
                       <GlobalText style={[typography.bodyText, styles.bonusText]}>
                         + {pkg.bonus_coins} {t('coin_purchase_component.bonus_coins')}
                       </GlobalText>
-                    )}
+                    ) : null}
                     <GlobalText style={[typography.bodyText, styles.pricePerCoin]}>
                       {pkg.currency === 'INR' ? '₹' : '$'}
                       {(pkg.price / (pkg.coins + (pkg.bonus_coins || 0))).toFixed(2)}/
@@ -268,7 +281,7 @@ const CoinPurchaseComponent: React.FC<CoinPurchaseComponentProps> = ({
             <SecurePaymentBg width="100%" height={scaleSize(150)} />
           </View>
         </ScrollView>
-      )}
+      ) : null}
     </View>
   );
 };

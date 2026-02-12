@@ -111,13 +111,13 @@ const KeyboardAwareContainer: React.FC<KeyboardAwareContainerProps> = ({
   const [kbHeight, setKbHeight] = useState(0);
   const [kbVisible, setKbVisible] = useState(false);
 
-  // On Android, rely on KeyboardAvoidingView height behavior; on iOS we handle offsets manually
-  const behavior = Platform.OS === 'android' ? 'padding' : undefined;
+  // On Android, use 'height' to resize the view; on iOS we handle offsets manually
+  const behavior = Platform.OS === 'android' ? 'height' : undefined;
 
   // Platform-aware sticky/lock controls
-  const isAndroid = Platform.OS === 'android';
-  const effectiveStick = !isAndroid && stickToBottomOnKeyboard;
-  const effectiveLock = !isAndroid && lockToBottomOnKeyboard;
+  // On iOS: use auto-scroll behaviors; On Android: rely on KeyboardAvoidingView with manual scroll
+  const effectiveStick = Platform.OS === 'ios' && stickToBottomOnKeyboard;
+  const effectiveLock = Platform.OS === 'ios' && lockToBottomOnKeyboard;
   const effectiveInitial = Platform.OS === 'ios' && initialScrollToBottom;
 
   // Listen to keyboard show/hide to compute exact bottom offset on iOS and Android
@@ -136,8 +136,11 @@ const KeyboardAwareContainer: React.FC<KeyboardAwareContainerProps> = ({
         const visibleBottom = windowH - covered;
         const inputBottom = y + h;
 
-        if (inputBottom > visibleBottom) {
-          const delta = inputBottom - visibleBottom;
+        // On Android, add extra scroll to show content below the input
+        const extraPadding = Platform.OS === 'android' ? 100 : 0;
+
+        if (inputBottom + extraPadding > visibleBottom) {
+          const delta = inputBottom + extraPadding - visibleBottom;
           scrollRef.current?.scrollTo({ y: scrollY + delta, animated: true });
         } else if (y < 12) {
           const delta = y - 12; // negative means scroll up
@@ -241,11 +244,8 @@ const KeyboardAwareContainer: React.FC<KeyboardAwareContainerProps> = ({
 
   // The bottom padding for content so it isn't hidden behind the sticky footer.
   // We include safe-area bottom and a small extra gap for a comfortable scroll.
-  const isIOS = Platform.OS === 'ios';
   const contentBottomPadding =
-    (footer ? footerHeight : 0) +
-    (isIOS ? (kbVisible ? kbHeight : insets.bottom) : insets.bottom) +
-    extraScrollHeight;
+    (footer ? footerHeight : 0) + (kbVisible ? kbHeight : insets.bottom) + extraScrollHeight;
 
   useEffect(() => {
     if (effectiveInitial && contentHeight > 0 && containerHeight > 0) {
@@ -299,16 +299,9 @@ const KeyboardAwareContainer: React.FC<KeyboardAwareContainerProps> = ({
               position: 'absolute',
               left: 0,
               right: 0,
-              // Manually lift the footer above the keyboard when visible; otherwise sit on safe-area bottom
+              // On iOS: lift footer above keyboard; On Android: stay at bottom (KeyboardAvoidingView handles it)
               bottom: Platform.OS === 'ios' ? (kbVisible ? kbHeight : 0) : 0,
-              paddingBottom:
-                Platform.OS === 'ios'
-                  ? kbVisible
-                    ? 0
-                    : insets.bottom
-                  : kbVisible
-                    ? insets.bottom + 12
-                    : insets.bottom,
+              paddingBottom: kbVisible ? 0 : insets.bottom,
               paddingHorizontal: 20,
               width: '100%',
               alignSelf: 'stretch',

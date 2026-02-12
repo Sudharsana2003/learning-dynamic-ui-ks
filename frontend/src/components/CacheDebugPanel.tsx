@@ -48,13 +48,28 @@ const formatBytes = (bytes: number) => {
   return `${value} ${sizes[i]}`;
 };
 
-export const CacheDebugPanel: React.FC = () => {
+interface CacheDebugPanelProps {
+  forceOpen?: boolean;
+  hideFloatingButton?: boolean;
+}
+
+export const CacheDebugPanel: React.FC<CacheDebugPanelProps> = ({
+  forceOpen = false,
+  hideFloatingButton = false,
+}) => {
   const [isExpanded, setIsExpanded] = useState(false);
   const [entries, setEntries] = useState<CacheEntrySummary[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [autoRefresh, setAutoRefresh] = useState(false);
   const [expandedKey, setExpandedKey] = useState<string | null>(null);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
+
+  // Handle external open trigger
+  useEffect(() => {
+    if (forceOpen) {
+      setIsExpanded(true);
+    }
+  }, [forceOpen]);
 
   const loadEntries = useCallback(async () => {
     setIsLoading(true);
@@ -147,7 +162,7 @@ export const CacheDebugPanel: React.FC = () => {
 
   return (
     <View style={styles.container}>
-      {!isExpanded && (
+      {!isExpanded && !hideFloatingButton && (
         <TouchableOpacity style={styles.floatingButton} onPress={() => setIsExpanded(true)}>
           <GlobalText style={styles.floatingButtonText}>🧊</GlobalText>
         </TouchableOpacity>

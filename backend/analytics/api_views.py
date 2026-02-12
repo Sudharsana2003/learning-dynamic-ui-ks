@@ -133,70 +133,54 @@ class AnalyticsEventAPIView(APIView):
             )
 
     def _process_batch_events(self, request, events_data):
-        """Process multiple analytics events in batch"""
+        """Process multiple analytics events in batch - optimized with bulk_create"""
         try:
-            processed_events = []
+            # Validate and track indices for response
+            validated_events = []
+            validation_map = []  # Track original indices for processed events
             failed_events = []
 
             for i, event_data in enumerate(events_data):
-                try:
-                    # Extract event data (similar to single event)
-                    event_type = event_data.get("event_type")
-                    user_id = event_data.get("user_id")
-                    session_id = event_data.get("session_id", "anonymous")
-                    episode_id = event_data.get("episode_id")
-                    show_id = event_data.get("show_id")
-                    metadata = event_data.get("metadata", {})
-
-                    if not event_type:
-                        failed_events.append(
-                            {"index": i, "error": "event_type is required"}
-                        )
-                        continue
-
-                    # Get related objects
-                    user = None
-                    if user_id:
-                        try:
-                            user = User.objects.get(id=user_id)
-                        except User.DoesNotExist:
-                            pass
-
-                    episode = None
-                    if episode_id:
-                        try:
-                            episode = Episode.objects.get(id=episode_id)
-                        except Episode.DoesNotExist:
-                            pass
-
-                    show = None
-                    if show_id:
-                        try:
-                            show = Show.objects.get(id=show_id)
-                        except Show.DoesNotExist:
-                            pass
-
-                    # Log the event
-                    event = AnalyticsService.log_event(
-                        event_type=event_type,
-                        user=user,
-                        session_id=session_id,
-                        episode=episode,
-                        show=show,
-                        request=request,
-                        metadata=metadata,
+                event_type = event_data.get("event_type")
+                if not event_type:
+                    failed_events.append(
+                        {"index": i, "error": "event_type is required"}
                     )
+                else:
+                    validated_events.append(event_data)
+                    validation_map.append(i)
 
-                    if event:
-                        processed_events.append({"index": i, "event_id": event.id})
-                    else:
+            # Use optimized bulk logging
+            created_events, failed_count = AnalyticsService.bulk_log_events(
+                validated_events, request
+            )
+
+            # Build processed_events response with event IDs
+            processed_events = []
+            for idx, event in enumerate(created_events):
+                original_index = (
+                    validation_map[idx] if idx < len(validation_map) else idx
+                )
+                processed_events.append(
+                    {
+                        "index": original_index,
+                        "event_id": event.id if event.id else None,
+                    }
+                )
+
+            # Add any additional failures from bulk_log_events
+            if failed_count > 0:
+                # These are events that failed during bulk creation
+                failed_start_idx = len(created_events)
+                for i in range(failed_count):
+                    idx = failed_start_idx + i
+                    if idx < len(validation_map):
                         failed_events.append(
-                            {"index": i, "error": "Failed to create event"}
+                            {
+                                "index": validation_map[idx],
+                                "error": "Failed to create event",
+                            }
                         )
-
-                except Exception as e:
-                    logger.error(f"Error processing batch event {i}: {e}")
-                    failed_events.append({"index": i, "error": str(e)})
 
             return Response(
                 {

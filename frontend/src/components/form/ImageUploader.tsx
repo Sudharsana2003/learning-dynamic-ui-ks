@@ -1,6 +1,5 @@
 import React from 'react';
 import { View, StyleSheet, Pressable, Image, Alert, Platform } from 'react-native';
-import * as ImagePicker from 'expo-image-picker';
 import { useTranslation } from 'react-i18next';
 import GlobalText from '../common/GlobalText';
 import { scaleSize } from '../../utils/responsiveUtils';
@@ -27,6 +26,7 @@ const ImageUploader: React.FC<ImageUploaderProps> = ({
 
   const requestPermission = async () => {
     if (Platform.OS !== 'web') {
+      const ImagePicker = await import('expo-image-picker');
       const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (status !== 'granted') {
         Alert.alert(
@@ -47,6 +47,7 @@ const ImageUploader: React.FC<ImageUploaderProps> = ({
     if (!hasPermission) return;
 
     try {
+      const ImagePicker = await import('expo-image-picker');
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ImagePicker.MediaTypeOptions.Images,
         allowsEditing: false,

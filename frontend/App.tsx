@@ -12,7 +12,6 @@ import { setPopupContext } from './src/utils/errorHandlers';
 import { useAnalyticsInitialization, useAppLifecycleAnalytics } from './src/hooks/useAnalytics';
 import AnalyticsDebugMenu from './src/components/AnalyticsDebugMenu';
 import { TokenDebugPanel } from './src/components/TokenDebugPanel';
-import ThemeDebugMenu from './src/components/ThemeDebugMenu';
 import CacheDebugPanel from './src/components/CacheDebugPanel';
 import { usePerformanceAnalytics } from './src/hooks/usePerformanceAnalytics';
 import { useAppInitialization } from './src/hooks/useAppInitialization';
@@ -24,6 +23,7 @@ import { hasCompletedOnboarding } from "./src/utils/onboardingStorage";
 import { useTheme } from "./src/contexts/ThemeContext";
 import { appIntegrityService } from "./src/services/appIntegrity";
 import './src/i18n';
+import DevToolsMenu from './src/components/DevToolsMenu';
 
 /**
  * Native Module Development Protection
@@ -77,6 +77,7 @@ import { PopupProvider } from "./src/contexts/PopupContext";
 import { ThemeProvider } from "./src/contexts/ThemeContext";
 import { LiveNotificationProvider } from "./src/contexts/LiveNotificationContext";
 import { ExploreNavigationProvider } from "./src/contexts/ExploreNavigationContext";
+import { ShowActionsProvider } from "./src/contexts/ShowActionsContext";
 import { AuthContext, AuthContextType } from "./src/contexts/AuthContext";
 import { AuthSync } from "./src/components/AuthSync";
 import { ThemeSync } from "./src/components/ThemeSync";
@@ -164,6 +165,13 @@ export default function App() {
   const [hasSeenOnboarding, setHasSeenOnboarding] = useState<boolean | null>(null);
   const [initialDeepLink, setInitialDeepLink] = useState<string | null>(null);
   const deepLinkCheckedRef = useRef(false);
+
+  const [openDebugTool, setOpenDebugTool] = useState<'analytics' | 'token' | 'cache' | null>(null);
+
+  const handleOpenTool = (toolName: 'analytics' | 'token' | 'cache') => {
+    setOpenDebugTool(toolName);
+    setTimeout(() => setOpenDebugTool(null), 100);
+  };
 
   useEffect(() => {
     if (!deepLinkCheckedRef.current) {
@@ -377,6 +385,9 @@ export default function App() {
     const registerTokens = async () => {
       if (!mounted || registrationInProgress) return;
 
+      const { status } = await Notifications.getPermissionsAsync();
+      if (status === 'denied') return;
+
       registrationInProgress = true;
       try {
         const notificationsEnabled = await syncNotificationPreferenceFromServer();
@@ -437,10 +448,11 @@ export default function App() {
         <AuthContext.Provider value={auth}>
           <ThemeProvider defaultTheme="system" syncToBackend={true}>
             <UserBalanceProvider>
-              <UserPreferencesProvider>
-                <LanguagesProvider>
-                  <ExploreNavigationProvider>
-                  <PopupProvider>
+              <ShowActionsProvider>
+                <UserPreferencesProvider>
+                  <LanguagesProvider>
+                    <ExploreNavigationProvider>
+                    <PopupProvider>
                     <LiveNotificationProvider>
                     <PopupSetup />
                   {/* Version check handler - must be inside PopupProvider */}
@@ -667,6 +679,10 @@ export default function App() {
                                 name="ConsumptionRecordsScreen"
                                 component={ConsumptionRecordsScreen}
                               />
+                              <Stack.Screen
+                                name="OtpVerificationScreen"
+                                component={OtpVerificationScreen}
+                              />
                             </>
                           ) : (
                             <>
@@ -708,23 +724,22 @@ export default function App() {
                       }
                     }}
                   />
+                  <DevToolsMenu onOpenTool={handleOpenTool} />
 
                   {/* Analytics Debug Menu - Development Environment */}
-                  <AnalyticsDebugMenu />
-
-                  {/* Theme Debug Menu - Development Only */}
-                  <ThemeDebugMenu />
+                  <AnalyticsDebugMenu forceOpen={openDebugTool === 'analytics'} hideFloatingButton />
 
                   {/* Token Debug Panel - Development Only */}
-                  <TokenDebugPanel />
+                  <TokenDebugPanel forceOpen={openDebugTool === 'token'} hideFloatingButton />
 
                   {/* Cache Debug Panel - Development Only */}
-                  <CacheDebugPanel />
+                  <CacheDebugPanel forceOpen={openDebugTool === 'cache'} hideFloatingButton />
                     </LiveNotificationProvider>
                   </PopupProvider>
                   </ExploreNavigationProvider>
                 </LanguagesProvider>
               </UserPreferencesProvider>
+            </ShowActionsProvider>
             </UserBalanceProvider>
           </ThemeProvider>
         </AuthContext.Provider>

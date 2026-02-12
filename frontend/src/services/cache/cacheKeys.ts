@@ -48,4 +48,20 @@ export const cacheKeys = {
     const genreKey = normalizeGenreKey(genreId);
     return `${CACHE_PREFIX}:home:watch-again:genre=${genreKey}:epLimit=${episodeLimit}:seriesLimit=${seriesLimit}:lang=${language}:user=${userKey}`;
   },
+  myListFollowing: (scope: CacheScope) => {
+    const { language, userKey } = normalizeScope(scope);
+    return `${CACHE_PREFIX}:mylist:following:lang=${language}:user=${userKey}`;
+  },
+  myListReserved: (scope: CacheScope) => {
+    const { language, userKey } = normalizeScope(scope);
+    return `${CACHE_PREFIX}:mylist:reserved:lang=${language}:user=${userKey}`;
+  },
+  myListHistory: (scope: CacheScope, page: number) => {
+    const { language, userKey } = normalizeScope(scope);
+    return `${CACHE_PREFIX}:mylist:history:page=${page}:lang=${language}:user=${userKey}`;
+  },
+  myListComingSoon: (scope: CacheScope) => {
+    const { language, userKey } = normalizeScope(scope);
+    return `${CACHE_PREFIX}:mylist:coming-soon:lang=${language}:user=${userKey}`;
+  },
 };

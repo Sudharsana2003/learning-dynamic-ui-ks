@@ -10,8 +10,7 @@ import {
 } from 'react-native';
 import StyledSolidButton from '../components/StyledSolidButton';
 import { useNavigation } from '@react-navigation/native';
-import SecondaryLogo from '@assets/loginVerification/Secondary-logo.svg';
-import SecondaryLogoLightMode from '@assets/loginVerification/Secondary-logo-lightmode.svg';
+import KSLogo from '@assets/KS Logo.svg';
 import { typography } from 'theme/typography';
 import { checkUserExists, sendOtp } from '../api/auth';
 import { phoneNumberSchema } from '../schemas/validationSchemas';
@@ -48,8 +47,6 @@ const PhoneNumberVerifyScreen: React.FC = () => {
   const [modalVisible, setModalVisible] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState<{ phone?: string }>({});
-
-  const Logo = isDark ? SecondaryLogo : SecondaryLogoLightMode;
 
   // Get current country info for validation
   const getCurrentCountry = () => {
@@ -178,7 +175,7 @@ const PhoneNumberVerifyScreen: React.FC = () => {
   return (
     <KeyboardAwareContainer
       style={{ flex: 1, backgroundColor: colors.background.primary }}
-      contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 60 }}
+      contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 24 }}
       footer={
         <View
           style={{
@@ -196,22 +193,22 @@ const PhoneNumberVerifyScreen: React.FC = () => {
     >
       <View style={{ justifyContent: 'space-between' }}>
         <View>
-          <View style={{ marginBottom: 16, alignItems: 'center' }}>
-            <Logo width={480} height={80} />
+          <View style={{ marginBottom: 8, alignItems: 'center' }}>
+            <KSLogo width={750} height={150} color={isDark ? '#FFFFFF' : '#000000'} />
           </View>
 
           <View
             style={{
               height: 1,
               backgroundColor: colors.border.primary,
-              marginBottom: 32,
+              marginBottom: 24,
             }}
           />
 
-          <Text style={[typography.heading1, { marginBottom: 12, color: colors.text.primary }]}>
+          <Text style={[typography.heading1, { marginBottom: 8, color: colors.text.primary }]}>
             {t('phone_number_verify_screen.title')}
           </Text>
-          <Text style={[typography.bodyText, { marginBottom: 16, color: colors.text.secondary }]}>
+          <Text style={[typography.bodyText, { marginBottom: 12, color: colors.text.secondary }]}>
             {t('phone_number_verify_screen.subtitle')}
           </Text>
 

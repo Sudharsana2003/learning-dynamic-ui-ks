@@ -3,7 +3,9 @@ Production settings for Azure deployment.
 This file contains security-hardened settings for production use.
 """
 
+import logging
 import os
+import re
 from pathlib import Path
 
 from .settings import *  # noqa: F403
@@ -27,16 +29,31 @@ ALLOWED_HOSTS = [
     "*.azurewebsites.net",  # Azure subdomain
     "localhost",  # For local testing
     "testkadhaishorts.azurewebsites.net",
-    "169.254.137.2",
-    "169.254.137.3",
-    "169.254.137.5",
+    ".169.254.129.4",  # Azure health check IPs
+    ".169.254.137.2",
+    ".169.254.137.3",
+    ".169.254.137.5",
 ]
+
+
+# Also allow all Azure internal network IPs (169.254.x.x)
+# These are used for health checks and internal communication
+class AzureInternalIPValidator:
+    """Allow Azure internal IPs (169.254.x.x) for health checks"""
+
+    def __call__(self, host):
+        if re.match(r"^169\.254\.\d+\.\d+(:\d+)?$", host):
+            return True
+        return False
+
+
+ALLOWED_HOSTS.append(AzureInternalIPValidator())
 
 CSRF_TRUSTED_ORIGINS = [
     (
         f"https://{os.environ.get('WEBSITE_DEFAULT_HOSTNAME')}"
         if os.environ.get("WEBSITE_DEFAULT_HOSTNAME")
-        else "https://testkadhaishorts.azurewebsites.net"
+        else "https://kadhaishortstest.azurewebsites.net"
     )
 ]
 CSRF_TRUSTED_ORIGINS = [o for o in CSRF_TRUSTED_ORIGINS if o]
@@ -153,8 +170,6 @@ else:
     MEDIA_URL = "/media/"
     MEDIA_ROOT = os.path.join(BASE_DIR, "media")
 
-    import logging
-
     logger = logging.getLogger(__name__)
     logger.warning(
         "Production environment detected but Azure Blob Storage not configured. "
@@ -246,11 +261,13 @@ if "AZURE_REDIS_CONNECTIONSTRING" in os.environ:
             "OPTIONS": {
                 "CLIENT_CLASS": "django_redis.client.DefaultClient",
                 "CONNECTION_POOL_KWARGS": {"ssl_cert_reqs": None},
+                "IGNORE_EXCEPTIONS": True,  # Fail gracefully if Redis is unavailable
             },
         }
     }
-    SESSION_ENGINE = "django.contrib.sessions.backends.cache"
-    SESSION_CACHE_ALIAS = "default"
+    # Use database sessions as fallback when Redis is unavailable
+    SESSION_ENGINE = "django.contrib.sessions.backends.db"
+    # SESSION_CACHE_ALIAS = "default"  # Only used with cache backend
 
 # Email Configuration for Azure Communication Services
 if os.environ.get("AZURE_COMMUNICATION_CONNECTIONSTRING"):

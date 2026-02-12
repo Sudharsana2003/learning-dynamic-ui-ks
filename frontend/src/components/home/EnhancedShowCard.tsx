@@ -112,13 +112,13 @@ const EnhancedShowCard = React.memo(function EnhancedShowCard({
         )}
 
         {/* Episode count badge on image (subtle) */}
-        {show.episode_count && show.episode_count > 0 && (
+        {show.episode_count > 0 ? (
           <View style={[styles.episodeBadge, { backgroundColor: colors.background.secondary }]}>
             <GlobalText style={[styles.episodeBadgeText, { color: colors.text.primary }]}>
               {show.episode_count} {show.episode_count === 1 ? 'Episode' : 'Episodes'}
             </GlobalText>
           </View>
-        )}
+        ) : null}
       </View>
 
       {/* Title and Genre Info */}

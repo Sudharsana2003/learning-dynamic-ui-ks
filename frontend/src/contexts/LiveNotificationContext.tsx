@@ -392,8 +392,10 @@ async function scheduleAndroidNotification(
         deeplink_path: `video/${episodeId}`,
         rewindSeconds: 5,
       },
-      sticky: true,
+      sticky: false,
       channelId: 'video-playback',
+      icon: require('@/assets/KadhaishortsAppLogo.png'),
+      color: '#FF0000',
       ...(thumbnailUrl && { largeIcon: thumbnailUrl }),
     } as Notifications.NotificationContentInput;
 

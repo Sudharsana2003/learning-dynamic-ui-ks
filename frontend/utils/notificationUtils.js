@@ -29,6 +29,34 @@ if (Platform.OS === "android") {
   });
 }
 
+// iOS: Set up notification categories for rich notifications
+// These categories must match the backend payload (SHOW_NOTIFICATION, GENERAL_NOTIFICATION)
+if (Platform.OS === "ios") {
+  Notifications.setNotificationCategoryAsync("SHOW_NOTIFICATION", [
+    {
+      identifier: "VIEW_SHOW",
+      buttonTitle: "View",
+      options: {
+        opensAppToForeground: true,
+      },
+    },
+  ]).catch((error) => {
+    console.warn("[Notifications] Failed to set SHOW_NOTIFICATION category:", error);
+  });
+
+  Notifications.setNotificationCategoryAsync("GENERAL_NOTIFICATION", [
+    {
+      identifier: "VIEW",
+      buttonTitle: "View",
+      options: {
+        opensAppToForeground: true,
+      },
+    },
+  ]).catch((error) => {
+    console.warn("[Notifications] Failed to set GENERAL_NOTIFICATION category:", error);
+  });
+}
+
 export async function registerForPushNotificationsAsync() {
   try {
     if (!Device.isDevice) {

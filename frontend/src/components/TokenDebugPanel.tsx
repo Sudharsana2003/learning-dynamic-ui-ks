@@ -22,9 +22,24 @@ import { View, TouchableOpacity, StyleSheet, Modal } from 'react-native';
 import GlobalText from '../components/common/GlobalText';
 import { useTokenManager } from '@/hooks/useTokenManager';
 
-export function TokenDebugPanel() {
+interface TokenDebugPanelProps {
+  forceOpen?: boolean;
+  hideFloatingButton?: boolean;
+}
+
+export function TokenDebugPanel({
+  forceOpen,
+  hideFloatingButton = false,
+}: TokenDebugPanelProps = {}) {
   const [isExpanded, setIsExpanded] = React.useState(false);
   const { tokenInfo, isRefreshing, forceRefresh } = useTokenManager();
+
+  // Handle external open trigger
+  React.useEffect(() => {
+    if (forceOpen) {
+      setIsExpanded(true);
+    }
+  }, [forceOpen]);
 
   // Only show in development
   if (!__DEV__) {
@@ -38,7 +53,7 @@ export function TokenDebugPanel() {
   return (
     <View style={styles.container}>
       {/* Floating Button */}
-      {!isExpanded && (
+      {!isExpanded && !hideFloatingButton && (
         <TouchableOpacity style={styles.floatingButton} onPress={() => setIsExpanded(true)}>
           <GlobalText style={styles.floatingButtonText}>🔑</GlobalText>
         </TouchableOpacity>

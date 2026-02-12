@@ -101,11 +101,17 @@ class ShowListSerializer(serializers.ModelSerializer):
         return representation
 
     def get_reserved_count(self, obj):
+        # Use annotated value if available, otherwise fallback to query
+        if hasattr(obj, "reserved_count"):
+            return obj.reserved_count
         from user_progress.models import Reservation
 
         return Reservation.objects.filter(show=obj).count()
 
     def get_episode_count(self, obj):
+        # Use annotated value if available, otherwise fallback to query
+        if hasattr(obj, "episode_count"):
+            return obj.episode_count
         return obj.episodes.filter(is_active=True).count()
 
     def get_title(self, obj):
@@ -118,6 +124,9 @@ class ShowListSerializer(serializers.ModelSerializer):
 
     def get_total_views(self, obj):
         """Calculate total views from all episodes of this show"""
+        # Use annotated value if available, otherwise fallback to query
+        if hasattr(obj, "total_episode_views"):
+            return obj.total_episode_views or 0
         from django.db.models import Sum
 
         total = obj.episodes.aggregate(total_views=Sum("total_views"))["total_views"]
@@ -261,7 +270,13 @@ class TrailerListSerializer(serializers.ModelSerializer):
         return get_translated_field_value(obj.show, "title")
 
     def get_is_liked(self, obj):
-        """Check if current user has liked this trailer"""
+        """Check if current user has liked this trailer (optimized with prefetch)"""
+        # Check if liked_trailer_ids was prefetched in context
+        liked_trailer_ids = self.context.get("liked_trailer_ids")
+        if liked_trailer_ids is not None:
+            return obj.id in liked_trailer_ids
+
+        # Fallback to query if not prefetched (backward compatibility)
         request = self.context.get("request")
         if request and hasattr(request, "user") and request.user.is_authenticated:
             return TrailerLike.objects.filter(trailer=obj, user=request.user).exists()

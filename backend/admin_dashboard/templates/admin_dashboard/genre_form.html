@@ -89,7 +89,7 @@
                                                {% elif lang_code == 'ml' %}value="{{ genre.name_ml|default:'' }}"{% endif %}
                                            {% endif %}
                                            placeholder="Enter genre name in {{ lang_name }}..."
-                                           {% if is_edit and not user_permissions.content.can_update %}disabled readonly{% elif not is_edit and not user_permissions.content.can_create %}disabled readonly{% endif %}>
+                                           {% if is_readonly %}disabled readonly{% elif is_edit and not user_permissions.content.can_update %}disabled readonly{% elif not is_edit and not user_permissions.content.can_create %}disabled readonly{% endif %}>
                                     <div class="form-text">
                                         {% if lang_code == 'en' %}
                                             Enter a unique genre name (e.g., "Action", "Drama", "Comedy") - Required
@@ -116,7 +116,7 @@
                         <input type="number" class="form-control" id="display_order" name="display_order"
                                value="{% if is_edit %}{{ genre.display_order }}{% elif form_data %}{{ form_data.display_order }}{% else %}0{% endif %}"
                                min="0"
-                               {% if is_edit and not user_permissions.content.can_update %}disabled readonly{% elif not is_edit and not user_permissions.content.can_create %}disabled readonly{% endif %}>
+                               {% if is_readonly %}disabled readonly{% elif is_edit and not user_permissions.content.can_update %}disabled readonly{% elif not is_edit and not user_permissions.content.can_create %}disabled readonly{% endif %}>
                         <small class="form-text text-muted">
                             Lower numbers appear first in the list (0 = highest priority)
                         </small>
@@ -129,12 +129,12 @@
                         <div class="mb-2">
                             <img src="{{ genre.tag_image.url }}" alt="{{ genre.name }}"
                                  style="max-width: 200px; max-height: 200px; object-fit: cover; border-radius: 8px;">
-                            <p class="text-muted small mt-1">Current image{% if user_permissions.content.can_update %} (upload a new one to replace){% endif %}</p>
+                            <p class="text-muted small mt-1">Current image{% if not is_readonly and user_permissions.content.can_update %} (upload a new one to replace){% endif %}</p>
                         </div>
                         {% endif %}
                         <input type="file" class="form-control" id="tag_image" name="tag_image"
                                accept="image/*"
-                               {% if is_edit and not user_permissions.content.can_update %}disabled{% elif not is_edit and not user_permissions.content.can_create %}disabled{% endif %}>
+                               {% if is_readonly %}disabled{% elif is_edit and not user_permissions.content.can_update %}disabled{% elif not is_edit and not user_permissions.content.can_create %}disabled{% endif %}>
                         <small class="form-text text-muted">
                             Upload an image for this genre (PNG, JPG, WebP - recommended size: 400x400px)
                         </small>
@@ -145,7 +145,7 @@
                         <div class="form-check">
                             <input type="checkbox" class="form-check-input" id="is_active" name="is_active"
                                    {% if is_edit %}{% if genre.is_active %}checked{% endif %}{% else %}checked{% endif %}
-                                   {% if is_edit and not user_permissions.content.can_update %}disabled{% elif not is_edit and not user_permissions.content.can_create %}disabled{% endif %}>
+                                   {% if is_readonly %}disabled{% elif is_edit and not user_permissions.content.can_update %}disabled{% elif not is_edit and not user_permissions.content.can_create %}disabled{% endif %}>
                             <label class="form-check-label" for="is_active">
                                 Active
                             </label>
@@ -156,7 +156,7 @@
                     </div>
 
                     <!-- Actions -->
-                    {% include 'admin_dashboard/partials/_form_actions.html' with cancel_url="admin_dashboard:genre_list" is_edit=is_edit entity_name="Genre" can_update=user_permissions.content.can_update can_create=user_permissions.content.can_create %}
+                    {% include 'admin_dashboard/partials/_form_actions.html' with cancel_url="admin_dashboard:genre_list" is_edit=is_edit entity_name="Genre" can_update=user_permissions.content.can_update can_create=user_permissions.content.can_create is_readonly=is_readonly %}
                 </form>
             </div>
         </div>

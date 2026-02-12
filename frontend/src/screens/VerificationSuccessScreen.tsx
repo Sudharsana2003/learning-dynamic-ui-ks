@@ -4,8 +4,7 @@ import GlobalText from '../components/common/GlobalText';
 import { useNavigation } from '@react-navigation/native';
 import StyledSolidButton from '../components/StyledSolidButton';
 import KeyboardAwareContainer from '../components/KeyboardAwareContainer';
-import SecondaryLogo from '@assets/loginVerification/Secondary-logo.svg';
-import SecondaryLogoLightMode from '@assets/loginVerification/Secondary-logo-lightmode.svg';
+import KSLogo from '@assets/KS Logo.svg';
 import VerifiedLogo from '@assets/loginVerification/Verified-shield-icon.svg';
 import { typography } from 'theme/typography';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -18,8 +17,6 @@ const VerificationSuccessScreen: React.FC = () => {
   const { t } = useTranslation();
   const navigation = useNavigation<any>();
   const { colors, isDark } = useTheme();
-
-  const Logo = isDark ? SecondaryLogo : SecondaryLogoLightMode;
 
   const handleExplorePress = async () => {
     try {
@@ -56,10 +53,7 @@ const VerificationSuccessScreen: React.FC = () => {
   return (
     <KeyboardAwareContainer
       style={{ flex: 1, backgroundColor: colors.background.primary }}
-      contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 60 }}
-      initialScrollToBottom
-      stickToBottomOnKeyboard
-      lockToBottomOnKeyboard
+      contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 24 }}
       footer={
         <View style={{ marginBottom: scaleSize(54) }}>
           <StyledSolidButton
@@ -72,8 +66,8 @@ const VerificationSuccessScreen: React.FC = () => {
       {/* Main content */}
       <View style={{ alignItems: 'center' }}>
         {/* Logo */}
-        <View style={{ marginBottom: 30, alignItems: 'center' }}>
-          <Logo width={480} height={80} />
+        <View style={{ marginBottom: 12, alignItems: 'center' }}>
+          <KSLogo width={750} height={150} color={isDark ? '#FFFFFF' : '#000000'} />
         </View>
 
         {/* Horizontal line */}
@@ -81,18 +75,18 @@ const VerificationSuccessScreen: React.FC = () => {
           style={{
             height: 1,
             backgroundColor: colors.border.primary,
-            marginBottom: 30,
+            marginBottom: 24,
             alignSelf: 'stretch',
           }}
         />
 
         {/* Illustration */}
-        <View style={{ marginBottom: 30 }}>
+        <View style={{ marginBottom: 20 }}>
           <VerifiedLogo width={90} height={109} />
         </View>
 
         {/* Title */}
-        <GlobalText style={[typography.heading1, { marginBottom: 16, color: colors.text.primary }]}>
+        <GlobalText style={[typography.heading1, { marginBottom: 12, color: colors.text.primary }]}>
           {t('verification_success_screen.title')}
         </GlobalText>
         <GlobalText

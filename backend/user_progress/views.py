@@ -21,7 +21,7 @@ from coin_management.services import CoinAccountService
 from contents.bunny_stream_utils import BunnyStreamClient
 from contents.models import Episode, Show
 from contents.serializers import ShowListSerializer
-from core.cache import cache_user_api
+from core.cache import cache_user_api, invalidate_user_api_cache
 from core.posthog_client import capture_event
 from utils.etag_utils import etag_response
 
@@ -1396,10 +1396,16 @@ class UserVideoHistoryView(APIView):
             cursor.execute(sql_paginated, [request.user.id, page_size, offset])
             deduplicated_ids = [row[0] for row in cursor.fetchall()]
 
-        # Fetch the actual records with relations
+        # Fetch the actual records with relations (optimized prefetch)
         watch_history = (
             VideoWatchHistory.objects.filter(id__in=deduplicated_ids)
-            .select_related("episode", "episode__show", "episode__season")
+            .select_related(
+                "episode",
+                "episode__show",
+                "episode__show__genre",  # Prefetch genre to avoid N+1
+                "episode__season",
+            )
+            .prefetch_related("episode__show__disabled_languages")  # M2M relationship
             .order_by("-session_start")
         )
 
@@ -1421,18 +1427,18 @@ class UserVideoHistoryView(APIView):
         # Serialize the data
         serializer = VideoWatchHistorySerializer(watch_list, many=True)
 
-        return Response(
-            {
-                "history": serializer.data,
-                "pagination": {
-                    "current_page": page_number,
-                    "total_pages": total_pages,
-                    "total_episodes": total_count,
-                    "has_next": has_next,
-                    "has_previous": has_previous,
-                },
-            }
-        )
+        data = {
+            "history": serializer.data,
+            "pagination": {
+                "current_page": page_number,
+                "total_pages": total_pages,
+                "total_episodes": total_count,
+                "has_next": has_next,
+                "has_previous": has_previous,
+            },
+        }
+
+        return etag_response(request, data)
 
     def delete(self, request):
         """Remove specific watch history entries by their IDs"""
@@ -1464,6 +1470,9 @@ class UserVideoHistoryView(APIView):
         deleted_count, _ = VideoWatchHistory.objects.filter(
             user=request.user, id__in=watch_history_ids
         ).delete()
+
+        if deleted_count > 0:
+            invalidate_user_api_cache(request.user.id)
 
         removed_ids = sorted(existing)
 
@@ -1858,6 +1867,10 @@ class HomeScreenView(APIView):
                     default=0.0,
                     output_field=FloatField(),
                 ),
+                # Optimizations: Pre-calculate counts to avoid N+1 queries in serializer
+                episode_count=Count("episodes", filter=Q(episodes__is_active=True)),
+                reserved_count=Count("reservations"),
+                total_episode_views=Sum("episodes__total_views"),
             )
             .order_by("-popularity_score", "-created_at")
         )
@@ -1890,6 +1903,10 @@ class HomeScreenView(APIView):
                     default=0,
                     output_field=FloatField(),
                 ),
+                # Optimizations: Pre-calculate counts (reuse reservation_count as reserved_count)
+                episode_count=Count("episodes", filter=Q(episodes__is_active=True)),
+                reserved_count=F("reservation_count"),  # Alias for serializer
+                total_episode_views=Sum("episodes__total_views"),
             )
             # Most anticipated first, then by release order
             .order_by("-anticipation_score", "created_at")
@@ -1924,6 +1941,12 @@ class HomeScreenView(APIView):
             )
             .exclude(id__in=watched_show_ids)
             .select_related("genre")
+            .annotate(
+                # Optimizations: Pre-calculate counts to avoid N+1 queries
+                episode_count=Count("episodes", filter=Q(episodes__is_active=True)),
+                reserved_count=Count("reservations"),
+                total_episode_views=Sum("episodes__total_views"),
+            )
             .distinct()
         )
         you_might_like_paginated = self._paginate_queryset(
@@ -2154,7 +2177,7 @@ class ReserveShowView(APIView):
             .order_by("-created_at")
         )
         ser = ReservationSerializer(qs, many=True)
-        return Response(ser.data, status=status.HTTP_200_OK)
+        return etag_response(request, ser.data)
 
     def post(self, request):
         show_id = request.data.get("show_id")
@@ -2174,6 +2197,10 @@ class ReserveShowView(APIView):
         reservation, created = Reservation.objects.get_or_create(
             user=request.user, show=show
         )
+
+        if created:
+            invalidate_user_api_cache(request.user.id)
+
         serializer = ReservationSerializer(reservation)
         return Response(
             serializer.data,
@@ -2214,6 +2241,9 @@ class ReserveShowView(APIView):
         deleted_count, _ = Reservation.objects.filter(
             user=request.user, show_id__in=ids
         ).delete()
+
+        if deleted_count > 0:
+            invalidate_user_api_cache(request.user.id)
 
         removed_ids = sorted(existing)
         not_found_ids = [i for i in ids if i not in existing]
@@ -2423,10 +2453,23 @@ def get_episodes_with_seasons(request, show_id):
     Returns show metadata and episodes organized by season.
     New structured format for enhanced episode modal.
     """
-    from contents.models import Season
+    from contents.models import Season, TrailerLike
     from contents.serializers import ShowSerializer
 
-    show = get_object_or_404(Show, id=show_id, is_active=True)
+    # Simple prefetch - no complex conditional logic
+    show = get_object_or_404(
+        Show.objects.prefetch_related("trailers").select_related("genre"),
+        id=show_id,
+        is_active=True,
+    )
+
+    # Prefetch which trailers the current user has liked (single query to avoid N+1)
+    liked_trailer_ids = set(
+        TrailerLike.objects.filter(
+            user=request.user, trailer__show_id=show_id
+        ).values_list("trailer_id", flat=True)
+    )
+
     all_episodes = (
         Episode.objects.filter(show_id=show_id, is_active=True)
         .select_related("season", "show", "show__genre")
@@ -2471,7 +2514,10 @@ def get_episodes_with_seasons(request, show_id):
 
     return Response(
         {
-            "show": ShowSerializer(show, context={"request": request}).data,
+            "show": ShowSerializer(
+                show,
+                context={"request": request, "liked_trailer_ids": liked_trailer_ids},
+            ).data,
             "total_episodes": len(episodes),
             "total_seasons": len(seasons_data),
             "seasons": seasons_data,
@@ -2559,13 +2605,12 @@ class FollowingShowsView(APIView):
             trending_qs, many=True, context={"request": request}
         )
 
-        return Response(
-            {
-                "following": following_serializer.data,
-                "trending": trending_serializer.data,
-            },
-            status=status.HTTP_200_OK,
-        )
+        data = {
+            "following": following_serializer.data,
+            "trending": trending_serializer.data,
+        }
+
+        return etag_response(request, data)
 
     # DELETE /following/shows/ (bulk removal)
     def delete(self, request):
@@ -2588,6 +2633,9 @@ class FollowingShowsView(APIView):
         deleted_count, _ = SavedShow.objects.filter(
             user=request.user, show_id__in=show_ids
         ).delete()
+
+        if deleted_count > 0:
+            invalidate_user_api_cache(request.user.id)
 
         return Response(
             {"message": f"Removed {len(show_ids)} shows from Following"},
@@ -2620,6 +2668,8 @@ class FollowingShowsActionsViewSet(viewsets.GenericViewSet):
                 },
             )
 
+        invalidate_user_api_cache(request.user.id)
+
         return Response(
             {"show_id": show.id, "bookmarked": True, "created": created},
             status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
@@ -2644,6 +2694,7 @@ class FollowingShowsActionsViewSet(viewsets.GenericViewSet):
                     "genre": show.genre.name if show.genre else "Unknown",
                 },
             )
+            invalidate_user_api_cache(request.user.id)
             return Response(
                 {
                     "show_id": show.id,
@@ -2702,14 +2753,17 @@ def continue_watching_episodes(request):
 
     watched_shows = list(watched_shows_qs)
 
-    data = []
-    for show_id in watched_shows:
-        show = Show.objects.filter(
-            id=show_id, is_active=True, is_coming_soon=False
-        ).first()
+    # Fetch all shows in bulk to avoid N+1 queries
+    shows_map = Show.objects.in_bulk(watched_shows, field_name="id")
 
-        # Skip if show is not active
-        if not show:
+    data = []
+    timestamp_map = {}  # Separate map for sorting
+
+    for show_id in watched_shows:
+        show = shows_map.get(show_id)
+
+        # Skip if show doesn't exist, is not active, or is coming soon
+        if not show or not show.is_active or show.is_coming_soon:
             continue
 
         # Get the last episode in the series
@@ -2776,17 +2830,12 @@ def continue_watching_episodes(request):
                 # Use show's thumbnail, fallback to None if empty
                 "thumbnail_url": show.thumbnail or None,
             }
+            # Store timestamp separately for sorting (avoid N+1 query during sort)
+            timestamp_map[most_recent_episode.id] = most_recent_state.last_watched_at
             data.append(episode_data)
 
-    # Sort by most recently watched
-    data.sort(
-        key=lambda x: EpisodeResumeState.objects.filter(
-            user=request.user, episode_id=x["episode_id"]
-        )
-        .first()
-        .last_watched_at,
-        reverse=True,
-    )
+    # Sort by most recently watched (using separate timestamp map)
+    data.sort(key=lambda x: timestamp_map[x["episode_id"]], reverse=True)
 
     return etag_response(request, {"continue_watching": data[:limit]})
 

@@ -39,7 +39,7 @@ const SwipableGenreContainer: React.FC<SwipableGenreContainerProps> = ({
       offscreenPageLimit={1}
     >
       {genres.map((genre, index) => (
-        <View key={`page-${genre}-${index}`} style={styles.page}>
+        <View key={`page-${index}`} style={styles.page}>
           {children(genre, index)}
         </View>
       ))}
