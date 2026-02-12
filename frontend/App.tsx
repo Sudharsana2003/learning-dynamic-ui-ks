@@ -12,7 +12,6 @@ import { setPopupContext } from './src/utils/errorHandlers';
 import { useAnalyticsInitialization, useAppLifecycleAnalytics } from './src/hooks/useAnalytics';
 import AnalyticsDebugMenu from './src/components/AnalyticsDebugMenu';
 import { TokenDebugPanel } from './src/components/TokenDebugPanel';
-import ThemeDebugMenu from './src/components/ThemeDebugMenu';
 import CacheDebugPanel from './src/components/CacheDebugPanel';
 import { usePerformanceAnalytics } from './src/hooks/usePerformanceAnalytics';
 import { useAppInitialization } from './src/hooks/useAppInitialization';
@@ -24,6 +23,7 @@ import { hasCompletedOnboarding } from "./src/utils/onboardingStorage";
 import { useTheme } from "./src/contexts/ThemeContext";
 import { appIntegrityService } from "./src/services/appIntegrity";
 import './src/i18n';
+import DevToolsMenu from './src/components/DevToolsMenu';
 
 /**
  * Native Module Development Protection
@@ -165,6 +165,13 @@ export default function App() {
   const [hasSeenOnboarding, setHasSeenOnboarding] = useState<boolean | null>(null);
   const [initialDeepLink, setInitialDeepLink] = useState<string | null>(null);
   const deepLinkCheckedRef = useRef(false);
+
+  const [openDebugTool, setOpenDebugTool] = useState<'analytics' | 'token' | 'cache' | null>(null);
+
+  const handleOpenTool = (toolName: 'analytics' | 'token' | 'cache') => {
+    setOpenDebugTool(toolName);
+    setTimeout(() => setOpenDebugTool(null), 100);
+  };
 
   useEffect(() => {
     if (!deepLinkCheckedRef.current) {
@@ -717,18 +724,16 @@ export default function App() {
                       }
                     }}
                   />
+                  <DevToolsMenu onOpenTool={handleOpenTool} />
 
                   {/* Analytics Debug Menu - Development Environment */}
-                  <AnalyticsDebugMenu />
-
-                  {/* Theme Debug Menu - Development Only */}
-                  <ThemeDebugMenu />
+                  <AnalyticsDebugMenu forceOpen={openDebugTool === 'analytics'} hideFloatingButton />
 
                   {/* Token Debug Panel - Development Only */}
-                  <TokenDebugPanel />
+                  <TokenDebugPanel forceOpen={openDebugTool === 'token'} hideFloatingButton />
 
                   {/* Cache Debug Panel - Development Only */}
-                  <CacheDebugPanel />
+                  <CacheDebugPanel forceOpen={openDebugTool === 'cache'} hideFloatingButton />
                     </LiveNotificationProvider>
                   </PopupProvider>
                   </ExploreNavigationProvider>

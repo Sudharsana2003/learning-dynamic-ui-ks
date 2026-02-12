@@ -17,13 +17,24 @@ import {
 
 interface AnalyticsDebugMenuProps {
   visible?: boolean;
+  forceOpen?: boolean;
+  hideFloatingButton?: boolean;
 }
 
 export const AnalyticsDebugMenu: React.FC<AnalyticsDebugMenuProps> = ({
   visible = __DEV__, // Only show in development
+  forceOpen = false,
+  hideFloatingButton = false,
 }) => {
   const [showModal, setShowModal] = useState(false);
   const [testResults, setTestResults] = useState<string[]>([]);
+
+  // Handle external open trigger
+  React.useEffect(() => {
+    if (forceOpen) {
+      setShowModal(true);
+    }
+  }, [forceOpen]);
 
   if (!visible) return null;
 
@@ -89,9 +100,11 @@ export const AnalyticsDebugMenu: React.FC<AnalyticsDebugMenuProps> = ({
   return (
     <>
       {/* Floating Debug Button */}
-      <TouchableOpacity style={styles.debugButton} onPress={() => setShowModal(true)}>
-        <Text style={styles.debugButtonText}>📊</Text>
-      </TouchableOpacity>
+      {!hideFloatingButton && (
+        <TouchableOpacity style={styles.debugButton} onPress={() => setShowModal(true)}>
+          <Text style={styles.debugButtonText}>📊</Text>
+        </TouchableOpacity>
+      )}
 
       {/* Debug Modal */}
       <Modal visible={showModal} animationType="slide" presentationStyle="pageSheet">
