@@ -427,6 +427,7 @@ input:checked + .toggle-slider:before {
                         <option value="super_admin" {% if category_filter == 'super_admin' %}selected{% endif %}>👑 Super Admin</option>
                         <option value="content" {% if category_filter == 'content' %}selected{% endif %}>Content</option>
                         <option value="user" {% if category_filter == 'user' %}selected{% endif %}>User Management</option>
+                        <option value="support" {% if category_filter == 'support' %}selected{% endif %}>Support</option>
                         <option value="coin" {% if category_filter == 'coin' %}selected{% endif %}>Coin Management</option>
                         <option value="revenue" {% if category_filter == 'revenue' %}selected{% endif %}>Revenue & Analytics</option>
                     </select>
@@ -447,7 +448,7 @@ input:checked + .toggle-slider:before {
     <div class="access-matrix" data-unsaved-guard data-unsaved-guard-container>
         <div class="matrix-header">
             <div class="row align-items-center">
-                <div class="col-md-3">
+                <div class="col-md-2">
                     <strong>User</strong>
                 </div>
                 <div class="col-md-2 text-center">
@@ -456,15 +457,16 @@ input:checked + .toggle-slider:before {
                 <div class="col-md-2">
                     <strong>Content</strong>
                 </div>
-                <!-- widened from col-md-1 to col-md-2 -->
-                <div class="col-md-2">
+                <div class="col-md-1">
                     <strong>User Mgmt</strong>
                 </div>
-                <!-- narrowed from col-md-3 to col-md-2 -->
+                <div class="col-md-1">
+                    <strong>Support</strong>
+                </div>
                 <div class="col-md-2">
                     <strong>Coin/Revenue</strong>
                 </div>
-                <div class="col-md-1 text-center">
+                <div class="col-md-2 text-center">
                     <strong>Actions</strong>
                 </div>
             </div>
@@ -474,7 +476,7 @@ input:checked + .toggle-slider:before {
         <div class="user-row" data-user-id="{{ user.id }}">
             <div class="row align-items-center">
                 <!-- User Info -->
-                <div class="col-md-3">
+                <div class="col-md-2">
                     <div class="user-info">
                         <div class="user-avatar">
                             {% firstof user.full_name user.email user.username as display_name %}{{ display_name|first|upper }}
@@ -531,8 +533,8 @@ input:checked + .toggle-slider:before {
                     </select>
                 </div>
 
-                <!-- User Management Role (col-md-1 -> col-md-2) -->
-                <div class="col-md-2">
+                <!-- User Management Role -->
+                <div class="col-md-1">
                     <select class="form-select form-select-sm role-dropdown"
                             data-user-id="{{ user.id }}"
                             data-category="user"
@@ -544,7 +546,20 @@ input:checked + .toggle-slider:before {
                     </select>
                 </div>
 
-                <!-- Coin/Revenue Role (col-md-3 -> col-md-2) -->
+                <!-- Support Role -->
+                <div class="col-md-1">
+                    <select class="form-select form-select-sm role-dropdown"
+                            data-user-id="{{ user.id }}"
+                            data-category="support"
+                            {% if not user.allow_cms_login %}disabled{% elif is_read_only %}disabled{% elif not is_super_admin and not user_permissions.user.can_update %}disabled{% endif %}>
+                        <option value="">None</option>
+                        <option value="support_admin" {% if user.has_role.support_admin %}selected{% endif %}>Admin</option>
+                        <option value="support_manager" {% if user.has_role.support_manager %}selected{% endif %}>Manager</option>
+                        <option value="support_reader" {% if user.has_role.support_reader %}selected{% endif %}>Reader</option>
+                    </select>
+                </div>
+
+                <!-- Coin/Revenue Role -->
                 <div class="col-md-2">
                     <div class="mb-4">
                         <small class="role-category">Coin</small>
@@ -573,7 +588,7 @@ input:checked + .toggle-slider:before {
                 </div>
 
                 <!-- Actions -->
-                <div class="col-md-1 text-center">
+                <div class="col-md-2 text-center">
                     <div class="d-flex flex-column gap-1">
                         <a href="{% url 'admin_dashboard:cms_user_detail' user.id %}"
                            class="btn btn-outline-primary btn-sm py-1 px-2"
@@ -695,6 +710,17 @@ input:checked + .toggle-slider:before {
                                 <option value="user_admin">Admin (CRUD)</option>
                                 <option value="user_manager">Manager (CR)</option>
                                 <option value="user_reader">Reader (R)</option>
+                            </select>
+                        </div>
+
+                        <!-- Support Role -->
+                        <div class="mb-3">
+                            <label class="form-label text-muted" style="font-size: 0.85rem;">Support</label>
+                            <select class="form-select" id="roleSupport">
+                                <option value="">None</option>
+                                <option value="support_admin">Admin (CRUD)</option>
+                                <option value="support_manager">Manager (CR)</option>
+                                <option value="support_reader">Reader (R)</option>
                             </select>
                         </div>
 
@@ -1079,6 +1105,7 @@ if (HAS_USER_CREATE) {
             password: document.getElementById('cmsUserPassword').value.trim(),
             roleContent: document.getElementById('roleContent').value,
             roleUser: document.getElementById('roleUser').value,
+            roleSupport: document.getElementById('roleSupport').value,
             roleCoin: document.getElementById('roleCoin').value,
             roleRevenue: document.getElementById('roleRevenue').value
         };
@@ -1091,6 +1118,7 @@ if (HAS_USER_CREATE) {
             password: document.getElementById('cmsUserPassword').value.trim(),
             roleContent: document.getElementById('roleContent').value,
             roleUser: document.getElementById('roleUser').value,
+            roleSupport: document.getElementById('roleSupport').value,
             roleCoin: document.getElementById('roleCoin').value,
             roleRevenue: document.getElementById('roleRevenue').value
         };
@@ -1099,6 +1127,7 @@ if (HAS_USER_CREATE) {
                current.password !== originalModalData.password ||
                current.roleContent !== originalModalData.roleContent ||
                current.roleUser !== originalModalData.roleUser ||
+               current.roleSupport !== originalModalData.roleSupport ||
                current.roleCoin !== originalModalData.roleCoin ||
                current.roleRevenue !== originalModalData.roleRevenue;
     }
@@ -1109,6 +1138,7 @@ if (HAS_USER_CREATE) {
         document.getElementById('cmsUserPassword').value = '';
         document.getElementById('roleContent').selectedIndex = 0;
         document.getElementById('roleUser').selectedIndex = 0;
+        document.getElementById('roleSupport').selectedIndex = 0;
         document.getElementById('roleCoin').selectedIndex = 0;
         document.getElementById('roleRevenue').selectedIndex = 0;
         isModalDirty = false;
@@ -1124,6 +1154,7 @@ if (HAS_USER_CREATE) {
     document.getElementById('cmsUserPassword').addEventListener('input', trackModalFieldChange);
     document.getElementById('roleContent').addEventListener('change', trackModalFieldChange);
     document.getElementById('roleUser').addEventListener('change', trackModalFieldChange);
+    document.getElementById('roleSupport').addEventListener('change', trackModalFieldChange);
     document.getElementById('roleCoin').addEventListener('change', trackModalFieldChange);
     document.getElementById('roleRevenue').addEventListener('change', trackModalFieldChange);
 
@@ -1244,11 +1275,13 @@ if (HAS_USER_CREATE) {
         const roles = [];
         const roleContent = document.getElementById('roleContent').value;
         const roleUser = document.getElementById('roleUser').value;
+        const roleSupport = document.getElementById('roleSupport').value;
         const roleCoin = document.getElementById('roleCoin').value;
         const roleRevenue = document.getElementById('roleRevenue').value;
 
         if (roleContent) roles.push(roleContent);
         if (roleUser) roles.push(roleUser);
+        if (roleSupport) roles.push(roleSupport);
         if (roleCoin) roles.push(roleCoin);
         if (roleRevenue) roles.push(roleRevenue);
 

@@ -22,7 +22,7 @@ from .permissions import requires_cms_access, requires_permission
 
 
 @requires_cms_access
-@requires_permission("user", "read")
+@requires_permission("support", "read")
 def ticket_list(request):
     """
     Display list of all support tickets with filtering
@@ -94,7 +94,7 @@ def ticket_list(request):
 
 
 @requires_cms_access
-@requires_permission("user", "read")
+@requires_permission("support", "read")
 def ticket_detail(request, ticket_id):
     """
     Display detailed ticket information
@@ -124,14 +124,14 @@ def ticket_detail(request, ticket_id):
         "status_history": status_history,
         "images": images,
         "page_title": f"Ticket {ticket.feedback_id}",
-        "can_update": requires_permission("user", "update"),
+        "can_update": requires_permission("support", "update"),
     }
 
     return render(request, "admin_dashboard/support/ticket_detail.html", context)
 
 
 @requires_cms_access
-@requires_permission("user", "update")
+@requires_permission("support", "update")
 @require_POST
 def send_ticket_reply(request, ticket_id):
     """
@@ -198,7 +198,7 @@ def send_ticket_reply(request, ticket_id):
 
 
 @requires_cms_access
-@requires_permission("user", "update")
+@requires_permission("support", "update")
 @require_POST
 def update_ticket_status(request, ticket_id):
     """
@@ -238,7 +238,7 @@ def update_ticket_status(request, ticket_id):
 
 
 @requires_cms_access
-@requires_permission("user", "update")
+@requires_permission("support", "update")
 @require_POST
 def assign_ticket(request, ticket_id):
     """
@@ -266,7 +266,7 @@ def assign_ticket(request, ticket_id):
 
 
 @requires_cms_access
-@requires_permission("user", "update")
+@requires_permission("support", "update")
 @require_POST
 def assign_to_self(request, ticket_id):
     """
@@ -285,7 +285,7 @@ def assign_to_self(request, ticket_id):
 
 
 @requires_cms_access
-@requires_permission("user", "update")
+@requires_permission("support", "update")
 @require_http_methods(["POST"])
 def bulk_ticket_actions(request):
     """
@@ -350,7 +350,7 @@ def bulk_ticket_actions(request):
 
 
 @requires_cms_access
-@requires_permission("user", "read")
+@requires_permission("support", "read")
 def ticket_categories(request):
     """
     Manage issue categories
@@ -366,7 +366,7 @@ def ticket_categories(request):
 
 
 @requires_cms_access
-@requires_permission("user", "create")
+@requires_permission("support", "create")
 @require_POST
 def create_category(request):
     """
@@ -389,7 +389,7 @@ def create_category(request):
 
 
 @requires_cms_access
-@requires_permission("user", "update")
+@requires_permission("support", "update")
 @require_POST
 def edit_category(request, category_id):
     """
@@ -415,7 +415,7 @@ def edit_category(request, category_id):
 
 
 @requires_cms_access
-@requires_permission("user", "update")
+@requires_permission("support", "update")
 @require_POST
 def toggle_category_status(request, category_id):
     """
@@ -435,7 +435,7 @@ def toggle_category_status(request, category_id):
 
 
 @requires_cms_access
-@requires_permission("user", "delete")
+@requires_permission("support", "delete")
 @require_POST
 def delete_category(request, category_id):
     """
@@ -462,7 +462,7 @@ def delete_category(request, category_id):
 
 
 @requires_cms_access
-@requires_permission("user", "read")
+@requires_permission("support", "read")
 def get_available_agents(request):
     """
     API endpoint to get available CMS users for ticket assignment

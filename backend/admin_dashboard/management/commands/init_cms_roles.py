@@ -67,6 +67,18 @@ class Command(BaseCommand):
                 "name": CMSRole.REVENUE_READER,
                 "description": "Read-only access to revenue and analytics",
             },
+            {
+                "name": CMSRole.SUPPORT_ADMIN,
+                "description": "Full CRUD access to support ticket management",
+            },
+            {
+                "name": CMSRole.SUPPORT_MANAGER,
+                "description": "Create and Read access to support ticket management",
+            },
+            {
+                "name": CMSRole.SUPPORT_READER,
+                "description": "Read-only access to support tickets",
+            },
         ]
 
         created_count = 0

@@ -39,7 +39,7 @@ def check_role_permission(user, module, permission_type):
 
     Args:
         user: User instance
-        module: str - 'content', 'user', 'coin', 'revenue'
+        module: str - 'content', 'user', 'coin', 'revenue', 'support'
         permission_type: str - 'create', 'read', 'update', 'delete'
 
     Returns:
@@ -160,6 +160,11 @@ def requires_revenue_permission(permission_type):
     return requires_permission("revenue", permission_type)
 
 
+def requires_support_permission(permission_type):
+    """Shortcut for support module permissions"""
+    return requires_permission("support", permission_type)
+
+
 # Template context processor for permissions
 def user_permissions(request):
     """
@@ -223,6 +228,12 @@ def user_permissions(request):
                     "can_update": True,
                     "can_delete": True,
                 },
+                "support": {
+                    "can_create": True,
+                    "can_read": True,
+                    "can_update": True,
+                    "can_delete": True,
+                },
             },
         }
 
@@ -273,6 +284,12 @@ def user_permissions(request):
                 "can_read": check_permission_from_roles("revenue", "read"),
                 "can_update": check_permission_from_roles("revenue", "update"),
                 "can_delete": check_permission_from_roles("revenue", "delete"),
+            },
+            "support": {
+                "can_create": check_permission_from_roles("support", "create"),
+                "can_read": check_permission_from_roles("support", "read"),
+                "can_update": check_permission_from_roles("support", "update"),
+                "can_delete": check_permission_from_roles("support", "delete"),
             },
         },
     }
@@ -623,6 +640,55 @@ def requires_revenue_reader(view_func):
     )(view_func)
 
 
+# ----------------------------------------------------------------------------
+# SUPPORT MODULE DECORATORS
+# ----------------------------------------------------------------------------
+
+
+def requires_support_admin(view_func):
+    """
+    Decorator to require Support Admin role.
+    Support Admin has full CRUD access to support ticket management.
+
+    Usage:
+        @requires_support_admin
+        def manage_all_tickets(request):
+            ...
+    """
+    return requires_role("support_admin", "Support Admin (Full CRUD)")(view_func)
+
+
+def requires_support_manager(view_func):
+    """
+    Decorator to require Support Manager role or higher.
+    Support Manager has Create and Read access (no Update/Delete).
+
+    Usage:
+        @requires_support_manager
+        def create_ticket_reply(request):
+            ...
+    """
+    return requires_any_role(
+        ["super_admin", "support_admin", "support_manager"], "Support Manager or higher"
+    )(view_func)
+
+
+def requires_support_reader(view_func):
+    """
+    Decorator to require Support Reader role or higher.
+    Support Reader has Read-only access to support tickets.
+
+    Usage:
+        @requires_support_reader
+        def view_tickets(request):
+            ...
+    """
+    return requires_any_role(
+        ["super_admin", "support_admin", "support_manager", "support_reader"],
+        "Support Reader or higher",
+    )(view_func)
+
+
 # ============================================================================
 # CONVENIENCE DECORATORS FOR COMMON PATTERNS
 # ============================================================================
@@ -639,7 +705,14 @@ def requires_admin_role(view_func):
             ...
     """
     return requires_any_role(
-        ["super_admin", "content_admin", "user_admin", "coin_admin", "revenue_admin"],
+        [
+            "super_admin",
+            "content_admin",
+            "user_admin",
+            "coin_admin",
+            "revenue_admin",
+            "support_admin",
+        ],
         "Admin Role (Any Module Admin or Super Admin)",
     )(view_func)
 
@@ -665,6 +738,8 @@ def requires_manager_role(view_func):
             "coin_manager",
             "revenue_admin",
             "revenue_manager",
+            "support_admin",
+            "support_manager",
         ],
         "Manager Role or higher (Any Module)",
     )(view_func)

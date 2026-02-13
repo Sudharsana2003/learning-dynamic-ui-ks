@@ -260,12 +260,26 @@
                                         <i class="fas fa-bell me-2"></i>Push Notifications
                                     </a>
                                 </li>
+                            </ul>
+                        </div>
+                    </div>
+                    {% endif %}
 
-                                <!-- Support Tickets -->
+                    <!-- 🎧 SUPPORT TICKETS SECTION -->
+                    {% if user_permissions.support.can_read or user_permissions.user.can_read %}
+                    <div class="sidebar-section">
+                        <div class="sidebar-section-header" data-bs-toggle="collapse" data-bs-target="#supportSection" aria-expanded="true">
+                            <span>
+                                <i class="fas fa-headset me-2"></i>Support
+                            </span>
+                            <i class="fas fa-chevron-down chevron-icon"></i>
+                        </div>
+                        <div id="supportSection" class="collapse show">
+                            <ul class="nav flex-column sidebar-section-items">
                                 <li class="nav-item">
                                     <a class="nav-link {% if 'ticket' in request.resolver_match.url_name or 'support' in request.resolver_match.url_name %}active{% endif %}"
                                        href="{% url 'admin_dashboard:ticket_list' %}">
-                                        <i class="fas fa-headset me-2"></i>Support Tickets
+                                        <i class="fas fa-ticket-alt me-2"></i>Support Tickets
                                     </a>
                                 </li>
                             </ul>
