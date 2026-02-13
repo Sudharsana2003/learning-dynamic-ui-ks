@@ -10,7 +10,7 @@ from django.db import models
 class CMSRole(models.Model):
     """
     Role model for CMS access control with granular permissions
-    Supports 12 different role types across 4 modules
+    Supports 16 different role types across 5 modules
     """
 
     # Role Types
@@ -27,6 +27,9 @@ class CMSRole(models.Model):
     REVENUE_ADMIN = "revenue_admin"
     REVENUE_MANAGER = "revenue_manager"
     REVENUE_READER = "revenue_reader"
+    SUPPORT_ADMIN = "support_admin"
+    SUPPORT_MANAGER = "support_manager"
+    SUPPORT_READER = "support_reader"
 
     ROLE_CHOICES = [
         (SUPER_ADMIN, "Super Admin"),
@@ -42,6 +45,9 @@ class CMSRole(models.Model):
         (REVENUE_ADMIN, "Revenue Admin (CRUD)"),
         (REVENUE_MANAGER, "Revenue Manager (CR)"),
         (REVENUE_READER, "Revenue Reader (R)"),
+        (SUPPORT_ADMIN, "Support Admin (CRUD)"),
+        (SUPPORT_MANAGER, "Support Manager (CR)"),
+        (SUPPORT_READER, "Support Reader (R)"),
     ]
 
     name = models.CharField(max_length=50, choices=ROLE_CHOICES, unique=True)
