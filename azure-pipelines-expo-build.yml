@@ -61,7 +61,18 @@ jobs:
             ANDROID_BUMP=""
           fi
 
-          jq --arg v "$NEW_VERSION" "$ANDROID_BUMP .expo.version = \$v" $FILE > tmp.json && mv tmp.json $FILE
+          # Check for ios.buildNumber
+          HAS_IOS=$(jq 'has("expo") and (.expo | has("ios") and .ios | has("buildNumber"))' $FILE)
+          if [ "$HAS_IOS" = "true" ]; then
+            IOS_BUILD=$(jq -r '.expo.ios.buildNumber' $FILE)
+            NEW_IOS_BUILD=$(echo "$IOS_BUILD + 1" | bc)
+            echo "Bumping ios.buildNumber: $IOS_BUILD → $NEW_IOS_BUILD"
+            IOS_BUMP=".expo.ios.buildNumber = \"$NEW_IOS_BUILD\" |"
+          else
+            IOS_BUMP=""
+          fi
+
+          jq --arg v "$NEW_VERSION" "$ANDROID_BUMP $IOS_BUMP .expo.version = \$v" $FILE > tmp.json && mv tmp.json $FILE
 
           git config user.name "Azure DevOps CI"
           git config user.email "devopsci@victopialabs.com"
@@ -109,5 +120,12 @@ jobs:
           cd frontend
           eas build --profile production --platform android --auto-submit-with-profile internal --non-interactive --json --no-wait
         displayName: "🤖 Build & Submit Android"
+        env:
+          EXPO_TOKEN: $(EXPO_TOKEN)
+
+      - script: |
+          cd frontend
+          eas build --profile production --platform ios --auto-submit-with-profile internal --non-interactive --json --no-wait
+        displayName: "🤖 Build & Submit iOS to TestFlight"
         env:
           EXPO_TOKEN: $(EXPO_TOKEN)

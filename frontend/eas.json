@@ -31,18 +31,35 @@
       "channel": "preview",
       "environment": "production",
       "android": { "buildType": "apk" }
+    },
+    "preview-ios": {
+      "distribution": "store",
+      "channel": "preview",
+      "environment": "production",
+      "ios": {
+        "simulator": false
+      }
+    },
+    "production-ios": {
+      "distribution": "store",
+      "channel": "production",
+      "environment": "production",
+      "autoIncrement": true,
+      "ios": {
+        "simulator": false
+      }
     }
   },
   "submit": {
-    "production": {},
     "internal": {
       "android": {
         "track": "internal",
         "releaseStatus": "draft"
+      },
+      "ios": {
+        "ascAppId": "6758634257",
+        "appleTeamId": "U26Y6X36XR"
       }
-    },
-    "preview": {
-      "ios": {}
     }
   }
 }
