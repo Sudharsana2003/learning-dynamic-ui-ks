@@ -10,6 +10,7 @@ import RightArrowIcon from '../assets/profilePage/RightArrow.svg';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '../contexts/ThemeContext';
 import { useUserBalance } from '../contexts/UserBalanceContext';
+import { useUserPreferences } from '../contexts/UserPreferencesContext';
 import ComingSoonPopup from '../components/common/ComingSoonPopup';
 import { scaleSize, scaleFontSize } from '../utils/responsiveUtils';
 import BackButton from '@/components/StyledBackButton';
@@ -17,12 +18,12 @@ import BackButton from '@/components/StyledBackButton';
 type MyWalletScreenNavigationProp = NativeStackNavigationProp<RootStackParamList, 'MyWalletScreen'>;
 
 const MyWalletScreen: React.FC = () => {
-  const [autoplay, setAutoplay] = useState(true);
   const [isComingSoonPopupVisible, setIsComingSoonPopupVisible] = useState(false);
   const navigation = useNavigation<MyWalletScreenNavigationProp>();
   const { t } = useTranslation();
   const { colors } = useTheme();
   const { balance: coinBalance } = useUserBalance();
+  const { autoUnlockEnabled, setAutoUnlockEnabled } = useUserPreferences();
 
   return (
     <SafeAreaView
@@ -104,11 +105,17 @@ const MyWalletScreen: React.FC = () => {
           </Text>
           <TouchableOpacity
             activeOpacity={1}
-            onPress={() => setAutoplay(!autoplay)}
-            style={[styles.toggleTrack, { backgroundColor: autoplay ? '#CF2E4E' : '#000' }]}
+            onPress={() => setAutoUnlockEnabled(!autoUnlockEnabled)}
+            style={[
+              styles.toggleTrack,
+              { backgroundColor: autoUnlockEnabled ? '#CF2E4E' : '#000' },
+            ]}
           >
             <View
-              style={[styles.toggleThumb, { alignSelf: autoplay ? 'flex-end' : 'flex-start' }]}
+              style={[
+                styles.toggleThumb,
+                { alignSelf: autoUnlockEnabled ? 'flex-end' : 'flex-start' },
+              ]}
             />
           </TouchableOpacity>
         </View>

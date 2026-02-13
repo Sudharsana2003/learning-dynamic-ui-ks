@@ -190,9 +190,7 @@ def send_ticket_reply(request, ticket_id):
             image=image,
         )
 
-        messages.success(
-            request, "✅ Reply sent successfully! User will see it in their mobile app."
-        )
+        pass
     except Exception as e:
         messages.error(request, f"Failed to send reply: {str(e)}")
 

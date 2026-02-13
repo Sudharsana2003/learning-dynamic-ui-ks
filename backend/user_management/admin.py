@@ -30,6 +30,7 @@ class CustomUserAdmin(UserAdmin):
         "is_deleted",
         "notifications_enabled",
         "theme_preference",
+        "auto_unlock_enabled",
         "date_joined",
         "last_login",
     )
@@ -57,6 +58,7 @@ class CustomUserAdmin(UserAdmin):
                 "fields": (
                     "notifications_enabled",
                     "theme_preference",
+                    "auto_unlock_enabled",
                 )
             },
         ),

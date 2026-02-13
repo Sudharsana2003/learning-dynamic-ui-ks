@@ -53,6 +53,8 @@ interface UserPreferencesContextType {
   }>;
   // Profile image management
   updateProfileImage: (imageUri: string | null) => Promise<void>;
+  setAutoUnlockEnabled: (enabled: boolean) => void;
+  autoUnlockEnabled: boolean;
 }
 
 const UserPreferencesContext = createContext<UserPreferencesContextType | undefined>(undefined);
@@ -73,6 +75,7 @@ export const UserPreferencesProvider: React.FC<UserPreferencesProviderProps> = (
   const [appUiLanguage, setAppUiLanguageState] = useState<string | null>(null); // null = system default
   const [translationLanguages, setTranslationLanguages] = useState<Array<any>>([]);
   const [resolvedAppLanguage, setResolvedAppLanguage] = useState<string>('en');
+  const [autoUnlockEnabled, setAutoUnlockEnabledState] = useState<boolean>(false);
 
   // Centralized function to resolve and apply language
   const resolveAndApplyLanguage = useCallback(
@@ -195,6 +198,14 @@ export const UserPreferencesProvider: React.FC<UserPreferencesProviderProps> = (
         await AsyncStorage.setItem('userLanguages', backendLanguage);
       }
 
+      if (typeof response.data?.auto_unlock_enabled === 'boolean') {
+        setAutoUnlockEnabledState(response.data.auto_unlock_enabled);
+        await AsyncStorage.setItem(
+          'autoUnlockEnabled',
+          response.data.auto_unlock_enabled.toString()
+        );
+      }
+
       // Handle app UI language (can be null for system default)
       if (backendAppLanguage) {
         setAppUiLanguageState(backendAppLanguage);
@@ -293,6 +304,28 @@ export const UserPreferencesProvider: React.FC<UserPreferencesProviderProps> = (
     [translationLanguages]
   );
 
+  const setAutoUnlockEnabled = useCallback(async (enabled: boolean) => {
+    try {
+      setAutoUnlockEnabledState(enabled);
+      await AsyncStorage.setItem('autoUnlockEnabled', enabled.toString());
+      console.log('[UserPreferences] Auto-unlock preference updated:', enabled);
+
+      apiClient
+        .patch('/user/profile/update/', { auto_unlock_enabled: enabled })
+        .then(() => {
+          console.log('[UserPreferences] Auto-unlock preference synced to backend:', enabled);
+        })
+        .catch((error) => {
+          console.error(
+            '[UserPreferences] Backend auto-unlock sync failed (will retry on next login):',
+            error
+          );
+        });
+    } catch (error) {
+      console.error('[UserPreferences] Error saving auto-unlock preference:', error);
+    }
+  }, []);
+
   // Update profile image (upload new or delete)
   const updateProfileImage = useCallback(async (imageUri: string | null) => {
     try {
@@ -356,6 +389,8 @@ export const UserPreferencesProvider: React.FC<UserPreferencesProviderProps> = (
         isProfileLoading,
         translationLanguages,
         updateProfileImage,
+        autoUnlockEnabled,
+        setAutoUnlockEnabled,
       }}
     >
       {children}
