@@ -113,7 +113,16 @@ def cache_api_response(
 
             # Try to get from cache
             start_time = time.time()
-            cached_response = cache.get(cache_key)
+            cached_response = None
+
+            try:
+                cached_response = cache.get(cache_key)
+            except Exception as e:
+                logger.error(
+                    f"[CACHE ERROR] Failed to get cache for {view_func.__name__}: {e}",
+                    exc_info=True,
+                )
+                # Continue without cache - execute view normally
 
             if cached_response is not None:
                 latency_ms = (time.time() - start_time) * 1000

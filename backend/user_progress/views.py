@@ -1472,7 +1472,11 @@ class UserVideoHistoryView(APIView):
         ).delete()
 
         if deleted_count > 0:
-            invalidate_user_api_cache(request.user.id)
+            cache_deleted = invalidate_user_api_cache(request.user.id)
+            logger.info(
+                f"User {request.user.id} deleted {deleted_count} watch history entries. "
+                f"Cache invalidation deleted {cache_deleted} keys."
+            )
 
         removed_ids = sorted(existing)
 
@@ -2243,7 +2247,11 @@ class ReserveShowView(APIView):
         ).delete()
 
         if deleted_count > 0:
-            invalidate_user_api_cache(request.user.id)
+            cache_deleted = invalidate_user_api_cache(request.user.id)
+            logger.info(
+                f"User {request.user.id} deleted {deleted_count} reservations. "
+                f"Cache invalidation deleted {cache_deleted} keys."
+            )
 
         removed_ids = sorted(existing)
         not_found_ids = [i for i in ids if i not in existing]
@@ -2635,7 +2643,11 @@ class FollowingShowsView(APIView):
         ).delete()
 
         if deleted_count > 0:
-            invalidate_user_api_cache(request.user.id)
+            cache_deleted = invalidate_user_api_cache(request.user.id)
+            logger.info(
+                f"User {request.user.id} removed {deleted_count} shows from Following. "
+                f"Cache invalidation deleted {cache_deleted} keys."
+            )
 
         return Response(
             {"message": f"Removed {len(show_ids)} shows from Following"},
@@ -2668,7 +2680,11 @@ class FollowingShowsActionsViewSet(viewsets.GenericViewSet):
                 },
             )
 
-        invalidate_user_api_cache(request.user.id)
+        cache_deleted = invalidate_user_api_cache(request.user.id)
+        logger.info(
+            f"User {request.user.id} added show {show.id} to Following (created={created}). "
+            f"Cache invalidation deleted {cache_deleted} keys."
+        )
 
         return Response(
             {"show_id": show.id, "bookmarked": True, "created": created},
@@ -2694,7 +2710,12 @@ class FollowingShowsActionsViewSet(viewsets.GenericViewSet):
                     "genre": show.genre.name if show.genre else "Unknown",
                 },
             )
-            invalidate_user_api_cache(request.user.id)
+            # Invalidate cache and log the result
+            cache_deleted = invalidate_user_api_cache(request.user.id)
+            logger.info(
+                f"User {request.user.id} removed show {show.id} from Following. "
+                f"Cache invalidation deleted {cache_deleted} keys."
+            )
             return Response(
                 {
                     "show_id": show.id,

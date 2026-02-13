@@ -311,28 +311,81 @@ def invalidate_user_api_cache(user_id: int, endpoints: list = None) -> int:
     from core.cache.config import CACHE_ENV_PREFIX
 
     deleted = 0
+    pattern = f"{CACHE_ENV_PREFIX}:api:*user={user_id}*"
+
+    logger.info(
+        f"[CACHE INVALIDATION] Attempting to invalidate cache for user {user_id} "
+        f"with pattern: {pattern}"
+    )
 
     if endpoints:
         # Invalidate specific endpoints
         for endpoint in endpoints:
-            pattern = f"{CACHE_ENV_PREFIX}:api:*user={user_id}*"
+            endpoint_pattern = f"{CACHE_ENV_PREFIX}:api:*{endpoint}*user={user_id}*"
             try:
                 # Use delete_pattern if available (django-redis)
                 if hasattr(cache, "delete_pattern"):
-                    deleted += cache.delete_pattern(pattern)
+                    endpoint_deleted = cache.delete_pattern(endpoint_pattern)
+                    deleted += endpoint_deleted
+                    logger.info(
+                        f"[CACHE INVALIDATION] Deleted {endpoint_deleted} keys "
+                        f"for endpoint pattern: {endpoint_pattern}"
+                    )
             except Exception as e:
-                logger.warning(f"Could not delete pattern {pattern}: {e}")
+                logger.error(
+                    f"[CACHE INVALIDATION] Failed to delete pattern {endpoint_pattern}: {e}",
+                    exc_info=True,
+                )
     else:
         # Invalidate all user API caches
-        pattern = f"{CACHE_ENV_PREFIX}:api:*user={user_id}*"
         try:
             if hasattr(cache, "delete_pattern"):
                 deleted = cache.delete_pattern(pattern)
+                logger.info(
+                    f"[CACHE INVALIDATION] Successfully deleted {deleted} cache keys "
+                    f"for user {user_id}"
+                )
+            elif hasattr(cache, "keys"):
+                logger.warning(
+                    "[CACHE INVALIDATION] delete_pattern not available, "
+                    "using fallback keys() method"
+                )
+                try:
+                    matching_keys = cache.keys(pattern)
+                    for key in matching_keys:
+                        cache.delete(key)
+                        deleted += 1
+                    logger.info(
+                        f"[CACHE INVALIDATION] Fallback: Deleted {deleted} keys individually"
+                    )
+                except Exception as e:
+                    logger.error(
+                        f"[CACHE INVALIDATION] Fallback also failed: {e}",
+                        exc_info=True,
+                    )
+            else:
+                logger.error(
+                    "[CACHE INVALIDATION] No pattern deletion method available! "
+                    "Cache backend may not support pattern matching."
+                )
         except Exception as e:
-            logger.warning(f"Could not delete pattern {pattern}: {e}")
+            logger.error(
+                f"[CACHE INVALIDATION] Failed to delete pattern {pattern}: {e}",
+                exc_info=True,
+            )
 
-    if deleted:
-        logger.debug(f"Invalidated {deleted} API cache keys for user {user_id}")
+    # Always log the result, even if 0 keys deleted (indicates a problem)
+    if deleted == 0:
+        logger.warning(
+            f"[CACHE INVALIDATION] ⚠️  No cache keys were deleted for user {user_id}. "
+            f"This may indicate: (1) no cached data exists, (2) pattern mismatch, "
+            f"or (3) Redis connection issues. Pattern used: {pattern}"
+        )
+    else:
+        logger.info(
+            f"[CACHE INVALIDATION] ✅ Successfully invalidated {deleted} cache keys "
+            f"for user {user_id}"
+        )
 
     return deleted
 
