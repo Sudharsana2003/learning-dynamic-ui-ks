@@ -454,10 +454,13 @@ document.addEventListener('DOMContentLoaded', function() {
             });
         });
 
-    // Auto-scroll to bottom of chat
+    // Auto-scroll chat container to bottom after content is fully rendered
     const chatContainer = document.getElementById('chatContainer');
     if (chatContainer) {
-        chatContainer.scrollTop = chatContainer.scrollHeight;
+        requestAnimationFrame(() => {
+            chatContainer.scrollTop = chatContainer.scrollHeight;
+            chatContainer.scrollIntoView({ behavior: 'smooth', block: 'end' });
+        });
     }
 });
 </script>
