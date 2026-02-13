@@ -1,5 +1,13 @@
-import React, { useState, useRef, useEffect } from 'react';
-import { View, Share, BackHandler, Platform, Animated, Dimensions } from 'react-native';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
+import {
+  View,
+  Share,
+  BackHandler,
+  Platform,
+  Animated,
+  LayoutChangeEvent,
+  Dimensions,
+} from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import GlobalText from '../components/common/GlobalText';
 import { useNavigation } from '@react-navigation/native'; // 1. Add useNavigation
@@ -29,6 +37,7 @@ import PlaylistIcon from '@assets/videoPlayer/episodPlayIcon.svg';
 import EpisodesModalEnhanced from '@components/video/EpisodesModalEnhanced';
 import UnlockEpisodeModal from '@components/video/UnlockEpisodeModal';
 import UnlockSuccessModal from '@components/video/UnlockSuccessModal';
+import UnlockErrorModal from '@components/video/UnlockErrorModal';
 import BuyCoinsModal from '@components/video/BuyCoinsModal';
 import VideoProgressTracker from '../components/video/VideoProgressTracker';
 import { typography } from 'theme/typography';
@@ -203,6 +212,13 @@ const VideoScreen = ({
   const [currentEpisode, setCurrentEpisode] = useState<any>(null);
   const [showInsufficientCoinsMessage, setShowInsufficientCoinsMessage] = useState(false);
 
+  const [unlockErrorVisible, setUnlockErrorVisible] = useState(false);
+  const [unlockErrorData, setUnlockErrorData] = useState<{
+    errorType: 'insufficient_coins' | 'api_error';
+    requiredCoins?: number;
+    errorMessage?: string;
+  } | null>(null);
+
   // Get user balance from context (replaces manual state management)
   const { balance: userBalance, refreshBalance, spendCoins: deductCoins } = useUserBalance();
 
@@ -227,6 +243,8 @@ const VideoScreen = ({
   const [isZoomed, setIsZoomed] = useState(false);
   const [showZoomPopup, setShowZoomPopup] = useState(false);
   const popupOpacity = useRef(new Animated.Value(0)).current;
+
+  const autoPlayTriggeredRef = useRef(false);
 
   // Quality change state management
   const [pendingPositionRestore, setPendingPositionRestore] = useState<number | null>(null);
@@ -491,6 +509,7 @@ const VideoScreen = ({
     selectedLanguage,
     setSelectedLanguage: setUserLanguage,
     isLoading: preferencesLoading,
+    autoUnlockEnabled,
   } = useUserPreferences();
 
   const RED_ZONES = {
@@ -511,6 +530,179 @@ const VideoScreen = ({
     return false;
   };
 
+  const triggerAutoPlay = useCallback(async () => {
+    if (autoPlayTriggeredRef.current) return;
+    setUnlockErrorVisible(false);
+    setUnlockErrorData(null);
+
+    const currentIndex = episodes.findIndex((ep) => ep.id === episodeId);
+    if (currentIndex === -1) {
+      return;
+    }
+
+    if (currentIndex >= episodes.length - 1) return;
+
+    const nextEp = episodes[currentIndex + 1];
+    if (!nextEp) return;
+
+    if (nextEp.locked === true) {
+      if (nextEp.has_access === true) {
+        console.log('[AutoPlay] Next episode already unlocked, proceeding with autoplay');
+        autoPlayTriggeredRef.current = true;
+        if (onSelectEpisode) {
+          onSelectEpisode(nextEp.id);
+        }
+        AnalyticsService.logEvent('auto_play_triggered', {
+          episode_id: episodeId,
+          next_episode_id: nextEp.id,
+          was_auto_unlocked: false,
+          timestamp: new Date().toISOString(),
+        });
+        return;
+      }
+
+      if (!autoUnlockEnabled) {
+        console.log(
+          '[AutoPlay] Next episode locked, auto-unlock disabled - navigating to show unlock modal'
+        );
+        autoPlayTriggeredRef.current = true;
+        if (onSelectEpisode) {
+          onSelectEpisode(nextEp.id);
+        }
+        AnalyticsService.logEvent('auto_play_triggered', {
+          episode_id: episodeId,
+          next_episode_id: nextEp.id,
+          was_auto_unlocked: false,
+          auto_unlock_disabled: true,
+          timestamp: new Date().toISOString(),
+        });
+        return;
+      }
+
+      const coinCost = nextEp.coin_cost || 0;
+
+      // Debug balance check
+      console.log('[AutoPlay] Balance check:', {
+        userBalance,
+        coinCost,
+        hasAccess: nextEp.has_access,
+        locked: nextEp.locked,
+        checkResult: (userBalance ?? 0) < coinCost,
+      });
+
+      if ((userBalance ?? 0) < coinCost) {
+        // Navigate to next episode first, then show error modal
+        autoPlayTriggeredRef.current = true;
+        if (onSelectEpisode) {
+          onSelectEpisode(nextEp.id);
+        }
+
+        // Show error modal after navigation (small delay for smooth transition)
+        setTimeout(() => {
+          setUnlockErrorData({
+            errorType: 'insufficient_coins',
+            requiredCoins: coinCost,
+          });
+          setUnlockErrorVisible(true);
+        }, 300);
+
+        AnalyticsService.logEvent('auto_unlock_failed', {
+          episode_id: episodeId,
+          next_episode_id: nextEp.id,
+          required_coins: coinCost,
+          user_balance: userBalance ?? 0,
+          reason: 'insufficient_coins',
+          timestamp: new Date().toISOString(),
+        });
+
+        return;
+      }
+
+      try {
+        deductCoins(coinCost);
+        await spendCoins(nextEp.id, coinCost);
+        await onRefreshEpisodes?.();
+        await refreshPlaybackData?.(nextEp.id);
+
+        AnalyticsService.logEvent('auto_unlock_success', {
+          episode_id: episodeId,
+          next_episode_id: nextEp.id,
+          coins_spent: coinCost,
+          new_balance: (userBalance ?? 0) - coinCost,
+          timestamp: new Date().toISOString(),
+        });
+
+        setTimeout(() => {
+          autoPlayTriggeredRef.current = true;
+          if (onSelectEpisode) {
+            onSelectEpisode(nextEp.id);
+          }
+
+          AnalyticsService.logEvent('auto_play_triggered', {
+            episode_id: episodeId,
+            next_episode_id: nextEp.id,
+            was_auto_unlocked: true,
+            timestamp: new Date().toISOString(),
+          });
+        }, 500);
+
+        return;
+      } catch (error: any) {
+        // Navigate to next episode first, then show error modal
+        autoPlayTriggeredRef.current = true;
+        if (onSelectEpisode) {
+          onSelectEpisode(nextEp.id);
+        }
+
+        refreshBalance(true);
+
+        // Show error modal after navigation (small delay for smooth transition)
+        setTimeout(() => {
+          setUnlockErrorData({
+            errorType: 'api_error',
+            errorMessage: 'Failed to unlock next episode. Your coins have not been deducted.',
+          });
+          setUnlockErrorVisible(true);
+        }, 300);
+
+        AnalyticsService.logEvent('auto_unlock_failed', {
+          episode_id: episodeId,
+          next_episode_id: nextEp.id,
+          required_coins: coinCost,
+          user_balance: userBalance ?? 0,
+          reason: 'api_error',
+          error_message: error.message || 'Unknown error',
+          timestamp: new Date().toISOString(),
+        });
+
+        return;
+      }
+    }
+
+    autoPlayTriggeredRef.current = true;
+    if (onSelectEpisode) {
+      onSelectEpisode(nextEp.id);
+    }
+
+    AnalyticsService.logEvent('auto_play_triggered', {
+      episode_id: episodeId,
+      next_episode_id: nextEp.id,
+      was_auto_unlocked: false,
+      timestamp: new Date().toISOString(),
+    });
+  }, [
+    episodes,
+    episodeId,
+    onSelectEpisode,
+    autoUnlockEnabled,
+    userBalance,
+    deductCoins,
+    refreshBalance,
+    onRefreshEpisodes,
+    refreshPlaybackData,
+    showPopupWithAutoClose,
+  ]);
+
   // Initialize selectedLanguage state from context when loaded
   useEffect(() => {
     // Language preference loaded from context
@@ -522,6 +714,7 @@ const VideoScreen = ({
     setLoadingStream(false);
     setCurrentPlayingLanguage(null); // Reset current playing language on episode change
     setVideoStarted(false); // Reset video started state for new episode
+    autoPlayTriggeredRef.current = false;
   }, [episodeId]);
 
   // Initialize player source when stream data becomes available
@@ -1009,6 +1202,26 @@ const VideoScreen = ({
     })(),
   });
 
+  const { status } = useEvent(player, 'statusChange', {
+    status: player?.status ?? 'idle',
+  });
+
+  useEffect(() => {
+    if (!isActive || !player || !player.duration) return;
+
+    const currentTime = player.currentTime ?? 0;
+    const duration = player.duration ?? 0;
+    const progressPercent = duration > 0 ? (currentTime / duration) * 100 : 0;
+    const isAtEnd = duration > 0 && currentTime >= duration - 2;
+    const hasEnded = (status === 'idle' && isAtEnd) || progressPercent >= 98;
+
+    if (hasEnded && !autoPlayTriggeredRef.current) {
+      triggerAutoPlay().catch((error) => {
+        console.error('[AutoPlay] Error in triggerAutoPlay:', error);
+      });
+    }
+  }, [status, isActive, player, triggerAutoPlay]);
+
   // Show "Now Playing" notification with progress while video is playing
   // Uses show thumbnail (series image) which is more stable than episode-specific thumbnails
   useVideoPlaybackNotification({
@@ -1118,9 +1331,15 @@ const VideoScreen = ({
       // Update resume position for continue watching functionality
       updateProgress(time, player.duration);
 
-      // Track completion when video reaches 95% or near end
-      if (progressPercent >= 95 && time > 0) {
+      // Track completion when video reaches 98% or near end
+      if (progressPercent >= 98 && time > 0) {
         logComplete(player.duration);
+
+        if (!autoPlayTriggeredRef.current) {
+          triggerAutoPlay().catch((error) => {
+            console.error('[AutoPlay] Error in triggerAutoPlay:', error);
+          });
+        }
       }
     }
   };
@@ -1138,6 +1357,29 @@ const VideoScreen = ({
   useEffect(() => {
     lastLoggedSecondRef.current = -1;
   }, [episodeId]);
+
+  useEffect(() => {
+    if (!isActive || !player || !player.duration) return;
+    const completionCheckInterval = setInterval(() => {
+      try {
+        const currentTime = player.currentTime ?? 0;
+        const duration = player.duration ?? 0;
+        const progressPercent = duration > 0 ? (currentTime / duration) * 100 : 0;
+
+        if (progressPercent >= 98 && !autoPlayTriggeredRef.current) {
+          triggerAutoPlay().catch((error) => {
+            console.error('[AutoPlay] Error in triggerAutoPlay:', error);
+          });
+        }
+      } catch (error) {
+        console.log('[AutoPlay] Error during completion check:', error);
+      }
+    }, 2000);
+
+    return () => {
+      clearInterval(completionCheckInterval);
+    };
+  }, [isActive, player, player?.duration, triggerAutoPlay]);
 
   // Hybrid prefetch approach:
   // 1. Early prefetch: Metadata only (5 seconds after playback starts)
@@ -1346,12 +1588,17 @@ const VideoScreen = ({
   useEffect(() => {
     if (isActive) {
       setUserPaused(false);
-      // Reset loading state when switching episodes
-      setIsInitialLoadComplete(false);
+      autoPlayTriggeredRef.current = false;
     }
     // Clear any pending seek when episode changes
     setPendingSeekValue(null);
   }, [episodeId, isActive]);
+
+  useEffect(() => {
+    setIsInitialLoadComplete(false);
+    setUnlockErrorVisible(false);
+    setUnlockErrorData(null);
+  }, [episodeId]);
 
   // Auto-play when returning from notification tap
   // Consumes the auto-play flag set by VideoFeedScreen when navigating from notification
@@ -2033,6 +2280,16 @@ const VideoScreen = ({
             coinsSpent={currentEpisode?.coin_cost || 0}
             newBalance={userBalance ?? 0}
             onClose={handleUnlockSuccessModalClose}
+          />
+
+          {/* UnlockErrorModal integration */}
+          <UnlockErrorModal
+            visible={unlockErrorVisible}
+            errorType={unlockErrorData?.errorType || 'api_error'}
+            requiredCoins={unlockErrorData?.requiredCoins}
+            userBalance={userBalance ?? 0}
+            errorMessage={unlockErrorData?.errorMessage}
+            onClose={() => setUnlockErrorVisible(false)}
           />
 
           {/* BuyCoinsModal integration */}

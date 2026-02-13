@@ -79,6 +79,7 @@ class UserProfileSerializer(serializers.ModelSerializer):
             "audio_language",
             "app_language",
             "theme_preference",
+            "auto_unlock_enabled",
         ]
         read_only_fields = ["id", "phone_number", "coin_balance"]
 

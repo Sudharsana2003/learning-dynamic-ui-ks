@@ -97,6 +97,11 @@ class CustomUser(AbstractUser):
         help_text="User's preferred app theme (light/dark/system)",
     )
 
+    auto_unlock_enabled = models.BooleanField(
+        default=False,
+        help_text="Automatically unlock and play next locked episode during autoplay (if user has sufficient coins)",
+    )
+
     # Soft delete fields
     is_deleted = models.BooleanField(default=False)
     deleted_at = models.DateTimeField(null=True, blank=True)
