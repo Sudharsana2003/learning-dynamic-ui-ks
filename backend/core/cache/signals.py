@@ -326,11 +326,24 @@ def invalidate_user_api_cache(user_id: int, endpoints: list = None) -> int:
                 # Use delete_pattern if available (django-redis)
                 if hasattr(cache, "delete_pattern"):
                     endpoint_deleted = cache.delete_pattern(endpoint_pattern)
+                    if endpoint_deleted is None or endpoint_deleted == 0:
+                        if hasattr(cache, "keys"):
+                            matching_keys = list(cache.keys(endpoint_pattern))
+                            endpoint_deleted = 0
+                            for key in matching_keys:
+                                if cache.delete(key):
+                                    endpoint_deleted += 1
+                            logger.info(
+                                f"[CACHE INVALIDATION] Fallback deleted {endpoint_deleted} keys "
+                                f"for endpoint pattern: {endpoint_pattern}"
+                            )
+                    else:
+                        logger.info(
+                            f"[CACHE INVALIDATION] Deleted {endpoint_deleted} keys "
+                            f"for endpoint pattern: {endpoint_pattern}"
+                        )
+
                     deleted += endpoint_deleted
-                    logger.info(
-                        f"[CACHE INVALIDATION] Deleted {endpoint_deleted} keys "
-                        f"for endpoint pattern: {endpoint_pattern}"
-                    )
             except Exception as e:
                 logger.error(
                     f"[CACHE INVALIDATION] Failed to delete pattern {endpoint_pattern}: {e}",
@@ -341,27 +354,43 @@ def invalidate_user_api_cache(user_id: int, endpoints: list = None) -> int:
         try:
             if hasattr(cache, "delete_pattern"):
                 deleted = cache.delete_pattern(pattern)
-                logger.info(
-                    f"[CACHE INVALIDATION] Successfully deleted {deleted} cache keys "
-                    f"for user {user_id}"
-                )
-            elif hasattr(cache, "keys"):
-                logger.warning(
-                    "[CACHE INVALIDATION] delete_pattern not available, "
-                    "using fallback keys() method"
-                )
-                try:
-                    matching_keys = cache.keys(pattern)
-                    for key in matching_keys:
-                        cache.delete(key)
-                        deleted += 1
-                    logger.info(
-                        f"[CACHE INVALIDATION] Fallback: Deleted {deleted} keys individually"
+                if deleted is None or deleted == 0:
+                    logger.warning(
+                        f"[CACHE INVALIDATION] delete_pattern returned {deleted}, "
+                        "falling back to individual key deletion"
                     )
-                except Exception as e:
-                    logger.error(
-                        f"[CACHE INVALIDATION] Fallback also failed: {e}",
-                        exc_info=True,
+                    deleted = 0
+
+                    if hasattr(cache, "keys"):
+                        try:
+                            matching_keys = list(cache.keys(pattern))
+                            if matching_keys:
+                                logger.info(
+                                    f"[CACHE INVALIDATION] Fallback found {len(matching_keys)} keys to delete"
+                                )
+                                for key in matching_keys:
+                                    if cache.delete(key):
+                                        deleted += 1
+                                logger.info(
+                                    f"[CACHE INVALIDATION] Fallback: Deleted {deleted} keys individually"
+                                )
+                            else:
+                                logger.info(
+                                    "[CACHE INVALIDATION] Fallback: No matching keys found"
+                                )
+                        except Exception as e:
+                            logger.error(
+                                f"[CACHE INVALIDATION] Fallback also failed: {e}",
+                                exc_info=True,
+                            )
+                    else:
+                        logger.error(
+                            "[CACHE INVALIDATION] keys() method also unavailable!"
+                        )
+                else:
+                    logger.info(
+                        f"[CACHE INVALIDATION] delete_pattern deleted {deleted} cache keys "
+                        f"for user {user_id}"
                     )
             else:
                 logger.error(
