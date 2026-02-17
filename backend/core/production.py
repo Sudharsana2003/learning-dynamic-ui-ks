@@ -5,7 +5,6 @@ This file contains security-hardened settings for production use.
 
 import logging
 import os
-import re
 from pathlib import Path
 
 from .settings import *  # noqa: F403
@@ -29,25 +28,9 @@ ALLOWED_HOSTS = [
     "*.azurewebsites.net",  # Azure subdomain
     "localhost",  # For local testing
     "testkadhaishorts.azurewebsites.net",
-    ".169.254.129.4",  # Azure health check IPs
-    ".169.254.137.2",
-    ".169.254.137.3",
-    ".169.254.137.5",
 ]
-
-
-# Also allow all Azure internal network IPs (169.254.x.x)
-# These are used for health checks and internal communication
-class AzureInternalIPValidator:
-    """Allow Azure internal IPs (169.254.x.x) for health checks"""
-
-    def __call__(self, host):
-        if re.match(r"^169\.254\.\d+\.\d+(:\d+)?$", host):
-            return True
-        return False
-
-
-ALLOWED_HOSTS.append(AzureInternalIPValidator())
+# Filter out None values (in case env var is not set)
+ALLOWED_HOSTS = [h for h in ALLOWED_HOSTS if h]
 
 CSRF_TRUSTED_ORIGINS = [
     (
@@ -253,18 +236,9 @@ LOGGING = {
 os.makedirs(os.path.join(BASE_DIR, "logs"), exist_ok=True)
 
 # Cache Configuration for Azure Redis
+# Note: CACHES is already configured in settings.py with proper timeouts,
+# connection pooling, and SSL support. We only set session engine here.
 if "AZURE_REDIS_CONNECTIONSTRING" in os.environ:
-    CACHES = {
-        "default": {
-            "BACKEND": "django_redis.cache.RedisCache",
-            "LOCATION": os.environ.get("AZURE_REDIS_CONNECTIONSTRING"),
-            "OPTIONS": {
-                "CLIENT_CLASS": "django_redis.client.DefaultClient",
-                "CONNECTION_POOL_KWARGS": {"ssl_cert_reqs": None},
-                "IGNORE_EXCEPTIONS": True,  # Fail gracefully if Redis is unavailable
-            },
-        }
-    }
     # Use database sessions as fallback when Redis is unavailable
     SESSION_ENGINE = "django.contrib.sessions.backends.db"
     # SESSION_CACHE_ALIAS = "default"  # Only used with cache backend
@@ -282,6 +256,7 @@ if os.environ.get("AZURE_COMMUNICATION_CONNECTIONSTRING"):
 
 # Security Headers Middleware
 MIDDLEWARE = [
+    "core.health_check_middleware.AzureHealthCheckMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",  # For static files
     "django.contrib.sessions.middleware.SessionMiddleware",
