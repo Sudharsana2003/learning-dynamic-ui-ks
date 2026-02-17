@@ -14,6 +14,7 @@ import { useTranslation } from 'react-i18next';
 import { trackEvent } from '../../services/posthog';
 import { scaleSize, scaleFontSize, getResponsiveSpacing } from '../../utils/responsiveUtils';
 import { useTheme } from '../../contexts/ThemeContext';
+import { useUserBalance } from '../../contexts/UserBalanceContext';
 
 interface CoinPurchaseComponentProps {
   fetchCallback: () => void;
@@ -30,12 +31,18 @@ const CoinPurchaseComponent: React.FC<CoinPurchaseComponentProps> = ({
 }) => {
   const { t } = useTranslation();
   const { colors } = useTheme();
+  const { coinSystemEnabled } = useUserBalance();
   const [coinPackages, setCoinPackages] = useState<CoinPackage[]>([]);
   const [loading, setLoading] = useState(false);
   const [fetchLoading, setFetchLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fetchError, setFetchError] = useState<string | null>(null);
   const [LottieView, setLottieView] = useState<any>(null);
+
+  // Don't render if coin system is disabled
+  if (!coinSystemEnabled) {
+    return null;
+  }
 
   // Initialize commerce analytics
   const { logPurchaseStart, logPurchaseComplete, logPurchaseFailed } = useCommerceAnalytics();

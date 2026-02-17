@@ -82,12 +82,24 @@ class EpisodeUnlockViewSet(viewsets.ReadOnlyModelViewSet):
     @action(detail=False, methods=["post"], url_path="unlock")
     def unlock_episode(self, request):
         """Unlock an episode with proper validation and rate limiting"""
+        from coin_management.feature_utils import is_coin_system_enabled
+
         serializer = EpisodeUnlockRequestSerializer(data=request.data)
         if not serializer.is_valid():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
         episode_id = serializer.validated_data["episode_id"]
         unlock_method = serializer.validated_data.get("unlock_method", "coins")
+
+        # Prevent coin unlocks when system disabled
+        if unlock_method == "coins" and not is_coin_system_enabled():
+            return Response(
+                {
+                    "error": "Coin unlocking is currently disabled. Please subscribe to access this content.",
+                    "code": "coin_system_disabled",
+                },
+                status=status.HTTP_403_FORBIDDEN,
+            )
 
         try:
             episode = get_object_or_404(Episode, id=episode_id, is_active=True)

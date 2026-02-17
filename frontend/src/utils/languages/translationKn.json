@@ -273,7 +273,10 @@
     "buy_more_coins": "ಹೆಚ್ಚು ಕಾಯಿನ್‌ಗಳನ್ನು ಖರೀದಿಸಿ",
     "need_more_coins": "ಈ ಎಪಿಸೋಡ್ ಅನ್‌ಲಾಕ್ ಮಾಡಲು ನಿಮಗೆ ಹೆಚ್ಚು ಕಾಯಿನ್‌ಗಳು ಬೇಕು",
     "unlock_previous_first": "ಮೊದಲು ಹಿಂದಿನ ಎಪಿಸೋಡ್‌ಗಳನ್ನು ಅನ್‌ಲಾಕ್ ಮಾಡಿ",
-    "sequential_unlock_message": "ಕಥೆಯ ನಿರಂತರತೆಯನ್ನು ಕಾಪಾಡಲು ಮೊದಲು ಎಪಿಸೋಡ್ {{episodeNumber}} ಅನ್‌ಲಾಕ್ ಮಾಡಿ"
+    "sequential_unlock_message": "ಕಥೆಯ ನಿರಂತರತೆಯನ್ನು ಕಾಪಾಡಲು ಮೊದಲು ಎಪಿಸೋಡ್ {{episodeNumber}} ಅನ್‌ಲಾಕ್ ಮಾಡಿ",
+    "subscribe": "ಸಬ್‌ಸ್ಕ್ರೈಬ್ ಮಾಡಿ",
+    "subscribe_to_watch": "ನೋಡಲು ಸಬ್‌ಸ್ಕ್ರೈಬ್ ಮಾಡಿ",
+    "subscription_required": "ಈ ಕಂಟೆಂಟ್‌ನ್ನು ನೋಡಲು ಸಕ್ರಿಯ ಸಬ್‌ಸ್ಕ್ರಿಪ್ಶನ್ ಅವಶ್ಯಕ."
   },
   "unlock_success_modal": {
     "title": "ಎಪಿಸೋಡ್ ಅನ್‌ಲಾಕ್ ಮಾಡಲಾಗಿದೆ!",

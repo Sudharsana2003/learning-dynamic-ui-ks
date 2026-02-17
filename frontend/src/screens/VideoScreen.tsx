@@ -10,7 +10,7 @@ import {
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import GlobalText from '../components/common/GlobalText';
-import { useNavigation } from '@react-navigation/native'; // 1. Add useNavigation
+import { useNavigation, useFocusEffect } from '@react-navigation/native'; // 1. Add useNavigation
 import BackButton from '@/components/StyledBackButton'; // 3. Add BackButton
 import { scaleSize } from '../utils/responsiveUtils'; // 4. Add scaleSize
 import { LinearGradient } from 'expo-linear-gradient';
@@ -220,9 +220,15 @@ const VideoScreen = ({
     requiredCoins?: number;
     errorMessage?: string;
   } | null>(null);
+  const navigatedToMembershipRef = useRef(false);
 
   // Get user balance from context (replaces manual state management)
-  const { balance: userBalance, refreshBalance, spendCoins: deductCoins } = useUserBalance();
+  const {
+    balance: userBalance,
+    refreshBalance,
+    spendCoins: deductCoins,
+    coinSystemEnabled,
+  } = useUserBalance();
 
   const [showId, setShowId] = useState<number | null>(null);
   const [localIsInList, setLocalIsInList] = useState(false);
@@ -1180,7 +1186,6 @@ const VideoScreen = ({
 
     if (isLocked) {
       setCurrentEpisode(currentEp);
-
       const episodeCost = currentEp.coin_cost || 0;
       const hasInsufficientCoins = (userBalance || 0) < episodeCost;
       setShowInsufficientCoinsMessage(hasInsufficientCoins);
@@ -1190,7 +1195,19 @@ const VideoScreen = ({
     } else {
       modalStateMachine.closeModal();
     }
-  }, [isActive, episodeId, episodes, refreshBalance]);
+  }, [isActive, episodeId, episodes, refreshBalance, coinSystemEnabled, userBalance, navigation]);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (navigatedToMembershipRef.current) {
+        navigatedToMembershipRef.current = false;
+        const currentEp = episodes.find((ep) => ep.id === episodeId);
+        if (currentEp && currentEp.locked === true) {
+          setEpisodesVisible(true);
+        }
+      }
+    }, [episodes, episodeId])
+  );
 
   // Safe wrapper for playingChange event to prevent "shared object released" errors
   const { isPlaying } = useEvent(player, 'playingChange', {
@@ -2264,10 +2281,11 @@ const VideoScreen = ({
                 setEpisodesVisible(false);
                 navigation.navigate('VideoFeedScreen', { showId });
               }}
+              coinSystemEnabled={coinSystemEnabled}
             />
           )}
 
-          {/* Unlock Episode Modal */}
+          {/* Unlock Episode Modal - Always render, adapts based on coin system status */}
           <UnlockEpisodeModal
             {...modalStateMachine.getModalProps('unlock')}
             episode={modalStateMachine.modalData || currentEpisode}
@@ -2278,37 +2296,46 @@ const VideoScreen = ({
             }}
             onUnlock={handleUnlock}
             onOpenEpisodesList={handleOpenEpisodesList}
+            onCloseEpisodesModal={handleEpisodesModalClose}
             allEpisodes={episodes}
             showInsufficientMessage={showInsufficientCoinsMessage}
+            coinSystemEnabled={coinSystemEnabled}
+            onSubscribe={() => {
+              navigatedToMembershipRef.current = true;
+            }}
           />
 
-          {/* UnlockSuccessModal integration */}
-          <UnlockSuccessModal
-            {...modalStateMachine.getModalProps('success')}
-            episode={modalStateMachine.modalData || currentEpisode}
-            coinsSpent={currentEpisode?.coin_cost || 0}
-            newBalance={userBalance ?? 0}
-            onClose={handleUnlockSuccessModalClose}
-          />
+          {coinSystemEnabled && (
+            <>
+              {/* UnlockSuccessModal integration */}
+              <UnlockSuccessModal
+                {...modalStateMachine.getModalProps('success')}
+                episode={modalStateMachine.modalData || currentEpisode}
+                coinsSpent={currentEpisode?.coin_cost || 0}
+                newBalance={userBalance ?? 0}
+                onClose={handleUnlockSuccessModalClose}
+              />
 
-          {/* UnlockErrorModal integration */}
-          <UnlockErrorModal
-            visible={unlockErrorVisible}
-            errorType={unlockErrorData?.errorType || 'api_error'}
-            requiredCoins={unlockErrorData?.requiredCoins}
-            userBalance={userBalance ?? 0}
-            errorMessage={unlockErrorData?.errorMessage}
-            onClose={() => setUnlockErrorVisible(false)}
-          />
+              {/* UnlockErrorModal integration */}
+              <UnlockErrorModal
+                visible={unlockErrorVisible}
+                errorType={unlockErrorData?.errorType || 'api_error'}
+                requiredCoins={unlockErrorData?.requiredCoins}
+                userBalance={userBalance ?? 0}
+                errorMessage={unlockErrorData?.errorMessage}
+                onClose={() => setUnlockErrorVisible(false)}
+              />
 
-          {/* BuyCoinsModal integration */}
-          <BuyCoinsModal
-            {...modalStateMachine.getModalProps('buyCoins')}
-            onClose={() => modalStateMachine.closeModal()}
-            onPurchaseSuccess={handlePurchaseSuccess}
-            userBalance={userBalance ?? 0}
-            episodeCost={currentEpisode?.coin_cost}
-          />
+              {/* BuyCoinsModal integration */}
+              <BuyCoinsModal
+                {...modalStateMachine.getModalProps('buyCoins')}
+                onClose={() => modalStateMachine.closeModal()}
+                onPurchaseSuccess={handlePurchaseSuccess}
+                userBalance={userBalance ?? 0}
+                episodeCost={currentEpisode?.coin_cost}
+              />
+            </>
+          )}
 
           {showZoomPopup && (
             <Animated.View

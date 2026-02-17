@@ -7,6 +7,7 @@ import CloseIcon from '@assets/CloseIcon';
 import { useTranslation } from 'react-i18next';
 import { scaleSize } from '@/utils/responsiveUtils';
 import { useTheme } from '../../contexts/ThemeContext';
+import { useNavigation } from '@react-navigation/native';
 interface UnlockEpisodeModalProps {
   visible: boolean;
   episode: any;
@@ -19,6 +20,8 @@ interface UnlockEpisodeModalProps {
   onModalHide?: () => void;
   allEpisodes?: any[];
   showInsufficientMessage?: boolean;
+  coinSystemEnabled?: boolean;
+  onSubscribe?: () => void;
 }
 
 const UnlockEpisodeModal: React.FC<UnlockEpisodeModalProps> = ({
@@ -33,9 +36,12 @@ const UnlockEpisodeModal: React.FC<UnlockEpisodeModalProps> = ({
   onModalHide,
   allEpisodes,
   showInsufficientMessage = false,
+  coinSystemEnabled = true,
+  onSubscribe,
 }) => {
   const { t } = useTranslation();
   const { colors } = useTheme();
+  const navigation = useNavigation();
   const cost = episode?.coin_cost ?? 0;
   const epNum = episode?.episode_number ?? 1;
   const epTitle = episode?.name || 'Episode';
@@ -94,6 +100,11 @@ const UnlockEpisodeModal: React.FC<UnlockEpisodeModalProps> = ({
     onOpenEpisodesList?.();
   };
 
+  const handleCloseWithoutReopening = () => {
+    isUnlockingRef.current = false;
+    onClose();
+  };
+
   if (!visible) return null;
 
   return (
@@ -129,42 +140,71 @@ const UnlockEpisodeModal: React.FC<UnlockEpisodeModalProps> = ({
         </View>
 
         {/* Cost & Balance */}
-        <View style={styles.metaRow}>
-          <View style={styles.metaBlock}>
-            <GlobalText style={[typography.bodyText, { color: colors.text.muted }]}>
-              {t('unlock_episode_modal.this_episode')}{' '}
-            </GlobalText>
-            <View style={styles.coinRow}>
-              <CoinIcon width={14} height={15} />
-              <GlobalText style={[typography.bodyText, { color: colors.text.primary }]}>
-                {cost}
+        {coinSystemEnabled ? (
+          <View style={styles.metaRow}>
+            <View style={styles.metaBlock}>
+              <GlobalText style={[typography.bodyText, { color: colors.text.muted }]}>
+                {t('unlock_episode_modal.this_episode')}{' '}
               </GlobalText>
+              <View style={styles.coinRow}>
+                <CoinIcon width={14} height={15} />
+                <GlobalText style={[typography.bodyText, { color: colors.text.primary }]}>
+                  {cost}
+                </GlobalText>
+              </View>
             </View>
-          </View>
 
-          <View style={styles.metaBlock}>
-            <GlobalText style={[typography.bodyText, { color: colors.text.muted }]}>
-              {t('unlock_episode_modal.your_balance')}{' '}
-            </GlobalText>
-            <View style={styles.coinRow}>
-              <CoinIcon width={14} height={15} />
-              <GlobalText style={[typography.bodyText, { color: colors.text.primary }]}>
-                {userBalance}
+            <View style={styles.metaBlock}>
+              <GlobalText style={[typography.bodyText, { color: colors.text.muted }]}>
+                {t('unlock_episode_modal.your_balance')}{' '}
               </GlobalText>
+              <View style={styles.coinRow}>
+                <CoinIcon width={14} height={15} />
+                <GlobalText style={[typography.bodyText, { color: colors.text.primary }]}>
+                  {userBalance}
+                </GlobalText>
+              </View>
             </View>
           </View>
-        </View>
+        ) : (
+          <View style={styles.subscriptionMessage}>
+            <GlobalText
+              style={[typography.bodyText, { color: colors.text.secondary, textAlign: 'center' }]}
+            >
+              {t(
+                'unlock_episode_modal.subscription_required',
+                'This content requires an active subscription to view.'
+              )}
+            </GlobalText>
+          </View>
+        )}
 
         {/* Actions */}
         <View style={styles.actions}>
-          <Pressable onPress={handleClose} style={styles.cancelTap}>
+          <Pressable
+            onPress={handleClose}
+            style={[styles.cancelTap, { borderColor: colors.border.primary }]}
+          >
             <GlobalText style={[typography.bodyText, { color: colors.text.primary }]}>
               {t('my_list_screen.cancel_button')}
             </GlobalText>
           </Pressable>
 
-          {/* Check if this is the earliest locked episode (sequential unlock enforcement) */}
-          {!isEarliestLocked ? (
+          {!coinSystemEnabled ? (
+            <Pressable
+              style={[styles.primaryBtn, { backgroundColor: colors.status.error }]}
+              onPress={() => {
+                onSubscribe?.();
+                onCloseEpisodesModal?.();
+                handleCloseWithoutReopening();
+                navigation.navigate('MembershipList' as never);
+              }}
+            >
+              <GlobalText style={[typography.bodyText, { color: '#FFFFFF' }]}>
+                {t('unlock_episode_modal.subscribe', 'Subscribe')}
+              </GlobalText>
+            </Pressable>
+          ) : !isEarliestLocked ? (
             // Must unlock previous episodes first
             <Pressable
               style={[
@@ -178,8 +218,7 @@ const UnlockEpisodeModal: React.FC<UnlockEpisodeModalProps> = ({
                 {t('unlock_episode_modal.unlock_previous_first')}
               </GlobalText>
             </Pressable>
-          ) : // Primary action: Unlock or Buy Coins
-          canUnlock ? (
+          ) : canUnlock ? (
             <Pressable
               style={[styles.primaryBtn, { backgroundColor: colors.status.error }]}
               onPress={handleUnlock}
@@ -214,7 +253,7 @@ const UnlockEpisodeModal: React.FC<UnlockEpisodeModalProps> = ({
             })}
           </GlobalText>
         )}
-        {isEarliestLocked && showInsufficientMessage && (
+        {coinSystemEnabled && isEarliestLocked && showInsufficientMessage && (
           <GlobalText style={[styles.helper, { color: colors.status.error }]}>
             {t('unlock_episode_modal.need_more_coins')}
           </GlobalText>
@@ -250,8 +289,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: scaleSize(18),
     paddingBottom: scaleSize(24),
     flexDirection: 'column',
-    rowGap: scaleSize(16),
-    maxWidth: '90%',
+    rowGap: scaleSize(10),
+    width: '80%',
+    maxWidth: scaleSize(340),
   },
   closeBtn: {
     position: 'absolute',
@@ -267,7 +307,7 @@ const styles = StyleSheet.create({
   epRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 24,
+    justifyContent: 'center',
     columnGap: 8,
   },
   epImageContainer: {
@@ -288,7 +328,7 @@ const styles = StyleSheet.create({
 
   metaRow: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
+    justifyContent: 'center',
     paddingVertical: 8,
     gap: 10,
   },
@@ -298,9 +338,8 @@ const styles = StyleSheet.create({
   actions: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    flexWrap: 'wrap',
-    gap: scaleSize(8),
+    justifyContent: 'flex-end',
+    gap: scaleSize(12),
   },
 
   cancelTap: {
@@ -308,12 +347,16 @@ const styles = StyleSheet.create({
     borderRadius: 6,
     paddingHorizontal: scaleSize(14),
     alignItems: 'center',
+    borderWidth: 1,
   },
 
   primaryBtn: {
     paddingVertical: scaleSize(12),
     paddingHorizontal: scaleSize(14),
     borderRadius: 6,
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 
   primaryBtnDisabled: {
@@ -327,9 +370,13 @@ const styles = StyleSheet.create({
   },
   helper: {
     textAlign: 'center',
-    marginTop: 10,
+    marginTop: 4,
     fontSize: 12.5,
     fontWeight: '500',
+  },
+  subscriptionMessage: {
+    paddingVertical: scaleSize(12),
+    paddingHorizontal: scaleSize(16),
   },
 });
 

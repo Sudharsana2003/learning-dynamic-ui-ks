@@ -96,6 +96,38 @@ def sample_coin_package():
     )
 
 
+@pytest.fixture(autouse=True, scope="function")
+def enable_coin_system(db):
+    """
+    Enable coin system feature flag for all tests by default.
+
+    This fixture runs automatically for every test that uses the database.
+    Tests that need to verify coin-disabled behavior can override by patching
+    is_coin_system_enabled() to return False.
+
+    Fixes: Tests were failing with 403 errors because coin system was disabled
+    by default (no feature flag in test database).
+    """
+    from core.models import FeatureFlag
+
+    flag, created = FeatureFlag.objects.get_or_create(
+        key="enable_coin_system",
+        defaults={
+            "enabled": True,
+            "scope": "global",
+            "description": "Enable coin-based monetization (test default)",
+            "allow_posthog_override": False,
+        },
+    )
+
+    # Ensure it's enabled even if it already exists
+    if not flag.enabled:
+        flag.enabled = True
+        flag.save()
+
+    return flag
+
+
 # Markers for test categorization
 pytest.register_assert_rewrite("tests")
 

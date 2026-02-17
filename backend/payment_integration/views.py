@@ -12,6 +12,7 @@ from django.shortcuts import get_object_or_404
 from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import csrf_exempt
 
+from coin_management.feature_utils import is_coin_system_enabled
 from coin_management.services import CoinAccountService
 from utils.request_utils import get_client_ip
 
@@ -38,6 +39,9 @@ class CoinPackagesView(APIView):
 
     def get(self, request):
         """Get all active coin packages"""
+        if not is_coin_system_enabled():
+            return Response([], status=status.HTTP_200_OK)
+
         packages = CoinPackage.objects.filter(is_active=True)
         serializer = CoinPackageSerializer(packages, many=True)
         return Response(serializer.data)
@@ -50,6 +54,14 @@ class CreatePurchaseOrderView(APIView):
 
     def post(self, request):
         """Create purchase order for coin package"""
+        if not is_coin_system_enabled():
+            return Response(
+                {
+                    "error": "Coin purchases are currently disabled. Please use subscription."
+                },
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
         try:
             package_id = request.data.get("package_id")
             platform = request.data.get("platform", "web")
@@ -90,6 +102,12 @@ class VerifyPurchaseView(APIView):
 
     def post(self, request):
         """Complete purchase order with store and RevenueCat transaction identifiers"""
+        if not is_coin_system_enabled():
+            return Response(
+                {"error": "Coin purchases are currently disabled."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
         try:
             order_id = request.data.get("order_id")
             store_transaction_id = request.data.get("store_transaction_id")
@@ -293,15 +311,16 @@ class UserPaymentDashboardView(APIView):
             .order_by("-created_at")[:10]
         )
 
-        # Get user coins using CoinAccountService
-        current_coins = CoinAccountService.get_balance(user)
+        response_data = {
+            "recent_orders": PurchaseOrderSerializer(orders, many=True).data,
+        }
 
-        return Response(
-            {
-                "current_coins": current_coins,
-                "recent_orders": PurchaseOrderSerializer(orders, many=True).data,
-            }
-        )
+        # Only include coin balance if coin system is enabled
+        if is_coin_system_enabled():
+            current_coins = CoinAccountService.get_balance(user)
+            response_data["current_coins"] = current_coins
+
+        return Response(response_data)
 
 
 def _handle_expiration(webhook_data):
@@ -615,6 +634,17 @@ class RevenueCatWebhookView(APIView):
             logger.info(
                 f"✅ Package found: {package.name} ({package.total_coins} coins)"
             )
+
+            # Check if coin system is enabled
+            if not is_coin_system_enabled():
+                logger.warning(
+                    f"⚠️  Coin purchase webhook received but coin system is DISABLED. "
+                    f"Product: {product_id}. Rejecting gracefully."
+                )
+                return {
+                    "success": False,
+                    "error": "Coin system is currently disabled. This purchase should not have occurred.",
+                }
 
             # Find most recent pending order for this user and package
             logger.info(

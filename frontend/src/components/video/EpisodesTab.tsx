@@ -7,8 +7,8 @@ import LockIcon from '@assets/videoPlayer/episodeDrawerIcons/Lock-icon.svg';
 import DropDownIcon from '@assets/videoPlayer/episodeDrawerIcons/DropDownIcon.svg';
 import { typography } from 'theme/typography';
 import { useTheme } from '../../contexts/ThemeContext';
-import { Episode, Season, ShowData } from '../../types/episode';
 import { useTranslation } from 'react-i18next';
+import { Episode, Season, ShowData } from '../../types/episode';
 
 type Props = {
   currentSeason: Season | undefined;
@@ -17,6 +17,7 @@ type Props = {
   isLoading: boolean;
   hasError: boolean;
   showData: ShowData | null;
+  coinSystemEnabled?: boolean;
   onRefresh: () => void;
   onRetry: () => void;
   onEpisodePress: (episode: Episode) => void;
@@ -30,6 +31,7 @@ const EpisodesTab: React.FC<Props> = ({
   isLoading,
   hasError,
   showData,
+  coinSystemEnabled = true,
   onRefresh,
   onRetry,
   onEpisodePress,
@@ -154,17 +156,19 @@ const EpisodesTab: React.FC<Props> = ({
                 {/* Duration or Lock Info */}
                 {locked ? (
                   <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                    <CoinIcon
-                      width={12}
-                      height={12}
-                      style={{ marginRight: 4 }}
-                      color={colors.text.secondary}
-                      fill={colors.text.secondary}
-                    />
+                    {coinSystemEnabled && (
+                      <CoinIcon
+                        width={12}
+                        height={12}
+                        style={{ marginRight: 4 }}
+                        color={colors.text.secondary}
+                        fill={colors.text.secondary}
+                      />
+                    )}
                     <GlobalText style={[typography.smallText, { color: colors.text.secondary }]}>
-                      {t('episodes_tab.coins_to_unlock', `${item.coin_cost} coins to unlock now`, {
-                        cost: item.coin_cost,
-                      })}
+                      {coinSystemEnabled
+                        ? `${item.coin_cost} coins to unlock now`
+                        : t('unlock_episode_modal.subscribe_to_watch')}
                     </GlobalText>
                   </View>
                 ) : (

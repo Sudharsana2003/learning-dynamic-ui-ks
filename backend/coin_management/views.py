@@ -1,5 +1,6 @@
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import IsAdminUser, IsAuthenticated
 from rest_framework.response import Response
 
@@ -8,6 +9,7 @@ from django.shortcuts import get_object_or_404
 
 from contents.models import Episode
 
+from .feature_utils import is_coin_system_enabled
 from .models import CoinTransaction, UserCoin
 from .serializers import (
     CoinBalanceUpdateSerializer,
@@ -32,9 +34,23 @@ class UserCoinViewSet(viewsets.ModelViewSet):
         coin_account, created = UserCoin.objects.get_or_create(user=self.request.user)
         return coin_account
 
+    def _check_coin_system_enabled(self):
+        """
+        Raise 403 if coin system is disabled.
+
+        Admin endpoints are not checked - they remain accessible for cleanup
+        and manual adjustments even when the coin system is disabled.
+        """
+        if not is_coin_system_enabled():
+            raise PermissionDenied(
+                detail="Coin system is currently disabled. Please use subscription for access.",
+                code="coin_system_disabled",
+            )
+
     @action(detail=False, methods=["get"])
     def balance(self, request):
         """Get user's current coin balance"""
+        self._check_coin_system_enabled()
         coin_account = self.get_object()
         return Response(
             {
@@ -47,6 +63,7 @@ class UserCoinViewSet(viewsets.ModelViewSet):
     @action(detail=False, methods=["get"])
     def transactions(self, request):
         """Get user's coin transaction history"""
+        self._check_coin_system_enabled()
         transactions = CoinTransaction.objects.filter(user=request.user).order_by(
             "-created_at"
         )[
@@ -108,6 +125,7 @@ class UserCoinViewSet(viewsets.ModelViewSet):
     @action(detail=False, methods=["post"], url_path="user_spend_coins")
     def user_spend_coins(self, request):
         """User endpoint to spend coins to unlock an episode for themselves"""
+        self._check_coin_system_enabled()
         serializer = CoinSpendSerializer(data=request.data)
         if serializer.is_valid():
             episode_id = serializer.validated_data["episode_id"]
@@ -238,6 +256,7 @@ class UserCoinViewSet(viewsets.ModelViewSet):
         """
         User endpoint to get user's paid episode consumption records
         """
+        self._check_coin_system_enabled()
         queryset = CoinTransaction.objects.filter(
             user=request.user,
             transaction_type="spent",

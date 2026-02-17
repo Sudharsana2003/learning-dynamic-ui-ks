@@ -400,7 +400,10 @@
     "buy_more_coins": "Buy More Coins",
     "need_more_coins": "You need more coins to unlock this episode",
     "unlock_previous_first": "Unlock Previous Episodes First",
-    "sequential_unlock_message": "Please unlock Episode {{episodeNumber}} first to maintain story continuity"
+    "sequential_unlock_message": "Please unlock Episode {{episodeNumber}} first to maintain story continuity",
+    "subscribe": "Subscribe",
+    "subscribe_to_watch": "Subscribe to watch",
+    "subscription_required": "This content requires an active subscription to view."
   },
   "unlock_success_modal": {
     "title": "Episode Unlocked!",

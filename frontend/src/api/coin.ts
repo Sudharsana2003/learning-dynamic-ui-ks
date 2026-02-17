@@ -1,17 +1,45 @@
 import apiClient from 'api/apiClient';
 
 // Get user's current coin balance
-export const getCoinBalance = () => apiClient.get('/coins/account/balance/');
+export const getCoinBalance = async () => {
+  try {
+    return await apiClient.get('/coins/account/balance/');
+  } catch (error: any) {
+    if (error.response?.data?.code === 'coin_system_disabled') {
+      throw new Error('COIN_SYSTEM_DISABLED');
+    }
+    throw error;
+  }
+};
 
 // Get user's coin transaction history
-export const getCoinTransactions = () => apiClient.get('/coins/account/transactions/');
+export const getCoinTransactions = async () => {
+  try {
+    return await apiClient.get('/coins/account/transactions/');
+  } catch (error: any) {
+    if (error.response?.data?.code === 'coin_system_disabled') {
+      throw new Error('COIN_SYSTEM_DISABLED');
+    }
+    throw error;
+  }
+};
 
 // User: Spend coins to unlock an episode
-export const spendCoins = (episode_id: number, coin_cost: number) =>
-  apiClient.post('/coins/account/user_spend_coins/', {
-    episode_id,
-    amount: coin_cost,
-  });
+export const spendCoins = async (episode_id: number, coin_cost: number) => {
+  try {
+    const response = await apiClient.post('/coins/account/user_spend_coins/', {
+      episode_id,
+      amount: coin_cost,
+    });
+    return response;
+  } catch (error: any) {
+    // Check for coin system disabled error
+    if (error.response?.data?.code === 'coin_system_disabled') {
+      throw new Error('COIN_SYSTEM_DISABLED');
+    }
+    throw error;
+  }
+};
 
 // User: Add coins to own account
 export const addCoins = (amount: number, description?: string) =>
@@ -31,4 +59,13 @@ export const adminUpdateBalance = (
     transaction_type,
   });
 
-export const getConsumptionRecords = () => apiClient.get('/coins/account/consumption-records/');
+export const getConsumptionRecords = async () => {
+  try {
+    return await apiClient.get('/coins/account/consumption-records/');
+  } catch (error: any) {
+    if (error.response?.data?.code === 'coin_system_disabled') {
+      throw new Error('COIN_SYSTEM_DISABLED');
+    }
+    throw error;
+  }
+};

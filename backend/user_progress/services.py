@@ -194,11 +194,13 @@ class EpisodeUnlockService:
         Returns detailed access information including:
         - has_access: Boolean access status
         - access_reason: Human readable reason
-        - user_balance: Current coin balance
+        - user_balance: Current coin balance (when coin system enabled)
         - can_afford: Whether user can afford to unlock
         - already_unlocked: Whether episode is already unlocked
         - has_subscription: Whether user has active subscription
+        - coin_system_enabled: Whether coin system is currently active
         """
+        from coin_management.feature_utils import is_coin_system_enabled
         from coin_management.services import CoinAccountService
         from contents.models import Episode
         from payment_integration.services import SubscriptionService
@@ -214,7 +216,9 @@ class EpisodeUnlockService:
                 "has_subscription": False,
             }
 
-        # Check if user has active subscription (premium access)
+        coin_system_enabled = is_coin_system_enabled()
+
+        # Check if user has active subscription (premium access - always applies)
         subscription_service = SubscriptionService()
         active_subscription = subscription_service.get_active_subscription(user)
 
@@ -227,9 +231,10 @@ class EpisodeUnlockService:
                 "has_subscription": True,
                 "subscription_plan": active_subscription.plan.name,
                 "subscription_expires_at": active_subscription.expires_at.isoformat(),
+                "coin_system_enabled": coin_system_enabled,
             }
 
-        # Check if already unlocked
+        # Check if already unlocked (preserve regardless of flag)
         existing_unlock = UserEpisodeUnlock.objects.filter(
             user=user, episode=episode
         ).first()
@@ -243,6 +248,7 @@ class EpisodeUnlockService:
                 "has_subscription": False,
                 "unlock_method": existing_unlock.unlock_method,
                 "unlocked_at": existing_unlock.unlocked_at,
+                "coin_system_enabled": coin_system_enabled,
             }
 
         # Check if episode is free
@@ -253,9 +259,23 @@ class EpisodeUnlockService:
                 "can_afford": True,
                 "already_unlocked": False,
                 "has_subscription": False,
+                "coin_system_enabled": coin_system_enabled,
             }
 
-        # Check user's coin balance for paid episodes
+        # Paid episode - behavior depends on coin system status
+        if not coin_system_enabled:
+            # Subscription-only mode
+            return {
+                "has_access": False,
+                "access_reason": "Subscription required to watch this episode",
+                "can_afford": False,
+                "already_unlocked": False,
+                "has_subscription": False,
+                "coin_system_enabled": False,
+                "coin_cost": episode.coin_cost,  # Still return for display
+            }
+
+        # Coin system enabled - check user's coin balance
         coin_service = CoinAccountService()
         try:
             account, _ = coin_service.get_or_create_account(user)
@@ -274,6 +294,7 @@ class EpisodeUnlockService:
             "already_unlocked": False,
             "has_subscription": False,
             "coin_cost": episode.coin_cost,
+            "coin_system_enabled": True,
         }
 
 

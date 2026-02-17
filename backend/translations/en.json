@@ -359,7 +359,10 @@
     "title": "Unlock Episode",
     "unlock_now": "Unlock Now",
     "buy_more_coins": "Buy More Coins",
-    "need_more_coins": "You need more coins to unlock this episode"
+    "need_more_coins": "You need more coins to unlock this episode",
+    "subscribe": "Subscribe",
+    "subscribe_to_watch": "Subscribe to watch",
+    "subscription_required": "This content requires an active subscription to view."
   },
   "unlock_success_modal": {
     "title": "Episode Unlocked!",

@@ -24,6 +24,7 @@ type Props = {
   onRequestUnlockModal?: (episode: Episode) => void;
   selectedSeasonNumberProp?: number;
   onShowPress?: (showId: number) => void;
+  coinSystemEnabled?: boolean;
 };
 
 const EpisodesModalEnhanced: React.FC<Props> = ({
@@ -36,6 +37,7 @@ const EpisodesModalEnhanced: React.FC<Props> = ({
   onRequestUnlockModal,
   selectedSeasonNumberProp,
   onShowPress,
+  coinSystemEnabled = true,
 }) => {
   const { t } = useTranslation();
   const { colors } = useTheme();
@@ -373,6 +375,7 @@ const EpisodesModalEnhanced: React.FC<Props> = ({
             isLoading={isLoading}
             hasError={hasError}
             showData={showData}
+            coinSystemEnabled={coinSystemEnabled}
             onRefresh={() => fetchShowEpisodes(true)}
             onRetry={() => fetchShowEpisodes(false)}
             onEpisodePress={handleEpisodePress}
