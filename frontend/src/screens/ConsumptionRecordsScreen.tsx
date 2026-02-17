@@ -127,10 +127,10 @@ const ConsumptionRecordsScreen = () => {
         </View>
         <View style={styles.errorContainer}>
           <GlobalText style={[typography.heading2, { color: colors.text.primary }]}>
-            Something went wrong
+            {t('consumption_records.error_title')}
           </GlobalText>
           <GlobalText style={[typography.bodyText, { color: colors.text.secondary }]}>
-            Unable to load consumption records
+            {t('consumption_records.error_message')}
           </GlobalText>
         </View>
       </SafeAreaView>

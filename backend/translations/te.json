@@ -1,6 +1,7 @@
 {
   "common": {
-    "ok": "సరే"
+    "ok": "సరే",
+    "retry": "మళ్ళీ ప్రయత్నించండి"
   },
   "forced_update_screen": {
     "title": "అప్డేట్ అవసరం",
@@ -40,6 +41,14 @@
   "home_screen": {
     "new_genre": "కొత్తది",
     "continue_watching": "చూడటం కొనసాగించండి",
+    "next_episode": "తరువాత: ఎపిసోడ్ {{episode}}",
+    "episode_count": "{{count}} ఎపిసోడ్",
+    "episode_count_plural": "{{count}} ఎపిసోడ్లు",
+    "continue_watching_error": "చూడటం కొనసాగించు డేటాను లోడ్ చేయడంలో విఫలమైంది",
+    "watch_again": "మళ్లీ చూడండి",
+    "completed": "పూర్తయింది",
+    "restart_episode": "పునఃప్రారంభించు: ఎపిసోడ్ {{episode}}",
+    "watch_again_error": "వాచ్ ఎగైన్ డేటాను లోడ్ చేయడంలో విఫలమైంది",
     "latest_releases": "తాజా విడుదలలు",
     "coming_soon": "త్వరలో",
     "you_might_like": "మీకు నచ్చవచ్చు",
@@ -185,6 +194,36 @@
     "unreserve_failed_alert_title": "రిజర్వ్ రద్దు విఫలమైంది",
     "unreserve_failed_alert_message": "రిజర్వేషన్‌ను రద్దు చేయడం విఫలమైంది. దయచేసి మళ్లీ ప్రయత్నించండి."
   },
+  "explore_screen": {
+    "loading_trailers": "ట్రైలర్లు లోడ్ అవుతున్నాయి...",
+    "no_trailers_available": "ట్రైలర్లు అందుబాటులో లేవు"
+  },
+"chat_screen": {
+  "error": "లోపం",
+  "success": "విజయం",
+  "cancel": "రద్దు చేయి",
+  "resolve": "పరిష్కరించు",
+  "ticket_details_title": "టికెట్ వివరాలు",
+  "track_support_request": "మీ సహాయ అభ్యర్థనను ట్రాక్ చేయండి",
+  "unresolved_status": "పరిష్కరించబడలేదు",
+  "resolved_status": "పరిష్కరించబడింది",
+  "status_resolved": "పరిష్కరించబడింది",
+"status_closed": "మూసివేయబడింది",
+  "ticket_closed_message": "ఈ టికెట్ {{status}} గా ఉంది. చాట్ నిలిపివేయబడింది.",
+  "create_new_ticket_message": "మరింత సహాయం కోసం దయచేసి కొత్త టికెట్ సృష్టించండి.",
+  "failed_to_load_messages": "సందేశాలను లోడ్ చేయడంలో విఫలమైంది",
+  "system_message": "ఒక కస్టమర్ సేవా ప్రతినిధి 24 గంటల్లో స్పందిస్తారు.",
+  "permission_required": "అనుమతి అవసరం",
+  "photo_library_permission": "దయచేసి మీ ఫోటో లైబ్రరీకి యాక్సెస్ అనుమతించండి",
+  "failed_to_pick_image": "చిత్రాన్ని ఎంచుకోవడంలో విఫలమైంది",
+  "failed_to_send_message": "సందేశాన్ని పంపడంలో విఫలమైంది. దయచేసి మళ్లీ ప్రయత్నించండి.",
+  "resolve_ticket": "టికెట్‌ను పరిష్కరించండి",
+  "resolve_ticket_confirm": "ఈ టికెట్‌ను పరిష్కరించబడినదిగా గుర్తించాలనుకుంటున్నారా?",
+  "ticket_marked_resolved": "టికెట్ పరిష్కరించబడినదిగా గుర్తించబడింది",
+  "failed_to_resolve_ticket": "టికెట్‌ను పరిష్కరించడంలో విఫలమైంది",
+  "loading_messages": "సందేశాలు లోడ్ అవుతున్నాయి...",
+  "add_comment_placeholder": "ఒక వ్యాఖ్యను జోడించండి..."
+},
   "profile_screen": {
     "default_user_name": "వినియోగదారు",
     "id_label": "గుర్తింపు",
@@ -276,7 +315,9 @@
     "load_error": "కాయిన్ ప్యాకేజీలను లోడ్ చేయడంలో విఫలమైంది",
     "coins": "కాయిన్లు",
     "bonus_coins": "బోనస్ కాయిన్లు",
-    "per_coin": "కాయిన్"
+    "per_coin": "కాయిన్",
+    "secure_payment": "సురక్షిత చెల్లింపు",
+    "secure_payment_description": "మీ చెల్లింపు సురక్షితంగా ప్రాసెస్ చేయబడుతుంది. విజయవంతమైన చెల్లింపు తర్వాత వెంటనే మీ వాలెట్‌కు కాయిన్లు జోడించబడతాయి."
   },
   "overlay_controls": {
     "settings": "సెట్టింగులు",
@@ -296,6 +337,10 @@
     "buy_more_coins": "మరిన్ని కాయిన్లు కొనండి",
     "need_more_coins": "ఈ ఎపిసోడ్‌ను అన్‌లాక్ చేయడానికి మీకు మరిన్ని కాయిన్లు అవసరం"
   },
+  "unlock_success_modal": {
+    "title": "ఎపిసోడ్ అన్‌లాక్ చేయబడింది!",
+    "your_balance": "మీ బ్యాలెన్స్: "
+  },
   "search_screen": {
     "search_placeholder": "షోలను వెతకండి",
     "results_title": "ఫలితాలు",
@@ -304,7 +349,9 @@
   },
   "consumption_records": {
     "title": "వినియోగ రికార్డులు",
-    "empty_message": "వినియోగ రికార్డులు లేవు"
+    "empty_message": "ఇంకా వినియోగ రికార్డులు లేవు",
+    "error_title": "ఏదో తప్పు జరిగింది",
+    "error_message": "వినియోగ రికార్డులను లోడ్ చేయడం సాధ్యం కాలేదు"
   },
   "membership_card": {
     "title": "సభ్యత్వంలో చేరండి",
@@ -335,12 +382,21 @@
         "title": "నెలవారీ సభ్యత్వం",
         "description": "30 రోజుల పాటు అన్ని సిరీస్‌లను అన్‌లాక్ చేయండి"
       },
+      "quarterly": {
+        "title": "త్రైమాసిక సభ్యత్వం",
+        "description": "3 నెలల పాటు అన్ని సిరీస్‌లను అన్‌లాక్ చేయండి"
+      },
       "annual": {
         "title": "వార్షిక సభ్యత్వం",
         "description": "1 సంవత్సరానికి అన్ని సిరీస్‌లను అన్‌లాక్ చేయండి"
       },
+      "lifetime": {
+        "title": "జీవితకాల సభ్యత్వం",
+        "description": "అన్ని సిరీస్‌లను శాశ్వతంగా అన్‌లాక్ చేయండి"
+      },
 
-      "auto_renew": "స్వయంచాలక పునరుద్ధరణ · ఎప్పుడైనా రద్దు చేయవచ్చు"
+      "auto_renew": "స్వయంచాలక పునరుద్ధరణ · ఎప్పుడైనా రద్దు చేయవచ్చు",
+      "one_time": "ఒకసారి కొనుగోలు"
     },
     "benefits": {
       "title": "ప్రయోజనాలు",
@@ -372,6 +428,10 @@
       "CLOSED": "ముగించబడింది"
     }
   },
+  "plan_not_available": "సబ్స్క్రిప్షన్ ప్లాన్ అందుబాటులో లేదు",
+  "subscription_success": "మీరు ఇప్పుడు {{plan}} కు సబ్స్క్రైబ్ అయ్యారు!",
+  "purchase_failed": "కొనుగోలు విఫలమైంది. దయచేసి మళ్లీ ప్రయత్నించండి."
+},
   "onboarding": {
     "slide_1": {
       "title": "ఆకర్షణీయమైన\nనాటకాలు వీక్షించండి",
@@ -390,50 +450,209 @@
     "get_started": "ప్రారంభించండి"
   },
   "my_wallet_screen": {
-  "title": "నా వాలెట్",
-  "reward_coins": "రివార్డ్ నాణేలు",
-  "top_up": "టాప్ అప్",
-  "transaction_history": "లావాదేవీల చరిత్ర",
-  "consumption_records": "వినియోగ రికార్డులు",
-  "autoplay_next_video": "తదుపరి వీడియోను స్వయంచాలకంగా ప్లే చేయి"
-},
- "rewards_screen": {
-  "header": {
-    "title": "రివార్డ్ నాణ్యాలు",
-    "balance": "బ్యాలెన్స్"
+    "title": "నా వాలెట్",
+    "reward_coins": "రివార్డ్ నాణేలు",
+    "top_up": "టాప్ అప్",
+    "transaction_history": "లావాదేవీల చరిత్ర",
+    "consumption_records": "వినియోగ రికార్డులు",
+    "autoplay_next_video": "తదుపరి వీడియోను స్వయంచాలకంగా ప్లే చేయి"
   },
-"check_in": {
-  "checked_in_text": "మీరు {{count}} రోజులు చెక్ ఇన్ చేసారు!",
-  "today": "ఈ రోజు",
-  "day": "రోజు",
-  "cta_prefix": "చెక్ ఇన్ చేసి పొందండి"
-},
-  "earn_rewards": {
-    "title": "రివార్డ్స్ పొందండి",
-    "tasks": {
-      "login_google": "గూగుల్ ద్వారా లాగిన్ చేయండి",
-      "notifications": "నోటిఫికేషన్లు ఆన్ చేయండి",
-      "youtube": "యూట్యూబ్‌లో మమ్మల్ని ఫాలో చేయండి",
-      "instagram": "ఇన్‌స్టాగ్రామ్‌లో మమ్మల్ని ఫాలో చేయండి",
-      "facebook": "ఫేస్‌బుక్‌లో మమ్మల్ని ఫాలో చేయండి",
-      "twitter": "ట్విట్టర్‌లో మమ్మల్ని ఫాలో చేయండి"
+  "rewards_screen": {
+    "header": {
+      "title": "రివార్డ్ నాణ్యాలు",
+      "balance": "బ్యాలెన్స్"
     },
-    "buttons": {
-      "login": "లాగిన్",
-      "turn_on": "ఆన్ చేయండి",
-      "follow": "ఫాలో చేయండి"
+    "check_in": {
+      "checked_in_text": "మీరు {{count}} రోజులు చెక్ ఇన్ చేసారు!",
+      "today": "ఈ రోజు",
+      "day": "రోజు",
+      "cta_prefix": "చెక్ ఇన్ చేసి పొందండి"
+    },
+    "earn_rewards": {
+      "title": "రివార్డ్స్ పొందండి",
+      "tasks": {
+        "login_google": "గూగుల్ ద్వారా లాగిన్ చేయండి",
+        "notifications": "నోటిఫికేషన్లు ఆన్ చేయండి",
+        "youtube": "యూట్యూబ్‌లో మమ్మల్ని ఫాలో చేయండి",
+        "instagram": "ఇన్‌స్టాగ్రామ్‌లో మమ్మల్ని ఫాలో చేయండి",
+        "facebook": "ఫేస్‌బుక్‌లో మమ్మల్ని ఫాలో చేయండి",
+        "twitter": "ట్విట్టర్‌లో మమ్మల్ని ఫాలో చేయండి"
+      },
+      "buttons": {
+        "login": "లాగిన్",
+        "turn_on": "ఆన్ చేయండి",
+        "follow": "ఫాలో చేయండి"
+      }
+    },
+    "rewards_popup": {
+      "rewards_claimed": "బహుమతులు పొందారు",
+      "daily_check_in": "మరిన్ని పొందేందుకు ప్రతిరోజూ చెక్-ఇన్ చేయండి!"
     }
   },
-  "rewards_popup": {
-  "rewards_claimed": "బహుమతులు పొందారు",
-  "daily_check_in": "మరిన్ని పొందేందుకు ప్రతిరోజూ చెక్-ఇన్ చేయండి!"
-}
-}
-},
   "app_update_popup": {
     "title": "యాప్ అప్‌డేట్ అందుబాటులో ఉంది",
     "description": "మెరుగైన మరియు స్మూత్ అనుభవం కోసం ఇప్పుడే అప్‌డేట్ చేయండి.",
     "update_now": "ఇప్పుడే అప్‌డేట్ చేయండి",
     "remind_later": "తరువాత గుర్తు చేయండి"
+  },
+  "support_ticket": {
+    "title": "సపోర్ట్ టికెట్ సృష్టించండి",
+    "subtitle": "మా బృందం నుండి వ్యక్తిగత సహాయం పొందండి",
+    "email_label": "ఇమెయిల్ చిరునామా",
+    "email_placeholder": "మీ ఇమెయిల్ నమోదు చేయండి",
+    "category_label": "సమస్య వర్గాన్ని ఎంచుకోండి",
+    "category_loading": "వర్గాలు లోడ్ అవుతున్నాయి...",
+    "category_placeholder": "వర్గాన్ని ఎంచుకోండి",
+    "description_label": "వివరణ",
+    "description_placeholder": "మీ సమస్యను వివరంగా వివరించండి..",
+    "screenshot_label": "స్క్రీన్‌షాట్‌లను అప్‌లోడ్ చేయండి (ఐచ్ఛికం)",
+    "submit_button": "టికెట్ సమర్పించండి",
+    "submitting_button": "సమర్పించబడుతోంది...",
+    "error_email_required": "ఇమెయిల్ చిరునామా అవసరం",
+    "error_email_invalid": "దయచేసి చెల్లుబాటు అయ్యే ఇమెయిల్ చిరునామాను నమోదు చేయండి",
+    "error_category_required": "సమస్య వర్గం అవసరం",
+    "error_description_required": "వివరణ అవసరం",
+    "error_submit_failed": "టికెట్ సమర్పించడంలో విఫలమైంది. దయచేసి మళ్ళీ ప్రయత్నించండి.",
+    "success_title": "ధన్యవాదాలు",
+    "success_message": "మీ ఫీడ్‌బ్యాక్ కోసం ధన్యవాదాలు, మేము వీలైనంత త్వరగా మిమ్మల్ని సంప్రదిస్తాము",
+    "success_button": "నిర్ధారించండి"
+  },
+  "tickets": {
+    "title": "నా టికెట్లు",
+    "subtitle": "మీ సపోర్ట్ చరిత్రను వీక్షించండి",
+    "submitted": "సమర్పించబడింది",
+    "resolved": "పరిష్కరించబడింది",
+    "empty": "టికెట్లు కనుగొనబడలేదు",
+    "empty_subtitle": "మా బృందం నుండి సహాయం పొందడానికి సపోర్ట్ టికెట్ను సృష్టించండి",
+    "error_loading": "టికెట్లు లోడ్ చేయడంలో విఫలమైంది",
+    "status": {
+      "open": "తెరిచినది",
+      "in_progress": "పురోగతిలో ఉంది",
+      "resolved": "పరిష్కరించబడింది",
+      "closed": "మూసివేయబడింది"
+    }
+  },
+  "ticket_details": {
+    "title": "టికెట్ వివరాలు",
+    "subtitle": "మీ సపోర్ట్ అభ్యర్థనను ట్రాక్ చేయండి",
+    "loading": "టికెట్ వివరాలు లోడ్ అవుతోంది...",
+    "error_loading": "టికెట్ వివరాలను లోడ్ చేయడం విఫలమైంది",
+    "timeline_title": "స్థితి కాలక్రమం",
+    "footer_note": "కస్టమర్ సర్వీస్ ప్రతినిధి 24 గంటల్లో సమాధానం ఇస్తారు.",
+    "add_comment_placeholder": "వ్యాఖ్యను జోడించండి...",
+    "labels": {
+      "feedback_id": "ఫీడ్‌బ్యాక్ ID",
+      "issue_type": "సమస్య రకం",
+      "description": "వివరణ",
+      "uploaded_images": "అప్‌లోడ్ చేసిన చిత్రాలు",
+      "email": "ఇమెయిల్"
+    }
+  },
+  "video_screen": {
+    "share": {
+      "fallback_episode_name": "ఈ కథై షార్ట్స్ ఎపిసోడ్",
+      "check_out_prefix": "చూడండి",
+      "episode_label": "ఎపిసోడ్",
+      "fallback_title": "కథై షార్ట్స్ ఎపిసోడ్",
+      "error_title": "షేర్",
+      "error_message": "ఎపిసోడ్ షేర్ చేయడంలో విఫలమైంది."
+    },
+    "zoom": {
+      "zoomed_to_cover": "కవర్‌కు జూమ్ చేయబడింది",
+      "original": "అసలు"
+    },
+    "episode_counter": "ఎపి.",
+    "loading": "ఎపిసోడ్ లోడ్ చేయబడుతోంది..."
+  },
+  "video_player": {
+    "speed_playing": ">> 2.0x వేగంతో ప్లే అవుతోంది",
+    "new_badge": "కొత్తది"
+  },
+  "unlock_tooltip": {
+    "title": "ముందుగా మునుపటి ఎపిసోడ్‌లను అన్‌లాక్ చేయండి",
+    "description": "మధ్యలో ఉన్న కథలు కూడా చాలా ఆసక్తికరంగా ఉన్నాయి, మిస్ చేయకండి!"
+  },
+  "error_boundary": {
+    "title": "ఏదో తప్పు జరిగింది",
+    "message": "ఊహించని లోపం ఏర్పడింది. చింతించకండి, మేము తెలియజేయబడ్డాము మరియు దాన్ని పరిష్కరిస్తున్నాము.",
+    "debug_info": "డీబగ్ సమాచారం:",
+    "try_again": "మళ్ళీ ప్రయత్నించండి",
+    "help_text": "సమస్య కొనసాగితే, దయచేసి యాప్‌ను పునఃప్రారంభించండి."
+  },
+  "initialization_error": {
+    "connection_issue": "కనెక్షన్ సమస్య",
+    "session_error": "సెషన్ లోపం",
+    "storage_error": "స్టోరేజ్ లోపం",
+    "loading_error": "లోడింగ్ లోపం",
+    "service_error": "సేవా లోపం",
+    "something_went_wrong": "ఏదో తప్పు జరిగింది",
+    "debug_info": "డీబగ్ సమాచారం:",
+    "retrying": "మళ్ళీ ప్రయత్నిస్తోంది...",
+    "try_again": "మళ్ళీ ప్రయత్నించండి",
+    "restart_app": "కొనసాగించడానికి దయచేసి యాప్‌ను పునఃప్రారంభించండి"
+  },
+  "network_error_fallback": {
+    "message": "నెట్‌వర్క్ కనెక్షన్ లోపం. మీ నెట్‌వర్క్ సెట్టింగ్‌లను తనిఖీ చేసి మళ్ళీ ప్రయత్నించండి",
+    "retrying": "మళ్ళీ ప్రయత్నిస్తోంది...",
+    "try_again": "మళ్ళీ ప్రయత్నించండి"
+  },
+  "network_connectivity_popup": {
+    "title": "ఇంటర్నెట్ కనెక్షన్ లేదు",
+    "message": "దయచేసి మీ ఇంటర్నెట్ కనెక్షన్‌ను తనిఖీ చేసి మళ్ళీ ప్రయత్నించండి.",
+    "try_again": "మళ్ళీ ప్రయత్నించండి"  },
+  "daily_check_in_popup": {
+    "title": "రోజువారీ చెక్ ఇన్",
+    "subtitle": "మీరు {{count}} రోజు చెక్ ఇన్ చేసారు!",
+    "subtitle_plural": "మీరు {{count}} రోజులు చెక్ ఇన్ చేసారు!",
+    "today": "ఈరోజు",
+    "day_2": "రోజు 2",
+    "day_3": "రోజు 3",
+    "day_4": "రోజు 4",
+    "day_5": "రోజు 5",
+    "day_6": "రోజు 6",
+    "day_7": "రోజు 7",
+    "check_in_button": "చెక్ ఇన్"
+  },
+  "season_picker_view": {
+    "title": "సీజన్లు",
+    "season_number": "సీజన్ {{number}}"
+  },
+  "episodes_tab": {
+    "season_fallback": "సీజన్ {{number}}",
+    "no_image": "ఫోటో లేదు",
+    "episode_title": "ఎపి. {{number}} - \"{{name}}\"",
+    "coins_to_unlock": "ఇప్పుడు అన్‌లాక్ చేయడానికి {{cost}} కాయిన్లు",
+    "loading": "ఎపిసోడ్లు లోడ్ అవుతున్నాయి...",
+    "please_wait": "దయచేసి వేచి ఉండండి",
+    "failed_to_load": "ఎపిసోడ్లు లోడ్ చేయడంలో విఫలమైంది",
+    "retry": "మళ్ళీ ప్రయత్నించండి",
+    "no_episodes": "ఎపిసోడ్లు అందుబాటులో లేవు",
+    "no_episodes_description": "ఈ సీజన్‌లో ఇంకా ఏ ఎపిసోడ్లు లేవు"
+  },
+  "episode_modal": {
+    "synopsis": "సారాంశం",
+    "episodes": "ఎపిసోడ్లు",
+    "episodes_count": "{{count}} ఎపిసోడ్లు",
+    "no_image": "ఫోటో లేదు",
+    "rated": "{{rating}} ({{total}}) రేట్ చేయబడింది"
+  },
+  "synopsis_tab": {
+    "more_like_this": "ఇలాంటివి మరిన్ని",
+    "no_image": "ఫోటో లేదు",
+    "unknown": "తెలియదు"
+  },
+  "entry_screen": {
+    "redirecting": "దారి మళ్లిస్తోంది…"
+  },
+  "video_loading_screen": {
+    "loading_video": "వీడియో లోడ్ అవుతోంది...",
+    "episode_number": "ఎపిసోడ్ {{number}}"
+  },
+  "membership_list": {
+    "active": "క్రియాశీల",
+    "no_tips_available": "చిట్కాలు అందుబాటులో లేవు"
+  },
+  "season": {
+    "default_title": "సీజన్ {{number}}"
   }
-  }
+}

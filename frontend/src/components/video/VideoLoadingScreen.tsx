@@ -18,6 +18,7 @@ import React, { useEffect, useRef } from 'react';
 import { View, StyleSheet, Image, Animated } from 'react-native';
 import GlobalText from '../common/GlobalText';
 import { typography } from '../../theme/typography';
+import { useTranslation } from 'react-i18next';
 
 interface VideoLoadingScreenProps {
   /** Loading message to display */
@@ -35,13 +36,16 @@ interface VideoLoadingScreenProps {
 }
 
 const VideoLoadingScreen: React.FC<VideoLoadingScreenProps> = ({
-  message = 'Loading video...',
+  message,
   episodeTitle,
   episodeNumber,
   thumbnailUrl,
   showEpisodeInfo = false,
   estimatedLoadTime = 1500, // Default 1.5s (your average is 1.3s)
 }) => {
+  const { t } = useTranslation();
+  const defaultMessage = t('video_loading_screen.loading_video');
+
   // Animated values for progress bar
   const progressAnim = useRef(new Animated.Value(0)).current;
 
@@ -135,7 +139,9 @@ const VideoLoadingScreen: React.FC<VideoLoadingScreenProps> = ({
         {showEpisodeInfo && (
           <View style={styles.episodeInfo}>
             {episodeNumber && (
-              <GlobalText style={styles.episodeNumber}>Episode {episodeNumber}</GlobalText>
+              <GlobalText style={styles.episodeNumber}>
+                {t('video_loading_screen.episode_number', { number: episodeNumber })}
+              </GlobalText>
             )}
             {episodeTitle && (
               <GlobalText style={styles.episodeTitle} numberOfLines={2}>
@@ -153,7 +159,9 @@ const VideoLoadingScreen: React.FC<VideoLoadingScreenProps> = ({
         </View>
 
         {/* Optional Loading Message (subtle) */}
-        {message && <GlobalText style={styles.message}>{message}</GlobalText>}
+        {(message || defaultMessage) && (
+          <GlobalText style={styles.message}>{message || defaultMessage}</GlobalText>
+        )}
       </View>
     </View>
   );

@@ -236,7 +236,7 @@ const EpisodesModalEnhanced: React.FC<Props> = ({
               <GlobalText
                 style={[typography.smallText, { color: colors.text.tertiary, fontSize: 10 }]}
               >
-                No Image
+                {t('episode_modal.no_image', 'No Image')}
               </GlobalText>
             )}
           </View>
@@ -266,7 +266,9 @@ const EpisodesModalEnhanced: React.FC<Props> = ({
                 }}
               >
                 <GlobalText style={[typography.smallText, { color: colors.text.secondary }]}>
-                  {totalEpisodes} episodes
+                  {t('episode_modal.episodes_count', `${totalEpisodes} episodes`, {
+                    count: totalEpisodes,
+                  })}
                 </GlobalText>
               </View>
             </View>
@@ -280,7 +282,10 @@ const EpisodesModalEnhanced: React.FC<Props> = ({
                 fill={colors.text.muted}
               />
               <GlobalText style={[typography.smallText, { color: colors.text.muted }]}>
-                5.0 (20.0K) Rated
+                {t('episode_modal.rated', '{{rating}} ({{total}}) Rated', {
+                  rating: '5.0',
+                  total: '20.0K',
+                })}
               </GlobalText>
               <RightArrow
                 width={18}
@@ -322,7 +327,7 @@ const EpisodesModalEnhanced: React.FC<Props> = ({
               },
             ]}
           >
-            Synopsis
+            {t('episode_modal.synopsis', 'Synopsis')}
           </GlobalText>
         </TouchableOpacity>
 
@@ -345,7 +350,7 @@ const EpisodesModalEnhanced: React.FC<Props> = ({
               },
             ]}
           >
-            Episodes
+            {t('episode_modal.episodes', 'Episodes')}
           </GlobalText>
         </TouchableOpacity>
       </View>

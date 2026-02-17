@@ -64,6 +64,7 @@ import { useVideoPlaybackNotification } from '../hooks/useVideoPlaybackNotificat
 import { useLiveNotification } from '../contexts/LiveNotificationContext';
 import NetworkErrorFallback from '../components/NetworkErrorFallback';
 import ErrorBoundary from '../components/ErrorBoundary';
+import { useTranslation } from 'react-i18next';
 
 // Import debug utilities in development
 if (__DEV__) {
@@ -148,6 +149,7 @@ const VideoScreen = ({
 }: VideoScreenProps) => {
   const navigation = useNavigation(); // Get navigation object
   const { showPopupWithAutoClose } = usePopup();
+  const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const { width: screenWidth, height: screenHeight } = Dimensions.get('window');
 
@@ -1969,16 +1971,16 @@ const VideoScreen = ({
       const { buildSmartShareUrl } = await import('../utils/deeplink');
       const shareUrl: string = buildSmartShareUrl('video', { episodeId });
 
-      const episodeName = episodeTitle || 'this KadhaiShorts episode';
+      const episodeName = episodeTitle || t('video_screen.share.fallback_episode_name');
       const episodeInfo = currentEpisodeNumber
-        ? `Episode ${currentEpisodeNumber}: ${episodeName}`
+        ? `${t('video_screen.share.episode_label')} ${currentEpisodeNumber}: ${episodeName}`
         : episodeName;
 
-      const shareMessage = `Check out ${episodeInfo}!\n\n${shareUrl}`;
+      const shareMessage = `${t('video_screen.share.check_out_prefix')} ${episodeInfo}!\n\n${shareUrl}`;
 
       await Share.share({
         message: shareMessage,
-        title: episodeTitle || 'KadhaiShorts Episode',
+        title: episodeTitle || t('video_screen.share.fallback_title'),
       });
 
       // Share sheet closed - restart overlay auto-hide timer if not paused
@@ -1987,7 +1989,10 @@ const VideoScreen = ({
       }
     } catch {
       // Handle share error
-      const options = showErrorPopup('Share', 'Failed to share episode.');
+      const options = showErrorPopup(
+        t('video_screen.share.error_title'),
+        t('video_screen.share.error_message')
+      );
       showPopupWithAutoClose(options);
 
       // Restart overlay timer even on error
@@ -2075,7 +2080,7 @@ const VideoScreen = ({
           {/* Video Player - shows consistent loading screen for entire loading sequence */}
           {isLoading ? (
             <VideoLoadingScreen
-              episodeTitle={episodeTitle || 'Loading episode...'}
+              episodeTitle={episodeTitle || t('video_screen.loading')}
               episodeNumber={currentEpisodeNumber}
               thumbnailUrl={thumbnailUrl}
               showEpisodeInfo={!!episodeTitle}
@@ -2323,7 +2328,9 @@ const VideoScreen = ({
                   textAlign: 'center',
                 }}
               >
-                {isZoomed ? 'Zoomed to Cover' : 'Original'}
+                {isZoomed
+                  ? t('video_screen.zoom.zoomed_to_cover')
+                  : t('video_screen.zoom.original')}
               </GlobalText>
             </Animated.View>
           )}
@@ -2352,7 +2359,9 @@ const VideoScreen = ({
             >
               <PlaylistIcon width={13} height={13} style={{ marginRight: 3, marginTop: 2 }} />
               <GlobalText style={[typography.smallText, { color: '#FFFFFF' }]}>
-                EP.{currentEpisodeNumber} / EP.{episodesLength}
+                {t('video_screen.episode_counter')}
+                {currentEpisodeNumber} / {t('video_screen.episode_counter')}
+                {episodesLength}
               </GlobalText>
             </View>
 

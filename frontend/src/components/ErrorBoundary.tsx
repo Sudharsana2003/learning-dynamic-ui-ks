@@ -12,6 +12,7 @@ import { View, Text, TouchableOpacity, StyleSheet, ScrollView } from 'react-nati
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import AnalyticsService from '../services/AnalyticsService';
+import i18n from '../i18n';
 
 interface Props {
   children: ReactNode;
@@ -100,18 +101,24 @@ export class ErrorBoundary extends Component<Props, State> {
               </View>
 
               {/* Error Title */}
-              <Text style={styles.title}>Something Went Wrong</Text>
+              <Text style={styles.title}>
+                {i18n.t('error_boundary.title', 'Something Went Wrong')}
+              </Text>
 
               {/* Error Message */}
               <Text style={styles.message}>
-                We encountered an unexpected error. Don't worry, we've been notified and are working
-                on it.
+                {i18n.t(
+                  'error_boundary.message',
+                  "We encountered an unexpected error. Don't worry, we've been notified and are working on it."
+                )}
               </Text>
 
               {/* Debug Info (Dev Mode Only) */}
               {__DEV__ && (
                 <View style={styles.debugContainer}>
-                  <Text style={styles.debugLabel}>Debug Info:</Text>
+                  <Text style={styles.debugLabel}>
+                    {i18n.t('error_boundary.debug_info', 'Debug Info:')}
+                  </Text>
                   <Text style={styles.debugText}>
                     {this.state.error.name}: {this.state.error.message}
                   </Text>
@@ -129,12 +136,19 @@ export class ErrorBoundary extends Component<Props, State> {
               {/* Action Buttons */}
               <View style={styles.buttonContainer}>
                 <TouchableOpacity style={styles.primaryButton} onPress={this.resetError}>
-                  <Text style={styles.primaryButtonText}>Try Again</Text>
+                  <Text style={styles.primaryButtonText}>
+                    {i18n.t('error_boundary.try_again', 'Try Again')}
+                  </Text>
                 </TouchableOpacity>
               </View>
 
               {/* Help Text */}
-              <Text style={styles.helpText}>If the problem persists, please restart the app.</Text>
+              <Text style={styles.helpText}>
+                {i18n.t(
+                  'error_boundary.help_text',
+                  'If the problem persists, please restart the app.'
+                )}
+              </Text>
             </ScrollView>
           </LinearGradient>
         </SafeAreaView>

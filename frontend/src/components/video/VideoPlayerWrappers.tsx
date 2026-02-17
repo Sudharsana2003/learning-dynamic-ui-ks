@@ -17,6 +17,7 @@ import Animated, {
   runOnJS,
 } from 'react-native-reanimated';
 import GlobalText from '../common/GlobalText';
+import { useTranslation } from 'react-i18next';
 import PlayIcon from '@assets/videoPlayer/Play.svg';
 import PauseIcon from '@assets/videoPlayer/Pause.svg';
 import { VideoView } from 'expo-video';
@@ -67,6 +68,7 @@ const VideoPlayerWrapper: React.FC<VideoPlayerWrapperProps> = ({
   onPinchStart,
   onPinchEnd,
 }) => {
+  const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const safeHeight = height - insets.top - insets.bottom;
 
@@ -336,7 +338,7 @@ const VideoPlayerWrapper: React.FC<VideoPlayerWrapperProps> = ({
                       lineHeight: 16,
                     }}
                   >
-                    {'>> 2.0x Speed Playing'}
+                    {t('video_player.speed_playing', '>> 2.0x Speed Playing')}
                   </GlobalText>
                 </View>
               )}
@@ -413,7 +415,7 @@ const VideoPlayerWrapper: React.FC<VideoPlayerWrapperProps> = ({
             overlayUIStyle,
           ]}
         >
-          <GlobalText style={typography.smallText}>New</GlobalText>
+          <GlobalText style={typography.smallText}>{t('video_player.new_badge', 'New')}</GlobalText>
         </View>
 
         {/* Episode Title */}

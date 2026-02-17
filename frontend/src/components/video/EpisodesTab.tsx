@@ -8,6 +8,7 @@ import DropDownIcon from '@assets/videoPlayer/episodeDrawerIcons/DropDownIcon.sv
 import { typography } from 'theme/typography';
 import { useTheme } from '../../contexts/ThemeContext';
 import { Episode, Season, ShowData } from '../../types/episode';
+import { useTranslation } from 'react-i18next';
 
 type Props = {
   currentSeason: Season | undefined;
@@ -35,6 +36,7 @@ const EpisodesTab: React.FC<Props> = ({
   onSeasonSelectorPress,
 }) => {
   const { colors } = useTheme();
+  const { t } = useTranslation();
   const [imageErrors, setImageErrors] = useState<Record<string, boolean>>({});
 
   const currentEpisodes = currentSeason?.episodes || [];
@@ -65,7 +67,10 @@ const EpisodesTab: React.FC<Props> = ({
         onPress={onSeasonSelectorPress}
       >
         <GlobalText style={[typography.bodyText, { color: colors.text.primary }]}>
-          {currentSeason?.season_title || `Season ${selectedSeasonNumber}`}
+          {currentSeason?.season_title ||
+            t('episodes_tab.season_fallback', `Season ${selectedSeasonNumber}`, {
+              number: selectedSeasonNumber,
+            })}
         </GlobalText>
         <DropDownIcon
           width={16}
@@ -130,7 +135,7 @@ const EpisodesTab: React.FC<Props> = ({
                   <GlobalText
                     style={[typography.smallText, { color: colors.text.tertiary, fontSize: 10 }]}
                   >
-                    No Image
+                    {t('episodes_tab.no_image', 'No Image')}
                   </GlobalText>
                 )}
               </View>
@@ -140,7 +145,10 @@ const EpisodesTab: React.FC<Props> = ({
                 <GlobalText
                   style={[typography.bodyText, { marginBottom: 4, color: colors.text.primary }]}
                 >
-                  Ep {item.episode_number} - "{item.name}"
+                  {t('episodes_tab.episode_title', `Ep ${item.episode_number} - "${item.name}"`, {
+                    number: item.episode_number,
+                    name: item.name,
+                  })}
                 </GlobalText>
 
                 {/* Duration or Lock Info */}
@@ -154,7 +162,9 @@ const EpisodesTab: React.FC<Props> = ({
                       fill={colors.text.secondary}
                     />
                     <GlobalText style={[typography.smallText, { color: colors.text.secondary }]}>
-                      {item.coin_cost} coins to unlock now
+                      {t('episodes_tab.coins_to_unlock', `${item.coin_cost} coins to unlock now`, {
+                        cost: item.coin_cost,
+                      })}
                     </GlobalText>
                   </View>
                 ) : (
@@ -192,10 +202,10 @@ const EpisodesTab: React.FC<Props> = ({
                 <GlobalText
                   style={[typography.bodyText, { color: colors.text.primary, marginBottom: 8 }]}
                 >
-                  Loading episodes...
+                  {t('episodes_tab.loading', 'Loading episodes...')}
                 </GlobalText>
                 <GlobalText style={[typography.smallText, { color: colors.text.secondary }]}>
-                  Please wait
+                  {t('episodes_tab.please_wait', 'Please wait')}
                 </GlobalText>
               </>
             ) : hasError ? (
@@ -206,7 +216,7 @@ const EpisodesTab: React.FC<Props> = ({
                     { color: colors.text.primary, marginBottom: 8, textAlign: 'center' },
                   ]}
                 >
-                  Failed to load episodes
+                  {t('episodes_tab.failed_to_load', 'Failed to load episodes')}
                 </GlobalText>
                 <TouchableOpacity
                   onPress={onRetry}
@@ -219,7 +229,7 @@ const EpisodesTab: React.FC<Props> = ({
                   }}
                 >
                   <GlobalText style={[typography.bodyText, { color: colors.text.primary }]}>
-                    Retry
+                    {t('episodes_tab.retry', 'Retry')}
                   </GlobalText>
                 </TouchableOpacity>
               </>
@@ -228,7 +238,7 @@ const EpisodesTab: React.FC<Props> = ({
                 <GlobalText
                   style={[typography.bodyText, { color: colors.text.primary, marginBottom: 4 }]}
                 >
-                  No episodes available
+                  {t('episodes_tab.no_episodes', 'No episodes available')}
                 </GlobalText>
                 <GlobalText
                   style={[
@@ -236,7 +246,10 @@ const EpisodesTab: React.FC<Props> = ({
                     { color: colors.text.secondary, textAlign: 'center' },
                   ]}
                 >
-                  This season doesn't have any episodes yet
+                  {t(
+                    'episodes_tab.no_episodes_description',
+                    "This season doesn't have any episodes yet"
+                  )}
                 </GlobalText>
               </>
             )}

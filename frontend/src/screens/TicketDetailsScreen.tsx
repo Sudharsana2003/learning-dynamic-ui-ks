@@ -19,6 +19,7 @@ import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useTheme } from '@/contexts/ThemeContext';
+import { useTranslation } from 'react-i18next';
 
 import GlobalText from '../components/common/GlobalText';
 import { typography } from '../theme/typography';
@@ -70,12 +71,14 @@ type TicketDetailsScreenNavigationProp = NativeStackNavigationProp<
 
 const TicketDetailsScreen: React.FC = () => {
   const { colors, isDark } = useTheme();
+  const { t, i18n } = useTranslation();
   const navigation = useNavigation<TicketDetailsScreenNavigationProp>();
   const route = useRoute<TicketDetailsScreenRouteProp>();
   const { ticketId } = route.params;
   const scrollRef = useRef<ScrollView>(null);
 
   const [ticketData, setTicketData] = useState<SupportTicket | null>(null);
+
   const [loading, setLoading] = useState(true);
   const [indicatorOffset, setIndicatorOffset] = useState(0);
   const [containerHeight, setContainerHeight] = useState(0);
@@ -138,7 +141,7 @@ const TicketDetailsScreen: React.FC = () => {
   const Footer = (
     <View style={[styles.footerSection, { backgroundColor: colors.background.primary }]}>
       <GlobalText style={[styles.footerNote, { color: colors.text.primary }]}>
-        A customer service representative will reply within 24 hours.
+        {t('ticket_details.footer_note')}
       </GlobalText>
 
       <View style={styles.chatBarLayout}>
@@ -147,7 +150,7 @@ const TicketDetailsScreen: React.FC = () => {
           onPress={() => navigation.navigate('ChatScreen', { ticketId })}
         >
           <TextInput
-            placeholder="Add a comment..."
+            placeholder={t('ticket_details.add_comment_placeholder')}
             placeholderTextColor="#999"
             style={[styles.textInput, { color: colors.text.primary }]}
             editable={false}
@@ -174,11 +177,11 @@ const TicketDetailsScreen: React.FC = () => {
   const MainContent = loading ? (
     <View style={styles.loadingContainer}>
       <ActivityIndicator size="large" color="#CF2E4E" />
-      <GlobalText style={styles.loadingText}>Loading ticket details...</GlobalText>
+      <GlobalText style={styles.loadingText}>{t('ticket_details.loading')}</GlobalText>
     </View>
   ) : !ticketData ? (
     <View style={styles.loadingContainer}>
-      <GlobalText style={styles.errorText}>Failed to load ticket details</GlobalText>
+      <GlobalText style={styles.errorText}>{t('ticket_details.error_loading')}</GlobalText>
     </View>
   ) : (
     <ScrollView
@@ -203,7 +206,7 @@ const TicketDetailsScreen: React.FC = () => {
         ]}
       >
         <GlobalText style={[styles.timelineTitle, { color: colors.text.primary }]}>
-          Status Timeline
+          {t('ticket_details.timeline_title')}
         </GlobalText>
 
         {ticketData.status_history &&
@@ -283,7 +286,7 @@ const TicketDetailsScreen: React.FC = () => {
           {ticketData.feedback_id && (
             <View style={styles.detailItem}>
               <GlobalText style={[styles.detailLabel, { color: colors.text.secondary }]}>
-                Feedback ID
+                {t('ticket_details.labels.feedback_id')}
               </GlobalText>
 
               <GlobalText style={[styles.detailValue, { color: colors.text.primary }]}>
@@ -294,7 +297,7 @@ const TicketDetailsScreen: React.FC = () => {
 
           <View style={styles.detailItem}>
             <GlobalText style={[styles.detailLabel, { color: colors.text.secondary }]}>
-              Issue Type
+              {t('ticket_details.labels.issue_type')}
             </GlobalText>
 
             <GlobalText style={[styles.detailValue, { color: colors.text.primary }]}>
@@ -304,7 +307,7 @@ const TicketDetailsScreen: React.FC = () => {
 
           <View style={styles.detailItem}>
             <GlobalText style={[styles.detailLabel, { color: colors.text.secondary }]}>
-              Description
+              {t('ticket_details.labels.description')}
             </GlobalText>
             <GlobalText style={[styles.detailValue, { color: colors.text.primary }]}>
               {ticketData.ticket_description}
@@ -314,7 +317,7 @@ const TicketDetailsScreen: React.FC = () => {
           {ticketData.images && ticketData.images.length > 0 && (
             <View style={styles.detailItem}>
               <GlobalText style={[styles.detailLabel, { color: colors.text.secondary }]}>
-                Uploaded Images
+                {t('ticket_details.labels.uploaded_images')}
               </GlobalText>
               {ticketData.images.map((img, idx) => (
                 <Image
@@ -329,7 +332,7 @@ const TicketDetailsScreen: React.FC = () => {
 
           <View style={styles.detailItem}>
             <GlobalText style={[styles.detailLabel, { color: colors.text.secondary }]}>
-              Email
+              {t('ticket_details.labels.email')}
             </GlobalText>
             <GlobalText style={[styles.detailValue, { color: colors.text.primary }]}>
               {ticketData.email}
@@ -357,12 +360,12 @@ const TicketDetailsScreen: React.FC = () => {
           <View style={styles.headerRow}>
             <LeftArrow width={scaleSize(8)} height={scaleSize(14)} color={colors.text.primary} />
             <GlobalText style={[typography.heading1, styles.title, { color: colors.text.primary }]}>
-              Ticket Details
+              {t('ticket_details.title')}
             </GlobalText>
           </View>
 
           <GlobalText style={[styles.subtitle, { color: colors.text.secondary }]}>
-            Track your support request
+            {t('ticket_details.subtitle')}
           </GlobalText>
         </Pressable>
       </View>

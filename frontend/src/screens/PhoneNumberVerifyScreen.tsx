@@ -183,7 +183,7 @@ const PhoneNumberVerifyScreen: React.FC = () => {
           }}
         >
           <StyledSolidButton
-            title={'Continue'}
+            title={t('phone_number_verify_screen.continue_button', 'Continue')}
             onPress={handleContinue}
             loading={loading}
             disabled={!phone || phone.length !== getCurrentCountry().phoneLength}

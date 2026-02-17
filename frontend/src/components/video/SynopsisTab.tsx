@@ -6,6 +6,7 @@ import { useTheme } from '../../contexts/ThemeContext';
 import { ShowData } from '../../types/episode';
 import { getHomeData } from '../../api/home';
 import { ShowModal } from '../../types/episode';
+import { useTranslation } from 'react-i18next';
 
 type Props = {
   showData: ShowData | null;
@@ -17,6 +18,7 @@ type Props = {
 
 const SynopsisTab: React.FC<Props> = ({ showData, isRefreshing, onRefresh, onShowPress }) => {
   const { colors } = useTheme();
+  const { t } = useTranslation();
   const [moreLikeThisShows, setMoreLikeThisShows] = useState<ShowModal[]>([]);
   const [isLoadingShows, setIsLoadingShows] = useState(false);
 
@@ -92,7 +94,7 @@ const SynopsisTab: React.FC<Props> = ({ showData, isRefreshing, onRefresh, onSho
               { fontSize: 16, marginBottom: 12, color: colors.text.primary },
             ]}
           >
-            More Like this
+            {t('synopsis_tab.more_like_this')}
           </GlobalText>
 
           {/* Grid Layout - 3 columns */}
@@ -136,7 +138,7 @@ const SynopsisTab: React.FC<Props> = ({ showData, isRefreshing, onRefresh, onSho
                       }}
                     >
                       <GlobalText style={[typography.smallText, { color: colors.text.tertiary }]}>
-                        No Image
+                        {t('synopsis_tab.no_image')}
                       </GlobalText>
                     </View>
                   )}
@@ -158,7 +160,7 @@ const SynopsisTab: React.FC<Props> = ({ showData, isRefreshing, onRefresh, onSho
                   style={[typography.smallText, { color: colors.text.muted, fontSize: 11 }]}
                   numberOfLines={1}
                 >
-                  {show.genre?.name || 'Unknown'}
+                  {show.genre?.name || t('synopsis_tab.unknown')}
                 </GlobalText>
               </TouchableOpacity>
             ))}

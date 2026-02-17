@@ -115,7 +115,9 @@ const EnhancedShowCard = React.memo(function EnhancedShowCard({
         {show.episode_count > 0 ? (
           <View style={[styles.episodeBadge, { backgroundColor: colors.background.secondary }]}>
             <GlobalText style={[styles.episodeBadgeText, { color: colors.text.primary }]}>
-              {show.episode_count} {show.episode_count === 1 ? 'Episode' : 'Episodes'}
+              {show.episode_count === 1
+                ? t('home_screen.episode_count', { count: show.episode_count })
+                : t('home_screen.episode_count_plural', { count: show.episode_count })}
             </GlobalText>
           </View>
         ) : null}

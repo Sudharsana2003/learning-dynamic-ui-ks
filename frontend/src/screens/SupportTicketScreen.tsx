@@ -122,22 +122,24 @@ const SupportTicketScreen = () => {
 
     // Validation
     if (!email.trim()) {
-      setErrorMessage('Email address is required');
+      setErrorMessage(t('support_ticket.error_email_required', 'Email address is required'));
       return;
     }
 
     if (!validateEmail(email)) {
-      setErrorMessage('Please enter a valid email address');
+      setErrorMessage(
+        t('support_ticket.error_email_invalid', 'Please enter a valid email address')
+      );
       return;
     }
 
     if (!category) {
-      setErrorMessage('Issue category is required');
+      setErrorMessage(t('support_ticket.error_category_required', 'Issue category is required'));
       return;
     }
 
     if (!description.trim()) {
-      setErrorMessage('Description is required');
+      setErrorMessage(t('support_ticket.error_description_required', 'Description is required'));
       return;
     }
 
@@ -166,7 +168,7 @@ const SupportTicketScreen = () => {
       setErrorMessage(
         error?.response?.data?.message ||
           error?.message ||
-          'Failed to submit ticket. Please try again.'
+          t('support_ticket.error_submit_failed', 'Failed to submit ticket. Please try again.')
       );
     } finally {
       setIsSubmitting(false);

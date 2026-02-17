@@ -6,6 +6,7 @@ import CoinIcon from '@assets/videoPlayer/episodeDrawerIcons/CoinIcon.svg';
 import { typography } from '../../theme/typography';
 import RightFullArrowIcon from '@assets/videoPlayer/RightFullArrowIcon.svg';
 import { useTheme } from '../../contexts/ThemeContext';
+import { useTranslation } from 'react-i18next';
 interface UnlockSuccessModalProps {
   visible: boolean;
   episode?: { name?: string; title?: string } | null;
@@ -24,6 +25,7 @@ const UnlockSuccessModal: React.FC<UnlockSuccessModalProps> = ({
   onModalHide,
 }) => {
   const { colors } = useTheme();
+  const { t } = useTranslation();
   const previousBalance = useMemo(
     () => Math.max(0, (newBalance ?? 0) + (coinsSpent ?? 0)),
     [newBalance, coinsSpent]
@@ -68,13 +70,13 @@ const UnlockSuccessModal: React.FC<UnlockSuccessModalProps> = ({
         />
 
         <GlobalText style={[typography.heading2, styles.title, { color: colors.text.primary }]}>
-          Episode Unlocked!
+          {t('unlock_success_modal.title', 'Episode Unlocked!')}
         </GlobalText>
 
         {/* Balance Row */}
         <View style={styles.balanceRow}>
           <GlobalText style={[typography.smallText, { marginRight: 4, color: colors.text.muted }]}>
-            Your Balance:{' '}
+            {t('unlock_success_modal.your_balance', 'Your Balance: ')}
           </GlobalText>
           <CoinIcon width={16} height={16} />
           <GlobalText style={[typography.bodyText, { color: colors.text.primary }]}>

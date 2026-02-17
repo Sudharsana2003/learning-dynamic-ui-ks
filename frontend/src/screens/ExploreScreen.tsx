@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useIsFocused, useNavigation, useFocusEffect } from '@react-navigation/native';
+import { useTranslation } from 'react-i18next';
 import { Show } from '../types/types';
 import { getExploreShows } from '../api/home';
 import { getTrailersForShow } from '../api/trailer';
@@ -28,6 +29,7 @@ import { useExploreNavigation } from '../contexts/ExploreNavigationContext';
 const { height } = Dimensions.get('window');
 
 const ExploreScreen: React.FC = () => {
+  const { t } = useTranslation();
   const { navigationState, clearExploreNavigation } = useExploreNavigation();
   const { showId, trailerId } = navigationState;
   const insets = useSafeAreaInsets();
@@ -429,7 +431,7 @@ const ExploreScreen: React.FC = () => {
     return (
       <View style={styles.centerContainer}>
         <ActivityIndicator size="large" color="#E50914" />
-        <GlobalText style={styles.loadingText}>Loading trailers...</GlobalText>
+        <GlobalText style={styles.loadingText}>{t('explore_screen.loading_trailers')}</GlobalText>
       </View>
     );
   }
@@ -443,7 +445,9 @@ const ExploreScreen: React.FC = () => {
   if (!isLoading && shows.length === 0) {
     return (
       <View style={styles.centerContainer}>
-        <GlobalText style={styles.emptyText}>No trailers available</GlobalText>
+        <GlobalText style={styles.emptyText}>
+          {t('explore_screen.no_trailers_available')}
+        </GlobalText>
       </View>
     );
   }

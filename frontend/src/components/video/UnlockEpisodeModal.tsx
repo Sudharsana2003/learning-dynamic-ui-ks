@@ -251,6 +251,7 @@ const styles = StyleSheet.create({
     paddingBottom: scaleSize(24),
     flexDirection: 'column',
     rowGap: scaleSize(16),
+    maxWidth: '90%',
   },
   closeBtn: {
     position: 'absolute',
@@ -287,6 +288,7 @@ const styles = StyleSheet.create({
 
   metaRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     paddingVertical: 8,
     gap: 10,
   },
@@ -297,6 +299,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: scaleSize(8),
   },
 
   cancelTap: {
@@ -304,8 +308,6 @@ const styles = StyleSheet.create({
     borderRadius: 6,
     paddingHorizontal: scaleSize(14),
     alignItems: 'center',
-    flexWrap: 'wrap',
-    flex: 1,
   },
 
   primaryBtn: {

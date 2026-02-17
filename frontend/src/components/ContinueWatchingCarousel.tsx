@@ -102,7 +102,7 @@ export const ContinueWatchingCarousel: React.FC<ContinueWatchingCarouselProps> =
                 style={[styles.episodeOverlay, { backgroundColor: colors.background.secondary }]}
               >
                 <GlobalText style={[styles.nextEpisodeText, { color: colors.text.primary }]}>
-                  Next: Episode {item.next_episode.episode_number}
+                  {t('home_screen.next_episode', { episode: item.next_episode.episode_number })}
                 </GlobalText>
               </View>
             </View>

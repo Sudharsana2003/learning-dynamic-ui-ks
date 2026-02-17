@@ -47,7 +47,7 @@ const MyTicketsScreen = () => {
       setTicketData(ticketsArray);
     } catch (err: any) {
       console.error('Error fetching tickets:', err);
-      setError(err?.message || 'Failed to load tickets');
+      setError(err?.message || t('tickets.error_loading', 'Failed to load tickets'));
       setTicketData([]);
     } finally {
       setLoading(false);

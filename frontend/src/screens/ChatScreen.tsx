@@ -15,6 +15,8 @@ import {
   Modal,
 } from 'react-native';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
+import { useTranslation } from 'react-i18next';
+import * as ImagePicker from 'expo-image-picker';
 import { GlobalText } from '../components/common/GlobalText';
 import { scaleSize } from '../utils/responsiveUtils';
 import { typography } from '../theme/typography';
@@ -52,6 +54,7 @@ interface DisplayMessage {
 
 const ChatScreen: React.FC = () => {
   const { colors } = useTheme();
+  const { t } = useTranslation();
   const navigation = useNavigation();
   const route = useRoute<ChatScreenRouteProp>();
   const { ticketId } = route.params;
@@ -108,7 +111,7 @@ const ChatScreen: React.FC = () => {
       }, 100);
     } catch (error) {
       console.error('Failed to fetch chat data:', error);
-      Alert.alert('Error', 'Failed to load messages');
+      Alert.alert(t('chat_screen.error'), t('chat_screen.failed_to_load_messages'));
     } finally {
       setLoading(false);
     }
@@ -121,7 +124,7 @@ const ChatScreen: React.FC = () => {
     displayMessages.push({
       id: 'system',
       sender: 'System',
-      content: 'A customer service representative will reply within 24 hours.',
+      content: t('chat_screen.system_message'),
     });
 
     // Group messages by date and add timestamps
@@ -182,7 +185,10 @@ const ChatScreen: React.FC = () => {
       const permissionResult = await ImagePicker.requestMediaLibraryPermissionsAsync();
 
       if (!permissionResult.granted) {
-        Alert.alert('Permission Required', 'Please allow access to your photo library');
+        Alert.alert(
+          t('chat_screen.permission_required'),
+          t('chat_screen.photo_library_permission')
+        );
         return;
       }
 
@@ -198,7 +204,7 @@ const ChatScreen: React.FC = () => {
       }
     } catch (error) {
       console.error('Image picker error:', error);
-      Alert.alert('Error', 'Failed to pick image');
+      Alert.alert(t('chat_screen.error'), t('chat_screen.failed_to_pick_image'));
     }
   };
 
@@ -237,7 +243,7 @@ const ChatScreen: React.FC = () => {
       await fetchData();
     } catch (error: any) {
       console.error('Failed to send message:', error);
-      Alert.alert('Error', 'Failed to send message. Please try again.');
+      Alert.alert(t('chat_screen.error'), t('chat_screen.failed_to_send_message'));
     } finally {
       setSending(false);
     }
@@ -245,19 +251,19 @@ const ChatScreen: React.FC = () => {
 
   const handleResolveTicket = async () => {
     try {
-      Alert.alert('Resolve Ticket', 'Are you sure you want to mark this ticket as resolved?', [
-        { text: 'Cancel', style: 'cancel' },
+      Alert.alert(t('chat_screen.resolve_ticket'), t('chat_screen.resolve_ticket_confirm'), [
+        { text: t('chat_screen.cancel'), style: 'cancel' },
         {
-          text: 'Resolve',
+          text: t('chat_screen.resolve'),
           onPress: async () => {
             try {
               await resolveTicket(ticketId);
               await trackEvent('ticket_resolved', { ticket_id: ticketId });
-              Alert.alert('Success', 'Ticket marked as resolved');
+              Alert.alert(t('chat_screen.success'), t('chat_screen.ticket_marked_resolved'));
               navigation.goBack();
             } catch (error) {
               console.error('Failed to resolve ticket:', error);
-              Alert.alert('Error', 'Failed to resolve ticket');
+              Alert.alert(t('chat_screen.error'), t('chat_screen.failed_to_resolve_ticket'));
             }
           },
         },
@@ -281,7 +287,7 @@ const ChatScreen: React.FC = () => {
       >
         <ActivityIndicator size="large" color="#CF2E4E" />
         <GlobalText style={{ color: colors.text.primary, marginTop: 16 }}>
-          Loading messages...
+          {t('chat_screen.loading_messages')}
         </GlobalText>
       </View>
     );
@@ -298,11 +304,11 @@ const ChatScreen: React.FC = () => {
           <View style={styles.headerRow}>
             <LeftArrow width={scaleSize(8)} height={scaleSize(14)} color={colors.text.primary} />
             <GlobalText style={[typography.heading1, styles.title, { color: colors.text.primary }]}>
-              Ticket Details
+              {t('chat_screen.ticket_details_title')}
             </GlobalText>
           </View>
           <GlobalText style={[styles.subtitle, { color: colors.text.secondary }]}>
-            Track your support request
+            {t('chat_screen.track_support_request')}
           </GlobalText>
         </Pressable>
         <View style={styles.headerDivider} />
@@ -431,14 +437,14 @@ const ChatScreen: React.FC = () => {
                             <Pressable style={styles.statusBtn} disabled>
                               <UnresolvedIcon width={scaleSize(24)} height={scaleSize(24)} />
                               <GlobalText style={[styles.statusBtnText, { color: '#FFF' }]}>
-                                Unresolved
+                                {t('chat_screen.unresolved_status')}
                               </GlobalText>
                             </Pressable>
                             <View style={styles.verticalDivider} />
                             <Pressable style={styles.statusBtn} onPress={handleResolveTicket}>
                               <ResolvedIcon width={scaleSize(24)} height={scaleSize(24)} />
                               <GlobalText style={[styles.statusBtnText, { color: '#FFF' }]}>
-                                Resolved
+                                {t('chat_screen.resolved_status')}
                               </GlobalText>
                             </Pressable>
                           </View>
@@ -456,10 +462,12 @@ const ChatScreen: React.FC = () => {
           {ticket && (ticket.status === 'RESOLVED' || ticket.status === 'CLOSED') ? (
             <View style={[styles.resolvedNotice, { backgroundColor: colors.background.secondary }]}>
               <GlobalText style={[styles.resolvedNoticeText, { color: colors.text.secondary }]}>
-                This ticket is {ticket.status.toLowerCase()}.Chat is disabled.
+                {t('chat_screen.ticket_closed_message', {
+                  status: t(`chat_screen.status_${ticket.status.toLowerCase()}`),
+                })}
               </GlobalText>
               <GlobalText style={[styles.resolvedNoticeSubtext, { color: colors.text.tertiary }]}>
-                Please create a new ticket for further assistance.
+                {t('chat_screen.create_new_ticket_message')}
               </GlobalText>
             </View>
           ) : (
@@ -488,7 +496,7 @@ const ChatScreen: React.FC = () => {
                   <TextInput
                     value={message}
                     onChangeText={setMessage}
-                    placeholder="Add a comment..."
+                    placeholder={t('chat_screen.add_comment_placeholder')}
                     placeholderTextColor={colors.text.tertiary}
                     style={[
                       styles.textInput,

@@ -1,6 +1,7 @@
 {
   "common": {
-    "ok": "OK"
+    "ok": "OK",
+    "retry": "Retry"
   },
   "forced_update_screen": {
     "title": "Update Required",
@@ -40,6 +41,14 @@
   "home_screen": {
     "new_genre": "New",
     "continue_watching": "Continue Watching",
+    "next_episode": "Next: Episode {{episode}}",
+    "episode_count": "{{count}} Episode",
+    "episode_count_plural": "{{count}} Episodes",
+    "continue_watching_error": "Failed to load continue watching data",
+    "watch_again": "Watch it Again",
+    "completed": "COMPLETED",
+    "restart_episode": "Restart: Episode {{episode}}",
+    "watch_again_error": "Failed to load watch again data",
     "latest_releases": "Latest Releases",
     "coming_soon": "Coming Soon",
     "you_might_like": "You Might Like",
@@ -185,6 +194,36 @@
     "unreserve_failed_alert_title": "Unreserve Failed",
     "unreserve_failed_alert_message": "Failed to unreserve. Please try again."
   },
+  "explore_screen": {
+    "loading_trailers": "Loading trailers...",
+    "no_trailers_available": "No trailers available"
+  },
+  "chat_screen": {
+    "error": "Error",
+    "success": "Success",
+    "cancel": "Cancel",
+    "resolve": "Resolve",
+    "ticket_details_title": "Ticket Details",
+    "track_support_request": "Track your support request",
+    "unresolved_status": "Unresolved",
+    "resolved_status": "Resolved",
+    "status_resolved": "resolved",
+    "status_closed": "closed",
+    "ticket_closed_message": "This ticket is {{status}}. Chat is disabled.",
+    "create_new_ticket_message": "Please create a new ticket for further assistance.",
+    "failed_to_load_messages": "Failed to load messages",
+    "system_message": "A customer service representative will reply within 24 hours.",
+    "permission_required": "Permission Required",
+    "photo_library_permission": "Please allow access to your photo library",
+    "failed_to_pick_image": "Failed to pick image",
+    "failed_to_send_message": "Failed to send message. Please try again.",
+    "resolve_ticket": "Resolve Ticket",
+    "resolve_ticket_confirm": "Are you sure you want to mark this ticket as resolved?",
+    "ticket_marked_resolved": "Ticket marked as resolved",
+    "failed_to_resolve_ticket": "Failed to resolve ticket",
+    "loading_messages": "Loading messages...",
+    "add_comment_placeholder": "Add a comment..."
+  },
   "profile_screen": {
     "default_user_name": "User",
     "id_label": "ID",
@@ -273,12 +312,36 @@
   "topbar": {
     "search": "Search"
   },
+    "membership": {
+    "header_title": "Kadhai Shorts",
+    "restore": "Restore",
+    "membership_title": "Membership",
+    "tips_title": "Tips",
+    "active_badge": "Active",
+    "auto_renew": "Auto renew- Cancel anytime",
+    "one_time_purchase": "One-time purchase",
+    "duration": {
+      "weekly": "Unlock all series for 7 days",
+      "monthly": "Unlock all series for 30 days",
+      "quarterly": "Unlock all series for 3 months",
+      "yearly": "Unlock all series for 1 year",
+      "lifetime": "Unlock all series forever"
+    },
+    "duration_label": {
+      "weekly": "week",
+      "monthly": "month",
+      "quarterly": "quarter",
+      "yearly": "year"
+    }
+  },
   "coin_purchase_component": {
     "loading": "Loading packages...",
     "load_error": "Failed to load coin packages",
     "coins": "coins",
     "bonus_coins": "bonus coins",
-    "per_coin": "coin"
+    "per_coin": "coin",
+    "secure_payment": "Secure Payment",
+    "secure_payment_description": "Your payment is processed securely. Coins will be added to your wallet immediately after successful Payment."
   },
   "overlay_controls": {
     "settings": "Settings",
@@ -298,6 +361,10 @@
     "buy_more_coins": "Buy More Coins",
     "need_more_coins": "You need more coins to unlock this episode"
   },
+  "unlock_success_modal": {
+    "title": "Episode Unlocked!",
+    "your_balance": "Your Balance: "
+  },
   "search_screen": {
     "search_placeholder": "Search shows",
     "results_title": "Results",
@@ -307,7 +374,9 @@
 
   "consumption_records": {
     "title": "Consumption Records",
-    "empty_message": "No consumption records yet"
+    "empty_message": "No consumption records yet",
+    "error_title": "Something went wrong",
+    "error_message": "Unable to load consumption records"
   },
 
   "coins": {
@@ -329,12 +398,21 @@
         "title": "Monthly Subscription",
         "description": "Unlock all series for 30 days"
       },
+      "quarterly": {
+        "title": "Quarterly Subscription",
+        "description": "Unlock all series for 3 months"
+      },
       "annual": {
         "title": "Annual Subscription",
         "description": "Unlock all series for 1 year"
       },
+      "lifetime": {
+        "title": "Lifetime Membership",
+        "description": "Unlock all series forever"
+      },
 
-      "auto_renew": "Auto renew · Cancel anytime"
+      "auto_renew": "Auto renew · Cancel anytime",
+      "one_time": "One-time purchase"
     },
     "benefits": {
       "title": "Benefits",
@@ -365,6 +443,10 @@
       "CLOSED": "Closed"
     }
   },
+  "plan_not_available": "Subscription plan not available",
+  "subscription_success": "You're now subscribed to {{plan}}!",
+  "purchase_failed": "Purchase failed. Please try again."
+},
   "onboarding": {
   "slide_1": {
     "title": "Watch Engaging\nDramas",
@@ -417,16 +499,176 @@
       "follow": "Follow"
     }
   },
-        "rewards_popup": {
-    "rewards_claimed": "Rewards Claimed",
-    "daily_check_in": "Check in daily to earn more!"
-  }
-}
+    "rewards_popup": {
+      "rewards_claimed": "Rewards Claimed",
+      "daily_check_in": "Check in daily to earn more!"
+    }
   },
-    "app_update_popup": {
+  "app_update_popup": {
     "title": "App Update Available",
     "description": "Update now for a smooth experience.",
     "update_now": "Update Now",
     "remind_later": "Remind me Later"
+  },
+  "support_ticket": {
+    "title": "Create Support Ticket",
+    "subtitle": "Get personalized help from our team",
+    "email_label": "Email address",
+    "email_placeholder": "Enter your email",
+    "category_label": "Select Issue Category",
+    "category_loading": "Loading categories...",
+    "category_placeholder": "Select a category",
+    "description_label": "Description",
+    "description_placeholder": "Describe your issue in detail..",
+    "screenshot_label": "Upload Screenshots (Optional)",
+    "submit_button": "Submit Ticket",
+    "submitting_button": "Submitting...",
+    "error_email_required": "Email address is required",
+    "error_email_invalid": "Please enter a valid email address",
+    "error_category_required": "Issue category is required",
+    "error_description_required": "Description is required",
+    "error_submit_failed": "Failed to submit ticket. Please try again.",
+    "success_title": "Thank you",
+    "success_message": "for your feedback and we will get back to you as soon as possible",
+    "success_button": "Confirm"
+  },
+  "tickets": {
+    "title": "My Tickets",
+    "subtitle": "View your support history",
+    "submitted": "Submitted",
+    "resolved": "Resolved",
+    "empty": "No tickets found",
+    "empty_subtitle": "Create a support ticket to get help from our team",
+    "error_loading": "Failed to load tickets",
+    "status": {
+      "open": "Open",
+      "in_progress": "In Progress",
+      "resolved": "Resolved",
+      "closed": "Closed"
+    }
+  },
+  "ticket_details": {
+    "title": "Ticket Details",
+    "subtitle": "Track your support request",
+    "loading": "Loading ticket details...",
+    "error_loading": "Failed to load ticket details",
+    "timeline_title": "Status Timeline",
+    "footer_note": "A customer service representative will reply within 24 hours.",
+    "add_comment_placeholder": "Add a comment...",
+    "labels": {
+      "feedback_id": "Feedback ID",
+      "issue_type": "Issue Type",
+      "description": "Description",
+      "uploaded_images": "Uploaded Images",
+      "email": "Email"
+    }
+  },
+  "video_screen": {
+    "share": {
+      "fallback_episode_name": "this KadhaiShorts episode",
+      "check_out_prefix": "Check out",
+      "episode_label": "Episode",
+      "fallback_title": "KadhaiShorts Episode",
+      "error_title": "Share",
+      "error_message": "Failed to share episode."
+    },
+    "zoom": {
+      "zoomed_to_cover": "Zoomed to Cover",
+      "original": "Original"
+    },
+    "episode_counter": "EP.",
+    "loading": "Loading episode..."
+  },
+  "video_player": {
+    "speed_playing": ">> 2.0x Speed Playing",
+    "new_badge": "New"
+  },
+  "unlock_tooltip": {
+    "title": "Unlock previous episodes first",
+    "description": "The stories in between are also so interesting, Don't miss out!"
+  },
+  "error_boundary": {
+    "title": "Something Went Wrong",
+    "message": "We encountered an unexpected error. Don't worry, we've been notified and are working on it.",
+    "debug_info": "Debug Info:",
+    "try_again": "Try Again",
+    "help_text": "If the problem persists, please restart the app."
+  },
+  "initialization_error": {
+    "connection_issue": "Connection Issue",
+    "session_error": "Session Error",
+    "storage_error": "Storage Error",
+    "loading_error": "Loading Error",
+    "service_error": "Service Error",
+    "something_went_wrong": "Something Went Wrong",
+    "debug_info": "Debug Info:",
+    "retrying": "Retrying...",
+    "try_again": "Try Again",
+    "restart_app": "Please restart the app to continue"
+  },
+  "network_error_fallback": {
+    "message": "Network connection error. Please check your network settings and try again",
+    "retrying": "Retrying...",
+    "try_again": "Try Again"
+  },
+  "network_connectivity_popup": {
+    "title": "No Internet Connection",
+    "message": "Please check your internet connection and try again.",
+    "try_again": "Try Again"
+  },
+  "daily_check_in_popup": {
+    "title": "Daily Check in",
+    "subtitle": "You've checked in for {{count}} day!",
+    "subtitle_plural": "You've checked in for {{count}} days!",
+    "today": "Today",
+    "day_2": "Day 2",
+    "day_3": "Day 3",
+    "day_4": "Day 4",
+    "day_5": "Day 5",
+    "day_6": "Day 6",
+    "day_7": "Day 7",
+    "check_in_button": "Check in"
+  },
+  "season_picker_view": {
+    "title": "Seasons",
+    "season_number": "Season {{number}}"
+  },
+  "episodes_tab": {
+    "season_fallback": "Season {{number}}",
+    "no_image": "No Image",
+    "episode_title": "Ep {{number}} - \"{{name}}\"",
+    "coins_to_unlock": "{{cost}} coins to unlock now",
+    "loading": "Loading episodes...",
+    "please_wait": "Please wait",
+    "failed_to_load": "Failed to load episodes",
+    "retry": "Retry",
+    "no_episodes": "No episodes available",
+    "no_episodes_description": "This season doesn't have any episodes yet"
+    },
+    "episode_modal": {
+        "synopsis": "Synopsis",
+        "episodes": "Episodes",
+        "episodes_count": "{{count}} episodes",
+        "no_image": "No Image",
+        "rated": "{{rating}} ({{total}}) Rated"
+    },
+    "synopsis_tab": {
+        "more_like_this": "More Like this",
+        "no_image": "No Image",
+        "unknown": "Unknown"
+    },
+    "entry_screen": {
+        "redirecting": "Redirecting…"
+    },
+    "video_loading_screen": {
+        "loading_video": "Loading video...",
+        "episode_number": "Episode {{number}}"
+    },
+    "membership_list": {
+        "active": "Active",
+        "no_tips_available": "No tips available"
+    },
+  "season": {
+    "default_title": "Season {{number}}"
   }
 }

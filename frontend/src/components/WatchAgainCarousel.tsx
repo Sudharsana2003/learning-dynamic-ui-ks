@@ -15,6 +15,7 @@ import { WatchAgainSeries } from '../api/continueWatching';
 import { cardTypography } from '../theme/typography';
 import { scaleSize } from '@/utils/responsiveUtils';
 import { useTheme } from '../contexts/ThemeContext';
+import { useTranslation } from 'react-i18next';
 
 interface WatchAgainCarouselProps {
   series: WatchAgainSeries[];
@@ -32,11 +33,12 @@ export const WatchAgainCarousel: React.FC<WatchAgainCarouselProps> = ({
   isLoading = false,
 }) => {
   const { colors } = useTheme();
+  const { t } = useTranslation();
   if (isLoading) {
     return (
       <View style={styles.container}>
         <GlobalText style={[styles.sectionTitle, { color: colors.text.primary }]}>
-          Watch it Again
+          {t('home_screen.watch_again')}
         </GlobalText>
         <ScrollView
           horizontal
@@ -63,7 +65,7 @@ export const WatchAgainCarousel: React.FC<WatchAgainCarouselProps> = ({
   return (
     <View style={styles.container}>
       <GlobalText style={[styles.sectionTitle, { color: colors.text.primary }]}>
-        Watch it Again
+        {t('home_screen.watch_again')}
       </GlobalText>
       <ScrollView
         horizontal
@@ -97,7 +99,7 @@ export const WatchAgainCarousel: React.FC<WatchAgainCarouselProps> = ({
 
               {/* Watch Again Badge */}
               <View style={styles.watchAgainBadge}>
-                <GlobalText style={styles.watchAgainText}>COMPLETED</GlobalText>
+                <GlobalText style={styles.watchAgainText}>{t('home_screen.completed')}</GlobalText>
               </View>
 
               {/* Episode Info */}
@@ -105,7 +107,7 @@ export const WatchAgainCarousel: React.FC<WatchAgainCarouselProps> = ({
                 style={[styles.episodeOverlay, { backgroundColor: colors.background.secondary }]}
               >
                 <GlobalText style={[styles.restartEpisodeText, { color: colors.text.primary }]}>
-                  Restart: Episode {item.first_episode.episode_number}
+                  {t('home_screen.restart_episode', { episode: item.first_episode.episode_number })}
                 </GlobalText>
               </View>
             </View>

@@ -3,7 +3,7 @@ import { View, Pressable, StyleSheet, ScrollView, Platform } from 'react-native'
 import GlobalText from './GlobalText';
 import { LinearGradient } from 'expo-linear-gradient';
 import CoinIcon from '../../assets/homeScreen/SingleCoin.svg';
-import SecurePaymentBg from '../../assets/profilePage/SecurePaymentBg.svg';
+import SecurePaymentBg from '../../assets/profilePage/SecurePaymentCardBg.svg';
 import BuyCoinsError from '../../assets/profilePage/Buycoinserror.svg';
 import { getCoinPackages } from '../../api/payment';
 import { PurchaseService, CoinPackage } from '../../services/PurchaseService';
@@ -278,7 +278,17 @@ const CoinPurchaseComponent: React.FC<CoinPurchaseComponentProps> = ({
 
           {/* Secure Payment Section */}
           <View style={styles.securePaymentContainer}>
-            <SecurePaymentBg width="100%" height={scaleSize(150)} />
+            <View style={styles.securePaymentBg}>
+              <SecurePaymentBg width="100%" height="100%" preserveAspectRatio="none" />
+            </View>
+            <View style={styles.securePaymentTextOverlay}>
+              <GlobalText style={styles.securePaymentTitle}>
+                {t('coin_purchase_component.secure_payment')}
+              </GlobalText>
+              <GlobalText style={styles.securePaymentDescription}>
+                {t('coin_purchase_component.secure_payment_description')}
+              </GlobalText>
+            </View>
           </View>
         </ScrollView>
       ) : null}
@@ -369,9 +379,35 @@ const styles = StyleSheet.create({
     fontSize: scaleFontSize(14),
   },
   securePaymentContainer: {
-    alignItems: 'center',
     overflow: 'hidden',
     marginBottom: getResponsiveSpacing(16),
+    position: 'relative',
+    minHeight: scaleSize(150),
+    borderRadius: scaleSize(10),
+  },
+  securePaymentBg: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+  },
+  securePaymentTextOverlay: {
+    justifyContent: 'center',
+    paddingHorizontal: getResponsiveSpacing(20),
+    paddingVertical: getResponsiveSpacing(16),
+  },
+  securePaymentTitle: {
+    fontSize: scaleFontSize(18),
+    fontWeight: '600',
+    color: '#FFFFFF',
+    marginBottom: getResponsiveSpacing(8),
+  },
+  securePaymentDescription: {
+    fontSize: scaleFontSize(14),
+    fontWeight: '600',
+    color: '#B4B4B4',
+    lineHeight: scaleFontSize(20),
   },
 });
 

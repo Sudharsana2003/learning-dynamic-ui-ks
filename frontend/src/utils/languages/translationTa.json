@@ -2,6 +2,7 @@
   "common": {
     "ok": "சரி",
     "close": "மூடு",
+    "retry": "மீண்டும் முயற்சிக்கவும்",
     "coming_soon_popup": {
       "title": "விரைவில்",
       "message": "வெகுமதி காயின் அம்சம் விரைவில் வரும்."
@@ -45,6 +46,14 @@
   "home_screen": {
     "new_genre": "புதிய",
     "continue_watching": "பார்ப்பதைத் தொடரவும்",
+    "next_episode": "அடுத்தது: அத்தியாயம் {{episode}}",
+    "episode_count": "{{count}} அத்தியாயம்",
+    "episode_count_plural": "{{count}} அத்தியாயங்கள்",
+    "continue_watching_error": "தொடர்ந்து பார்க்கும் தரவை ஏற்ற முடியவில்லை",
+    "watch_again": "மீண்டும் பாருங்கள்",
+    "completed": "முடிந்தது",
+    "restart_episode": "மீண்டும் தொடங்கு: அத்தியாயம் {{episode}}",
+    "watch_again_error": "மீண்டும் பார்க்கும் தரவை ஏற்ற முடியவில்லை",
     "latest_releases": "சமீபத்திய வெளியீடுகள்",
     "coming_soon": "விரைவில்",
     "you_might_like": "உங்களுக்குப் பிடிக்கலாம்",
@@ -184,6 +193,32 @@
     "unreserve_failed_alert_title": "முன்பதிவு ரத்து தோல்வி",
     "unreserve_failed_alert_message": "இந்த நிகழ்ச்சியின் முன்பதிவை ரத்து செய்வதில் தோல்வி."
   },
+  "chat_screen": {
+    "error": "பிழை",
+    "success": "வெற்றி",
+    "cancel": "ரத்து",
+    "resolve": "தீர்வு",
+    "ticket_details_title": "டிக்கெட் விவரங்கள்",
+    "track_support_request": "உங்கள் ஆதரவு கோரிக்கையை கண்காணிக்கவும்",
+    "unresolved_status": "தீர்வு செய்யப்படவில்லை",
+    "resolved_status": "தீர்வு செய்யப்பட்டது",
+    "status_resolved": "தீர்வு செய்யப்பட்டது",
+    "status_closed": "மூடப்பட்டது",
+    "ticket_closed_message": "இந்த டிக்கெட் {{status}} நிலையில் உள்ளது. அரட்டை முடக்கப்பட்டுள்ளது.",
+    "create_new_ticket_message": "மேலும் உதவிக்கு புதிய டிக்கெட்டை உருவாக்கவும்.",
+    "failed_to_load_messages": "செய்திகளை ஏற்ற முடியவில்லை",
+    "system_message": "ஒரு வாடிக்கையாளர் சேவை பிரதிநிதி 24 மணிநேரத்திற்குள் பதிலளிப்பார்.",
+    "permission_required": "அனுமதி தேவை",
+    "photo_library_permission": "தயவுசெய்து உங்கள் புகைப்பட நூலக அணுகலை அனுமதிக்கவும்",
+    "failed_to_pick_image": "படத்தை தேர்வு செய்ய முடியவில்லை",
+    "failed_to_send_message": "செய்தியை அனுப்ப முடியவில்லை. தயவுசெய்து மீண்டும் முயற்சிக்கவும்.",
+    "resolve_ticket": "டிக்கெட்டை தீர்வு செய்யவும்",
+    "resolve_ticket_confirm": "இந்த டிக்கெட்டை தீர்வு செய்யப்பட்டதாக குறிக்க விரும்புகிறீர்களா?",
+    "ticket_marked_resolved": "டிக்கெட் தீர்வு செய்யப்பட்டதாக குறிக்கப்பட்டது",
+    "failed_to_resolve_ticket": "டிக்கெட்டை தீர்வு செய்ய முடியவில்லை",
+    "loading_messages": "செய்திகள் ஏற்றப்படுகிறது...",
+    "add_comment_placeholder": "கருத்தை சேர்க்கவும்..."
+  },
   "profile_screen": {
     "default_user_name": "பயனர்",
     "id_label": "அடையாளம்",
@@ -289,12 +324,52 @@
   "topbar": {
     "search": "தேடல்"
   },
+  "membership": {
+    "header_title": "கதை ஷார்ட்ஸ்",
+    "restore": "மீட்டெடு",
+    "membership_title": "உறுப்பினர்",
+    "tips_title": "குறிப்புகள்",
+    "active_badge": "செயலில் உள்ளது",
+    "unlock_all_episodes": "அனைத்து எபிசோட்களையும் திறக்கவும்",
+    "join_now": "இப்போது இணையுங்கள்",
+    "auto_renew": "தானாக புதுப்பி- எந்த நேரத்திலும் ரத்து செய்யலாம்",
+    "one_time_purchase": "ஒருமுறை வாங்குதல்",
+    "weekly": {
+      "title": "வாராந்திர சந்தா",
+      "description": "7 நாட்களுக்கு அனைத்து தொடர்களையும் திறக்கவும்"
+    },
+    "monthly": {
+      "title": "மாதாந்திர சந்தா",
+      "description": "30 நாட்களுக்கு அனைத்து தொடர்களையும் திறக்கவும்"
+    },
+    "quarterly": {
+      "title": "காலாண்டு சந்தா",
+      "description": "3 மாதங்களுக்கு அனைத்து தொடர்களையும் திறக்கவும்"
+    },
+    "yearly": {
+      "title": "ஆண்டு சந்தா",
+      "description": "1 வருடத்திற்கு அனைத்து தொடர்களையும் திறக்கவும்"
+    },
+    "lifetime": {
+      "title": "வாழ்நாள் உறுப்பினர்",
+      "description": "அனைத்து தொடர்களையும் என்றென்றும் திறக்கவும்"
+    },
+    "duration_label": {
+      "weekly": "வாரம்",
+      "monthly": "மாதம்",
+      "quarterly": "காலாண்டு",
+      "yearly": "வருடம்",
+      "lifetime": ""
+    }
+  },
   "coin_purchase_component": {
     "loading": "தொகுப்புகளை ஏற்றுகிறது...",
     "load_error": "நாணயத் தொகுப்புகளை ஏற்ற முடியவில்லை",
     "coins": "நாணயங்கள்",
     "bonus_coins": "போனஸ் நாணயங்கள்",
-    "per_coin": "நாணயம்"
+    "per_coin": "நாணயம்",
+    "secure_payment": "பாதுகாப்பான பணம்",
+    "secure_payment_description": "உங்கள் பணம் பாதுகாப்பாக செயலாக்கப்படுகிறது. வெற்றிகரமான பணம் செலுத்திய பின்னர் உடனடியாக உங்கள் வாலட்டில் நாணயங்கள் சேர்க்கப்படும்."
   },
   "overlay_controls": {
     "settings": "அமைப்புகள்",
@@ -317,6 +392,10 @@
     "need_more_coins": "இந்த எபிசோட்டைத் திறக்க உங்களுக்கு அதிக நாணயங்கள் தேவை",
     "unlock_previous_first": "முந்தைய எபிசோட்களை முதலில் திறக்கவும்",
     "sequential_unlock_message": "கதையின் தொடர்ச்சியை பராமரிக்க முதலில் எபிசோட் {{episodeNumber}} ஐ திறக்கவும்"
+  },
+  "unlock_success_modal": {
+    "title": "எபிசோட் திறக்கப்பட்டது!",
+    "your_balance": "உங்கள் இருப்பு: "
   },
   "search_screen": {
     "search_placeholder": "நிகழ்ச்சிகளை தேடவும்",
@@ -342,14 +421,36 @@
     "email_label": "மின்னஞ்சல் முகவரி",
     "email_placeholder": "உங்கள் மின்னஞ்சலை உள்ளிடவும்",
     "category_label": "சிக்கல் வகையைத் தேர்ந்தெடுக்கவும்",
-    "category_placeholder": "ஆப் சிக்கல்",
+    "category_loading": "வகைகள் ஏற்றப்படுகின்றன...",
+    "category_placeholder": "ஒரு வகையைத் தேர்ந்தெடுக்கவும்",
     "description_label": "விளக்கம்",
     "description_placeholder": "உங்கள் சிக்கலை விரிவாக விவரிக்கவும்..",
     "screenshot_label": "ஸ்கிரீன்ஷாட்களைப் பதிவேற்றவும் (விரும்பினால்)",
     "submit_button": "டிக்கெட்டை சமர்ப்பிக்கவும்",
+    "submitting_button": "சமர்ப்பிக்கப்படுகிறது...",
+    "error_email_required": "மின்னஞ்சல் முகவரி தேவை",
+    "error_email_invalid": "சரியான மின்னஞ்சல் முகவரியை உள்ளிடவும்",
+    "error_category_required": "சிக்கல் வகை தேவை",
+    "error_description_required": "விளக்கம் தேவை",
+    "error_submit_failed": "டிக்கெட்டை சமர்ப்பிக்க முடியவில்லை. மீண்டும் முயற்சிக்கவும்.",
     "success_title": "நன்றி",
     "success_message": "உங்கள் கருத்துக்கு நன்றி, விரைவில் உங்களைத் தொடர்பு கொள்வோம்",
     "success_button": "உறுதிப்படுத்து"
+  },
+  "tickets": {
+    "title": "எனது டிக்கெட்டுகள்",
+    "subtitle": "உங்கள் ஆதரவு வரலாற்றைப் பாருங்கள்",
+    "submitted": "சமர்ப்பிக்கப்பட்டது",
+    "resolved": "தீர்வு காணப்பட்டது",
+    "empty": "டிக்கெட்டுகள் எதுவும் இல்லை",
+    "empty_subtitle": "எங்கள் குழுவிடமிருந்து உதவி பெற ஆதரவு டிக்கெட்டை உருவாக்கவும்",
+    "error_loading": "டிக்கெட்டுகளை ஏற்ற முடியவில்லை",
+    "status": {
+      "open": "திறந்தவை",
+      "in_progress": "செயலில் உள்ளது",
+      "resolved": "தீர்வு காணப்பட்டது",
+      "closed": "மூடப்பட்டது"
+    }
   },
   "image_uploader": {
     "tap_to_upload": "பதிவேற்ற தட்டவும்",
@@ -388,30 +489,14 @@
   },
   "consumption_records": {
     "title": "நுகர்வு பதிவுகள்",
-    "empty_message": "நுகர்வு பதிவுகள் எதுவும் இல்லை"
+    "empty_message": "நுகர்வு பதிவுகள் எதுவும் இல்லை",
+    "error_title": "ஏதோ தவறு நடந்துவிட்டது",
+    "error_message": "நுகர்வு பதிவுகளை ஏற்ற முடியவில்லை"
   },
   "coins": {
     "header": {
       "title": "கதை ஷார்ட்ஸ்",
       "restore": "மீட்டமை"
-    },
-    "membership": {
-      "title": "உறுப்பினர் பதிவு",
-      "unlock_all_episodes": "அனைத்து எபிசோட்களையும் திறக்கவும்",
-      "join_now": "இப்போது இணையுங்கள்",
-      "weekly": {
-        "title": "வாராந்திர சந்தா",
-        "description": "7 நாட்களுக்கு அனைத்து தொடர்களையும் திறக்கவும்"
-      },
-      "monthly": {
-        "title": "மாதாந்திர சந்தா",
-        "description": "30 நாட்களுக்கு அனைத்து தொடர்களையும் திறக்கவும்"
-      },
-      "annual": {
-        "title": "ஆண்டு சந்தா",
-        "description": "1 ஆண்டிற்கு அனைத்து தொடர்களையும் திறக்கவும்"
-      },
-      "auto_renew": "தானாக புதுப்பிக்கப்படும் · எப்போது வேண்டுமானாலும் ரத்து செய்யலாம்"
     },
     "benefits": {
       "title": "நன்மைகள்",
@@ -440,6 +525,25 @@
         "RESOLVED": "தீர்வு காணப்பட்டது",
         "CLOSED": "முடிவுற்றது"
       }
+    },
+    "plan_not_available": "சந்தா திட்டம் கிடைக்கவில்லை",
+    "subscription_success": "நீங்கள் இப்போது {{plan}} க்கு சந்தா செய்துள்ளீர்கள்!",
+    "purchase_failed": "வாங்குதல் தோல்வியுற்றது. தயவுசெய்து மீண்டும் முயற்சிக்கவும்."
+  },
+  "ticket_details": {
+    "title": "டிக்கெட் விவரங்கள்",
+    "subtitle": "உங்கள் ஆதரவு கோரிக்கையை கண்காணிக்கவும்",
+    "loading": "டிக்கெட் விவரங்கள் ஏற்றப்படுகின்றன...",
+    "error_loading": "டிக்கெட் விவரங்களை ஏற்ற முடியவில்லை",
+    "timeline_title": "நிலை காலவரிசை",
+    "footer_note": "வாடிக்கையாளர் சேவை பிரதிநிதி 24 மணி நேரத்திற்குள் பதிலளிப்பார்.",
+    "add_comment_placeholder": "கருத்தைச் சேர்க்கவும்...",
+    "labels": {
+      "feedback_id": "கருத்து ID",
+      "issue_type": "சிக்கல் வகை",
+      "description": "விளக்கம்",
+      "uploaded_images": "பதிவேற்றப்பட்ட படங்கள்",
+      "email": "மின்னஞ்சல்"
     }
   },
   "onboarding": {
@@ -510,5 +614,117 @@
     "description": "சிறந்த மற்றும் மென்மையான அனுபவத்திற்கு இப்போது புதுப்பிக்கவும்.",
     "update_now": "இப்போது புதுப்பிக்கவும்",
     "remind_later": "பிறகு நினைவூட்டவும்"
+  },
+  "explore_screen": {
+    "loading_trailers": "ட்ரேயிலர்கள் ஏற்றப்படுகின்றன...",
+    "no_trailers_available": "ட்ரேயிலர்கள் இல்லை"
+  },
+  "video_screen": {
+    "share": {
+      "fallback_episode_name": "இந்த கதைஷார்ட்ஸ் அத்தியாயம்",
+      "check_out_prefix": "பாருங்கள்",
+      "episode_label": "அத்தியாயம்",
+      "fallback_title": "கதைஷார்ட்ஸ் அத்தியாயம்",
+      "error_title": "பகிர்",
+      "error_message": "அத்தியாயத்தைப் பகிர முடியவில்லை."
+    },
+    "zoom": {
+      "zoomed_to_cover": "மூடி பெரிதாக்கப்பட்டது",
+      "original": "அசல்"
+    },
+    "episode_counter": "அத்.",
+    "loading": "அத்தியாயம் ஏற்றப்படுகிறது..."
+  },
+  "video_player": {
+    "speed_playing": ">> 2.0x வேகத்தில் இயக்கப்படுகிறது",
+    "new_badge": "புதியது"
+  },
+  "unlock_tooltip": {
+    "title": "முந்தைய அத்தியாயங்களை முதலில் திறக்கவும்",
+    "description": "இடையில் உள்ள கதைகளும் மிகவும் சுவாரஸ்யமானவை, தவறவிடாதீர்கள்!"
+  },
+  "error_boundary": {
+    "title": "ஏதோ தவறு ஏற்பட்டது",
+    "message": "எதிர்பாராத பிழை ஏற்பட்டது. கவலைப்பட வேண்டாம், நாங்கள் அறிவிக்கப்பட்டு அதை சரி செய்கிறோம்.",
+    "debug_info": "பிழைத்திருத்த தகவல்:",
+    "try_again": "மீண்டும் முயற்சிக்கவும்",
+    "help_text": "சிக்கல் தொடர்ந்தால், பயன்பாட்டை மீண்டும் தொடங்கவும்."
+  },
+  "initialization_error": {
+    "connection_issue": "இணைப்பு சிக்கல்",
+    "session_error": "அமர்வு பிழை",
+    "storage_error": "சேமிப்பு பிழை",
+    "loading_error": "ஏற்றுதல் பிழை",
+    "service_error": "சேவை பிழை",
+    "something_went_wrong": "ஏதோ தவறு ஏற்பட்டது",
+    "debug_info": "பிழைத்திருத்த தகவல்:",
+    "retrying": "மீண்டும் முயற்சிக்கிறது...",
+    "try_again": "மீண்டும் முயற்சிக்கவும்",
+    "restart_app": "தொடர பயன்பாட்டை மீண்டும் தொடங்கவும்"
+  },
+  "network_error_fallback": {
+    "message": "நெட்வொர்க் இணைப்பு பிழை. உங்கள் நெட்வொர்க் அமைப்புகளை சரிபார்த்து மீண்டும் முயற்சிக்கவும்",
+    "retrying": "மீண்டும் முயற்சிக்கிறது...",
+    "try_again": "மீண்டும் முயற்சிக்கவும்"
+  },
+  "network_connectivity_popup": {
+    "title": "இணைய இணைப்பு இல்லை",
+    "message": "உங்கள் இணைய இணைப்பை சரிபார்த்து மீண்டும் முயற்சிக்கவும்.",
+    "try_again": "மீண்டும் முயற்சிக்கவும்"
+  },
+  "daily_check_in_popup": {
+    "title": "தினசரி சரிபார்ப்பு",
+    "subtitle": "நீங்கள் {{count}} நாள் சரிபார்த்துள்ளீர்கள்!",
+    "subtitle_plural": "நீங்கள் {{count}} நாட்கள் சரிபார்த்துள்ளீர்கள்!",
+    "today": "இன்று",
+    "day_2": "நாள் 2",
+    "day_3": "நாள் 3",
+    "day_4": "நாள் 4",
+    "day_5": "நாள் 5",
+    "day_6": "நாள் 6",
+    "day_7": "நாள் 7",
+    "check_in_button": "சரிபார்க்கவும்"
+  },
+  "season_picker_view": {
+    "title": "சீசன்கள்",
+    "season_number": "சீசன் {{number}}"
+  },
+  "episodes_tab": {
+    "season_fallback": "சீசன் {{number}}",
+    "no_image": "படம் இல்லை",
+    "episode_title": "அத். {{number}} - \"{{name}}\"",
+    "coins_to_unlock": "இப்போது திறக்க {{cost}} நாணயங்கள்",
+    "loading": "அத்தியாயங்கள் ஏற்றப்படுகின்றன...",
+    "please_wait": "தயவு செய்து காத்திருங்கள்",
+    "failed_to_load": "அத்தியாயங்களை ஏற்ற முடியவில்லை",
+    "retry": "மீண்டும் முயற்சிக்கவும்",
+    "no_episodes": "அத்தியாயங்கள் இல்லை",
+    "no_episodes_description": "இந்த சீசனில் இன்னும் அத்தியாயங்கள் இல்லை"
+  },
+  "episode_modal": {
+    "synopsis": "சுருக்கம்",
+    "episodes": "எபிசோட்கள்",
+    "episodes_count": "{{count}} எபிசோட்கள்",
+    "no_image": "படம் இல்லை",
+    "rated": "{{rating}} ({{total}}) மதிப்பிடப்பட்டது"
+  },
+  "synopsis_tab": {
+    "more_like_this": "இது போன்றவை",
+    "no_image": "படம் இல்லை",
+    "unknown": "தெரியவில்லை"
+  },
+  "entry_screen": {
+    "redirecting": "திசைதிருப்பப்படுகிறது…"
+  },
+  "video_loading_screen": {
+    "loading_video": "வீடியோ ஏற்றப்படுகிறது...",
+    "episode_number": "அத்தியாயம் {{number}}"
+  },
+  "membership_list": {
+    "active": "செயலில்",
+    "no_tips_available": "குறிப்புகள் இல்லை"
+  },
+  "season": {
+    "default_title": "சீசன் {{number}}"
   }
 }

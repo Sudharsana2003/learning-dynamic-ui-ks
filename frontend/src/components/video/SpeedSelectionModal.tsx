@@ -25,6 +25,7 @@ const SpeedSelectionModal: React.FC<Props> = ({
   onSelectSpeed,
 }) => {
   const { colors } = useTheme();
+  const { t } = useTranslation();
 
   return (
     <BottomSheet visible={visible} onClose={onClose} height={350}>
@@ -43,7 +44,7 @@ const SpeedSelectionModal: React.FC<Props> = ({
           color={colors.icon.primary}
         />
         <GlobalText style={[typography.heading2, { color: colors.text.primary }]}>
-          Playback Speed
+          {t('settings_modal.playback_speed')}
         </GlobalText>
       </View>
 
@@ -69,7 +70,9 @@ const SpeedSelectionModal: React.FC<Props> = ({
               }}
               activeOpacity={0.7}
               accessibilityRole="button"
-              accessibilityLabel={`Select playback speed ${item}x`}
+              accessibilityLabel={t('settings_modal.playback_speed_accessibility', {
+                speed: item.toFixed(1),
+              })}
             >
               {isSelected ? (
                 <TickIcon
