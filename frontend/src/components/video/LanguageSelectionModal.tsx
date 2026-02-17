@@ -34,12 +34,7 @@ const LanguageSelectionModal: React.FC<Props> = ({
   const { colors } = useTheme();
 
   return (
-    <BottomSheet
-      visible={visible}
-      onClose={onClose}
-      height={350}
-      containerStyle={{ padding: 16, paddingBottom: 30 }}
-    >
+    <BottomSheet visible={visible} onClose={onClose} height={350} containerStyle={{ padding: 16 }}>
       {/* Title with icon */}
       <View
         style={{

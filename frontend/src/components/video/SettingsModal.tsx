@@ -39,12 +39,7 @@ const SettingsModal: React.FC<Props> = ({
   const { colors } = useTheme();
 
   return (
-    <BottomSheet
-      visible={visible}
-      onClose={onClose}
-      height={280}
-      containerStyle={{ padding: 16, paddingBottom: 30 }}
-    >
+    <BottomSheet visible={visible} onClose={onClose} height={280} containerStyle={{ padding: 16 }}>
       {/* Header */}
       <GlobalText style={[typography.heading2, { color: colors.text.primary }]}>
         {t('settings_modal.title')}

@@ -168,7 +168,7 @@ const EpisodesModal: React.FC<Props> = ({
         visible={visible}
         onClose={onClose}
         maxHeightPercentage={80}
-        containerStyle={{ padding: 16, paddingBottom: 30 }}
+        containerStyle={{ padding: 16 }}
       >
         {/* Title + Category + Episode count */}
         <GlobalText style={[typography.heading2, { marginBottom: 4, color: colors.text.primary }]}>

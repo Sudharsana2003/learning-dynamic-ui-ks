@@ -32,7 +32,7 @@ const QualitySelectionModal: React.FC<Props> = ({
       visible={visible}
       onClose={onClose}
       height={350}
-      containerStyle={{ padding: 16, paddingBottom: 30 }}
+      containerStyle={{ padding: 16 }}
       backgroundColor={colors.background.secondary}
     >
       {/* Header */}
