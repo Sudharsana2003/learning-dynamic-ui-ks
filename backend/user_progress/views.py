@@ -128,12 +128,34 @@ class EpisodeUnlockViewSet(viewsets.ReadOnlyModelViewSet):
         try:
             episode = get_object_or_404(Episode, id=episode_id, is_active=True)
 
-            # Check if already unlocked
+            # Check for active subscription first
+            from payment_integration.services import SubscriptionService
+
+            subscription_service = SubscriptionService()
+            active_subscription = subscription_service.get_active_subscription(
+                request.user
+            )
+
+            if active_subscription:
+                data = {
+                    "episode_id": episode.id,
+                    "has_access": True,
+                    "access_reason": "Premium subscription active",
+                    "coin_cost": episode.coin_cost or 0,
+                    "user_balance": 0,
+                    "can_afford": True,
+                    "already_unlocked": False,
+                    "has_subscription": True,
+                }
+                serializer = EpisodeAccessStatusSerializer(data)
+                return Response(serializer.data)
+
+            # Check if already unlocked with valid unlock
             existing_unlock = UserEpisodeUnlock.objects.filter(
                 user=request.user, episode=episode
             ).first()
 
-            if existing_unlock:
+            if existing_unlock and existing_unlock.is_valid_unlock():
                 data = {
                     "episode_id": episode.id,
                     "has_access": True,

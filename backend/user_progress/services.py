@@ -1,3 +1,5 @@
+import logging
+
 from django.core.exceptions import ValidationError
 from django.db import models, transaction
 from django.db.models import Max
@@ -8,6 +10,8 @@ from contents.models import Episode
 from core.posthog_client import capture_event
 
 from .models import EpisodeResumeState, UserEpisodeUnlock, VideoWatchHistory
+
+logger = logging.getLogger(__name__)
 
 
 class EpisodeUnlockService:
@@ -30,13 +34,23 @@ class EpisodeUnlockService:
         Raises:
             ValidationError: If unlock fails validation
         """
-        # Check if already unlocked
+        # Check if already unlocked with valid unlock
         existing_unlock = UserEpisodeUnlock.objects.filter(
             user=user, episode=episode
         ).first()
 
-        if existing_unlock:
+        # Return existing unlock if it's still valid
+        if existing_unlock and existing_unlock.is_valid_unlock():
             return existing_unlock
+
+        # If existing unlock is invalid (e.g., free unlock on now-paid episode),
+        # delete it and allow re-unlock with proper payment
+        if existing_unlock and not existing_unlock.is_valid_unlock():
+            logger.info(
+                f"Removing invalid unlock: user={user.id}, episode={episode.id}, "
+                f"method={existing_unlock.unlock_method}, current_cost={episode.coin_cost}"
+            )
+            existing_unlock.delete()
 
         coins_to_spend = 0
 
@@ -155,17 +169,46 @@ class EpisodeUnlockService:
             return unlock
 
     @staticmethod
-    def get_user_unlocks(user, episode=None):
-        """Get user's episode unlocks, optionally filtered by episode"""
+    def get_user_unlocks(user, episode=None, validate=True):
+        """
+        Get user's episode unlocks, optionally filtered by episode.
+
+        Args:
+            user: User instance
+            episode: Optional Episode instance to filter by
+            validate: If True, only return valid unlocks (default: True)
+
+        Returns:
+            QuerySet of UserEpisodeUnlock objects
+        """
         queryset = UserEpisodeUnlock.objects.filter(user=user)
         if episode:
             queryset = queryset.filter(episode=episode)
+
+        # Filter to valid unlocks only if requested
+        if validate:
+            # Get all unlocks with their episodes
+            unlocks = queryset.select_related("episode").order_by("-unlocked_at")
+            # Filter in Python to only valid unlocks
+            valid_unlock_ids = [
+                unlock.id for unlock in unlocks if unlock.is_valid_unlock()
+            ]
+            queryset = UserEpisodeUnlock.objects.filter(id__in=valid_unlock_ids)
+
         return queryset.order_by("-unlocked_at")
 
     @staticmethod
     def is_episode_unlocked(user, episode):
-        """Check if user has unlocked a specific episode"""
-        return UserEpisodeUnlock.objects.filter(user=user, episode=episode).exists()
+        """
+        Check if user has unlocked a specific episode with valid unlock.
+
+        Validates that free unlocks are still valid (episode must still be free).
+        Paid unlocks (coins, admin, promotion) are always valid.
+        """
+        unlock = UserEpisodeUnlock.objects.filter(user=user, episode=episode).first()
+        if not unlock:
+            return False
+        return unlock.is_valid_unlock()
 
     @staticmethod
     def get_unlock_stats(user=None, episode=None):
@@ -185,6 +228,60 @@ class EpisodeUnlockService:
                 count=models.Count("id")
             ),
         }
+
+    @staticmethod
+    def get_invalid_unlocks(user=None):
+        """
+        Find all invalid unlock records (e.g., free unlocks on now-paid episodes).
+
+        Useful for cleanup operations and auditing.
+
+        Args:
+            user: Optional user to filter by
+
+        Returns:
+            List of invalid UserEpisodeUnlock objects
+        """
+        queryset = UserEpisodeUnlock.objects.select_related("episode")
+        if user:
+            queryset = queryset.filter(user=user)
+
+        invalid_unlocks = []
+        for unlock in queryset:
+            if not unlock.is_valid_unlock():
+                invalid_unlocks.append(unlock)
+
+        return invalid_unlocks
+
+    @staticmethod
+    def cleanup_invalid_unlocks(user=None, dry_run=True):
+        """
+        Remove invalid unlock records (e.g., free unlocks on now-paid episodes).
+
+        Args:
+            user: Optional user to filter by
+            dry_run: If True, only return count without deleting (default: True)
+
+        Returns:
+            dict with count of invalid unlocks and deleted count
+        """
+        invalid_unlocks = EpisodeUnlockService.get_invalid_unlocks(user=user)
+        count = len(invalid_unlocks)
+
+        if not dry_run:
+            deleted = 0
+            for unlock in invalid_unlocks:
+                logger.info(
+                    f"Deleting invalid unlock: user={unlock.user.id}, "
+                    f"episode={unlock.episode.id}, method={unlock.unlock_method}, "
+                    f"current_cost={unlock.episode.coin_cost}"
+                )
+                unlock.delete()
+                deleted += 1
+
+            return {"invalid_count": count, "deleted": deleted}
+
+        return {"invalid_count": count, "deleted": 0, "dry_run": True}
 
     @staticmethod
     def check_episode_access(user, episode_id):
@@ -234,12 +331,12 @@ class EpisodeUnlockService:
                 "coin_system_enabled": coin_system_enabled,
             }
 
-        # Check if already unlocked (preserve regardless of flag)
+        # Check if already unlocked with valid unlock
         existing_unlock = UserEpisodeUnlock.objects.filter(
             user=user, episode=episode
         ).first()
 
-        if existing_unlock:
+        if existing_unlock and existing_unlock.is_valid_unlock():
             return {
                 "has_access": True,
                 "access_reason": "Already unlocked",
@@ -250,6 +347,14 @@ class EpisodeUnlockService:
                 "unlocked_at": existing_unlock.unlocked_at,
                 "coin_system_enabled": coin_system_enabled,
             }
+
+        # If unlock exists but is invalid (e.g., free unlock on now-paid episode)
+        # Continue to check other access methods
+        if existing_unlock and not existing_unlock.is_valid_unlock():
+            logger.info(
+                f"Invalid unlock found for user={user.id}, episode={episode.id}: "
+                f"unlock_method={existing_unlock.unlock_method}, current_cost={episode.coin_cost}"
+            )
 
         # Check if episode is free
         if episode.coin_cost == 0:

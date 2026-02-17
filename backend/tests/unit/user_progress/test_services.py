@@ -200,8 +200,11 @@ class TestEpisodeUnlockService:
         mock_user = Mock()
         mock_episode = Mock()
 
+        mock_unlock = Mock()
+        mock_unlock.is_valid_unlock.return_value = True
+
         with patch("user_progress.services.UserEpisodeUnlock.objects") as mock_qs:
-            mock_qs.filter.return_value.exists.return_value = True
+            mock_qs.filter.return_value.first.return_value = mock_unlock
 
             result = EpisodeUnlockService.is_episode_unlocked(mock_user, mock_episode)
 
@@ -213,7 +216,22 @@ class TestEpisodeUnlockService:
         mock_episode = Mock()
 
         with patch("user_progress.services.UserEpisodeUnlock.objects") as mock_qs:
-            mock_qs.filter.return_value.exists.return_value = False
+            mock_qs.filter.return_value.first.return_value = None
+
+            result = EpisodeUnlockService.is_episode_unlocked(mock_user, mock_episode)
+
+            assert result is False
+
+    def test_is_episode_unlocked_invalid_unlock(self):
+        """Test checking if episode with invalid unlock returns False"""
+        mock_user = Mock()
+        mock_episode = Mock()
+
+        mock_unlock = Mock()
+        mock_unlock.is_valid_unlock.return_value = False
+
+        with patch("user_progress.services.UserEpisodeUnlock.objects") as mock_qs:
+            mock_qs.filter.return_value.first.return_value = mock_unlock
 
             result = EpisodeUnlockService.is_episode_unlocked(mock_user, mock_episode)
 
