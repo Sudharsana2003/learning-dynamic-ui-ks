@@ -1562,8 +1562,12 @@ const VideoScreen = ({
 
   // Calculates video duration for UI slider
   useEffect(() => {
-    setDuration(durationSeconds);
-  }, [durationSeconds]);
+    if (player?.duration && player.duration > 0) {
+      setDuration(player.duration);
+    } else if (durationSeconds > 0) {
+      setDuration(durationSeconds);
+    }
+  }, [durationSeconds, player?.duration]);
 
   // Applies playback speed changes to the video player instance
   useEffect(() => {
