@@ -1,7 +1,17 @@
 from django.contrib import admin
 from django.utils.html import format_html
 
+# Import translation module first to register models
+try:
+    from . import translation  # noqa: F401
+except ImportError:
+    pass
+
+from modeltranslation.admin import TranslationAdmin
+
 from .models import (
+    FAQ,
+    FAQCategory,
     IssueCategory,
     SupportTicket,
     TicketImage,
@@ -182,3 +192,112 @@ class TicketStatusHistoryAdmin(admin.ModelAdmin):
     list_filter = ["status", "created_at"]
     readonly_fields = ["created_at"]
     search_fields = ["ticket__feedback_id", "description", "changed_by__username"]
+
+
+@admin.register(FAQCategory)
+class FAQCategoryAdmin(TranslationAdmin):
+    """Admin configuration for FAQ categories with multi-language support."""
+
+    list_display = ["name", "display_order", "faq_count", "is_active", "created_at"]
+    list_editable = ["display_order", "is_active"]
+    list_filter = ["is_active", "created_at"]
+    search_fields = ["name"]
+    ordering = ["display_order", "name"]
+    readonly_fields = ["created_at", "updated_at"]
+
+    fieldsets = (
+        (
+            "Category Information",
+            {
+                "fields": ("name", "display_order", "is_active"),
+            },
+        ),
+        (
+            "Metadata",
+            {
+                "fields": ("created_at", "updated_at"),
+                "classes": ("collapse",),
+            },
+        ),
+    )
+
+    def formfield_for_dbfield(self, db_field, request, **kwargs):
+        """Customize help text for language-specific fields."""
+        field = super().formfield_for_dbfield(db_field, request, **kwargs)
+
+        # Language-specific help text for name fields
+        help_texts = {
+            "name_en": "Category name (e.g., Payment Issues)",
+            "name_ta": "வகை பெயர் (உதா., பணம் செலுத்தும் சிக்கல்கள்)",
+            "name_te": "వర్గం పేరు (ఉదా., చెల్లింపు సమస్యలు)",
+            "name_kn": "ವರ್ಗದ ಹೆಸರು (ಉದಾ., ಪಾವತಿ ಸಮಸ್ಯೆಗಳು)",
+            "name_ml": "വിഭാഗത്തിന്റെ പേര് (ഉദാ., പേയ്‌മെന്റ് പ്രശ്നങ്ങൾ)",
+        }
+
+        if db_field.name in help_texts and field:
+            field.help_text = help_texts[db_field.name]
+
+        return field
+
+    def faq_count(self, obj):
+        """Display the number of FAQs in this category."""
+        return obj.faqs.count()
+
+    faq_count.short_description = "Active FAQs"
+
+
+@admin.register(FAQ)
+class FAQAdmin(TranslationAdmin):
+    """
+    Admin configuration for FAQs with multi-language support.
+
+    Translation-enabled fields:
+    - question: Translatable in all configured languages
+    - answer: Translatable in all configured languages
+
+    Language tabs will appear at the top to switch between languages.
+    """
+
+    list_display = [
+        "short_question",
+        "category",
+    ]
+    list_filter = ["category"]
+    search_fields = ["question", "answer"]
+    ordering = ["category", "id"]
+
+    # Group fields for better organization in admin
+    fieldsets = (
+        (
+            "Basic Information",
+            {
+                "fields": ("category",),
+            },
+        ),
+        (
+            "Content (Multi-language)",
+            {
+                "fields": ("question", "answer"),
+                "description": "Use language tabs above to add translations for each language.",
+            },
+        ),
+    )
+
+    # Enable tabbed translation interface
+    class Media:
+        js = (
+            "http://ajax.googleapis.com/ajax/libs/jquery/1.9.1/jquery.min.js",
+            "http://ajax.googleapis.com/ajax/libs/jqueryui/1.10.2/jquery-ui.min.js",
+            "modeltranslation/js/tabbed_translation_fields.js",
+        )
+        css = {
+            "screen": ("modeltranslation/css/tabbed_translation_fields.css",),
+        }
+
+    def short_question(self, obj):
+        """Display a shortened version of the question."""
+        if len(obj.question) > 60:
+            return obj.question[:60] + "..."
+        return obj.question
+
+    short_question.short_description = "Question"

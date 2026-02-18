@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { View, StyleSheet, ScrollView, Pressable } from 'react-native';
+import { View, StyleSheet, ScrollView, Pressable, ActivityIndicator } from 'react-native';
 import GlobalText from '../components/common/GlobalText';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -15,6 +15,7 @@ import LeftArrow from '@/assets/profilePage/LeftArrow.svg';
 import Logo from '@/assets/topBar/Logo.svg';
 import { useTheme } from '../contexts/ThemeContext';
 import { ThemeColors } from '../theme/colors';
+import { getFAQs, FAQCategory as APIFAQCategory } from '@/api/ticket';
 
 type FAQScreenNavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
@@ -30,105 +31,6 @@ interface FAQCategory {
   faqs: FAQ[];
 }
 
-const DUMMY_FAQ_DATA: FAQCategory[] = [
-  {
-    id: 1,
-    name: 'Payment Issues',
-    faqs: [
-      {
-        id: 1,
-        question: 'How do I purchase coins?',
-        answer:
-          "You can purchase coins by navigating to your Profile page and tapping on the 'Buy Coins' button. We accept various payment methods including credit/debit cards and UPI. Select your preferred coin package and complete the payment to add coins to your account instantly.",
-      },
-      {
-        id: 2,
-        question: 'My payment failed but money was deducted. What should I do?',
-        answer:
-          "If your payment failed but money was deducted, please wait for 24-48 hours as the amount is usually refunded automatically to your original payment method. If you don't receive the refund within 48 hours, please create a support ticket with your transaction details and we'll assist you promptly.",
-      },
-      {
-        id: 3,
-        question: 'Can I get a refund for purchased coins?',
-        answer:
-          "Coin purchases are generally non-refundable as per our terms of service. However, if you've experienced a technical issue or unauthorized purchase, please contact our support team within 7 days of the transaction and we'll review your case.",
-      },
-    ],
-  },
-  {
-    id: 2,
-    name: 'Product Issues',
-    faqs: [
-      {
-        id: 4,
-        question: 'Why is the video not playing?',
-        answer:
-          'Video playback issues can occur due to slow internet connection, app cache issues, or temporary server problems. Try these steps: 1) Check your internet connection, 2) Close and reopen the app, 3) Clear app cache from Settings, 4) Update the app to the latest version. If the issue persists, please create a support ticket.',
-      },
-      {
-        id: 5,
-        question: 'How do I change the video quality?',
-        answer:
-          "While watching a video, tap on the settings icon (gear) in the player controls. You'll see quality options ranging from 360p to 1080p. Select your preferred quality. Note that higher quality requires a faster internet connection for smooth playback.",
-      },
-      {
-        id: 6,
-        question: 'How do I change the audio language?',
-        answer:
-          'Tap on the language icon while watching a video to see available audio languages. Select your preferred language and the audio will switch immediately. Not all episodes may have multiple language options available.',
-      },
-    ],
-  },
-  {
-    id: 3,
-    name: 'Content Issues',
-    faqs: [
-      {
-        id: 7,
-        question: 'Why is some content locked?',
-        answer:
-          "Some premium episodes require coins to unlock. You can purchase coins from the Profile section. Once unlocked, the episode will be available to watch anytime without additional charges. Free episodes are marked with a 'Free' badge.",
-      },
-      {
-        id: 8,
-        question: 'How do I report inappropriate content?',
-        answer:
-          'If you find any content that violates our community guidelines, please create a support ticket with the show name, episode number, and a brief description of the issue. Our content team will review and take appropriate action within 24-48 hours.',
-      },
-      {
-        id: 9,
-        question: "Why can't I find a specific show?",
-        answer:
-          "Some shows may be region-restricted or temporarily unavailable due to licensing. Use the search feature to find content. If you believe a show should be available but isn't appearing, please let us know through a support ticket.",
-      },
-    ],
-  },
-  {
-    id: 4,
-    name: 'Account',
-    faqs: [
-      {
-        id: 10,
-        question: 'How do I change my phone number?',
-        answer:
-          "Currently, changing your phone number requires contacting our support team. Please create a support ticket with your current registered number and the new number you'd like to use. We'll verify your identity and update your account within 24 hours.",
-      },
-      {
-        id: 11,
-        question: 'How do I delete my account?',
-        answer:
-          'You can request account deletion from Settings > Delete Account. Please note that this action is irreversible and will permanently delete all your data including watch history, coins, and unlocked episodes. The deletion process takes up to 30 days.',
-      },
-      {
-        id: 12,
-        question: 'My coins disappeared. What happened?',
-        answer:
-          'Coins may be deducted when you unlock episodes or purchase premium content. Check your transaction history in the Profile section to see recent coin usage. If you notice any unauthorized transactions, please contact support immediately.',
-      },
-    ],
-  },
-];
-
 const FAQScreen = () => {
   const { t } = useTranslation();
   const navigation = useNavigation<FAQScreenNavigationProp>();
@@ -136,13 +38,47 @@ const FAQScreen = () => {
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedCategoryId, setSelectedCategoryId] = useState<number>(1);
+  const [selectedCategoryId, setSelectedCategoryId] = useState<number | null>(null);
   const [expandedFaqId, setExpandedFaqId] = useState<number | null>(null);
-  const [faqData] = useState<FAQCategory[]>(DUMMY_FAQ_DATA);
+  const [faqData, setFaqData] = useState<FAQCategory[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     trackScreenView('FAQ');
+    fetchFAQs();
   }, []);
+
+  const fetchFAQs = async () => {
+    try {
+      setLoading(true);
+      setError(null);
+      const data = await getFAQs();
+
+      // Transform API data to match local interface
+      const transformedData: FAQCategory[] = data.map((category: APIFAQCategory) => ({
+        id: category.id,
+        name: category.name,
+        faqs: category.faqs.map((faq) => ({
+          id: faq.id,
+          question: faq.question,
+          answer: faq.answer,
+        })),
+      }));
+
+      setFaqData(transformedData);
+
+      // Set first category as selected by default
+      if (transformedData.length > 0 && selectedCategoryId === null) {
+        setSelectedCategoryId(transformedData[0].id);
+      }
+    } catch (err) {
+      console.error('Error fetching FAQs:', err);
+      setError('Failed to load FAQs. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const handleGoBack = () => {
     navigation.goBack();
@@ -182,6 +118,8 @@ const FAQScreen = () => {
   };
 
   const filteredData = useMemo(() => {
+    if (selectedCategoryId === null) return [];
+
     let result = faqData.filter((category) => category.id === selectedCategoryId);
 
     if (searchQuery.trim()) {
@@ -234,44 +172,72 @@ const FAQScreen = () => {
         placeholder={t('faq.search_placeholder', 'Search your question...')}
       />
 
-      <CategoryTabs
-        categories={categories}
-        selectedCategoryId={selectedCategoryId}
-        onSelectCategory={handleCategorySelect}
-      />
-
-      <ScrollView
-        style={styles.scrollView}
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-      >
-        {hasNoResults ? (
-          <View style={styles.emptyContainer}>
-            <GlobalText style={[styles.emptyText, { color: colors.text.primary }]}>
-              {t('faq.no_results', 'No FAQs found matching your search')}
+      {loading ? (
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color={colors.ui.accent} />
+          <GlobalText style={[styles.loadingText, { color: colors.text.secondary }]}>
+            {t('faq.loading', 'Loading FAQs...')}
+          </GlobalText>
+        </View>
+      ) : error ? (
+        <View style={styles.errorContainer}>
+          <GlobalText style={[styles.errorText, { color: colors.text.primary }]}>
+            {error}
+          </GlobalText>
+          <Pressable
+            style={[styles.retryButton, { backgroundColor: colors.brand.primary }]}
+            onPress={fetchFAQs}
+          >
+            <GlobalText style={[styles.retryButtonText, { color: colors.text.inverse }]}>
+              {t('faq.retry', 'Retry')}
             </GlobalText>
-            <GlobalText style={[styles.emptySubtext, { color: colors.text.muted }]}>
-              {t('faq.try_different_search', 'Try a different search term or browse categories')}
-            </GlobalText>
-          </View>
-        ) : (
-          displayFaqs.map((category) => (
-            <View key={category.id} style={styles.categorySection}>
-              {category.faqs.map((faq) => (
-                <ExpandableCard
-                  key={faq.id}
-                  question={faq.question}
-                  answer={faq.answer}
-                  isExpanded={expandedFaqId === faq.id}
-                  onToggle={() => handleFaqToggle(faq.id)}
-                />
-              ))}
-            </View>
-          ))
-        )}
+          </Pressable>
+        </View>
+      ) : (
+        <>
+          <CategoryTabs
+            categories={categories}
+            selectedCategoryId={selectedCategoryId ?? 1}
+            onSelectCategory={handleCategorySelect}
+          />
 
-        <View style={styles.bottomPadding} />
-      </ScrollView>
+          <ScrollView
+            style={styles.scrollView}
+            contentContainerStyle={styles.scrollContent}
+            showsVerticalScrollIndicator={false}
+          >
+            {hasNoResults ? (
+              <View style={styles.emptyContainer}>
+                <GlobalText style={[styles.emptyText, { color: colors.text.primary }]}>
+                  {t('faq.no_results', 'No FAQs found matching your search')}
+                </GlobalText>
+                <GlobalText style={[styles.emptySubtext, { color: colors.text.muted }]}>
+                  {t(
+                    'faq.try_different_search',
+                    'Try a different search term or browse categories'
+                  )}
+                </GlobalText>
+              </View>
+            ) : (
+              displayFaqs.map((category) => (
+                <View key={category.id} style={styles.categorySection}>
+                  {category.faqs.map((faq) => (
+                    <ExpandableCard
+                      key={faq.id}
+                      question={faq.question}
+                      answer={faq.answer}
+                      isExpanded={expandedFaqId === faq.id}
+                      onToggle={() => handleFaqToggle(faq.id)}
+                    />
+                  ))}
+                </View>
+              ))
+            )}
+
+            <View style={styles.bottomPadding} />
+          </ScrollView>
+        </>
+      )}
     </View>
   );
 };
@@ -334,6 +300,39 @@ const createStyles = (colors: ThemeColors) =>
     },
     bottomPadding: {
       height: scaleSize(40),
+    },
+    loadingContainer: {
+      flex: 1,
+      justifyContent: 'center',
+      alignItems: 'center',
+      paddingVertical: scaleSize(60),
+    },
+    loadingText: {
+      fontSize: scaleSize(14),
+      fontFamily: 'Roboto_400Regular',
+      marginTop: scaleSize(16),
+    },
+    errorContainer: {
+      flex: 1,
+      justifyContent: 'center',
+      alignItems: 'center',
+      paddingVertical: scaleSize(60),
+      paddingHorizontal: scaleSize(20),
+    },
+    errorText: {
+      fontSize: scaleSize(16),
+      fontFamily: 'Roboto_500Medium',
+      textAlign: 'center',
+      marginBottom: scaleSize(20),
+    },
+    retryButton: {
+      paddingVertical: scaleSize(12),
+      paddingHorizontal: scaleSize(32),
+      borderRadius: scaleSize(8),
+    },
+    retryButtonText: {
+      fontSize: scaleSize(14),
+      fontFamily: 'Roboto_600SemiBold',
     },
   });
 

@@ -79,6 +79,20 @@ export interface TicketTimelineResponse {
   timeline: TicketStatusHistory[];
 }
 
+export interface FAQ {
+  id: number;
+  category: number;
+  question: string;
+  answer: string;
+}
+
+export interface FAQCategory {
+  id: number;
+  name: string;
+  display_order: number;
+  faqs: FAQ[];
+}
+
 export interface MessageCreateResponse {
   message: string;
   data: TicketMessage;
@@ -186,5 +200,19 @@ export const sendTicketMessage = async (
  */
 export const getTicketTimeline = async (ticketId: number): Promise<TicketTimelineResponse> => {
   const response = await apiClient.get(`/user/tickets/${ticketId}/timeline/`);
+  return response.data;
+};
+
+// ============================================================================
+// FAQ
+// ============================================================================
+
+/**
+ * Get all active FAQs grouped by category
+ * Public endpoint - no authentication required
+ * Returns FAQs with multi-language support based on Accept-Language header
+ */
+export const getFAQs = async (): Promise<FAQCategory[]> => {
+  const response = await apiClient.get('/user/faq/');
   return response.data;
 };
