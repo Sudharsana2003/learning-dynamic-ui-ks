@@ -71,6 +71,8 @@ const VideoFeedItem: React.FC<VideoFeedItemProps> = React.memo(
     const safeHeight = height - insets.top - insets.bottom;
     // Don't mark as active during initialization to prevent showing loading state for wrong episode
     const isActive = !isInitializing && index === activeIndex;
+    // Only the immediately next video should pre-warm its player (avoids OOM from multiple players)
+    const isNextVideo = !isInitializing && index === activeIndex + 1;
 
     return (
       <View
@@ -84,6 +86,7 @@ const VideoFeedItem: React.FC<VideoFeedItemProps> = React.memo(
           episodeId={episode.id}
           episodePlayback={episodePlayback}
           isActive={isActive}
+          isNextVideo={isNextVideo}
           currentEpisodeNumber={episode?.episode_number || index + 1}
           episodesLength={episodes.length}
           episodes={episodes}

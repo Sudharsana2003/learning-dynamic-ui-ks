@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { View, TouchableOpacity, Alert, Image, Animated } from 'react-native';
 import GlobalText from '../common/GlobalText';
 import BottomSheet from '../common/BottomSheet';
@@ -13,6 +13,12 @@ import { getShowEpisodes } from '../../api/video';
 import { typography } from 'theme/typography';
 import { useTheme } from '../../contexts/ThemeContext';
 import { Episode, Season, ShowData } from '../../types/episode';
+
+// Module-level cache — survives component unmount/remount
+const showEpisodesCache = new Map<
+  number,
+  { show: ShowData | null; seasons: Season[]; total_episodes: number }
+>();
 
 type Props = {
   visible: boolean;
@@ -65,10 +71,17 @@ const EpisodesModalEnhanced: React.FC<Props> = ({
     }
   }, [visible]);
 
-  // Fetch episodes data from new API when modal opens
+  // Fetch episodes data when modal opens — use module cache to avoid redundant calls
   useEffect(() => {
     if (visible && showId) {
-      fetchShowEpisodes();
+      const cached = showEpisodesCache.get(showId);
+      if (cached) {
+        setShowData(cached.show);
+        setSeasons(cached.seasons);
+        setTotalEpisodes(cached.total_episodes);
+      } else {
+        fetchShowEpisodes();
+      }
       refreshBalance();
     }
   }, [visible, showId]);
@@ -89,60 +102,70 @@ const EpisodesModalEnhanced: React.FC<Props> = ({
     }
   }, [selectedSeasonNumberProp]);
 
-  const fetchShowEpisodes = async (isRefresh: boolean = false) => {
-    if (!showId) {
-      console.warn('fetchShowEpisodes called without showId');
-      return;
-    }
-
-    if (isRefresh) {
-      setIsRefreshing(true);
-    } else {
-      setIsLoading(true);
-    }
-
-    setHasError(false);
-
-    try {
-      const response = await getShowEpisodes(showId);
-      const data = response.data;
-
-      // Ensure data has the expected structure
-      setShowData(data?.show || null);
-      setSeasons(Array.isArray(data?.seasons) ? data.seasons : []);
-      setTotalEpisodes(data?.total_episodes || 0);
-
-      // Set initial season to first available (only on initial load)
-      if (
-        !isRefresh &&
-        Array.isArray(data?.seasons) &&
-        data.seasons.length > 0 &&
-        selectedSeasonNumberProp === undefined
-      ) {
-        setSelectedSeasonNumber(data.seasons[0].season_number);
+  const fetchShowEpisodes = useCallback(
+    async (isRefresh: boolean = false) => {
+      if (!showId) {
+        console.warn('fetchShowEpisodes called without showId');
+        return;
       }
-    } catch (error) {
-      console.error('Failed to fetch show episodes:', error);
-      setHasError(true);
 
-      // Show user-friendly error message
-      Alert.alert(
-        'Failed to Load Episodes',
-        'Unable to fetch episodes. Please check your connection and try again.',
-        [{ text: 'OK' }]
-      );
-
-      // Reset states on error only if it's initial load
-      if (!isRefresh) {
-        setShowData(null);
-        setSeasons([]);
-        setTotalEpisodes(0);
+      if (isRefresh) {
+        setIsRefreshing(true);
+      } else {
+        setIsLoading(true);
       }
-    } finally {
-      setIsLoading(false);
-      setIsRefreshing(false);
-    }
-  };
+
+      setHasError(false);
+
+      try {
+        const response = await getShowEpisodes(showId);
+        const data = response.data;
+
+        // Ensure data has the expected structure
+        setShowData(data?.show || null);
+        setSeasons(Array.isArray(data?.seasons) ? data.seasons : []);
+        setTotalEpisodes(data?.total_episodes || 0);
+
+        // Set initial season to first available (only on initial load)
+        if (
+          !isRefresh &&
+          Array.isArray(data?.seasons) &&
+          data.seasons.length > 0 &&
+          selectedSeasonNumberProp === undefined
+        ) {
+          setSelectedSeasonNumber(data.seasons[0].season_number);
+        }
+
+        // Persist in module-level cache so re-opens skip the API call
+        showEpisodesCache.set(showId, {
+          show: data?.show || null,
+          seasons: Array.isArray(data?.seasons) ? data.seasons : [],
+          total_episodes: data?.total_episodes || 0,
+        });
+      } catch (error) {
+        console.error('Failed to fetch show episodes:', error);
+        setHasError(true);
+
+        // Show user-friendly error message
+        Alert.alert(
+          'Failed to Load Episodes',
+          'Unable to fetch episodes. Please check your connection and try again.',
+          [{ text: 'OK' }]
+        );
+
+        // Reset states on error only if it's initial load
+        if (!isRefresh) {
+          setShowData(null);
+          setSeasons([]);
+          setTotalEpisodes(0);
+        }
+      } finally {
+        setIsLoading(false);
+        setIsRefreshing(false);
+      }
+    },
+    [showId, selectedSeasonNumberProp]
+  );
 
   const currentSeason = useMemo(() => {
     return displaySeasons.find((s) => s.season_number === selectedSeasonNumber);

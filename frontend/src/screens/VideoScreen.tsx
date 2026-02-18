@@ -75,6 +75,8 @@ type VideoScreenProps = {
   episodeId: number;
   episodePlayback: any;
   isActive: boolean;
+  // Whether this is the next video (activeIndex + 1) — used to pre-warm player
+  isNextVideo?: boolean;
   episodesLength: number;
   currentEpisodeNumber: number;
   episodes: Array<any>;
@@ -126,6 +128,7 @@ const VideoScreen = ({
   episodeId,
   episodePlayback,
   isActive,
+  isNextVideo = false,
   episodesLength,
   currentEpisodeNumber,
   episodes,
@@ -498,6 +501,8 @@ const VideoScreen = ({
 
   // Track player initialization state to avoid calling methods on uninitialized player
   const [playerInitialized, setPlayerInitialized] = useState(false);
+  // Track pre-loaded URL to skip duplicate replaceAsync when becoming active
+  const preLoadedUrlRef = useRef<string | null>(null);
   const [pendingPlaybackResumption, setPendingPlaybackResumption] = useState(false);
 
   // Calculate unified loading state after all dependencies are declared
@@ -723,6 +728,7 @@ const VideoScreen = ({
     setCurrentPlayingLanguage(null); // Reset current playing language on episode change
     setVideoStarted(false); // Reset video started state for new episode
     autoPlayTriggeredRef.current = false;
+    preLoadedUrlRef.current = null;
   }, [episodeId]);
 
   // Initialize player source when stream data becomes available
@@ -746,8 +752,11 @@ const VideoScreen = ({
         // Ensure player is paused before source change
         const wasPlayingBeforeReplace = !!player.playing;
 
-        // Replace source with async validation
+        // Always call replaceAsync when becoming active so VideoView properly attaches
+        // to the player and renders frames. Pre-warm still helps by having the HLS
+        // manifest cached, making this replaceAsync faster than a cold load.
         await player.replaceAsync(streamData.stream_url);
+        preLoadedUrlRef.current = streamData.stream_url;
 
         // Try to restore playing state after replace if it was playing before
         if (wasPlayingBeforeReplace) {
@@ -1019,6 +1028,68 @@ const VideoScreen = ({
     getCachedStream,
     getCachedOrFetchStream,
   ]);
+
+  // Pre-warm Step 1: Populate streamData from cache for next video only.
+  // Only runs on the single N+1 video (isNextVideo) to avoid OOM from multiple players.
+  useEffect(() => {
+    if (!isNextVideo || isActive) return;
+    if (streamData?.stream_url) return;
+
+    const cachedStreamData = getCachedStream(episodeId);
+    if (cachedStreamData?.stream_url) {
+      setStreamData(cachedStreamData);
+      return;
+    }
+
+    // Poll since prefetch runs asynchronously on the active video's side
+    const pollInterval = setInterval(() => {
+      const cached = getCachedStream(episodeId);
+      if (cached?.stream_url) {
+        setStreamData(cached);
+        clearInterval(pollInterval);
+      }
+    }, 1000);
+
+    return () => clearInterval(pollInterval);
+  }, [isNextVideo, isActive, episodeId, streamData?.stream_url, getCachedStream]);
+
+  // Pre-warm Step 2: Load source into the next video's player (no playback).
+  // Only runs on the single N+1 video — calls replaceAsync to parse HLS manifest
+  // and configure decoder WITHOUT playing. Eliminates ~100-300ms when becoming active.
+  useEffect(() => {
+    if (!isNextVideo || isActive) return;
+    if (!streamData?.stream_url) return;
+    if (!player) return;
+    if (preLoadedUrlRef.current === streamData.stream_url) return;
+
+    let cancelled = false;
+
+    const preWarmPlayer = async () => {
+      try {
+        if (typeof player.replaceAsync !== 'function') return;
+
+        try {
+          if (player.playing) player.pause();
+        } catch {}
+
+        await player.replaceAsync(streamData.stream_url);
+
+        if (!cancelled) {
+          preLoadedUrlRef.current = streamData.stream_url;
+          try {
+            if (player.playing) player.pause();
+          } catch {}
+        }
+      } catch {
+        // Silent fail — active-mode effect will load normally
+      }
+    };
+
+    preWarmPlayer();
+    return () => {
+      cancelled = true;
+    };
+  }, [isNextVideo, isActive, streamData?.stream_url, player, episodeId]);
 
   // Set initial resume position from metadata (already fetched by useEpisodeAudioTracks)
   useEffect(() => {
@@ -1401,18 +1472,28 @@ const VideoScreen = ({
   }, [isActive, player, player?.duration, triggerAutoPlay]);
 
   // Hybrid prefetch approach:
-  // 1. Early prefetch: Metadata only (5 seconds after playback starts)
+  // 1. Early prefetch: Metadata (next 2) + stream URL (next 1) — 2s after video starts
   useEffect(() => {
-    if (!isActive || !player?.playing || !videoStarted) return;
+    if (!isActive || !videoStarted) return;
 
-    const metadataPrefetchTimer = setTimeout(() => {
-      prefetchNextEpisodes(episodeId, episodes, 1, 0);
-    }, 5000);
+    const prefetchTimer = setTimeout(() => {
+      // Prefetch metadata for next 2 episodes
+      prefetchNextEpisodes(episodeId, episodes, 2, 0);
+      // Prefetch stream URL for the immediate next episode
+      prefetchStreamForNextEpisode(episodeId, episodes);
+    }, 2000);
 
     return () => {
-      clearTimeout(metadataPrefetchTimer);
+      clearTimeout(prefetchTimer);
     };
-  }, [isActive, player?.playing, videoStarted, episodeId, episodes, prefetchNextEpisodes]);
+  }, [
+    isActive,
+    videoStarted,
+    episodeId,
+    episodes,
+    prefetchNextEpisodes,
+    prefetchStreamForNextEpisode,
+  ]);
 
   // 2. Late prefetch: Stream URL (when 90% through video or <2 min remaining)
   const streamPrefetchedRef = useRef(false);
@@ -2105,7 +2186,7 @@ const VideoScreen = ({
               episodeNumber={currentEpisodeNumber}
               thumbnailUrl={thumbnailUrl}
               showEpisodeInfo={!!episodeTitle}
-              estimatedLoadTime={2000}
+              estimatedLoadTime={1200}
             />
           ) : (
             // Only render player when we have both player and stream URL

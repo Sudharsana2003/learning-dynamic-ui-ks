@@ -2,7 +2,7 @@
  * Purpose: Single entrypoint to import cache services, keys, and policies.
  */
 export { cacheStore } from './CacheStore';
-export type { CacheEntry, CacheState } from './CacheStore';
+export type { CacheEntry, CacheLookup, CacheState } from './CacheStore';
 export { cacheKeys } from './cacheKeys';
 export type { CacheScope } from './cacheKeys';
 export {

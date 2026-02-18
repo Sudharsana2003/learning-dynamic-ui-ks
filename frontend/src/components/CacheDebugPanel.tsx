@@ -6,7 +6,6 @@
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, TouchableOpacity, StyleSheet, Modal, ScrollView, Switch } from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import GlobalText from './common/GlobalText';
 import { cacheStore } from '../services/cache';
 
@@ -71,22 +70,22 @@ export const CacheDebugPanel: React.FC<CacheDebugPanelProps> = ({
     }
   }, [forceOpen]);
 
-  const loadEntries = useCallback(async () => {
+  const loadEntries = useCallback(() => {
     setIsLoading(true);
     try {
-      const keys = await AsyncStorage.getAllKeys();
-      const cacheKeys = keys.filter((key) => key.startsWith(CACHE_PREFIX));
-      if (cacheKeys.length === 0) {
+      const allKeys = cacheStore.getAllKeys();
+      const filteredKeys = allKeys.filter((key) => key.startsWith(CACHE_PREFIX));
+      if (filteredKeys.length === 0) {
         setEntries([]);
         setLastUpdated(new Date());
         return;
       }
 
-      const values = await AsyncStorage.multiGet(cacheKeys);
       const now = Date.now();
 
-      const summaries = values
-        .map(([key, raw]) => {
+      const summaries = filteredKeys
+        .map((key) => {
+          const raw = cacheStore.getRawValue(key);
           if (!raw) return null;
           let parsed: any = null;
           try {
@@ -124,12 +123,13 @@ export const CacheDebugPanel: React.FC<CacheDebugPanelProps> = ({
     }
   }, []);
 
-  const clearCacheEntries = useCallback(async () => {
+  const clearCacheEntries = useCallback(() => {
     const keys = entries.map((entry) => entry.key);
     if (keys.length === 0) return;
-    await AsyncStorage.multiRemove(keys);
-    cacheStore.clearMemory();
-    await loadEntries();
+    for (const key of keys) {
+      cacheStore.remove(key);
+    }
+    loadEntries();
   }, [entries, loadEntries]);
 
   const clearMemory = useCallback(() => {
@@ -193,6 +193,9 @@ export const CacheDebugPanel: React.FC<CacheDebugPanelProps> = ({
                 <GlobalText style={styles.infoText}>Unknown: {stats.unknown}</GlobalText>
                 <GlobalText style={styles.infoText}>
                   Total Size: {formatBytes(stats.totalBytes)}
+                </GlobalText>
+                <GlobalText style={styles.infoText}>
+                  MMKV Size: {formatBytes(cacheStore.getStorageSize())}
                 </GlobalText>
                 <GlobalText style={styles.infoText}>
                   Last Updated: {lastUpdated ? lastUpdated.toLocaleTimeString() : '-'}
