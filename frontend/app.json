@@ -6,7 +6,7 @@
     "version": "0.0.3",
     "orientation": "portrait",
     "icon": "./src/assets/KadhaishortsAppLogo.png",
-    "userInterfaceStyle": "dark",
+    "userInterfaceStyle": "automatic",
     "assetBundlePatterns": [
       "**/*"
     ],

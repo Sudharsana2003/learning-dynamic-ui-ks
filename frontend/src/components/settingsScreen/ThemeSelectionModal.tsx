@@ -12,6 +12,7 @@ import { useTheme } from '../../contexts/ThemeContext';
 // Theme icons
 import DarkModeIcon from '../../assets/settingsPage/dark-mode.svg';
 import LightModeIcon from '../../assets/settingsPage/light-mode.svg';
+import SystemThemeIcon from '../../assets/settingsPage/theme.svg';
 
 interface ThemeSelectionModalProps {
   visible: boolean;
@@ -47,6 +48,13 @@ const ThemeSelectionModal: React.FC<ThemeSelectionModalProps> = ({
     label: string;
     icon: React.ReactNode;
   }[] = [
+    {
+      value: 'system',
+      label: t('settings_screen.theme_system', 'System Default'),
+      icon: (
+        <SystemThemeIcon width={scaleSize(24)} height={scaleSize(24)} color={colors.text.primary} />
+      ),
+    },
     {
       value: 'dark',
       label: t('settings_screen.theme_dark', 'Dark'),

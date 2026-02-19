@@ -79,6 +79,10 @@ export const ThemeProvider: React.FC<ThemeProviderProps> = ({
         const savedTheme = await AsyncStorage.getItem(THEME_STORAGE_KEY);
         if (savedTheme && ['light', 'dark', 'system'].includes(savedTheme)) {
           setThemeModeState(savedTheme as ThemeMode);
+        } else if (savedTheme === null || savedTheme === 'null') {
+          // Handle null initial value - default to system
+          setThemeModeState('system');
+          await AsyncStorage.setItem(THEME_STORAGE_KEY, 'system');
         }
       } catch (error) {
         console.error('[ThemeContext] Failed to load theme preference:', error);
@@ -92,18 +96,28 @@ export const ThemeProvider: React.FC<ThemeProviderProps> = ({
 
   useEffect(() => {
     if (
-      initialThemeFromBackend &&
       !hasLoadedFromBackend &&
-      ['light', 'dark', 'system'].includes(initialThemeFromBackend)
+      initialThemeFromBackend !== undefined &&
+      initialThemeFromBackend !== null
     ) {
       const syncThemeFromBackend = async () => {
         try {
-          setThemeModeState(initialThemeFromBackend);
-          await AsyncStorage.setItem(THEME_STORAGE_KEY, initialThemeFromBackend);
+          const savedTheme = await AsyncStorage.getItem(THEME_STORAGE_KEY);
+
+          // Only use backend value if no local preference exists
+          if (!savedTheme || savedTheme === 'null') {
+            const validTheme = ['light', 'dark', 'system'].includes(initialThemeFromBackend)
+              ? initialThemeFromBackend
+              : 'system';
+
+            setThemeModeState(validTheme);
+            await AsyncStorage.setItem(THEME_STORAGE_KEY, validTheme);
+          }
+
           setHasLoadedFromBackend(true);
-          console.log('[ThemeContext] Synced theme from backend:', initialThemeFromBackend);
         } catch (error) {
           console.error('[ThemeContext] Failed to sync theme from backend:', error);
+          setHasLoadedFromBackend(true);
         }
       };
 
@@ -135,8 +149,6 @@ export const ThemeProvider: React.FC<ThemeProviderProps> = ({
             console.warn('[ThemeContext] Failed to sync theme to backend:', backendError);
           }
         }
-
-        console.log(`[ThemeContext] Theme mode set to: ${mode}`);
       } catch (error) {
         console.error('[ThemeContext] Failed to save theme preference:', error);
         throw error;
