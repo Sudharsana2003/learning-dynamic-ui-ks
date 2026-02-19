@@ -440,8 +440,7 @@
     "email_label": "Email address",
     "email_placeholder": "Enter your email",
     "category_label": "Select Issue Category",
-    "category_loading": "Loading categories...",
-    "category_placeholder": "Select a category",
+    "category_placeholder": "Choose an issue type...",
     "description_label": "Description",
     "description_placeholder": "Describe your issue in detail..",
     "screenshot_label": "Upload Screenshots (Optional)",
@@ -454,7 +453,11 @@
     "error_submit_failed": "Failed to submit ticket. Please try again.",
     "success_title": "Thank you",
     "success_message": "for your feedback and we will get back to you as soon as possible",
-    "success_button": "Confirm"
+    "success_button": "Confirm",
+    "discard_title": "Discard changes?",
+    "discard_message": "You have unsaved changes. Are you sure you want to go back?",
+    "discard_stay": "Stay",
+    "discard_leave": "Discard"
   },
   "tickets": {
     "title": "My Tickets",

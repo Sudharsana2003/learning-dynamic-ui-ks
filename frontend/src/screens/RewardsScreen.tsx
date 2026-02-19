@@ -303,7 +303,6 @@ const styles = StyleSheet.create({
   },
   balanceLabel: { fontFamily: 'Roboto', fontWeight: '400', fontSize: scaleSize(14) },
   frame1: {
-    width: '100%',
     borderRadius: 6,
     padding: scaleSize(16),
     marginBottom: scaleSize(24),
@@ -357,7 +356,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: scaleSize(16),
   },
   taskContainer: {
-    width: '100%',
     height: scaleSize(78),
     borderRadius: scaleSize(10),
     flexDirection: 'row',

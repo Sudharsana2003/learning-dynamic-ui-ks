@@ -86,8 +86,9 @@ const TicketDetailsScreen: React.FC = () => {
   const [keyboardOpen, setKeyboardOpen] = useState(false);
 
   const trackVerticalPadding = 40;
-  const actualTrackHeight = containerHeight - trackVerticalPadding;
 
+  // Details card scroll calculations
+  const actualTrackHeight = containerHeight - trackVerticalPadding;
   const handleHeight =
     contentHeight > 0 ? Math.max(30, (containerHeight / contentHeight) * actualTrackHeight) : 40;
 
@@ -184,17 +185,7 @@ const TicketDetailsScreen: React.FC = () => {
       <GlobalText style={styles.errorText}>{t('ticket_details.error_loading')}</GlobalText>
     </View>
   ) : (
-    <ScrollView
-      ref={scrollRef}
-      style={styles.mainPageScroll}
-      contentContainerStyle={[
-        styles.mainPageScrollContent,
-        Platform.OS === 'android' && { paddingBottom: 120 },
-      ]}
-      showsVerticalScrollIndicator={false}
-      keyboardShouldPersistTaps="handled"
-      scrollEnabled={keyboardOpen}
-    >
+    <View style={[styles.mainPageScroll, styles.mainPageScrollContent]}>
       {/* STATUS TIMELINE */}
       <View
         style={[
@@ -209,46 +200,53 @@ const TicketDetailsScreen: React.FC = () => {
           {t('ticket_details.timeline_title')}
         </GlobalText>
 
-        {ticketData.status_history &&
-          ticketData.status_history.map((historyItem) => {
-            const { color, bgColor } = getStatusColor(historyItem.status);
-            const type = getStatusType(historyItem.status);
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          nestedScrollEnabled
+          bounces={false}
+          overScrollMode="never"
+        >
+          {ticketData.status_history &&
+            ticketData.status_history.map((historyItem) => {
+              const { color, bgColor } = getStatusColor(historyItem.status);
+              const type = getStatusType(historyItem.status);
 
-            return (
-              <View key={historyItem.id} style={styles.statusRowContainer}>
-                <View style={styles.statusRow}>
-                  <View style={[styles.outerCircle, { backgroundColor: bgColor }]}>
-                    {type === 'success' ? (
-                      <View style={styles.iconCenterer}>
-                        <GreenCircle width={20} height={20} />
-                        <View style={styles.tickWrapper}>
-                          <Tick width={14} height={14} />
+              return (
+                <View key={historyItem.id} style={styles.statusRowContainer}>
+                  <View style={styles.statusRow}>
+                    <View style={[styles.outerCircle, { backgroundColor: bgColor }]}>
+                      {type === 'success' ? (
+                        <View style={styles.iconCenterer}>
+                          <GreenCircle width={20} height={20} />
+                          <View style={styles.tickWrapper}>
+                            <Tick width={14} height={14} />
+                          </View>
                         </View>
-                      </View>
-                    ) : (
-                      <View style={styles.iconCenterer}>
-                        <BlueCircle width={20} height={20} />
-                        <View style={styles.exclamationWrapper}>
-                          <View style={styles.exclamationLine} />
-                          <View style={styles.exclamationDot} />
+                      ) : (
+                        <View style={styles.iconCenterer}>
+                          <BlueCircle width={20} height={20} />
+                          <View style={styles.exclamationWrapper}>
+                            <View style={styles.exclamationLine} />
+                            <View style={styles.exclamationDot} />
+                          </View>
                         </View>
-                      </View>
-                    )}
-                  </View>
+                      )}
+                    </View>
 
-                  <View style={styles.textGroup}>
-                    <GlobalText style={[styles.mainStatusText, { color: colors.text.primary }]}>
-                      {historyItem.description}
-                    </GlobalText>
+                    <View style={styles.textGroup}>
+                      <GlobalText style={[styles.mainStatusText, { color: colors.text.primary }]}>
+                        {historyItem.description}
+                      </GlobalText>
 
-                    <GlobalText style={[styles.subStatusText, { color: colors.text.secondary }]}>
-                      {formatDate(historyItem.created_at)}
-                    </GlobalText>
+                      <GlobalText style={[styles.subStatusText, { color: colors.text.secondary }]}>
+                        {formatDate(historyItem.created_at)}
+                      </GlobalText>
+                    </View>
                   </View>
                 </View>
-              </View>
-            );
-          })}
+              );
+            })}
+        </ScrollView>
       </View>
 
       {/* DETAILS CARD */}
@@ -340,7 +338,7 @@ const TicketDetailsScreen: React.FC = () => {
           </View>
         </ScrollView>
       </View>
-    </ScrollView>
+    </View>
   );
 
   return (
@@ -419,7 +417,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   mainPageScroll: { flex: 1 },
-  mainPageScrollContent: { paddingHorizontal: scaleSize(20), paddingBottom: 20 },
+  mainPageScrollContent: { paddingHorizontal: scaleSize(20), paddingBottom: 20, flex: 1 },
   logoContainer: { alignSelf: 'flex-start', marginBottom: scaleSize(16) },
   header: { marginBottom: scaleSize(15) },
   headerRow: { flexDirection: 'row', alignItems: 'center', gap: scaleSize(8) },
@@ -435,6 +433,9 @@ const styles = StyleSheet.create({
     padding: 16,
     marginBottom: 16,
     marginTop: 4,
+    maxHeight: 200,
+    overflow: 'hidden',
+    position: 'relative',
   },
   timelineTitle: { fontSize: 20, fontWeight: '700', marginBottom: 8 },
   statusRowContainer: { marginBottom: 10 },
@@ -456,18 +457,16 @@ const styles = StyleSheet.create({
     marginBottom: 1.5,
   },
   exclamationDot: { width: 2, height: 2, backgroundColor: '#155DFC', borderRadius: 1 },
-  textGroup: { marginLeft: 12 },
+  textGroup: { marginLeft: 12, flex: 1 },
   mainStatusText: { fontSize: 16, fontWeight: '400' },
   subStatusText: { fontSize: 14 },
   detailsCardContainer: {
-    minHeight: 200,
-    maxHeight: 280,
+    flex: 1,
     borderRadius: 16,
     borderWidth: 2,
     borderColor: '#F3E8FF',
     overflow: 'hidden',
     position: 'relative',
-    flexShrink: 1,
   },
   detailsInternalPadding: { padding: 16 },
   customScrollTrack: { position: 'absolute', right: 6, top: 16, bottom: 16, width: 6, zIndex: 10 },

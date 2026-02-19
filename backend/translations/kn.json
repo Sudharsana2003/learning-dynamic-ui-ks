@@ -369,33 +369,38 @@
   "daily_check_in": "ಪ್ರತಿದಿನ ಲಾಗಿನ್ ಮಾಡಿ ಹೆಚ್ಚು ಗಳಿಸಿ!"
 }
 },
-  "app_update_popup": {
-    "title": "ಅಪ್‌ಡೇಟ್ ಲಭ್ಯವಿದೆ",
-    "description": "ಸರಳ ಮತ್ತು ಉತ್ತಮ ಅನುಭವಕ್ಕಾಗಿ ಈಗಲೇ ಅಪ್‌ಡೇಟ್ ಮಾಡಿ.",
-    "update_now": "ಈಗ ಅಪ್‌ಡೇಟ್ ಮಾಡಿ",
-    "remind_later": "ನಂತರ ನೆನಪಿಸಿ"
-  },
   "support_ticket": {
     "title": "ಬೆಂಬಲ ಟಿಕೆಟ್ ರಚಿಸಿ",
     "subtitle": "ನಮ್ಮ ತಂಡದಿಂದ ವೈಯಕ್ತಿಕ ಸಹಾಯ ಪಡೆಯಿರಿ",
     "email_label": "ಇಮೇಲ್ ವಿಳಾಸ",
     "email_placeholder": "ನಿಮ್ಮ ಇಮೇಲ್ ನಮೂದಿಸಿ",
     "category_label": "ಸಮಸ್ಯೆ ವರ್ಗವನ್ನು ಆಯ್ಕೆಮಾಡಿ",
-    "category_loading": "ವರ್ಗಗಳನ್ನು ಲೋಡ್ ಮಾಡಲಾಗುತ್ತಿದೆ...",
-    "category_placeholder": "ವರ್ಗವನ್ನು ಆಯ್ಕೆಮಾಡಿ",
+    "category_placeholder": "ಸಮಸ್ಯೆ ಪ್ರಕಾರವನ್ನು ಆಯ್ಕೆಮಾಡಿ...",
+    "category_loading": "ವರ್ಗಗಳನ್ನು ಲೋಡ್ ಮಾಡುತ್ತಿದೆ...",
     "description_label": "ವಿವರಣೆ",
     "description_placeholder": "ನಿಮ್ಮ ಸಮಸ್ಯೆಯನ್ನು ವಿವರವಾಗಿ ವಿವರಿಸಿ..",
     "screenshot_label": "ಸ್ಕ್ರೀನ್‌ಶಾಟ್‌ಗಳನ್ನು ಅಪ್‌ಲೋಡ್ ಮಾಡಿ (ಐಚ್ಛಿಕ)",
     "submit_button": "ಟಿಕೆಟ್ ಸಲ್ಲಿಸಿ",
-    "submitting_button": "ಸಲ್ಲಿಸಲಾಗುತ್ತಿದೆ...",
+    "submitting_button": "ಸಲ್ಲಿಸುತ್ತಿದೆ...",
+    "success_title": "ಧನ್ಯವಾದಗಳು",
+    "success_message": "ನಿಮ್ಮ ಪ್ರತಿಕ್ರಿಯೆಗೆ ಧನ್ಯವಾದಗಳು, ನಾವು ಶೀಘ್ರದಲ್ಲೇ ನಿಮ್ಮನ್ನು ಸಂಪರ್ಕಿಸುತ್ತೇವೆ",
+    "success_button": "ದೃಢೀಕರಿಸಿ",
+    "discard_title": "ಬದಲಾವಣೆಗಳನ್ನು ತ್ಯಜಿಸುವುದೇ?",
+    "discard_message": "ಉಳಿಸದ ಬದಲಾವಣೆಗಳಿವೆ. ಹಿಂತಿರುಗಲು ಖಚಿತವೇ?",
+    "discard_stay": "ಇರಿ",
+    "discard_leave": "ತ್ಯಜಿಸಿ",
     "error_email_required": "ಇಮೇಲ್ ವಿಳಾಸ ಅಗತ್ಯವಿದೆ",
     "error_email_invalid": "ದಯವಿಟ್ಟು ಮಾನ್ಯ ಇಮೇಲ್ ವಿಳಾಸವನ್ನು ನಮೂದಿಸಿ",
     "error_category_required": "ಸಮಸ್ಯೆ ವರ್ಗ ಅಗತ್ಯವಿದೆ",
     "error_description_required": "ವಿವರಣೆ ಅಗತ್ಯವಿದೆ",
-    "error_submit_failed": "ಟಿಕೆಟ್ ಸಲ್ಲಿಸಲು ವಿಫಲವಾಗಿದೆ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
-    "success_title": "ಧನ್ಯವಾದಗಳು",
-    "success_message": "ನಿಮ್ಮ ಪ್ರತಿಕ್ರಿಯೆಗೆ ಧನ್ಯವಾದಗಳು, ನಾವು ಶೀಘ್ರದಲ್ಲೇ ನಿಮ್ಮನ್ನು ಸಂಪರ್ಕಿಸುತ್ತೇವೆ",
-    "success_button": "ದೃಢೀಕರಿಸಿ"
+    "error_submit_failed": "ಟಿಕೆಟ್ ಸಲ್ಲಿಸಲು ವಿಫಲವಾಗಿದೆ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ."
+
+  },
+  "app_update_popup": {
+    "title": "ಅಪ್‌ಡೇಟ್ ಲಭ್ಯವಿದೆ",
+    "description": "ಸರಳ ಮತ್ತು ಉತ್ತಮ ಅನುಭವಕ್ಕಾಗಿ ಈಗಲೇ ಅಪ್‌ಡೇಟ್ ಮಾಡಿ.",
+    "update_now": "ಈಗ ಅಪ್‌ಡೇಟ್ ಮಾಡಿ",
+    "remind_later": "ನಂತರ ನೆನಪಿಸಿ"
   },
   "tickets": {
     "title": "ನನ್ನ ಟಿಕೆಟ್‌ಗಳು",

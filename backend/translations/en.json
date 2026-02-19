@@ -502,25 +502,19 @@
       "follow": "Follow"
     }
   },
-    "rewards_popup": {
-      "rewards_claimed": "Rewards Claimed",
-      "daily_check_in": "Check in daily to earn more!"
-    }
-  },
-  "app_update_popup": {
-    "title": "App Update Available",
-    "description": "Update now for a smooth experience.",
-    "update_now": "Update Now",
-    "remind_later": "Remind me Later"
-  },
-  "support_ticket": {
+  "rewards_popup": {
+    "rewards_claimed": "Rewards Claimed",
+    "daily_check_in": "Check in daily to earn more!"
+  }
+},
+    "support_ticket": {
     "title": "Create Support Ticket",
     "subtitle": "Get personalized help from our team",
     "email_label": "Email address",
     "email_placeholder": "Enter your email",
     "category_label": "Select Issue Category",
+    "category_placeholder": "Choose an issue type...",
     "category_loading": "Loading categories...",
-    "category_placeholder": "Select a category",
     "description_label": "Description",
     "description_placeholder": "Describe your issue in detail..",
     "screenshot_label": "Upload Screenshots (Optional)",
@@ -533,7 +527,17 @@
     "error_submit_failed": "Failed to submit ticket. Please try again.",
     "success_title": "Thank you",
     "success_message": "for your feedback and we will get back to you as soon as possible",
-    "success_button": "Confirm"
+    "success_button": "Confirm",
+    "discard_title": "Discard changes?",
+    "discard_message": "You have unsaved changes. Are you sure you want to go back?",
+    "discard_stay": "Stay",
+    "discard_leave": "Discard"
+  },
+  "app_update_popup": {
+    "title": "App Update Available",
+    "description": "Update now for a smooth experience.",
+    "update_now": "Update Now",
+    "remind_later": "Remind me Later"
   },
   "tickets": {
     "title": "My Tickets",

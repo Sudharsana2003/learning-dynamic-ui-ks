@@ -426,8 +426,7 @@
     "email_label": "ఇమెయిల్ చిరునామా",
     "email_placeholder": "మీ ఇమెయిల్ నమోదు చేయండి",
     "category_label": "సమస్య వర్గాన్ని ఎంచుకోండి",
-    "category_loading": "వర్గాలు లోడ్ అవుతున్నాయి...",
-    "category_placeholder": "వర్గాన్ని ఎంచుకోండి",
+    "category_placeholder": "సమస్య రకాన్ని ఎంచుకోండి...",
     "description_label": "వివరణ",
     "description_placeholder": "మీ సమస్యను వివరంగా వివరించండి..",
     "screenshot_label": "స్క్రీన్‌షాట్‌లను అప్‌లోడ్ చేయండి (ఐచ్ఛికం)",
@@ -440,7 +439,11 @@
     "error_submit_failed": "టికెట్ సమర్పించడంలో విఫలమైంది. దయచేసి మళ్ళీ ప్రయత్నించండి.",
     "success_title": "ధన్యవాదాలు",
     "success_message": "మీ ఫీడ్‌బ్యాక్ కోసం ధన్యవాదాలు, మేము వీలైనంత త్వరగా మిమ్మల్ని సంప్రదిస్తాము",
-    "success_button": "నిర్ధారించండి"
+    "success_button": "నిర్ధారించండి",
+    "discard_title": "మార్పులను విస్మరించాలా?",
+    "discard_message": "సేవ్ చేయని మార్పులు ఉన్నాయి. మీరు వెనక్కి వెళ్లాలనుకుంటున్నారా?",
+    "discard_stay": "ఉండండి",
+    "discard_leave": "విస్మరించు"
   },
   "tickets": {
     "title": "నా టికెట్లు",

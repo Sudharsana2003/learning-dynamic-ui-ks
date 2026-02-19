@@ -349,8 +349,7 @@
     "email_label": "ಇಮೇಲ್ ವಿಳಾಸ",
     "email_placeholder": "ನಿಮ್ಮ ಇಮೇಲ್ ನಮೂದಿಸಿ",
     "category_label": "ಸಮಸ್ಯೆ ವರ್ಗವನ್ನು ಆಯ್ಕೆಮಾಡಿ",
-    "category_loading": "ವರ್ಗಗಳನ್ನು ಲೋಡ್ ಮಾಡಲಾಗುತ್ತಿದೆ...",
-    "category_placeholder": "ವರ್ಗವನ್ನು ಆಯ್ಕೆಮಾಡಿ",
+    "category_placeholder": "ಸಮಸ್ಯೆ ಪ್ರಕಾರವನ್ನು ಆಯ್ಕೆಮಾಡಿ...",
     "description_label": "ವಿವರಣೆ",
     "description_placeholder": "ನಿಮ್ಮ ಸಮಸ್ಯೆಯನ್ನು ವಿವರವಾಗಿ ವಿವರಿಸಿ..",
     "screenshot_label": "ಸ್ಕ್ರೀನ್‌ಶಾಟ್‌ಗಳನ್ನು ಅಪ್‌ಲೋಡ್ ಮಾಡಿ (ಐಚ್ಛಿಕ)",
@@ -363,7 +362,11 @@
     "error_submit_failed": "ಟಿಕೆಟ್ ಸಲ್ಲಿಸಲು ವಿಫಲವಾಗಿದೆ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
     "success_title": "ಧನ್ಯವಾದಗಳು",
     "success_message": "ನಿಮ್ಮ ಪ್ರತಿಕ್ರಿಯೆಗೆ ಧನ್ಯವಾದಗಳು, ನಾವು ಶೀಘ್ರದಲ್ಲೇ ನಿಮ್ಮನ್ನು ಸಂಪರ್ಕಿಸುತ್ತೇವೆ",
-    "success_button": "ದೃಢೀಕರಿಸಿ"
+    "success_button": "ದೃಢೀಕರಿಸಿ",
+    "discard_title": "ಬದಲಾವಣೆಗಳನ್ನು ತ್ಯಜಿಸುವುದೇ?",
+    "discard_message": "ಉಳಿಸದ ಬದಲಾವಣೆಗಳಿವೆ. ಹಿಂತಿರುಗಲು ಖಚಿತವೇ?",
+    "discard_stay": "ಇರಿ",
+    "discard_leave": "ತ್ಯಜಿಸಿ"
   },
   "tickets": {
     "title": "ನನ್ನ ಟಿಕೆಟ್‌ಗಳು",
