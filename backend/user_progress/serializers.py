@@ -329,9 +329,7 @@ class EpisodeListSerializer(serializers.ModelSerializer):
         return unlocked_ids
 
     def get_thumbnail_url(self, obj):
-        if obj.is_streamable:
-            return obj.get_thumbnail_url(timestamp="0s")
-        return None
+        return obj.show.thumbnail if obj.show else None
 
 
 class EpisodeListFollowRequestSerializer(serializers.Serializer):
