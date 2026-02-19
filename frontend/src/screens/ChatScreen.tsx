@@ -213,37 +213,68 @@ const ChatScreen: React.FC = () => {
       return;
     }
 
+    const messageText = message.trim();
+    const imageUri = selectedImage;
+
     try {
       setSending(true);
 
+      const tempMessage: DisplayMessage = {
+        id: `temp-${Date.now()}`,
+        sender: 'User',
+        content: messageText,
+        userInitial,
+        time: new Date().toLocaleTimeString('en-US', {
+          hour: '2-digit',
+          minute: '2-digit',
+        }),
+        image: imageUri || undefined,
+      };
+      setMessages((prev) => [...prev, tempMessage]);
+
+      setMessage('');
+      setSelectedImage(null);
+
+      setTimeout(() => {
+        scrollViewRef.current?.scrollToEnd({ animated: true });
+      }, 100);
+
       // Prepare image if selected
       let imageFile = null;
-      if (selectedImage) {
-        const filename = selectedImage.split('/').pop() || 'image.jpg';
+      if (imageUri) {
+        const filename = imageUri.split('/').pop() || 'image.jpg';
         imageFile = {
-          uri: selectedImage,
+          uri: imageUri,
           type: 'image/jpeg',
           name: filename,
         } as any;
       }
 
-      await sendTicketMessage(ticketId, message.trim(), imageFile);
+      await sendTicketMessage(ticketId, messageText, imageFile);
 
       await trackEvent('ticket_message_sent', {
         ticket_id: ticketId,
-        has_image: !!selectedImage,
-        message_length: message.length,
+        has_image: !!imageUri,
+        message_length: messageText.length,
       });
 
-      // Clear inputs
-      setMessage('');
-      setSelectedImage(null);
+      const messagesData = await getTicketMessages(ticketId);
+      const displayMessages = transformMessages(messagesData.messages || []);
+      setMessages(displayMessages);
 
-      // Refresh messages
-      await fetchData();
+      setTimeout(() => {
+        scrollViewRef.current?.scrollToEnd({ animated: true });
+      }, 100);
     } catch (error: any) {
       console.error('Failed to send message:', error);
       Alert.alert(t('chat_screen.error'), t('chat_screen.failed_to_send_message'));
+      try {
+        const messagesData = await getTicketMessages(ticketId);
+        const displayMessages = transformMessages(messagesData.messages || []);
+        setMessages(displayMessages);
+      } catch (refetchError) {
+        console.error('Failed to refetch messages:', refetchError);
+      }
     } finally {
       setSending(false);
     }
