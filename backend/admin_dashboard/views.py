@@ -7353,3 +7353,17 @@ def app_version_delete(request, config_id):
         messages.error(request, f"Error deleting config: {str(e)}")
 
     return redirect("admin_dashboard:app_version_list")
+
+
+@login_required
+@requires_coin_permission("read")
+def coin_management_guidelines(request):
+    """
+    Coin package setup guidelines page.
+    Displays comprehensive instructions for configuring coin packages across
+    Google Play Console, RevenueCat, and CMS.
+    """
+    context = {
+        "page_title": "Coin Package Setup Guidelines",
+    }
+    return render(request, "admin_dashboard/coin_management_guidelines.html", context)
