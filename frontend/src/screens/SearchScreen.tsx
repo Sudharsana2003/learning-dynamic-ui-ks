@@ -438,7 +438,7 @@ const SearchScreen = () => {
 
   const Header = (
     <View style={styles.header}>
-      <BackButton onPress={() => navigation.navigate('Root')} color={colors.text.primary} />
+      <BackButton onPress={() => navigation.goBack()} color={colors.text.primary} />
 
       <View
         style={[
