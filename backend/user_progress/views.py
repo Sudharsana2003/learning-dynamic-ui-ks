@@ -1906,7 +1906,9 @@ class HomeScreenView(APIView):
                     output_field=FloatField(),
                 ),
                 # Optimizations: Pre-calculate counts to avoid N+1 queries in serializer
-                episode_count=Count("episodes", filter=Q(episodes__is_active=True)),
+                episode_count=Count(
+                    "episodes", filter=Q(episodes__is_active=True), distinct=True
+                ),
                 reserved_count=Count("reservations"),
                 total_episode_views=Sum("episodes__total_views"),
             )
@@ -1942,7 +1944,9 @@ class HomeScreenView(APIView):
                     output_field=FloatField(),
                 ),
                 # Optimizations: Pre-calculate counts (reuse reservation_count as reserved_count)
-                episode_count=Count("episodes", filter=Q(episodes__is_active=True)),
+                episode_count=Count(
+                    "episodes", filter=Q(episodes__is_active=True), distinct=True
+                ),
                 reserved_count=F("reservation_count"),  # Alias for serializer
                 total_episode_views=Sum("episodes__total_views"),
             )
@@ -1981,7 +1985,9 @@ class HomeScreenView(APIView):
             .select_related("genre")
             .annotate(
                 # Optimizations: Pre-calculate counts to avoid N+1 queries
-                episode_count=Count("episodes", filter=Q(episodes__is_active=True)),
+                episode_count=Count(
+                    "episodes", filter=Q(episodes__is_active=True), distinct=True
+                ),
                 reserved_count=Count("reservations"),
                 total_episode_views=Sum("episodes__total_views"),
             )
@@ -2095,6 +2101,12 @@ class HomeScreenView(APIView):
                         default=0.0,
                         output_field=FloatField(),
                     ),
+                    # Pre-calculate counts to avoid N+1 queries in serializer
+                    episode_count=Count(
+                        "episodes", filter=Q(episodes__is_active=True), distinct=True
+                    ),
+                    reserved_count=Count("reservations"),
+                    total_episode_views=Sum("episodes__total_views"),
                 )
                 .order_by("-popularity_score", "-created_at")
             )
@@ -2125,6 +2137,12 @@ class HomeScreenView(APIView):
                         default=0,
                         output_field=FloatField(),
                     ),
+                    # Pre-calculate counts (reuse reservation_count as reserved_count)
+                    episode_count=Count(
+                        "episodes", filter=Q(episodes__is_active=True), distinct=True
+                    ),
+                    reserved_count=F("reservation_count"),
+                    total_episode_views=Sum("episodes__total_views"),
                 )
                 .order_by("-anticipation_score", "created_at")
             )
@@ -2156,6 +2174,14 @@ class HomeScreenView(APIView):
                 )
                 .exclude(id__in=recent_show_ids)
                 .select_related("genre")
+                .annotate(
+                    # Pre-calculate counts to avoid N+1 queries
+                    episode_count=Count(
+                        "episodes", filter=Q(episodes__is_active=True), distinct=True
+                    ),
+                    reserved_count=Count("reservations"),
+                    total_episode_views=Sum("episodes__total_views"),
+                )
                 .distinct()
             )
             paginated = self._paginate_queryset(queryset, offset, limit)
