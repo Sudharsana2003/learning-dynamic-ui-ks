@@ -390,7 +390,8 @@
     "liked": "Liked",
     "watch_show": "Watch Show",
     "reserve_now": "Reserve Now",
-    "unreserve": "Unreserve"
+    "unreserve": "Unreserve",
+    "speed": "Speed"
   },
   "unlock_episode_modal": {
     "title": "Unlock Episode",

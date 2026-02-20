@@ -7,12 +7,13 @@ import {
   Animated,
   LayoutChangeEvent,
   Dimensions,
+  TouchableOpacity,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import GlobalText from '../components/common/GlobalText';
 import { useNavigation, useFocusEffect } from '@react-navigation/native'; // 1. Add useNavigation
 import BackButton from '@/components/StyledBackButton'; // 3. Add BackButton
-import { scaleSize } from '../utils/responsiveUtils'; // 4. Add scaleSize
+import { scaleSize, scaleFontSize } from '../utils/responsiveUtils'; // 4. Add scaleSize
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEvent } from 'expo';
 import { useVideoPlayer } from 'expo-video';
@@ -34,6 +35,8 @@ import LanguageSelectionModal from '../components/video/LanguageSelectionModal';
 import QualitySelectionModal from '../components/video/QualitySelectionModal';
 import VideoLoadingScreen from '../components/video/VideoLoadingScreen';
 import PlaylistIcon from '@assets/videoPlayer/episodPlayIcon.svg';
+import OuterCircle from '@assets/exploreScreen/OuterCircle.svg';
+import SpeedPlayIcon from '@assets/exploreScreen/Play.svg';
 import EpisodesModalEnhanced from '@components/video/EpisodesModalEnhanced';
 import UnlockEpisodeModal from '@components/video/UnlockEpisodeModal';
 import UnlockSuccessModal from '@components/video/UnlockSuccessModal';
@@ -2168,6 +2171,54 @@ const VideoScreen = ({
               label={episodesVisible ? episodes[0]?.show?.title : ' '}
               color="#FFFFFF"
             />
+          </Animated.View>
+
+          {/* Speed Control Button - Top Right */}
+          <Animated.View
+            style={{
+              position: 'absolute',
+              top: insets.top > 0 ? insets.top + screenHeight * 0.001 : scaleSize(20),
+              right: scaleSize(16),
+              zIndex: 99,
+              opacity: overlayOpacity,
+              alignItems: 'center',
+            }}
+            pointerEvents={overlayVisible ? 'box-none' : 'none'}
+          >
+            <TouchableOpacity
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                blockOverlayToggle();
+                setSpeedVisible(true);
+                unblockOverlayToggle();
+              }}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}
+              accessibilityRole="button"
+              accessibilityLabel={t('overlay_controls.speed')}
+            >
+              <View style={{ width: scaleSize(24), height: scaleSize(24) }}>
+                <OuterCircle
+                  width={scaleSize(21.5)}
+                  height={scaleSize(21.5)}
+                  style={{ position: 'absolute', top: scaleSize(1.25), left: scaleSize(1.25) }}
+                />
+                <SpeedPlayIcon
+                  width={scaleSize(7)}
+                  height={scaleSize(8)}
+                  style={{ position: 'absolute', top: scaleSize(8), left: scaleSize(9) }}
+                />
+              </View>
+              <GlobalText
+                style={{
+                  fontSize: scaleFontSize(16),
+                  fontWeight: '400',
+                  color: '#FFFFFF',
+                  lineHeight: scaleFontSize(16),
+                }}
+              >
+                {t('overlay_controls.speed')}
+              </GlobalText>
+            </TouchableOpacity>
           </Animated.View>
 
           {/* Video Progress Tracker Component */}
