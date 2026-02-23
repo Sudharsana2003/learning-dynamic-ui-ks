@@ -12,8 +12,8 @@ from django.shortcuts import get_object_or_404
 from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import csrf_exempt
 
-from coin_management.feature_utils import is_coin_system_enabled
 from coin_management.services import CoinAccountService
+from core.feature_flags import is_feature_enabled
 from utils.request_utils import get_client_ip
 
 from .models import (
@@ -39,7 +39,7 @@ class CoinPackagesView(APIView):
 
     def get(self, request):
         """Get all active coin packages"""
-        if not is_coin_system_enabled():
+        if not is_feature_enabled("enable_coin_system"):
             return Response([], status=status.HTTP_200_OK)
 
         packages = CoinPackage.objects.filter(is_active=True)
@@ -54,7 +54,7 @@ class CreatePurchaseOrderView(APIView):
 
     def post(self, request):
         """Create purchase order for coin package"""
-        if not is_coin_system_enabled():
+        if not is_feature_enabled("enable_coin_system"):
             return Response(
                 {
                     "error": "Coin purchases are currently disabled. Please use subscription."
@@ -102,7 +102,7 @@ class VerifyPurchaseView(APIView):
 
     def post(self, request):
         """Complete purchase order with store and RevenueCat transaction identifiers"""
-        if not is_coin_system_enabled():
+        if not is_feature_enabled("enable_coin_system"):
             return Response(
                 {"error": "Coin purchases are currently disabled."},
                 status=status.HTTP_403_FORBIDDEN,
@@ -316,7 +316,7 @@ class UserPaymentDashboardView(APIView):
         }
 
         # Only include coin balance if coin system is enabled
-        if is_coin_system_enabled():
+        if is_feature_enabled("enable_coin_system"):
             current_coins = CoinAccountService.get_balance(user)
             response_data["current_coins"] = current_coins
 
@@ -636,7 +636,7 @@ class RevenueCatWebhookView(APIView):
             )
 
             # Check if coin system is enabled
-            if not is_coin_system_enabled():
+            if not is_feature_enabled("enable_coin_system"):
                 logger.warning(
                     f"⚠️  Coin purchase webhook received but coin system is DISABLED. "
                     f"Product: {product_id}. Rejecting gracefully."

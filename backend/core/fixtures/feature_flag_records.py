@@ -1,0 +1,36 @@
+"""
+Default feature flags that will be auto-created in the database.
+
+Add your feature flags here and run migrations to seed them:
+    python manage.py migrate
+
+Format:
+    {
+        "key": "feature_flag_key",           # Unique identifier
+        "enabled": True/False,                # Whether feature is enabled
+        "description": "What this controls",  # Human-readable description
+        "scope": "global",                    # "global", "demo_only", or "non_demo"
+        "allow_posthog_override": True/False  # Allow PostHog A/B testing
+    }
+"""
+
+feature_flag_records = [
+    {
+        "key": "app_integrity_strict_mode",
+        "enabled": False,
+        "description": "When enabled, requires valid app integrity verification for OTP login.",
+        "scope": "demo_only",
+        "allow_posthog_override": True,
+    },
+    {
+        "key": "enable_coin_system",
+        "enabled": True,
+        "description": (
+            "Enable coin-based episode unlocking and purchases. "
+            "When disabled, subscription-only model. "
+            "Existing coin balances and unlocks are preserved."
+        ),
+        "scope": "global",
+        "allow_posthog_override": False,
+    },
+]

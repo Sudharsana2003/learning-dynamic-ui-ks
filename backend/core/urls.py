@@ -2,13 +2,13 @@ from django.conf import settings
 from django.conf.urls.static import static
 from django.urls import include, path
 
-from core.views import AppConfigView, ping_pong
+from core.api_views import list_feature_flags
+from core.views import ping_pong
 
 urlpatterns = [
     # Ping Pong API endpoint
     path("api/ping/", ping_pong, name="ping_pong"),
-    # App configuration and feature flags
-    path("api/config/", AppConfigView.as_view(), name="app_config"),
+    path("api/feature-flags/", list_feature_flags, name="list_feature_flags"),
     path("api/user/", include("user_management.urls")),
     path("api/user/", include("support_tickets.urls")),
     # User-facing video streaming and progress APIs

@@ -8,8 +8,8 @@ from django.db import transaction
 from django.shortcuts import get_object_or_404
 
 from contents.models import Episode
+from core.feature_flags import is_feature_enabled
 
-from .feature_utils import is_coin_system_enabled
 from .models import CoinTransaction, UserCoin
 from .serializers import (
     CoinBalanceUpdateSerializer,
@@ -41,7 +41,7 @@ class UserCoinViewSet(viewsets.ModelViewSet):
         Admin endpoints are not checked - they remain accessible for cleanup
         and manual adjustments even when the coin system is disabled.
         """
-        if not is_coin_system_enabled():
+        if not is_feature_enabled("enable_coin_system"):
             raise PermissionDenied(
                 detail="Coin system is currently disabled. Please use subscription for access.",
                 code="coin_system_disabled",

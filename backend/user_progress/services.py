@@ -297,9 +297,9 @@ class EpisodeUnlockService:
         - has_subscription: Whether user has active subscription
         - coin_system_enabled: Whether coin system is currently active
         """
-        from coin_management.feature_utils import is_coin_system_enabled
         from coin_management.services import CoinAccountService
         from contents.models import Episode
+        from core.feature_flags import is_feature_enabled
         from payment_integration.services import SubscriptionService
 
         try:
@@ -313,7 +313,7 @@ class EpisodeUnlockService:
                 "has_subscription": False,
             }
 
-        coin_system_enabled = is_coin_system_enabled()
+        coin_system_enabled = is_feature_enabled("enable_coin_system")
 
         # Check if user has active subscription (premium access - always applies)
         subscription_service = SubscriptionService()

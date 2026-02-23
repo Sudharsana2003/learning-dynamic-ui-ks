@@ -1,55 +1,71 @@
 /**
  * Feature Flag Service
  *
- * Manages app configuration and feature flags.
+ * Manages feature flags using the existing /api/feature-flags/ endpoint.
  */
 
 import apiClient from '../api/apiClient';
 
-interface AppConfig {
-  features: {
-    coin_system_enabled: boolean;
-  };
-  version: string;
+interface FeatureFlagConfig {
+  enabled: boolean;
+  scope: string;
+  allow_posthog_override: boolean;
+}
+
+interface FeatureFlagsResponse {
+  [key: string]: FeatureFlagConfig;
 }
 
 class FeatureFlagService {
-  private fetchPromise: Promise<AppConfig> | null = null;
+  private cache: FeatureFlagsResponse | null = null;
+  private fetchPromise: Promise<FeatureFlagsResponse> | null = null;
 
-  async getConfig(): Promise<AppConfig> {
+  async getFlags(): Promise<FeatureFlagsResponse> {
+    if (this.cache) {
+      return this.cache;
+    }
+
     // Deduplicate concurrent requests
     if (this.fetchPromise) {
       return this.fetchPromise;
     }
 
-    this.fetchPromise = this.fetchConfig();
-    const config = await this.fetchPromise;
+    this.fetchPromise = this.fetchFlags();
+    const flags = await this.fetchPromise;
     this.fetchPromise = null;
-    return config;
+    return flags;
   }
 
-  private async fetchConfig(): Promise<AppConfig> {
+  private async fetchFlags(): Promise<FeatureFlagsResponse> {
     try {
-      const response = await apiClient.get('/config/');
-      const config: AppConfig = response.data;
-      return config;
+      const response = await apiClient.get('/feature-flags/', {
+        params: {
+          'features[]': ['enable_coin_system'],
+        },
+      });
+      this.cache = response.data;
+      return response.data;
     } catch (error) {
-      console.error('[FeatureFlags] Failed to fetch config:', error);
-      console.warn('[FeatureFlags] Falling back to coin_system_enabled: false');
+      console.error('[FeatureFlags] Failed to fetch flags:', error);
+      console.warn('[FeatureFlags] Falling back to enable_coin_system: false');
       return {
-        features: { coin_system_enabled: false },
-        version: '1.0.0',
+        enable_coin_system: {
+          enabled: false,
+          scope: 'global',
+          allow_posthog_override: false,
+        },
       };
     }
   }
 
   async isCoinSystemEnabled(): Promise<boolean> {
-    const config = await this.getConfig();
-    return config.features.coin_system_enabled;
+    const flags = await this.getFlags();
+    return flags.enable_coin_system?.enabled ?? false;
   }
 
-  async refreshConfig(): Promise<void> {
-    await this.getConfig();
+  async refreshFlags(): Promise<void> {
+    this.cache = null;
+    await this.getFlags();
   }
 }
 
