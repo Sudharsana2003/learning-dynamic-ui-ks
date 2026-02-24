@@ -33,4 +33,18 @@ feature_flag_records = [
         "scope": "global",
         "allow_posthog_override": False,
     },
+    {
+        "key": "enable_screenshot_protection",
+        "enabled": False,
+        "description": "Enable screenshot protection during video playback to prevent content piracy.",
+        "scope": "global",
+        "allow_posthog_override": True,
+    },
+    {
+        "key": "enable_screenrecord_protection",
+        "enabled": True,
+        "description": "Enable screen recording protection during video playback to prevent content piracy.",
+        "scope": "global",
+        "allow_posthog_override": True,
+    },
 ]

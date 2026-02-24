@@ -40,19 +40,33 @@ class FeatureFlagService {
     try {
       const response = await apiClient.get('/feature-flags/', {
         params: {
-          'features[]': ['enable_coin_system'],
+          'features[]': [
+            'enable_coin_system',
+            'enable_screenshot_protection',
+            'enable_screenrecord_protection',
+          ],
         },
       });
       this.cache = response.data;
       return response.data;
     } catch (error) {
       console.error('[FeatureFlags] Failed to fetch flags:', error);
-      console.warn('[FeatureFlags] Falling back to enable_coin_system: false');
+      console.warn('[FeatureFlags] Falling back to default values');
       return {
         enable_coin_system: {
           enabled: false,
           scope: 'global',
           allow_posthog_override: false,
+        },
+        enable_screenshot_protection: {
+          enabled: true,
+          scope: 'global',
+          allow_posthog_override: true,
+        },
+        enable_screenrecord_protection: {
+          enabled: true,
+          scope: 'global',
+          allow_posthog_override: true,
         },
       };
     }
@@ -61,6 +75,16 @@ class FeatureFlagService {
   async isCoinSystemEnabled(): Promise<boolean> {
     const flags = await this.getFlags();
     return flags.enable_coin_system?.enabled ?? false;
+  }
+
+  async isScreenshotProtectionEnabled(): Promise<boolean> {
+    const flags = await this.getFlags();
+    return flags.enable_screenshot_protection?.enabled ?? true;
+  }
+
+  async isScreenrecordProtectionEnabled(): Promise<boolean> {
+    const flags = await this.getFlags();
+    return flags.enable_screenrecord_protection?.enabled ?? true;
   }
 
   async refreshFlags(): Promise<void> {

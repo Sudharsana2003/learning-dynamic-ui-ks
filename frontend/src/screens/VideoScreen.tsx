@@ -15,6 +15,7 @@ import { useNavigation, useFocusEffect } from '@react-navigation/native'; // 1. 
 import BackButton from '@/components/StyledBackButton'; // 3. Add BackButton
 import { scaleSize, scaleFontSize } from '../utils/responsiveUtils'; // 4. Add scaleSize
 import { LinearGradient } from 'expo-linear-gradient';
+import { BlurView } from 'expo-blur';
 import { useEvent } from 'expo';
 import { useVideoPlayer } from 'expo-video';
 import * as Haptics from 'expo-haptics';
@@ -47,6 +48,7 @@ import { typography } from 'theme/typography';
 import { getVideoStream, switchVideoLanguage, sendQualityAnalytics } from 'api/video';
 import { bookmarkShow, unbookmarkShow } from 'api/mylist';
 import { PLAYBACK_SPEEDS, DEFAULT_QUALITY } from 'manualData/VideoPlayer';
+import FeatureFlagService from '../services/FeatureFlagService';
 import {
   QUALITY_BANDWIDTH_MAP,
   getBandwidthHint,
@@ -68,6 +70,24 @@ import { useLiveNotification } from '../contexts/LiveNotificationContext';
 import NetworkErrorFallback from '../components/NetworkErrorFallback';
 import ErrorBoundary from '../components/ErrorBoundary';
 import { useTranslation } from 'react-i18next';
+import ScreenshotPreventionModal from '../components/common/ScreenshotPreventionModal';
+import ScreenrecordPreventionModal from '../components/common/ScreenrecordPreventionModal';
+import * as ScreenCapture from 'expo-screen-capture';
+import Constants from 'expo-constants';
+
+let useCaptureDetection: any = null;
+let CaptureEventType: any = null;
+const isExpoGo = Constants.appOwnership === 'expo';
+
+if (!isExpoGo) {
+  try {
+    const captureProtection = require('react-native-capture-protection');
+    useCaptureDetection = captureProtection.useCaptureDetection;
+    CaptureEventType = captureProtection.CaptureEventType;
+  } catch (e) {
+    console.log('[VideoScreen] react-native-capture-protection not available');
+  }
+}
 
 // Import debug utilities in development
 if (__DEV__) {
@@ -196,6 +216,30 @@ const VideoScreen = ({
     trackScreenLoadTime('VideoScreen');
   }, [trackScreenLoadTime]);
 
+  useEffect(() => {
+    const fetchProtectionSettings = async () => {
+      try {
+        const [screenshotProtection, screenrecordProtection] = await Promise.all([
+          FeatureFlagService.isScreenshotProtectionEnabled(),
+          FeatureFlagService.isScreenrecordProtectionEnabled(),
+        ]);
+        setProtectionSettings({
+          enable_screenshot_protection: screenshotProtection,
+          enable_screenrecord_protection: screenrecordProtection,
+        });
+        setProtectionSettingsLoaded(true);
+      } catch (error) {
+        setProtectionSettings({
+          enable_screenshot_protection: false,
+          enable_screenrecord_protection: false,
+        });
+        setProtectionSettingsLoaded(true);
+      }
+    };
+
+    fetchProtectionSettings();
+  }, []);
+
   const [playbackSpeed, setPlaybackSpeed] = useState(1.0);
   const [currentTime, setCurrentTime] = useState(0);
   const [sliderCurrentTime, setSliderCurrentTime] = useState(0);
@@ -209,9 +253,18 @@ const VideoScreen = ({
   const [languageVisible, setLanguageVisible] = useState(false);
   // selectedLanguage now comes from context - see useUserPreferences below
   const [selectedQuality, setSelectedQuality] = useState(DEFAULT_QUALITY);
+
+  const [screenshotModalVisible, setScreenshotModalVisible] = useState(false);
+  const [screenRecordingModalVisible, setScreenRecordingModalVisible] = useState(false);
+  const [wasPlayingBeforeModal, setWasPlayingBeforeModal] = useState(false);
   const [availableQualities, setAvailableQualities] = useState<string[]>([]);
   // Track current playing language from stream data (may differ from user preference due to fallback)
   const [currentPlayingLanguage, setCurrentPlayingLanguage] = useState<string | null>(null);
+  const [protectionSettings, setProtectionSettings] = useState<{
+    enable_screenshot_protection: boolean;
+    enable_screenrecord_protection: boolean;
+  } | null>(null);
+  const [protectionSettingsLoaded, setProtectionSettingsLoaded] = useState(false);
 
   // --- Modal State Machine (replaces multiple boolean states) ---
   const modalStateMachine = useModalStateMachine();
@@ -733,6 +786,101 @@ const VideoScreen = ({
     autoPlayTriggeredRef.current = false;
     preLoadedUrlRef.current = null;
   }, [episodeId]);
+
+  useEffect(() => {
+    if (!isActive || !protectionSettingsLoaded || !protectionSettings) return;
+
+    const currentEp = episodes.find((ep) => ep.id === episodeId);
+    const isPaidContent = (currentEp?.coin_cost || 0) > 0;
+
+    if (!isPaidContent || !protectionSettings.enable_screenshot_protection) {
+      ScreenCapture.allowScreenCaptureAsync().catch(() => {});
+      return;
+    }
+
+    ScreenCapture.preventScreenCaptureAsync().catch((error) => {
+      console.log('Failed to prevent screen capture:', error);
+    });
+
+    const screenshotSubscription = ScreenCapture.addScreenshotListener(() => {
+      if (player?.playing) {
+        setWasPlayingBeforeModal(true);
+        safePause();
+      } else {
+        setWasPlayingBeforeModal(false);
+      }
+      setScreenshotModalVisible(true);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+    });
+
+    return () => {
+      ScreenCapture.allowScreenCaptureAsync().catch(() => {});
+      screenshotSubscription.remove();
+    };
+  }, [
+    isActive,
+    episodeId,
+    episodes,
+    player,
+    safePause,
+    protectionSettingsLoaded,
+    protectionSettings,
+  ]);
+
+  const handleScreenshotModalClose = () => {
+    setScreenshotModalVisible(false);
+    if (wasPlayingBeforeModal && player && !player.playing) {
+      safePlay();
+    }
+    setWasPlayingBeforeModal(false);
+  };
+
+  const handleScreenRecordingModalClose = () => {
+    setScreenRecordingModalVisible(false);
+    if (wasPlayingBeforeModal && player && !player.playing) {
+      safePlay();
+    }
+    setWasPlayingBeforeModal(false);
+  };
+
+  const captureDetectionResult = useCaptureDetection ? useCaptureDetection() : { status: 0 };
+  const captureStatus = captureDetectionResult?.status || 0;
+
+  useEffect(() => {
+    if (
+      !isActive ||
+      !useCaptureDetection ||
+      !CaptureEventType ||
+      !protectionSettingsLoaded ||
+      !protectionSettings
+    )
+      return;
+
+    const currentEp = episodes.find((ep) => ep.id === episodeId);
+    const isPaidContent = (currentEp?.coin_cost || 0) > 0;
+
+    if (!isPaidContent || !protectionSettings.enable_screenrecord_protection) return;
+
+    if (captureStatus === CaptureEventType.END_RECORDING) {
+      if (player?.playing) {
+        setWasPlayingBeforeModal(true);
+        safePause();
+      } else {
+        setWasPlayingBeforeModal(false);
+      }
+      setScreenRecordingModalVisible(true);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+    }
+  }, [
+    captureStatus,
+    isActive,
+    episodeId,
+    episodes,
+    player,
+    safePause,
+    protectionSettingsLoaded,
+    protectionSettings,
+  ]);
 
   // Initialize player source when stream data becomes available
   useEffect(() => {
@@ -2577,6 +2725,31 @@ const VideoScreen = ({
             />
           </Animated.View>
         </View>
+
+        {screenshotModalVisible && (
+          <BlurView
+            intensity={90}
+            tint="dark"
+            style={{
+              position: 'absolute',
+              top: 0,
+              left: 0,
+              right: 0,
+              bottom: 0,
+              zIndex: 100,
+            }}
+          />
+        )}
+
+        <ScreenshotPreventionModal
+          visible={screenshotModalVisible}
+          onClose={handleScreenshotModalClose}
+        />
+
+        <ScreenrecordPreventionModal
+          visible={screenRecordingModalVisible}
+          onClose={handleScreenRecordingModalClose}
+        />
       </SafeAreaView>
     </ErrorBoundary>
   );
