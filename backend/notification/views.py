@@ -316,7 +316,9 @@ class NotificationViewSet(viewsets.ViewSet):
         from .models import FCMDeviceToken
 
         tokens_qs = (
-            FCMDeviceToken.objects.filter(is_active=True)
+            FCMDeviceToken.objects.filter(
+                is_active=True, user__notifications_enabled=True
+            )
             .values_list("token", flat=True)
             .distinct()
         )
