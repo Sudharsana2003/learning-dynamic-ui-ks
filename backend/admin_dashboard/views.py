@@ -5183,10 +5183,10 @@ def user_transactions(request, user_id):
             messages.error(request, "Invalid date format. Please try again.")
 
     # Apply type filter
-    if transaction_type != "all":
-        transactions_query = transactions_query.filter(
-            transaction_type=transaction_type
-        )
+    if transaction_type == "credit":
+        transactions_query = transactions_query.filter(amount__gt=0)
+    elif transaction_type == "debit":
+        transactions_query = transactions_query.filter(amount__lt=0)
 
     total_count = transactions_query.count()
 
