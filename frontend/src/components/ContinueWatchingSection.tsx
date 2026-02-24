@@ -18,6 +18,7 @@ interface ContinueWatchingSectionProps {
   limit?: number;
   genreId?: number | null;
   isScreenFocused?: boolean;
+  isVisible?: boolean;
 }
 
 export const ContinueWatchingSection: React.FC<ContinueWatchingSectionProps> = ({
@@ -25,6 +26,7 @@ export const ContinueWatchingSection: React.FC<ContinueWatchingSectionProps> = (
   limit = 6,
   genreId,
   isScreenFocused = true,
+  isVisible = true,
 }) => {
   const { t } = useTranslation();
   const { colors } = useTheme();
@@ -51,6 +53,7 @@ export const ContinueWatchingSection: React.FC<ContinueWatchingSectionProps> = (
         series={series}
         onSeriesPress={handleSeriesPress}
         isLoading={isLoading}
+        isVisible={isVisible}
       />
 
       {error && (

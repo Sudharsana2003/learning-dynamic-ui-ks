@@ -18,12 +18,14 @@ interface WatchAgainSectionProps {
   onSeriesPress: (showId: number, episodeId: number) => void;
   limit?: number;
   genreId?: number | null;
+  isVisible?: boolean;
 }
 
 export const WatchAgainSection: React.FC<WatchAgainSectionProps> = ({
   onEpisodePress,
   onSeriesPress,
   genreId,
+  isVisible = true,
 }) => {
   const { colors } = useTheme();
   const { t } = useTranslation();
@@ -44,7 +46,12 @@ export const WatchAgainSection: React.FC<WatchAgainSectionProps> = ({
 
   return (
     <View style={styles.container}>
-      <WatchAgainCarousel series={series} onSeriesPress={handleSeriesPress} isLoading={loading} />
+      <WatchAgainCarousel
+        series={series}
+        onSeriesPress={handleSeriesPress}
+        isLoading={loading}
+        isVisible={isVisible}
+      />
 
       {error && (
         <View style={styles.errorContainer}>

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, StyleSheet, FlatList, ListRenderItemInfo } from 'react-native';
+import { View, StyleSheet, FlatList, ListRenderItemInfo, ViewToken } from 'react-native';
 import { loadMoreSectionData, reserveShowApi } from '../api/home';
 import { deleteReservedShows } from '../api/mylist';
 import { getTrailersForShow } from '../api/trailer';
@@ -7,7 +7,7 @@ import { Genre, Show, PaginationInfo, PaginatedHomeData } from '../types/types';
 import Topbar from '../components/home/Topbar';
 import GenreTabs from '../components/home/GenreTabs';
 import SwipableGenreContainer from '../components/home/SwipableGenreContainer';
-import Row from '../components/home/Row';
+import HorizontalShowRow from '../components/home/HorizontalShowRow';
 import ReserveDrawer from '../components/home/ReserveDrawer';
 import StyledReservedPopup from '../components/StyledReservedPopup';
 import ComingSoonCarousel from '../components/home/comingSoonCarousel';
@@ -107,6 +107,8 @@ const HomeScreen = () => {
   const [activeGenreIndex, setActiveGenreIndex] = useState<number>(0);
   const [drawerVisible, setDrawerVisible] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [visibleSectionKeys, setVisibleSectionKeys] = useState<Set<string>>(new Set());
+  const [isHeaderVisible, setIsHeaderVisible] = useState(true); // Track header visibility
 
   // Validate and reset activeGenreIndex if invalid
   useEffect(() => {
@@ -670,13 +672,14 @@ const HomeScreen = () => {
 
   const renderRow = useCallback(
     ({ item }: ListRenderItemInfo<Section>) => (
-      <Row
+      <HorizontalShowRow
         title={item.title}
         data={item.data}
         variant={item.variant}
         pagination={item.pagination}
         onLoadMore={() => loadMoreForSection(item.key)}
         isLoading={sectionLoading[item.key] || false}
+        isVisible={visibleSectionKeys.has(item.key)}
         onPressCard={(show) => {
           // Track engagement analytics for show card interaction
           logUserInteraction('tap', `show_card_${show.id}`, 'card', {
@@ -715,8 +718,33 @@ const HomeScreen = () => {
         onReservePress={handleReservePress}
       />
     ),
-    [navigation, handleReservePress, loadMoreForSection, sectionLoading, isNewGenreSelected]
+    [
+      navigation,
+      handleReservePress,
+      loadMoreForSection,
+      sectionLoading,
+      isNewGenreSelected,
+      visibleSectionKeys,
+    ]
   );
+
+  const onViewableItemsChanged = useCallback(
+    ({ viewableItems }: { viewableItems: ViewToken[] }) => {
+      // Track which sections are currently visible in viewport
+      const visible = new Set(viewableItems.map((item) => (item.item as Section).key));
+      setVisibleSectionKeys(visible);
+
+      // Header is visible if first item (index 0) is visible or if scrolled to top
+      const firstItemVisible = viewableItems.some((item) => item.index === 0);
+      setIsHeaderVisible(firstItemVisible || viewableItems.length === 0);
+    },
+    []
+  );
+
+  const viewabilityConfig = useRef({
+    itemVisiblePercentThreshold: 10, // Consider visible when 10% is showing
+    minimumViewTime: 100,
+  }).current;
 
   const renderListHeader = useCallback(
     (genreIndex: number) => {
@@ -748,6 +776,7 @@ const HomeScreen = () => {
             limit={6}
             genreId={currentGenreId}
             isScreenFocused={isFocused}
+            isVisible={isHeaderVisible}
           />
 
           {/* Watch it Again Section - available in all genres */}
@@ -762,6 +791,7 @@ const HomeScreen = () => {
             }}
             limit={6}
             genreId={currentGenreId}
+            isVisible={isHeaderVisible}
           />
 
           {/* Coming Soon Carousel - only show for specific genres */}
@@ -781,6 +811,7 @@ const HomeScreen = () => {
       navigation,
       styles,
       setAppUpdateVisible,
+      isHeaderVisible,
     ]
   );
 
@@ -838,6 +869,8 @@ const HomeScreen = () => {
               horizontal={false}
               refreshing={refreshing}
               onRefresh={onRefresh}
+              onViewableItemsChanged={onViewableItemsChanged}
+              viewabilityConfig={viewabilityConfig}
             />
           )}
         </SwipableGenreContainer>
