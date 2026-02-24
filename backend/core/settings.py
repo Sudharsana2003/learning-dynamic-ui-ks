@@ -174,6 +174,7 @@ INSTALLED_APPS = [
     "user_management",
     "user_progress",
     "coin_management",
+    "rewards",  # Reward tasks and coin earning system
     "notification.apps.NotificationConfig",
     "payment_integration",
     "support_tickets",

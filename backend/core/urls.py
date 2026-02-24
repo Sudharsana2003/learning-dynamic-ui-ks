@@ -22,6 +22,8 @@ urlpatterns = [
     path("api/translations/", include("translations.urls")),
     # Analytics and metrics API
     path("api/analytics/", include("analytics.urls")),
+    # Rewards system
+    path("api/rewards/", include("rewards.urls")),
     # Admin Dashboard for Content Management (Internal Only)
     path("dashboard/", include("admin_dashboard.urls")),
     path("", include("coin_management.urls")),
