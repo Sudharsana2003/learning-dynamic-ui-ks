@@ -77,8 +77,10 @@ class PaymentIntegrationTestCase(TestCase):
         response = self.client.get(url)
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertIn("user_id", response.data)
         self.assertIn("current_coins", response.data)
         self.assertIn("recent_orders", response.data)
+        self.assertEqual(response.data["user_id"], self.user.id)
         self.assertGreaterEqual(response.data["current_coins"], 0)
 
 

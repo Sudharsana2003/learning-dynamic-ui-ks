@@ -3,6 +3,9 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 import { getUserPaymentDashboard } from '../api/payment';
 import { trackEvent } from '../services/posthog';
+import { profileCacheService } from '../services/cache';
+import i18n from '../i18n';
+import type { CacheScope } from '../services/cache';
 import FeatureFlagService from '../services/FeatureFlagService';
 
 /**
@@ -45,12 +48,23 @@ export const UserBalanceProvider: React.FC<{ children: React.ReactNode }> = ({ c
   const [error, setError] = useState<string | null>(null);
   const [lastFetch, setLastFetch] = useState<number>(0);
   const [coinSystemEnabled, setCoinSystemEnabled] = useState(false);
+  const userIdRef = useRef<number | null>(null);
+
+  const buildCacheScope = useCallback((): CacheScope => {
+    return {
+      language: i18n.language,
+      userId: userIdRef.current,
+    };
+  }, []);
 
   // Use refs to track current values without causing re-renders or dependency issues
   const balanceRef = useRef<number | null>(null);
   const lastFetchRef = useRef<number>(0);
   const lowBalanceWarningShown = useRef<boolean>(false);
   const zeroBalanceTracked = useRef<boolean>(false);
+
+  // Request de-duplication: Track in-flight API calls
+  const refreshInFlight = useRef<Promise<void> | null>(null);
 
   // Keep refs in sync with state
   useEffect(() => {
@@ -134,7 +148,7 @@ export const UserBalanceProvider: React.FC<{ children: React.ReactNode }> = ({ c
   );
 
   /**
-   * Refresh balance from API with intelligent caching
+   * Refresh balance from API with intelligent caching and request de-duplication
    *
    * @param forceRefresh - Skip cache and force API call
    */
@@ -159,55 +173,85 @@ export const UserBalanceProvider: React.FC<{ children: React.ReactNode }> = ({ c
         return;
       }
 
-      setIsLoading(true);
-      setError(null);
+      // De-duplicate concurrent requests: If a refresh is already in progress, reuse it
+      if (refreshInFlight.current) {
+        console.log('[Balance] Reusing in-flight request (de-duplication)');
+        return refreshInFlight.current;
+      }
 
-      try {
-        console.log('[Balance] Fetching from API...');
-        const response = await getUserPaymentDashboard();
-        const newBalance = response.data.current_coins || 0;
+      // Create new refresh promise
+      const refreshPromise = (async () => {
+        setIsLoading(true);
+        setError(null);
 
-        const previousBalance = balanceRef.current;
-        setBalance(newBalance);
-        setLastFetch(now);
-
-        // Track balance status changes
-        trackBalanceStatus(newBalance, previousBalance);
-
-        // Persist to AsyncStorage for offline access
         try {
-          const cached: CachedBalance = {
-            balance: newBalance,
-            timestamp: now,
-          };
-          await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(cached));
-          console.log('[Balance] Cached to storage:', newBalance);
-        } catch (storageError) {
-          console.warn('[Balance] Failed to cache balance:', storageError);
-        }
-      } catch (err: any) {
-        console.error('[Balance] API fetch error:', err);
-        setError('Failed to fetch balance');
+          console.log('[Balance] Fetching from API...');
+          const response = await getUserPaymentDashboard();
+          const newBalance = response.data.current_coins || 0;
 
-        // Fallback to cached balance on network error
-        try {
-          const cached = await AsyncStorage.getItem(STORAGE_KEY);
-          if (cached) {
-            const { balance: cachedBalance, timestamp }: CachedBalance = JSON.parse(cached);
+          if (response.data.user_id) {
+            userIdRef.current = response.data.user_id;
+          }
 
-            // Accept cached balance up to 24 hours old on error
-            if (now - timestamp < FALLBACK_CACHE_DURATION) {
-              setBalance(cachedBalance);
-              setError(null); // Clear error since we have fallback data
-              console.log('[Balance] Using fallback cached balance:', cachedBalance);
+          const previousBalance = balanceRef.current;
+          const balanceChanged = previousBalance !== null && previousBalance !== newBalance;
+
+          setBalance(newBalance);
+          setLastFetch(now);
+
+          // Track balance status changes
+          trackBalanceStatus(newBalance, previousBalance);
+
+          if (balanceChanged) {
+            try {
+              const scope = buildCacheScope();
+              await profileCacheService.invalidateTransactions(scope);
+              await profileCacheService.invalidateConsumption(scope);
+              console.log('[Balance] Profile caches invalidated due to balance change');
+            } catch (cacheError) {
+              console.warn('[Balance] Failed to invalidate profile caches:', cacheError);
             }
           }
-        } catch (cacheError) {
-          console.warn('[Balance] Failed to load cached balance:', cacheError);
+
+          // Persist to AsyncStorage for offline access
+          try {
+            const cached: CachedBalance = {
+              balance: newBalance,
+              timestamp: now,
+            };
+            await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(cached));
+            console.log('[Balance] Cached to storage:', newBalance);
+          } catch (storageError) {
+            console.warn('[Balance] Failed to cache balance:', storageError);
+          }
+        } catch (err: any) {
+          console.error('[Balance] API fetch error:', err);
+          setError('Failed to fetch balance');
+
+          // Fallback to cached balance on network error
+          try {
+            const cached = await AsyncStorage.getItem(STORAGE_KEY);
+            if (cached) {
+              const { balance: cachedBalance, timestamp }: CachedBalance = JSON.parse(cached);
+
+              // Accept cached balance up to 24 hours old on error
+              if (now - timestamp < FALLBACK_CACHE_DURATION) {
+                setBalance(cachedBalance);
+                setError(null); // Clear error since we have fallback data
+                console.log('[Balance] Using fallback cached balance:', cachedBalance);
+              }
+            }
+          } catch (cacheError) {
+            console.warn('[Balance] Failed to load cached balance:', cacheError);
+          }
+        } finally {
+          setIsLoading(false);
+          refreshInFlight.current = null; // Clear in-flight flag
         }
-      } finally {
-        setIsLoading(false);
-      }
+      })();
+
+      refreshInFlight.current = refreshPromise;
+      return refreshPromise;
     },
     [coinSystemEnabled]
   ); // Include coinSystemEnabled in deps
@@ -217,20 +261,36 @@ export const UserBalanceProvider: React.FC<{ children: React.ReactNode }> = ({ c
    *
    * @param newBalance - New balance value
    */
-  const updateBalance = useCallback((newBalance: number) => {
-    console.log('[Balance] Direct update:', newBalance);
-    setBalance(newBalance);
-    setLastFetch(Date.now());
+  const updateBalance = useCallback(
+    (newBalance: number) => {
+      console.log('[Balance] Direct update:', newBalance);
+      const previousBalance = balanceRef.current;
+      const balanceChanged = previousBalance !== null && previousBalance !== newBalance;
 
-    // Update cache
-    AsyncStorage.setItem(
-      STORAGE_KEY,
-      JSON.stringify({
-        balance: newBalance,
-        timestamp: Date.now(),
-      })
-    ).catch((err) => console.warn('[Balance] Failed to cache updated balance:', err));
-  }, []);
+      setBalance(newBalance);
+      setLastFetch(Date.now());
+
+      // Invalidate profile caches when balance changes (after purchase)
+      if (balanceChanged) {
+        const scope = buildCacheScope();
+        profileCacheService
+          .invalidateTransactions(scope)
+          .then(() => profileCacheService.invalidateConsumption(scope))
+          .then(() => console.log('[Balance] Profile caches invalidated after update'))
+          .catch((err) => console.warn('[Balance] Failed to invalidate profile caches:', err));
+      }
+
+      // Update cache
+      AsyncStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({
+          balance: newBalance,
+          timestamp: Date.now(),
+        })
+      ).catch((err) => console.warn('[Balance] Failed to cache updated balance:', err));
+    },
+    [buildCacheScope]
+  );
 
   /**
    * Optimistically deduct coins (e.g., after episode unlock)
@@ -248,6 +308,13 @@ export const UserBalanceProvider: React.FC<{ children: React.ReactNode }> = ({ c
         // Track balance status after spending
         trackBalanceStatus(newBalance, previousBalance);
 
+        // Invalidate consumption cache after spending (episode unlock)
+        const scope = buildCacheScope();
+        profileCacheService
+          .invalidateConsumption(scope)
+          .then(() => console.log('[Balance] Consumption cache invalidated after spend'))
+          .catch((err) => console.warn('[Balance] Failed to invalidate consumption cache:', err));
+
         // Update cache
         AsyncStorage.setItem(
           STORAGE_KEY,
@@ -258,7 +325,7 @@ export const UserBalanceProvider: React.FC<{ children: React.ReactNode }> = ({ c
         ).catch((err) => console.warn('[Balance] Failed to cache spent balance:', err));
       }
     },
-    [balance, trackBalanceStatus]
+    [balance, trackBalanceStatus, buildCacheScope]
   );
 
   /**

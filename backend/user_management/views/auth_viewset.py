@@ -35,6 +35,7 @@ from user_management.utils.demo_accounts import (
     is_demo_account,
     validate_demo_otp,
 )
+from utils.etag_utils import etag_response
 from utils.request_utils import get_client_ip
 from wrappers.auth_io import (
     MessageCentralError,
@@ -840,7 +841,7 @@ def update_theme(request):
 def get_user_profile(request):
     """Get current user's profile information"""
     serializer = UserProfileSerializer(request.user, context={"request": request})
-    return Response(serializer.data, status=status.HTTP_200_OK)
+    return etag_response(request, serializer.data)
 
 
 @api_view(["PUT", "PATCH"])

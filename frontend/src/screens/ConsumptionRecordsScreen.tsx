@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { View, FlatList, StyleSheet, RefreshControl, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useIsFocused } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '../contexts/ThemeContext';
 import { useErrorHandling } from '../hooks/useErrorHandling';
@@ -10,45 +10,58 @@ import BackButton from '../components/StyledBackButton';
 import ConsumptionRecordCard from '../components/consumption/ConsumptionRecordCard';
 import EmptySelectionState from '../components/common/EmptySelectionState';
 import { ConsumptionRecord } from '../types/types';
-import { getConsumptionRecords } from '../api/coin';
 import { scaleFontSize, scaleSize } from '../utils/responsiveUtils';
 import { typography } from '../theme/typography';
 import { trackScreenView, trackEvent } from '../services/posthog';
 import { ThemeColors } from '../theme/colors';
+import { profileCacheService } from '../services/cache';
+import { useCacheScope } from '../hooks/useCacheScope';
+import { useCacheRefreshEvents } from '../hooks/useCacheRefreshEvents';
 
 const ConsumptionRecordsScreen = () => {
   const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const navigation = useNavigation();
+  const isFocused = useIsFocused();
+  const scope = useCacheScope();
   const { handleError, hasError, error } = useErrorHandling('ConsumptionRecordsScreen');
 
   const [records, setRecords] = useState<ConsumptionRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [fromCache, setFromCache] = useState(false);
 
   const fetchRecords = useCallback(
-    async (isRefreshing = false) => {
+    async (forceRefresh = false) => {
       try {
-        if (!isRefreshing) {
+        if (forceRefresh) {
+          setRefreshing(true);
+        } else {
           setLoading(true);
         }
 
-        const response = await getConsumptionRecords();
-        console.log('Consumption Records API Response:', JSON.stringify(response, null, 2));
-        console.log('Records data:', response.data);
-        console.log('Records type:', typeof response.data);
-        console.log('Is array?:', Array.isArray(response.data));
+        // Fetch from cache service with ETag support
+        const result = await profileCacheService.fetchConsumptionRecords(scope, forceRefresh);
 
-        setRecords(response.data);
+        setRecords(result.data || []);
+        setFromCache(result.fromCache);
+
+        await trackEvent('consumption_records_loaded', {
+          record_count: result.data?.length || 0,
+          from_cache: result.fromCache,
+          cache_state: result.state,
+          not_modified: result.notModified || false,
+        });
       } catch (err) {
         console.error('Error fetching consumption records:', err);
+        handleError(err as Error, 'Failed to fetch consumption records');
       } finally {
         setLoading(false);
         setRefreshing(false);
       }
     },
-    [handleError]
+    [scope, handleError]
   );
 
   useEffect(() => {
@@ -59,15 +72,22 @@ const ConsumptionRecordsScreen = () => {
     const track = async () => {
       await trackScreenView('ConsumptionRecords', {
         record_count: records.length,
+        from_cache: fromCache,
       });
     };
     if (!loading) {
       track().catch(console.error);
     }
-  }, [loading, records.length]);
+  }, [loading, records.length, fromCache]);
+
+  // Auto-refresh when screen gains focus or app returns to foreground (if stale)
+  useCacheRefreshEvents({
+    isFocused,
+    isStale: () => profileCacheService.isConsumptionStale(scope),
+    onRefresh: () => fetchRecords(true),
+  });
 
   const handleRefresh = useCallback(() => {
-    setRefreshing(true);
     fetchRecords(true);
   }, [fetchRecords]);
 

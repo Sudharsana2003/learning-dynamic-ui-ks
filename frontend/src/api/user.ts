@@ -1,6 +1,8 @@
 import apiClient from 'api/apiClient';
+import type { AxiosRequestConfig } from 'axios';
 
-export const getUserProfile = () => apiClient.get('/user/profile/');
+export const getUserProfile = (config?: AxiosRequestConfig) =>
+  apiClient.get('/user/profile/', config);
 
 export const updateUserProfile = (profileData: { full_name?: string; image?: string }) =>
   apiClient.patch('/user/profile/update/', profileData);

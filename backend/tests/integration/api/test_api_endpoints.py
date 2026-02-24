@@ -189,6 +189,8 @@ class PaymentAPIEndpointsTestCase(TestCase):
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertIn("current_coins", response.data)
+        self.assertIn("user_id", response.data)
+        self.assertEqual(response.data["user_id"], self.user.id)
 
     def test_revenuecat_verify_unauthenticated(self):
         """Test RevenueCat verify without authentication"""

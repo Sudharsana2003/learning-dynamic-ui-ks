@@ -7,6 +7,7 @@ import {
   Clipboard,
   ActivityIndicator,
   Platform,
+  RefreshControl,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import GlobalText from '../components/common/GlobalText';
@@ -70,6 +71,7 @@ const ProfileScreen = () => {
   const [isAuthCheckPopupVisible, setIsAuthCheckPopupVisible] = useState(false);
   const [isThemeModalVisible, setIsThemeModalVisible] = useState(false);
   const [isComingSoonPopupVisible, setIsComingSoonPopupVisible] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
 
   // Get cached profile data from UserPreferencesContext (no API call needed)
   const { userProfile, isProfileLoading, selectedLanguage } = useUserPreferences();
@@ -114,7 +116,7 @@ const ProfileScreen = () => {
     setIsCoinPurchaseModalVisible(false);
   };
 
-  const handlePurchaseSuccess = (coinAmount: number, price: number, currency: string) => {
+  const handlePurchaseSuccess = (coinAmount: number, price: string, currency: string) => {
     // Show success toast with purchase details
     const currencySymbol = currency === 'INR' ? '₹' : '$';
     showToast(
@@ -200,6 +202,17 @@ const ProfileScreen = () => {
     setIsComingSoonPopupVisible(true);
   };
 
+  const onRefresh = async () => {
+    setRefreshing(true);
+    try {
+      await refreshBalance(true);
+    } catch (error) {
+      console.error('[ProfileScreen] Refresh error:', error);
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
   // Show error fallback if profile failed to load
   if (hasError && profileError && !isProfileLoading) {
     return (
@@ -234,6 +247,14 @@ const ProfileScreen = () => {
           showsVerticalScrollIndicator={false}
           bounces={true}
           alwaysBounceVertical={true}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={onRefresh}
+              tintColor={colors.text.primary}
+              colors={[colors.text.primary]}
+            />
+          }
         >
           {/* User Profile Section */}
           <View style={styles.userInfo}>

@@ -64,4 +64,16 @@ export const cacheKeys = {
     const { language, userKey } = normalizeScope(scope);
     return `${CACHE_PREFIX}:mylist:coming-soon:lang=${language}:user=${userKey}`;
   },
+  profileTransactions: (scope: CacheScope) => {
+    const { language, userKey } = normalizeScope(scope);
+    return `${CACHE_PREFIX}:profile:transactions:lang=${language}:user=${userKey}`;
+  },
+  profileConsumption: (scope: CacheScope) => {
+    const { language, userKey } = normalizeScope(scope);
+    return `${CACHE_PREFIX}:profile:consumption:lang=${language}:user=${userKey}`;
+  },
+  profileCoinPackages: (scope: CacheScope) => {
+    const { language, userKey } = normalizeScope(scope);
+    return `${CACHE_PREFIX}:profile:coin-packages:lang=${language}:user=${userKey}`;
+  },
 };

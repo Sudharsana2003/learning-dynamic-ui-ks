@@ -12,6 +12,8 @@ export {
   HOME_CONTINUE_WATCHING_LIMIT,
   HOME_WATCH_AGAIN_LIMIT,
   MYLIST_CACHE_TTLS,
+  PROFILE_CACHE_TTLS,
 } from './cachePolicies';
 export { HomeCacheService, homeCacheService } from './HomeCacheService';
 export { MyListCacheService, myListCacheService } from './MyListCacheService';
+export { ProfileCacheService, profileCacheService } from './ProfileCacheService';

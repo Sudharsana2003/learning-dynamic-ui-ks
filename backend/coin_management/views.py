@@ -9,6 +9,7 @@ from django.shortcuts import get_object_or_404
 
 from contents.models import Episode
 from core.feature_flags import is_feature_enabled
+from utils.etag_utils import etag_response
 
 from .models import CoinTransaction, UserCoin
 from .serializers import (
@@ -265,4 +266,4 @@ class UserCoinViewSet(viewsets.ModelViewSet):
         ).order_by("-created_at")
 
         serializer = ConsumptionRecordSerializer(queryset, many=True)
-        return Response(serializer.data)
+        return etag_response(request, serializer.data)

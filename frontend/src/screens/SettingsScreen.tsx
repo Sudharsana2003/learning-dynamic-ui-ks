@@ -23,7 +23,7 @@ import { useTheme } from '../contexts/ThemeContext';
 import AppLanguageSelectionModal from '@/components/settings/AppLanguageSelectionModal';
 import { getSystemLanguageCode } from '@/utils/systemLanguage';
 import openExternalLink from '@/utils/externalLinking';
-import { getCacheSize, clearAllCache, performCacheCleanup } from '@/utils/cacheManager';
+import { getCachedCacheSize, clearAllCache, performCacheCleanup } from '@/utils/cacheManager';
 import {
   getNotificationPreference,
   setNotificationPreference,
@@ -142,9 +142,10 @@ const SettingsScreen = () => {
     trackScreen();
   }, []);
 
-  const loadCacheSize = async () => {
+  const loadCacheSize = async (forceRefresh = false) => {
     try {
-      const size = await getCacheSize();
+      // Use cached version with 10-minute TTL (industry-standard for non-critical data)
+      const size = await getCachedCacheSize(forceRefresh);
       setCacheSize(size);
     } catch (error) {
       setCacheSize('0 MB');
@@ -180,13 +181,6 @@ const SettingsScreen = () => {
       });
     }
   };
-
-  // Re-fetch cache size when screen comes into focus
-  useFocusEffect(
-    useCallback(() => {
-      loadCacheSize();
-    }, [])
-  );
 
   const handleGoBack = () => {
     navigation.goBack();
@@ -235,8 +229,8 @@ const SettingsScreen = () => {
   const handleClearCacheConfirm = async () => {
     const previousCacheSize = cacheSize;
     try {
-      await clearAllCache();
-      await loadCacheSize(); // Refresh cache size display
+      await clearAllCache(); // This also invalidates the cache size cache
+      await loadCacheSize(true); // Force refresh cache size display after clearing
 
       // Track cache clearing
       await trackEvent('cache_cleared', {

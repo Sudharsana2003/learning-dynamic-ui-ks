@@ -8,6 +8,7 @@ import {
   Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useIsFocused } from '@react-navigation/native';
 import GlobalText from '../components/common/GlobalText';
 import { useTranslation } from 'react-i18next';
 import { typography } from '../theme/typography';
@@ -15,11 +16,13 @@ import { useTheme } from '../contexts/ThemeContext';
 import { ThemeColors } from '../theme/colors';
 import { useNavigation } from '@react-navigation/native';
 import { scaleSize, scaleFontSize } from '../utils/responsiveUtils';
-import { getPurchaseHistory } from '../api/payment';
 import { trackScreenView, trackEvent } from '../services/posthog';
 import { useErrorHandling } from '../hooks/useErrorHandling';
 import NetworkErrorFallback from '../components/NetworkErrorFallback';
 import BackButton from '../components/StyledBackButton';
+import { profileCacheService } from '../services/cache';
+import { useCacheScope } from '../hooks/useCacheScope';
+import { useCacheRefreshEvents } from '../hooks/useCacheRefreshEvents';
 
 interface Transaction {
   order_id: string;
@@ -37,12 +40,51 @@ const TransactionHistoryScreen = () => {
   const navigation = useNavigation();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const isFocused = useIsFocused();
+  const scope = useCacheScope();
 
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [fromCache, setFromCache] = useState(false);
 
   const { handleError, error, hasError } = useErrorHandling('TransactionHistoryScreen');
+
+  const fetchTransactions = useCallback(
+    async (forceRefresh = false) => {
+      try {
+        if (forceRefresh) {
+          setRefreshing(true);
+        } else {
+          setLoading(true);
+        }
+
+        // Fetch from cache service with ETag support
+        const result = await profileCacheService.fetchTransactions(scope, forceRefresh);
+
+        setTransactions(result.data || []);
+        setFromCache(result.fromCache);
+
+        await trackEvent('transaction_history_loaded', {
+          transaction_count: result.data?.length || 0,
+          from_cache: result.fromCache,
+          cache_state: result.state,
+          not_modified: result.notModified || false,
+          platform: Platform.OS,
+        });
+      } catch (err: any) {
+        handleError(err, 'Failed to fetch transaction history');
+        await trackEvent('transaction_history_error', {
+          error_message: err?.message || 'Unknown error',
+          platform: Platform.OS,
+        });
+      } finally {
+        setLoading(false);
+        setRefreshing(false);
+      }
+    },
+    [scope, handleError]
+  );
 
   useEffect(() => {
     const init = async () => {
@@ -54,36 +96,16 @@ const TransactionHistoryScreen = () => {
     init();
   }, []);
 
-  const fetchTransactions = async (isRefresh = false) => {
-    try {
-      if (isRefresh) {
-        setRefreshing(true);
-      } else {
-        setLoading(true);
-      }
+  // Auto-refresh when screen gains focus or app returns to foreground (if stale)
+  useCacheRefreshEvents({
+    isFocused,
+    isStale: () => profileCacheService.isTransactionsStale(scope),
+    onRefresh: () => fetchTransactions(true),
+  });
 
-      const response = await getPurchaseHistory();
-      setTransactions(response.data || []);
-
-      await trackEvent('transaction_history_loaded', {
-        transaction_count: response.data?.length || 0,
-        platform: Platform.OS,
-      });
-    } catch (err: any) {
-      handleError(err, 'Failed to fetch transaction history');
-      await trackEvent('transaction_history_error', {
-        error_message: err?.message || 'Unknown error',
-        platform: Platform.OS,
-      });
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  };
-
-  const handleRefresh = () => {
+  const handleRefresh = useCallback(() => {
     fetchTransactions(true);
-  };
+  }, [fetchTransactions]);
 
   const handleBackPress = () => {
     navigation.goBack();

@@ -5,7 +5,6 @@ import { LinearGradient } from 'expo-linear-gradient';
 import CoinIcon from '../../assets/homeScreen/SingleCoin.svg';
 import SecurePaymentBg from '../../assets/profilePage/SecurePaymentCardBg.svg';
 import BuyCoinsError from '../../assets/profilePage/Buycoinserror.svg';
-import { getCoinPackages } from '../../api/payment';
 import { PurchaseService, CoinPackage } from '../../services/PurchaseService';
 import { typography } from '../../theme/typography';
 import { useCommerceAnalytics } from '../../hooks/useAnalytics';
@@ -14,11 +13,13 @@ import { useTranslation } from 'react-i18next';
 import { trackEvent } from '../../services/posthog';
 import { scaleSize, scaleFontSize, getResponsiveSpacing } from '../../utils/responsiveUtils';
 import { useTheme } from '../../contexts/ThemeContext';
+import { profileCacheService } from '../../services/cache';
+import { useCacheScope } from '../../hooks/useCacheScope';
 import { useUserBalance } from '../../contexts/UserBalanceContext';
 
 interface CoinPurchaseComponentProps {
   fetchCallback: () => void;
-  onPurchaseSuccess?: (coinAmount: number, price: number, currency: string) => void;
+  onPurchaseSuccess?: (coinAmount: number, price: string, currency: string) => void;
   onLoadingChange?: (loading: boolean) => void;
   onErrorChange?: (hasError: boolean) => void;
 }
@@ -31,6 +32,7 @@ const CoinPurchaseComponent: React.FC<CoinPurchaseComponentProps> = ({
 }) => {
   const { t } = useTranslation();
   const { colors } = useTheme();
+  const scope = useCacheScope();
   const { coinSystemEnabled } = useUserBalance();
   const [coinPackages, setCoinPackages] = useState<CoinPackage[]>([]);
   const [loading, setLoading] = useState(false);
@@ -63,18 +65,23 @@ const CoinPurchaseComponent: React.FC<CoinPurchaseComponentProps> = ({
       onLoadingChange?.(true);
       setFetchError(null);
       onErrorChange?.(false);
-      const response = await getCoinPackages();
-      setCoinPackages(response.data);
+
+      // Use cache service with 6-hour TTL
+      const result = await profileCacheService.fetchCoinPackages(scope);
+      setCoinPackages(result.data || []);
 
       // Track that user viewed the coin purchase options
       await trackEvent('coin_packages_viewed', {
-        packages_count: response.data.length,
-        packages_available: response.data.map((pkg: CoinPackage) => ({
+        packages_count: result.data?.length || 0,
+        packages_available: (result.data || []).map((pkg: CoinPackage) => ({
           package_id: pkg.id,
           coins: pkg.coins,
           price: pkg.price,
           bonus_coins: pkg.bonus_coins || 0,
         })),
+        from_cache: result.fromCache,
+        cache_state: result.state,
+        not_modified: result.notModified || false,
         platform: Platform.OS,
       });
     } catch (error) {
@@ -101,7 +108,7 @@ const CoinPurchaseComponent: React.FC<CoinPurchaseComponentProps> = ({
       total_coins: pkg.coins + (pkg.bonus_coins || 0),
       price: pkg.price,
       currency: pkg.currency,
-      price_per_coin: (pkg.price / (pkg.coins + (pkg.bonus_coins || 0))).toFixed(4),
+      price_per_coin: (parseFloat(pkg.price) / (pkg.coins + (pkg.bonus_coins || 0))).toFixed(4),
       platform: Platform.OS,
     });
 
@@ -274,7 +281,7 @@ const CoinPurchaseComponent: React.FC<CoinPurchaseComponentProps> = ({
                     ) : null}
                     <GlobalText style={[typography.bodyText, styles.pricePerCoin]}>
                       {pkg.currency === 'INR' ? '₹' : '$'}
-                      {(pkg.price / (pkg.coins + (pkg.bonus_coins || 0))).toFixed(2)}/
+                      {(parseFloat(pkg.price) / (pkg.coins + (pkg.bonus_coins || 0))).toFixed(2)}/
                       {t('coin_purchase_component.per_coin')}
                     </GlobalText>
                   </View>

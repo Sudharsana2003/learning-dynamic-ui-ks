@@ -15,7 +15,7 @@ interface CoinPurchaseModalProps {
   isVisible: boolean;
   onClose: () => void;
   fetchCallback: () => void;
-  onPurchaseSuccess?: (coinAmount: number, price: number, currency: string) => void;
+  onPurchaseSuccess?: (coinAmount: number, price: string, currency: string) => void;
 }
 
 const CoinPurchaseModal: React.FC<CoinPurchaseModalProps> = ({

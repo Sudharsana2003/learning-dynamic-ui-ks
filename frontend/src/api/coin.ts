@@ -1,9 +1,10 @@
 import apiClient from 'api/apiClient';
+import type { AxiosRequestConfig } from 'axios';
 
 // Get user's current coin balance
-export const getCoinBalance = async () => {
+export const getCoinBalance = async (config?: AxiosRequestConfig) => {
   try {
-    return await apiClient.get('/coins/account/balance/');
+    return await apiClient.get('/coins/account/balance/', config);
   } catch (error: any) {
     if (error.response?.data?.code === 'coin_system_disabled') {
       throw new Error('COIN_SYSTEM_DISABLED');
@@ -13,9 +14,9 @@ export const getCoinBalance = async () => {
 };
 
 // Get user's coin transaction history
-export const getCoinTransactions = async () => {
+export const getCoinTransactions = async (config?: AxiosRequestConfig) => {
   try {
-    return await apiClient.get('/coins/account/transactions/');
+    return await apiClient.get('/coins/account/transactions/', config);
   } catch (error: any) {
     if (error.response?.data?.code === 'coin_system_disabled') {
       throw new Error('COIN_SYSTEM_DISABLED');
@@ -59,9 +60,9 @@ export const adminUpdateBalance = (
     transaction_type,
   });
 
-export const getConsumptionRecords = async () => {
+export const getConsumptionRecords = async (config?: AxiosRequestConfig) => {
   try {
-    return await apiClient.get('/coins/account/consumption-records/');
+    return await apiClient.get('/coins/account/consumption-records/', config);
   } catch (error: any) {
     if (error.response?.data?.code === 'coin_system_disabled') {
       throw new Error('COIN_SYSTEM_DISABLED');

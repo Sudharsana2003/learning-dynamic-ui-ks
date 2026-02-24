@@ -7,7 +7,7 @@ export interface CoinPackage {
   id: number;
   coins: number;
   bonus_coins?: number;
-  price: number;
+  price: string;
   currency: string;
   description?: string;
   platform_store_id: string;
@@ -20,7 +20,7 @@ export interface PurchaseResult {
 }
 
 export interface PurchaseCallbacks {
-  onSuccess?: (totalCoins: number, price: number, currency: string) => void;
+  onSuccess?: (totalCoins: number, price: string, currency: string) => void;
   onError?: (error: string) => void;
   onLoading?: (loading: boolean) => void;
 }

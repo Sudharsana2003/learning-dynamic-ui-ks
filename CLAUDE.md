@@ -142,6 +142,75 @@ Quality changes happen on frontend without API call:
 - Cloudflare: `?clientBandwidthHint=<Mbps>` query parameter
 - Bunny: Filename pattern (`playlist.m3u8` ↔ `play_720p.mp4`)
 
+### 8. Frontend Caching Infrastructure
+Multi-layer caching system with ETag validation and TTL-based freshness:
+
+**Core Components:**
+- `CacheStore` - Two-tier storage (in-memory + AsyncStorage)
+- `HomeCacheService` / `MyListCacheService` - Domain-specific cache services
+- `cacheKeys` - Scoped key generation (language + userId)
+- `useCacheScope`, `useCacheRefreshEvents`, `useStreamCache` - React hooks
+
+**Key Features:**
+- **ETag validation**: HTTP 304 Not Modified support for bandwidth savings
+- **TTL-based freshness**: Configurable expiration (5min-24h depending on data type)
+- **Stale-while-revalidate**: Returns cached data while fetching fresh data
+- **Request de-duplication**: In-flight request tracking prevents redundant fetches
+- **Foreground refresh**: Auto-refresh when screen gains focus or app returns to foreground
+- **Stream URL caching**: Manages signed URLs with 30-min TTL and auto-refresh
+
+**Cache Services Usage:**
+```typescript
+// Get cache scope (language + user)
+const scope = useCacheScope();
+
+// Fetch with caching
+const result = await homeCacheService.fetchGenres(scope, forceRefresh);
+const bundle = await homeCacheService.fetchBundle(scope, genreId);
+
+// Check staleness
+const isStale = await homeCacheService.isGenresStale(scope);
+
+// Invalidate after mutations
+await myListCacheService.invalidateFollowing(scope);  // After bookmark
+await myListCacheService.invalidateReserved(scope);   // After reservation
+```
+
+**TTL Configuration:**
+```typescript
+HOME_CACHE_TTLS = {
+  genres: 24h,           // Genres are fairly static
+  homeBundle: 10min,     // Content updates frequently
+  continueWatching: 5min // Progress changes often
+}
+
+MYLIST_CACHE_TTLS = {
+  following: 5min,       // User-driven changes
+  reserved: 5min,
+  history: 3min,         // Frequently updated
+  comingSoon: 30min      // Less frequently changed
+}
+```
+
+**Foreground Refresh:**
+```typescript
+useCacheRefreshEvents({
+  isFocused,
+  isStale: () => homeCacheService.isBundleStale(scope, genreId),
+  onRefresh: (reason) => fetchData(true), // 'focus' or 'foreground'
+});
+```
+
+**Stream URL Caching:**
+```typescript
+const { getValidStreamData, cacheStream } = useStreamCache();
+
+// Auto-refresh if expired (5-min buffer before 30-min TTL)
+const streamData = await getValidStreamData(episodeId);
+
+// Automatic cleanup every 60s removes expired entries
+```
+
 ### 8. Cache Layer (MMKV)
 Frontend cache uses MMKV via `CacheStore` for persistent TTL-based caching:
 ```typescript

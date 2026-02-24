@@ -294,12 +294,12 @@ export const useVideoAnalytics = (episodeId: string) => {
  * Hook for tracking commerce events
  */
 export const useCommerceAnalytics = () => {
-  const logPurchaseStart = useCallback((packageId: string, coinAmount: number, price: number) => {
+  const logPurchaseStart = useCallback((packageId: string, coinAmount: number, price: string) => {
     AnalyticsService.logCoinPurchaseStart(packageId, coinAmount, price);
   }, []);
 
   const logPurchaseComplete = useCallback(
-    (packageId: string, coinAmount: number, price: number, paymentMethod: string) => {
+    (packageId: string, coinAmount: number, price: string, paymentMethod: string) => {
       AnalyticsService.logCoinPurchaseComplete(packageId, coinAmount, price, paymentMethod);
     },
     []

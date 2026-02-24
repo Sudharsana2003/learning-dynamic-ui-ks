@@ -14,6 +14,7 @@ from django.views.decorators.csrf import csrf_exempt
 
 from coin_management.services import CoinAccountService
 from core.feature_flags import is_feature_enabled
+from utils.etag_utils import etag_response
 from utils.request_utils import get_client_ip
 
 from .models import (
@@ -44,7 +45,7 @@ class CoinPackagesView(APIView):
 
         packages = CoinPackage.objects.filter(is_active=True)
         serializer = CoinPackageSerializer(packages, many=True)
-        return Response(serializer.data)
+        return etag_response(request, serializer.data)
 
 
 class CreatePurchaseOrderView(APIView):
@@ -313,6 +314,7 @@ class UserPaymentDashboardView(APIView):
 
         response_data = {
             "recent_orders": PurchaseOrderSerializer(orders, many=True).data,
+            "user_id": user.id,
         }
 
         # Only include coin balance if coin system is enabled
@@ -371,7 +373,7 @@ class PurchaseHistoryView(APIView):
         try:
             payment_service = PaymentService()
             history = payment_service.get_purchase_history(request.user)
-            return Response(history, status=status.HTTP_200_OK)
+            return etag_response(request, history)
         except Exception as e:
             logger.error(f"Failed to get purchase history: {str(e)}")
             return Response(

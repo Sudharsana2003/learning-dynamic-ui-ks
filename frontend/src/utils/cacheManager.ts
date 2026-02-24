@@ -2,7 +2,7 @@
  * Cache Management Utility
  *
  * Provides comprehensive cache management for KadhaiShorts app including:
- * - Cache size calculation
+ * - Cache size calculation with caching (industry-standard 10-minute TTL)
  * - Cache clearing functionality
  * - Individual cache type management
  *
@@ -11,6 +11,11 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { cacheStore } from '../services/cache';
 import { MyListStatusManager } from './myListStatusManager';
+
+// In-memory cache for cache size (industry-standard: 10 minutes for non-critical data)
+const CACHE_SIZE_TTL = 10 * 60 * 1000; // 10 minutes
+let cachedSize: string | null = null;
+let cacheSizeTimestamp: number | null = null;
 
 const CACHE_PREFIX = 'ks_cache_v1';
 
@@ -180,6 +185,9 @@ export const clearAllCache = async (): Promise<void> => {
     // Clear in-memory caches
     MyListStatusManager.getInstance().clearCache();
 
+    // Invalidate cache size cache after clearing
+    invalidateCacheSizeCache();
+
     console.log('[CacheManager] Cache clear operation completed successfully');
   } catch (error) {
     console.error('[CacheManager] Error clearing cache:', error);
@@ -222,7 +230,8 @@ export const clearCacheCategory = async (
 };
 
 /**
- * Gets the current cache size in a formatted string
+ * Gets the current cache size in a formatted string (not cached)
+ * Use getCachedCacheSize() for better performance
  */
 export const getCacheSize = async (): Promise<string> => {
   try {
@@ -232,6 +241,40 @@ export const getCacheSize = async (): Promise<string> => {
     console.error('[CacheManager] Error getting cache size:', error);
     return '0 B';
   }
+};
+
+/**
+ * Gets cached cache size with industry-standard 10-minute TTL
+ * Only recalculates if:
+ * - Cache is empty
+ * - Cache has expired (>10 minutes old)
+ * - Force refresh is requested
+ */
+export const getCachedCacheSize = async (forceRefresh = false): Promise<string> => {
+  const now = Date.now();
+  const isCacheValid =
+    cachedSize !== null && cacheSizeTimestamp !== null && now - cacheSizeTimestamp < CACHE_SIZE_TTL;
+
+  if (!forceRefresh && isCacheValid) {
+    console.log('[CacheManager] Returning cached cache size:', cachedSize);
+    return cachedSize!;
+  }
+
+  console.log('[CacheManager] Recalculating cache size...');
+  const size = await getCacheSize();
+  cachedSize = size;
+  cacheSizeTimestamp = now;
+
+  return size;
+};
+
+/**
+ * Invalidates the cached cache size (call after cache operations)
+ */
+export const invalidateCacheSizeCache = (): void => {
+  cachedSize = null;
+  cacheSizeTimestamp = null;
+  console.log('[CacheManager] Cache size cache invalidated');
 };
 
 /**
