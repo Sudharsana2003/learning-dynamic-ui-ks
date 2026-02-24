@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef } from 'react';
+import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { Text, StatusBar, Platform, Linking, AppState } from 'react-native';
 import { NavigationContainer, useNavigationContainerRef } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -163,6 +163,7 @@ export default function App() {
   const navigationRef = useNavigationContainerRef();
   const routeNameRef = useRef<string | undefined>(undefined);
   const [hasSeenOnboarding, setHasSeenOnboarding] = useState<boolean | null>(null);
+  const [isCheckingOnboarding, setIsCheckingOnboarding] = useState(false);
   const [initialDeepLink, setInitialDeepLink] = useState<string | null>(null);
   const deepLinkCheckedRef = useRef(false);
 
@@ -216,7 +217,7 @@ export default function App() {
     isCheckingNetwork,
     retry,
     signIn,
-    signOut,
+    signOut: originalSignOut,
     onSplashFinish,
   } = useAppInitialization({
     enableCacheCleanup: true,
@@ -225,6 +226,15 @@ export default function App() {
     autoRetryOnError: true,
     maxRetries: 3,
   });
+
+  const signOut = useCallback(async () => {
+    setIsCheckingOnboarding(true);
+    const completed = await hasCompletedOnboarding();
+    setHasSeenOnboarding(completed);
+
+    await originalSignOut();
+    setIsCheckingOnboarding(false);
+  }, [originalSignOut]);
 
   const [forceUpdate, setForceUpdate] = useState(false);
   const [updatePopupConfig, setUpdatePopupConfig] = useState({ visible: false, dismissable: true });
@@ -466,7 +476,7 @@ export default function App() {
                   <ThemeSync />
 
                     {/* Show splash while initializing - splash animation covers init time */}
-                    {showSplash || !isInitialized || hasSeenOnboarding === null ? (
+                    {showSplash || !isInitialized || hasSeenOnboarding === null || isCheckingOnboarding ? (
                       <SafeAreaFullscreen>
                         {error ? (
                           // Show error overlay on splash if initialization failed
