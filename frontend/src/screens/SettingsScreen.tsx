@@ -309,20 +309,26 @@ const SettingsScreen = () => {
           </View>
 
           {/* App Language (UI language) - moved from audio language */}
-          <Pressable style={styles.menuItem} onPress={handleAppLanguagePress}>
-            <View style={styles.menuItemText}>
-              <LanguageIcon color={colors.text.primary} />
-              <GlobalText style={[typography.bodyText, styles.menuText]}>
-                {t('settings_screen.app_language', 'App Language')}
-              </GlobalText>
-            </View>
-            <View style={styles.menuItemRight}>
-              <GlobalText style={[typography.bodyText, styles.menuValue]}>
-                {getAppLanguageDisplayName()}
-              </GlobalText>
-              <RightArrow width={scaleSize(6)} height={scaleSize(10)} color={colors.text.primary} />
-            </View>
-          </Pressable>
+          {translationLanguages.length > 1 && (
+            <Pressable style={styles.menuItem} onPress={handleAppLanguagePress}>
+              <View style={styles.menuItemText}>
+                <LanguageIcon color={colors.text.primary} />
+                <GlobalText style={[typography.bodyText, styles.menuText]}>
+                  {t('settings_screen.app_language', 'App Language')}
+                </GlobalText>
+              </View>
+              <View style={styles.menuItemRight}>
+                <GlobalText style={[typography.bodyText, styles.menuValue]}>
+                  {getAppLanguageDisplayName()}
+                </GlobalText>
+                <RightArrow
+                  width={scaleSize(6)}
+                  height={scaleSize(10)}
+                  color={colors.text.primary}
+                />
+              </View>
+            </Pressable>
+          )}
 
           {/* Theme Selection */}
           <Pressable style={styles.menuItem} onPress={handleThemePress}>

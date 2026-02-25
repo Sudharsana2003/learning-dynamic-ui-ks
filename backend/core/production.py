@@ -239,9 +239,9 @@ os.makedirs(os.path.join(BASE_DIR, "logs"), exist_ok=True)
 # Note: CACHES is already configured in settings.py with proper timeouts,
 # connection pooling, and SSL support. We only set session engine here.
 if "AZURE_REDIS_CONNECTIONSTRING" in os.environ:
-    # Use database sessions as fallback when Redis is unavailable
+    # CACHES already configured in settings.py with connection pooling, SSL, and IGNORE_EXCEPTIONS.
+    # Only override session engine to use DB sessions (no Redis dependency for auth).
     SESSION_ENGINE = "django.contrib.sessions.backends.db"
-    # SESSION_CACHE_ALIAS = "default"  # Only used with cache backend
 
 # Email Configuration for Azure Communication Services
 if os.environ.get("AZURE_COMMUNICATION_CONNECTIONSTRING"):

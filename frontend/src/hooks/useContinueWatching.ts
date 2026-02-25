@@ -6,10 +6,14 @@
  */
 
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { AppState } from 'react-native';
 import { ContinueWatchingEpisode, ContinueWatchingSeries } from '../api/continueWatching';
 import { useCacheScope } from './useCacheScope';
-import { homeCacheService, HOME_CONTINUE_WATCHING_LIMIT } from '../services/cache';
+import { useCacheRefreshEvents } from './useCacheRefreshEvents';
+import {
+  homeCacheService,
+  HOME_CONTINUE_WATCHING_LIMIT,
+  DEFAULT_FOREGROUND_POLICY,
+} from '../services/cache';
 
 interface UseContinueWatchingResult {
   episodes: ContinueWatchingEpisode[];
@@ -102,31 +106,40 @@ export const useContinueWatching = (
     refreshContinueWatching();
   }, [refreshContinueWatching]);
 
-  // Auto-refresh when app comes to foreground (if enabled and screen is focused)
+  // Re-read from MMKV cache on every focus event.
+  // This picks up optimistic updates (e.g. episode transitions in VideoFeedScreen)
+  // without triggering a backend fetch. Lightweight — just a synchronous MMKV read.
+  const prevFocusedRef = useRef(isScreenFocused);
   useEffect(() => {
-    if (!autoRefresh || !isScreenFocused) return;
+    const wasFocused = prevFocusedRef.current;
+    prevFocusedRef.current = isScreenFocused;
 
-    const handleContinueWatchingRefresh = (nextAppState: string) => {
-      if (nextAppState === 'active' && isScreenFocused) {
-        refreshContinueWatching();
+    // Only re-read when focus is regained (false → true)
+    if (!isScreenFocused || wasFocused) return;
+
+    (async () => {
+      const cached = await homeCacheService.getCachedContinueWatching(
+        cacheScope,
+        genreId ?? null,
+        limit,
+        seriesLimit
+      );
+      if (cached?.data) {
+        setEpisodes(cached.data.episodes || []);
+        setSeries(cached.data.series || []);
       }
-    };
+    })();
+  }, [isScreenFocused, cacheScope, genreId, limit, seriesLimit]);
 
-    // Use React Native's AppState for proper mobile app state management
-    const subscription = AppState.addEventListener('change', handleContinueWatchingRefresh);
-
-    // Also refresh periodically when app is active and screen is focused
-    const interval = setInterval(() => {
-      if (AppState.currentState === 'active' && isScreenFocused) {
-        refreshContinueWatching();
-      }
-    }, 60000); // Refresh every minute when active
-
-    return () => {
-      subscription?.remove();
-      clearInterval(interval);
-    };
-  }, [autoRefresh, refreshContinueWatching, isScreenFocused]);
+  // Auto-refresh on focus/foreground with staleness check (replaces blind 60s polling)
+  useCacheRefreshEvents({
+    isFocused: isScreenFocused,
+    isEnabled: autoRefresh,
+    policy: DEFAULT_FOREGROUND_POLICY,
+    isStale: () =>
+      homeCacheService.isContinueWatchingStale(cacheScope, genreId ?? null, limit, seriesLimit),
+    onRefresh: () => refreshContinueWatching(true),
+  });
 
   return {
     episodes,

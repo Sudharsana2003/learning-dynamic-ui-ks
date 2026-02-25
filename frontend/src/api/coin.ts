@@ -25,12 +25,13 @@ export const getCoinTransactions = async (config?: AxiosRequestConfig) => {
   }
 };
 
-// User: Spend coins to unlock an episode
-export const spendCoins = async (episode_id: number, coin_cost: number) => {
+// User: Spend coins to unlock an episode. Returns stream_data for immediate playback.
+export const spendCoins = async (episode_id: number, coin_cost: number, language_code?: string) => {
   try {
     const response = await apiClient.post('/coins/account/user_spend_coins/', {
       episode_id,
       amount: coin_cost,
+      language_code: language_code || undefined,
     });
     return response;
   } catch (error: any) {

@@ -49,7 +49,7 @@ class ApiErrorManager {
     initialDelay: 1000, // 1 second
     maxDelay: 10000, // 10 seconds
     backoffMultiplier: 2,
-    retryableStatuses: [408, 429, 500, 502, 503, 504],
+    retryableStatuses: [408, 500, 502, 503, 504],
   };
 
   private constructor() {}
@@ -96,11 +96,13 @@ class ApiErrorManager {
           break;
         case 403:
           category = ErrorCategory.AUTHORIZATION;
-          message = 'You do not have permission to access this resource.';
+          message =
+            this.extractErrorMessage(axiosError) ||
+            'You do not have permission to access this resource.';
           break;
         case 404:
           category = ErrorCategory.VALIDATION;
-          message = 'The requested resource was not found.';
+          message = this.extractErrorMessage(axiosError) || 'The requested resource was not found.';
           break;
         case 408:
           category = ErrorCategory.TIMEOUT;
@@ -110,14 +112,14 @@ class ApiErrorManager {
         case 429:
           category = ErrorCategory.SERVER;
           message = 'Too many requests. Please wait a moment and try again.';
-          shouldRetry = true;
+          shouldRetry = false;
           break;
         case 500:
         case 502:
         case 503:
         case 504:
           category = ErrorCategory.SERVER;
-          message = 'Server error. Please try again later.';
+          message = this.extractErrorMessage(axiosError) || 'Server error. Please try again later.';
           shouldRetry = true;
           shouldInvalidateCache = true;
           break;

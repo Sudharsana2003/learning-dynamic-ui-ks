@@ -12,8 +12,10 @@ import { useIsFocused, useNavigation, useFocusEffect } from '@react-navigation/n
 import { useTranslation } from 'react-i18next';
 import { Show } from '../types/types';
 import { getExploreShows } from '../api/home';
-import { getTrailersForShow } from '../api/trailer';
+import { getTrailerStream } from '../api/trailer';
 import { getShowEpisodes } from '../api/video';
+import { showCacheService } from '../services/cache';
+import { useCacheScope } from '../hooks/useCacheScope';
 import ExploreVideoItem from '../components/ExploreVideoItem';
 import { useScreenAnalytics } from '../hooks/useAnalytics';
 import { useErrorHandling } from '../hooks/useErrorHandling';
@@ -28,8 +30,14 @@ import { useExploreNavigation } from '../contexts/ExploreNavigationContext';
 
 const { height } = Dimensions.get('window');
 
+// Module-level singleton: survives ExploreScreen unmount/remount (tab switches, back-nav).
+// Keyed by trailer ID, so entries are shared across all series.
+const PREFETCH_TTL_MS = 25 * 60 * 1000; // 25 min (signed URLs last 30 min)
+const prefetchedStreams = new Map<number, { promise: Promise<string | null>; fetchedAt: number }>();
+
 const ExploreScreen: React.FC = () => {
   const { t } = useTranslation();
+  const cacheScope = useCacheScope();
   const { navigationState, clearExploreNavigation } = useExploreNavigation();
   const { showId, trailerId } = navigationState;
   const insets = useSafeAreaInsets();
@@ -60,6 +68,66 @@ const ExploreScreen: React.FC = () => {
 
   const VIRTUAL_LIST_SIZE = 1000;
   const virtualData = shows.length > 0 ? Array(VIRTUAL_LIST_SIZE).fill(null) : [];
+
+  const prefetchTimerRef = useRef<NodeJS.Timeout | null>(null);
+
+  const prefetchAdjacentTrailers = useCallback(
+    (currentIndex: number) => {
+      if (shows.length === 0) return;
+
+      if (prefetchTimerRef.current) {
+        clearTimeout(prefetchTimerRef.current);
+      }
+
+      // Small delay to avoid prefetching during fast scrolling
+      prefetchTimerRef.current = setTimeout(() => {
+        const now = Date.now();
+        const indicesToPrefetch = [
+          currentIndex - 1,
+          currentIndex + 1,
+          currentIndex + 2,
+          currentIndex + 3,
+        ];
+
+        for (const idx of indicesToPrefetch) {
+          const actualIdx = idx >= 0 ? idx % shows.length : -1;
+          if (actualIdx < 0 || actualIdx >= shows.length) continue;
+
+          const show = shows[actualIdx];
+          const trailer = show.trailers?.[0];
+          if (!trailer) continue;
+
+          // Skip if already prefetched and not expired
+          const existing = prefetchedStreams.get(trailer.id);
+          if (existing && now - existing.fetchedAt < PREFETCH_TTL_MS) continue;
+
+          const fetchPromise = getTrailerStream({ trailer_id: trailer.id })
+            .then((response) => response.data?.stream_url || null)
+            .catch(() => {
+              prefetchedStreams.delete(trailer.id);
+              return null;
+            });
+          prefetchedStreams.set(trailer.id, { promise: fetchPromise, fetchedAt: now });
+        }
+      }, 300);
+    },
+    [shows]
+  );
+
+  // Lookup a prefetched stream URL for a trailer.
+  // Returns null if no prefetch exists or if the entry has expired.
+  const getPrefetchedStreamUrl = useCallback((trailerId: number): Promise<string | null> | null => {
+    const entry = prefetchedStreams.get(trailerId);
+    if (!entry) return null;
+
+    // Expired — remove and return null so caller fetches fresh
+    if (Date.now() - entry.fetchedAt > PREFETCH_TTL_MS) {
+      prefetchedStreams.delete(trailerId);
+      return null;
+    }
+
+    return entry.promise;
+  }, []);
 
   // Analytics
   useScreenAnalytics('ExploreScreen');
@@ -105,8 +173,25 @@ const ExploreScreen: React.FC = () => {
     activeIndex,
     flatListRef,
     () => false,
-    safeHeight
+    safeHeight,
+    0
   );
+
+  // Prefetch adjacent trailer streams when active index changes
+  useEffect(() => {
+    if (isFocused && shows.length > 0) {
+      prefetchAdjacentTrailers(activeIndex);
+    }
+  }, [activeIndex, isFocused, shows.length, prefetchAdjacentTrailers]);
+
+  // Clean up prefetch timer on unmount
+  useEffect(() => {
+    return () => {
+      if (prefetchTimerRef.current) {
+        clearTimeout(prefetchTimerRef.current);
+      }
+    };
+  }, []);
 
   // Reset navigation tracking when screen loses focus (not when gaining focus)
   useEffect(() => {
@@ -268,10 +353,13 @@ const ExploreScreen: React.FC = () => {
       const showsWithTrailers = await Promise.all(
         showsToDisplay.map(async (show) => {
           try {
-            const [trailersResponse, episodesResponse] = await Promise.all([
-              getTrailersForShow(show.id),
+            const [trailersResult, episodesResponse] = await Promise.all([
+              showCacheService.fetchTrailers(cacheScope, show.id, false, { allowStale: true }),
               getShowEpisodes(show.id).catch(() => ({ data: null })),
             ]);
+
+            // Fire-and-forget revalidation if stale
+            trailersResult.revalidate?.().catch(() => {});
 
             const seasons = episodesResponse?.data?.seasons || [];
             const episodes =
@@ -281,7 +369,7 @@ const ExploreScreen: React.FC = () => {
 
             return {
               ...show,
-              trailers: trailersResponse.data || [],
+              trailers: trailersResult.data || [],
               seasons: seasons,
               episodes: episodes,
             };
@@ -428,6 +516,7 @@ const ExploreScreen: React.FC = () => {
           isFocused={isFocused}
           onLikeUpdate={handleLikeUpdate}
           onReserveUpdate={handleReserveUpdate}
+          getPrefetchedStreamUrl={getPrefetchedStreamUrl}
         />
       );
     },
@@ -480,8 +569,6 @@ const ExploreScreen: React.FC = () => {
           disableIntervalMomentum={true}
           showsVerticalScrollIndicator={false}
           onScroll={scrollRestriction.onScroll}
-          onScrollBeginDrag={scrollRestriction.onScrollBeginDrag}
-          onScrollEndDrag={scrollRestriction.onScrollEndDrag}
           onMomentumScrollEnd={scrollRestriction.onMomentumScrollEnd}
           onViewableItemsChanged={onViewableItemsChanged}
           viewabilityConfig={viewabilityConfig}

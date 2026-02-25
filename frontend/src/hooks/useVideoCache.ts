@@ -46,18 +46,28 @@ export const getStreamPrefetchThreshold = (durationSec: number): number => {
   return 0.9; // 10+ min (current behavior)
 };
 
+// Module-level singletons: survive VideoFeedScreen unmount/remount (back-nav, tab switches).
+// Stream entries self-evict via expires_at validation; metadata has no TTL but is cheap.
+const moduleCache: CacheState = { streams: {}, metadata: {} };
+const modulePrefetchedEpisodes = new Set<number>();
+const moduleInflightMetadata = new Map<number, Promise<any>>();
+const moduleInflightStreams = new Map<string, Promise<any>>();
+
+/** Total outstanding API calls (metadata + stream). Used to throttle prefetch. */
+let outstandingCallCount = 0;
+const MAX_OUTSTANDING_CALLS = 5;
+/** Higher threshold for active video fetch — delays but never blocks. */
+export const MAX_OUTSTANDING_CALLS_ACTIVE = 8;
+
 export const useVideoCache = () => {
-  const cacheRef = useRef<CacheState>({
-    streams: {},
-    metadata: {},
-  });
+  const cacheRef = useRef<CacheState>(moduleCache);
 
   const prefetchTimerRef = useRef<NodeJS.Timeout | null>(null);
-  const prefetchedEpisodesRef = useRef<Set<number>>(new Set());
+  const prefetchedEpisodesRef = useRef<Set<number>>(modulePrefetchedEpisodes);
 
   // Track in-flight requests to prevent duplicate API calls
-  const inflightMetadataRequests = useRef<Map<number, Promise<any>>>(new Map());
-  const inflightStreamRequests = useRef<Map<string, Promise<any>>>(new Map());
+  const inflightMetadataRequests = useRef<Map<number, Promise<any>>>(moduleInflightMetadata);
+  const inflightStreamRequests = useRef<Map<string, Promise<any>>>(moduleInflightStreams);
 
   useEffect(() => {
     return () => {
@@ -99,6 +109,22 @@ export const useVideoCache = () => {
     [isStreamExpired]
   );
 
+  /**
+   * Write stream data directly into the cache (e.g. from unlock response).
+   * Avoids a separate POST /stream/ round-trip when stream_data is already available.
+   */
+  const setCachedStream = useCallback(
+    (episodeId: number, streamData: any, languageCode?: string): void => {
+      const key = streamCacheKey(episodeId, languageCode);
+      cacheRef.current.streams[key] = {
+        stream_data: streamData,
+        expires_at: streamData.expires_at,
+        cached_at: Date.now(),
+      };
+    },
+    []
+  );
+
   const getCachedMetadata = useCallback((episodeId: number): any | null => {
     const cacheEntry = cacheRef.current.metadata[episodeId];
     return cacheEntry ? cacheEntry.metadata : null;
@@ -109,6 +135,7 @@ export const useVideoCache = () => {
    */
   const fetchAndCacheStream = useCallback(
     async (episodeId: number, languageCode?: string): Promise<any> => {
+      outstandingCallCount++;
       try {
         const requestData: { episode_id: number; language_code?: string } = {
           episode_id: episodeId,
@@ -133,12 +160,15 @@ export const useVideoCache = () => {
       } catch (error) {
         console.error(`Failed to fetch stream for episode ${episodeId}:`, error);
         throw error;
+      } finally {
+        outstandingCallCount--;
       }
     },
     []
   );
 
   const fetchAndCacheMetadata = useCallback(async (episodeId: number): Promise<any> => {
+    outstandingCallCount++;
     try {
       const response = await getVideoPlayback(episodeId);
       const metadata = response.data;
@@ -154,6 +184,8 @@ export const useVideoCache = () => {
     } catch (error) {
       console.error(` [fetchAndCacheMetadata] Episode ${episodeId} - API call failed:`, error);
       throw error;
+    } finally {
+      outstandingCallCount--;
     }
   }, []);
 
@@ -208,7 +240,7 @@ export const useVideoCache = () => {
   );
 
   const prefetchStreamForNextEpisode = useCallback(
-    async (currentEpisodeId: number, allEpisodes: any[]) => {
+    async (currentEpisodeId: number, allEpisodes: any[], languageCode?: string) => {
       const currentIndex = allEpisodes.findIndex((ep) => ep.id === currentEpisodeId);
       if (currentIndex === -1) return;
 
@@ -216,7 +248,7 @@ export const useVideoCache = () => {
       if (!nextEpisode || nextEpisode.locked) return;
 
       try {
-        const cachedStream = getCachedStream(nextEpisode.id);
+        const cachedStream = getCachedStream(nextEpisode.id, languageCode);
         if (cachedStream) {
           return;
         }
@@ -227,7 +259,7 @@ export const useVideoCache = () => {
           return;
         }
 
-        await fetchAndCacheStream(nextEpisode.id);
+        await fetchAndCacheStream(nextEpisode.id, languageCode);
       } catch (error) {
         // Silent fail - will fetch on demand if prefetch fails
       }
@@ -283,7 +315,10 @@ export const useVideoCache = () => {
    * Clear all cached data including in-flight request maps.
    */
   const clearCache = useCallback(() => {
-    cacheRef.current = { streams: {}, metadata: {} };
+    // Clear in-place to preserve module-level reference
+    for (const key of Object.keys(cacheRef.current.streams)) delete cacheRef.current.streams[key];
+    for (const key of Object.keys(cacheRef.current.metadata))
+      delete cacheRef.current.metadata[Number(key)];
     prefetchedEpisodesRef.current.clear();
     inflightMetadataRequests.current.clear();
     inflightStreamRequests.current.clear();
@@ -313,11 +348,29 @@ export const useVideoCache = () => {
     };
   }, [isStreamExpired]);
 
+  /**
+   * Check if an episode has any in-flight API request (metadata or stream).
+   * Used by VideoFeedScreen to skip prefetch for episodes already being fetched.
+   */
+  const hasInflightRequest = useCallback((episodeId: number, languageCode?: string): boolean => {
+    const streamKey = `${episodeId}_${languageCode || 'default'}`;
+    return (
+      inflightMetadataRequests.current.has(episodeId) ||
+      inflightStreamRequests.current.has(streamKey)
+    );
+  }, []);
+
+  /** True when outstanding API calls exceed the given threshold (default: prefetch cap). */
+  const isOverCapacity = useCallback((threshold?: number): boolean => {
+    return outstandingCallCount >= (threshold ?? MAX_OUTSTANDING_CALLS);
+  }, []);
+
   return {
     // Core functions
     getStreamData,
     getMetadata,
     getCachedStream,
+    setCachedStream,
     getCachedMetadata,
 
     // Prefetch control
@@ -329,5 +382,9 @@ export const useVideoCache = () => {
     clearCache,
     removeCachedEpisode,
     getCacheStats,
+
+    // In-flight tracking
+    hasInflightRequest,
+    isOverCapacity,
   };
 };

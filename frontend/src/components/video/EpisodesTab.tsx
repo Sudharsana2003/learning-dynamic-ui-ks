@@ -1,10 +1,18 @@
 import React, { useState } from 'react';
-import { View, TouchableOpacity, FlatList, Image, RefreshControl } from 'react-native';
+import {
+  View,
+  TouchableOpacity,
+  FlatList,
+  Image,
+  RefreshControl,
+  ScrollView,
+  Pressable,
+} from 'react-native';
+import * as Haptics from 'expo-haptics';
 import GlobalText from '../common/GlobalText';
 import CoinIcon from '@assets/videoPlayer/episodeDrawerIcons/CoinIcon.svg';
 import DurationIcon from '@assets/videoPlayer/episodeDrawerIcons/Duration-icon.svg';
 import LockIcon from '@assets/videoPlayer/episodeDrawerIcons/Lock-icon.svg';
-import DropDownIcon from '@assets/videoPlayer/episodeDrawerIcons/DropDownIcon.svg';
 import { typography } from 'theme/typography';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useTranslation } from 'react-i18next';
@@ -13,6 +21,8 @@ import { Episode, Season, ShowData } from '../../types/episode';
 type Props = {
   currentSeason: Season | undefined;
   selectedSeasonNumber: number;
+  totalSeasons?: number;
+  seasons: Season[];
   isRefreshing: boolean;
   isLoading: boolean;
   hasError: boolean;
@@ -21,12 +31,13 @@ type Props = {
   onRefresh: () => void;
   onRetry: () => void;
   onEpisodePress: (episode: Episode) => void;
-  onSeasonSelectorPress: () => void;
+  onSeasonChange: (seasonNumber: number) => void;
 };
 
 const EpisodesTab: React.FC<Props> = ({
   currentSeason,
   selectedSeasonNumber,
+  totalSeasons = 1,
   isRefreshing,
   isLoading,
   hasError,
@@ -35,7 +46,8 @@ const EpisodesTab: React.FC<Props> = ({
   onRefresh,
   onRetry,
   onEpisodePress,
-  onSeasonSelectorPress,
+  onSeasonChange,
+  seasons,
 }) => {
   const { colors } = useTheme();
   const { t } = useTranslation();
@@ -53,34 +65,52 @@ const EpisodesTab: React.FC<Props> = ({
 
   return (
     <View style={{ flex: 1 }}>
-      {/* Season Selector */}
-      <TouchableOpacity
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          paddingVertical: 12,
-          paddingHorizontal: 16,
-          backgroundColor: colors.background.secondary,
-          borderRadius: 8,
-          marginBottom: 16,
-          width: 131,
-        }}
-        onPress={onSeasonSelectorPress}
-      >
-        <GlobalText style={[typography.bodyText, { color: colors.text.primary }]}>
-          {currentSeason?.season_title ||
-            t('episodes_tab.season_fallback', `Season ${selectedSeasonNumber}`, {
-              number: selectedSeasonNumber,
-            })}
-        </GlobalText>
-        <DropDownIcon
-          width={16}
-          height={16}
-          color={colors.text.primary}
-          fill={colors.text.primary}
-        />
-      </TouchableOpacity>
+      {/* Season Pills */}
+      {seasons.length > 1 && (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={{ marginBottom: 16, flexGrow: 0 }}
+          contentContainerStyle={{ paddingRight: 8 }}
+        >
+          {seasons.map((season) => {
+            const isSelected = season.season_number === selectedSeasonNumber;
+            return (
+              <Pressable
+                key={season.season_number}
+                onPress={() => {
+                  if (!isSelected) {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    onSeasonChange(season.season_number);
+                  }
+                }}
+                style={{
+                  paddingHorizontal: 14,
+                  paddingVertical: 6,
+                  borderRadius: 16,
+                  marginRight: 8,
+                  backgroundColor: isSelected ? colors.ui.accent : colors.background.secondary,
+                }}
+              >
+                <GlobalText
+                  style={[
+                    typography.bodyText,
+                    {
+                      color: isSelected ? '#FFFFFF' : colors.text.primary,
+                      fontWeight: isSelected ? '600' : '400',
+                    },
+                  ]}
+                >
+                  {season.season_title ||
+                    t('episodes_tab.season_fallback', `Season ${season.season_number}`, {
+                      number: season.season_number,
+                    })}
+                </GlobalText>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      )}
 
       {/* Episode List */}
       <FlatList
@@ -97,7 +127,7 @@ const EpisodesTab: React.FC<Props> = ({
             colors={[colors.ui.accent]}
           />
         }
-        renderItem={({ item }) => {
+        renderItem={({ item, index }) => {
           const locked = item.locked ?? false;
           return (
             <TouchableOpacity
@@ -147,10 +177,7 @@ const EpisodesTab: React.FC<Props> = ({
                 <GlobalText
                   style={[typography.bodyText, { marginBottom: 4, color: colors.text.primary }]}
                 >
-                  {t('episodes_tab.episode_title', `Ep ${item.episode_number} - "${item.name}"`, {
-                    number: item.episode_number,
-                    name: item.name,
-                  })}
+                  {`${totalSeasons > 1 ? `S${selectedSeasonNumber} · ` : ''}E${index + 1} - "${item.name}"`}
                 </GlobalText>
 
                 {/* Duration or Lock Info */}

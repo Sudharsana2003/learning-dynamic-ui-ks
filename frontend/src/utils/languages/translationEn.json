@@ -179,7 +179,7 @@
     "remove_button": "Remove",
     "remove_videos_modal_title": "Remove Videos",
     "remove_videos_modal_body": "Are you sure you want to remove the selected content from the list?",
-    "ep_prefix": "EP.",
+    "ep_prefix": "E.",
     "empty_state_title": "You haven't saved any videos yet",
     "explore_more_button": "Explore More",
     "discover_more_button": "Discover More",
@@ -652,7 +652,7 @@
       "zoomed_to_cover": "Zoomed to Cover",
       "original": "Original"
     },
-    "episode_counter": "EP.",
+    "episode_counter": "E.",
     "loading": "Loading episode..."
   },
   "video_player": {
@@ -712,7 +712,7 @@
   "episodes_tab": {
     "season_fallback": "Season {{number}}",
     "no_image": "No Image",
-    "episode_title": "Ep {{number}} - \"{{name}}\"",
+    "episode_title": "E{{number}} - \"{{name}}\"",
     "coins_to_unlock": "{{cost}} coins to unlock now",
     "loading": "Loading episodes...",
     "please_wait": "Please wait",
@@ -746,5 +746,9 @@
   },
   "season": {
     "default_title": "Season {{number}}"
+  },
+  "video_feed": {
+    "boundary_start": "You're at the beginning",
+    "boundary_end": "That's all for now!"
   }
 }

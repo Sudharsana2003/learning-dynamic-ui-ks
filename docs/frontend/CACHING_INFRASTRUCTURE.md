@@ -36,6 +36,7 @@ Plan for implementation and how it works end-to-end:
 - `etag` (frontend/src/services/cache/etag.ts) - ETag helper
 - `HomeCacheService` (frontend/src/services/cache/HomeCacheService.ts) - Home data caching
 - `MyListCacheService` (frontend/src/services/cache/MyListCacheService.ts) - MyList data caching
+- `ShowCacheService` (frontend/src/services/cache/ShowCacheService.ts) - Show detail caching
 
 **Hooks:**
 - `useCacheScope` (frontend/src/hooks/useCacheScope.ts) - Scope builder (language + userId)

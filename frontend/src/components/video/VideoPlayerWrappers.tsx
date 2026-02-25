@@ -15,6 +15,7 @@ import Animated, {
   useAnimatedStyle,
   withSpring,
   runOnJS,
+  type SharedValue,
 } from 'react-native-reanimated';
 import GlobalText from '../common/GlobalText';
 import { useTranslation } from 'react-i18next';
@@ -38,14 +39,15 @@ interface VideoPlayerWrapperProps {
   showLoader?: boolean;
   forceShowPlay?: boolean;
   onZoomChange?: (isZoomed: boolean) => void;
+  initialZoomed?: boolean;
   showOverlayUI?: boolean;
   onScreenTap?: () => void;
-  onTouch?: (e: any) => void;
+  onTitlePress?: () => void;
   onLayout?: (e: LayoutChangeEvent) => void;
   videoWidth?: number;
   videoHeight?: number;
-  onPinchStart?: () => void;
-  onPinchEnd?: () => void;
+  isPinchingShared?: SharedValue<boolean>;
+  pinchAllowedShared?: SharedValue<boolean>;
 }
 
 const VideoPlayerWrapper: React.FC<VideoPlayerWrapperProps> = ({
@@ -59,27 +61,37 @@ const VideoPlayerWrapper: React.FC<VideoPlayerWrapperProps> = ({
   showLoader = false,
   forceShowPlay = false,
   onZoomChange,
+  initialZoomed = false,
   showOverlayUI = true,
   onScreenTap,
-  onTouch,
+  onTitlePress,
   onLayout,
   videoWidth = 1080,
   videoHeight = 1920,
-  onPinchStart,
-  onPinchEnd,
+  isPinchingShared,
+  pinchAllowedShared,
 }) => {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
-  const safeHeight = height - insets.top - insets.bottom;
 
   const videoAspect = videoWidth / videoHeight;
-  const containerAspect = width / safeHeight;
+  const containerAspect = width / height;
   const scaleForCover =
     videoAspect > containerAspect ? videoAspect / containerAspect : containerAspect / videoAspect;
 
-  const [isZoomed, setIsZoomed] = useState(false);
-  const zoomScale = useSharedValue(1);
-  const lastScale = useRef(1);
+  const [isZoomed, setIsZoomed] = useState(initialZoomed);
+  const zoomScale = useSharedValue(initialZoomed ? scaleForCover : 1);
+  const lastScale = useRef(initialZoomed ? scaleForCover : 1);
+
+  // Sync with context when preference changes from another episode
+  useEffect(() => {
+    if (initialZoomed !== isZoomed) {
+      setIsZoomed(initialZoomed);
+      const target = initialZoomed ? scaleForCover : 1;
+      zoomScale.value = withSpring(target, { damping: 20, stiffness: 300, mass: 0.5 });
+      lastScale.current = target;
+    }
+  }, [initialZoomed]);
 
   useEffect(() => {
     lastScale.current = isZoomed ? scaleForCover : 1;
@@ -95,8 +107,6 @@ const VideoPlayerWrapper: React.FC<VideoPlayerWrapperProps> = ({
   const overlayUIStyle = {
     opacity: showOverlayUI ? 1 : 0,
   } as const;
-
-  const overlayUIPointerEvents = showOverlayUI ? 'auto' : 'none';
 
   useEffect(() => {
     // If loader or suppression or thumbnail overlay is active, never show play
@@ -149,10 +159,10 @@ const VideoPlayerWrapper: React.FC<VideoPlayerWrapperProps> = ({
   const pinchGesture = Gesture.Pinch()
     .onBegin(() => {
       'worklet';
-      // Notify parent to disable scroll when pinch starts
-      if (onPinchStart) {
-        runOnJS(onPinchStart)();
-      }
+      // Block pinch until the active video has loaded
+      if (pinchAllowedShared && !pinchAllowedShared.value) return;
+      // Set UI-thread gate immediately (zero latency)
+      if (isPinchingShared) isPinchingShared.value = true;
     })
     .onUpdate((event) => {
       const clampedScale = Math.max(1.0, Math.min(scaleForCover, event.scale * lastScale.current));
@@ -179,14 +189,12 @@ const VideoPlayerWrapper: React.FC<VideoPlayerWrapperProps> = ({
     })
     .onFinalize(() => {
       'worklet';
-      if (onPinchEnd) {
-        runOnJS(onPinchEnd)();
-      }
+      // Clear UI-thread gate
+      if (isPinchingShared) isPinchingShared.value = false;
     });
 
   const playerControlsHeight = 75;
   const titleBottomPosition = playerControlsHeight + 5;
-  const badgeBottomPosition = titleBottomPosition + 30;
 
   // Validate player is in a usable state and has content before rendering
   // Note: expo-video player doesn't expose source property directly
@@ -242,7 +250,7 @@ const VideoPlayerWrapper: React.FC<VideoPlayerWrapperProps> = ({
             <VideoView
               style={{
                 width: width,
-                height: safeHeight,
+                height: height,
                 backgroundColor: 'black',
                 alignSelf: 'center',
               }}
@@ -262,7 +270,7 @@ const VideoPlayerWrapper: React.FC<VideoPlayerWrapperProps> = ({
                   top: 0,
                   left: 0,
                   width: width,
-                  height: safeHeight,
+                  height: height,
                   zIndex: 5, // Lower than touch overlay but above video
                 }}
                 resizeMode="cover"
@@ -274,7 +282,7 @@ const VideoPlayerWrapper: React.FC<VideoPlayerWrapperProps> = ({
                   top: 0,
                   left: 0,
                   width: width,
-                  height: safeHeight,
+                  height: height,
                   zIndex: 6, // Above thumbnail but below touch overlay
                 }}
               />
@@ -283,19 +291,20 @@ const VideoPlayerWrapper: React.FC<VideoPlayerWrapperProps> = ({
 
           <Pressable
             onLayout={onLayout}
-            onPressIn={(e) => {
-              onTouch?.(e);
+            onPressIn={() => {
               handlePressIn();
             }}
             onPressOut={handlePressOut}
-            onPress={onScreenTap}
+            onPress={() => {
+              onScreenTap?.();
+            }}
             delayLongPress={500}
             style={{
               position: 'absolute',
               top: 0,
               left: 0,
-              width: width,
-              height: safeHeight,
+              right: 0,
+              bottom: 0,
               zIndex: 15,
             }}
           >
@@ -305,7 +314,7 @@ const VideoPlayerWrapper: React.FC<VideoPlayerWrapperProps> = ({
                   pointerEvents="none"
                   style={{
                     position: 'absolute',
-                    top: safeHeight * 0.12,
+                    top: insets.top + height * 0.06,
                     alignSelf: 'center',
 
                     //backgroundColor: '#5C5C5C',
@@ -348,7 +357,7 @@ const VideoPlayerWrapper: React.FC<VideoPlayerWrapperProps> = ({
                 <View
                   style={{
                     position: 'absolute',
-                    top: safeHeight / 2 - 16,
+                    top: height / 2 - 16,
                     left: width / 2 - 16,
                   }}
                 >
@@ -362,7 +371,7 @@ const VideoPlayerWrapper: React.FC<VideoPlayerWrapperProps> = ({
                     <View
                       style={{
                         position: 'absolute',
-                        top: safeHeight / 2 - 32,
+                        top: height / 2 - 32,
                         left: width / 2 - 32,
                       }}
                     >
@@ -383,7 +392,7 @@ const VideoPlayerWrapper: React.FC<VideoPlayerWrapperProps> = ({
                       <View
                         style={{
                           position: 'absolute',
-                          top: safeHeight / 2 - 32,
+                          top: height / 2 - 32,
                           left: width / 2 - 32,
                         }}
                       >
@@ -396,48 +405,39 @@ const VideoPlayerWrapper: React.FC<VideoPlayerWrapperProps> = ({
           </Pressable>
         </Animated.View>
 
-        {/* Progress Bar */}
-        {/* NEW Badge */}
-        <View
-          pointerEvents={overlayUIPointerEvents}
+        {/* NEW Badge + Episode Title */}
+        <Pressable
+          pointerEvents={showOverlayUI && onTitlePress ? 'auto' : 'none'}
+          onPress={onTitlePress}
           style={[
             {
               position: 'absolute',
-              bottom: badgeBottomPosition + insets.bottom,
+              bottom: titleBottomPosition + insets.bottom,
               left: 10,
-              backgroundColor: '#5C5C5C',
-              paddingHorizontal: 8,
-              paddingVertical: 2,
-              borderRadius: 4,
               zIndex: 21,
               marginLeft: 8,
             },
             overlayUIStyle,
           ]}
         >
-          <GlobalText style={typography.smallText}>{t('video_player.new_badge', 'New')}</GlobalText>
-        </View>
-
-        {/* Episode Title */}
-        <View
-          pointerEvents={overlayUIPointerEvents}
-          style={[
-            {
-              position: 'absolute',
-              bottom: titleBottomPosition + insets.bottom,
-              left: 10,
-              flexDirection: 'row',
-              alignItems: 'center',
-              zIndex: 20,
-              marginLeft: 8,
-            },
-            overlayUIStyle,
-          ]}
-        >
+          <View
+            style={{
+              backgroundColor: '#5C5C5C',
+              paddingHorizontal: 8,
+              paddingVertical: 2,
+              borderRadius: 4,
+              alignSelf: 'flex-start',
+              marginBottom: 6,
+            }}
+          >
+            <GlobalText style={typography.smallText}>
+              {t('video_player.new_badge', 'New')}
+            </GlobalText>
+          </View>
           <GlobalText style={[typography.heading2, { color: '#FFFFFF' }]}>
             {episodeTitle}
           </GlobalText>
-        </View>
+        </Pressable>
       </View>
     </GestureDetector>
   );

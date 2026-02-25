@@ -351,11 +351,16 @@ class Trailer(models.Model):
 
     @property
     def available_languages(self):
-        """Get list of available languages for this trailer"""
-        from django.conf import settings
+        """Get list of available languages for this trailer (only active languages)"""
+        from language.models import Language
 
+        active_codes = set(
+            Language.objects.filter(
+                is_active=True, is_audio_supported=True
+            ).values_list("code", flat=True)
+        )
         available = []
-        for lang_code, _ in settings.LANGUAGES:
+        for lang_code in active_codes:
             # Check if language has video on any provider
             has_cloudflare = bool(self.get_language_video_id(lang_code, "cloudflare"))
             has_bunny = bool(self.get_language_video_id(lang_code, "bunny"))
@@ -1002,11 +1007,16 @@ class Episode(models.Model):
 
     @property
     def available_languages(self):
-        """Get list of available languages for this episode"""
-        from django.conf import settings
+        """Get list of available languages for this episode (only active languages)"""
+        from language.models import Language
 
+        active_codes = set(
+            Language.objects.filter(
+                is_active=True, is_audio_supported=True
+            ).values_list("code", flat=True)
+        )
         available = []
-        for lang_code, _ in settings.LANGUAGES:
+        for lang_code in active_codes:
             # Check if language has video on any provider
             has_cloudflare = bool(self.get_language_video_id(lang_code, "cloudflare"))
             has_bunny = bool(self.get_language_video_id(lang_code, "bunny"))
@@ -1123,7 +1133,7 @@ class Episode(models.Model):
         from language.models import Language
 
         tracks = []
-        languages = Language.objects.all()
+        languages = Language.objects.filter(is_active=True, is_audio_supported=True)
 
         for language in languages:
             lang_code = language.code
@@ -1162,7 +1172,8 @@ class Episode(models.Model):
                 "cloudflare_processing_status": cloudflare_status,
                 "bunny_processing_status": bunny_status,
                 "is_default": is_default,
-                "is_active": True,
+                "is_active": language.is_active,
+                "is_audio_supported": language.is_audio_supported,
                 "processing_status": current_status,
                 "current_video_id": current_video_id,
                 "display_label": language.native_name or language.name,

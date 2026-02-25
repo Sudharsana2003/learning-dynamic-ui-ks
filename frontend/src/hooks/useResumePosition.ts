@@ -13,6 +13,7 @@ interface UseResumePositionResult {
   watchPercentage: number;
   isLoading: boolean;
   updateProgress: (position: number, duration?: number) => Promise<void>;
+  flushProgress: (position: number, duration: number) => Promise<void>;
   setInitialPosition: (position: number, percentage: number) => void;
   canResume: boolean;
 }
@@ -51,9 +52,12 @@ export const useResumePosition = (
       setWatchPercentage(percentage);
       setCanResume(percentage > 5 && percentage < 95);
 
-      // Debounce API calls - only send if position changed significantly
+      // Debounce API calls - only send if position changed significantly.
+      // Always send the first update (lastUpdate === 0) so the backend knows
+      // the episode was opened, even for sub-second views.
       const positionDiff = Math.abs(position - lastUpdateRef.current);
-      const shouldUpdate = positionDiff >= 10; // Update every 10 seconds of progress
+      const isFirstUpdate = lastUpdateRef.current === 0 && position > 0;
+      const shouldUpdate = isFirstUpdate || positionDiff >= 10;
 
       if (!shouldUpdate) return;
 
@@ -81,6 +85,32 @@ export const useResumePosition = (
     [episodeId, deviceType, watchPercentage]
   );
 
+  // Immediately send progress to the backend, bypassing debounce.
+  // Call this on episode completion or transition to ensure the backend
+  // has the final position before the user navigates away.
+  const flushProgress = useCallback(
+    async (position: number, duration: number): Promise<void> => {
+      // Cancel any pending debounced update
+      if (updateTimeoutRef.current) {
+        clearTimeout(updateTimeoutRef.current);
+        updateTimeoutRef.current = null;
+      }
+
+      try {
+        await continueWatchingAPI.updateWatchProgress({
+          episode_id: episodeId,
+          position_seconds: Math.round(position),
+          duration_seconds: Math.round(duration),
+          device_type: deviceType,
+        });
+        lastUpdateRef.current = position;
+      } catch (error) {
+        console.error('Failed to flush watch progress:', error);
+      }
+    },
+    [episodeId, deviceType]
+  );
+
   // Cleanup timeout on unmount
   useEffect(() => {
     return () => {
@@ -95,6 +125,7 @@ export const useResumePosition = (
     watchPercentage,
     isLoading,
     updateProgress,
+    flushProgress,
     setInitialPosition,
     canResume,
   };

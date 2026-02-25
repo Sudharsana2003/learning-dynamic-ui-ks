@@ -20,10 +20,12 @@ export interface ContinueWatchingSeries {
   show_id: number;
   show_title: string;
   show_thumbnail?: string;
+  season_count?: number;
   next_episode: {
     episode_id: number;
     episode_number: number;
     episode_title: string;
+    season_number?: number;
   };
 }
 
@@ -31,10 +33,12 @@ export interface WatchAgainSeries {
   show_id: number;
   show_title: string;
   show_thumbnail?: string;
+  season_count?: number;
   first_episode: {
     episode_id: number;
     episode_number: number;
     episode_title: string;
+    season_number?: number;
   };
   total_episodes: number;
   completion_status: 'completed';

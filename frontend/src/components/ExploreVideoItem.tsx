@@ -14,11 +14,12 @@ import { useNavigation } from '@react-navigation/native';
 import { trackEvent } from '../services/posthog';
 import { getTrailerStream, toggleTrailerLike } from '../api/trailer';
 import { reserveShowApi } from '../api/home';
-import { deleteReservedShows } from '../api/mylist';
+import { deleteReservedShows, bookmarkShow, unbookmarkShow } from '../api/mylist';
 import { useTranslation } from 'react-i18next';
 import { buildSmartShareUrl } from '../utils/deeplink';
 import { useCacheScope } from '../hooks/useCacheScope';
 import { myListCacheService } from '../services/cache/MyListCacheService';
+import { useShowActions } from '../contexts/ShowActionsContext';
 
 import ShareIcon from '@assets/exploreScreen/ShareIcon.svg';
 import LikeIcon from '@assets/exploreScreen/LikeIcon.svg';
@@ -27,6 +28,8 @@ import PlayIcon from '@assets/videoPlayer/Play.svg';
 import PauseIcon from '@assets/videoPlayer/Pause.svg';
 import WatchShow from '@assets/exploreScreen/WatchShowIcon.svg';
 import ReserveIcon from '@assets/homeScreen/ReserveButton.svg';
+import AddToListIcon from '@assets/videoPlayer/AddToList.svg';
+import AddToListFilledIcon from '@assets/videoPlayer/AddToListFilledIcon.svg';
 
 const { height } = Dimensions.get('window');
 
@@ -38,6 +41,7 @@ interface ExploreVideoItemProps {
   isFocused: boolean;
   onLikeUpdate?: (trailerId: number, isLiked: boolean) => void;
   onReserveUpdate?: (showId: number, isReserved: boolean) => void;
+  getPrefetchedStreamUrl?: (trailerId: number) => Promise<string | null> | null;
 }
 
 const ExploreVideoItem: React.FC<ExploreVideoItemProps> = ({
@@ -48,6 +52,7 @@ const ExploreVideoItem: React.FC<ExploreVideoItemProps> = ({
   isFocused,
   onLikeUpdate,
   onReserveUpdate,
+  getPrefetchedStreamUrl,
 }) => {
   const insets = useSafeAreaInsets();
   const tabBarHeight = scaleSize(70);
@@ -55,6 +60,9 @@ const ExploreVideoItem: React.FC<ExploreVideoItemProps> = ({
   const navigation = useNavigation();
   const { t } = useTranslation();
   const cacheScope = useCacheScope();
+  const { addBookmarkedShow, removeBookmarkedShow, isShowBookmarked } = useShowActions();
+
+  const isInList = isShowBookmarked(show.id);
 
   const [isLiked, setIsLiked] = useState(false);
   const [isReserved, setIsReserved] = useState(false);
@@ -64,6 +72,8 @@ const ExploreVideoItem: React.FC<ExploreVideoItemProps> = ({
   const [isPaused, setIsPaused] = useState(false);
   const [showPauseIcon, setShowPauseIcon] = useState(false);
   const [isLoadingWatchShow, setIsLoadingWatchShow] = useState(false);
+  const [isDescriptionExpanded, setIsDescriptionExpanded] = useState(false);
+  const [isDescriptionTruncated, setIsDescriptionTruncated] = useState(false);
   const pauseIconTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   // ExploreScreen ONLY shows trailers (no episodes)
@@ -82,23 +92,31 @@ const ExploreVideoItem: React.FC<ExploreVideoItemProps> = ({
     }
   }, [show.id, show.is_reserved]);
 
-  // Initialize video player immediately to prevent useEvent errors
+  // Near-active: -1 behind and +3 ahead of the active index. Users scroll
+  // forward more than backward, so we preload more ahead.
+  const isNearActive = index >= activeIndex - 1 && index <= activeIndex + 3;
+
+  // Initialize video player immediately to prevent useEvent errors.
+  // Start muted so preloading near-active items won't produce audio.
+  // Unmuted when active in the play/pause effect below.
   const player = useVideoPlayer('', (player) => {
     player.loop = true;
-    player.muted = false;
+    player.muted = true;
   });
 
   // Track playback status
   const { status } = useEvent(player, 'statusChange', { status: player?.status || 'idle' });
 
-  // Load stream URL when active
+  // Load stream URL when near-active (±1 of current). This triggers
+  // player.replaceAsync which buffers HLS manifest + segments in the background,
+  // so the video is ready to play instantly when the user scrolls to it.
   useEffect(() => {
-    if (isActive && trailer && !streamUrl && !isLoadingStream) {
+    if (isNearActive && trailer && !streamUrl && !isLoadingStream) {
       loadStreamUrl();
     }
-  }, [isActive, trailer, streamUrl, isLoadingStream]);
+  }, [isNearActive, trailer, streamUrl, isLoadingStream]);
 
-  // Play/pause based on active state
+  // Play/pause based on active state (only the active item plays audio/video)
   useEffect(() => {
     if (!player || !streamUrl) return;
 
@@ -132,6 +150,13 @@ const ExploreVideoItem: React.FC<ExploreVideoItemProps> = ({
     };
   }, [player]);
 
+  // Collapse expanded description when scrolling away
+  useEffect(() => {
+    if (!isActive) {
+      setIsDescriptionExpanded(false);
+    }
+  }, [isActive]);
+
   useEffect(() => {
     if (!isActive || !isFocused) {
       setIsLoadingWatchShow(false);
@@ -143,18 +168,19 @@ const ExploreVideoItem: React.FC<ExploreVideoItemProps> = ({
 
     setIsLoadingStream(true);
     try {
-      // Fetch trailer stream URL (ExploreScreen only shows trailers)
-      const response = await getTrailerStream({
-        trailer_id: trailer.id,
-      });
-      const streamUrl = response.data?.stream_url;
+      // Check for a prefetched stream URL first (from ExploreScreen scroll prefetch).
+      // getPrefetchedStreamUrl returns a Promise if prefetch is in-flight, so we
+      // await it to avoid making a duplicate API call.
+      const prefetchPromise = getPrefetchedStreamUrl?.(trailer.id);
+      const prefetchedUrl = prefetchPromise ? await prefetchPromise : null;
+      const url =
+        prefetchedUrl ||
+        (await getTrailerStream({ trailer_id: trailer.id }).then((r) => r.data?.stream_url));
 
-      console.log('Explore trailer stream URL loaded:', !!streamUrl);
-
-      if (streamUrl) {
-        setStreamUrl(streamUrl);
+      if (url) {
+        setStreamUrl(url);
         try {
-          await player.replaceAsync(streamUrl);
+          await player.replaceAsync(url);
         } catch (playerError) {
           console.log('Player replaceAsync failed (player may be released):', playerError);
         }
@@ -207,29 +233,59 @@ const ExploreVideoItem: React.FC<ExploreVideoItemProps> = ({
     try {
       if (newIsReserved) {
         await reserveShowApi(show.id);
-        await trackEvent('explore_reserve_toggled', {
-          show_id: show.id,
-          show_title: show.title,
-          action: 'reserve',
-          content_type: 'trailer',
-        });
-        // Invalidate MyList cache
-        await myListCacheService.invalidateReserved(cacheScope);
+        await myListCacheService.optimisticAddReserved(cacheScope, show);
       } else {
         await deleteReservedShows([show.id]);
-        await trackEvent('explore_reserve_toggled', {
-          show_id: show.id,
-          show_title: show.title,
-          action: 'unreserve',
-          content_type: 'trailer',
-        });
-        // Invalidate MyList cache
-        await myListCacheService.invalidateReserved(cacheScope);
+        await myListCacheService.optimisticRemoveReserved(cacheScope, show.id);
       }
+      trackEvent('explore_reserve_toggled', {
+        show_id: show.id,
+        show_title: show.title,
+        action: newIsReserved ? 'reserve' : 'unreserve',
+        content_type: 'trailer',
+      });
     } catch (error) {
       setIsReserved(!newIsReserved);
       onReserveUpdate?.(show.id, !newIsReserved);
       console.error('Failed to toggle reservation:', error);
+    }
+  };
+
+  const handleBookmarkPress = async () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+
+    const newIsInList = !isInList;
+
+    // Optimistic update via context (single source of truth)
+    if (newIsInList) {
+      addBookmarkedShow(show.id);
+    } else {
+      removeBookmarkedShow(show.id);
+    }
+
+    try {
+      if (newIsInList) {
+        await bookmarkShow(show.id);
+        await myListCacheService.optimisticAddFollowing(cacheScope, show);
+      } else {
+        await unbookmarkShow(show.id);
+        await myListCacheService.optimisticRemoveFollowing(cacheScope, show.id);
+      }
+
+      trackEvent('explore_bookmark_toggled', {
+        show_id: show.id,
+        show_title: show.title,
+        is_bookmarked: newIsInList,
+        content_type: 'trailer',
+      });
+    } catch (error) {
+      // Revert context on failure
+      if (newIsInList) {
+        removeBookmarkedShow(show.id);
+      } else {
+        addBookmarkedShow(show.id);
+      }
+      console.error('Failed to toggle bookmark:', error);
     }
   };
 
@@ -441,6 +497,19 @@ const ExploreVideoItem: React.FC<ExploreVideoItemProps> = ({
           </GlobalText>
         </Pressable>
 
+        {!show.is_coming_soon && (
+          <Pressable onPress={handleBookmarkPress} style={styles.actionButton}>
+            {isInList ? (
+              <AddToListFilledIcon width={scaleSize(32)} height={scaleSize(32)} />
+            ) : (
+              <AddToListIcon width={scaleSize(32)} height={scaleSize(32)} color="#fff" />
+            )}
+            <GlobalText style={styles.actionText}>
+              {isInList ? t('overlay_controls.added') : t('overlay_controls.my_list')}
+            </GlobalText>
+          </Pressable>
+        )}
+
         <Pressable onPress={handleSharePress} style={styles.actionButton}>
           <ShareIcon width={scaleSize(32)} height={scaleSize(32)} />
           <GlobalText style={styles.actionText}>{t('overlay_controls.share')}</GlobalText>
@@ -456,10 +525,26 @@ const ExploreVideoItem: React.FC<ExploreVideoItemProps> = ({
           </GlobalText>
         </View>
 
-        {/* Description */}
-        <GlobalText style={styles.description} numberOfLines={2}>
-          {show.description}
-        </GlobalText>
+        {/* Description - tap to expand when truncated */}
+        <Pressable
+          onPress={() => isDescriptionTruncated && setIsDescriptionExpanded((prev) => !prev)}
+          disabled={!isDescriptionTruncated}
+        >
+          <GlobalText
+            style={styles.description}
+            numberOfLines={isDescriptionExpanded ? undefined : 2}
+            onTextLayout={(e: any) => {
+              if (!isDescriptionExpanded && e.nativeEvent?.lines?.length > 2) {
+                setIsDescriptionTruncated(true);
+              }
+            }}
+          >
+            {show.description}
+          </GlobalText>
+          {isDescriptionTruncated && !isDescriptionExpanded && (
+            <GlobalText style={styles.moreText}>{t('overlay_controls.more', 'more')}</GlobalText>
+          )}
+        </Pressable>
 
         {/* Reserve or Watch Show Button */}
         {show.is_coming_soon ? (
@@ -554,6 +639,13 @@ const styles = StyleSheet.create({
     color: '#CCCCCC',
     fontSize: scaleSize(13),
     lineHeight: scaleSize(18),
+    marginBottom: scaleSize(4),
+  },
+  moreText: {
+    ...typography.bodyText,
+    color: '#fff',
+    fontSize: scaleSize(13),
+    fontWeight: '600',
     marginBottom: scaleSize(12),
   },
   watchButton: {

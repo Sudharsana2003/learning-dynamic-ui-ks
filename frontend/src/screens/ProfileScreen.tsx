@@ -462,37 +462,39 @@ const ProfileScreen = () => {
               </TouchableOpacity>
             )}
 
-            <TouchableOpacity style={styles.menuItem} onPress={handleAudioLanguagePress}>
-              <View style={styles.menuItemLeft}>
-                <View style={styles.menuIcon}>
-                  <AudioLanguageIcon
-                    width={scaleSize(24)}
-                    height={scaleSize(24)}
-                    color={colors.icon.primary}
+            {languages.length > 1 && (
+              <TouchableOpacity style={styles.menuItem} onPress={handleAudioLanguagePress}>
+                <View style={styles.menuItemLeft}>
+                  <View style={styles.menuIcon}>
+                    <AudioLanguageIcon
+                      width={scaleSize(24)}
+                      height={scaleSize(24)}
+                      color={colors.icon.primary}
+                    />
+                  </View>
+                  <GlobalText style={[typography.bodyText, { color: colors.text.primary }]}>
+                    {t('settings_modal.audio_language')}
+                  </GlobalText>
+                </View>
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: scaleSize(8),
+                  }}
+                >
+                  <GlobalText style={[typography.bodyText, { color: colors.text.muted }]}>
+                    {languages.find((l) => l.code === selectedLanguage)?.name ||
+                      selectedLanguage.toUpperCase()}
+                  </GlobalText>
+                  <RightArrow
+                    width={scaleSize(6)}
+                    height={scaleSize(10)}
+                    stroke={colors.icon.primary}
                   />
                 </View>
-                <GlobalText style={[typography.bodyText, { color: colors.text.primary }]}>
-                  {t('settings_modal.audio_language')}
-                </GlobalText>
-              </View>
-              <View
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: scaleSize(8),
-                }}
-              >
-                <GlobalText style={[typography.bodyText, { color: colors.text.muted }]}>
-                  {languages.find((l) => l.code === selectedLanguage)?.name ||
-                    selectedLanguage.toUpperCase()}
-                </GlobalText>
-                <RightArrow
-                  width={scaleSize(6)}
-                  height={scaleSize(10)}
-                  stroke={colors.icon.primary}
-                />
-              </View>
-            </TouchableOpacity>
+              </TouchableOpacity>
+            )}
 
             {/* Theme Selection - Temporary disabled (Theme works in progress)*/}
 

@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useEffect } from 'react';
-import { View, StyleSheet, Pressable, Image } from 'react-native';
+import { View, StyleSheet, Pressable, Image, ActivityIndicator } from 'react-native';
 import GlobalText from '../common/GlobalText';
 import CoinIcon from '@assets/videoPlayer/episodeDrawerIcons/CoinIcon.svg';
 import { typography } from 'theme/typography';
@@ -22,6 +22,7 @@ interface UnlockEpisodeModalProps {
   showInsufficientMessage?: boolean;
   coinSystemEnabled?: boolean;
   onSubscribe?: () => void;
+  unlocking?: boolean;
 }
 
 const UnlockEpisodeModal: React.FC<UnlockEpisodeModalProps> = ({
@@ -38,12 +39,25 @@ const UnlockEpisodeModal: React.FC<UnlockEpisodeModalProps> = ({
   showInsufficientMessage = false,
   coinSystemEnabled = true,
   onSubscribe,
+  unlocking = false,
 }) => {
   const { t } = useTranslation();
   const { colors } = useTheme();
   const navigation = useNavigation();
   const cost = episode?.coin_cost ?? 0;
-  const epNum = episode?.episode_number ?? 1;
+  const epLabel = useMemo(() => {
+    if (!allEpisodes || !episode) return '1';
+    const hasMultipleSeasons = allEpisodes.some(
+      (e: any) => e.season_number !== undefined && e.season_number !== allEpisodes[0]?.season_number
+    );
+    if (hasMultipleSeasons && episode.season_number !== undefined) {
+      const seasonEps = allEpisodes.filter((e: any) => e.season_number === episode.season_number);
+      const posInSeason = seasonEps.findIndex((e: any) => e.id === episode.id) + 1;
+      return `S${episode.season_number} · E${posInSeason}`;
+    }
+    const idx = allEpisodes.findIndex((e: any) => e.id === episode.id);
+    return `E${(idx >= 0 ? idx : 0) + 1}`;
+  }, [allEpisodes, episode]);
   const epTitle = episode?.name || 'Episode';
   const poster = episode?.show?.thumbnail || '';
 
@@ -67,12 +81,31 @@ const UnlockEpisodeModal: React.FC<UnlockEpisodeModalProps> = ({
   const blockingEpisode = useMemo(() => {
     if (!allEpisodes || !episode || isEarliestLocked) return null;
 
-    const currentEpisodeNumber = episode.episode_number;
-    const blockers = allEpisodes
-      .filter((ep) => ep.episode_number < currentEpisodeNumber && ep.locked === true)
-      .sort((a, b) => a.episode_number - b.episode_number);
+    const currentIndex = allEpisodes.findIndex((e: any) => e.id === episode.id);
+    if (currentIndex <= 0) return null;
 
-    return blockers.length > 0 ? blockers[0] : null;
+    const hasMultipleSeasons = allEpisodes.some(
+      (e: any) => e.season_number !== undefined && e.season_number !== allEpisodes[0]?.season_number
+    );
+
+    // Find the first locked episode before this one (by array position)
+    for (let i = 0; i < currentIndex; i++) {
+      if (allEpisodes[i].locked === true) {
+        const blocker = allEpisodes[i];
+        let label: string;
+        if (hasMultipleSeasons && blocker.season_number !== undefined) {
+          const seasonEps = allEpisodes.filter(
+            (e: any) => e.season_number === blocker.season_number
+          );
+          const posInSeason = seasonEps.findIndex((e: any) => e.id === blocker.id) + 1;
+          label = `S${blocker.season_number} · E${posInSeason}`;
+        } else {
+          label = `${i + 1}`;
+        }
+        return { ...blocker, _displayLabel: label };
+      }
+    }
+    return null;
   }, [allEpisodes, episode, isEarliestLocked]);
 
   const isUnlockingRef = useRef(false);
@@ -88,7 +121,7 @@ const UnlockEpisodeModal: React.FC<UnlockEpisodeModalProps> = ({
   }, [visible, onModalHide]);
 
   const handleUnlock = () => {
-    if (isUnlockingRef.current) return;
+    if (isUnlockingRef.current || unlocking) return;
     isUnlockingRef.current = true;
     onCloseEpisodesModal?.();
     onUnlock();
@@ -135,7 +168,7 @@ const UnlockEpisodeModal: React.FC<UnlockEpisodeModalProps> = ({
         <View style={styles.epRow}>
           <Image source={{ uri: poster }} style={styles.epImage} />
           <GlobalText style={[typography.bodyText, { color: colors.text.primary }]}>
-            Ep {epNum} - “{epTitle}”
+            {epLabel} - “{epTitle}”
           </GlobalText>
         </View>
 
@@ -222,13 +255,18 @@ const UnlockEpisodeModal: React.FC<UnlockEpisodeModalProps> = ({
             <Pressable
               style={[styles.primaryBtn, { backgroundColor: colors.status.error }]}
               onPress={handleUnlock}
+              disabled={unlocking}
             >
-              <View style={styles.primaryInner}>
-                <CoinIcon width={15} height={15} />
-                <GlobalText style={[typography.bodyText, { color: '#FFFFFF' }]}>
-                  {t('unlock_episode_modal.unlock_now')}
-                </GlobalText>
-              </View>
+              {unlocking ? (
+                <ActivityIndicator size="small" color="#fff" />
+              ) : (
+                <View style={styles.primaryInner}>
+                  <CoinIcon width={15} height={15} />
+                  <GlobalText style={[typography.bodyText, { color: '#FFFFFF' }]}>
+                    {t('unlock_episode_modal.unlock_now')}
+                  </GlobalText>
+                </View>
+              )}
             </Pressable>
           ) : (
             <Pressable
@@ -249,7 +287,7 @@ const UnlockEpisodeModal: React.FC<UnlockEpisodeModalProps> = ({
         {!isEarliestLocked && blockingEpisode && (
           <GlobalText style={[styles.helper, { color: colors.text.secondary }]}>
             {t('unlock_episode_modal.sequential_unlock_message', {
-              episodeNumber: blockingEpisode.episode_number,
+              episodeNumber: blockingEpisode._displayLabel,
             })}
           </GlobalText>
         )}

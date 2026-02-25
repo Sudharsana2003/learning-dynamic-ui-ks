@@ -41,6 +41,25 @@ export const MYLIST_CACHE_TTLS = {
   comingSoon: 30 * 60 * 1000, // 30 minutes
 };
 
+// Show detail cache TTLs
+export const SHOW_CACHE_TTLS = {
+  episodes: 30 * 60 * 1000, // 30 minutes
+  trailers: 60 * 60 * 1000, // 1 hour
+};
+
+// Adaptive TTL based on playback context.
+// During active playback, Continue Watching changes rapidly so use shorter TTL.
+export const getAdaptiveTTL = (
+  category: keyof typeof HOME_CACHE_TTLS,
+  context?: { isActivePlayback?: boolean }
+): number => {
+  if (category === 'genres') return HOME_CACHE_TTLS.genres;
+  if (category === 'continueWatching' && context?.isActivePlayback) {
+    return 2 * 60 * 1000; // 2 minutes during playback
+  }
+  return HOME_CACHE_TTLS[category];
+};
+
 // Profile cache TTLs (industry-standard approach)
 export const PROFILE_CACHE_TTLS = {
   // Financial/transactional data: 2-3 minutes (industry standard for real-time financial data)

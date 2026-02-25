@@ -12,6 +12,12 @@ export interface CacheEntry<T> {
   timestamp: number;
   ttlMs: number;
   version?: number;
+  /**
+   * Absolute epoch ms when the backend/CDN cache expires.
+   * Set from X-Cache-Until header on fetch, preserved on optimistic writes.
+   * setIfNoOptimisticLock() blocks overwrites until this time passes.
+   */
+  cacheUntil?: number;
 }
 
 export interface CacheLookup<T> {
@@ -62,6 +68,38 @@ export class CacheStore {
       mmkvCache.set(key, JSON.stringify(entry));
     } catch (error) {
       console.warn('[CacheStore] Failed to persist cache entry:', key, error);
+    }
+  }
+
+  /**
+   * Write a cache entry only if the incoming data is newer than what's stored.
+   * Use this for fetch-originated writes; use setEntry() for optimistic writes.
+   *
+   * Rejects the write when:
+   * 1. Existing entry's cacheUntil hasn't expired yet (optimistic lock active), OR
+   * 2. Incoming entry's cacheUntil is older than existing (stale CDN response)
+   *
+   * Returns true if the write happened, false if blocked.
+   */
+  async setIfNoOptimisticLock<T>(key: string, entry: CacheEntry<T>): Promise<boolean> {
+    try {
+      const existing = await this.getEntry<unknown>(key);
+      if (existing?.cacheUntil) {
+        const now = Date.now();
+        // Block if existing cache hasn't expired yet (optimistic lock)
+        if (existing.cacheUntil > now) {
+          return false;
+        }
+        // Block if incoming response is from an older cache cycle than what we have
+        if (entry.cacheUntil && entry.cacheUntil < existing.cacheUntil) {
+          return false;
+        }
+      }
+      mmkvCache.set(key, JSON.stringify(entry));
+      return true;
+    } catch (error) {
+      console.warn('[CacheStore] Failed to persist cache entry:', key, error);
+      return false;
     }
   }
 

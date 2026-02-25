@@ -6,6 +6,8 @@ from rest_framework.views import APIView
 
 from django.db.models import F
 
+from core.cache import cache_public_api
+from core.cache.config import CACHE_TTL_GENRES
 from utils.etag_utils import etag_response
 from utils.translation_utils import TranslationMixin, get_translated_field_value
 
@@ -19,6 +21,7 @@ from .serializers import (
 
 
 class GenreListAPIView(TranslationMixin, APIView):
+    @cache_public_api(ttl=CACHE_TTL_GENRES)
     def get(self, request):
         """
         Returns list of active genres that have at least one associated show.
@@ -38,6 +41,7 @@ class GenreListAPIView(TranslationMixin, APIView):
 class EpisodeDetailAPIView(TranslationMixin, APIView):
     """Lightweight endpoint to map episodeId -> showId (+ basic episode metadata)."""
 
+    @cache_public_api(ttl=3600)  # 1 hour
     def get(self, request, episode_id: int):
         episode = Episode.objects.filter(id=episode_id).select_related("show").first()
         if not episode:
@@ -53,6 +57,7 @@ class EpisodeDetailAPIView(TranslationMixin, APIView):
 
 
 class ShowSeasonsAPIView(APIView):
+    @cache_public_api(ttl=3600)  # 1 hour
     def get(self, request, show_id):
         show = Show.objects.filter(id=show_id, is_active=True).first()
         if not show:

@@ -1,8 +1,8 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import { Text, StatusBar, Platform, Linking, AppState } from 'react-native';
+import { View, Text, StatusBar, Platform, Linking, AppState } from 'react-native';
 import { NavigationContainer, useNavigationContainerRef } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import Constants from 'expo-constants';
 import { safeClarity } from './src/utils/nativeModuleGuards';
@@ -149,13 +149,18 @@ function VersionCheckHandler({
  */
 function SafeAreaFullscreen({ children }: { children: React.ReactNode }) {
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
   return (
-    <SafeAreaView
-      style={{ flex: 1, backgroundColor: colors.background.primary }}
-      edges={["top", "bottom"]} // protect top & bottom bars
+    <View
+      style={{
+        flex: 1,
+        backgroundColor: colors.background.primary,
+        paddingTop: insets.top,
+        paddingBottom: insets.bottom,
+      }}
     >
       {children}
-    </SafeAreaView>
+    </View>
   );
 }
 
@@ -306,7 +311,7 @@ export default function App() {
     checkForUpdates();
   }, []);
 
-  // Initialize PostHog analytics and App Integrity
+  // Initialize PostHog analytics, App Integrity, and background cache refresh
   useEffect(() => {
     const setupServices = async () => {
       try {
@@ -324,6 +329,14 @@ export default function App() {
           }
         } catch (integrityError) {
           console.warn("[App] App Integrity not available:", integrityError);
+        }
+
+        // Register background cache refresh (best-effort)
+        try {
+          const cacheModule = await import('./src/services/cache');
+          await cacheModule.registerBackgroundCacheRefresh();
+        } catch (bgError) {
+          console.warn("[App] Background cache refresh registration failed:", bgError);
         }
       } catch (error) {
         console.error("[App] Failed to initialize services:", error);
@@ -491,7 +504,6 @@ export default function App() {
                         )}
                       </SafeAreaFullscreen>
                     ) : (
-                      <SafeAreaFullscreen>
                         <NavigationContainer
                           ref={navigationRef}
                           linking={{
@@ -576,126 +588,133 @@ export default function App() {
                           }
                           screenOptions={{ headerShown: false }}
                           initialRouteName={
-                            isAuthenticated && initialDeepLink
-                              ? undefined
-                              : isAuthenticated
-                                ? "Root"
-                                : hasSeenOnboarding === false
-                                  ? "Onboarding"
-                                  : "PhoneNumber"
+                            isAuthenticated
+                              ? "Root"
+                              : hasSeenOnboarding === false
+                                ? "Onboarding"
+                                : "PhoneNumber"
                           }
                         >
                           {isAuthenticated ? (
                             <>
-                              <Stack.Screen
-                                name="Root"
-                                component={BottomTabNavigator}
-                              />
-                              <Stack.Screen
-                                name="Search"
-                                component={SearchScreen}
-                              />
-                              <Stack.Screen
-                                name="Home"
-                                component={HomeScreen}
-                              />
-                              <Stack.Screen
-                                name="SettingsScreen"
-                                component={SettingsScreen}
-                              />
-                              <Stack.Screen
-                                name="ProfilePictureScreen"
-                                component={ProfilePictureScreen}
-                              />
-                              <Stack.Screen
-                                name="MyWalletScreen"
-                                component={MyWalletScreen}
-                              />
-                              <Stack.Screen
-                                name="HelpAndFeedbackScreen"
-                                component={HelpAndFeedbackScreen}
-                              />
-                              <Stack.Screen
-                                name="MembershipScreen"
-                                component={MembershipScreen}
-                              />
-                              <Stack.Screen
-                                name="MembershipList"
-                                component={MembershipList}
-                              />
-                              <Stack.Screen
-                                name="DetailedMembershipScreen"
-                                component={DetailedMembershipScreen}
-                              />
-                              <Stack.Screen
-                                name="TransactionHistoryScreen"
-                                component={TransactionHistoryScreen}
-                              />
-                              <Stack.Screen
-                                name="EpisodeEntryScreen"
-                                component={EpisodeEntryScreen}
-                              />
-                              <Stack.Screen
-                                name="TrailerEntryScreen"
-                                component={TrailerEntryScreen}
-                              />
-                              <Stack.Screen
-                                name="VideoFeedScreen"
-                                component={VideoFeedScreen}
-                                options={{
-                                  contentStyle: { backgroundColor: "#000" },
-                                  animation: "fade",
-                                  animationDuration: 150,
-                                }}
-                              />
-                              <Stack.Screen
-                                name="VerificationSuccessScreen"
-                                component={VerificationSuccessScreen}
-                              />
-                              <Stack.Screen
-                                name="SelectLanguageScreen"
-                                component={SelectLanguageScreen}
-                              />
-                              <Stack.Screen
-                                name="SupportTicketScreen"
-                                component={SupportTicketScreen}
-                              />
-                              <Stack.Screen
-                                name="HelpAndFeedback"
-                                component={HelpAndFeedbackScreen}
-                              />
-                              <Stack.Screen
-                                name="FAQScreen"
-                                component={FAQScreen}
-                              />
-                              <Stack.Screen
-                                name="MyTicketsScreen"
-                                component={MyTicketsScreen}
-                              />
-                              <Stack.Screen
-                                name="TicketDetailsScreen"
-                                component={TicketDetailsScreen}
-                              />
-                              <Stack.Screen
-                                name="ChatScreen"
-                                component={ChatScreen}
-                              />
+                              {/* Full-screen group: no safe area — screen handles its own insets */}
+                              <Stack.Group screenOptions={{ contentStyle: { backgroundColor: '#000' } }}>
+                                <Stack.Screen
+                                  name="VideoFeedScreen"
+                                  component={VideoFeedScreen}
+                                  options={{
+                                    animation: "fade",
+                                    animationDuration: 150,
+                                  }}
+                                />
+                              </Stack.Group>
 
-                              <Stack.Screen
-                                name="RewardsScreen"
-                                component={RewardsScreen}
-                              />
-                              <Stack.Screen
-                                name="ConsumptionRecordsScreen"
-                                component={ConsumptionRecordsScreen}
-                              />
-                              <Stack.Screen
-                                name="OtpVerificationScreen"
-                                component={OtpVerificationScreen}
-                              />
+                              {/* Safe area group: all other screens get SafeAreaFullscreen */}
+                              <Stack.Group screenLayout={({ children }: { children: React.ReactNode }) => (
+                                <SafeAreaFullscreen>{children}</SafeAreaFullscreen>
+                              )}>
+                                <Stack.Screen
+                                  name="Root"
+                                  component={BottomTabNavigator}
+                                />
+                                <Stack.Screen
+                                  name="Search"
+                                  component={SearchScreen}
+                                />
+                                <Stack.Screen
+                                  name="Home"
+                                  component={HomeScreen}
+                                />
+                                <Stack.Screen
+                                  name="SettingsScreen"
+                                  component={SettingsScreen}
+                                />
+                                <Stack.Screen
+                                  name="ProfilePictureScreen"
+                                  component={ProfilePictureScreen}
+                                />
+                                <Stack.Screen
+                                  name="MyWalletScreen"
+                                  component={MyWalletScreen}
+                                />
+                                <Stack.Screen
+                                  name="HelpAndFeedbackScreen"
+                                  component={HelpAndFeedbackScreen}
+                                />
+                                <Stack.Screen
+                                  name="MembershipScreen"
+                                  component={MembershipScreen}
+                                />
+                                <Stack.Screen
+                                  name="MembershipList"
+                                  component={MembershipList}
+                                />
+                                <Stack.Screen
+                                  name="DetailedMembershipScreen"
+                                  component={DetailedMembershipScreen}
+                                />
+                                <Stack.Screen
+                                  name="TransactionHistoryScreen"
+                                  component={TransactionHistoryScreen}
+                                />
+                                <Stack.Screen
+                                  name="EpisodeEntryScreen"
+                                  component={EpisodeEntryScreen}
+                                />
+                                <Stack.Screen
+                                  name="TrailerEntryScreen"
+                                  component={TrailerEntryScreen}
+                                />
+                                <Stack.Screen
+                                  name="VerificationSuccessScreen"
+                                  component={VerificationSuccessScreen}
+                                />
+                                <Stack.Screen
+                                  name="SelectLanguageScreen"
+                                  component={SelectLanguageScreen}
+                                />
+                                <Stack.Screen
+                                  name="SupportTicketScreen"
+                                  component={SupportTicketScreen}
+                                />
+                                <Stack.Screen
+                                  name="HelpAndFeedback"
+                                  component={HelpAndFeedbackScreen}
+                                />
+                                <Stack.Screen
+                                  name="FAQScreen"
+                                  component={FAQScreen}
+                                />
+                                <Stack.Screen
+                                  name="MyTicketsScreen"
+                                  component={MyTicketsScreen}
+                                />
+                                <Stack.Screen
+                                  name="TicketDetailsScreen"
+                                  component={TicketDetailsScreen}
+                                />
+                                <Stack.Screen
+                                  name="ChatScreen"
+                                  component={ChatScreen}
+                                />
+                                <Stack.Screen
+                                  name="RewardsScreen"
+                                  component={RewardsScreen}
+                                />
+                                <Stack.Screen
+                                  name="ConsumptionRecordsScreen"
+                                  component={ConsumptionRecordsScreen}
+                                />
+                                <Stack.Screen
+                                  name="OtpVerificationScreen"
+                                  component={OtpVerificationScreen}
+                                />
+                              </Stack.Group>
                             </>
                           ) : (
-                            <>
+                            <Stack.Group screenLayout={({ children }: { children: React.ReactNode }) => (
+                              <SafeAreaFullscreen>{children}</SafeAreaFullscreen>
+                            )}>
                               <Stack.Screen
                                 name="Onboarding"
                                 component={OnboardingScreen}
@@ -716,11 +735,10 @@ export default function App() {
                                 name="VerificationSuccessScreen"
                                 component={VerificationSuccessScreen}
                               />
-                            </>
+                            </Stack.Group>
                           )}
                         </Stack.Navigator>
                       </NavigationContainer>
-                    </SafeAreaFullscreen>
                   )}
 
                   <AppUpdatePopup

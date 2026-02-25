@@ -36,6 +36,9 @@ from .config import (
 # View-level decorators
 from .decorators import cache_api_response, cache_public_api, cache_user_api
 
+# HTTP Cache-Control headers
+from .headers import CACHE_HEADER_PROFILES, set_cache_headers
+
 # Security features
 from .security import (
     CacheAuditLogger,
@@ -110,4 +113,7 @@ __all__ = [
     "invalidate_user_api_cache",
     "bulk_invalidate_show_caches",
     "bulk_invalidate_user_balances",
+    # HTTP Cache-Control headers
+    "set_cache_headers",
+    "CACHE_HEADER_PROFILES",
 ]

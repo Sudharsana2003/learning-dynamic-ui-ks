@@ -608,21 +608,29 @@ const HomeScreen = () => {
     // Use context as single source of truth for reserved state
     const isCurrentlyReserved = isShowReserved(selectedShow.id);
 
+    // Optimistic context update before API call
+    if (isCurrentlyReserved) {
+      removeReservedShow(selectedShow.id);
+    } else {
+      addReservedShow(selectedShow.id);
+    }
+    setDrawerVisible(false);
+
     try {
       if (isCurrentlyReserved) {
         await deleteReservedShows([selectedShow.id]);
-        removeReservedShow(selectedShow.id);
-        setDrawerVisible(false);
-        // Invalidate MyList cache
-        await myListCacheService.invalidateReserved(cacheScope);
+        await myListCacheService.optimisticRemoveReserved(cacheScope, selectedShow.id);
       } else {
         await reserveShowApi(selectedShow.id);
-        addReservedShow(selectedShow.id);
-        setDrawerVisible(false);
-        // Invalidate MyList cache
-        await myListCacheService.invalidateReserved(cacheScope);
+        await myListCacheService.optimisticAddReserved(cacheScope, selectedShow);
       }
     } catch (e) {
+      // Revert context on failure
+      if (isCurrentlyReserved) {
+        addReservedShow(selectedShow.id);
+      } else {
+        removeReservedShow(selectedShow.id);
+      }
       showPopup({
         title: isCurrentlyReserved
           ? t('home_screen.unreserve_failed_alert_title')

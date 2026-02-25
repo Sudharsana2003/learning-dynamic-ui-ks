@@ -1,5 +1,6 @@
 import React from 'react';
 import { View, TouchableOpacity } from 'react-native';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import GlobalText from '../common/GlobalText';
 import BottomSheet from '../common/BottomSheet';
 import * as Haptics from 'expo-haptics';
@@ -23,6 +24,9 @@ type Props = {
   playbackSpeed: number;
   selectedLanguage: string;
   selectedQuality: string;
+  hideLanguage?: boolean;
+  zoomToFill?: boolean;
+  onZoomToggle?: () => void;
 };
 
 const SettingsModal: React.FC<Props> = ({
@@ -34,53 +38,63 @@ const SettingsModal: React.FC<Props> = ({
   playbackSpeed,
   selectedLanguage,
   selectedQuality,
+  hideLanguage = false,
+  zoomToFill = false,
+  onZoomToggle,
 }) => {
   const { t } = useTranslation();
   const { colors } = useTheme();
 
   return (
-    <BottomSheet visible={visible} onClose={onClose} height={280} containerStyle={{ padding: 16 }}>
+    <BottomSheet
+      visible={visible}
+      onClose={onClose}
+      height={hideLanguage ? 280 : 350}
+      containerStyle={{ padding: 16 }}
+    >
       {/* Header */}
       <GlobalText style={[typography.heading2, { color: colors.text.primary }]}>
         {t('settings_modal.title')}
       </GlobalText>
 
       {/* Audio Language */}
-      <TouchableOpacity
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          paddingVertical: 16,
-          paddingHorizontal: 4,
-          minHeight: 48,
-        }}
-        onPress={() => {
-          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-          onLanguagePress();
-        }}
-        accessibilityRole="button"
-        accessibilityLabel={t('settings_modal.audio_language_accessibility', {
-          language: selectedLanguage,
-        })}
-        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-        activeOpacity={0.7}
-      >
-        <AudioIcon width={22} height={22} style={{ marginRight: 12 }} />
-        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <GlobalText style={[typography.bodyText, { color: colors.text.muted }]}>
-            {t('settings_modal.audio_language')}:
-          </GlobalText>
-          <GlobalText
-            style={[
-              typography.bodyText,
-              { marginLeft: 6, color: colors.text.muted, fontWeight: 'bold' },
-            ]}
-          >
-            {selectedLanguage}
-          </GlobalText>
-        </View>
-        <RightArrowIcon width={22} height={22} style={{ marginLeft: 'auto' }} />
-      </TouchableOpacity>
+      {!hideLanguage && (
+        <TouchableOpacity
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            paddingVertical: 16,
+            paddingHorizontal: 4,
+            minHeight: 48,
+          }}
+          onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            onLanguagePress();
+          }}
+          accessibilityRole="button"
+          accessibilityLabel={t('settings_modal.audio_language_accessibility', {
+            language: selectedLanguage,
+          })}
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          activeOpacity={0.7}
+        >
+          <AudioIcon width={22} height={22} style={{ marginRight: 12 }} />
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <GlobalText style={[typography.bodyText, { color: colors.text.muted }]}>
+              {t('settings_modal.audio_language')}:
+            </GlobalText>
+            <GlobalText
+              style={[
+                typography.bodyText,
+                { marginLeft: 6, color: colors.text.muted, fontWeight: 'bold' },
+              ]}
+            >
+              {selectedLanguage}
+            </GlobalText>
+          </View>
+          <RightArrowIcon width={22} height={22} style={{ marginLeft: 'auto' }} />
+        </TouchableOpacity>
+      )}
 
       {/* Video Quality */}
       <TouchableOpacity
@@ -155,6 +169,59 @@ const SettingsModal: React.FC<Props> = ({
         </View>
         <RightArrowIcon width={20} height={20} style={{ marginLeft: 'auto' }} />
       </TouchableOpacity>
+
+      {/* Zoom Mode */}
+      {onZoomToggle && (
+        <TouchableOpacity
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            paddingVertical: 16,
+            paddingHorizontal: 4,
+            minHeight: 48,
+          }}
+          onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            onZoomToggle();
+          }}
+          accessibilityRole="button"
+          accessibilityLabel={t('settings_modal.zoom_mode_accessibility', {
+            mode: zoomToFill
+              ? t('settings_modal.zoom_fill', 'Fill')
+              : t('settings_modal.zoom_fit', 'Fit'),
+          })}
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          activeOpacity={0.7}
+        >
+          <MaterialCommunityIcons
+            name={zoomToFill ? 'arrow-collapse-all' : 'arrow-expand-all'}
+            size={22}
+            color={colors.text.muted}
+            style={{ marginRight: 12 }}
+          />
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <GlobalText style={[typography.bodyText, { color: colors.text.muted }]}>
+              {t('settings_modal.zoom_mode', 'Zoom')}:
+            </GlobalText>
+            <GlobalText
+              style={[
+                typography.bodyText,
+                { marginLeft: 6, color: colors.text.muted, fontWeight: 'bold' },
+              ]}
+            >
+              {zoomToFill
+                ? t('settings_modal.zoom_fill', 'Fill')
+                : t('settings_modal.zoom_fit', 'Fit')}
+            </GlobalText>
+          </View>
+          <MaterialCommunityIcons
+            name={zoomToFill ? 'arrow-collapse-all' : 'arrow-expand-all'}
+            size={20}
+            color={colors.text.muted}
+            style={{ marginLeft: 'auto' }}
+          />
+        </TouchableOpacity>
+      )}
     </BottomSheet>
   );
 };

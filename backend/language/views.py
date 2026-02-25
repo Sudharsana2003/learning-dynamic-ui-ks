@@ -10,7 +10,7 @@ from .serializers import LanguageSerializer
 @permission_classes([IsAuthenticated])
 def get_languages(request):
     """Get languages available for video/episode content (for audio language selection)"""
-    languages = Language.objects.filter(is_audio_supported=True)
+    languages = Language.objects.filter(is_audio_supported=True, is_active=True)
     serializer = LanguageSerializer(languages, many=True, context={"request": request})
     return Response(serializer.data)
 
@@ -19,6 +19,6 @@ def get_languages(request):
 @permission_classes([IsAuthenticated])
 def get_translation_languages(request):
     """Get languages with translation support (for app UI selection)"""
-    languages = Language.objects.filter(is_translation_supported=True)
+    languages = Language.objects.filter(is_translation_supported=True, is_active=True)
     serializer = LanguageSerializer(languages, many=True, context={"request": request})
     return Response(serializer.data)

@@ -1,6 +1,12 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { FlatList, ViewToken, Dimensions } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import {
+  FlatList,
+  ViewToken,
+  Dimensions,
+  NativeSyntheticEvent,
+  NativeScrollEvent,
+} from 'react-native';
+import { useSharedValue } from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
 import type { Episode } from './useEpisodeData';
 import { useScrollRestriction } from './useScrollRestriction';
@@ -14,12 +20,31 @@ export const useVideoFeedNavigation = (episodes: Episode[], selectedEpisodeId?: 
   };
 
   const [activeIndex, setActiveIndex] = useState(() => getInitialIndex());
-  const [hasOpenModal, setHasOpenModal] = useState(false);
-  const [isPinching, setIsPinching] = useState(false);
+  const isPinchingShared = useSharedValue(false);
   const flatListRef = useRef<FlatList<Episode>>(null);
   const hasInitialized = useRef(false);
   const isInitialScrolling = useRef(false);
+  const scrollActiveIndexRef = useRef(activeIndex);
   const [isReadyForInteraction, setIsReadyForInteraction] = useState(false);
+
+  // Gate pinch on whether the active video has loaded.
+  // Users can always scroll freely — pinch still needs video loaded.
+  const [activeVideoLoaded, setActiveVideoLoaded] = useState(false);
+
+  // Reset loaded state when active episode changes
+  useEffect(() => {
+    setActiveVideoLoaded(false);
+  }, [activeIndex]);
+
+  const handleVideoLoaded = useCallback(() => {
+    setActiveVideoLoaded(true);
+  }, []);
+
+  // SharedValue gate for pinch — mirrors activeVideoLoaded on UI thread
+  const pinchAllowedShared = useSharedValue(false);
+  useEffect(() => {
+    pinchAllowedShared.value = activeVideoLoaded;
+  }, [activeVideoLoaded, pinchAllowedShared]);
 
   useEffect(() => {
     isInitialScrolling.current = false;
@@ -67,6 +92,11 @@ export const useVideoFeedNavigation = (episodes: Episode[], selectedEpisodeId?: 
     }
   }, [episodes, selectedEpisodeId, activeIndex]);
 
+  // Keep scrollActiveIndexRef in sync when activeIndex changes externally
+  useEffect(() => {
+    scrollActiveIndexRef.current = activeIndex;
+  }, [activeIndex]);
+
   const handleSelectEpisode = useCallback(
     (episodeId: number) => {
       const index = episodes.findIndex((e) => e.id === episodeId);
@@ -76,6 +106,7 @@ export const useVideoFeedNavigation = (episodes: Episode[], selectedEpisodeId?: 
 
         const shouldAnimate = distance <= 1;
 
+        scrollActiveIndexRef.current = index;
         flatListRef.current?.scrollToIndex({
           index,
           animated: shouldAnimate,
@@ -113,37 +144,109 @@ export const useVideoFeedNavigation = (episodes: Episode[], selectedEpisodeId?: 
   };
 
   // Calculate item height for scroll restriction
-  const insets = useSafeAreaInsets();
   const { height } = Dimensions.get('window');
-  const itemHeight = height - insets.top - insets.bottom;
+  const itemHeight = height;
+  const headerHeight = itemHeight;
 
   // Use scroll restriction hook:
-  // 1. Prevent multi-episode swiping for ALL episodes (one swipe = one episode max)
-  // 2. Block forward navigation completely if current episode is locked
-  const { onScroll, onScrollBeginDrag, onScrollEndDrag, onMomentumScrollEnd } =
+  // 1. Locked episode snap-back after momentum settles
+  const { onScroll: onScrollRestriction, onMomentumScrollEnd: onMomentumScrollEndRestriction } =
     useScrollRestriction(
       episodes,
       activeIndex,
       flatListRef,
       (episode) => episode.locked === true, // Only restrict forward for locked episodes
-      itemHeight
+      itemHeight,
+      headerHeight
     );
+
+  // Midpoint-based active index switching (Instagram Reels behavior).
+  // Computes which video occupies the center of the screen during scroll
+  // and updates activeIndex immediately at the 50% boundary.
+  // Debounced to prevent rapid isNextVideo flipping that causes concurrent
+  // replaceAsync calls on multiple players → native OOM crash on Android.
+  const pendingIndexRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const onScroll = useCallback(
+    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+      // Run scroll restriction logic first
+      onScrollRestriction(event);
+
+      // Skip during initial programmatic scroll
+      if (isInitialScrolling.current) return;
+
+      const scrollY = event.nativeEvent.contentOffset.y;
+
+      // Clamp scroll so user only sees the text half of boundary pages.
+      // Header: text is in bottom half → allow scrolling down to headerHeight/2
+      // Footer: text is in top half → allow scrolling up to last episode + half page
+      const minScroll = headerHeight / 4;
+      const maxScroll = headerHeight + (episodes.length - 1) * itemHeight + headerHeight / 4;
+      if (scrollY < minScroll || scrollY > maxScroll) {
+        flatListRef.current?.scrollToOffset({
+          offset: Math.max(minScroll, Math.min(scrollY, maxScroll)),
+          animated: false,
+        });
+        return;
+      }
+
+      const midpointIndex = Math.round((scrollY - headerHeight) / itemHeight);
+      const clampedIndex = Math.max(0, Math.min(midpointIndex, episodes.length - 1));
+
+      if (clampedIndex === scrollActiveIndexRef.current) return;
+
+      // Only allow ±1 transitions — pagingEnabled handles single-page snapping
+      if (Math.abs(clampedIndex - scrollActiveIndexRef.current) > 1) return;
+
+      scrollActiveIndexRef.current = clampedIndex;
+
+      // Debounce the React state update so rapid scrolling doesn't flip
+      // isNextVideo across multiple VideoScreen instances simultaneously.
+      if (pendingIndexRef.current) clearTimeout(pendingIndexRef.current);
+      pendingIndexRef.current = setTimeout(() => {
+        pendingIndexRef.current = null;
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        setActiveIndex(clampedIndex);
+      }, 80);
+    },
+    [onScrollRestriction, episodes.length, itemHeight, headerHeight]
+  );
+
+  const onMomentumScrollEnd = useCallback(
+    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+      // Run locked-episode restriction first
+      onMomentumScrollEndRestriction(event);
+
+      const scrollY = event.nativeEvent.contentOffset.y;
+
+      // Snap back immediately if paging landed on a boundary page
+      if (scrollY < headerHeight) {
+        flatListRef.current?.scrollToIndex({ index: 0, animated: true });
+        return;
+      }
+
+      const lastEpisodeOffset = headerHeight + (episodes.length - 1) * itemHeight;
+      if (scrollY > lastEpisodeOffset) {
+        flatListRef.current?.scrollToIndex({
+          index: Math.max(0, episodes.length - 1),
+          animated: true,
+        });
+      }
+    },
+    [onMomentumScrollEndRestriction, headerHeight, episodes.length, itemHeight]
+  );
 
   return {
     activeIndex,
-    hasOpenModal,
-    setHasOpenModal,
-    isPinching,
-    handlePinchStart: () => setIsPinching(true),
-    handlePinchEnd: () => setIsPinching(false),
+    isPinchingShared,
+    pinchAllowedShared,
+    handleVideoLoaded,
     flatListRef,
     handleSelectEpisode,
     onViewableItemsChanged,
     viewabilityConfig,
     isInitializing: !hasInitialized.current,
     onScroll,
-    onScrollBeginDrag,
-    onScrollEndDrag,
     onMomentumScrollEnd,
   };
 };

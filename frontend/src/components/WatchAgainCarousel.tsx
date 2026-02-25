@@ -148,9 +148,11 @@ export const WatchAgainCarousel: React.FC<WatchAgainCarouselProps> = ({
                   style={[styles.episodeOverlay, { backgroundColor: colors.background.secondary }]}
                 >
                   <GlobalText style={[styles.restartEpisodeText, { color: colors.text.primary }]}>
-                    {t('home_screen.restart_episode', {
-                      episode: item.first_episode.episode_number,
-                    })}
+                    {(item.season_count ?? 0) > 1 && item.first_episode.season_number
+                      ? `Restart: S${item.first_episode.season_number} E${item.first_episode.episode_number}`
+                      : t('home_screen.restart_episode', {
+                          episode: item.first_episode.episode_number,
+                        })}
                   </GlobalText>
                 </View>
               </View>

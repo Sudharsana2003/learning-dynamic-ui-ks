@@ -216,13 +216,15 @@ Frontend cache uses MMKV via `CacheStore` for persistent TTL-based caching:
 ```typescript
 // Cache architecture: services/cache/
 // MMKVStorage.ts  → MMKV instance (id: 'ks-cache'), Map fallback for Expo Go
-// CacheStore.ts   → TTL, ETag, custom LRU eviction
+// CacheStore.ts   → TTL, ETag, custom LRU eviction, setIfNoOptimisticLock
 // HomeCacheService.ts → home screen data orchestration
 // MyListCacheService.ts → my list data orchestration
+// ShowCacheService.ts → episode list caching with optimistic lock
 
 // Reading/writing cache entries
 const entry = await cacheStore.getEntry<T>(key);    // sync MMKV read under async API
 await cacheStore.setEntry(key, { data, timestamp, ttlMs, etag });
+await cacheStore.setIfNoOptimisticLock(key, entry);  // blocks if optimistic write active
 cacheStore.evictIfNeeded();  // LRU eviction when >50MB
 ```
 **Key rules:**
@@ -230,6 +232,9 @@ cacheStore.evictIfNeeded();  // LRU eviction when >50MB
 - Stream cache keys MUST include language: `` `${episodeId}_${languageCode || 'default'}` ``
 - `useVideoCache` uses adaptive prefetch: 65% (<3min), 80% (<10min), 90% (10+min)
 - `EpisodesModalEnhanced` uses module-level `Map` cache for show episodes (survives unmount)
+- `useEpisodeData` uses `ShowCacheService` for MMKV-backed episode list caching
+- Episode unlock uses optimistic lock: `markEpisodeUnlocked` writes `locked: false` to MMKV via `setEntry`, fetch responses blocked by `setIfNoOptimisticLock` until `cacheUntil` expires
+- Cross-device unlock detection: when playback API returns `has_access: true` for a `locked: true` episode, `reconcileUnlock` busts the stale MMKV cache and fixes React state
 
 ### 10. Video Feed Prefetch & Pre-Warm Strategy
 The vertical video feed uses a 2-stage prefetch to minimize loading delay:
@@ -288,10 +293,11 @@ frontend/src/services/cache/
 ├── cachePolicies.ts      # TTL configs, foreground refresh policies
 ├── HomeCacheService.ts   # Home screen: genres, sections, continue watching, watch again
 ├── MyListCacheService.ts # My list: bookmarks, reserved shows
+├── ShowCacheService.ts   # Episode list: MMKV cache, optimistic unlock, cross-device reconciliation
 ├── etag.ts               # ETag header helpers for conditional requests
 └── index.ts              # Public exports
 
 frontend/src/hooks/
 ├── useVideoCache.ts      # Stream + metadata caching with language-aware keys
-└── useEpisodeData.ts     # Episode list fetching for video feed
+└── useEpisodeData.ts     # Episode list via ShowCacheService, optimistic + reconcile unlock
 ```

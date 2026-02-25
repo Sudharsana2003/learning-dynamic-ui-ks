@@ -1,5 +1,6 @@
 export interface Show {
   episode_count: number;
+  season_count?: number;
   reserved_count: number;
   id: number;
   title: string;

@@ -111,13 +111,18 @@ const EnhancedShowCard = React.memo(function EnhancedShowCard({
           </Pressable>
         )}
 
-        {/* Episode count badge on image (subtle) */}
+        {/* Episode/season count badge on image (subtle) */}
         {show.episode_count > 0 ? (
           <View style={[styles.episodeBadge, { backgroundColor: colors.background.secondary }]}>
             <GlobalText style={[styles.episodeBadgeText, { color: colors.text.primary }]}>
-              {show.episode_count === 1
-                ? t('home_screen.episode_count', { count: show.episode_count })
-                : t('home_screen.episode_count_plural', { count: show.episode_count })}
+              {(show.season_count ?? 0) > 1
+                ? t('home_screen.season_count', {
+                    count: show.season_count,
+                    defaultValue: `${show.season_count} Seasons`,
+                  })
+                : show.episode_count === 1
+                  ? t('home_screen.episode_count', { count: show.episode_count })
+                  : t('home_screen.episode_count_plural', { count: show.episode_count })}
             </GlobalText>
           </View>
         ) : null}

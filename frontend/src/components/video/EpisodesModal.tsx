@@ -20,6 +20,7 @@ type Episode = {
   id: number;
   name: string;
   episode_number?: number;
+  season_number?: number;
   video_duration?: string;
   unlock_time?: any;
   coin_cost?: number;
@@ -38,6 +39,20 @@ type Props = {
   onRefreshEpisodes?: () => void; // Callback to refresh episodes list
   refreshPlaybackData?: (episodeId: number) => Promise<void>; // Callback to refresh playback data
 };
+
+/** Compute per-season episode label like "S1 · E2" or just "E2" for single-season */
+function getEpisodeLabelInList(item: Episode, index: number, episodes: Episode[]): string {
+  const hasMultipleSeasons = episodes.some(
+    (e) => e.season_number !== undefined && e.season_number !== episodes[0]?.season_number
+  );
+
+  if (hasMultipleSeasons && item.season_number !== undefined) {
+    const seasonEps = episodes.filter((e) => e.season_number === item.season_number);
+    const posInSeason = seasonEps.findIndex((e) => e.id === item.id) + 1;
+    return `S${item.season_number} · E${posInSeason}`;
+  }
+  return `E${index + 1}`;
+}
 
 const EpisodesModal: React.FC<Props> = ({
   visible,
@@ -205,7 +220,7 @@ const EpisodesModal: React.FC<Props> = ({
         <FlatList
           data={episodes}
           keyExtractor={(item) => item.id.toString()}
-          renderItem={({ item }) => {
+          renderItem={({ item, index }) => {
             const locked = item.locked ?? false; // Use locked field from backend
             return (
               <TouchableOpacity
@@ -235,7 +250,7 @@ const EpisodesModal: React.FC<Props> = ({
                 {/* Title & Info */}
                 <View style={{ flex: 1 }}>
                   <GlobalText style={[typography.bodyText, { color: colors.text.primary }]}>
-                    {`Ep ${item?.episode_number} - "${item?.name}"`}
+                    {`${getEpisodeLabelInList(item, index, episodes)} - "${item?.name}"`}
                   </GlobalText>
 
                   {/* Duration or lock info */}

@@ -22,6 +22,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import apiClient from '../api/apiClient';
 import i18n from '../i18n';
 import { resolveAppLanguage } from '../utils/systemLanguage';
+import { registerSuperProperties } from '../services/posthog';
 
 interface UserProfile {
   id: string;
@@ -55,6 +56,8 @@ interface UserPreferencesContextType {
   updateProfileImage: (imageUri: string | null) => Promise<void>;
   setAutoUnlockEnabled: (enabled: boolean) => void;
   autoUnlockEnabled: boolean;
+  zoomToFill: boolean;
+  setZoomToFill: (enabled: boolean) => void;
 }
 
 const UserPreferencesContext = createContext<UserPreferencesContextType | undefined>(undefined);
@@ -76,6 +79,7 @@ export const UserPreferencesProvider: React.FC<UserPreferencesProviderProps> = (
   const [translationLanguages, setTranslationLanguages] = useState<Array<any>>([]);
   const [resolvedAppLanguage, setResolvedAppLanguage] = useState<string>('en');
   const [autoUnlockEnabled, setAutoUnlockEnabledState] = useState<boolean>(false);
+  const [zoomToFill, setZoomToFillState] = useState<boolean>(false);
 
   // Centralized function to resolve and apply language
   const resolveAndApplyLanguage = useCallback(
@@ -115,6 +119,10 @@ export const UserPreferencesProvider: React.FC<UserPreferencesProviderProps> = (
 
         const storedLanguage = await AsyncStorage.getItem('userLanguages'); // audio
         const storedAppLang = await AsyncStorage.getItem('appUiLanguage'); // UI (can be 'system_default' or null)
+        const storedZoomToFill = await AsyncStorage.getItem('zoomToFill');
+        if (storedZoomToFill === 'true') {
+          setZoomToFillState(true);
+        }
 
         if (storedLanguage) {
           setSelectedLanguageState(storedLanguage);
@@ -326,6 +334,19 @@ export const UserPreferencesProvider: React.FC<UserPreferencesProviderProps> = (
     }
   }, []);
 
+  const setZoomToFill = useCallback((enabled: boolean) => {
+    setZoomToFillState(enabled);
+    AsyncStorage.setItem('zoomToFill', enabled ? 'true' : 'false');
+    registerSuperProperties({ zoom_to_fill: enabled });
+  }, []);
+
+  // Register initial zoom super property once loaded
+  useEffect(() => {
+    if (!isLoading) {
+      registerSuperProperties({ zoom_to_fill: zoomToFill });
+    }
+  }, [isLoading]); // Only on initial load
+
   // Update profile image (upload new or delete)
   const updateProfileImage = useCallback(async (imageUri: string | null) => {
     try {
@@ -391,6 +412,8 @@ export const UserPreferencesProvider: React.FC<UserPreferencesProviderProps> = (
         updateProfileImage,
         autoUnlockEnabled,
         setAutoUnlockEnabled,
+        zoomToFill,
+        setZoomToFill,
       }}
     >
       {children}

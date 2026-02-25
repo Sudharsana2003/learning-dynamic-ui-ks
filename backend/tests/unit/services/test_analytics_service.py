@@ -259,8 +259,8 @@ class ViewMetricsModelTestCase(TestCase):
 
     def test_views_today_calculation(self):
         """Test views_today is calculated correctly"""
-        # Create events today
-        today = timezone.now()
+        # Pin to midday to avoid midnight boundary issues in CI
+        today = timezone.now().replace(hour=12, minute=0, second=0, microsecond=0)
         for i in range(3):
             AnalyticsEvent.objects.create(
                 event_type="episode_view",

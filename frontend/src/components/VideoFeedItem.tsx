@@ -1,10 +1,36 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { View, Dimensions } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import type { SharedValue } from 'react-native-reanimated';
 import VideoScreen from '../screens/VideoScreen';
 import type { Episode } from '../hooks/useEpisodeData';
 
 const { height } = Dimensions.get('window');
+
+/** Compute season-aware episode label.
+ *  Multi-season: { season: "S1", position: "1/3" } → displayed as "S1 E. 1/3"
+ *  Single-season: { position: "1/6" } → displayed as "E. 1/6"
+ */
+function getEpisodeLabel(
+  episode: Episode,
+  episodes: Episode[]
+): { season?: string; position: string } {
+  const seasonNum = episode.season_number;
+  const hasMultipleSeasons = episodes.some(
+    (e) => e.season_number !== undefined && e.season_number !== episodes[0]?.season_number
+  );
+
+  const seasonEpisodes =
+    seasonNum !== undefined ? episodes.filter((e) => e.season_number === seasonNum) : episodes;
+
+  const indexInSeason = seasonEpisodes.findIndex((e) => e.id === episode.id);
+  const positionInSeason = (indexInSeason >= 0 ? indexInSeason : 0) + 1;
+  const seasonTotal = seasonEpisodes.length;
+
+  return {
+    season: hasMultipleSeasons && seasonNum !== undefined ? `S${seasonNum}` : undefined,
+    position: `${positionInSeason}/${seasonTotal}`,
+  };
+}
 
 interface VideoFeedItemProps {
   episode: Episode;
@@ -13,9 +39,10 @@ interface VideoFeedItemProps {
   episodes: Episode[];
   onSelectEpisode: (episodeId: number) => void;
   onRefreshEpisodes: () => Promise<void>;
-  onModalStateChange: (hasModal: boolean) => void;
-  onPinchStart?: () => void;
-  onPinchEnd?: () => void;
+  markEpisodeUnlocked: (episodeId: number) => void;
+  isPinchingShared?: SharedValue<boolean>;
+  pinchAllowedShared?: SharedValue<boolean>;
+  onVideoLoaded?: () => void;
   episodePlayback?: any;
   refreshPlaybackData: (episodeId: number) => Promise<void>;
   isLoadingEpisodes?: boolean;
@@ -25,7 +52,8 @@ interface VideoFeedItemProps {
   rewindSeconds?: number;
   // Video cache functions (shared across all videos)
   getStreamData: (episodeId: number, languageCode?: string) => Promise<any>;
-  getCachedStream: (episodeId: number) => any | null;
+  getCachedStream: (episodeId: number, languageCode?: string) => any | null;
+  setCachedStream: (episodeId: number, streamData: any, languageCode?: string) => void;
   getMetadata: (episodeId: number) => Promise<any>;
   getCachedMetadata: (episodeId: number) => any | null;
   prefetchNextEpisodes: (
@@ -34,7 +62,11 @@ interface VideoFeedItemProps {
     count?: number,
     delayMs?: number
   ) => void;
-  prefetchStreamForNextEpisode: (currentEpisodeId: number, allEpisodes: any[]) => Promise<void>;
+  prefetchStreamForNextEpisode: (
+    currentEpisodeId: number,
+    allEpisodes: any[],
+    languageCode?: string
+  ) => Promise<void>;
   showBookmarkState: { showId: number; isBookmarked: boolean } | null;
   setShowBookmarkState: React.Dispatch<
     React.SetStateAction<{ showId: number; isBookmarked: boolean } | null>
@@ -49,9 +81,10 @@ const VideoFeedItem: React.FC<VideoFeedItemProps> = React.memo(
     episodes,
     onSelectEpisode,
     onRefreshEpisodes,
-    onModalStateChange,
-    onPinchStart,
-    onPinchEnd,
+    markEpisodeUnlocked,
+    isPinchingShared,
+    pinchAllowedShared,
+    onVideoLoaded,
     episodePlayback,
     refreshPlaybackData,
     isLoadingEpisodes = false,
@@ -60,6 +93,7 @@ const VideoFeedItem: React.FC<VideoFeedItemProps> = React.memo(
     rewindSeconds,
     getStreamData,
     getCachedStream,
+    setCachedStream,
     getMetadata,
     getCachedMetadata,
     prefetchNextEpisodes,
@@ -67,12 +101,16 @@ const VideoFeedItem: React.FC<VideoFeedItemProps> = React.memo(
     showBookmarkState,
     setShowBookmarkState,
   }) => {
-    const insets = useSafeAreaInsets();
-    const safeHeight = height - insets.top - insets.bottom;
+    const safeHeight = height;
     // Don't mark as active during initialization to prevent showing loading state for wrong episode
     const isActive = !isInitializing && index === activeIndex;
     // Only the immediately next video should pre-warm its player (avoids OOM from multiple players)
     const isNextVideo = !isInitializing && index === activeIndex + 1;
+
+    const { season: seasonPrefix, position: episodePosition } = useMemo(
+      () => getEpisodeLabel(episode, episodes),
+      [episode, episodes]
+    );
 
     return (
       <View
@@ -87,20 +125,22 @@ const VideoFeedItem: React.FC<VideoFeedItemProps> = React.memo(
           episodePlayback={episodePlayback}
           isActive={isActive}
           isNextVideo={isNextVideo}
-          currentEpisodeNumber={episode?.episode_number || index + 1}
-          episodesLength={episodes.length}
+          seasonPrefix={seasonPrefix}
+          episodePosition={episodePosition}
           episodes={episodes}
           onSelectEpisode={onSelectEpisode}
           onRefreshEpisodes={onRefreshEpisodes}
+          markEpisodeUnlocked={markEpisodeUnlocked}
           refreshPlaybackData={refreshPlaybackData}
-          onModalStateChange={onModalStateChange}
-          onPinchStart={onPinchStart}
-          onPinchEnd={onPinchEnd}
+          isPinchingShared={isPinchingShared}
+          pinchAllowedShared={pinchAllowedShared}
+          onVideoLoaded={isActive ? onVideoLoaded : undefined}
           isLoadingEpisodes={isLoadingEpisodes}
           isLoadingPlayback={isLoadingPlayback}
           rewindSeconds={rewindSeconds}
           getStreamData={getStreamData}
           getCachedStream={getCachedStream}
+          setCachedStream={setCachedStream}
           getMetadata={getMetadata}
           getCachedMetadata={getCachedMetadata}
           prefetchNextEpisodes={prefetchNextEpisodes}

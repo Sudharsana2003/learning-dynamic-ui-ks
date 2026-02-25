@@ -22,6 +22,12 @@ CACHE_ENV_PREFIX: Final[str] = CACHE_KEY_PREFIXES.get(ENVIRONMENT, "test")
 CACHE_TTL_API_RESPONSE: Final[int] = 3600  # 1 hour
 CACHE_TTL_SERVICE_LAYER: Final[int] = 3600  # 1 hour
 
+# Endpoint-specific TTLs (in seconds)
+CACHE_TTL_GENRES: Final[int] = 86400  # 24 hours - genres rarely change
+CACHE_TTL_EPISODES: Final[int] = 1800  # 30 min - includes user-specific locked status
+CACHE_TTL_TRAILERS: Final[int] = 3600  # 1 hour - promotional content
+CACHE_TTL_RESERVATIONS: Final[int] = 1800  # 30 min - user-specific
+
 # ============================================================================
 # Cache Version Management
 # ============================================================================
@@ -58,7 +64,7 @@ ENABLE_CACHE_WARMING: Final[bool] = (
 )
 
 # Number of "hot" shows to warm on startup (most viewed/popular)
-CACHE_WARMING_SHOW_COUNT: Final[int] = 10
+CACHE_WARMING_SHOW_COUNT: Final[int] = 50
 
 # Enable cache metrics collection (for Prometheus/monitoring)
 ENABLE_CACHE_METRICS: Final[bool] = (

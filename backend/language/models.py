@@ -14,6 +14,10 @@ class Language(models.Model):
         default=True,
         help_text="Whether this language has audio/video content available",
     )
+    is_active = models.BooleanField(
+        default=True,
+        help_text="Whether this language is currently available for use",
+    )
 
     class Meta:
         verbose_name = "Language"

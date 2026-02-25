@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import { View, TouchableOpacity, Alert, Image, Animated } from 'react-native';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { View, TouchableOpacity, Alert, Image } from 'react-native';
 import GlobalText from '../common/GlobalText';
 import BottomSheet from '../common/BottomSheet';
 import { useTranslation } from 'react-i18next';
@@ -7,7 +7,7 @@ import RatingIcon from '@assets/videoPlayer/episodeDrawerIcons/RatingIcon.svg';
 import RightArrow from '@assets/videoPlayer/episodeDrawerIcons/RightArrow.svg';
 import SynopsisTab from './SynopsisTab';
 import EpisodesTab from './EpisodesTab';
-import SeasonPickerView from './SeasonPickerView';
+
 import { useUserBalance } from '../../contexts/UserBalanceContext';
 import { getShowEpisodes } from '../../api/video';
 import { typography } from 'theme/typography';
@@ -15,10 +15,7 @@ import { useTheme } from '../../contexts/ThemeContext';
 import { Episode, Season, ShowData } from '../../types/episode';
 
 // Module-level cache — survives component unmount/remount
-const showEpisodesCache = new Map<
-  number,
-  { show: ShowData | null; seasons: Season[]; total_episodes: number }
->();
+const showEpisodesCache = new Map<number, { show: ShowData | null; seasons: Season[] }>();
 
 type Props = {
   visible: boolean;
@@ -31,6 +28,7 @@ type Props = {
   selectedSeasonNumberProp?: number;
   onShowPress?: (showId: number) => void;
   coinSystemEnabled?: boolean;
+  initialTab?: 'synopsis' | 'episodes';
 };
 
 const EpisodesModalEnhanced: React.FC<Props> = ({
@@ -44,6 +42,7 @@ const EpisodesModalEnhanced: React.FC<Props> = ({
   selectedSeasonNumberProp,
   onShowPress,
   coinSystemEnabled = true,
+  initialTab = 'episodes',
 }) => {
   const { t } = useTranslation();
   const { colors } = useTheme();
@@ -56,20 +55,22 @@ const EpisodesModalEnhanced: React.FC<Props> = ({
   // API data states
   const [showData, setShowData] = useState<ShowData | null>(null);
   const [seasons, setSeasons] = useState<Season[]>([]);
-  const [totalEpisodes, setTotalEpisodes] = useState(0);
 
-  // Season picker state
-  const [seasonPickerVisible, setSeasonPickerVisible] = useState(false);
-  const seasonPickerSlideAnim = useRef(new Animated.Value(500)).current;
+  // Derive episode count from actual episode list — never trust backend total_episodes
+  // which may include hidden/non-streamable episodes
+  const totalEpisodes = useMemo(
+    () => seasons.reduce((sum, s) => sum + (s.episodes?.length || 0), 0),
+    [seasons]
+  );
 
   const { balance: userBalance, refreshBalance, spendCoins: deductCoins } = useUserBalance();
 
   useEffect(() => {
     if (visible) {
-      setSelectedTab('episodes');
+      setSelectedTab(initialTab);
       // Don't pause video - let it continue playing while browsing episodes
     }
-  }, [visible]);
+  }, [visible, initialTab]);
 
   // Fetch episodes data when modal opens — use module cache to avoid redundant calls
   useEffect(() => {
@@ -78,7 +79,6 @@ const EpisodesModalEnhanced: React.FC<Props> = ({
       if (cached) {
         setShowData(cached.show);
         setSeasons(cached.seasons);
-        setTotalEpisodes(cached.total_episodes);
       } else {
         fetchShowEpisodes();
       }
@@ -124,7 +124,6 @@ const EpisodesModalEnhanced: React.FC<Props> = ({
         // Ensure data has the expected structure
         setShowData(data?.show || null);
         setSeasons(Array.isArray(data?.seasons) ? data.seasons : []);
-        setTotalEpisodes(data?.total_episodes || 0);
 
         // Set initial season to first available (only on initial load)
         if (
@@ -140,7 +139,6 @@ const EpisodesModalEnhanced: React.FC<Props> = ({
         showEpisodesCache.set(showId, {
           show: data?.show || null,
           seasons: Array.isArray(data?.seasons) ? data.seasons : [],
-          total_episodes: data?.total_episodes || 0,
         });
       } catch (error) {
         console.error('Failed to fetch show episodes:', error);
@@ -157,7 +155,6 @@ const EpisodesModalEnhanced: React.FC<Props> = ({
         if (!isRefresh) {
           setShowData(null);
           setSeasons([]);
-          setTotalEpisodes(0);
         }
       } finally {
         setIsLoading(false);
@@ -201,26 +198,6 @@ const EpisodesModalEnhanced: React.FC<Props> = ({
     } else {
       onEpisodePress(item);
     }
-  };
-
-  const showSeasonPicker = () => {
-    setSeasonPickerVisible(true);
-    Animated.spring(seasonPickerSlideAnim, {
-      toValue: 0,
-      useNativeDriver: true,
-      tension: 65,
-      friction: 11,
-    }).start();
-  };
-
-  const hideSeasonPicker = () => {
-    Animated.timing(seasonPickerSlideAnim, {
-      toValue: 500,
-      duration: 250,
-      useNativeDriver: true,
-    }).start(() => {
-      setSeasonPickerVisible(false);
-    });
   };
 
   const handleSelectSeason = (seasonNumber: number) => {
@@ -394,6 +371,7 @@ const EpisodesModalEnhanced: React.FC<Props> = ({
           <EpisodesTab
             currentSeason={currentSeason}
             selectedSeasonNumber={selectedSeasonNumber}
+            totalSeasons={displaySeasons.length}
             isRefreshing={isRefreshing}
             isLoading={isLoading}
             hasError={hasError}
@@ -402,22 +380,11 @@ const EpisodesModalEnhanced: React.FC<Props> = ({
             onRefresh={() => fetchShowEpisodes(true)}
             onRetry={() => fetchShowEpisodes(false)}
             onEpisodePress={handleEpisodePress}
-            onSeasonSelectorPress={showSeasonPicker}
+            seasons={displaySeasons}
+            onSeasonChange={handleSelectSeason}
           />
         )}
       </View>
-
-      {/* Season Picker View - slides up from bottom */}
-      {seasonPickerVisible && (
-        <SeasonPickerView
-          visible={seasonPickerVisible}
-          seasons={displaySeasons}
-          selectedSeasonNumber={selectedSeasonNumber}
-          onSelectSeason={handleSelectSeason}
-          onClose={hideSeasonPicker}
-          slideAnim={seasonPickerSlideAnim}
-        />
-      )}
     </BottomSheet>
   );
 };
