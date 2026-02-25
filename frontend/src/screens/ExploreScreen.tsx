@@ -50,6 +50,13 @@ const ExploreScreen: React.FC = () => {
   const isInitialMount = useRef(true);
   const hasDeepLinkPending = useRef(false);
   const wasFocused = useRef(isFocused);
+  // Always-current ref so useFocusEffect can check deep link state without stale closures
+  const deepLinkRef = useRef({ trailerId, showId });
+  deepLinkRef.current = { trailerId, showId };
+  // Always-current activeIndex ref — needed because onViewableItemsChanged is a stable
+  // useRef().current closure that captures the initial activeIndex = 0 forever
+  const activeIndexRef = useRef(0);
+  activeIndexRef.current = activeIndex;
 
   const VIRTUAL_LIST_SIZE = 1000;
   const virtualData = shows.length > 0 ? Array(VIRTUAL_LIST_SIZE).fill(null) : [];
@@ -105,7 +112,6 @@ const ExploreScreen: React.FC = () => {
   useEffect(() => {
     // Only reset when transitioning from focused to unfocused
     if (wasFocused.current && !isFocused) {
-      console.log('[ExploreScreen] Screen unfocused - resetting navigation tracking');
       lastProcessedShowId.current = null;
       lastProcessedTrailerId.current = null;
       hasDeepLinkPending.current = false;
@@ -135,6 +141,12 @@ const ExploreScreen: React.FC = () => {
       }
 
       if (hasDeepLinkPending.current) {
+        return;
+      }
+
+      // Check the always-current ref to handle the race condition where the deep link
+      // state arrives in the same render cycle as the focus event (app resuming from recents)
+      if (deepLinkRef.current.trailerId || deepLinkRef.current.showId) {
         return;
       }
 
@@ -179,26 +191,12 @@ const ExploreScreen: React.FC = () => {
 
       if (isTrailerLink) {
         // Search by trailer ID in flattened array (each show has one trailer)
-        targetTrailerIndex = shows.findIndex((show) => {
-          const hasMatch =
-            show.trailers && show.trailers.length > 0 && show.trailers[0].id === trailerId;
-          return hasMatch;
-        });
-        console.log(
-          '[ExploreScreen] Searching for trailerId:',
-          trailerId,
-          'Found at index:',
-          targetTrailerIndex
+        targetTrailerIndex = shows.findIndex(
+          (show) => show.trailers && show.trailers.length > 0 && show.trailers[0].id === trailerId
         );
       } else {
         // Search for first occurrence of show ID (multiple trailers may share same show ID)
         targetTrailerIndex = shows.findIndex((show) => show.id === showId);
-        console.log(
-          '[ExploreScreen] Searching for showId:',
-          showId,
-          'Found at index:',
-          targetTrailerIndex
-        );
       }
 
       if (targetTrailerIndex >= 0) {
@@ -218,36 +216,29 @@ const ExploreScreen: React.FC = () => {
             offset: targetTrailerIndex * safeHeight,
             animated: false,
           });
-          console.log('[DeepLink] scrollToOffset executed as fallback');
         }
 
         setTimeout(() => {
           setActiveIndex(targetTrailerIndex);
-          console.log('[DeepLink] Re-enforcing activeIndex to:', targetTrailerIndex);
         }, 100);
 
+        // Use 5000ms instead of 1000ms: when the app is in recents, TrailerEntryScreen's
+        // navigation.navigate('Root') can push a FRESH ExploreScreen (due to nav state reset).
+        // That fresh component needs ~800ms to load shows and navigate. The old component's
+        // cleanup must not clear the context before the fresh one finishes navigating.
         setTimeout(() => {
           targetActiveIndex.current = null;
           isReordering.current = false;
           hasDeepLinkPending.current = false;
           clearExploreNavigation();
-          console.log('[DeepLink] Cleanup complete');
-        }, 1000);
+        }, 5000);
       } else {
-        console.warn(
-          '[ExploreScreen] Trailer not found. Total shows:',
-          shows.length,
-          'Looking for:',
-          isTrailerLink ? `trailerId ${trailerId}` : `showId ${showId}`
-        );
         // Still clear navigation state even if not found
         setTimeout(() => {
           hasDeepLinkPending.current = false;
           clearExploreNavigation();
-        }, 1000);
+        }, 5000);
       }
-    } else {
-      console.log('[ExploreScreen] Shows not loaded yet, waiting...');
     }
   }, [showId, trailerId, shows, clearExploreNavigation, safeHeight]);
 
@@ -314,7 +305,23 @@ const ExploreScreen: React.FC = () => {
         }))
       );
 
+      const prevActiveIndex = activeIndexRef.current;
       setShows(expandedTrailers);
+
+      // If a deep link arrived while this load was in-flight, reset the processed markers
+      // so the navigation effect re-fires with the correct new shows data
+      if (hasDeepLinkPending.current) {
+        lastProcessedShowId.current = null;
+        lastProcessedTrailerId.current = null;
+      }
+
+      // When FlatList data changes, React Native can reset the scroll position to 0.
+      // If we were at a non-zero index (e.g. from a deep link), re-enforce the position.
+      if (prevActiveIndex > 0) {
+        setTimeout(() => {
+          flatListRef.current?.scrollToIndex({ index: prevActiveIndex, animated: false });
+        }, 100);
+      }
 
       await trackEvent('explore_trailers_loaded', {
         total_shows: showsWithValidTrailers.length,
@@ -381,18 +388,19 @@ const ExploreScreen: React.FC = () => {
   const onViewableItemsChanged = useRef(({ viewableItems }: any) => {
     if (viewableItems.length > 0) {
       const newIndex = viewableItems[0].index;
+      // Use activeIndexRef (always current) instead of activeIndex (stale closure = always 0)
+      const currentActiveIndex = activeIndexRef.current;
 
       if (targetActiveIndex.current !== null) {
         if (newIndex === targetActiveIndex.current) {
           setActiveIndex(newIndex);
           targetActiveIndex.current = null;
           isReordering.current = false;
-        } else {
         }
         return;
       }
 
-      if (newIndex !== null && newIndex !== activeIndex) {
+      if (newIndex !== null && newIndex !== currentActiveIndex) {
         setActiveIndex(newIndex);
       }
     }
