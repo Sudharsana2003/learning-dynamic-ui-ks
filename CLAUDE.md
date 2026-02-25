@@ -10,6 +10,7 @@ Kadhai Shorts is a cross-platform video streaming platform for short-form conten
 - Backend: Django 5.2 + Django REST Framework with service layer pattern
 - Frontend: React Native 0.81 with Expo 54 and TypeScript
 - Video: Multi-provider (Cloudflare Stream primary, Bunny CDN fallback)
+- Cache: MMKV (react-native-mmkv) with in-memory Map fallback for Expo Go
 - Storage: Azure Blob Storage, PostgreSQL (prod), SQLite (dev)
 - Analytics: PostHog (40 events, 27 auto-enriched properties)
 - Payments: RevenueCat integration with coin-based economy
@@ -141,6 +142,133 @@ Quality changes happen on frontend without API call:
 - Cloudflare: `?clientBandwidthHint=<Mbps>` query parameter
 - Bunny: Filename pattern (`playlist.m3u8` ↔ `play_720p.mp4`)
 
+### 8. Frontend Caching Infrastructure
+Multi-layer caching system with ETag validation and TTL-based freshness:
+
+**Core Components:**
+- `CacheStore` - Two-tier storage (in-memory + AsyncStorage)
+- `HomeCacheService` / `MyListCacheService` - Domain-specific cache services
+- `cacheKeys` - Scoped key generation (language + userId)
+- `useCacheScope`, `useCacheRefreshEvents`, `useStreamCache` - React hooks
+
+**Key Features:**
+- **ETag validation**: HTTP 304 Not Modified support for bandwidth savings
+- **TTL-based freshness**: Configurable expiration (5min-24h depending on data type)
+- **Stale-while-revalidate**: Returns cached data while fetching fresh data
+- **Request de-duplication**: In-flight request tracking prevents redundant fetches
+- **Foreground refresh**: Auto-refresh when screen gains focus or app returns to foreground
+- **Stream URL caching**: Manages signed URLs with 30-min TTL and auto-refresh
+
+**Cache Services Usage:**
+```typescript
+// Get cache scope (language + user)
+const scope = useCacheScope();
+
+// Fetch with caching
+const result = await homeCacheService.fetchGenres(scope, forceRefresh);
+const bundle = await homeCacheService.fetchBundle(scope, genreId);
+
+// Check staleness
+const isStale = await homeCacheService.isGenresStale(scope);
+
+// Invalidate after mutations
+await myListCacheService.invalidateFollowing(scope);  // After bookmark
+await myListCacheService.invalidateReserved(scope);   // After reservation
+```
+
+**TTL Configuration:**
+```typescript
+HOME_CACHE_TTLS = {
+  genres: 24h,           // Genres are fairly static
+  homeBundle: 10min,     // Content updates frequently
+  continueWatching: 5min // Progress changes often
+}
+
+MYLIST_CACHE_TTLS = {
+  following: 5min,       // User-driven changes
+  reserved: 5min,
+  history: 3min,         // Frequently updated
+  comingSoon: 30min      // Less frequently changed
+}
+```
+
+**Foreground Refresh:**
+```typescript
+useCacheRefreshEvents({
+  isFocused,
+  isStale: () => homeCacheService.isBundleStale(scope, genreId),
+  onRefresh: (reason) => fetchData(true), // 'focus' or 'foreground'
+});
+```
+
+**Stream URL Caching:**
+```typescript
+const { getValidStreamData, cacheStream } = useStreamCache();
+
+// Auto-refresh if expired (5-min buffer before 30-min TTL)
+const streamData = await getValidStreamData(episodeId);
+
+// Automatic cleanup every 60s removes expired entries
+```
+
+### 8. Cache Layer (MMKV)
+Frontend cache uses MMKV via `CacheStore` for persistent TTL-based caching:
+```typescript
+// Cache architecture: services/cache/
+// MMKVStorage.ts  → MMKV instance (id: 'ks-cache'), Map fallback for Expo Go
+// CacheStore.ts   → TTL, ETag, custom LRU eviction, setIfNoOptimisticLock
+// HomeCacheService.ts → home screen data orchestration
+// MyListCacheService.ts → my list data orchestration
+// ShowCacheService.ts → episode list caching with optimistic lock
+
+// Reading/writing cache entries
+const entry = await cacheStore.getEntry<T>(key);    // sync MMKV read under async API
+await cacheStore.setEntry(key, { data, timestamp, ttlMs, etag });
+await cacheStore.setIfNoOptimisticLock(key, entry);  // blocks if optimistic write active
+cacheStore.evictIfNeeded();  // LRU eviction when >50MB
+```
+**Key rules:**
+- MMKV fallback MUST be functional (not no-op) — no-op causes infinite fetch loops
+- Stream cache keys MUST include language: `` `${episodeId}_${languageCode || 'default'}` ``
+- `useVideoCache` uses adaptive prefetch: 65% (<3min), 80% (<10min), 90% (10+min)
+- `EpisodesModalEnhanced` uses module-level `Map` cache for show episodes (survives unmount)
+- `useEpisodeData` uses `ShowCacheService` for MMKV-backed episode list caching
+- Episode unlock uses optimistic lock: `markEpisodeUnlocked` writes `locked: false` to MMKV via `setEntry`, fetch responses blocked by `setIfNoOptimisticLock` until `cacheUntil` expires
+- Cross-device unlock detection: when playback API returns `has_access: true` for a `locked: true` episode, `reconcileUnlock` busts the stale MMKV cache and fixes React state
+
+### 10. Video Feed Prefetch & Pre-Warm Strategy
+The vertical video feed uses a 2-stage prefetch to minimize loading delay:
+```typescript
+// Stage 1 — Aggressive prefetch (2s after current video starts):
+//   VideoScreen.tsx useEffect triggers:
+//   - prefetchNextEpisodes(id, eps, 2, 0)  → metadata for next 2 episodes
+//   - prefetchStreamForNextEpisode(id, eps) → stream URL for N+1 (cached in useVideoCache)
+
+// Stage 2 — Player pre-warm (N+1 only):
+//   VideoFeedItem computes: isNextVideo = index === activeIndex + 1
+//   VideoScreen polls getCachedStream() → setStreamData → player.replaceAsync(url)
+//   When user scrolls: source already loaded → skip replaceAsync → near-instant play
+
+// Safety net — Late prefetch (90% progress or <2min remaining):
+//   Fires if aggressive prefetch missed (e.g., user scrolled in <2s)
+```
+**Key rules:**
+- Pre-warm ONLY the single N+1 video (`isNextVideo` prop) — never all non-active videos
+- Calling `replaceAsync` on multiple non-active players causes OOM on Android (200MB heap limit)
+- Pre-warmed players must NOT call `play()` — only load source (manifest + decoder config)
+- Use `preLoadedUrlRef` to skip duplicate `replaceAsync` when video becomes active
+- `estimatedLoadTime={1200}` on VideoLoadingScreen (tuned for cached scenario)
+
+### 9. Show Episodes API
+Two endpoints serve episode data — use the right one:
+```typescript
+// Flat list for video feed player (useEpisodeData hook)
+getEpisodesForShow(showId)  // GET /user_progress/show/{id}/episodes/
+
+// Seasons + show metadata for episodes modal (EpisodesModalEnhanced)
+getShowEpisodes(showId)     // GET /user_progress/video/episodes/{id}/
+```
+
 ## Key Gotchas
 
 1. **Django scripts outside manage.py**: Set `DJANGO_SETTINGS_MODULE=core.settings`
@@ -149,14 +277,27 @@ Quality changes happen on frontend without API call:
 4. **Provider status**: Use `episode.primary_provider` property
 5. **Language switching**: Generates new signed URL via POST `/user_progress/video/stream/`
 6. **Push notifications**: Both FCM and Expo Push API - use Expo for bulk
+7. **MMKV in Expo Go**: NitroModules unavailable — falls back to in-memory Map (no persistence, but functional)
+8. **Stream cache keys**: Must include language code or switching languages serves wrong cached URL
+9. **Module-level caches**: Use `Map` outside component for data that must survive unmount/remount cycles (e.g., `showEpisodesCache` in EpisodesModalEnhanced)
+10. **Android OOM with multiple players**: Never call `replaceAsync` on more than 1 non-active player — each HLS player allocates native decoder memory. With `windowSize=5`, pre-warm only N+1 via `isNextVideo` prop
+11. **Video pre-warm flow**: `isNextVideo` computed in VideoFeedItem → VideoScreen polls cache → `replaceAsync` on N+1 player → `preLoadedUrlRef` tracks loaded URL → skip duplicate on activation
 
-## Documentation References
+## Cache Architecture (Frontend)
 
-- `docs/` - Consolidated documentation directory
-- `docs/PERFORMANCE_OPTIMIZATION_GUIDE.md` - Performance best practices
-- `docs/TRANSLATION_SYSTEM_README.md` - Multi-language system
-- `docs/POSTHOG_IMPLEMENTATION_SUMMARY.md` - Analytics (40 events)
-- `backend/DEPLOY_EXPLAINED.md` - Azure deployment
-- `backend/admin_dashboard/ACCESS_MANAGEMENT_README.md` - RBAC
-- `backend/tests/README.md` - Test organization
-- `.github/copilot-instructions.md` - Comprehensive AI coding instructions
+```
+frontend/src/services/cache/
+├── MMKVStorage.ts        # MMKV adapter (ks-cache instance) + in-memory Map fallback
+├── CacheStore.ts         # Core: TTL, ETag, LRU eviction, sync reads via MMKV
+├── cacheKeys.ts          # Centralized key builders (scoped by language + user)
+├── cachePolicies.ts      # TTL configs, foreground refresh policies
+├── HomeCacheService.ts   # Home screen: genres, sections, continue watching, watch again
+├── MyListCacheService.ts # My list: bookmarks, reserved shows
+├── ShowCacheService.ts   # Episode list: MMKV cache, optimistic unlock, cross-device reconciliation
+├── etag.ts               # ETag header helpers for conditional requests
+└── index.ts              # Public exports
+
+frontend/src/hooks/
+├── useVideoCache.ts      # Stream + metadata caching with language-aware keys
+└── useEpisodeData.ts     # Episode list via ShowCacheService, optimistic + reconcile unlock
+```

@@ -6,7 +6,7 @@
     "version": "0.0.3",
     "orientation": "portrait",
     "icon": "./src/assets/KadhaishortsAppLogo.png",
-    "userInterfaceStyle": "dark",
+    "userInterfaceStyle": "automatic",
     "assetBundlePatterns": [
       "**/*"
     ],
@@ -18,11 +18,13 @@
       "infoPlist": {
         "NSSupportsLiveActivities": true,
         "NSSupportsLiveActivitiesFrequentUpdates": false,
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "UIBackgroundModes": ["fetch"]
       },
       "entitlements": {}
     },
     "android": {
+      "edgeToEdgeEnabled": true,
       "package": "com.kadhaishorts.app",
       "adaptiveIcon": {
         "foregroundImage": "./src/assets/KadhaishortsAppLogo.png",
@@ -79,7 +81,9 @@
           "enablePushNotifications": false
         }
       ],
-      "./withCapturePrevention"
+      "./withCapturePrevention",
+      "expo-background-fetch",
+      "expo-task-manager"
     ],
     "notification": {
       "icon": "./src/assets/KadhaishortsAppLogo.png",

@@ -36,21 +36,16 @@ const COIN_PACKS = [
   { amount: '1000', price: '₹950.00' },
 ];
 
-// Duration descriptions for each billing period
-const DURATION_DESC: Record<string, string> = {
-  weekly: 'Unlock all series for 7 days',
-  monthly: 'Unlock all series for 30 days',
-  quarterly: 'Unlock all series for 3 months',
-  yearly: 'Unlock all series for 1 year',
-  lifetime: 'Unlock all series forever',
+// Duration descriptions for each billing period - now using translation keys
+const getDurationDesc = (t: any, period: string): string => {
+  const key = `membership.duration.${period}`;
+  return t(key, { defaultValue: 'Unlock all series' });
 };
 
-const DURATION_LABEL: Record<string, string> = {
-  weekly: 'week',
-  monthly: 'month',
-  quarterly: 'quarter',
-  yearly: 'year',
-  lifetime: '',
+const getDurationLabel = (t: any, period: string): string => {
+  if (period === 'lifetime') return '';
+  const key = `membership.duration_label.${period}`;
+  return t(key, { defaultValue: period });
 };
 
 const MembershipScreen = () => {
@@ -116,23 +111,34 @@ const MembershipScreen = () => {
   }, [t]);
 
   // Format plan for display
-  const formatPlanForDisplay = useCallback((plan: SubscriptionPlan) => {
-    const priceSymbol = plan.currency === 'INR' ? '₹' : plan.currency;
-    const periodSuffix = DURATION_LABEL[plan.billing_period]
-      ? `/${DURATION_LABEL[plan.billing_period]}`
-      : '';
-    return {
-      id: plan.id.toString(),
-      title: plan.name,
-      desc: plan.description || DURATION_DESC[plan.billing_period] || 'Unlock all series',
-      price: `${priceSymbol}${plan.price}${periodSuffix}`,
-      priceValue: `${priceSymbol}${plan.price}`,
-      duration: DURATION_LABEL[plan.billing_period] || '',
-      autoRenew:
-        plan.billing_period !== 'lifetime' ? 'Auto renew- Cancel anytime' : 'One-time purchase',
-      subscriptionPlan: plan, // Original API plan for purchase flow
-    };
-  }, []);
+  const formatPlanForDisplay = useCallback(
+    (plan: SubscriptionPlan) => {
+      const priceSymbol = plan.currency === 'INR' ? '₹' : plan.currency;
+      const durationLabel = getDurationLabel(t, plan.billing_period);
+      const periodSuffix = durationLabel ? `/${durationLabel}` : '';
+
+      // Map billing period to translation key
+      const titleKey = `membership.${plan.billing_period}.title`;
+      const descKey = `membership.${plan.billing_period}.description`;
+
+      return {
+        id: plan.id.toString(),
+        title: t(titleKey, { defaultValue: plan.name }),
+        desc: t(descKey, {
+          defaultValue: plan.description || getDurationDesc(t, plan.billing_period),
+        }),
+        price: `${priceSymbol}${plan.price}${periodSuffix}`,
+        priceValue: `${priceSymbol}${plan.price}`,
+        duration: durationLabel,
+        autoRenew:
+          plan.billing_period !== 'lifetime'
+            ? t('membership.auto_renew', { defaultValue: 'Auto renew- Cancel anytime' })
+            : t('membership.one_time_purchase', { defaultValue: 'One-time purchase' }),
+        subscriptionPlan: plan, // Original API plan for purchase flow
+      };
+    },
+    [t]
+  );
 
   return (
     <SafeAreaView style={styles.container} edges={['left', 'right']}>
@@ -143,7 +149,11 @@ const MembershipScreen = () => {
         </View>
         <MaskedView
           style={styles.maskedView}
-          maskElement={<GlobalText style={styles.headerTitle}>Kadhai Shorts</GlobalText>}
+          maskElement={
+            <GlobalText style={styles.headerTitle}>
+              {t('membership.header_title', { defaultValue: 'Kadhai Shorts' })}
+            </GlobalText>
+          }
         >
           <LinearGradient
             colors={['#ECBD52', '#FCF3C4']}
@@ -161,7 +171,7 @@ const MembershipScreen = () => {
             <ActivityIndicator size="small" color={colors.text.primary} />
           ) : (
             <GlobalText style={[styles.restoreText, { color: colors.text.primary }]}>
-              Restore
+              {t('membership.restore', { defaultValue: 'Restore' })}
             </GlobalText>
           )}
         </TouchableOpacity>
@@ -174,7 +184,7 @@ const MembershipScreen = () => {
       >
         <View style={styles.block}>
           <GlobalText style={[styles.sectionTitle, { color: colors.text.primary }]}>
-            Coins
+            {t('profile_screen.coins', { defaultValue: 'Coins' })}
           </GlobalText>
         </View>
 
@@ -242,7 +252,7 @@ const MembershipScreen = () => {
         {/* MEMBERSHIP */}
         <View style={[styles.block, styles.membershipBlock]}>
           <GlobalText style={[styles.membershipTitle, { color: colors.text.primary }]}>
-            Membership
+            {t('membership.membership_title', { defaultValue: 'Membership' })}
           </GlobalText>
           {isLoading ? (
             <ActivityIndicator size="large" color={colors.text.primary} style={{ marginTop: 20 }} />
@@ -271,7 +281,7 @@ const MembershipScreen = () => {
         {/* TIPS */}
         <View>
           <GlobalText style={[styles.sectionTitle, { color: colors.text.primary }]}>
-            Tips
+            {t('membership.tips_title', { defaultValue: 'Tips' })}
           </GlobalText>
           <View style={styles.tipsList}>
             {tips.map((tip, i) => (
@@ -289,6 +299,7 @@ const MembershipScreen = () => {
 /* ---------------- SUBSCRIPTION CARD ---------------- */
 
 const SubscriptionCard = ({ plan, styles, onPress, isActive }: any) => {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   return (
     <TouchableOpacity onPress={onPress} activeOpacity={0.8}>
@@ -305,7 +316,9 @@ const SubscriptionCard = ({ plan, styles, onPress, isActive }: any) => {
       >
         {isActive && (
           <View style={styles?.activeBadge}>
-            <GlobalText style={styles?.activeBadgeText}>Active</GlobalText>
+            <GlobalText style={styles?.activeBadgeText}>
+              {t('membership.active_badge', { defaultValue: 'Active' })}
+            </GlobalText>
           </View>
         )}
         <View style={styles?.cardContentRow}>

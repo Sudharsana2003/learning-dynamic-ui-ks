@@ -29,6 +29,10 @@ let posthogClient: PostHog | null = null;
 // Cache device info (static, doesn't change)
 let cachedDeviceInfo: DeviceInfo | null = null;
 
+// Super properties: included with every tracked event at no extra cost.
+// Use registerSuperProperties() to set/update them.
+let superProperties: Record<string, any> = {};
+
 /**
  * Initialize PostHog analytics client
  * Call this once at app startup
@@ -139,6 +143,15 @@ export const identifyUser = async (
 };
 
 /**
+ * Register super properties that are included with every tracked event.
+ * Call this whenever a user preference changes (e.g., zoom_to_fill).
+ * These are free — PostHog charges per event, not per property.
+ */
+export const registerSuperProperties = (props: Record<string, any>): void => {
+  superProperties = { ...superProperties, ...props };
+};
+
+/**
  * Track a custom event with automatic device and network context
  *
  * @param eventName - Name of the event (use [object]_[verb] format)
@@ -164,6 +177,7 @@ export const trackEvent = async (
     }
 
     const eventProperties: Record<string, any> = {
+      ...superProperties,
       ...properties,
 
       // Device Context (cached, fast) - Use $ prefix for PostHog person properties
@@ -436,6 +450,7 @@ export default {
   track: trackEvent,
   trackScreen: trackScreenView,
   trackNetworkChange: trackNetworkQualityChange,
+  registerSuperProperties,
   isFeatureEnabled,
   getFeatureFlag,
   reset: resetUser,

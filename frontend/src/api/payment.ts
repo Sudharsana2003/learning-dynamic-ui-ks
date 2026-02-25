@@ -5,13 +5,15 @@ import type {
   ContentAccess,
   RestorePurchasesResponse,
 } from '@/types/payment';
+import type { AxiosRequestConfig } from 'axios';
 
 // ============================================================================
 // COIN PACKAGES
 // ============================================================================
 
 // Get available coin packages
-export const getCoinPackages = () => apiClient.get('/payments/packages/');
+export const getCoinPackages = (config?: AxiosRequestConfig) =>
+  apiClient.get('/payments/packages/', config);
 
 // Create a new purchase order
 export const createPurchaseOrder = (package_id: number, platform: string) =>
@@ -28,7 +30,8 @@ export const checkPurchaseStatus = (order_id: string) =>
 export const getUserPaymentDashboard = () => apiClient.get('/payments/dashboard/');
 
 // Get purchase history
-export const getPurchaseHistory = () => apiClient.get('/payments/history/');
+export const getPurchaseHistory = (config?: AxiosRequestConfig) =>
+  apiClient.get('/payments/history/', config);
 
 // ============================================================================
 // SUBSCRIPTIONS

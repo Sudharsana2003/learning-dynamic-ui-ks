@@ -68,17 +68,24 @@ const MembershipList = () => {
       const periodSuffix = DURATION_LABEL[plan.billing_period]
         ? `/${DURATION_LABEL[plan.billing_period]}`
         : '';
+
+      // Map billing period to translation key
+      const titleKey = `membership.${plan.billing_period}.title`;
+      const descKey = `membership.${plan.billing_period}.description`;
+
       return {
         id: plan.id.toString(),
-        title: plan.name,
-        desc: plan.description || t(`coins.membership.${plan.billing_period}.description`),
+        title: t(titleKey, { defaultValue: plan.name }),
+        desc: t(descKey, {
+          defaultValue: plan.description || t(`membership.${plan.billing_period}.description`),
+        }),
         price: `${priceSymbol}${plan.price}${periodSuffix}`,
         priceValue: `${priceSymbol}${plan.price}`,
         duration: DURATION_LABEL[plan.billing_period] || '',
         autoRenew:
           plan.billing_period !== 'lifetime'
-            ? t('coins.membership.auto_renew')
-            : t('coins.membership.one_time', { defaultValue: 'One-time purchase' }),
+            ? t('membership.auto_renew')
+            : t('membership.one_time_purchase', { defaultValue: 'One-time purchase' }),
         subscriptionPlan: plan, // Original API plan for purchase flow
       };
     },
@@ -120,7 +127,7 @@ const MembershipList = () => {
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         {/* UNLOCK ALL EPISODES HEADING */}
         <GlobalText style={[styles.unlockHeading, { color: colors.text.primary }]}>
-          {t('coins.membership.unlock_all_episodes')}
+          {t('membership.unlock_all_episodes')}
         </GlobalText>
 
         {/* ACTIVE SUBSCRIPTION BANNER */}
@@ -173,7 +180,9 @@ const MembershipList = () => {
                   >
                     {isActive && (
                       <View style={styles.activeBadge}>
-                        <GlobalText style={styles.activeBadgeText}>Active</GlobalText>
+                        <GlobalText style={styles.activeBadgeText}>
+                          {t('membership_list.active')}
+                        </GlobalText>
                       </View>
                     )}
                     <View style={styles.planContent}>
@@ -266,7 +275,7 @@ const MembershipList = () => {
               ))
             ) : (
               <GlobalText style={[styles.tipText, { color: colors.text.primary }]}>
-                No tips available
+                {t('membership_list.no_tips_available')}
               </GlobalText>
             )}
           </View>

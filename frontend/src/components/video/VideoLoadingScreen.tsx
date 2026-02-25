@@ -18,14 +18,17 @@ import React, { useEffect, useRef } from 'react';
 import { View, StyleSheet, Image, Animated } from 'react-native';
 import GlobalText from '../common/GlobalText';
 import { typography } from '../../theme/typography';
+import { useTranslation } from 'react-i18next';
 
 interface VideoLoadingScreenProps {
   /** Loading message to display */
   message?: string;
   /** Episode title */
   episodeTitle?: string;
-  /** Episode number (e.g., 4) */
-  episodeNumber?: number;
+  /** Season prefix (e.g., "S1") — only for multi-season shows */
+  seasonPrefix?: string;
+  /** Episode position (e.g., "2/3") */
+  episodePosition?: string;
   /** Episode thumbnail URL */
   thumbnailUrl?: string;
   /** Show episode info */
@@ -35,13 +38,17 @@ interface VideoLoadingScreenProps {
 }
 
 const VideoLoadingScreen: React.FC<VideoLoadingScreenProps> = ({
-  message = 'Loading video...',
+  message,
   episodeTitle,
-  episodeNumber,
+  seasonPrefix,
+  episodePosition,
   thumbnailUrl,
   showEpisodeInfo = false,
   estimatedLoadTime = 1500, // Default 1.5s (your average is 1.3s)
 }) => {
+  const { t } = useTranslation();
+  const defaultMessage = t('video_loading_screen.loading_video');
+
   // Animated values for progress bar
   const progressAnim = useRef(new Animated.Value(0)).current;
 
@@ -134,8 +141,11 @@ const VideoLoadingScreen: React.FC<VideoLoadingScreenProps> = ({
         {/* Episode Info */}
         {showEpisodeInfo && (
           <View style={styles.episodeInfo}>
-            {episodeNumber && (
-              <GlobalText style={styles.episodeNumber}>Episode {episodeNumber}</GlobalText>
+            {episodePosition && (
+              <GlobalText style={styles.episodeNumber}>
+                {seasonPrefix ? `${seasonPrefix} · ` : ''}
+                {t('video_screen.episode_counter')} {episodePosition}
+              </GlobalText>
             )}
             {episodeTitle && (
               <GlobalText style={styles.episodeTitle} numberOfLines={2}>
@@ -153,7 +163,9 @@ const VideoLoadingScreen: React.FC<VideoLoadingScreenProps> = ({
         </View>
 
         {/* Optional Loading Message (subtle) */}
-        {message && <GlobalText style={styles.message}>{message}</GlobalText>}
+        {(message || defaultMessage) && (
+          <GlobalText style={styles.message}>{message || defaultMessage}</GlobalText>
+        )}
       </View>
     </View>
   );

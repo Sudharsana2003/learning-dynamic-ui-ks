@@ -1,0 +1,183 @@
+"""
+API views for reward system endpoints.
+
+Provides RESTful API for listing available rewards and claiming them.
+All views require authentication.
+"""
+
+import logging
+
+from rest_framework import status
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from coin_management.services import CoinAccountService
+
+from .serializers import (
+    AvailableRewardSerializer,
+    ClaimRewardRequestSerializer,
+    UserRewardClaimSerializer,
+)
+from .services import RewardService
+
+logger = logging.getLogger(__name__)
+
+
+class AvailableRewardsView(APIView):
+    """
+    Lists all available reward tasks with user-specific claim status.
+
+    Returns tasks ordered by display order with eligibility information.
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        """Get all available reward tasks with claim status."""
+        user = request.user
+
+        try:
+            available_tasks = RewardService.get_available_tasks(user)
+            serializer = AvailableRewardSerializer(available_tasks, many=True)
+
+            # Include user's current coin balance for frontend display
+            coin_service = CoinAccountService()
+            current_balance = coin_service.get_balance(user)
+
+            return Response(
+                {
+                    "rewards": serializer.data,
+                    "current_balance": current_balance,
+                    "total_earned_from_rewards": RewardService.get_total_coins_earned(
+                        user
+                    ),
+                },
+                status=status.HTTP_200_OK,
+            )
+
+        except Exception as e:
+            logger.error(f"Error fetching rewards for user {user.id}: {str(e)}")
+            return Response(
+                {"error": "Failed to fetch rewards"},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
+
+
+class ClaimRewardView(APIView):
+    """
+    Allows users to claim a specific reward task.
+
+    Validates eligibility, creates claim record, and disburses coins.
+    Returns updated balance and claim details on success.
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        """Claim a reward task."""
+        user = request.user
+
+        # Validate request
+        request_serializer = ClaimRewardRequestSerializer(data=request.data)
+        if not request_serializer.is_valid():
+            return Response(
+                {
+                    "success": False,
+                    "message": "Invalid request",
+                    "errors": request_serializer.errors,
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        task_type = request_serializer.validated_data["task_type"]
+
+        # Claim reward via service
+        try:
+            success, message, claim = RewardService.claim_reward(user, task_type)
+
+            if not success:
+                logger.warning(
+                    f"Claim failed for user {user.id}, task {task_type}: {message}"
+                )
+                return Response(
+                    {
+                        "success": False,
+                        "message": message,
+                        "coins_earned": None,
+                        "new_balance": None,
+                        "claim": None,
+                    },
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+        except Exception as e:
+            logger.error(
+                f"Exception in claim_reward for user {user.id}, task {task_type}: {str(e)}",
+                exc_info=True,
+            )
+            return Response(
+                {
+                    "success": False,
+                    "message": f"Unexpected error: {str(e)}",
+                    "coins_earned": None,
+                    "new_balance": None,
+                    "claim": None,
+                },
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
+
+        # Get updated balance
+        # Standard claim response
+
+        # Get updated balance
+        coin_service = CoinAccountService()
+        new_balance = coin_service.get_balance(user)
+
+        # Serialize claim details
+        claim_serializer = UserRewardClaimSerializer(claim)
+
+        return Response(
+            {
+                "success": True,
+                "message": message,
+                "coins_earned": claim.coins_earned,
+                "new_balance": new_balance,
+                "claim": claim_serializer.data,
+            },
+            status=status.HTTP_200_OK,
+        )
+
+
+class RewardHistoryView(APIView):
+    """
+    Retrieves user's reward claim history.
+
+    Returns recent claims ordered by claim date (newest first).
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        """Get user's reward claim history."""
+        user = request.user
+        limit = int(request.query_params.get("limit", 50))
+
+        try:
+            history = RewardService.get_user_reward_history(user, limit=limit)
+            serializer = UserRewardClaimSerializer(history, many=True)
+
+            return Response(
+                {
+                    "history": serializer.data,
+                    "total_claims": history.count(),
+                    "total_earned": RewardService.get_total_coins_earned(user),
+                },
+                status=status.HTTP_200_OK,
+            )
+
+        except Exception as e:
+            logger.error(f"Error fetching reward history for user {user.id}: {str(e)}")
+            return Response(
+                {"error": "Failed to fetch reward history"},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )

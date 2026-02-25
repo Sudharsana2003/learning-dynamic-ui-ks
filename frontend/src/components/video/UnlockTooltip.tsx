@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { View, StyleSheet, Animated, Pressable } from 'react-native';
 import GlobalText from '../common/GlobalText';
+import { useTranslation } from 'react-i18next';
 import { typography } from 'theme/typography';
 import InfoIcon from '@assets/videoPlayer/episodeDrawerIcons/InfoIcon';
 import { useTheme } from '../../contexts/ThemeContext';
@@ -11,6 +12,7 @@ interface UnlockTooltipProps {
 }
 
 const UnlockTooltip: React.FC<UnlockTooltipProps> = ({ visible, onClose }) => {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const opacity = useRef(new Animated.Value(0)).current;
   const translateY = useRef(new Animated.Value(-8)).current;
@@ -78,9 +80,14 @@ const UnlockTooltip: React.FC<UnlockTooltipProps> = ({ visible, onClose }) => {
         <View style={styles.contentRow}>
           <InfoIcon size={24} color={colors.text.primary} />
           <View style={{ marginLeft: 10 }}>
-            <GlobalText style={typography.bodyText}>Unlock previous episodes first</GlobalText>
+            <GlobalText style={typography.bodyText}>
+              {t('unlock_tooltip.title', 'Unlock previous episodes first')}
+            </GlobalText>
             <GlobalText style={[typography.smallText, { marginTop: 4 }]}>
-              The stories in between are also so interesting, Don’t miss out!
+              {t(
+                'unlock_tooltip.description',
+                "The stories in between are also so interesting, Don't miss out!"
+              )}
             </GlobalText>
           </View>
         </View>

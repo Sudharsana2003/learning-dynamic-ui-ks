@@ -7,14 +7,19 @@ import {
 import type { FollowingShow, ReservationItem, HistoryItem, TrendingShow } from '../../types/myList';
 import { cacheStore, CacheState } from './CacheStore';
 import { cacheKeys, CacheScope } from './cacheKeys';
-import { buildEtagConfig } from './etag';
+import { buildEtagConfig, parseCacheUntil } from './etag';
 import { MYLIST_CACHE_TTLS } from './cachePolicies';
+
+export interface CacheFetchOptions {
+  allowStale?: boolean;
+}
 
 interface CacheFetchResult<T> {
   data: T | null;
   state: CacheState;
   fromCache: boolean;
   notModified?: boolean;
+  revalidate?: () => Promise<CacheFetchResult<T>>;
 }
 
 interface WatchHistoryResponse {
@@ -84,9 +89,24 @@ export class MyListCacheService {
   // Fetches following shows with ETag support and caches the result
   async fetchFollowing(
     scope: CacheScope,
-    forceRefresh = false
+    forceRefresh = false,
+    options?: CacheFetchOptions
   ): Promise<CacheFetchResult<FollowingShow[]>> {
     const key = cacheKeys.myListFollowing(scope);
+
+    // SWR: return stale data immediately before hitting network
+    if (!forceRefresh && options?.allowStale) {
+      const cached = await cacheStore.getEntry<FollowingShow[]>(key);
+      const cachedState = cacheStore.getState(cached);
+      if (cachedState === 'stale' && cached) {
+        return {
+          data: cached.data,
+          state: 'stale',
+          fromCache: true,
+          revalidate: () => this.fetchFollowing(scope, true),
+        };
+      }
+    }
 
     // De-duplicate in-flight requests
     if (this.followingInFlight.has(key)) {
@@ -115,6 +135,9 @@ export class MyListCacheService {
         }
 
         const etag = response.headers?.etag || '';
+        const cacheUntil = parseCacheUntil(response);
+        const now = Date.now();
+        const ttlMs = cacheUntil ? cacheUntil - now : MYLIST_CACHE_TTLS.following;
         const followingData = Array.isArray(response.data?.following)
           ? response.data.following
           : Array.isArray(response.data)
@@ -124,12 +147,13 @@ export class MyListCacheService {
         const entry = {
           data: followingData as FollowingShow[],
           etag,
-          timestamp: Date.now(),
-          ttlMs: MYLIST_CACHE_TTLS.following,
+          timestamp: now,
+          ttlMs,
           version: 1,
+          cacheUntil: cacheUntil ?? undefined,
         };
 
-        await cacheStore.setEntry(key, entry);
+        await cacheStore.setIfNoOptimisticLock(key, entry);
 
         return {
           data: followingData as FollowingShow[],
@@ -155,9 +179,24 @@ export class MyListCacheService {
   // Fetches reserved shows with ETag support and caches the result
   async fetchReserved(
     scope: CacheScope,
-    forceRefresh = false
+    forceRefresh = false,
+    options?: CacheFetchOptions
   ): Promise<CacheFetchResult<ReservationItem[]>> {
     const key = cacheKeys.myListReserved(scope);
+
+    // SWR: return stale data immediately before hitting network
+    if (!forceRefresh && options?.allowStale) {
+      const cached = await cacheStore.getEntry<ReservationItem[]>(key);
+      const cachedState = cacheStore.getState(cached);
+      if (cachedState === 'stale' && cached) {
+        return {
+          data: cached.data,
+          state: 'stale',
+          fromCache: true,
+          revalidate: () => this.fetchReserved(scope, true),
+        };
+      }
+    }
 
     // De-duplicate in-flight requests
     if (this.reservedInFlight.has(key)) {
@@ -186,15 +225,19 @@ export class MyListCacheService {
         }
 
         const etag = response.headers?.etag || '';
+        const cacheUntil = parseCacheUntil(response);
+        const now = Date.now();
+        const ttlMs = cacheUntil ? cacheUntil - now : MYLIST_CACHE_TTLS.reserved;
         const entry = {
           data: response.data as ReservationItem[],
           etag,
-          timestamp: Date.now(),
-          ttlMs: MYLIST_CACHE_TTLS.reserved,
+          timestamp: now,
+          ttlMs,
           version: 1,
+          cacheUntil: cacheUntil ?? undefined,
         };
 
-        await cacheStore.setEntry(key, entry);
+        await cacheStore.setIfNoOptimisticLock(key, entry);
 
         return {
           data: response.data as ReservationItem[],
@@ -221,9 +264,24 @@ export class MyListCacheService {
   async fetchHistory(
     scope: CacheScope,
     page: number = 1,
-    forceRefresh = false
+    forceRefresh = false,
+    options?: CacheFetchOptions
   ): Promise<CacheFetchResult<WatchHistoryResponse>> {
     const key = cacheKeys.myListHistory(scope, page);
+
+    // SWR: return stale data immediately before hitting network
+    if (!forceRefresh && options?.allowStale) {
+      const cached = await cacheStore.getEntry<WatchHistoryResponse>(key);
+      const cachedState = cacheStore.getState(cached);
+      if (cachedState === 'stale' && cached) {
+        return {
+          data: cached.data,
+          state: 'stale',
+          fromCache: true,
+          revalidate: () => this.fetchHistory(scope, page, true),
+        };
+      }
+    }
 
     // De-duplicate in-flight requests
     if (this.historyInFlight.has(key)) {
@@ -288,9 +346,24 @@ export class MyListCacheService {
   // Fetches coming soon shows with ETag support and caches the result
   async fetchComingSoon(
     scope: CacheScope,
-    forceRefresh = false
+    forceRefresh = false,
+    options?: CacheFetchOptions
   ): Promise<CacheFetchResult<TrendingShow[]>> {
     const key = cacheKeys.myListComingSoon(scope);
+
+    // SWR: return stale data immediately before hitting network
+    if (!forceRefresh && options?.allowStale) {
+      const cached = await cacheStore.getEntry<TrendingShow[]>(key);
+      const cachedState = cacheStore.getState(cached);
+      if (cachedState === 'stale' && cached) {
+        return {
+          data: cached.data,
+          state: 'stale',
+          fromCache: true,
+          revalidate: () => this.fetchComingSoon(scope, true),
+        };
+      }
+    }
 
     // De-duplicate in-flight requests
     if (this.comingSoonInFlight.has(key)) {
@@ -367,6 +440,130 @@ export class MyListCacheService {
     const reservedKey = cacheKeys.myListReserved(scope);
     const comingSoonKey = cacheKeys.myListComingSoon(scope);
     await Promise.all([cacheStore.remove(reservedKey), cacheStore.remove(comingSoonKey)]);
+  }
+
+  /**
+   * Optimistically add a show to the following MMKV cache.
+   * Appends to the cached array so next screen read sees the update immediately.
+   */
+  async optimisticAddFollowing(
+    scope: CacheScope,
+    show: {
+      id: number;
+      title?: string;
+      description?: string | null;
+      thumbnail?: string | null;
+      genre?: { name?: string } | null;
+      episode_count?: number;
+    }
+  ): Promise<void> {
+    const key = cacheKeys.myListFollowing(scope);
+    const cached = await cacheStore.getEntry<FollowingShow[]>(key);
+    if (!cached) return; // No cache to update; next fetch will get fresh data
+
+    // Avoid duplicates
+    if (cached.data.some((item) => (item.show?.id ?? item.id) === show.id)) return;
+
+    const newItem: FollowingShow = {
+      id: show.id,
+      show: {
+        id: show.id,
+        title: show.title ?? '',
+        description: show.description,
+        thumbnail: show.thumbnail,
+        genre: show.genre,
+        episode_count: show.episode_count,
+      },
+      created_at: new Date().toISOString(),
+    };
+
+    const now = Date.now();
+    await cacheStore.setEntry(key, {
+      ...cached,
+      data: [newItem, ...cached.data],
+      timestamp: now,
+    });
+  }
+
+  /**
+   * Optimistically remove a show from the following MMKV cache.
+   */
+  async optimisticRemoveFollowing(scope: CacheScope, showId: number): Promise<void> {
+    const key = cacheKeys.myListFollowing(scope);
+    const cached = await cacheStore.getEntry<FollowingShow[]>(key);
+    if (!cached) return;
+
+    const now = Date.now();
+    await cacheStore.setEntry(key, {
+      ...cached,
+      data: cached.data.filter((item) => (item.show?.id ?? item.id) !== showId),
+      timestamp: now,
+    });
+  }
+
+  /**
+   * Optimistically add a show to the reserved MMKV cache.
+   */
+  async optimisticAddReserved(
+    scope: CacheScope,
+    show: {
+      id: number;
+      title?: string;
+      description?: string | null;
+      thumbnail?: string | null;
+      genre?: { id?: number; name?: string } | null;
+      is_coming_soon?: boolean;
+      reserved_count?: number;
+      episode_count?: number;
+    }
+  ): Promise<void> {
+    const key = cacheKeys.myListReserved(scope);
+    const cached = await cacheStore.getEntry<ReservationItem[]>(key);
+    if (!cached) return;
+
+    if (cached.data.some((item) => item.show.id === show.id)) return;
+
+    const newItem: ReservationItem = {
+      id: show.id, // placeholder; backend assigns real ID
+      show: {
+        id: show.id,
+        title: show.title ?? '',
+        description: show.description,
+        thumbnail: show.thumbnail,
+        genre: show.genre,
+        is_coming_soon: show.is_coming_soon,
+        reserved_count: show.reserved_count,
+        episode_count: show.episode_count,
+      },
+      created_at: new Date().toISOString(),
+    };
+
+    const now = Date.now();
+    await cacheStore.setEntry(key, {
+      ...cached,
+      data: [newItem, ...cached.data],
+      timestamp: now,
+    });
+  }
+
+  /**
+   * Optimistically remove a show from the reserved MMKV cache.
+   */
+  async optimisticRemoveReserved(scope: CacheScope, showId: number): Promise<void> {
+    const key = cacheKeys.myListReserved(scope);
+    const cached = await cacheStore.getEntry<ReservationItem[]>(key);
+    if (!cached) return;
+
+    const now = Date.now();
+    await cacheStore.setEntry(key, {
+      ...cached,
+      data: cached.data.filter((item) => item.show.id !== showId),
+      timestamp: now,
+    });
+
+    // Also invalidate coming soon cache (can't easily predict the update)
+    const comingSoonKey = cacheKeys.myListComingSoon(scope);
+    await cacheStore.remove(comingSoonKey);
   }
 
   // Invalidate history cache (call after deleting history)

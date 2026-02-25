@@ -3,9 +3,8 @@ import { View, Pressable, StyleSheet, ScrollView, Platform } from 'react-native'
 import GlobalText from './GlobalText';
 import { LinearGradient } from 'expo-linear-gradient';
 import CoinIcon from '../../assets/homeScreen/SingleCoin.svg';
-import SecurePaymentBg from '../../assets/profilePage/SecurePaymentBg.svg';
+import SecurePaymentBg from '../../assets/profilePage/SecurePaymentCardBg.svg';
 import BuyCoinsError from '../../assets/profilePage/Buycoinserror.svg';
-import { getCoinPackages } from '../../api/payment';
 import { PurchaseService, CoinPackage } from '../../services/PurchaseService';
 import { typography } from '../../theme/typography';
 import { useCommerceAnalytics } from '../../hooks/useAnalytics';
@@ -14,10 +13,13 @@ import { useTranslation } from 'react-i18next';
 import { trackEvent } from '../../services/posthog';
 import { scaleSize, scaleFontSize, getResponsiveSpacing } from '../../utils/responsiveUtils';
 import { useTheme } from '../../contexts/ThemeContext';
+import { profileCacheService } from '../../services/cache';
+import { useCacheScope } from '../../hooks/useCacheScope';
+import { useUserBalance } from '../../contexts/UserBalanceContext';
 
 interface CoinPurchaseComponentProps {
   fetchCallback: () => void;
-  onPurchaseSuccess?: (coinAmount: number, price: number, currency: string) => void;
+  onPurchaseSuccess?: (coinAmount: number, price: string, currency: string) => void;
   onLoadingChange?: (loading: boolean) => void;
   onErrorChange?: (hasError: boolean) => void;
 }
@@ -30,12 +32,19 @@ const CoinPurchaseComponent: React.FC<CoinPurchaseComponentProps> = ({
 }) => {
   const { t } = useTranslation();
   const { colors } = useTheme();
+  const scope = useCacheScope();
+  const { coinSystemEnabled } = useUserBalance();
   const [coinPackages, setCoinPackages] = useState<CoinPackage[]>([]);
   const [loading, setLoading] = useState(false);
   const [fetchLoading, setFetchLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fetchError, setFetchError] = useState<string | null>(null);
   const [LottieView, setLottieView] = useState<any>(null);
+
+  // Don't render if coin system is disabled
+  if (!coinSystemEnabled) {
+    return null;
+  }
 
   // Initialize commerce analytics
   const { logPurchaseStart, logPurchaseComplete, logPurchaseFailed } = useCommerceAnalytics();
@@ -56,18 +65,23 @@ const CoinPurchaseComponent: React.FC<CoinPurchaseComponentProps> = ({
       onLoadingChange?.(true);
       setFetchError(null);
       onErrorChange?.(false);
-      const response = await getCoinPackages();
-      setCoinPackages(response.data);
+
+      // Use cache service with 6-hour TTL
+      const result = await profileCacheService.fetchCoinPackages(scope);
+      setCoinPackages(result.data || []);
 
       // Track that user viewed the coin purchase options
       await trackEvent('coin_packages_viewed', {
-        packages_count: response.data.length,
-        packages_available: response.data.map((pkg: CoinPackage) => ({
+        packages_count: result.data?.length || 0,
+        packages_available: (result.data || []).map((pkg: CoinPackage) => ({
           package_id: pkg.id,
           coins: pkg.coins,
           price: pkg.price,
           bonus_coins: pkg.bonus_coins || 0,
         })),
+        from_cache: result.fromCache,
+        cache_state: result.state,
+        not_modified: result.notModified || false,
         platform: Platform.OS,
       });
     } catch (error) {
@@ -94,7 +108,7 @@ const CoinPurchaseComponent: React.FC<CoinPurchaseComponentProps> = ({
       total_coins: pkg.coins + (pkg.bonus_coins || 0),
       price: pkg.price,
       currency: pkg.currency,
-      price_per_coin: (pkg.price / (pkg.coins + (pkg.bonus_coins || 0))).toFixed(4),
+      price_per_coin: (parseFloat(pkg.price) / (pkg.coins + (pkg.bonus_coins || 0))).toFixed(4),
       platform: Platform.OS,
     });
 
@@ -267,7 +281,7 @@ const CoinPurchaseComponent: React.FC<CoinPurchaseComponentProps> = ({
                     ) : null}
                     <GlobalText style={[typography.bodyText, styles.pricePerCoin]}>
                       {pkg.currency === 'INR' ? '₹' : '$'}
-                      {(pkg.price / (pkg.coins + (pkg.bonus_coins || 0))).toFixed(2)}/
+                      {(parseFloat(pkg.price) / (pkg.coins + (pkg.bonus_coins || 0))).toFixed(2)}/
                       {t('coin_purchase_component.per_coin')}
                     </GlobalText>
                   </View>
@@ -278,7 +292,17 @@ const CoinPurchaseComponent: React.FC<CoinPurchaseComponentProps> = ({
 
           {/* Secure Payment Section */}
           <View style={styles.securePaymentContainer}>
-            <SecurePaymentBg width="100%" height={scaleSize(150)} />
+            <View style={styles.securePaymentBg}>
+              <SecurePaymentBg width="100%" height="100%" preserveAspectRatio="none" />
+            </View>
+            <View style={styles.securePaymentTextOverlay}>
+              <GlobalText style={styles.securePaymentTitle}>
+                {t('coin_purchase_component.secure_payment')}
+              </GlobalText>
+              <GlobalText style={styles.securePaymentDescription}>
+                {t('coin_purchase_component.secure_payment_description')}
+              </GlobalText>
+            </View>
           </View>
         </ScrollView>
       ) : null}
@@ -369,9 +393,35 @@ const styles = StyleSheet.create({
     fontSize: scaleFontSize(14),
   },
   securePaymentContainer: {
-    alignItems: 'center',
     overflow: 'hidden',
     marginBottom: getResponsiveSpacing(16),
+    position: 'relative',
+    minHeight: scaleSize(150),
+    borderRadius: scaleSize(10),
+  },
+  securePaymentBg: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+  },
+  securePaymentTextOverlay: {
+    justifyContent: 'center',
+    paddingHorizontal: getResponsiveSpacing(20),
+    paddingVertical: getResponsiveSpacing(16),
+  },
+  securePaymentTitle: {
+    fontSize: scaleFontSize(18),
+    fontWeight: '600',
+    color: '#FFFFFF',
+    marginBottom: getResponsiveSpacing(8),
+  },
+  securePaymentDescription: {
+    fontSize: scaleFontSize(14),
+    fontWeight: '600',
+    color: '#B4B4B4',
+    lineHeight: scaleFontSize(20),
   },
 });
 

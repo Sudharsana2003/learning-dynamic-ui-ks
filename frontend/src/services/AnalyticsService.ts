@@ -361,7 +361,7 @@ class AnalyticsService {
   /**
    * Commerce Events
    */
-  public logCoinPurchaseStart(packageId: string, coinAmount: number, price: number): void {
+  public logCoinPurchaseStart(packageId: string, coinAmount: number, price: string): void {
     this.logEvent('coin_purchase_start', {
       package_id: packageId,
       coin_amount: coinAmount,
@@ -373,7 +373,7 @@ class AnalyticsService {
   public logCoinPurchaseComplete(
     packageId: string,
     coinAmount: number,
-    price: number,
+    price: string,
     paymentMethod: string
   ): void {
     this.logEvent('coin_purchase', {

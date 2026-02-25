@@ -6,43 +6,60 @@ after deployment or cache clear.
 
 Usage:
     python manage.py warm_cache
-    python manage.py warm_cache --count 20
-    python manage.py warm_cache --verbose
+    python manage.py warm_cache --count 50
+    python manage.py warm_cache --api --verbose
+    python manage.py warm_cache --force  # bypass ENABLE_CACHE_WARMING check
 """
 
 import logging
 
 from django.core.management.base import BaseCommand
 
-from core.cache.config import CACHE_WARMING_SHOW_COUNT, ENABLE_CACHE_WARMING
+from core.cache.config import ENABLE_CACHE_WARMING
 
 logger = logging.getLogger(__name__)
 
+DEFAULT_WARMING_COUNT = 50
+
 
 class Command(BaseCommand):
-    help = "Warm cache with frequently accessed data"
+    help = (
+        "Warm cache with frequently accessed data (service layer + optional API layer)"
+    )
 
     def add_arguments(self, parser):
         parser.add_argument(
             "--count",
             type=int,
-            default=CACHE_WARMING_SHOW_COUNT,
-            help=f"Number of hot shows to warm (default: {CACHE_WARMING_SHOW_COUNT})",
+            default=DEFAULT_WARMING_COUNT,
+            help=f"Number of hot shows to warm (default: {DEFAULT_WARMING_COUNT})",
         )
         parser.add_argument(
             "--verbose",
             action="store_true",
             help="Show detailed warming progress",
         )
+        parser.add_argument(
+            "--api",
+            action="store_true",
+            help="Also warm API response caches (genres, popular show pages)",
+        )
+        parser.add_argument(
+            "--force",
+            action="store_true",
+            help="Run even if ENABLE_CACHE_WARMING is false",
+        )
 
     def handle(self, *args, **options):
         count = options.get("count")
         verbose = options.get("verbose")
+        warm_api = options.get("api")
+        force = options.get("force")
 
-        if not ENABLE_CACHE_WARMING:
+        if not ENABLE_CACHE_WARMING and not force:
             self.stdout.write(
                 self.style.WARNING(
-                    "Cache warming is disabled. Set ENABLE_CACHE_WARMING=true to enable."
+                    "Cache warming is disabled. Set ENABLE_CACHE_WARMING=true or use --force."
                 )
             )
             return
@@ -57,12 +74,16 @@ class Command(BaseCommand):
         # Warm show metadata
         warmed_metadata = self._warm_show_metadata(count, verbose)
 
+        # Warm API response caches
+        warmed_api = 0
+        if warm_api:
+            warmed_api = self._warm_api_responses(verbose)
+
         self.stdout.write("\n" + "=" * 60)
-        self.stdout.write(
-            self.style.SUCCESS(
-                f"✓ Cache warming completed: {warmed_shows} shows, {warmed_metadata} metadata"
-            )
-        )
+        summary = f"Cache warming completed: {warmed_shows} episode caches, {warmed_metadata} metadata"
+        if warm_api:
+            summary += f", {warmed_api} API responses"
+        self.stdout.write(self.style.SUCCESS(f"✓ {summary}"))
         self.stdout.write("=" * 60 + "\n")
 
     def _warm_show_episodes(self, count: int, verbose: bool) -> int:
@@ -73,8 +94,6 @@ class Command(BaseCommand):
         from contents.models import Show
 
         try:
-            # Get most popular shows (by view count or ordering)
-            # Adjust this query based on your analytics model
             hot_shows = Show.objects.filter(is_active=True).order_by("-id")[:count]
 
             warmed_count = 0
@@ -82,7 +101,6 @@ class Command(BaseCommand):
                 # Warm for each supported language
                 for lang_code, lang_name in settings.LANGUAGES:
                     try:
-                        # This will cache the episode list
                         episodes = content_cache.get_show_episodes(
                             show_id=show.id,
                             language_code=lang_code,
@@ -124,7 +142,6 @@ class Command(BaseCommand):
             warmed_count = 0
             for show in hot_shows:
                 try:
-                    # This will cache the metadata
                     metadata = content_cache.get_show_metadata(
                         show_id=show.id,
                         use_cache=True,
@@ -151,3 +168,56 @@ class Command(BaseCommand):
         except Exception as e:
             self.stdout.write(self.style.ERROR(f"✗ Metadata warming failed: {e}"))
             return 0
+
+    def _warm_api_responses(self, verbose: bool) -> int:
+        """
+        Warm API response caches (genre list, popular show combinations).
+
+        Simulates GET requests to cacheable endpoints so they're pre-populated
+        in Redis for the first real users after deployment.
+        """
+        from django.conf import settings
+        from django.test import RequestFactory
+
+        warmed_count = 0
+        factory = RequestFactory()
+
+        # Warm genre list for each language
+        try:
+            from contents.views import GenreListAPIView
+
+            for lang_code, lang_name in settings.LANGUAGES:
+                try:
+                    request = factory.get(
+                        "/api/contents/genres/",
+                        HTTP_ACCEPT_LANGUAGE=lang_code,
+                    )
+                    # Set minimal attributes needed by the view
+                    request.user = type(
+                        "AnonymousUser", (), {"is_authenticated": False}
+                    )()
+
+                    view = GenreListAPIView.as_view()
+                    response = view(request)
+
+                    if response.status_code == 200:
+                        warmed_count += 1
+                        if verbose:
+                            self.stdout.write(f"  ✓ Warmed genre list ({lang_code})")
+
+                except Exception as e:
+                    if verbose:
+                        self.stdout.write(
+                            self.style.ERROR(
+                                f"  ✗ Failed genre list ({lang_code}): {e}"
+                            )
+                        )
+
+        except Exception as e:
+            if verbose:
+                self.stdout.write(self.style.ERROR(f"  ✗ Genre warming failed: {e}"))
+
+        self.stdout.write(
+            self.style.SUCCESS(f"✓ Warmed {warmed_count} API response caches")
+        )
+        return warmed_count

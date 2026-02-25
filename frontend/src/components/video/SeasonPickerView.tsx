@@ -4,6 +4,7 @@ import GlobalText from '../common/GlobalText';
 import { typography } from 'theme/typography';
 import { useTheme } from '../../contexts/ThemeContext';
 import { Season } from '../../types/episode';
+import { useTranslation } from 'react-i18next';
 
 type Props = {
   visible: boolean;
@@ -23,6 +24,7 @@ const SeasonPickerView: React.FC<Props> = ({
   slideAnim,
 }) => {
   const { colors } = useTheme();
+  const { t } = useTranslation();
 
   const handleSelectSeason = (seasonNumber: number) => {
     onSelectSeason(seasonNumber);
@@ -55,7 +57,7 @@ const SeasonPickerView: React.FC<Props> = ({
               { color: colors.text.primary, fontSize: 20, fontWeight: '600' },
             ]}
           >
-            Seasons
+            {t('season_picker_view.title', 'Seasons')}
           </GlobalText>
           <TouchableOpacity onPress={onClose} style={styles.closeButton}>
             <GlobalText style={[styles.closeText, { color: colors.text.primary }]}>✕</GlobalText>
@@ -63,29 +65,35 @@ const SeasonPickerView: React.FC<Props> = ({
         </View>
 
         <ScrollView showsVerticalScrollIndicator={false} style={styles.scrollView}>
-          {seasons.map((season) => (
-            <TouchableOpacity
-              key={season.season_number}
-              style={styles.seasonItem}
-              onPress={() => handleSelectSeason(season.season_number)}
-            >
-              <GlobalText
-                style={[
-                  typography.bodyText,
-                  {
-                    fontSize: 16,
-                    fontWeight: '400',
-                    color:
-                      season.season_number === selectedSeasonNumber
-                        ? colors.ui.accent
-                        : colors.text.primary,
-                  },
-                ]}
+          {seasons.map((season) => {
+            const displayTitle = t('season_picker_view.season_number', 'Season {{number}}', {
+              number: season.season_number,
+            });
+
+            return (
+              <TouchableOpacity
+                key={season.season_number}
+                style={styles.seasonItem}
+                onPress={() => handleSelectSeason(season.season_number)}
               >
-                {season.season_title}
-              </GlobalText>
-            </TouchableOpacity>
-          ))}
+                <GlobalText
+                  style={[
+                    typography.bodyText,
+                    {
+                      fontSize: 16,
+                      fontWeight: '400',
+                      color:
+                        season.season_number === selectedSeasonNumber
+                          ? colors.ui.accent
+                          : colors.text.primary,
+                    },
+                  ]}
+                >
+                  {displayTitle}
+                </GlobalText>
+              </TouchableOpacity>
+            );
+          })}
         </ScrollView>
       </Animated.View>
     </View>

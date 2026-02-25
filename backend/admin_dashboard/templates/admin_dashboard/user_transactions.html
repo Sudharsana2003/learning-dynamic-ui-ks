@@ -73,8 +73,8 @@
                 <label for="type" class="form-label"><i class="fas fa-exchange-alt"></i> Transaction Type</label>
                 <select name="type" id="type" class="form-select">
                     <option value="all" {% if transaction_type == 'all' %}selected{% endif %}>All types</option>
-                    <option value="earned" {% if transaction_type == 'earned' %}selected{% endif %}>Earned (Credits)</option>
-                    <option value="spent" {% if transaction_type == 'spent' %}selected{% endif %}>Spent (Debits)</option>
+                    <option value="credit" {% if transaction_type == 'credit' %}selected{% endif %}>Credits</option>
+                    <option value="debit" {% if transaction_type == 'debit' %}selected{% endif %}>Debits</option>
                 </select>
             </div>
 
@@ -96,7 +96,7 @@
                 <div class="card-body">
                     <div class="row align-items-center">
                         <div class="col-md-1 text-center">
-                            {% if transaction.transaction_type == 'earned' %}
+                            {% if transaction.amount > 0 %}
                             <i class="fas fa-plus-circle fa-2x text-success"></i>
                             {% else %}
                             <i class="fas fa-minus-circle fa-2x text-danger"></i>
@@ -104,7 +104,7 @@
                         </div>
                         <div class="col-md-7">
                             <div class="fw-bold">
-                                {% if transaction.transaction_type == 'earned' %}
+                                {% if transaction.amount > 0 %}
                                 <span class="badge bg-success me-2">CREDIT</span>
                                 {% else %}
                                 <span class="badge bg-danger me-2">DEBIT</span>
@@ -117,7 +117,7 @@
                             {% endif %}
                         </div>
                         <div class="col-md-4 text-end">
-                            {% if transaction.transaction_type == 'earned' %}
+                            {% if transaction.amount > 0 %}
                             <div class="transaction-positive">
                                 <i class="fas fa-arrow-up"></i> +{{ transaction.amount }}
                             </div>

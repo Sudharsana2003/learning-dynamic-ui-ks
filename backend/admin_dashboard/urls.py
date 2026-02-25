@@ -208,6 +208,11 @@ urlpatterns = [
         views.coin_package_toggle_active,
         name="coin_package_toggle_active",
     ),
+    path(
+        "coin-packages/guidelines/",
+        views.coin_management_guidelines,
+        name="coin_management_guidelines",
+    ),
     # Subscription Management
     path(
         "subscriptions/",

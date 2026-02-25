@@ -29,25 +29,48 @@ Plan for implementation and how it works end-to-end:
 
 ## Core Building Blocks
 
-- `CacheStore` (frontend/src/services/cache/CacheStore.ts)
-- `cacheKeys` (frontend/src/services/cache/cacheKeys.ts)
-- `cachePolicies` (frontend/src/services/cache/cachePolicies.ts)
-- `HomeCacheService` (frontend/src/services/cache/HomeCacheService.ts)
-- `useCacheRefreshEvents` (frontend/src/hooks/useCacheRefreshEvents.ts)
-- `CacheDebugPanel` (frontend/src/components/CacheDebugPanel.tsx)
+**Cache Services:**
+- `CacheStore` (frontend/src/services/cache/CacheStore.ts) - Two-tier storage
+- `cacheKeys` (frontend/src/services/cache/cacheKeys.ts) - Key generation
+- `cachePolicies` (frontend/src/services/cache/cachePolicies.ts) - TTL configs
+- `etag` (frontend/src/services/cache/etag.ts) - ETag helper
+- `HomeCacheService` (frontend/src/services/cache/HomeCacheService.ts) - Home data caching
+- `MyListCacheService` (frontend/src/services/cache/MyListCacheService.ts) - MyList data caching
+- `ShowCacheService` (frontend/src/services/cache/ShowCacheService.ts) - Show detail caching
+
+**Hooks:**
+- `useCacheScope` (frontend/src/hooks/useCacheScope.ts) - Scope builder (language + userId)
+- `useCacheRefreshEvents` (frontend/src/hooks/useCacheRefreshEvents.ts) - Foreground refresh
+- `useStreamCache` (frontend/src/hooks/useStreamCache.ts) - Stream URL caching
+- `useVideoCache` (frontend/src/hooks/useVideoCache.ts) - Video metadata caching
+
+**Utils:**
+- `cacheManager` (frontend/src/utils/cacheManager.ts) - Cache stats & clearing
+- `streamUtils` (frontend/src/utils/streamUtils.ts) - Stream URL management
+
+**Components:**
+- `CacheDebugPanel` (frontend/src/components/CacheDebugPanel.tsx) - Dev-only inspector
+- `ClearCacheModal` (frontend/src/components/settingsScreen/ClearCacheModal.tsx) - User cache clearing
 
 ## Data Sets Cached
 
-Home bundle:
-
+**Home Screen (via HomeCacheService):**
 - Genres list (`/contents/genres/`)
 - Home sections (`/user_progress/home/`)
-- Sections included: `latest_releases`, `coming_soon`, `you_might_like`
-
-Home extras:
-
+  - Sections: `latest_releases`, `coming_soon`, `you_might_like`
 - Continue Watching (episodes + series)
 - Watch Again (episodes + series)
+
+**MyList Screen (via MyListCacheService):**
+- Following/bookmarked shows (`/user_progress/mylist/following/`)
+- Reserved shows (`/user_progress/mylist/reserved/`)
+- Watch history with pagination (`/user_progress/watch-history/`)
+- Coming soon shows (`/user_progress/mylist/coming-soon/`)
+
+**Stream URLs (via useStreamCache):**
+- Signed video stream URLs with 30-min TTL
+- Automatic expiration tracking and refresh
+- In-memory only (not persisted)
 
 Note: Continue Watching and Watch Again are cached separately but are prefetched as part of the Home flow.
 
@@ -55,10 +78,28 @@ Note: Continue Watching and Watch Again are cached separately but are prefetched
 
 Defined in `frontend/src/services/cache/cachePolicies.ts`:
 
-- Genres: 24 hours
-- Home bundle: 10 minutes
-- Continue Watching: 5 minutes
-- Watch Again: 5 minutes
+**Home Screen:**
+- Genres: 24 hours (fairly static)
+- Home bundle: 10 minutes (content updates frequently)
+- Continue Watching: 5 minutes (progress changes often)
+- Watch Again: 5 minutes (similar to progress)
+
+**MyList Screen:**
+- Following: 5 minutes (user-driven changes)
+- Reserved: 5 minutes (user-driven changes)
+- History: 3 minutes (frequently updated)
+- Coming Soon: 30 minutes (less frequently changed)
+
+**Profile Screen (Industry-Standard):**
+- Transactions: 2 minutes (financial data - industry standard for real-time financial transactions)
+- Consumption: 3 minutes (user activity logs - industry standard for activity tracking)
+
+**Settings Screen:**
+- Cache size: 10 minutes (non-critical data - industry standard for infrequently changing metrics)
+
+**Stream URLs:**
+- 30 minutes (server-signed URL TTL)
+- 5-minute buffer for proactive refresh
 
 These TTLs are stored alongside each cache entry (`timestamp` + `ttlMs`).
 
@@ -84,16 +125,23 @@ Watch Again refresh:
 
 ## Cache Keys
 
-All keys share a prefix:
+All keys share a prefix: `ks_cache_v1`
 
-- `ks_cache_v1`
-
-Key patterns (simplified):
-
+**Home Screen Keys:**
 - Genres: `ks_cache_v1:home:genres:lang=<lang>:user=<id|anon>`
 - Home bundle: `ks_cache_v1:home:bundle:genre=<id|new>:limit=<n>:lang=<lang>:user=<id|anon>`
 - Continue Watching: `ks_cache_v1:home:continue-watching:genre=<id|new>:epLimit=<n>:seriesLimit=<n>:lang=<lang>:user=<id|anon>`
 - Watch Again: `ks_cache_v1:home:watch-again:genre=<id|new>:epLimit=<n>:seriesLimit=<n>:lang=<lang>:user=<id|anon>`
+
+**MyList Screen Keys:**
+- Following: `ks_cache_v1:mylist:following:lang=<lang>:user=<id|anon>`
+- Reserved: `ks_cache_v1:mylist:reserved:lang=<lang>:user=<id|anon>`
+- History: `ks_cache_v1:mylist:history:page=<n>:lang=<lang>:user=<id|anon>`
+- Coming Soon: `ks_cache_v1:mylist:coming-soon:lang=<lang>:user=<id|anon>`
+
+**Profile Screen Keys:**
+- Transactions: `ks_cache_v1:profile:transactions:lang=<lang>:user=<id|anon>`
+- Consumption: `ks_cache_v1:profile:consumption:lang=<lang>:user=<id|anon>`
 
 Language and user ID are included in keys to prevent cross-user or cross-language contamination.
 
@@ -119,8 +167,119 @@ A development-only cache monitor is available:
 - `CacheDebugPanel` shows cache keys, TTL state, size, and raw payloads.
 - It supports manual refresh and cache clearing for `ks_cache_v1` entries.
 
+## Cache Invalidation
+
+**MyListCacheService provides selective invalidation:**
+
+```typescript
+// After bookmark/unbookmark
+await myListCacheService.invalidateFollowing(scope);
+
+// After reserve/unreserve
+await myListCacheService.invalidateReserved(scope);
+
+// After delete history
+await myListCacheService.invalidateHistory(scope, page);
+```
+
+**When to invalidate:**
+- Bookmark/unbookmark show → `invalidateFollowing()`
+- Reserve/cancel reservation → `invalidateReserved()`
+- Delete watch history → `invalidateHistory()`
+- Language change → All caches (scope changes)
+- Logout → All user-scoped caches
+
+## Stream URL Caching
+
+Stream URLs are signed with 30-min TTL and cached in-memory:
+
+```typescript
+const { getValidStreamData, cacheStream } = useStreamCache();
+
+// Get valid stream or auto-refresh if expired (5-min buffer)
+const streamData = await getValidStreamData(episodeId);
+
+// Manual caching
+cacheStream(episodeId, streamData);
+```
+
+**Features:**
+- Automatic expiration detection (5-min buffer before 30-min TTL)
+- Auto-refresh expired URLs
+- Cleanup every 60s removes expired entries
+- In-memory only (not persisted to AsyncStorage)
+
+## Cache Management
+
+**User-facing:**
+- Settings → Clear Cache (preserves auth tokens + language preference)
+- Clears all cached data except: `authToken`, `refreshToken`, `userCredentials`, `selectedLanguage`
+
+**Developer-facing:**
+- `CacheDebugPanel` - Dev-only UI showing all cache entries, states, ETags, sizes
+- `cacheManager` utilities:
+  ```typescript
+  const stats = await getCacheStats();        // Get cache statistics
+  await clearAllCache();                       // Clear all (preserves auth)
+  await clearCacheCategory('videoCache');      // Clear specific category
+  await performCacheCleanup();                 // Remove expired entries
+  ```
+
+**Cache categories tracked:**
+- `videoCache` - Stream URLs, quality settings, episode metadata
+- `userPreferences` - Balance, language, notification settings
+- `analytics` - Queued events, user activity metrics
+- `episodeData` - Episode data, series data, MyList status, watch history
+- `authentication` - Auth tokens, refresh tokens, credentials
+- `other` - Uncategorized entries
+
+## Request De-duplication
+
+Both cache services prevent concurrent duplicate requests:
+
+```typescript
+// In-flight tracking prevents redundant API calls
+private followingInFlight = new Map<string, Promise<CacheFetchResult>>();
+
+async fetchFollowing(scope) {
+  const key = cacheKeys.myListFollowing(scope);
+
+  // Return existing promise if already in-flight
+  if (this.followingInFlight.has(key)) {
+    return this.followingInFlight.get(key)!;
+  }
+
+  // Track new request
+  const request = (async () => {
+    try {
+      // Fetch and cache...
+      return result;
+    } finally {
+      this.followingInFlight.delete(key);
+    }
+  })();
+
+  this.followingInFlight.set(key, request);
+  return request;
+}
+```
+
+## Stale-While-Revalidate
+
+Cache services implement stale-while-revalidate for better UX:
+
+1. Check cache for fresh data → Return immediately if fresh
+2. Check network with ETag → Return cached if 304 Not Modified
+3. Update cache with new data if 200 OK
+4. On network error → Return stale cache as fallback
+
+This provides instant UI updates with cached data while ensuring eventual freshness.
+
 ## Notes
 
 - Home bundle cache does not include Continue Watching or Watch Again payloads directly. These are cached separately and prefetched during Home load.
 - Cache entries are updated when pagination loads more items (home sections).
 - If you change TTLs or key structure, invalidate old keys by bumping `CACHE_PREFIX`.
+- Stream URLs are in-memory only and not persisted across app restarts.
+- Cache scope (language + userId) ensures proper isolation between users and languages.
+- ETag validation saves bandwidth by avoiding payload transfers on 304 responses.

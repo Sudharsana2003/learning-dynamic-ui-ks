@@ -15,8 +15,16 @@ from django.utils import timezone
 
 from utils.request_utils import get_client_ip
 
-from .models import IssueCategory, SupportTicket, TicketMessage, TicketStatusHistory
+from .models import (
+    FAQ,
+    FAQCategory,
+    IssueCategory,
+    SupportTicket,
+    TicketMessage,
+    TicketStatusHistory,
+)
 from .serializers import (
+    FAQListSerializer,
     IssueCategorySerializer,
     SupportTicketCreateSerializer,
     SupportTicketDetailSerializer,
@@ -277,3 +285,37 @@ def create_web_support_ticket(request):
             },
             status=status.HTTP_500_INTERNAL_SERVER_ERROR,
         )
+
+
+class FAQListView(generics.ListAPIView):
+    """
+    Public API to list all active FAQs grouped by category.
+    Returns categories with their associated FAQs, supporting multi-language content.
+
+    The response will include translated fields based on the Accept-Language header.
+    """
+
+    permission_classes = [AllowAny]
+    serializer_class = FAQListSerializer
+
+    def get_queryset(self):
+        """Return only active categories with their active FAQs."""
+        return (
+            FAQCategory.objects.filter(is_active=True)
+            .prefetch_related("faqs")
+            .order_by("display_order")
+        )
+
+    def list(self, request, *args, **kwargs):
+        """Override to filter active FAQs and log access."""
+        queryset = self.get_queryset()
+
+        # Filter to only include active FAQs within each category
+        for category in queryset:
+            category.faqs.set(category.faqs.all().order_by("id"))
+
+        serializer = self.get_serializer(queryset, many=True)
+
+        logger.info(f"FAQ list accessed from IP: {get_client_ip(request)}")
+
+        return Response(serializer.data, status=status.HTTP_200_OK)

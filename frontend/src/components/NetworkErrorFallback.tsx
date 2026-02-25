@@ -12,6 +12,7 @@ import GlobalText from './common/GlobalText';
 import ErrorAntenna from '../assets/errors/errorAntenna.svg';
 import RetryIcon from '../assets/errors/retry.svg';
 import { useTheme } from '../contexts/ThemeContext';
+import { useTranslation } from 'react-i18next';
 
 interface NetworkErrorFallbackProps {
   error?: string;
@@ -27,6 +28,7 @@ export const NetworkErrorFallback: React.FC<NetworkErrorFallbackProps> = ({
   showOfflineIndicator = false,
 }) => {
   const { colors } = useTheme();
+  const { t } = useTranslation();
   return (
     <View style={[styles.container, { backgroundColor: colors.background.primary }]}>
       {/* Illustration */}
@@ -35,7 +37,10 @@ export const NetworkErrorFallback: React.FC<NetworkErrorFallbackProps> = ({
       </View>
 
       <GlobalText style={[styles.message, { color: colors.text.muted }]}>
-        Network connection error. Please check your network settings and try again
+        {t(
+          'network_error_fallback.message',
+          'Network connection error. Please check your network settings and try again'
+        )}
       </GlobalText>
 
       {/* Retry Button */}
@@ -53,14 +58,14 @@ export const NetworkErrorFallback: React.FC<NetworkErrorFallbackProps> = ({
             <View style={styles.retryButtonContent}>
               <ActivityIndicator color={colors.text.primary} size="small" />
               <GlobalText style={[styles.retryButtonText, { color: colors.text.primary }]}>
-                Retrying...
+                {t('network_error_fallback.retrying', 'Retrying...')}
               </GlobalText>
             </View>
           ) : (
             <View style={styles.retryButtonContent}>
               <RetryIcon width={scaleSize(16)} height={scaleSize(16)} color={colors.text.primary} />
               <GlobalText style={[styles.retryButtonText, { color: colors.text.primary }]}>
-                Try Again
+                {t('network_error_fallback.try_again', 'Try Again')}
               </GlobalText>
             </View>
           )}

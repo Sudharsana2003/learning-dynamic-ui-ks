@@ -1,5 +1,5 @@
 import GlobalText from './common/GlobalText';
-import React from 'react';
+import React, { useEffect } from 'react';
 import {
   View,
   Text,
@@ -9,34 +9,64 @@ import {
   StyleSheet,
   Dimensions,
 } from 'react-native';
+import Animated, { useSharedValue, useAnimatedScrollHandler } from 'react-native-reanimated';
+import { AnimatedCardWrapper, getCarouselConstants } from './common/AnimatedCardWrapper';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { WatchAgainSeries } from '../api/continueWatching';
 import { cardTypography } from '../theme/typography';
 import { scaleSize } from '@/utils/responsiveUtils';
 import { useTheme } from '../contexts/ThemeContext';
+import { useTranslation } from 'react-i18next';
 
 interface WatchAgainCarouselProps {
   series: WatchAgainSeries[];
   onSeriesPress: (showId: number, episodeId: number) => void;
   isLoading?: boolean;
+  isVisible?: boolean;
 }
 
 const { width: screenWidth } = Dimensions.get('window');
 const ITEM_WIDTH = screenWidth * 0.4;
 const ITEM_HEIGHT = ITEM_WIDTH * 1.2;
 
+// Calculate carousel animation constants
+const CAROUSEL_CONSTANTS = getCarouselConstants(ITEM_WIDTH);
+const SNAP_INTERVAL = CAROUSEL_CONSTANTS.SNAP_INTERVAL;
+
 export const WatchAgainCarousel: React.FC<WatchAgainCarouselProps> = ({
   series,
   onSeriesPress,
   isLoading = false,
+  isVisible = true,
 }) => {
   const { colors } = useTheme();
+  const { t } = useTranslation();
+  const scrollX = useSharedValue(0);
+  const isScrollActive = useSharedValue(0);
+  const shouldAnimate = series.length > 2; // Only animate if more than 2 cards
+
+  // Reset cards to same size when carousel goes out of view
+  useEffect(() => {
+    if (!isVisible) {
+      isScrollActive.value = 0;
+    }
+  }, [isVisible]);
+
+  const scrollHandler = useAnimatedScrollHandler({
+    onScroll: (event) => {
+      scrollX.value = event.contentOffset.x;
+    },
+    onBeginDrag: () => {
+      isScrollActive.value = 1;
+    },
+  });
+
   if (isLoading) {
     return (
       <View style={styles.container}>
         <GlobalText style={[styles.sectionTitle, { color: colors.text.primary }]}>
-          Watch it Again
+          {t('home_screen.watch_again')}
         </GlobalText>
         <ScrollView
           horizontal
@@ -63,70 +93,88 @@ export const WatchAgainCarousel: React.FC<WatchAgainCarouselProps> = ({
   return (
     <View style={styles.container}>
       <GlobalText style={[styles.sectionTitle, { color: colors.text.primary }]}>
-        Watch it Again
+        {t('home_screen.watch_again')}
       </GlobalText>
-      <ScrollView
+      <Animated.ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.scrollContainer}
+        onScroll={scrollHandler}
+        scrollEventThrottle={16}
+        snapToInterval={SNAP_INTERVAL}
+        decelerationRate="fast"
       >
         {series.map((item, index) => (
-          <TouchableOpacity
+          <AnimatedCardWrapper
             key={`watch-again-${item.show_id}-${index}`}
-            style={styles.seriesCard}
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-              onSeriesPress(item.show_id, item.first_episode.episode_id);
-            }}
-            activeOpacity={0.8}
+            index={index}
+            scrollX={scrollX}
+            isScrollActive={isScrollActive}
+            shouldAnimate={shouldAnimate}
+            snapInterval={SNAP_INTERVAL}
           >
-            <View style={styles.thumbnailContainer}>
-              <Image
-                source={{
-                  uri: item.show_thumbnail || 'https://via.placeholder.com/300x400?text=No+Image',
-                }}
-                style={styles.thumbnail}
-                resizeMode="cover"
-              />
+            <TouchableOpacity
+              style={styles.seriesCard}
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                onSeriesPress(item.show_id, item.first_episode.episode_id);
+              }}
+              activeOpacity={0.8}
+            >
+              <View style={styles.thumbnailContainer}>
+                <Image
+                  source={{
+                    uri: item.show_thumbnail || 'https://via.placeholder.com/300x400?text=No+Image',
+                  }}
+                  style={styles.thumbnail}
+                  resizeMode="cover"
+                />
 
-              {/* Gradient Overlay */}
-              <LinearGradient
-                colors={['transparent', 'rgba(0,0,0,0.8)']}
-                style={styles.gradientOverlay}
-              />
+                {/* Gradient Overlay */}
+                <LinearGradient
+                  colors={['transparent', 'rgba(0,0,0,0.8)']}
+                  style={styles.gradientOverlay}
+                />
 
-              {/* Watch Again Badge */}
-              <View style={styles.watchAgainBadge}>
-                <GlobalText style={styles.watchAgainText}>COMPLETED</GlobalText>
+                {/* Watch Again Badge */}
+                <View style={styles.watchAgainBadge}>
+                  <GlobalText style={styles.watchAgainText}>
+                    {t('home_screen.completed')}
+                  </GlobalText>
+                </View>
+
+                {/* Episode Info */}
+                <View
+                  style={[styles.episodeOverlay, { backgroundColor: colors.background.secondary }]}
+                >
+                  <GlobalText style={[styles.restartEpisodeText, { color: colors.text.primary }]}>
+                    {(item.season_count ?? 0) > 1 && item.first_episode.season_number
+                      ? `Restart: S${item.first_episode.season_number} E${item.first_episode.episode_number}`
+                      : t('home_screen.restart_episode', {
+                          episode: item.first_episode.episode_number,
+                        })}
+                  </GlobalText>
+                </View>
               </View>
 
-              {/* Episode Info */}
-              <View
-                style={[styles.episodeOverlay, { backgroundColor: colors.background.secondary }]}
-              >
-                <GlobalText style={[styles.restartEpisodeText, { color: colors.text.primary }]}>
-                  Restart: Episode {item.first_episode.episode_number}
+              <View style={styles.seriesInfo}>
+                <GlobalText
+                  style={[styles.seriesTitle, { color: colors.text.primary }]}
+                  numberOfLines={2}
+                >
+                  {item.show_title}
+                </GlobalText>
+                <GlobalText
+                  style={[styles.episodeInfo, { color: colors.text.secondary }]}
+                  numberOfLines={1}
+                >
+                  {item.first_episode.episode_title}
                 </GlobalText>
               </View>
-            </View>
-
-            <View style={styles.seriesInfo}>
-              <GlobalText
-                style={[styles.seriesTitle, { color: colors.text.primary }]}
-                numberOfLines={2}
-              >
-                {item.show_title}
-              </GlobalText>
-              <GlobalText
-                style={[styles.episodeInfo, { color: colors.text.secondary }]}
-                numberOfLines={1}
-              >
-                {item.first_episode.episode_title}
-              </GlobalText>
-            </View>
-          </TouchableOpacity>
+            </TouchableOpacity>
+          </AnimatedCardWrapper>
         ))}
-      </ScrollView>
+      </Animated.ScrollView>
     </View>
   );
 };

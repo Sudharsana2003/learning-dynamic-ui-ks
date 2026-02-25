@@ -21,7 +21,12 @@ from coin_management.services import CoinAccountService
 from contents.bunny_stream_utils import BunnyStreamClient
 from contents.models import Episode, Show
 from contents.serializers import ShowListSerializer
-from core.cache import cache_user_api, invalidate_user_api_cache
+from core.cache import cache_public_api, cache_user_api, invalidate_user_api_cache
+from core.cache.config import (
+    CACHE_TTL_EPISODES,
+    CACHE_TTL_RESERVATIONS,
+    CACHE_TTL_TRAILERS,
+)
 from core.posthog_client import capture_event
 from utils.etag_utils import etag_response
 
@@ -54,6 +59,22 @@ from .services import ContinueWatchingService, EpisodeUnlockService
 logger = logging.getLogger("video_access")
 
 
+def _get_user_language_code(user):
+    """Get the user's audio language code, defaulting to 'en'."""
+    return user.audio_language.code if user.audio_language else "en"
+
+
+def _exclude_disabled_language(queryset, user, show_field_prefix=""):
+    """
+    Exclude shows whose disabled_languages include the user's audio language.
+    For direct Show querysets, leave show_field_prefix empty.
+    For related querysets (e.g. SavedShow), use 'show__' prefix.
+    """
+    lang_code = _get_user_language_code(user)
+    exclude_key = f"{show_field_prefix}disabled_languages__code"
+    return queryset.exclude(**{exclude_key: lang_code})
+
+
 # ============================================================================
 # Shared Helper Functions for Multi-Provider Video Metadata
 # ============================================================================
@@ -82,12 +103,24 @@ class EpisodeUnlockViewSet(viewsets.ReadOnlyModelViewSet):
     @action(detail=False, methods=["post"], url_path="unlock")
     def unlock_episode(self, request):
         """Unlock an episode with proper validation and rate limiting"""
+        from core.feature_flags import is_feature_enabled
+
         serializer = EpisodeUnlockRequestSerializer(data=request.data)
         if not serializer.is_valid():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
         episode_id = serializer.validated_data["episode_id"]
         unlock_method = serializer.validated_data.get("unlock_method", "coins")
+
+        # Prevent coin unlocks when system disabled
+        if unlock_method == "coins" and not is_feature_enabled("enable_coin_system"):
+            return Response(
+                {
+                    "error": "Coin unlocking is currently disabled. Please subscribe to access this content.",
+                    "code": "coin_system_disabled",
+                },
+                status=status.HTTP_403_FORBIDDEN,
+            )
 
         try:
             episode = get_object_or_404(Episode, id=episode_id, is_active=True)
@@ -116,12 +149,34 @@ class EpisodeUnlockViewSet(viewsets.ReadOnlyModelViewSet):
         try:
             episode = get_object_or_404(Episode, id=episode_id, is_active=True)
 
-            # Check if already unlocked
+            # Check for active subscription first
+            from payment_integration.services import SubscriptionService
+
+            subscription_service = SubscriptionService()
+            active_subscription = subscription_service.get_active_subscription(
+                request.user
+            )
+
+            if active_subscription:
+                data = {
+                    "episode_id": episode.id,
+                    "has_access": True,
+                    "access_reason": "Premium subscription active",
+                    "coin_cost": episode.coin_cost or 0,
+                    "user_balance": 0,
+                    "can_afford": True,
+                    "already_unlocked": False,
+                    "has_subscription": True,
+                }
+                serializer = EpisodeAccessStatusSerializer(data)
+                return Response(serializer.data)
+
+            # Check if already unlocked with valid unlock
             existing_unlock = UserEpisodeUnlock.objects.filter(
                 user=request.user, episode=episode
             ).first()
 
-            if existing_unlock:
+            if existing_unlock and existing_unlock.is_valid_unlock():
                 data = {
                     "episode_id": episode.id,
                     "has_access": True,
@@ -179,7 +234,6 @@ class VideoAccessThrottle(UserRateThrottle):
     """Custom throttle for video access operations"""
 
     scope = "video_access"
-    rate = "30/min"  # 30 video access requests per minute max
 
 
 class EpisodeVideoStreamView(APIView):
@@ -231,7 +285,7 @@ class EpisodeVideoStreamView(APIView):
 
         except Exception:
             duration = time.time() - start_time
-            logger.error(f"Video stream request failed: {duration:.3f}s")
+            logger.exception(f"Video stream request failed: {duration:.3f}s")
             return Response(
                 {"error": "Internal server error"},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
@@ -1761,7 +1815,10 @@ class UserProgressStatsView(APIView):
         completed_shows = 0
 
         for show in watched_shows:
-            total_episodes = show.episodes.filter(is_active=True).count()
+            total_episodes = show.episodes.filter(
+                Q(is_active=True),
+                Q(season__isnull=True) | Q(season__is_active=True),
+            ).count()
             watched_count = show.episodes.filter(
                 id__in=watched_episodes, is_active=True
             ).count()
@@ -1841,7 +1898,12 @@ class HomeScreenView(APIView):
 
         # Latest Releases (enhanced algorithm with popularity scoring)
         latest_releases_qs = (
-            Show.objects.filter(is_active=True, is_coming_soon=False, **genre_filter)
+            _exclude_disabled_language(
+                Show.objects.filter(
+                    is_active=True, is_coming_soon=False, **genre_filter
+                ),
+                user,
+            )
             .select_related("genre")
             .annotate(
                 # Popularity metrics
@@ -1872,7 +1934,9 @@ class HomeScreenView(APIView):
                     output_field=FloatField(),
                 ),
                 # Optimizations: Pre-calculate counts to avoid N+1 queries in serializer
-                episode_count=Count("episodes", filter=Q(episodes__is_active=True)),
+                episode_count=Count(
+                    "episodes", filter=Q(episodes__is_active=True), distinct=True
+                ),
                 reserved_count=Count("reservations"),
                 total_episode_views=Sum("episodes__total_views"),
             )
@@ -1884,7 +1948,12 @@ class HomeScreenView(APIView):
 
         # Coming Soon (enhanced with reservation popularity and release date priority)
         coming_soon_qs = (
-            Show.objects.filter(is_active=True, is_coming_soon=True, **genre_filter)
+            _exclude_disabled_language(
+                Show.objects.filter(
+                    is_active=True, is_coming_soon=True, **genre_filter
+                ),
+                user,
+            )
             .select_related("genre")
             .annotate(
                 # Reservation-based popularity
@@ -1908,7 +1977,9 @@ class HomeScreenView(APIView):
                     output_field=FloatField(),
                 ),
                 # Optimizations: Pre-calculate counts (reuse reservation_count as reserved_count)
-                episode_count=Count("episodes", filter=Q(episodes__is_active=True)),
+                episode_count=Count(
+                    "episodes", filter=Q(episodes__is_active=True), distinct=True
+                ),
                 reserved_count=F("reservation_count"),  # Alias for serializer
                 total_episode_views=Sum("episodes__total_views"),
             )
@@ -1937,17 +2008,22 @@ class HomeScreenView(APIView):
         ]
 
         you_might_like_qs = (
-            Show.objects.filter(
-                is_active=True,
-                genre_id__in=watched_genre_ids,
-                is_coming_soon=False,
-                **genre_filter,
+            _exclude_disabled_language(
+                Show.objects.filter(
+                    is_active=True,
+                    genre_id__in=watched_genre_ids,
+                    is_coming_soon=False,
+                    **genre_filter,
+                ),
+                user,
             )
             .exclude(id__in=watched_show_ids)
             .select_related("genre")
             .annotate(
                 # Optimizations: Pre-calculate counts to avoid N+1 queries
-                episode_count=Count("episodes", filter=Q(episodes__is_active=True)),
+                episode_count=Count(
+                    "episodes", filter=Q(episodes__is_active=True), distinct=True
+                ),
                 reserved_count=Count("reservations"),
                 total_episode_views=Sum("episodes__total_views"),
             )
@@ -2029,8 +2105,11 @@ class HomeScreenView(APIView):
         if section_name == "latest_releases":
             # Enhanced Latest Releases with popularity scoring
             queryset = (
-                Show.objects.filter(
-                    is_active=True, is_coming_soon=False, **genre_filter
+                _exclude_disabled_language(
+                    Show.objects.filter(
+                        is_active=True, is_coming_soon=False, **genre_filter
+                    ),
+                    user,
                 )
                 .select_related("genre")
                 .annotate(
@@ -2061,6 +2140,12 @@ class HomeScreenView(APIView):
                         default=0.0,
                         output_field=FloatField(),
                     ),
+                    # Pre-calculate counts to avoid N+1 queries in serializer
+                    episode_count=Count(
+                        "episodes", filter=Q(episodes__is_active=True), distinct=True
+                    ),
+                    reserved_count=Count("reservations"),
+                    total_episode_views=Sum("episodes__total_views"),
                 )
                 .order_by("-popularity_score", "-created_at")
             )
@@ -2069,7 +2154,12 @@ class HomeScreenView(APIView):
         elif section_name == "coming_soon":
             # Enhanced Coming Soon with reservation popularity
             queryset = (
-                Show.objects.filter(is_active=True, is_coming_soon=True, **genre_filter)
+                _exclude_disabled_language(
+                    Show.objects.filter(
+                        is_active=True, is_coming_soon=True, **genre_filter
+                    ),
+                    user,
+                )
                 .select_related("genre")
                 .annotate(
                     reservation_count=Count("reservations"),
@@ -2091,6 +2181,12 @@ class HomeScreenView(APIView):
                         default=0,
                         output_field=FloatField(),
                     ),
+                    # Pre-calculate counts (reuse reservation_count as reserved_count)
+                    episode_count=Count(
+                        "episodes", filter=Q(episodes__is_active=True), distinct=True
+                    ),
+                    reserved_count=F("reservation_count"),
+                    total_episode_views=Sum("episodes__total_views"),
                 )
                 .order_by("-anticipation_score", "created_at")
             )
@@ -2114,14 +2210,25 @@ class HomeScreenView(APIView):
             ).values_list("genre_id", flat=True)
 
             queryset = (
-                Show.objects.filter(
-                    is_active=True,
-                    genre_id__in=watched_genre_ids,
-                    is_coming_soon=False,
-                    **genre_filter,
+                _exclude_disabled_language(
+                    Show.objects.filter(
+                        is_active=True,
+                        genre_id__in=watched_genre_ids,
+                        is_coming_soon=False,
+                        **genre_filter,
+                    ),
+                    user,
                 )
                 .exclude(id__in=recent_show_ids)
                 .select_related("genre")
+                .annotate(
+                    # Pre-calculate counts to avoid N+1 queries
+                    episode_count=Count(
+                        "episodes", filter=Q(episodes__is_active=True), distinct=True
+                    ),
+                    reserved_count=Count("reservations"),
+                    total_episode_views=Sum("episodes__total_views"),
+                )
                 .distinct()
             )
             paginated = self._paginate_queryset(queryset, offset, limit)
@@ -2150,6 +2257,7 @@ class HomeScreenView(APIView):
 class ReserveShowView(APIView):
     permission_classes = [IsAuthenticated]
 
+    @cache_user_api(ttl=CACHE_TTL_RESERVATIONS)
     def get(self, request):
         """
         - If ?show_id=<id> given: return { reserved: bool, reservation: {...}|null }
@@ -2298,12 +2406,15 @@ class SearchView(APIView):
         if query:
             # Filter shows by title/description and rank by popularity
             shows_qs = (
-                Show.objects.filter(
-                    Q(title__icontains=query)
-                    | Q(description__icontains=query)
-                    | Q(genre__name__icontains=query),
-                    is_active=True,
-                    is_coming_soon=False,
+                _exclude_disabled_language(
+                    Show.objects.filter(
+                        Q(title__icontains=query)
+                        | Q(description__icontains=query)
+                        | Q(genre__name__icontains=query),
+                        is_active=True,
+                        is_coming_soon=False,
+                    ),
+                    request.user,
                 )
                 .select_related("genre")
                 .annotate(total_views=Coalesce(Sum("episodes__total_views"), 0))
@@ -2313,7 +2424,10 @@ class SearchView(APIView):
             # Return the most-watched shows when no search is provided
             # Exclude coming soon titles to keep discovery focused on available content
             shows_qs = (
-                Show.objects.filter(is_active=True, is_coming_soon=False)
+                _exclude_disabled_language(
+                    Show.objects.filter(is_active=True, is_coming_soon=False),
+                    request.user,
+                )
                 .select_related("genre")
                 .annotate(total_views=Coalesce(Sum("episodes__total_views"), 0))
                 .order_by(
@@ -2373,8 +2487,13 @@ class SearchView(APIView):
             ]
 
             recommendations_qs = (
-                Show.objects.filter(
-                    is_active=True, is_coming_soon=False, genre_id__in=watched_genre_ids
+                _exclude_disabled_language(
+                    Show.objects.filter(
+                        is_active=True,
+                        is_coming_soon=False,
+                        genre_id__in=watched_genre_ids,
+                    ),
+                    request.user,
                 )
                 .exclude(id__in=watched_show_ids)
                 .select_related("genre")
@@ -2385,7 +2504,10 @@ class SearchView(APIView):
 
             if not watched_genre_ids:
                 recommendations_qs = (
-                    Show.objects.filter(is_active=True, is_coming_soon=False)
+                    _exclude_disabled_language(
+                        Show.objects.filter(is_active=True, is_coming_soon=False),
+                        request.user,
+                    )
                     .select_related("genre")
                     .annotate(total_views=Count("episodes"))
                     .order_by("-created_at")[:10]
@@ -2431,6 +2553,7 @@ class SearchView(APIView):
 
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
+@cache_user_api(ttl=CACHE_TTL_EPISODES)
 def get_episodes_list(request, show_id):
     """
     Get minimal episode list for a show with locked status for current user
@@ -2455,6 +2578,7 @@ def get_episodes_list(request, show_id):
 
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
+@cache_user_api(ttl=CACHE_TTL_EPISODES)
 def get_episodes_with_seasons(request, show_id):
     """
     Get episode list for a show grouped by season with locked status for current user.
@@ -2535,6 +2659,7 @@ def get_episodes_with_seasons(request, show_id):
 
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
+@cache_user_api(ttl=CACHE_TTL_TRAILERS)
 def get_trailers_list(request, show_id):
     """
     Get list of active trailers for a show.
@@ -2592,8 +2717,12 @@ class FollowingShowsView(APIView):
     @cache_user_api(ttl=3600)  # 1 hour cache for following shows
     def get(self, request):
         saved_qs = (
-            SavedShow.objects.filter(
-                user=request.user, show__is_active=True, show__is_coming_soon=False
+            _exclude_disabled_language(
+                SavedShow.objects.filter(
+                    user=request.user, show__is_active=True, show__is_coming_soon=False
+                ),
+                request.user,
+                show_field_prefix="show__",
             )
             .select_related("show")
             .order_by("-created_at")
@@ -2604,7 +2733,10 @@ class FollowingShowsView(APIView):
         )
 
         trending_qs = (
-            Show.objects.filter(is_active=True, is_coming_soon=False)
+            _exclude_disabled_language(
+                Show.objects.filter(is_active=True, is_coming_soon=False),
+                request.user,
+            )
             .annotate(total_show_views=Sum("episodes__total_views"))
             .order_by("-total_show_views")[:9]
         )
@@ -2910,11 +3042,12 @@ def continue_watching_series(request):
             continue
         seen_shows.add(show_id)
 
-        show = Show.objects.filter(
-            id=show_id, is_active=True, is_coming_soon=False
+        show = _exclude_disabled_language(
+            Show.objects.filter(id=show_id, is_active=True, is_coming_soon=False),
+            request.user,
         ).first()
 
-        # Skip if show is not active
+        # Skip if show is not active or disabled for user's language
         if not show:
             continue
 
@@ -2974,15 +3107,20 @@ def continue_watching_series(request):
             # Show the most recent episode (from start if it's the last episode)
             next_episode = most_recent_episode
 
+            season_count = show.seasons.filter(is_active=True).count()
             series_data = {
                 "show_id": show.id,
                 "show_title": show.title,
                 # Use thumbnail field, fallback to None if empty
                 "show_thumbnail": show.thumbnail or None,
+                "season_count": season_count,
                 "next_episode": {
                     "episode_id": next_episode.id,
                     "episode_number": next_episode.episode_number,
                     "episode_title": next_episode.title,
+                    "season_number": (
+                        next_episode.season.number if next_episode.season else None
+                    ),
                 },
             }
             data.append(series_data)
@@ -3106,11 +3244,12 @@ def watch_again_series(request):
             continue
         seen_shows.add(show_id)
 
-        show = Show.objects.filter(
-            id=show_id, is_active=True, is_coming_soon=False
+        show = _exclude_disabled_language(
+            Show.objects.filter(id=show_id, is_active=True, is_coming_soon=False),
+            request.user,
         ).first()
 
-        # Skip if show is not active
+        # Skip if show is not active or disabled for user's language
         if not show:
             continue
 
@@ -3172,15 +3311,20 @@ def watch_again_series(request):
                 break
 
         if first_episode:
+            season_count = show.seasons.filter(is_active=True).count()
             series_data = {
                 "show_id": show.id,
                 "show_title": show.title,
                 # Use thumbnail field, fallback to None if empty
                 "show_thumbnail": show.thumbnail or None,
+                "season_count": season_count,
                 "first_episode": {
                     "episode_id": first_episode.id,
                     "episode_number": first_episode.episode_number,
                     "episode_title": first_episode.title,
+                    "season_number": (
+                        first_episode.season.number if first_episode.season else None
+                    ),
                 },
                 "total_episodes": len(
                     [
@@ -3294,13 +3438,6 @@ def get_bunny_metadata(episode):
 # ============================================================================
 
 
-class VideoAccessThrottle(UserRateThrottle):
-    """Custom throttle for video access operations"""
-
-    scope = "video_access"
-    rate = "100/min"  # 100 requests per minute max
-
-
 class TrailerPlaybackView(APIView):
     """
     Trailer playback metadata endpoint (public promotional content)
@@ -3312,6 +3449,7 @@ class TrailerPlaybackView(APIView):
     permission_classes = [IsAuthenticated]
     throttle_classes = [VideoAccessThrottle]
 
+    @cache_public_api(ttl=CACHE_TTL_TRAILERS)
     def get(self, request, trailer_id):
         """Get comprehensive trailer playback data"""
         try:

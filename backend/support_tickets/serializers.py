@@ -3,6 +3,8 @@ from rest_framework import serializers
 from django.contrib.auth import get_user_model
 
 from .models import (
+    FAQ,
+    FAQCategory,
     IssueCategory,
     SupportTicket,
     TicketImage,
@@ -323,3 +325,28 @@ class TicketMessageCreateSerializer(serializers.ModelSerializer):
         if request and request.user and request.user.is_authenticated:
             validated_data["sender"] = request.user
         return super().create(validated_data)
+
+
+class FAQSerializer(serializers.ModelSerializer):
+    """Serializer for FAQs with multi-language question and answer support."""
+
+    class Meta:
+        model = FAQ
+        fields = [
+            "id",
+            "category",
+            "question",
+            "answer",
+        ]
+        read_only_fields = ["id"]
+
+
+class FAQListSerializer(serializers.ModelSerializer):
+    """Serializer for listing FAQs grouped by category."""
+
+    faqs = FAQSerializer(many=True, read_only=True)
+
+    class Meta:
+        model = FAQCategory
+        fields = ["id", "name", "display_order", "faqs"]
+        read_only_fields = ["id"]

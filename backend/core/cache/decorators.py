@@ -36,6 +36,7 @@ from django.core.cache import cache
 from django.http import JsonResponse
 
 from core.cache.config import CACHE_TTL_API_RESPONSE, LOG_CACHE_HITS
+from core.cache.headers import set_cache_headers
 from core.cache.utils import CacheKeyBuilder, cache_metrics
 
 logger = logging.getLogger(__name__)
@@ -52,6 +53,7 @@ def cache_api_response(
     include_query_params: bool = True,
     user_specific: bool = False,
     cache_key_builder: Optional[Callable] = None,
+    cache_type: Optional[str] = None,
 ):
     """
     Decorator to cache API response at view level.
@@ -136,8 +138,11 @@ def cache_api_response(
                         f"(latency: {latency_ms:.2f}ms)"
                     )
 
-                # Return cached response
-                return _deserialize_response(cached_response)
+                # Return cached response with Cache-Control headers
+                response = _deserialize_response(cached_response)
+                if cache_type:
+                    set_cache_headers(response, cache_type, ttl=ttl)
+                return response
 
             # Cache miss - execute view
             if cache_metrics:
@@ -155,6 +160,10 @@ def cache_api_response(
             # Cache the response if successful (2xx status)
             if _should_cache_response(response):
                 _cache_response(cache_key, response, ttl)
+
+            # Apply Cache-Control headers
+            if cache_type:
+                set_cache_headers(response, cache_type, ttl=ttl)
 
             return response
 
@@ -320,6 +329,7 @@ def cache_public_api(ttl: int = CACHE_TTL_API_RESPONSE):
     - Includes language in cache key
     - Includes query parameters
     - NOT user-specific
+    - Sets Cache-Control: public headers (CDN-cacheable)
 
     Example:
         @cache_public_api(ttl=3600)
@@ -331,6 +341,7 @@ def cache_public_api(ttl: int = CACHE_TTL_API_RESPONSE):
         include_language=True,
         include_query_params=True,
         user_specific=False,
+        cache_type="public",
     )
 
 
@@ -341,6 +352,7 @@ def cache_user_api(ttl: int = CACHE_TTL_API_RESPONSE):
     - Includes language
     - Includes query parameters
     - User-specific (requires authentication)
+    - Sets Cache-Control: private headers (browser-only)
 
     Example:
         @cache_user_api(ttl=3600)
@@ -352,6 +364,7 @@ def cache_user_api(ttl: int = CACHE_TTL_API_RESPONSE):
         include_language=True,
         include_query_params=True,
         user_specific=True,
+        cache_type="private",
     )
 
 

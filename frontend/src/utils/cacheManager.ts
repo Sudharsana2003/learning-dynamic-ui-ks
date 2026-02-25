@@ -2,12 +2,22 @@
  * Cache Management Utility
  *
  * Provides comprehensive cache management for KadhaiShorts app including:
- * - Cache size calculation
+ * - Cache size calculation with caching (industry-standard 10-minute TTL)
  * - Cache clearing functionality
  * - Individual cache type management
+ *
+ * Uses MMKV (via cacheStore) for cache-prefixed keys and AsyncStorage for non-cache keys.
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { cacheStore } from '../services/cache';
 import { MyListStatusManager } from './myListStatusManager';
+
+// In-memory cache for cache size (industry-standard: 10 minutes for non-critical data)
+const CACHE_SIZE_TTL = 10 * 60 * 1000; // 10 minutes
+let cachedSize: string | null = null;
+let cacheSizeTimestamp: number | null = null;
+
+const CACHE_PREFIX = 'ks_cache_v1';
 
 export interface CacheStats {
   totalSize: number; // in bytes
@@ -52,8 +62,6 @@ export const formatBytes = (bytes: number): string => {
  * Estimates the size of a value in bytes
  */
 const estimateSize = (value: string): number => {
-  // Rough estimation: each character is ~1 byte in UTF-8
-  // Add some overhead for JSON structure and metadata
   return new Blob([value]).size;
 };
 
@@ -70,11 +78,11 @@ const categorizeKey = (key: string): keyof typeof CACHE_CATEGORIES => {
 };
 
 /**
- * Gets comprehensive cache statistics
+ * Gets comprehensive cache statistics.
+ * Reads MMKV for cache-prefixed keys, AsyncStorage for non-cache keys.
  */
 export const getCacheStats = async (): Promise<CacheStats> => {
   try {
-    const keys = await AsyncStorage.getAllKeys();
     let totalSize = 0;
     let itemCount = 0;
 
@@ -87,10 +95,27 @@ export const getCacheStats = async (): Promise<CacheStats> => {
       other: 0,
     };
 
-    // Process keys in batches to avoid memory issues
+    // MMKV cache-prefixed keys
+    const mmkvKeys = cacheStore.getAllKeys();
+    for (const key of mmkvKeys) {
+      const raw = cacheStore.getRawValue(key);
+      if (raw) {
+        const size = raw.length;
+        totalSize += size;
+        itemCount++;
+
+        const category = categorizeKey(key);
+        categoryStats[category] += size;
+      }
+    }
+
+    // AsyncStorage non-cache keys
+    const asyncKeys = await AsyncStorage.getAllKeys();
+    const nonCacheKeys = asyncKeys.filter((key) => !key.startsWith(CACHE_PREFIX));
+
     const batchSize = 50;
-    for (let i = 0; i < keys.length; i += batchSize) {
-      const batch = keys.slice(i, i + batchSize);
+    for (let i = 0; i < nonCacheKeys.length; i += batchSize) {
+      const batch = nonCacheKeys.slice(i, i + batchSize);
       const values = await AsyncStorage.multiGet(batch);
 
       for (const [key, value] of values) {
@@ -130,24 +155,23 @@ export const getCacheStats = async (): Promise<CacheStats> => {
 };
 
 /**
- * Clears all cache data except essential authentication tokens
+ * Clears all cache data except essential authentication tokens.
+ * Clears MMKV cache store + non-essential AsyncStorage keys.
  */
 export const clearAllCache = async (): Promise<void> => {
   try {
     console.log('[CacheManager] Starting cache clear operation...');
 
-    const keys = await AsyncStorage.getAllKeys();
+    // Clear all MMKV cache entries
+    cacheStore.clearMemory();
+
+    // Clear non-essential AsyncStorage keys
+    const asyncKeys = await AsyncStorage.getAllKeys();
     const keysToRemove: string[] = [];
 
-    // Preserve essential keys that should not be cleared
-    const preserveKeys = [
-      'authToken',
-      'refreshToken',
-      'userCredentials',
-      'selectedLanguage', // Keep user's language preference
-    ];
+    const preserveKeys = ['authToken', 'refreshToken', 'userCredentials', 'selectedLanguage'];
 
-    for (const key of keys) {
+    for (const key of asyncKeys) {
       if (!preserveKeys.some((preserve) => key.includes(preserve))) {
         keysToRemove.push(key);
       }
@@ -155,11 +179,14 @@ export const clearAllCache = async (): Promise<void> => {
 
     if (keysToRemove.length > 0) {
       await AsyncStorage.multiRemove(keysToRemove);
-      console.log(`[CacheManager] Removed ${keysToRemove.length} cache entries`);
+      console.log(`[CacheManager] Removed ${keysToRemove.length} AsyncStorage entries`);
     }
 
     // Clear in-memory caches
     MyListStatusManager.getInstance().clearCache();
+
+    // Invalidate cache size cache after clearing
+    invalidateCacheSizeCache();
 
     console.log('[CacheManager] Cache clear operation completed successfully');
   } catch (error) {
@@ -175,16 +202,27 @@ export const clearCacheCategory = async (
   category: keyof typeof CACHE_CATEGORIES
 ): Promise<void> => {
   try {
-    const keys = await AsyncStorage.getAllKeys();
     const patterns = CACHE_CATEGORIES[category];
-    const keysToRemove = keys.filter((key) =>
+
+    // Clear from MMKV
+    const mmkvKeys = cacheStore.getAllKeys();
+    for (const key of mmkvKeys) {
+      if (patterns.some((pattern) => key.includes(pattern) || key.startsWith(pattern))) {
+        await cacheStore.remove(key);
+      }
+    }
+
+    // Clear from AsyncStorage
+    const asyncKeys = await AsyncStorage.getAllKeys();
+    const keysToRemove = asyncKeys.filter((key) =>
       patterns.some((pattern) => key.includes(pattern) || key.startsWith(pattern))
     );
 
     if (keysToRemove.length > 0) {
       await AsyncStorage.multiRemove(keysToRemove);
-      console.log(`[CacheManager] Cleared ${keysToRemove.length} items from ${category} cache`);
     }
+
+    console.log(`[CacheManager] Cleared ${category} cache`);
   } catch (error) {
     console.error(`[CacheManager] Error clearing ${category} cache:`, error);
     throw new Error(`Failed to clear ${category} cache`);
@@ -192,7 +230,8 @@ export const clearCacheCategory = async (
 };
 
 /**
- * Gets the current cache size in a formatted string
+ * Gets the current cache size in a formatted string (not cached)
+ * Use getCachedCacheSize() for better performance
  */
 export const getCacheSize = async (): Promise<string> => {
   try {
@@ -205,46 +244,112 @@ export const getCacheSize = async (): Promise<string> => {
 };
 
 /**
- * Performs cache cleanup by removing expired entries
+ * Gets cached cache size with industry-standard 10-minute TTL
+ * Only recalculates if:
+ * - Cache is empty
+ * - Cache has expired (>10 minutes old)
+ * - Force refresh is requested
+ */
+export const getCachedCacheSize = async (forceRefresh = false): Promise<string> => {
+  const now = Date.now();
+  const isCacheValid =
+    cachedSize !== null && cacheSizeTimestamp !== null && now - cacheSizeTimestamp < CACHE_SIZE_TTL;
+
+  if (!forceRefresh && isCacheValid) {
+    console.log('[CacheManager] Returning cached cache size:', cachedSize);
+    return cachedSize!;
+  }
+
+  console.log('[CacheManager] Recalculating cache size...');
+  const size = await getCacheSize();
+  cachedSize = size;
+  cacheSizeTimestamp = now;
+
+  return size;
+};
+
+/**
+ * Invalidates the cached cache size (call after cache operations)
+ */
+export const invalidateCacheSizeCache = (): void => {
+  cachedSize = null;
+  cacheSizeTimestamp = null;
+  console.log('[CacheManager] Cache size cache invalidated');
+};
+
+/**
+ * Performs cache cleanup by removing expired entries.
+ * Iterates MMKV cache keys for cache-prefixed expired entries,
+ * and AsyncStorage for non-cache expired entries.
  */
 export const performCacheCleanup = async (): Promise<void> => {
   try {
     console.log('[CacheManager] Starting cache cleanup...');
 
-    const keys = await AsyncStorage.getAllKeys();
-    const keysToCheck = keys.filter(
-      (key) => key.includes('_cache') || key.includes('cached_at') || key.includes('expires_at')
+    const now = Date.now();
+    const expiredKeys: string[] = [];
+
+    // Clean expired MMKV cache entries
+    const mmkvKeys = cacheStore.getAllKeys();
+    for (const key of mmkvKeys) {
+      const raw = cacheStore.getRawValue(key);
+      if (!raw) continue;
+
+      try {
+        const parsed = JSON.parse(raw);
+
+        if (parsed.expires_at && parsed.expires_at < now) {
+          await cacheStore.remove(key);
+          expiredKeys.push(key);
+        } else if (parsed.timestamp && parsed.ttlMs) {
+          if (now - parsed.timestamp > parsed.ttlMs) {
+            await cacheStore.remove(key);
+            expiredKeys.push(key);
+          }
+        }
+      } catch {
+        // Corrupted entry — remove it
+        await cacheStore.remove(key);
+        expiredKeys.push(key);
+      }
+    }
+
+    // Clean expired AsyncStorage entries (non-cache keys)
+    const asyncKeys = await AsyncStorage.getAllKeys();
+    const nonCacheKeysToCheck = asyncKeys.filter(
+      (key) =>
+        !key.startsWith(CACHE_PREFIX) &&
+        (key.includes('_cache') || key.includes('cached_at') || key.includes('expires_at'))
     );
 
-    const expiredKeys: string[] = [];
-    const now = Date.now();
-
-    for (const key of keysToCheck) {
+    const asyncExpiredKeys: string[] = [];
+    for (const key of nonCacheKeysToCheck) {
       try {
         const value = await AsyncStorage.getItem(key);
         if (value) {
           const parsed = JSON.parse(value);
 
-          // Check for expiration patterns
           if (parsed.expires_at && parsed.expires_at < now) {
-            expiredKeys.push(key);
+            asyncExpiredKeys.push(key);
           } else if (parsed.cachedAt) {
-            // Generic expiration check - 24 hours for most cached data
             const maxAge = 24 * 60 * 60 * 1000;
             if (now - parsed.cachedAt > maxAge) {
-              expiredKeys.push(key);
+              asyncExpiredKeys.push(key);
             }
           }
         }
-      } catch (parseError) {
-        // If we can't parse it, it might be corrupted - add to removal list
-        expiredKeys.push(key);
+      } catch {
+        asyncExpiredKeys.push(key);
       }
     }
 
-    if (expiredKeys.length > 0) {
-      await AsyncStorage.multiRemove(expiredKeys);
-      console.log(`[CacheManager] Cleaned up ${expiredKeys.length} expired cache entries`);
+    if (asyncExpiredKeys.length > 0) {
+      await AsyncStorage.multiRemove(asyncExpiredKeys);
+    }
+
+    const totalCleaned = expiredKeys.length + asyncExpiredKeys.length;
+    if (totalCleaned > 0) {
+      console.log(`[CacheManager] Cleaned up ${totalCleaned} expired cache entries`);
     }
 
     // Clean up in-memory caches

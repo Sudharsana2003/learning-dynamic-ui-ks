@@ -12,24 +12,49 @@ import { CommonActions } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
 import { scaleSize } from '../utils/responsiveUtils';
 import { useTheme } from '../contexts/ThemeContext';
+import { getLanguages, updateUserLanguage } from '../api/auth';
+import { useUserPreferences } from '../contexts/UserPreferencesContext';
 
 const VerificationSuccessScreen: React.FC = () => {
   const { t } = useTranslation();
   const navigation = useNavigation<any>();
   const { colors, isDark } = useTheme();
+  const { setSelectedLanguage } = useUserPreferences();
 
   const handleExplorePress = async () => {
     try {
       const isNewUser = await AsyncStorage.getItem('isNewUser');
       if (isNewUser === 'true') {
-        // New user - show audio language selection first
+        await AsyncStorage.removeItem('isNewUser');
+
+        // Check how many languages are active
+        try {
+          const response = await getLanguages();
+          const languages = response.data || [];
+
+          if (languages.length === 1) {
+            // Only one language — auto-set it and skip selection screen
+            await updateUserLanguage(languages[0].code);
+            await setSelectedLanguage(languages[0].code);
+            navigation.dispatch(
+              CommonActions.reset({
+                index: 0,
+                routes: [{ name: 'Root' }],
+              })
+            );
+            return;
+          }
+        } catch {
+          // If language fetch fails, fall through to SelectLanguageScreen
+        }
+
+        // Multiple languages — show selection screen
         navigation.dispatch(
           CommonActions.reset({
             index: 0,
             routes: [{ name: 'SelectLanguageScreen' }],
           })
         );
-        await AsyncStorage.removeItem('isNewUser');
       } else {
         // Existing user - go directly to main app
         navigation.dispatch(

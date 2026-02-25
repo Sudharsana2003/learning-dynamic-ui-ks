@@ -195,7 +195,9 @@ class ExpoPushService:
         # Get tokens for specified users
         tokens = list(
             ExpoDeviceToken.objects.filter(
-                user_id__in=user_ids, is_active=True
+                user_id__in=user_ids,
+                is_active=True,
+                user__notifications_enabled=True,
             ).values_list("token", flat=True)
         )
 

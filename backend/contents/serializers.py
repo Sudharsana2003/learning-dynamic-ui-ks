@@ -42,7 +42,12 @@ class ShowSerializer(serializers.ModelSerializer):
         fields = "__all__"
 
     def get_episode_count(self, obj):
-        return obj.episodes.filter(is_active=True).count()
+        from django.db.models import Q
+
+        return obj.episodes.filter(
+            Q(is_active=True),
+            Q(season__isnull=True) | Q(season__is_active=True),
+        ).count()
 
     def get_reserved_count(self, obj):
         return Reservation.objects.filter(show=obj).count()
@@ -68,6 +73,7 @@ class ShowListSerializer(serializers.ModelSerializer):
     """Optimized serializer for show lists with translation support"""
 
     episode_count = serializers.SerializerMethodField(read_only=True)
+    season_count = serializers.SerializerMethodField(read_only=True)
     genre = GenreSerializer(read_only=True)  # Return genre as object
     reserved_count = serializers.SerializerMethodField(read_only=True)
     total_views = serializers.SerializerMethodField(read_only=True)
@@ -86,6 +92,7 @@ class ShowListSerializer(serializers.ModelSerializer):
             "created_at",
             "tags",
             "episode_count",
+            "season_count",
             "reserved_count",
             "total_views",
         ]
@@ -112,7 +119,17 @@ class ShowListSerializer(serializers.ModelSerializer):
         # Use annotated value if available, otherwise fallback to query
         if hasattr(obj, "episode_count"):
             return obj.episode_count
-        return obj.episodes.filter(is_active=True).count()
+        from django.db.models import Q
+
+        return obj.episodes.filter(
+            Q(is_active=True),
+            Q(season__isnull=True) | Q(season__is_active=True),
+        ).count()
+
+    def get_season_count(self, obj):
+        if hasattr(obj, "season_count"):
+            return obj.season_count
+        return obj.seasons.filter(is_active=True).count()
 
     def get_title(self, obj):
         """Return translated show title based on current language"""

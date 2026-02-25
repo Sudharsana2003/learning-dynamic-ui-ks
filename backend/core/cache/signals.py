@@ -123,6 +123,127 @@ def invalidate_show_caches(sender, instance, created, **kwargs):
 
 
 # ============================================================================
+# Trailer Signals
+# ============================================================================
+
+
+@receiver(post_save, sender="contents.Trailer")
+def invalidate_trailer_caches(sender, instance, created, **kwargs):
+    """
+    Invalidate trailer-related API caches when a Trailer is saved.
+
+    Invalidates:
+    - Trailer list cache (get_trailers_list)
+    - Trailer playback cache (TrailerPlaybackView)
+    """
+    try:
+        trailer = instance
+        show_id = trailer.show_id
+
+        # Invalidate API caches for all users who viewed this show's trailers
+        from django.core.cache import cache
+
+        from core.cache.config import CACHE_ENV_PREFIX
+
+        # Clear trailer list and playback API caches
+        if hasattr(cache, "delete_pattern"):
+            cache.delete_pattern(f"{CACHE_ENV_PREFIX}:api:*get_trailers_list*")
+            cache.delete_pattern(f"{CACHE_ENV_PREFIX}:api:*get*trailer*{trailer.id}*")
+
+        logger.info(
+            f"Trailer caches invalidated for show {show_id} (trailer: {trailer.id})"
+        )
+
+    except Exception as e:
+        logger.error(f"Error invalidating cache after Trailer save: {e}")
+
+
+@receiver(post_delete, sender="contents.Trailer")
+def invalidate_trailer_caches_on_delete(sender, instance, **kwargs):
+    """Invalidate trailer caches when a Trailer is deleted."""
+    try:
+        from django.core.cache import cache
+
+        from core.cache.config import CACHE_ENV_PREFIX
+
+        if hasattr(cache, "delete_pattern"):
+            cache.delete_pattern(f"{CACHE_ENV_PREFIX}:api:*get_trailers_list*")
+
+        logger.info(f"Trailer caches invalidated after trailer {instance.id} deleted")
+
+    except Exception as e:
+        logger.error(f"Error invalidating cache after Trailer delete: {e}")
+
+
+# ============================================================================
+# Season Signals
+# ============================================================================
+
+
+@receiver(post_save, sender="contents.Season")
+def invalidate_season_caches(sender, instance, created, **kwargs):
+    """
+    Invalidate season-related API caches when a Season is saved.
+
+    Invalidates:
+    - Show seasons cache (ShowSeasonsAPIView)
+    - Episode list caches (grouped by season)
+    """
+    try:
+        from contents.cache_service import content_cache
+
+        season = instance
+        show_id = season.show_id
+
+        # Invalidate service-layer episode caches (seasons affect grouping)
+        content_cache.invalidate_show_episodes(show_id=show_id)
+
+        # Invalidate API response caches for season views
+        from django.core.cache import cache
+
+        from core.cache.config import CACHE_ENV_PREFIX
+
+        if hasattr(cache, "delete_pattern"):
+            cache.delete_pattern(f"{CACHE_ENV_PREFIX}:api:*get*{show_id}*")
+
+        logger.info(
+            f"Season caches invalidated for show {show_id} (season: {season.id})"
+        )
+
+    except Exception as e:
+        logger.error(f"Error invalidating cache after Season save: {e}")
+
+
+# Reservation: No signal — reservation status is not critical for UX.
+# Frontend handles optimistic updates; TTL expiry (30m) is sufficient.
+
+# ============================================================================
+# Episode Unlock Signals
+# ============================================================================
+
+
+@receiver(post_save, sender="user_progress.UserEpisodeUnlock")
+def invalidate_episode_unlock_cache(sender, instance, created, **kwargs):
+    """
+    Invalidate user's episode list cache when an episode is unlocked.
+
+    This fixes stale locked status after unlock - the user's cached episode
+    list will be refreshed to show the newly unlocked episode.
+    """
+    try:
+        user_id = instance.user_id
+        invalidate_user_api_cache(user_id)
+
+        if created:
+            logger.debug(
+                f"Episode list cache invalidated for user {user_id} after unlock"
+            )
+
+    except Exception as e:
+        logger.error(f"Error invalidating cache after EpisodeUnlock save: {e}")
+
+
+# ============================================================================
 # Coin Management Signals
 # ============================================================================
 
@@ -420,110 +541,60 @@ def invalidate_user_api_cache(user_id: int, endpoints: list = None) -> int:
 
 
 # ============================================================================
-# User Progress / Following Signals
+# Bookmark / Reservation Signals
 # ============================================================================
+# These invalidate backend Redis cache so the next API fetch returns fresh data.
+# Frontend also writes mutation responses to MMKV for immediate UI consistency.
 
 
 @receiver(post_save, sender="user_progress.SavedShow")
 def invalidate_following_cache_on_save(sender, instance, created, **kwargs):
-    """
-    Invalidate user's following/bookmarks cache when a show is bookmarked.
-    """
+    """Invalidate user's bookmark cache when a show is bookmarked."""
     try:
         user_id = instance.user_id
         invalidate_user_api_cache(user_id)
-
-        if created:
-            logger.debug(
-                f"Following cache invalidated for user {user_id} (show bookmarked)"
-            )
-
+        logger.debug(f"Bookmark cache invalidated for user {user_id}")
     except Exception as e:
-        logger.error(f"Error invalidating following cache after SavedShow save: {e}")
+        logger.error(f"Error invalidating bookmark cache: {e}")
 
 
 @receiver(post_delete, sender="user_progress.SavedShow")
 def invalidate_following_cache_on_delete(sender, instance, **kwargs):
-    """
-    Invalidate user's following/bookmarks cache when a show is unbookmarked.
-    """
+    """Invalidate user's bookmark cache when a show is unbookmarked."""
     try:
         user_id = instance.user_id
         invalidate_user_api_cache(user_id)
-        logger.debug(
-            f"Following cache invalidated for user {user_id} (show unbookmarked)"
-        )
-
+        logger.debug(f"Bookmark cache invalidated for user {user_id}")
     except Exception as e:
-        logger.error(f"Error invalidating following cache after SavedShow delete: {e}")
+        logger.error(f"Error invalidating bookmark cache: {e}")
 
 
-@receiver(post_save, sender="user_progress.EpisodeResumeState")
-def invalidate_continue_watching_cache(sender, instance, created, **kwargs):
-    """
-    Invalidate user's continue watching cache when watch progress updates.
-    """
+@receiver(post_save, sender="user_progress.Reservation")
+def invalidate_reservation_cache_on_save(sender, instance, created, **kwargs):
+    """Invalidate user's reservation cache when a show is reserved."""
     try:
         user_id = instance.user_id
         invalidate_user_api_cache(user_id)
-
-        logger.debug(f"Continue watching cache invalidated for user {user_id}")
-
+        logger.debug(f"Reservation cache invalidated for user {user_id}")
     except Exception as e:
-        logger.error(f"Error invalidating continue watching cache: {e}")
+        logger.error(f"Error invalidating reservation cache: {e}")
 
 
-@receiver(post_save, sender="user_progress.VideoWatchHistory")
-def invalidate_watch_history_cache(sender, instance, created, **kwargs):
-    """
-    Invalidate user's watch history cache when new history is recorded.
-    """
+@receiver(post_delete, sender="user_progress.Reservation")
+def invalidate_reservation_cache_on_delete(sender, instance, **kwargs):
+    """Invalidate user's reservation cache when a reservation is cancelled."""
     try:
         user_id = instance.user_id
         invalidate_user_api_cache(user_id)
-
-        if created:
-            logger.debug(f"Watch history cache invalidated for user {user_id}")
-
+        logger.debug(f"Reservation cache invalidated for user {user_id}")
     except Exception as e:
-        logger.error(f"Error invalidating watch history cache: {e}")
-
-
-@receiver(post_delete, sender="user_progress.VideoWatchHistory")
-def invalidate_watch_history_cache_on_delete(sender, instance, **kwargs):
-    """
-    Invalidate user's watch history cache when history entries are deleted.
-    """
-    try:
-        user_id = instance.user_id
-        invalidate_user_api_cache(user_id)
-        logger.debug(
-            f"Watch history cache invalidated for user {user_id} (entry deleted)"
-        )
-
-    except Exception as e:
-        logger.error(f"Error invalidating watch history cache on delete: {e}")
+        logger.error(f"Error invalidating reservation cache: {e}")
 
 
 # ============================================================================
-# User Profile Signals
+# Signals intentionally omitted — frontend handles optimistic updates
 # ============================================================================
-
-
-@receiver(post_save, sender="user_management.CustomUser")
-def invalidate_user_profile_cache(sender, instance, created, **kwargs):
-    """
-    Invalidate user profile cache when profile is updated.
-
-    Note: Does not trigger on new user creation (no cache exists yet).
-    """
-    if created:
-        return  # No cache to invalidate for new users
-
-    try:
-        user_id = instance.id
-        invalidate_user_api_cache(user_id)
-        logger.debug(f"User profile cache invalidated for user {user_id}")
-
-    except Exception as e:
-        logger.error(f"Error invalidating user profile cache: {e}")
+#
+# - EpisodeResumeState: fires every few seconds during playback; TTL 1h
+# - VideoWatchHistory: HomeCacheService.optimisticUpdateNextEpisode(); TTL 1h
+# - CustomUser (profile): profile changes are rare; TTL 1h

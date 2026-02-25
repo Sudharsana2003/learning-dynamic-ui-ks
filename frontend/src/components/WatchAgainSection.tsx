@@ -11,20 +11,24 @@ import GlobalText from '../components/common/GlobalText';
 import { WatchAgainCarousel } from './WatchAgainCarousel';
 import { useWatchAgain } from '../hooks/useWatchAgain';
 import { useTheme } from '@/contexts/ThemeContext';
+import { useTranslation } from 'react-i18next';
 
 interface WatchAgainSectionProps {
   onEpisodePress?: (episodeId: number) => void;
   onSeriesPress: (showId: number, episodeId: number) => void;
   limit?: number;
   genreId?: number | null;
+  isVisible?: boolean;
 }
 
 export const WatchAgainSection: React.FC<WatchAgainSectionProps> = ({
   onEpisodePress,
   onSeriesPress,
   genreId,
+  isVisible = true,
 }) => {
   const { colors } = useTheme();
+  const { t } = useTranslation();
   const { episodes, series, loading, error, refetch } = useWatchAgain(genreId);
 
   // Don't render if no content and not loading
@@ -42,12 +46,17 @@ export const WatchAgainSection: React.FC<WatchAgainSectionProps> = ({
 
   return (
     <View style={styles.container}>
-      <WatchAgainCarousel series={series} onSeriesPress={handleSeriesPress} isLoading={loading} />
+      <WatchAgainCarousel
+        series={series}
+        onSeriesPress={handleSeriesPress}
+        isLoading={loading}
+        isVisible={isVisible}
+      />
 
       {error && (
         <View style={styles.errorContainer}>
           <GlobalText style={[styles.errorText, { color: colors.status.error }]}>
-            Failed to load watch again data
+            {t('home_screen.watch_again_error')}
           </GlobalText>
         </View>
       )}

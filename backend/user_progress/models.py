@@ -36,6 +36,27 @@ class UserEpisodeUnlock(models.Model):
             f"for {self.coins_spent} coins ({self.unlock_method})"
         )
 
+    def is_valid_unlock(self):
+        """
+        Check if unlock is still valid based on current episode cost.
+
+        Free unlocks are only valid if episode is still free.
+        Paid unlocks (coins, admin, promotion) remain valid even if episode cost changes.
+
+        Returns:
+            bool: True if unlock is still valid, False otherwise
+        """
+        # Paid/granted unlocks are always valid
+        if self.unlock_method in ["coins", "admin", "promotion"]:
+            return True
+
+        # Free unlocks are only valid if episode is still free
+        if self.unlock_method == "free":
+            return self.episode.coin_cost == 0
+
+        # Unknown unlock method - default to invalid for safety
+        return False
+
 
 class Reservation(models.Model):
     """User reservations for coming soon shows"""

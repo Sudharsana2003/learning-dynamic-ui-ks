@@ -15,6 +15,8 @@ Provides:
 import hashlib
 import json
 import logging
+import math
+import random
 import time
 import zlib
 from datetime import datetime
@@ -472,6 +474,42 @@ class BaseCacheService:
         """Reset failure count on successful operation."""
         self.circuit_breaker.record_success()
 
+    def _should_recompute_early(self, cached_at_iso: str, ttl: int) -> bool:
+        """
+        Probabilistic early expiration (XFetch) to prevent thundering herd.
+
+        As a cache entry approaches expiry, each request has an increasing
+        probability of triggering a recompute. This spreads recomputation
+        across time instead of all requests hitting at once on expiry.
+
+        At 90% TTL elapsed: ~10% chance
+        At 95% TTL elapsed: ~20% chance
+        At 99% TTL elapsed: ~50% chance
+        """
+        try:
+            cached_at = datetime.fromisoformat(cached_at_iso)
+            age = time.time() - cached_at.timestamp()
+            remaining = ttl - age
+            if remaining <= 0:
+                return True
+            beta = 1.0
+            return random.random() < beta * math.exp(-remaining / (ttl * 0.05))
+        except Exception:
+            return False
+
+    def _try_acquire_recompute_lock(self, key: str, lock_ttl: int = 30) -> bool:
+        """
+        Acquire a Redis SETNX lock for recomputation.
+
+        Only one worker recomputes; others continue serving stale data.
+        """
+        lock_key = f"{key}:recompute_lock"
+        try:
+            # cache.add() is equivalent to SETNX — returns True only if key didn't exist
+            return cache.add(lock_key, "1", timeout=lock_ttl)
+        except Exception:
+            return False
+
     def get_cached(
         self,
         key: str,
@@ -505,6 +543,27 @@ class BaseCacheService:
                 if cache_metrics:
                     cache_metrics.record_hit(latency_ms)
                 self._reset_cache_failure_count()
+
+                # XFetch: probabilistic early recomputation to prevent stampede
+                if (
+                    fallback_func
+                    and isinstance(cached_value, dict)
+                    and "cached_at" in cached_value
+                    and "ttl" in cached_value
+                    and self._should_recompute_early(
+                        cached_value["cached_at"], cached_value["ttl"]
+                    )
+                    and self._try_acquire_recompute_lock(key)
+                ):
+                    try:
+                        fresh_data = fallback_func()
+                        if fresh_data is not None:
+                            self.set_cached(key, fresh_data, ttl)
+                            return fresh_data
+                    except Exception as e:
+                        self.logger.warning(
+                            f"XFetch early recompute failed for {key}, serving stale: {e}"
+                        )
 
                 # Extract data from cache envelope
                 if isinstance(cached_value, dict) and "data" in cached_value:

@@ -20,10 +20,11 @@ import CacheIcon from '@/assets/settingsPage/clearCache.svg';
 import { useUserPreferences } from '../contexts/UserPreferencesContext';
 import { useLanguages } from '../contexts/LanguagesContext';
 import { useTheme } from '../contexts/ThemeContext';
+import { useLiveNotification } from '../contexts/LiveNotificationContext';
 import AppLanguageSelectionModal from '@/components/settings/AppLanguageSelectionModal';
 import { getSystemLanguageCode } from '@/utils/systemLanguage';
 import openExternalLink from '@/utils/externalLinking';
-import { getCacheSize, clearAllCache, performCacheCleanup } from '@/utils/cacheManager';
+import { getCachedCacheSize, clearAllCache, performCacheCleanup } from '@/utils/cacheManager';
 import {
   getNotificationPreference,
   setNotificationPreference,
@@ -60,6 +61,7 @@ const SettingsScreen = () => {
     useUserPreferences();
   const { languages } = useLanguages();
   const { themeMode, setThemeMode, colors } = useTheme();
+  const { stopNotification } = useLiveNotification();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   // Get system language info
@@ -142,9 +144,10 @@ const SettingsScreen = () => {
     trackScreen();
   }, []);
 
-  const loadCacheSize = async () => {
+  const loadCacheSize = async (forceRefresh = false) => {
     try {
-      const size = await getCacheSize();
+      // Use cached version with 10-minute TTL (industry-standard for non-critical data)
+      const size = await getCachedCacheSize(forceRefresh);
       setCacheSize(size);
     } catch (error) {
       setCacheSize('0 MB');
@@ -181,13 +184,6 @@ const SettingsScreen = () => {
     }
   };
 
-  // Re-fetch cache size when screen comes into focus
-  useFocusEffect(
-    useCallback(() => {
-      loadCacheSize();
-    }, [])
-  );
-
   const handleGoBack = () => {
     navigation.goBack();
   };
@@ -198,6 +194,9 @@ const SettingsScreen = () => {
     try {
       const result = await toggleNotificationPreference(value);
       // API call succeeded
+      if (!value) {
+        stopNotification();
+      }
 
       // Track notification preference change
       await trackEvent('notification_preference_changed', {
@@ -235,8 +234,8 @@ const SettingsScreen = () => {
   const handleClearCacheConfirm = async () => {
     const previousCacheSize = cacheSize;
     try {
-      await clearAllCache();
-      await loadCacheSize(); // Refresh cache size display
+      await clearAllCache(); // This also invalidates the cache size cache
+      await loadCacheSize(true); // Force refresh cache size display after clearing
 
       // Track cache clearing
       await trackEvent('cache_cleared', {
@@ -310,20 +309,26 @@ const SettingsScreen = () => {
           </View>
 
           {/* App Language (UI language) - moved from audio language */}
-          <Pressable style={styles.menuItem} onPress={handleAppLanguagePress}>
-            <View style={styles.menuItemText}>
-              <LanguageIcon color={colors.text.primary} />
-              <GlobalText style={[typography.bodyText, styles.menuText]}>
-                {t('settings_screen.app_language', 'App Language')}
-              </GlobalText>
-            </View>
-            <View style={styles.menuItemRight}>
-              <GlobalText style={[typography.bodyText, styles.menuValue]}>
-                {getAppLanguageDisplayName()}
-              </GlobalText>
-              <RightArrow width={scaleSize(6)} height={scaleSize(10)} color={colors.text.primary} />
-            </View>
-          </Pressable>
+          {translationLanguages.length > 1 && (
+            <Pressable style={styles.menuItem} onPress={handleAppLanguagePress}>
+              <View style={styles.menuItemText}>
+                <LanguageIcon color={colors.text.primary} />
+                <GlobalText style={[typography.bodyText, styles.menuText]}>
+                  {t('settings_screen.app_language', 'App Language')}
+                </GlobalText>
+              </View>
+              <View style={styles.menuItemRight}>
+                <GlobalText style={[typography.bodyText, styles.menuValue]}>
+                  {getAppLanguageDisplayName()}
+                </GlobalText>
+                <RightArrow
+                  width={scaleSize(6)}
+                  height={scaleSize(10)}
+                  color={colors.text.primary}
+                />
+              </View>
+            </Pressable>
+          )}
 
           {/* Theme Selection */}
           <Pressable style={styles.menuItem} onPress={handleThemePress}>

@@ -292,3 +292,52 @@ class TicketStatusHistory(models.Model):
 
     def __str__(self):
         return f"Status {self.status} for {self.ticket}"
+
+
+class FAQCategory(models.Model):
+    """Model for FAQ categories with multi-language support."""
+
+    name = models.CharField(
+        max_length=100,
+        help_text="Category name",
+    )
+    display_order = models.IntegerField(
+        default=0, help_text="Order in which to display this category"
+    )
+    is_active = models.BooleanField(
+        default=True, help_text="Whether this category is currently active"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["display_order", "name"]
+        verbose_name = "FAQ Category"
+        verbose_name_plural = "FAQ Categories"
+
+    def __str__(self):
+        return self.name
+
+
+class FAQ(models.Model):
+    """Model for FAQs with multi-language question and answer support."""
+
+    category = models.ForeignKey(
+        FAQCategory,
+        on_delete=models.CASCADE,
+        related_name="faqs",
+        help_text="Category this FAQ belongs to",
+    )
+    question = models.TextField(help_text="FAQ question")
+    answer = models.TextField(help_text="FAQ answer")
+
+    class Meta:
+        ordering = ["category", "id"]
+        verbose_name = "FAQ"
+        verbose_name_plural = "FAQs"
+        indexes = [
+            models.Index(fields=["category", "id"]),
+        ]
+
+    def __str__(self):
+        return f"{self.category.name}: {self.question[:50]}"

@@ -4,6 +4,7 @@ import GlobalText from './GlobalText';
 import { MaterialIcons } from '@expo/vector-icons';
 import { NetworkConnectivityPopupProps } from '@/types/components';
 import { useTheme } from '../../contexts/ThemeContext';
+import { useTranslation } from 'react-i18next';
 
 const { width } = Dimensions.get('window');
 
@@ -13,6 +14,7 @@ const NetworkConnectivityPopup: React.FC<NetworkConnectivityPopupProps> = ({
   isRetrying = false,
 }) => {
   const { colors } = useTheme();
+  const { t } = useTranslation();
 
   return (
     <Modal visible={isVisible} transparent animationType="fade" onRequestClose={() => {}}>
@@ -60,7 +62,7 @@ const NetworkConnectivityPopup: React.FC<NetworkConnectivityPopupProps> = ({
                 marginBottom: 8,
               }}
             >
-              No Internet Connection
+              {t('network_connectivity_popup.title', 'No Internet Connection')}
             </GlobalText>
 
             <GlobalText
@@ -72,7 +74,10 @@ const NetworkConnectivityPopup: React.FC<NetworkConnectivityPopupProps> = ({
                 lineHeight: 22,
               }}
             >
-              Please check your internet connection and try again.
+              {t(
+                'network_connectivity_popup.message',
+                'Please check your internet connection and try again.'
+              )}
             </GlobalText>
           </View>
 
@@ -109,7 +114,7 @@ const NetworkConnectivityPopup: React.FC<NetworkConnectivityPopupProps> = ({
                     fontFamily: 'Roboto_600SemiBold',
                   }}
                 >
-                  Try Again
+                  {t('network_connectivity_popup.try_again', 'Try Again')}
                 </GlobalText>
               </>
             )}

@@ -473,21 +473,31 @@ export default function MyListScreen() {
   const reserveShow = useCallback(async () => {
     if (!selectedShow) return;
     const isCurrentlyReserved = reserved.some((item) => item.show?.id === selectedShow.id);
+
+    // Optimistic context update before API call
+    if (isCurrentlyReserved) {
+      removeReservedShow(selectedShow.id);
+    } else {
+      addReservedShow(selectedShow.id);
+    }
+    setDrawerVisible(false);
+
     try {
       if (isCurrentlyReserved) {
         await deleteReservedShows([selectedShow.id]);
-        removeReservedShow(selectedShow.id);
-        await refreshReservedCache(true);
-        await refreshComingSoonCache(true);
-        setDrawerVisible(false);
       } else {
         await reserveShowApi(selectedShow.id);
-        addReservedShow(selectedShow.id);
-        await refreshReservedCache(true);
-        await refreshComingSoonCache(true);
-        setDrawerVisible(false);
       }
+      // Force refresh from API (backend signal has already invalidated Redis)
+      await refreshReservedCache(true);
+      await refreshComingSoonCache(true);
     } catch (e) {
+      // Revert context on failure
+      if (isCurrentlyReserved) {
+        addReservedShow(selectedShow.id);
+      } else {
+        removeReservedShow(selectedShow.id);
+      }
       showPopup({
         title: isCurrentlyReserved
           ? t('my_list_screen.unreserve_failed_alert_title')

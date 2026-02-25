@@ -8,7 +8,7 @@ import { useState, useCallback } from 'react';
  * is active at a time and proper state transitions via lifecycle callbacks.
  */
 
-export type ModalState = 'none' | 'episodes' | 'unlock' | 'success' | 'buyCoins';
+export type ModalState = 'none' | 'episodes' | 'buyCoins' | 'unlock' | 'success';
 
 export interface ModalTransition {
   from: ModalState;
@@ -99,8 +99,6 @@ export const useModalStateMachine = () => {
 
     // Convenience getters for specific modals
     isEpisodesOpen: activeModal === 'episodes',
-    isUnlockOpen: activeModal === 'unlock',
-    isSuccessOpen: activeModal === 'success',
     isBuyCoinsOpen: activeModal === 'buyCoins',
   };
 };

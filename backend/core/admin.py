@@ -31,7 +31,7 @@ class FeatureFlagAdmin(admin.ModelAdmin):
             },
         ),
         (
-            "Scope & Override",
+            "Configuration",
             {
                 "fields": ["scope", "allow_posthog_override"],
             },

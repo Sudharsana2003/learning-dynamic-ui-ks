@@ -6,6 +6,7 @@ import ErrorAntenna from '../assets/errors/errorAntenna.svg';
 import RetryIcon from '../assets/errors/retry.svg';
 import { InitializationError, InitializationErrorType } from '../hooks/useAppInitialization';
 import { useTheme } from '../contexts/ThemeContext';
+import { useTranslation } from 'react-i18next';
 
 interface InitializationErrorScreenProps {
   error: InitializationError;
@@ -25,6 +26,7 @@ const InitializationErrorScreen: React.FC<InitializationErrorScreenProps> = ({
   isRetrying = false,
 }) => {
   const { colors } = useTheme();
+  const { t } = useTranslation();
   const getErrorIcon = () => {
     switch (error.type) {
       case InitializationErrorType.NETWORK_ERROR:
@@ -45,17 +47,17 @@ const InitializationErrorScreen: React.FC<InitializationErrorScreenProps> = ({
   const getErrorTitle = () => {
     switch (error.type) {
       case InitializationErrorType.NETWORK_ERROR:
-        return 'Connection Issue';
+        return t('initialization_error.connection_issue', 'Connection Issue');
       case InitializationErrorType.AUTH_ERROR:
-        return 'Session Error';
+        return t('initialization_error.session_error', 'Session Error');
       case InitializationErrorType.CACHE_ERROR:
-        return 'Storage Error';
+        return t('initialization_error.storage_error', 'Storage Error');
       case InitializationErrorType.FONT_ERROR:
-        return 'Loading Error';
+        return t('initialization_error.loading_error', 'Loading Error');
       case InitializationErrorType.SERVICE_ERROR:
-        return 'Service Error';
+        return t('initialization_error.service_error', 'Service Error');
       default:
-        return 'Something Went Wrong';
+        return t('initialization_error.something_went_wrong', 'Something Went Wrong');
     }
   };
 
@@ -74,7 +76,7 @@ const InitializationErrorScreen: React.FC<InitializationErrorScreenProps> = ({
       {__DEV__ && error.message && (
         <View style={[styles.debugContainer, { backgroundColor: colors.background.tertiary }]}>
           <GlobalText style={[styles.debugLabel, { color: colors.status.error }]}>
-            Debug Info:
+            {t('initialization_error.debug_info', 'Debug Info:')}
           </GlobalText>
           <GlobalText style={[styles.debugText, { color: colors.text.disabled }]}>
             {error.message}
@@ -102,21 +104,21 @@ const InitializationErrorScreen: React.FC<InitializationErrorScreenProps> = ({
             <View style={styles.retryButtonContent}>
               <ActivityIndicator color={colors.text.primary} size="small" />
               <GlobalText style={[styles.retryButtonText, { color: colors.text.primary }]}>
-                Retrying...
+                {t('initialization_error.retrying', 'Retrying...')}
               </GlobalText>
             </View>
           ) : (
             <View style={styles.retryButtonContent}>
               <RetryIcon width={scaleSize(16)} height={scaleSize(16)} />
               <GlobalText style={[styles.retryButtonText, { color: colors.text.primary }]}>
-                Try Again
+                {t('initialization_error.try_again', 'Try Again')}
               </GlobalText>
             </View>
           )}
         </TouchableOpacity>
       ) : (
         <GlobalText style={[styles.helpText, { color: colors.text.disabled }]}>
-          Please restart the app to continue
+          {t('initialization_error.restart_app', 'Please restart the app to continue')}
         </GlobalText>
       )}
     </View>

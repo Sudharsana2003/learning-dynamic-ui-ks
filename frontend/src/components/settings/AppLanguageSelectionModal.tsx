@@ -8,6 +8,7 @@ import SelectedTickIcon from '@assets/videoPlayer/SettingsDrawerIcons/Selected t
 import { typography } from 'theme/typography';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '@/contexts/ThemeContext';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 type LanguageItem = {
   code: string;
@@ -35,6 +36,7 @@ const AppLanguageSelectionModal: React.FC<Props> = ({
 }) => {
   const { t } = useTranslation();
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
   const bounceAnim = useRef(new Animated.Value(0)).current;
 
   const handleSwipeMove = (_percentageShown: number, gestureState?: any) => {
@@ -116,7 +118,7 @@ const AppLanguageSelectionModal: React.FC<Props> = ({
             borderTopLeftRadius: 20,
             borderTopRightRadius: 20,
             padding: 16,
-            paddingBottom: 30,
+            paddingBottom: Math.max(insets.bottom, 16),
             width: '100%',
             maxHeight: '70%',
           },

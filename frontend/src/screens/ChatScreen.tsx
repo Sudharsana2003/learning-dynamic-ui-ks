@@ -13,8 +13,11 @@ import {
   ActivityIndicator,
   Alert,
   Modal,
+  Animated,
 } from 'react-native';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
+import { useTranslation } from 'react-i18next';
+import * as ImagePicker from 'expo-image-picker';
 import { GlobalText } from '../components/common/GlobalText';
 import { scaleSize } from '../utils/responsiveUtils';
 import { typography } from '../theme/typography';
@@ -52,6 +55,7 @@ interface DisplayMessage {
 
 const ChatScreen: React.FC = () => {
   const { colors } = useTheme();
+  const { t } = useTranslation();
   const navigation = useNavigation();
   const route = useRoute<ChatScreenRouteProp>();
   const { ticketId } = route.params;
@@ -66,6 +70,47 @@ const ChatScreen: React.FC = () => {
   const [userInitial, setUserInitial] = useState('U');
   const [isImagePreviewVisible, setIsImagePreviewVisible] = useState(false);
   const [previewImageUri, setPreviewImageUri] = useState<string | null>(null);
+  const [inputHeight, setInputHeight] = useState(scaleSize(44)); // Dynamic input height
+
+  // Custom scroll indicator for input
+  const scrollBarTranslateY = useRef(new Animated.Value(0)).current;
+  const scrollBarOpacity = useRef(new Animated.Value(0)).current;
+  const [scrollBarHeight, setScrollBarHeight] = useState(scaleSize(20));
+  const [isInputScrollable, setIsInputScrollable] = useState(false);
+  const fadeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const contentHeightRef = useRef(0);
+  const MAX_INPUT_HEIGHT = scaleSize(120);
+  // Wrapper padding (top+bottom): scaleSize(6)*2 = scaleSize(12)
+  const TRACK_HEIGHT = MAX_INPUT_HEIGHT - scaleSize(12);
+  // TextInput visible text area: maxHeight scaleSize(108) minus its own paddingVertical scaleSize(6)*2
+  const VISIBLE_TEXT_HEIGHT = scaleSize(108) - scaleSize(12);
+
+  const flashScrollBar = () => {
+    scrollBarOpacity.setValue(1);
+    if (fadeTimerRef.current) clearTimeout(fadeTimerRef.current);
+    fadeTimerRef.current = setTimeout(() => {
+      Animated.timing(scrollBarOpacity, {
+        toValue: 0,
+        duration: 500,
+        useNativeDriver: true,
+      }).start();
+    }, 1200);
+  };
+
+  const handleInputScroll = (event: any) => {
+    const scrollY = event.nativeEvent.contentOffset?.y ?? 0;
+    const contentHeight = contentHeightRef.current;
+    if (contentHeight <= VISIBLE_TEXT_HEIGHT) return;
+
+    const ratio = VISIBLE_TEXT_HEIGHT / contentHeight;
+    const barH = Math.max(scaleSize(16), ratio * TRACK_HEIGHT);
+    setScrollBarHeight(barH);
+
+    const maxScroll = contentHeight - VISIBLE_TEXT_HEIGHT;
+    const progress = maxScroll > 0 ? Math.min(1, Math.max(0, scrollY / maxScroll)) : 0;
+    scrollBarTranslateY.setValue(progress * (TRACK_HEIGHT - barH));
+    flashScrollBar();
+  };
 
   // Scroll to bottom when keyboard opens
   useEffect(() => {
@@ -74,6 +119,12 @@ const ChatScreen: React.FC = () => {
     });
 
     return () => showSub.remove();
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (fadeTimerRef.current) clearTimeout(fadeTimerRef.current);
+    };
   }, []);
 
   useEffect(() => {
@@ -108,7 +159,7 @@ const ChatScreen: React.FC = () => {
       }, 100);
     } catch (error) {
       console.error('Failed to fetch chat data:', error);
-      Alert.alert('Error', 'Failed to load messages');
+      Alert.alert(t('chat_screen.error'), t('chat_screen.failed_to_load_messages'));
     } finally {
       setLoading(false);
     }
@@ -121,7 +172,7 @@ const ChatScreen: React.FC = () => {
     displayMessages.push({
       id: 'system',
       sender: 'System',
-      content: 'A customer service representative will reply within 24 hours.',
+      content: t('chat_screen.system_message'),
     });
 
     // Group messages by date and add timestamps
@@ -182,7 +233,10 @@ const ChatScreen: React.FC = () => {
       const permissionResult = await ImagePicker.requestMediaLibraryPermissionsAsync();
 
       if (!permissionResult.granted) {
-        Alert.alert('Permission Required', 'Please allow access to your photo library');
+        Alert.alert(
+          t('chat_screen.permission_required'),
+          t('chat_screen.photo_library_permission')
+        );
         return;
       }
 
@@ -198,7 +252,7 @@ const ChatScreen: React.FC = () => {
       }
     } catch (error) {
       console.error('Image picker error:', error);
-      Alert.alert('Error', 'Failed to pick image');
+      Alert.alert(t('chat_screen.error'), t('chat_screen.failed_to_pick_image'));
     }
   };
 
@@ -207,37 +261,69 @@ const ChatScreen: React.FC = () => {
       return;
     }
 
+    const messageText = message.trim();
+    const imageUri = selectedImage;
+
     try {
       setSending(true);
 
+      const tempMessage: DisplayMessage = {
+        id: `temp-${Date.now()}`,
+        sender: 'User',
+        content: messageText,
+        userInitial,
+        time: new Date().toLocaleTimeString('en-US', {
+          hour: '2-digit',
+          minute: '2-digit',
+        }),
+        image: imageUri || undefined,
+      };
+      setMessages((prev) => [...prev, tempMessage]);
+
+      setMessage('');
+      setSelectedImage(null);
+      setInputHeight(scaleSize(44)); // Reset input height after sending
+
+      setTimeout(() => {
+        scrollViewRef.current?.scrollToEnd({ animated: true });
+      }, 100);
+
       // Prepare image if selected
       let imageFile = null;
-      if (selectedImage) {
-        const filename = selectedImage.split('/').pop() || 'image.jpg';
+      if (imageUri) {
+        const filename = imageUri.split('/').pop() || 'image.jpg';
         imageFile = {
-          uri: selectedImage,
+          uri: imageUri,
           type: 'image/jpeg',
           name: filename,
         } as any;
       }
 
-      await sendTicketMessage(ticketId, message.trim(), imageFile);
+      await sendTicketMessage(ticketId, messageText, imageFile);
 
       await trackEvent('ticket_message_sent', {
         ticket_id: ticketId,
-        has_image: !!selectedImage,
-        message_length: message.length,
+        has_image: !!imageUri,
+        message_length: messageText.length,
       });
 
-      // Clear inputs
-      setMessage('');
-      setSelectedImage(null);
+      const messagesData = await getTicketMessages(ticketId);
+      const displayMessages = transformMessages(messagesData.messages || []);
+      setMessages(displayMessages);
 
-      // Refresh messages
-      await fetchData();
+      setTimeout(() => {
+        scrollViewRef.current?.scrollToEnd({ animated: true });
+      }, 100);
     } catch (error: any) {
       console.error('Failed to send message:', error);
-      Alert.alert('Error', 'Failed to send message. Please try again.');
+      Alert.alert(t('chat_screen.error'), t('chat_screen.failed_to_send_message'));
+      try {
+        const messagesData = await getTicketMessages(ticketId);
+        const displayMessages = transformMessages(messagesData.messages || []);
+        setMessages(displayMessages);
+      } catch (refetchError) {
+        console.error('Failed to refetch messages:', refetchError);
+      }
     } finally {
       setSending(false);
     }
@@ -245,19 +331,19 @@ const ChatScreen: React.FC = () => {
 
   const handleResolveTicket = async () => {
     try {
-      Alert.alert('Resolve Ticket', 'Are you sure you want to mark this ticket as resolved?', [
-        { text: 'Cancel', style: 'cancel' },
+      Alert.alert(t('chat_screen.resolve_ticket'), t('chat_screen.resolve_ticket_confirm'), [
+        { text: t('chat_screen.cancel'), style: 'cancel' },
         {
-          text: 'Resolve',
+          text: t('chat_screen.resolve'),
           onPress: async () => {
             try {
               await resolveTicket(ticketId);
               await trackEvent('ticket_resolved', { ticket_id: ticketId });
-              Alert.alert('Success', 'Ticket marked as resolved');
+              Alert.alert(t('chat_screen.success'), t('chat_screen.ticket_marked_resolved'));
               navigation.goBack();
             } catch (error) {
               console.error('Failed to resolve ticket:', error);
-              Alert.alert('Error', 'Failed to resolve ticket');
+              Alert.alert(t('chat_screen.error'), t('chat_screen.failed_to_resolve_ticket'));
             }
           },
         },
@@ -281,7 +367,7 @@ const ChatScreen: React.FC = () => {
       >
         <ActivityIndicator size="large" color="#CF2E4E" />
         <GlobalText style={{ color: colors.text.primary, marginTop: 16 }}>
-          Loading messages...
+          {t('chat_screen.loading_messages')}
         </GlobalText>
       </View>
     );
@@ -298,11 +384,11 @@ const ChatScreen: React.FC = () => {
           <View style={styles.headerRow}>
             <LeftArrow width={scaleSize(8)} height={scaleSize(14)} color={colors.text.primary} />
             <GlobalText style={[typography.heading1, styles.title, { color: colors.text.primary }]}>
-              Ticket Details
+              {t('chat_screen.ticket_details_title')}
             </GlobalText>
           </View>
           <GlobalText style={[styles.subtitle, { color: colors.text.secondary }]}>
-            Track your support request
+            {t('chat_screen.track_support_request')}
           </GlobalText>
         </Pressable>
         <View style={styles.headerDivider} />
@@ -319,6 +405,7 @@ const ChatScreen: React.FC = () => {
             style={styles.messagesContainer}
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="interactive"
+            showsVerticalScrollIndicator={true}
             onContentSizeChange={() => scrollViewRef.current?.scrollToEnd({ animated: true })}
           >
             {messages.map((msg) => (
@@ -431,14 +518,14 @@ const ChatScreen: React.FC = () => {
                             <Pressable style={styles.statusBtn} disabled>
                               <UnresolvedIcon width={scaleSize(24)} height={scaleSize(24)} />
                               <GlobalText style={[styles.statusBtnText, { color: '#FFF' }]}>
-                                Unresolved
+                                {t('chat_screen.unresolved_status')}
                               </GlobalText>
                             </Pressable>
                             <View style={styles.verticalDivider} />
                             <Pressable style={styles.statusBtn} onPress={handleResolveTicket}>
                               <ResolvedIcon width={scaleSize(24)} height={scaleSize(24)} />
                               <GlobalText style={[styles.statusBtnText, { color: '#FFF' }]}>
-                                Resolved
+                                {t('chat_screen.resolved_status')}
                               </GlobalText>
                             </Pressable>
                           </View>
@@ -456,10 +543,12 @@ const ChatScreen: React.FC = () => {
           {ticket && (ticket.status === 'RESOLVED' || ticket.status === 'CLOSED') ? (
             <View style={[styles.resolvedNotice, { backgroundColor: colors.background.secondary }]}>
               <GlobalText style={[styles.resolvedNoticeText, { color: colors.text.secondary }]}>
-                This ticket is {ticket.status.toLowerCase()}.Chat is disabled.
+                {t('chat_screen.ticket_closed_message', {
+                  status: t(`chat_screen.status_${ticket.status.toLowerCase()}`),
+                })}
               </GlobalText>
               <GlobalText style={[styles.resolvedNoticeSubtext, { color: colors.text.tertiary }]}>
-                Please create a new ticket for further assistance.
+                {t('chat_screen.create_new_ticket_message')}
               </GlobalText>
             </View>
           ) : (
@@ -483,12 +572,18 @@ const ChatScreen: React.FC = () => {
 
               <View style={styles.chatBarLayout}>
                 <View
-                  style={[styles.inputWrapper, { backgroundColor: colors.background.secondary }]}
+                  style={[
+                    styles.inputWrapper,
+                    {
+                      backgroundColor: colors.background.secondary,
+                      height: inputHeight,
+                    },
+                  ]}
                 >
                   <TextInput
                     value={message}
                     onChangeText={setMessage}
-                    placeholder="Add a comment..."
+                    placeholder={t('chat_screen.add_comment_placeholder')}
                     placeholderTextColor={colors.text.tertiary}
                     style={[
                       styles.textInput,
@@ -498,7 +593,52 @@ const ChatScreen: React.FC = () => {
                     ]}
                     multiline
                     maxLength={500}
+                    scrollEnabled={true}
+                    onScroll={handleInputScroll}
+                    onContentSizeChange={(event) => {
+                      const contentHeight = event.nativeEvent.contentSize.height;
+                      contentHeightRef.current = contentHeight;
+                      const minHeight = scaleSize(44);
+                      const paddingVertical = scaleSize(12);
+                      const finalHeight = Math.max(
+                        minHeight,
+                        Math.min(MAX_INPUT_HEIGHT, contentHeight + paddingVertical)
+                      );
+                      setInputHeight(finalHeight);
+
+                      const scrollable = finalHeight >= MAX_INPUT_HEIGHT;
+                      setIsInputScrollable(scrollable);
+
+                      if (scrollable) {
+                        const ratio = VISIBLE_TEXT_HEIGHT / contentHeight;
+                        const barH = Math.max(scaleSize(16), ratio * TRACK_HEIGHT);
+                        setScrollBarHeight(barH);
+                        // User is typing at bottom, so position scrollbar at bottom
+                        scrollBarTranslateY.setValue(TRACK_HEIGHT - barH);
+                        flashScrollBar();
+                      } else {
+                        scrollBarOpacity.setValue(0);
+                        if (fadeTimerRef.current) clearTimeout(fadeTimerRef.current);
+                      }
+                    }}
                   />
+                  {isInputScrollable && (
+                    <Animated.View
+                      pointerEvents="none"
+                      style={[
+                        styles.customScrollIndicator,
+                        {
+                          height: scrollBarHeight,
+                          opacity: scrollBarOpacity,
+                          transform: [{ translateY: scrollBarTranslateY }],
+                          backgroundColor:
+                            colors.background.primary === '#FFFFFF'
+                              ? 'rgba(0, 0, 0, 0.25)'
+                              : 'rgba(255, 255, 255, 0.35)',
+                        },
+                      ]}
+                    />
+                  )}
                 </View>
                 <Pressable
                   style={[styles.sendButton, { backgroundColor: colors.background.secondary }]}
@@ -669,17 +809,29 @@ const styles = StyleSheet.create({
     fontSize: scaleSize(18),
     fontWeight: '700',
   },
-  chatBarLayout: { flexDirection: 'row', alignItems: 'center', gap: scaleSize(10) },
+  chatBarLayout: { flexDirection: 'row', alignItems: 'flex-end', gap: scaleSize(10) },
   inputWrapper: {
     flex: 1,
-    minHeight: scaleSize(44),
-    maxHeight: scaleSize(100),
     backgroundColor: '#FFF',
     borderRadius: scaleSize(12),
     paddingHorizontal: scaleSize(16),
+    paddingVertical: scaleSize(6),
     justifyContent: 'center',
   },
-  textInput: { flex: 1, color: '#000', fontSize: scaleSize(14) },
+  textInput: {
+    flex: 0,
+    color: '#000',
+    fontSize: scaleSize(14),
+    paddingVertical: scaleSize(6),
+    maxHeight: scaleSize(108),
+  },
+  customScrollIndicator: {
+    position: 'absolute' as const,
+    right: scaleSize(3),
+    top: scaleSize(6),
+    width: scaleSize(3),
+    borderRadius: scaleSize(1.5),
+  },
   sendButton: {
     width: scaleSize(44),
     height: scaleSize(44),

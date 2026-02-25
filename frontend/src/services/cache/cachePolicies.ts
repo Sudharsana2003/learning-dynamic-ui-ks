@@ -40,3 +40,32 @@ export const MYLIST_CACHE_TTLS = {
   history: 3 * 60 * 1000, // 3 minutes
   comingSoon: 30 * 60 * 1000, // 30 minutes
 };
+
+// Show detail cache TTLs
+export const SHOW_CACHE_TTLS = {
+  episodes: 30 * 60 * 1000, // 30 minutes
+  trailers: 60 * 60 * 1000, // 1 hour
+};
+
+// Adaptive TTL based on playback context.
+// During active playback, Continue Watching changes rapidly so use shorter TTL.
+export const getAdaptiveTTL = (
+  category: keyof typeof HOME_CACHE_TTLS,
+  context?: { isActivePlayback?: boolean }
+): number => {
+  if (category === 'genres') return HOME_CACHE_TTLS.genres;
+  if (category === 'continueWatching' && context?.isActivePlayback) {
+    return 2 * 60 * 1000; // 2 minutes during playback
+  }
+  return HOME_CACHE_TTLS[category];
+};
+
+// Profile cache TTLs (industry-standard approach)
+export const PROFILE_CACHE_TTLS = {
+  // Financial/transactional data: 2-3 minutes (industry standard for real-time financial data)
+  transactions: 2 * 60 * 1000, // 2 minutes - purchase history needs to feel current
+  // User activity data: 3-5 minutes (industry standard for activity logs)
+  consumption: 3 * 60 * 1000, // 3 minutes - episode consumption records
+  // Admin-controlled pricing: 6-12 hours (industry standard for rarely-changing data)
+  coinPackages: 6 * 60 * 60 * 1000, // 6 hours - coin packages rarely change, admin updates only
+};

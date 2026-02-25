@@ -15,7 +15,7 @@ interface CoinPurchaseBottomSheetProps {
   isVisible: boolean;
   onClose: () => void;
   fetchCallback: () => void;
-  onPurchaseSuccess?: (coinAmount: number, price: number, currency: string) => void;
+  onPurchaseSuccess?: (coinAmount: number, price: string, currency: string) => void;
 }
 
 const CoinPurchaseBottomSheet: React.FC<CoinPurchaseBottomSheetProps> = ({

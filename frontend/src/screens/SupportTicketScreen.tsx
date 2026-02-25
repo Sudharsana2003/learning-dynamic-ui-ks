@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import {
   View,
   StyleSheet,
@@ -7,7 +7,11 @@ import {
   KeyboardAvoidingView,
   Platform,
   TouchableOpacity,
+  Dimensions,
+  BackHandler,
+  PanResponder,
 } from 'react-native';
+import Modal from 'react-native-modal';
 import GlobalText from '../components/common/GlobalText';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -45,6 +49,9 @@ const SupportTicketScreen = () => {
   const [showSuccessPopup, setShowSuccessPopup] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+  const [showDiscardModal, setShowDiscardModal] = useState(false);
+  const isSubmittedRef = useRef(false);
+  const isDiscardingRef = useRef(false);
 
   const handleEmailChange = (value: string) => {
     setEmail(value);
@@ -102,9 +109,66 @@ const SupportTicketScreen = () => {
     })();
   }, []);
 
-  const handleGoBack = () => {
+  // Check if form has unsaved data
+  const hasUnsavedData = useMemo(() => {
+    return email.trim() !== '' || category !== '' || description.trim() !== '' || images.length > 0;
+  }, [email, category, description, images]);
+
+  const shouldPrevent = hasUnsavedData && !isSubmittedRef.current && !isDiscardingRef.current;
+
+  // Disable native iOS swipe-back gesture when form has unsaved data
+  // This completely prevents the native animation from starting
+  useEffect(() => {
+    navigation.setOptions({
+      gestureEnabled: !shouldPrevent,
+    });
+  }, [navigation, shouldPrevent]);
+
+  // Android hardware back button interception
+  useEffect(() => {
+    if (!shouldPrevent) return;
+
+    const onBackPress = () => {
+      setShowDiscardModal(true);
+      return true; // Prevent default back behavior
+    };
+
+    const subscription = BackHandler.addEventListener('hardwareBackPress', onBackPress);
+    return () => subscription.remove();
+  }, [shouldPrevent]);
+
+  const handleGoBack = useCallback(() => {
+    if (shouldPrevent) {
+      setShowDiscardModal(true);
+      return;
+    }
     navigation.goBack();
-  };
+  }, [shouldPrevent, navigation]);
+
+  // Keep a ref so the PanResponder always calls the latest handleGoBack
+  const handleGoBackRef = useRef(handleGoBack);
+  handleGoBackRef.current = handleGoBack;
+
+  // Custom left-edge swipe detector for iOS (replaces the disabled native gesture)
+  // Detects swipe from left edge and shows modal instead of navigating
+  const EDGE_WIDTH = 30;
+  const SWIPE_THRESHOLD = 50;
+
+  const panResponder = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: (evt) => {
+        return evt.nativeEvent.pageX <= EDGE_WIDTH;
+      },
+      onMoveShouldSetPanResponder: (evt, gestureState) => {
+        return evt.nativeEvent.pageX <= EDGE_WIDTH + 20 && gestureState.dx > 10;
+      },
+      onPanResponderRelease: (_evt, gestureState) => {
+        if (gestureState.dx > SWIPE_THRESHOLD) {
+          handleGoBackRef.current();
+        }
+      },
+    })
+  ).current;
 
   const validateEmail = (emailValue: string): boolean => {
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -122,22 +186,24 @@ const SupportTicketScreen = () => {
 
     // Validation
     if (!email.trim()) {
-      setErrorMessage('Email address is required');
+      setErrorMessage(t('support_ticket.error_email_required', 'Email address is required'));
       return;
     }
 
     if (!validateEmail(email)) {
-      setErrorMessage('Please enter a valid email address');
+      setErrorMessage(
+        t('support_ticket.error_email_invalid', 'Please enter a valid email address')
+      );
       return;
     }
 
     if (!category) {
-      setErrorMessage('Issue category is required');
+      setErrorMessage(t('support_ticket.error_category_required', 'Issue category is required'));
       return;
     }
 
     if (!description.trim()) {
-      setErrorMessage('Description is required');
+      setErrorMessage(t('support_ticket.error_description_required', 'Description is required'));
       return;
     }
 
@@ -166,15 +232,26 @@ const SupportTicketScreen = () => {
       setErrorMessage(
         error?.response?.data?.message ||
           error?.message ||
-          'Failed to submit ticket. Please try again.'
+          t('support_ticket.error_submit_failed', 'Failed to submit ticket. Please try again.')
       );
     } finally {
       setIsSubmitting(false);
     }
   };
 
+  const handleDiscardStay = () => {
+    setShowDiscardModal(false);
+  };
+
+  const handleDiscardLeave = () => {
+    setShowDiscardModal(false);
+    isDiscardingRef.current = true;
+    navigation.goBack();
+  };
+
   const handleSuccessConfirm = () => {
     setShowSuccessPopup(false);
+    isSubmittedRef.current = true;
     // Reset form
     setEmail('');
     setCategory('');
@@ -185,7 +262,7 @@ const SupportTicketScreen = () => {
   };
 
   return (
-    <View style={styles.container}>
+    <View style={styles.container} {...panResponder.panHandlers}>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={styles.keyboardAvoid}
@@ -290,6 +367,63 @@ const SupportTicketScreen = () => {
         </ScrollView>
       </KeyboardAvoidingView>
 
+      {/* Discard Changes Modal */}
+      <Modal
+        isVisible={showDiscardModal}
+        onBackdropPress={handleDiscardStay}
+        onBackButtonPress={handleDiscardStay}
+        backdropOpacity={0.8}
+        style={styles.discardModal}
+      >
+        <View style={styles.discardModalContainer}>
+          <View
+            style={[styles.discardModalContent, { backgroundColor: colors.background.secondary }]}
+          >
+            <GlobalText
+              style={[
+                typography.heading2,
+                { textAlign: 'center', marginBottom: 8, color: colors.text.primary },
+              ]}
+            >
+              {t('support_ticket.discard_title', 'Discard changes?')}
+            </GlobalText>
+            <GlobalText
+              style={[
+                typography.bodyText,
+                { textAlign: 'center', marginBottom: 30, color: colors.text.muted },
+              ]}
+            >
+              {t(
+                'support_ticket.discard_message',
+                'You have unsaved changes. Are you sure you want to go back?'
+              )}
+            </GlobalText>
+            <View style={styles.discardButtonContainer}>
+              <Pressable
+                onPress={handleDiscardStay}
+                style={[styles.discardCancelButton, { borderColor: colors.text.primary }]}
+              >
+                <GlobalText style={[typography.bodyText, { color: colors.text.primary }]}>
+                  {t('support_ticket.discard_stay', 'Stay')}
+                </GlobalText>
+              </Pressable>
+              <Pressable onPress={handleDiscardLeave}>
+                <LinearGradient
+                  colors={['#CF2E4E', '#FF9500']}
+                  start={{ x: 0.5, y: 0 }}
+                  end={{ x: 1, y: 0 }}
+                  style={styles.discardConfirmButton}
+                >
+                  <GlobalText style={[typography.bodyText, { color: '#FFFFFF' }]}>
+                    {t('support_ticket.discard_leave', 'Discard')}
+                  </GlobalText>
+                </LinearGradient>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
       {/* Success Popup */}
       <SuccessPopup
         isVisible={showSuccessPopup}
@@ -383,6 +517,40 @@ const createStyles = (colors: ThemeColors) =>
     submitErrorText: {
       fontSize: scaleSize(14),
       textAlign: 'center',
+    },
+    discardModal: {
+      justifyContent: 'center' as const,
+      alignItems: 'center' as const,
+    },
+    discardModalContainer: {
+      width: Dimensions.get('window').width - 70,
+      maxWidth: 350,
+    },
+    discardModalContent: {
+      borderRadius: 8,
+      alignItems: 'center' as const,
+      padding: 24,
+    },
+    discardButtonContainer: {
+      flexDirection: 'row' as const,
+      gap: 10,
+    },
+    discardCancelButton: {
+      paddingVertical: 8,
+      paddingHorizontal: 40,
+      borderWidth: 1,
+      borderRadius: 25,
+      alignItems: 'center' as const,
+      justifyContent: 'center' as const,
+    },
+    discardConfirmButton: {
+      paddingVertical: 8,
+      paddingHorizontal: 40,
+      borderWidth: 1,
+      borderColor: '#CF2E4E',
+      borderRadius: 25,
+      alignItems: 'center' as const,
+      justifyContent: 'center' as const,
     },
   });
 

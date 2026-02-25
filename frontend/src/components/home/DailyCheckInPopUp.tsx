@@ -5,6 +5,7 @@ import CalendarIcon from '../../assets/homeScreen/calender.svg';
 import TwoCoinsIcon from '../../assets/homeScreen/coin_group.svg';
 import { useTheme } from '../../contexts/ThemeContext';
 import MaskedView from '@react-native-masked-view/masked-view';
+import { useTranslation } from 'react-i18next';
 
 interface DayCardProps {
   day: string;
@@ -14,7 +15,6 @@ interface DayCardProps {
 
 const DayCard = ({ day, amount, isToday }: DayCardProps) => {
   const { colors } = useTheme();
-
   const isWhiteTheme = colors.background.primary === '#FFFFFF';
 
   return (
@@ -65,6 +65,7 @@ export default function DailyCheckInPopUp({
   onClose: () => void;
 }) {
   const { colors } = useTheme();
+  const { t } = useTranslation();
 
   return (
     <Modal visible={visible} transparent animationType="fade">
@@ -88,19 +89,21 @@ export default function DailyCheckInPopUp({
             </TouchableOpacity>
 
             <View style={styles.contentGroup}>
-              <Text style={[styles.title, { color: colors.text.primary }]}>Daily Check in</Text>
+              <Text style={[styles.title, { color: colors.text.primary }]}>
+                {t('daily_check_in_popup.title', 'Daily Check in')}
+              </Text>
 
               <Text style={[styles.subtitle, { color: colors.text.secondary }]}>
-                You’ve checked in for 0 day!
+                {t('daily_check_in_popup.subtitle', "You've checked in for 0 day!", { count: 0 })}
               </Text>
 
               <View style={styles.grid}>
-                <DayCard day="Today" amount="+10" isToday />
-                <DayCard day="Day 2" amount="+20" />
-                <DayCard day="Day 3" amount="+25" />
-                <DayCard day="Day 4" amount="+30" />
-                <DayCard day="Day 5" amount="+35" />
-                <DayCard day="Day 6" amount="+45" />
+                <DayCard day={t('daily_check_in_popup.today', 'Today')} amount="+10" isToday />
+                <DayCard day={t('daily_check_in_popup.day_2', 'Day 2')} amount="+20" />
+                <DayCard day={t('daily_check_in_popup.day_3', 'Day 3')} amount="+25" />
+                <DayCard day={t('daily_check_in_popup.day_4', 'Day 4')} amount="+30" />
+                <DayCard day={t('daily_check_in_popup.day_5', 'Day 5')} amount="+35" />
+                <DayCard day={t('daily_check_in_popup.day_6', 'Day 6')} amount="+45" />
 
                 <View
                   style={[
@@ -129,7 +132,9 @@ export default function DailyCheckInPopUp({
                     </View>
                   </View>
                   <View style={[styles.commonBadge, styles.futureBadgeColor]}>
-                    <Text style={[styles.dayText, { color: colors.text.primary }]}>Day 7</Text>
+                    <Text style={[styles.dayText, { color: colors.text.primary }]}>
+                      {t('daily_check_in_popup.day_7', 'Day 7')}
+                    </Text>
                   </View>
                 </View>
               </View>
@@ -141,7 +146,9 @@ export default function DailyCheckInPopUp({
                   end={{ x: 1, y: 0.5 }}
                   style={styles.checkInButton}
                 >
-                  <Text style={[styles.buttonText, { color: colors.text.primary }]}>Check in</Text>
+                  <Text style={[styles.buttonText, { color: colors.text.primary }]}>
+                    {t('daily_check_in_popup.check_in_button', 'Check in')}
+                  </Text>
                 </LinearGradient>
               </TouchableOpacity>
             </View>

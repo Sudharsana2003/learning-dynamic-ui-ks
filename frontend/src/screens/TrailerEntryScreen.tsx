@@ -5,12 +5,14 @@ import { getTrailerPlayback } from 'api/trailer';
 import { trackEvent } from '@/services/posthog';
 import { TrailerEntryRouteParams } from '@/types/types';
 import { useExploreNavigation } from '@/contexts/ExploreNavigationContext';
+import { useTranslation } from 'react-i18next';
 
 const TrailerEntryScreen: React.FC = () => {
   const route = useRoute();
   const navigation = useNavigation<any>();
   const { trailerId } = route.params as TrailerEntryRouteParams;
   const { setExploreNavigation } = useExploreNavigation();
+  const { t } = useTranslation();
   const hasNavigated = useRef(false);
 
   useEffect(() => {
@@ -84,7 +86,9 @@ const TrailerEntryScreen: React.FC = () => {
       style={{ flex: 1, backgroundColor: 'black', alignItems: 'center', justifyContent: 'center' }}
     >
       <ActivityIndicator color="#fff" />
-      {!trailerId && <Text style={{ color: 'white', marginTop: 12 }}>Redirecting…</Text>}
+      {!trailerId && (
+        <Text style={{ color: 'white', marginTop: 12 }}>{t('entry_screen.redirecting')}</Text>
+      )}
     </View>
   );
 };

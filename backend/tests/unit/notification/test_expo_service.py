@@ -499,8 +499,12 @@ class TestSendToUsers:
             assert result["sent_count"] == 3
             assert result["target_users"] == 3
 
-            # Verify filter was called with user_ids
-            mock_filter.assert_called_once_with(user_id__in=user_ids, is_active=True)
+            # Verify filter was called with user_ids and notification preference check
+            mock_filter.assert_called_once_with(
+                user_id__in=user_ids,
+                is_active=True,
+                user__notifications_enabled=True,
+            )
 
     def test_send_to_users_no_tokens_found(self):
         """Test sending to users with no active tokens"""

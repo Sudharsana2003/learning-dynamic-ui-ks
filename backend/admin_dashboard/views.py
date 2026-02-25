@@ -5183,10 +5183,10 @@ def user_transactions(request, user_id):
             messages.error(request, "Invalid date format. Please try again.")
 
     # Apply type filter
-    if transaction_type != "all":
-        transactions_query = transactions_query.filter(
-            transaction_type=transaction_type
-        )
+    if transaction_type == "credit":
+        transactions_query = transactions_query.filter(amount__gt=0)
+    elif transaction_type == "debit":
+        transactions_query = transactions_query.filter(amount__lt=0)
 
     total_count = transactions_query.count()
 
@@ -7353,3 +7353,17 @@ def app_version_delete(request, config_id):
         messages.error(request, f"Error deleting config: {str(e)}")
 
     return redirect("admin_dashboard:app_version_list")
+
+
+@login_required
+@requires_coin_permission("read")
+def coin_management_guidelines(request):
+    """
+    Coin package setup guidelines page.
+    Displays comprehensive instructions for configuring coin packages across
+    Google Play Console, RevenueCat, and CMS.
+    """
+    context = {
+        "page_title": "Coin Package Setup Guidelines",
+    }
+    return render(request, "admin_dashboard/coin_management_guidelines.html", context)

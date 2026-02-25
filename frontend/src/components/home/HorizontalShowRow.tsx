@@ -1,6 +1,19 @@
-import React, { useCallback, useState } from 'react';
-import { View, StyleSheet, FlatList, ListRenderItemInfo, ActivityIndicator } from 'react-native';
+import React, { useCallback, useState, useEffect } from 'react';
+import {
+  View,
+  StyleSheet,
+  FlatList,
+  FlatListProps,
+  ListRenderItemInfo,
+  ActivityIndicator,
+} from 'react-native';
+import Animated, { useSharedValue, useAnimatedScrollHandler } from 'react-native-reanimated';
+
+const AnimatedFlatList = Animated.createAnimatedComponent(
+  FlatList
+) as unknown as React.ComponentType<FlatListProps<Show>>;
 import GlobalText from '../common/GlobalText';
+import { AnimatedCardWrapper } from '../common/AnimatedCardWrapper';
 import ShowCard, { cardMetrics } from './ShowCard';
 import EnhancedShowCard, { enhancedCardMetrics } from './EnhancedShowCard';
 import { Show, PaginationInfo } from '../../types/types';
@@ -8,6 +21,8 @@ import ComingSoonLock from '@assets/homeScreen/ComingSoonLock.svg';
 import { typography } from 'theme/typography';
 import { scaleSize, getResponsiveSpacing, scaleFontSize } from '../../utils/responsiveUtils';
 import { useTheme } from '../../contexts/ThemeContext';
+
+const CARD_GAP = scaleSize(12); // matches marginRight in ShowCard & EnhancedShowCard
 
 type Variant = 'default' | 'comingSoon' | 'wide' | 'enhanced';
 
@@ -25,9 +40,12 @@ type Props = {
   pagination?: PaginationInfo;
   onLoadMore?: () => void;
   isLoading?: boolean;
+
+  // Visibility tracking for smooth reset
+  isVisible?: boolean;
 };
 
-const Row = React.memo(function Row({
+const HorizontalShowRow = React.memo(function HorizontalShowRow({
   title,
   data,
   onPressCard,
@@ -37,12 +55,36 @@ const Row = React.memo(function Row({
   pagination,
   onLoadMore,
   isLoading = false,
+  isVisible = true,
 }: Props) {
   const { colors } = useTheme();
   const metrics =
     variant === 'enhanced'
       ? enhancedCardMetrics()
       : cardMetrics(variant as 'default' | 'comingSoon' | 'wide');
+
+  const scrollX = useSharedValue(0);
+  const isScrollActive = useSharedValue(0); // 0 = all cards same size, 1 = animation active
+  const itemWidth = metrics.W + CARD_GAP;
+  const shouldAnimate = data.length > 2; // Only animate if more than 2 cards
+
+  // Reset cards to same size when row goes out of view (off-screen)
+  useEffect(() => {
+    if (!isVisible) {
+      // Row is off-screen, reset cards smoothly
+      isScrollActive.value = 0;
+    }
+  }, [isVisible]);
+
+  const scrollHandler = useAnimatedScrollHandler({
+    onScroll: (event) => {
+      scrollX.value = event.contentOffset.x;
+    },
+    onBeginDrag: () => {
+      // Enable animation when user starts scrolling horizontally
+      isScrollActive.value = 1;
+    },
+  });
 
   // Smart height calculation - minimal space for small text, adequate for large text
   const getRowHeight = () => {
@@ -57,29 +99,47 @@ const Row = React.memo(function Row({
   };
 
   const renderCard = useCallback(
-    ({ item }: ListRenderItemInfo<Show>) => {
+    ({ item, index }: ListRenderItemInfo<Show>) => {
       // Use EnhancedShowCard for "enhanced" and "comingSoon" variants
-      if (variant === 'enhanced' || variant === 'comingSoon') {
-        return (
+      const card =
+        variant === 'enhanced' || variant === 'comingSoon' ? (
           <EnhancedShowCard
             show={item}
             variant={variant}
             onPress={() => onPressCard(item)}
             onReservePress={onReservePress ? () => onReservePress(item) : undefined}
           />
+        ) : (
+          <ShowCard
+            show={item}
+            variant={variant}
+            onPress={() => onPressCard(item)}
+            onReservePress={onReservePress ? () => onReservePress(item) : undefined}
+          />
         );
-      }
 
       return (
-        <ShowCard
-          show={item}
-          variant={variant}
-          onPress={() => onPressCard(item)}
-          onReservePress={onReservePress ? () => onReservePress(item) : undefined}
-        />
+        <AnimatedCardWrapper
+          index={index}
+          scrollX={scrollX}
+          snapInterval={itemWidth}
+          isScrollActive={isScrollActive}
+          shouldAnimate={shouldAnimate}
+        >
+          {card}
+        </AnimatedCardWrapper>
       );
     },
-    [onPressCard, onReservePress, reservedIds, variant]
+    [
+      onPressCard,
+      onReservePress,
+      reservedIds,
+      variant,
+      scrollX,
+      itemWidth,
+      isScrollActive,
+      shouldAnimate,
+    ]
   );
 
   const handleEndReached = useCallback(() => {
@@ -115,13 +175,17 @@ const Row = React.memo(function Row({
         )}
       </View>
 
-      <FlatList
+      <AnimatedFlatList
         data={data}
         horizontal
-        keyExtractor={(item) => String(item.id)}
+        keyExtractor={(item: Show) => String(item.id)}
         renderItem={renderCard}
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.hList}
+        onScroll={scrollHandler}
+        scrollEventThrottle={16}
+        snapToInterval={itemWidth}
+        decelerationRate="fast"
         onEndReached={handleEndReached}
         onEndReachedThreshold={0.5}
         ListFooterComponent={renderFooter}
@@ -156,4 +220,4 @@ const styles = StyleSheet.create({
   },
 });
 
-export default Row;
+export default HorizontalShowRow;

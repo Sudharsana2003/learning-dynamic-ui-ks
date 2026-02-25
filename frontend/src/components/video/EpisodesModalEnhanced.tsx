@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { View, TouchableOpacity, Alert, Image, Animated } from 'react-native';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { View, TouchableOpacity, Alert, Image } from 'react-native';
 import GlobalText from '../common/GlobalText';
 import BottomSheet from '../common/BottomSheet';
 import { useTranslation } from 'react-i18next';
@@ -7,12 +7,15 @@ import RatingIcon from '@assets/videoPlayer/episodeDrawerIcons/RatingIcon.svg';
 import RightArrow from '@assets/videoPlayer/episodeDrawerIcons/RightArrow.svg';
 import SynopsisTab from './SynopsisTab';
 import EpisodesTab from './EpisodesTab';
-import SeasonPickerView from './SeasonPickerView';
+
 import { useUserBalance } from '../../contexts/UserBalanceContext';
 import { getShowEpisodes } from '../../api/video';
 import { typography } from 'theme/typography';
 import { useTheme } from '../../contexts/ThemeContext';
 import { Episode, Season, ShowData } from '../../types/episode';
+
+// Module-level cache — survives component unmount/remount
+const showEpisodesCache = new Map<number, { show: ShowData | null; seasons: Season[] }>();
 
 type Props = {
   visible: boolean;
@@ -24,6 +27,8 @@ type Props = {
   onRequestUnlockModal?: (episode: Episode) => void;
   selectedSeasonNumberProp?: number;
   onShowPress?: (showId: number) => void;
+  coinSystemEnabled?: boolean;
+  initialTab?: 'synopsis' | 'episodes';
 };
 
 const EpisodesModalEnhanced: React.FC<Props> = ({
@@ -36,6 +41,8 @@ const EpisodesModalEnhanced: React.FC<Props> = ({
   onRequestUnlockModal,
   selectedSeasonNumberProp,
   onShowPress,
+  coinSystemEnabled = true,
+  initialTab = 'episodes',
 }) => {
   const { t } = useTranslation();
   const { colors } = useTheme();
@@ -48,25 +55,33 @@ const EpisodesModalEnhanced: React.FC<Props> = ({
   // API data states
   const [showData, setShowData] = useState<ShowData | null>(null);
   const [seasons, setSeasons] = useState<Season[]>([]);
-  const [totalEpisodes, setTotalEpisodes] = useState(0);
 
-  // Season picker state
-  const [seasonPickerVisible, setSeasonPickerVisible] = useState(false);
-  const seasonPickerSlideAnim = useRef(new Animated.Value(500)).current;
+  // Derive episode count from actual episode list — never trust backend total_episodes
+  // which may include hidden/non-streamable episodes
+  const totalEpisodes = useMemo(
+    () => seasons.reduce((sum, s) => sum + (s.episodes?.length || 0), 0),
+    [seasons]
+  );
 
   const { balance: userBalance, refreshBalance, spendCoins: deductCoins } = useUserBalance();
 
   useEffect(() => {
     if (visible) {
-      setSelectedTab('episodes');
+      setSelectedTab(initialTab);
       // Don't pause video - let it continue playing while browsing episodes
     }
-  }, [visible]);
+  }, [visible, initialTab]);
 
-  // Fetch episodes data from new API when modal opens
+  // Fetch episodes data when modal opens — use module cache to avoid redundant calls
   useEffect(() => {
     if (visible && showId) {
-      fetchShowEpisodes();
+      const cached = showEpisodesCache.get(showId);
+      if (cached) {
+        setShowData(cached.show);
+        setSeasons(cached.seasons);
+      } else {
+        fetchShowEpisodes();
+      }
       refreshBalance();
     }
   }, [visible, showId]);
@@ -87,60 +102,67 @@ const EpisodesModalEnhanced: React.FC<Props> = ({
     }
   }, [selectedSeasonNumberProp]);
 
-  const fetchShowEpisodes = async (isRefresh: boolean = false) => {
-    if (!showId) {
-      console.warn('fetchShowEpisodes called without showId');
-      return;
-    }
-
-    if (isRefresh) {
-      setIsRefreshing(true);
-    } else {
-      setIsLoading(true);
-    }
-
-    setHasError(false);
-
-    try {
-      const response = await getShowEpisodes(showId);
-      const data = response.data;
-
-      // Ensure data has the expected structure
-      setShowData(data?.show || null);
-      setSeasons(Array.isArray(data?.seasons) ? data.seasons : []);
-      setTotalEpisodes(data?.total_episodes || 0);
-
-      // Set initial season to first available (only on initial load)
-      if (
-        !isRefresh &&
-        Array.isArray(data?.seasons) &&
-        data.seasons.length > 0 &&
-        selectedSeasonNumberProp === undefined
-      ) {
-        setSelectedSeasonNumber(data.seasons[0].season_number);
+  const fetchShowEpisodes = useCallback(
+    async (isRefresh: boolean = false) => {
+      if (!showId) {
+        console.warn('fetchShowEpisodes called without showId');
+        return;
       }
-    } catch (error) {
-      console.error('Failed to fetch show episodes:', error);
-      setHasError(true);
 
-      // Show user-friendly error message
-      Alert.alert(
-        'Failed to Load Episodes',
-        'Unable to fetch episodes. Please check your connection and try again.',
-        [{ text: 'OK' }]
-      );
-
-      // Reset states on error only if it's initial load
-      if (!isRefresh) {
-        setShowData(null);
-        setSeasons([]);
-        setTotalEpisodes(0);
+      if (isRefresh) {
+        setIsRefreshing(true);
+      } else {
+        setIsLoading(true);
       }
-    } finally {
-      setIsLoading(false);
-      setIsRefreshing(false);
-    }
-  };
+
+      setHasError(false);
+
+      try {
+        const response = await getShowEpisodes(showId);
+        const data = response.data;
+
+        // Ensure data has the expected structure
+        setShowData(data?.show || null);
+        setSeasons(Array.isArray(data?.seasons) ? data.seasons : []);
+
+        // Set initial season to first available (only on initial load)
+        if (
+          !isRefresh &&
+          Array.isArray(data?.seasons) &&
+          data.seasons.length > 0 &&
+          selectedSeasonNumberProp === undefined
+        ) {
+          setSelectedSeasonNumber(data.seasons[0].season_number);
+        }
+
+        // Persist in module-level cache so re-opens skip the API call
+        showEpisodesCache.set(showId, {
+          show: data?.show || null,
+          seasons: Array.isArray(data?.seasons) ? data.seasons : [],
+        });
+      } catch (error) {
+        console.error('Failed to fetch show episodes:', error);
+        setHasError(true);
+
+        // Show user-friendly error message
+        Alert.alert(
+          'Failed to Load Episodes',
+          'Unable to fetch episodes. Please check your connection and try again.',
+          [{ text: 'OK' }]
+        );
+
+        // Reset states on error only if it's initial load
+        if (!isRefresh) {
+          setShowData(null);
+          setSeasons([]);
+        }
+      } finally {
+        setIsLoading(false);
+        setIsRefreshing(false);
+      }
+    },
+    [showId, selectedSeasonNumberProp]
+  );
 
   const currentSeason = useMemo(() => {
     return displaySeasons.find((s) => s.season_number === selectedSeasonNumber);
@@ -176,26 +198,6 @@ const EpisodesModalEnhanced: React.FC<Props> = ({
     } else {
       onEpisodePress(item);
     }
-  };
-
-  const showSeasonPicker = () => {
-    setSeasonPickerVisible(true);
-    Animated.spring(seasonPickerSlideAnim, {
-      toValue: 0,
-      useNativeDriver: true,
-      tension: 65,
-      friction: 11,
-    }).start();
-  };
-
-  const hideSeasonPicker = () => {
-    Animated.timing(seasonPickerSlideAnim, {
-      toValue: 500,
-      duration: 250,
-      useNativeDriver: true,
-    }).start(() => {
-      setSeasonPickerVisible(false);
-    });
   };
 
   const handleSelectSeason = (seasonNumber: number) => {
@@ -236,7 +238,7 @@ const EpisodesModalEnhanced: React.FC<Props> = ({
               <GlobalText
                 style={[typography.smallText, { color: colors.text.tertiary, fontSize: 10 }]}
               >
-                No Image
+                {t('episode_modal.no_image', 'No Image')}
               </GlobalText>
             )}
           </View>
@@ -266,7 +268,9 @@ const EpisodesModalEnhanced: React.FC<Props> = ({
                 }}
               >
                 <GlobalText style={[typography.smallText, { color: colors.text.secondary }]}>
-                  {totalEpisodes} episodes
+                  {t('episode_modal.episodes_count', `${totalEpisodes} episodes`, {
+                    count: totalEpisodes,
+                  })}
                 </GlobalText>
               </View>
             </View>
@@ -280,7 +284,10 @@ const EpisodesModalEnhanced: React.FC<Props> = ({
                 fill={colors.text.muted}
               />
               <GlobalText style={[typography.smallText, { color: colors.text.muted }]}>
-                5.0 (20.0K) Rated
+                {t('episode_modal.rated', '{{rating}} ({{total}}) Rated', {
+                  rating: '5.0',
+                  total: '20.0K',
+                })}
               </GlobalText>
               <RightArrow
                 width={18}
@@ -322,7 +329,7 @@ const EpisodesModalEnhanced: React.FC<Props> = ({
               },
             ]}
           >
-            Synopsis
+            {t('episode_modal.synopsis', 'Synopsis')}
           </GlobalText>
         </TouchableOpacity>
 
@@ -345,7 +352,7 @@ const EpisodesModalEnhanced: React.FC<Props> = ({
               },
             ]}
           >
-            Episodes
+            {t('episode_modal.episodes', 'Episodes')}
           </GlobalText>
         </TouchableOpacity>
       </View>
@@ -364,29 +371,20 @@ const EpisodesModalEnhanced: React.FC<Props> = ({
           <EpisodesTab
             currentSeason={currentSeason}
             selectedSeasonNumber={selectedSeasonNumber}
+            totalSeasons={displaySeasons.length}
             isRefreshing={isRefreshing}
             isLoading={isLoading}
             hasError={hasError}
             showData={showData}
+            coinSystemEnabled={coinSystemEnabled}
             onRefresh={() => fetchShowEpisodes(true)}
             onRetry={() => fetchShowEpisodes(false)}
             onEpisodePress={handleEpisodePress}
-            onSeasonSelectorPress={showSeasonPicker}
+            seasons={displaySeasons}
+            onSeasonChange={handleSelectSeason}
           />
         )}
       </View>
-
-      {/* Season Picker View - slides up from bottom */}
-      {seasonPickerVisible && (
-        <SeasonPickerView
-          visible={seasonPickerVisible}
-          seasons={displaySeasons}
-          selectedSeasonNumber={selectedSeasonNumber}
-          onSelectSeason={handleSelectSeason}
-          onClose={hideSeasonPicker}
-          slideAnim={seasonPickerSlideAnim}
-        />
-      )}
     </BottomSheet>
   );
 };

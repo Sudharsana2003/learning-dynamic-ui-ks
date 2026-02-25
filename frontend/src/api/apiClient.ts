@@ -361,8 +361,9 @@ apiClient.interceptors.response.use(
         const requestKey = `${originalConfig.method}:${originalConfig.url}`;
         const retryInfo = requestRetryMap.get(requestKey) || { retryCount: 0, lastRetryTime: 0 };
 
-        // Check if we should retry (max 3 attempts for network errors)
-        const maxRetries = errorType === ErrorType.NETWORK_ERROR ? 3 : 2;
+        // Network errors (offline, timeout) are likely transient → retry more.
+        // Server errors (500) are usually persistent bugs → retry once in case of deploy/restart.
+        const maxRetries = errorType === ErrorType.NETWORK_ERROR ? 3 : 1;
 
         if (retryInfo.retryCount < maxRetries) {
           retryInfo.retryCount += 1;

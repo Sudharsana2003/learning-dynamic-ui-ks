@@ -7,6 +7,7 @@ import {
   Clipboard,
   ActivityIndicator,
   Platform,
+  RefreshControl,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import GlobalText from '../components/common/GlobalText';
@@ -70,6 +71,7 @@ const ProfileScreen = () => {
   const [isAuthCheckPopupVisible, setIsAuthCheckPopupVisible] = useState(false);
   const [isThemeModalVisible, setIsThemeModalVisible] = useState(false);
   const [isComingSoonPopupVisible, setIsComingSoonPopupVisible] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
 
   // Get cached profile data from UserPreferencesContext (no API call needed)
   const { userProfile, isProfileLoading, selectedLanguage } = useUserPreferences();
@@ -81,7 +83,7 @@ const ProfileScreen = () => {
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   // Get coin balance from global context (cached, instant display)
-  const { balance: coinBalance, refreshBalance } = useUserBalance();
+  const { balance: coinBalance, refreshBalance, coinSystemEnabled } = useUserBalance();
 
   // Toast hook for purchase success
   const { toastOpacity, toastMessage, toastSubMessage, showToast } = usePurchaseToast();
@@ -114,7 +116,7 @@ const ProfileScreen = () => {
     setIsCoinPurchaseModalVisible(false);
   };
 
-  const handlePurchaseSuccess = (coinAmount: number, price: number, currency: string) => {
+  const handlePurchaseSuccess = (coinAmount: number, price: string, currency: string) => {
     // Show success toast with purchase details
     const currencySymbol = currency === 'INR' ? '₹' : '$';
     showToast(
@@ -200,6 +202,17 @@ const ProfileScreen = () => {
     setIsComingSoonPopupVisible(true);
   };
 
+  const onRefresh = async () => {
+    setRefreshing(true);
+    try {
+      await refreshBalance(true);
+    } catch (error) {
+      console.error('[ProfileScreen] Refresh error:', error);
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
   // Show error fallback if profile failed to load
   if (hasError && profileError && !isProfileLoading) {
     return (
@@ -234,6 +247,14 @@ const ProfileScreen = () => {
           showsVerticalScrollIndicator={false}
           bounces={true}
           alwaysBounceVertical={true}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={onRefresh}
+              tintColor={colors.text.primary}
+              colors={[colors.text.primary]}
+            />
+          }
         >
           {/* User Profile Section */}
           <View style={styles.userInfo}>
@@ -294,49 +315,57 @@ const ProfileScreen = () => {
           />
 
           {/* My Coins Section */}
-          <View style={styles.coinsSection}>
-            <View style={styles.coinsContainer}>
-              <MyCoinsCardBG width="100%" height={scaleSize(132)} style={styles.coinsBg} />
-              <View style={styles.coinsContent}>
-                <View style={styles.coinsHeader}>
-                  <GlobalText style={[typography.heading2, { color: '#5D3208' }]}>
-                    {t('profile_screen.my_coins')}
-                  </GlobalText>
-                </View>
-                <View style={styles.coinsBalance}>
-                  <View style={styles.coinsBalanceRow}>
-                    <DualCoinIcon width={scaleSize(30)} height={scaleSize(30)} />
-                    <GlobalText
-                      style={[
-                        typography.heading2,
-                        { color: '#5D3208', marginHorizontal: scaleSize(5) },
-                      ]}
-                    >
-                      {coinBalance ?? 0}
-                    </GlobalText>
-                    <GlobalText style={[typography.smallText, { color: '#5D3208' }]}>
-                      {t('profile_screen.coins')}
+          {coinSystemEnabled && (
+            <View style={styles.coinsSection}>
+              <View style={styles.coinsContainer}>
+                <MyCoinsCardBG width="100%" height={scaleSize(132)} style={styles.coinsBg} />
+                <View style={styles.coinsContent}>
+                  <View style={styles.coinsHeader}>
+                    <GlobalText style={[typography.heading2, { color: '#5D3208' }]}>
+                      {t('profile_screen.my_coins')}
                     </GlobalText>
                   </View>
-                  <TouchableOpacity style={styles.getMoreCoinsButton} onPress={handleGetMoreCoins}>
-                    <CoinIcon width={scaleSize(20)} height={scaleSize(20)} />
-                    <GlobalText
-                      style={[typography.heading2, styles.getMoreCoinsText]}
-                      adjustsFontSizeToFit
-                      numberOfLines={1}
+                  <View style={styles.coinsBalance}>
+                    <View style={styles.coinsBalanceRow}>
+                      <DualCoinIcon width={scaleSize(30)} height={scaleSize(30)} />
+                      <GlobalText
+                        style={[
+                          typography.heading2,
+                          { color: '#5D3208', marginHorizontal: scaleSize(5) },
+                        ]}
+                      >
+                        {coinBalance ?? 0}
+                      </GlobalText>
+                      <GlobalText style={[typography.smallText, { color: '#5D3208' }]}>
+                        {t('profile_screen.coins')}
+                      </GlobalText>
+                    </View>
+                    <TouchableOpacity
+                      style={styles.getMoreCoinsButton}
+                      onPress={handleGetMoreCoins}
                     >
-                      {t('profile_screen.get_more_coins')}
-                    </GlobalText>
-                  </TouchableOpacity>
+                      <CoinIcon width={scaleSize(20)} height={scaleSize(20)} />
+                      <GlobalText
+                        style={[typography.heading2, styles.getMoreCoinsText]}
+                        adjustsFontSizeToFit
+                        numberOfLines={1}
+                      >
+                        {t('profile_screen.get_more_coins')}
+                      </GlobalText>
+                    </TouchableOpacity>
+                  </View>
+                  <GlobalText
+                    style={[
+                      typography.smallText,
+                      { color: '#5D3208', marginBottom: scaleSize(10) },
+                    ]}
+                  >
+                    {t('profile_screen.current_coin_balance')}
+                  </GlobalText>
                 </View>
-                <GlobalText
-                  style={[typography.smallText, { color: '#5D3208', marginBottom: scaleSize(10) }]}
-                >
-                  {t('profile_screen.current_coin_balance')}
-                </GlobalText>
               </View>
             </View>
-          </View>
+          )}
 
           {/* Menu Options */}
           <View style={styles.menuSection}>
@@ -360,107 +389,112 @@ const ProfileScreen = () => {
               />
             </TouchableOpacity>
 
-            {/* Wallet — temporarily disabled as per review */}
-            <TouchableOpacity style={styles.menuItem} onPress={handleMyWallet}>
-              <View style={styles.menuItemLeft}>
-                <View style={styles.menuIcon}>
-                  <WalletIcon
-                    width={scaleSize(24)}
-                    height={scaleSize(24)}
-                    color={colors.icon.primary}
-                  />
-                </View>
+            {/* My Wallet */}
+            {coinSystemEnabled && (
+              <TouchableOpacity style={styles.menuItem} onPress={handleMyWallet}>
+                <View style={styles.menuItemLeft}>
+                  <View style={styles.menuIcon}>
+                    <WalletIcon
+                      width={scaleSize(24)}
+                      height={scaleSize(24)}
+                      color={colors.icon.primary}
+                    />
+                  </View>
 
-                <GlobalText
-                  style={[typography.bodyText, styles.menuText, { color: colors.text.primary }]}
-                >
-                  {t('profile_screen.my_wallet')}
-                </GlobalText>
-              </View>
-
-              {/* Right side: balance + coin + arrow */}
-              <View style={styles.walletRight}>
-                <View style={styles.walletBalance}>
-                  <GlobalText style={[styles.walletAmount, { color: colors.text.primary }]}>
-                    {coinBalance}
+                  <GlobalText
+                    style={[typography.bodyText, styles.menuText, { color: colors.text.primary }]}
+                  >
+                    {t('profile_screen.my_wallet')}
                   </GlobalText>
+                </View>
 
-                  <SingleCoinIcon
-                    width={scaleSize(17)}
-                    height={scaleSize(17)}
-                    color={colors.icon.accent}
+                {/* Right side: balance + coin + arrow */}
+                <View style={styles.walletRight}>
+                  <View style={styles.walletBalance}>
+                    <GlobalText style={[styles.walletAmount, { color: colors.text.primary }]}>
+                      {coinBalance}
+                    </GlobalText>
+
+                    <SingleCoinIcon
+                      width={scaleSize(17)}
+                      height={scaleSize(17)}
+                      color={colors.icon.accent}
+                    />
+                  </View>
+
+                  <RightArrow
+                    width={scaleSize(6)}
+                    height={scaleSize(10)}
+                    stroke={colors.icon.primary}
                   />
                 </View>
+              </TouchableOpacity>
+            )}
 
-                <RightArrow
-                  width={scaleSize(6)}
-                  height={scaleSize(10)}
-                  stroke={colors.icon.primary}
-                />
-              </View>
-            </TouchableOpacity>
+            {/* Earn Rewards */}
+            {coinSystemEnabled && (
+              <TouchableOpacity style={styles.menuItem} onPress={handleEarnRewards}>
+                <View style={styles.menuItemLeft}>
+                  <View style={styles.menuIcon}>
+                    <RewardsIcon
+                      width={scaleSize(24)}
+                      height={scaleSize(24)}
+                      color={colors.text.primary}
+                    />
+                  </View>
+                  <GlobalText style={[typography.bodyText, styles.menuText]}>
+                    {t('profile_screen.earn_rewards')}
+                  </GlobalText>
+                </View>
 
-            {/* Earn Rewards — temporarily disabled as per review */}
+                <View style={styles.earnRewardsRight}>
+                  <View style={styles.rewardsBadge}>
+                    <GlobalText style={styles.rewardsBadgeText}>+120</GlobalText>
+                  </View>
 
-            <TouchableOpacity style={styles.menuItem} onPress={handleEarnRewards}>
-              <View style={styles.menuItemLeft}>
-                <View style={styles.menuIcon}>
-                  <RewardsIcon
-                    width={scaleSize(24)}
-                    height={scaleSize(24)}
-                    color={colors.text.primary}
+                  <GiftIcon width={scaleSize(24)} height={scaleSize(24)} />
+                  <RightArrow
+                    width={scaleSize(6)}
+                    height={scaleSize(10)}
+                    stroke={colors.icon.primary}
                   />
                 </View>
-                <GlobalText style={[typography.bodyText, styles.menuText]}>
-                  {t('profile_screen.earn_rewards')}
-                </GlobalText>
-              </View>
+              </TouchableOpacity>
+            )}
 
-              <View style={styles.earnRewardsRight}>
-                <View style={styles.rewardsBadge}>
-                  <GlobalText style={styles.rewardsBadgeText}>+120</GlobalText>
+            {languages.length > 1 && (
+              <TouchableOpacity style={styles.menuItem} onPress={handleAudioLanguagePress}>
+                <View style={styles.menuItemLeft}>
+                  <View style={styles.menuIcon}>
+                    <AudioLanguageIcon
+                      width={scaleSize(24)}
+                      height={scaleSize(24)}
+                      color={colors.icon.primary}
+                    />
+                  </View>
+                  <GlobalText style={[typography.bodyText, { color: colors.text.primary }]}>
+                    {t('settings_modal.audio_language')}
+                  </GlobalText>
                 </View>
-
-                <GiftIcon width={scaleSize(24)} height={scaleSize(24)} />
-                <RightArrow
-                  width={scaleSize(6)}
-                  height={scaleSize(10)}
-                  stroke={colors.icon.primary}
-                />
-              </View>
-            </TouchableOpacity>
-
-            <TouchableOpacity style={styles.menuItem} onPress={handleAudioLanguagePress}>
-              <View style={styles.menuItemLeft}>
-                <View style={styles.menuIcon}>
-                  <AudioLanguageIcon
-                    width={scaleSize(24)}
-                    height={scaleSize(24)}
-                    color={colors.icon.primary}
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: scaleSize(8),
+                  }}
+                >
+                  <GlobalText style={[typography.bodyText, { color: colors.text.muted }]}>
+                    {languages.find((l) => l.code === selectedLanguage)?.name ||
+                      selectedLanguage.toUpperCase()}
+                  </GlobalText>
+                  <RightArrow
+                    width={scaleSize(6)}
+                    height={scaleSize(10)}
+                    stroke={colors.icon.primary}
                   />
                 </View>
-                <GlobalText style={[typography.bodyText, { color: colors.text.primary }]}>
-                  {t('settings_modal.audio_language')}
-                </GlobalText>
-              </View>
-              <View
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: scaleSize(8),
-                }}
-              >
-                <GlobalText style={[typography.bodyText, { color: colors.text.muted }]}>
-                  {languages.find((l) => l.code === selectedLanguage)?.name ||
-                    selectedLanguage.toUpperCase()}
-                </GlobalText>
-                <RightArrow
-                  width={scaleSize(6)}
-                  height={scaleSize(10)}
-                  stroke={colors.icon.primary}
-                />
-              </View>
-            </TouchableOpacity>
+              </TouchableOpacity>
+            )}
 
             {/* Theme Selection - Temporary disabled (Theme works in progress)*/}
 

@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useCallback, useRef } from 'react';
 import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
+import { getNotificationPreference } from '../utils/notificationPreferences';
 
 /**
  * LiveNotificationContext
@@ -32,7 +33,7 @@ interface LiveNotificationContextType {
   activeEpisodeId: number | null;
 
   /** Start a new notification (auto-dismisses existing one) */
-  startNotification: (params: NotificationParams) => void;
+  startNotification: (params: NotificationParams) => Promise<void>;
   /** Update progress for current notification */
   updateNotification: (currentTime: number, duration: number) => void;
   /** Stop and dismiss current notification */
@@ -180,7 +181,13 @@ export const LiveNotificationProvider: React.FC<{ children: React.ReactNode }> =
   // ---------------------------------------------------------------------------
 
   const startNotification = useCallback(
-    (params: NotificationParams) => {
+    async (params: NotificationParams) => {
+      // Check notification preference before showing notification
+      const notificationsEnabled = await getNotificationPreference();
+      if (!notificationsEnabled) {
+        return;
+      }
+
       const { episodeId, episodeTitle, showTitle, thumbnailUrl, showThumbnailUrl } = params;
 
       // Select best thumbnail: show > episode > cached
@@ -256,8 +263,13 @@ export const LiveNotificationProvider: React.FC<{ children: React.ReactNode }> =
   // Update Notification Progress
   // ---------------------------------------------------------------------------
 
-  const updateNotification = useCallback((currentTime: number, duration: number) => {
+  const updateNotification = useCallback(async (currentTime: number, duration: number) => {
     if (!notificationParamsRef.current || duration <= 0) return;
+
+    const notificationsEnabled = await getNotificationPreference();
+    if (!notificationsEnabled) {
+      return;
+    }
 
     // Throttle to update per second
     const now = Date.now();
@@ -287,7 +299,12 @@ export const LiveNotificationProvider: React.FC<{ children: React.ReactNode }> =
         timerType: 'digital',
       };
 
-      const tryStartActivity = () => {
+      const tryStartActivity = async () => {
+        const enabled = await getNotificationPreference();
+        if (!enabled) {
+          return false;
+        }
+
         try {
           const activityId = LiveActivity!.startActivity(state, config);
           if (activityId) {
@@ -309,14 +326,14 @@ export const LiveNotificationProvider: React.FC<{ children: React.ReactNode }> =
           // Activity dismissed - restart after delay
           console.warn('[LiveNotification] Update failed, restarting:', error);
           liveActivityIdRef.current = null;
-          setTimeout(() => {
+          setTimeout(async () => {
             if (!liveActivityIdRef.current && notificationParamsRef.current) {
-              tryStartActivity();
+              await tryStartActivity();
             }
           }, 500);
         }
       } else {
-        tryStartActivity();
+        await tryStartActivity();
       }
     }
     // Android: Replace notification with updated progress

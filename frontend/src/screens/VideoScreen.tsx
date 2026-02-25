@@ -3,17 +3,21 @@ import {
   View,
   Share,
   BackHandler,
-  Platform,
   Animated,
+  AppState,
   LayoutChangeEvent,
   Dimensions,
+  TouchableOpacity,
+  Image,
+  StyleSheet,
 } from 'react-native';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import GlobalText from '../components/common/GlobalText';
-import { useNavigation } from '@react-navigation/native'; // 1. Add useNavigation
+import { useNavigation, useFocusEffect } from '@react-navigation/native'; // 1. Add useNavigation
 import BackButton from '@/components/StyledBackButton'; // 3. Add BackButton
-import { scaleSize } from '../utils/responsiveUtils'; // 4. Add scaleSize
+import { scaleSize, scaleFontSize } from '../utils/responsiveUtils'; // 4. Add scaleSize
 import { LinearGradient } from 'expo-linear-gradient';
+import { BlurView } from 'expo-blur';
 import { useEvent } from 'expo';
 import { useVideoPlayer } from 'expo-video';
 import * as Haptics from 'expo-haptics';
@@ -25,6 +29,7 @@ import { useShowActions } from '../contexts/ShowActionsContext';
 import { useEpisodeAudioTracks } from '../hooks/useEpisodeAudioTracks';
 import { usePopup } from '../contexts/PopupContext';
 import { showErrorPopup } from '../utils/popupUtils';
+import { useLanguages } from '../contexts/LanguagesContext';
 
 import VideoPlayerWrapper from '../components/video/VideoPlayerWrappers';
 import OverlayControls from '../components/video/OverlayControls';
@@ -34,9 +39,12 @@ import LanguageSelectionModal from '../components/video/LanguageSelectionModal';
 import QualitySelectionModal from '../components/video/QualitySelectionModal';
 import VideoLoadingScreen from '../components/video/VideoLoadingScreen';
 import PlaylistIcon from '@assets/videoPlayer/episodPlayIcon.svg';
+import OuterCircle from '@assets/exploreScreen/OuterCircle.svg';
+import SpeedPlayIcon from '@assets/exploreScreen/Play.svg';
 import EpisodesModalEnhanced from '@components/video/EpisodesModalEnhanced';
 import UnlockEpisodeModal from '@components/video/UnlockEpisodeModal';
 import UnlockSuccessModal from '@components/video/UnlockSuccessModal';
+import VideoErrorModal from '@components/video/VideoErrorModal';
 import UnlockErrorModal from '@components/video/UnlockErrorModal';
 import BuyCoinsModal from '@components/video/BuyCoinsModal';
 import VideoProgressTracker from '../components/video/VideoProgressTracker';
@@ -44,6 +52,7 @@ import { typography } from 'theme/typography';
 import { getVideoStream, switchVideoLanguage, sendQualityAnalytics } from 'api/video';
 import { bookmarkShow, unbookmarkShow } from 'api/mylist';
 import { PLAYBACK_SPEEDS, DEFAULT_QUALITY } from 'manualData/VideoPlayer';
+import FeatureFlagService from '../services/FeatureFlagService';
 import {
   QUALITY_BANDWIDTH_MAP,
   getBandwidthHint,
@@ -64,33 +73,63 @@ import { useVideoPlaybackNotification } from '../hooks/useVideoPlaybackNotificat
 import { useLiveNotification } from '../contexts/LiveNotificationContext';
 import NetworkErrorFallback from '../components/NetworkErrorFallback';
 import ErrorBoundary from '../components/ErrorBoundary';
+import { useTranslation } from 'react-i18next';
+import ScreenshotPreventionModal from '../components/common/ScreenshotPreventionModal';
+import ScreenrecordPreventionModal from '../components/common/ScreenrecordPreventionModal';
+import * as ScreenCapture from 'expo-screen-capture';
+import { StatusBar } from 'expo-status-bar';
+import Constants from 'expo-constants';
+
+let useCaptureDetection: any = null;
+let CaptureEventType: any = null;
+const isExpoGo = Constants.appOwnership === 'expo';
+
+if (!isExpoGo) {
+  try {
+    const captureProtection = require('react-native-capture-protection');
+    useCaptureDetection = captureProtection.useCaptureDetection;
+    CaptureEventType = captureProtection.CaptureEventType;
+  } catch (e) {
+    console.log('[VideoScreen] react-native-capture-protection not available');
+  }
+}
 
 // Import debug utilities in development
 if (__DEV__) {
   require('../utils/videoDebugDev');
 }
 
+// Module-level lock: only one pre-warm replaceAsync can be in-flight across ALL
+// VideoScreen instances. Prevents concurrent native HLS decoder allocations that
+// cause OOM crashes on Android (200MB heap limit) during rapid scrolling.
+let globalPreWarmInFlight = false;
+
 type VideoScreenProps = {
   episodeId: number;
   episodePlayback: any;
   isActive: boolean;
-  episodesLength: number;
-  currentEpisodeNumber: number;
+  // Whether this is the next video (activeIndex + 1) — used to pre-warm player
+  isNextVideo?: boolean;
+  seasonPrefix?: string;
+  episodePosition: string;
   episodes: Array<any>;
   onSelectEpisode?: (episodeId: number) => void;
 
   // refresh episodes data after unlock
   onRefreshEpisodes?: () => void;
 
+  // optimistically mark a single episode as unlocked in parent state
+  markEpisodeUnlocked?: (episodeId: number) => void;
+
   // refresh playback data for a specific episode
   refreshPlaybackData?: (episodeId: number) => Promise<void>;
 
-  // callback to notify parent about modal state changes
-  onModalStateChange?: (hasOpenModal: boolean) => void;
-
-  // callbacks to notify parent about pinch gesture state
-  onPinchStart?: () => void;
-  onPinchEnd?: () => void;
+  // UI-thread shared value gate for pinch-to-zoom
+  isPinchingShared?: import('react-native-reanimated').SharedValue<boolean>;
+  // UI-thread gate: pinch only allowed after video loads
+  pinchAllowedShared?: import('react-native-reanimated').SharedValue<boolean>;
+  // Callback to notify parent that the video has started playing
+  onVideoLoaded?: () => void;
 
   // flag to indicate episodes are still loading
   isLoadingEpisodes?: boolean;
@@ -103,7 +142,8 @@ type VideoScreenProps = {
 
   // Video cache functions (shared from parent to avoid duplicate caches)
   getStreamData: (episodeId: number, languageCode?: string) => Promise<any>;
-  getCachedStream: (episodeId: number) => any | null;
+  getCachedStream: (episodeId: number, languageCode?: string) => any | null;
+  setCachedStream: (episodeId: number, streamData: any, languageCode?: string) => void;
   getMetadata: (episodeId: number) => Promise<any>;
   getCachedMetadata: (episodeId: number) => any | null;
   prefetchNextEpisodes: (
@@ -112,7 +152,11 @@ type VideoScreenProps = {
     count?: number,
     delayMs?: number
   ) => void;
-  prefetchStreamForNextEpisode: (currentEpisodeId: number, allEpisodes: any[]) => Promise<void>;
+  prefetchStreamForNextEpisode: (
+    currentEpisodeId: number,
+    allEpisodes: any[],
+    languageCode?: string
+  ) => Promise<void>;
   showBookmarkState: { showId: number; isBookmarked: boolean } | null;
   setShowBookmarkState: React.Dispatch<
     React.SetStateAction<{ showId: number; isBookmarked: boolean } | null>
@@ -125,20 +169,23 @@ const VideoScreen = ({
   episodeId,
   episodePlayback,
   isActive,
-  episodesLength,
-  currentEpisodeNumber,
+  isNextVideo = false,
+  seasonPrefix,
+  episodePosition,
   episodes,
   onSelectEpisode,
   onRefreshEpisodes,
+  markEpisodeUnlocked,
   refreshPlaybackData,
-  onModalStateChange,
-  onPinchStart,
-  onPinchEnd,
+  isPinchingShared,
+  pinchAllowedShared,
+  onVideoLoaded,
   isLoadingEpisodes = false,
   isLoadingPlayback = false,
   rewindSeconds,
   getStreamData: getCachedOrFetchStream,
   getCachedStream,
+  setCachedStream,
   getMetadata,
   getCachedMetadata,
   prefetchNextEpisodes,
@@ -148,6 +195,7 @@ const VideoScreen = ({
 }: VideoScreenProps) => {
   const navigation = useNavigation(); // Get navigation object
   const { showPopupWithAutoClose } = usePopup();
+  const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const { width: screenWidth, height: screenHeight } = Dimensions.get('window');
 
@@ -188,6 +236,30 @@ const VideoScreen = ({
     trackScreenLoadTime('VideoScreen');
   }, [trackScreenLoadTime]);
 
+  useEffect(() => {
+    const fetchProtectionSettings = async () => {
+      try {
+        const [screenshotProtection, screenrecordProtection] = await Promise.all([
+          FeatureFlagService.isScreenshotProtectionEnabled(),
+          FeatureFlagService.isScreenrecordProtectionEnabled(),
+        ]);
+        setProtectionSettings({
+          enable_screenshot_protection: screenshotProtection,
+          enable_screenrecord_protection: screenrecordProtection,
+        });
+        setProtectionSettingsLoaded(true);
+      } catch (error) {
+        setProtectionSettings({
+          enable_screenshot_protection: false,
+          enable_screenrecord_protection: false,
+        });
+        setProtectionSettingsLoaded(true);
+      }
+    };
+
+    fetchProtectionSettings();
+  }, []);
+
   const [playbackSpeed, setPlaybackSpeed] = useState(1.0);
   const [currentTime, setCurrentTime] = useState(0);
   const [sliderCurrentTime, setSliderCurrentTime] = useState(0);
@@ -198,12 +270,22 @@ const VideoScreen = ({
   const [speedVisible, setSpeedVisible] = useState(false);
   const [qualityVisible, setQualityVisible] = useState(false);
   const [episodesVisible, setEpisodesVisible] = useState(false);
+  const [episodesInitialTab, setEpisodesInitialTab] = useState<'synopsis' | 'episodes'>('episodes');
   const [languageVisible, setLanguageVisible] = useState(false);
   // selectedLanguage now comes from context - see useUserPreferences below
   const [selectedQuality, setSelectedQuality] = useState(DEFAULT_QUALITY);
+
+  const [screenshotModalVisible, setScreenshotModalVisible] = useState(false);
+  const [screenRecordingModalVisible, setScreenRecordingModalVisible] = useState(false);
+  const [wasPlayingBeforeModal, setWasPlayingBeforeModal] = useState(false);
   const [availableQualities, setAvailableQualities] = useState<string[]>([]);
   // Track current playing language from stream data (may differ from user preference due to fallback)
   const [currentPlayingLanguage, setCurrentPlayingLanguage] = useState<string | null>(null);
+  const [protectionSettings, setProtectionSettings] = useState<{
+    enable_screenshot_protection: boolean;
+    enable_screenrecord_protection: boolean;
+  } | null>(null);
+  const [protectionSettingsLoaded, setProtectionSettingsLoaded] = useState(false);
 
   // --- Modal State Machine (replaces multiple boolean states) ---
   const modalStateMachine = useModalStateMachine();
@@ -211,6 +293,7 @@ const VideoScreen = ({
   // --- Episode state ---
   const [currentEpisode, setCurrentEpisode] = useState<any>(null);
   const [showInsufficientCoinsMessage, setShowInsufficientCoinsMessage] = useState(false);
+  const [isUnlocking, setIsUnlocking] = useState(false);
 
   const [unlockErrorVisible, setUnlockErrorVisible] = useState(false);
   const [unlockErrorData, setUnlockErrorData] = useState<{
@@ -218,9 +301,17 @@ const VideoScreen = ({
     requiredCoins?: number;
     errorMessage?: string;
   } | null>(null);
+  const navigatedToMembershipRef = useRef(false);
+  const [videoErrorVisible, setVideoErrorVisible] = useState(false);
+  const [videoErrorRetrying, setVideoErrorRetrying] = useState(false);
 
   // Get user balance from context (replaces manual state management)
-  const { balance: userBalance, refreshBalance, spendCoins: deductCoins } = useUserBalance();
+  const {
+    balance: userBalance,
+    refreshBalance,
+    spendCoins: deductCoins,
+    coinSystemEnabled,
+  } = useUserBalance();
 
   const [showId, setShowId] = useState<number | null>(null);
   const [localIsInList, setLocalIsInList] = useState(false);
@@ -240,7 +331,6 @@ const VideoScreen = ({
 
   const [userPaused, setUserPaused] = useState(false);
   const [videoStarted, setVideoStarted] = useState(false);
-  const [isZoomed, setIsZoomed] = useState(false);
   const [showZoomPopup, setShowZoomPopup] = useState(false);
   const popupOpacity = useRef(new Animated.Value(0)).current;
 
@@ -256,11 +346,6 @@ const VideoScreen = ({
   const [audioTrackChangeTimestamp, setAudioTrackChangeTimestamp] = useState(0);
 
   const controlTimeoutRef = useRef<any>(null);
-  const videoLayoutRef = useRef<{ width: number; height: number }>({
-    width: 0,
-    height: 0,
-  });
-  const lastTapRef = useRef<{ x: number; y: number } | null>(null);
 
   // Overlay auto-hide state
   const [overlayVisible, setOverlayVisible] = useState(true);
@@ -410,6 +495,9 @@ const VideoScreen = ({
     }
 
     if (overlayVisible) {
+      // Keep overlay visible while paused so controls stay accessible
+      if (userPaused) return;
+
       Animated.timing(overlayOpacity, {
         toValue: 0,
         duration: 200,
@@ -438,18 +526,6 @@ const VideoScreen = ({
   const handleScreenTap = () => {
     if (blockOverlayToggleRef.current) {
       return;
-    }
-
-    const layout = videoLayoutRef.current;
-    const tap = lastTapRef.current;
-
-    if (!layout.width || !layout.height || !tap) {
-      toggleOverlay(); // fallback safety
-      return;
-    }
-
-    if (isTouchInRedZone(tap.x, tap.y, layout.width, layout.height)) {
-      return; // swallow tap
     }
 
     toggleOverlay();
@@ -490,6 +566,8 @@ const VideoScreen = ({
 
   // Track player initialization state to avoid calling methods on uninitialized player
   const [playerInitialized, setPlayerInitialized] = useState(false);
+  // Track pre-loaded URL to skip duplicate replaceAsync when becoming active
+  const preLoadedUrlRef = useRef<string | null>(null);
   const [pendingPlaybackResumption, setPendingPlaybackResumption] = useState(false);
 
   // Calculate unified loading state after all dependencies are declared
@@ -510,198 +588,22 @@ const VideoScreen = ({
     setSelectedLanguage: setUserLanguage,
     isLoading: preferencesLoading,
     autoUnlockEnabled,
+    zoomToFill,
+    setZoomToFill,
   } = useUserPreferences();
+  const { languages: activeLanguages } = useLanguages();
+  const isZoomed = zoomToFill;
 
-  const RED_ZONES = {
-    BOTTOM: scaleSize(120), // Slider + episode info
-    RIGHT: scaleSize(80), // Settings / episodes / share
-  };
-
-  const isTouchInRedZone = (x: number, y: number, width: number, height: number): boolean => {
-    if (y >= height - RED_ZONES.BOTTOM) {
-      return true;
-    }
-
-    // Right-side dead zone (settings / episodes / share)
-    if (x >= width - RED_ZONES.RIGHT) {
-      return true;
-    }
-
-    return false;
-  };
-
-  const triggerAutoPlay = useCallback(async () => {
+  // When a video finishes, replay it from the beginning.
+  // No auto-scroll or auto-unlock — scrolling is always user-triggered.
+  const triggerAutoPlay = useCallback(() => {
     if (autoPlayTriggeredRef.current) return;
-    setUnlockErrorVisible(false);
-    setUnlockErrorData(null);
-
-    const currentIndex = episodes.findIndex((ep) => ep.id === episodeId);
-    if (currentIndex === -1) {
-      return;
-    }
-
-    if (currentIndex >= episodes.length - 1) return;
-
-    const nextEp = episodes[currentIndex + 1];
-    if (!nextEp) return;
-
-    if (nextEp.locked === true) {
-      if (nextEp.has_access === true) {
-        console.log('[AutoPlay] Next episode already unlocked, proceeding with autoplay');
-        autoPlayTriggeredRef.current = true;
-        if (onSelectEpisode) {
-          onSelectEpisode(nextEp.id);
-        }
-        AnalyticsService.logEvent('auto_play_triggered', {
-          episode_id: episodeId,
-          next_episode_id: nextEp.id,
-          was_auto_unlocked: false,
-          timestamp: new Date().toISOString(),
-        });
-        return;
-      }
-
-      if (!autoUnlockEnabled) {
-        console.log(
-          '[AutoPlay] Next episode locked, auto-unlock disabled - navigating to show unlock modal'
-        );
-        autoPlayTriggeredRef.current = true;
-        if (onSelectEpisode) {
-          onSelectEpisode(nextEp.id);
-        }
-        AnalyticsService.logEvent('auto_play_triggered', {
-          episode_id: episodeId,
-          next_episode_id: nextEp.id,
-          was_auto_unlocked: false,
-          auto_unlock_disabled: true,
-          timestamp: new Date().toISOString(),
-        });
-        return;
-      }
-
-      const coinCost = nextEp.coin_cost || 0;
-
-      // Debug balance check
-      console.log('[AutoPlay] Balance check:', {
-        userBalance,
-        coinCost,
-        hasAccess: nextEp.has_access,
-        locked: nextEp.locked,
-        checkResult: (userBalance ?? 0) < coinCost,
-      });
-
-      if ((userBalance ?? 0) < coinCost) {
-        // Navigate to next episode first, then show error modal
-        autoPlayTriggeredRef.current = true;
-        if (onSelectEpisode) {
-          onSelectEpisode(nextEp.id);
-        }
-
-        // Show error modal after navigation (small delay for smooth transition)
-        setTimeout(() => {
-          setUnlockErrorData({
-            errorType: 'insufficient_coins',
-            requiredCoins: coinCost,
-          });
-          setUnlockErrorVisible(true);
-        }, 300);
-
-        AnalyticsService.logEvent('auto_unlock_failed', {
-          episode_id: episodeId,
-          next_episode_id: nextEp.id,
-          required_coins: coinCost,
-          user_balance: userBalance ?? 0,
-          reason: 'insufficient_coins',
-          timestamp: new Date().toISOString(),
-        });
-
-        return;
-      }
-
-      try {
-        deductCoins(coinCost);
-        await spendCoins(nextEp.id, coinCost);
-        await onRefreshEpisodes?.();
-        await refreshPlaybackData?.(nextEp.id);
-
-        AnalyticsService.logEvent('auto_unlock_success', {
-          episode_id: episodeId,
-          next_episode_id: nextEp.id,
-          coins_spent: coinCost,
-          new_balance: (userBalance ?? 0) - coinCost,
-          timestamp: new Date().toISOString(),
-        });
-
-        setTimeout(() => {
-          autoPlayTriggeredRef.current = true;
-          if (onSelectEpisode) {
-            onSelectEpisode(nextEp.id);
-          }
-
-          AnalyticsService.logEvent('auto_play_triggered', {
-            episode_id: episodeId,
-            next_episode_id: nextEp.id,
-            was_auto_unlocked: true,
-            timestamp: new Date().toISOString(),
-          });
-        }, 500);
-
-        return;
-      } catch (error: any) {
-        // Navigate to next episode first, then show error modal
-        autoPlayTriggeredRef.current = true;
-        if (onSelectEpisode) {
-          onSelectEpisode(nextEp.id);
-        }
-
-        refreshBalance(true);
-
-        // Show error modal after navigation (small delay for smooth transition)
-        setTimeout(() => {
-          setUnlockErrorData({
-            errorType: 'api_error',
-            errorMessage: 'Failed to unlock next episode. Your coins have not been deducted.',
-          });
-          setUnlockErrorVisible(true);
-        }, 300);
-
-        AnalyticsService.logEvent('auto_unlock_failed', {
-          episode_id: episodeId,
-          next_episode_id: nextEp.id,
-          required_coins: coinCost,
-          user_balance: userBalance ?? 0,
-          reason: 'api_error',
-          error_message: error.message || 'Unknown error',
-          timestamp: new Date().toISOString(),
-        });
-
-        return;
-      }
-    }
-
     autoPlayTriggeredRef.current = true;
-    if (onSelectEpisode) {
-      onSelectEpisode(nextEp.id);
-    }
-
-    AnalyticsService.logEvent('auto_play_triggered', {
-      episode_id: episodeId,
-      next_episode_id: nextEp.id,
-      was_auto_unlocked: false,
-      timestamp: new Date().toISOString(),
-    });
-  }, [
-    episodes,
-    episodeId,
-    onSelectEpisode,
-    autoUnlockEnabled,
-    userBalance,
-    deductCoins,
-    refreshBalance,
-    onRefreshEpisodes,
-    refreshPlaybackData,
-    showPopupWithAutoClose,
-  ]);
+    try {
+      safeSeek(0);
+      safeReplay();
+    } catch {}
+  }, [safeSeek, safeReplay]);
 
   // Initialize selectedLanguage state from context when loaded
   useEffect(() => {
@@ -715,7 +617,103 @@ const VideoScreen = ({
     setCurrentPlayingLanguage(null); // Reset current playing language on episode change
     setVideoStarted(false); // Reset video started state for new episode
     autoPlayTriggeredRef.current = false;
+    preLoadedUrlRef.current = null;
   }, [episodeId]);
+
+  useEffect(() => {
+    if (!isActive || !protectionSettingsLoaded || !protectionSettings) return;
+
+    const currentEp = episodes.find((ep) => ep.id === episodeId);
+    const isPaidContent = (currentEp?.coin_cost || 0) > 0;
+
+    if (!isPaidContent || !protectionSettings.enable_screenshot_protection) {
+      ScreenCapture.allowScreenCaptureAsync().catch(() => {});
+      return;
+    }
+
+    ScreenCapture.preventScreenCaptureAsync().catch((error) => {
+      console.log('Failed to prevent screen capture:', error);
+    });
+
+    const screenshotSubscription = ScreenCapture.addScreenshotListener(() => {
+      if (player?.playing) {
+        setWasPlayingBeforeModal(true);
+        safePause();
+      } else {
+        setWasPlayingBeforeModal(false);
+      }
+      setScreenshotModalVisible(true);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+    });
+
+    return () => {
+      ScreenCapture.allowScreenCaptureAsync().catch(() => {});
+      screenshotSubscription.remove();
+    };
+  }, [
+    isActive,
+    episodeId,
+    episodes,
+    player,
+    safePause,
+    protectionSettingsLoaded,
+    protectionSettings,
+  ]);
+
+  const handleScreenshotModalClose = () => {
+    setScreenshotModalVisible(false);
+    if (wasPlayingBeforeModal && player && !player.playing) {
+      safePlay();
+    }
+    setWasPlayingBeforeModal(false);
+  };
+
+  const handleScreenRecordingModalClose = () => {
+    setScreenRecordingModalVisible(false);
+    if (wasPlayingBeforeModal && player && !player.playing) {
+      safePlay();
+    }
+    setWasPlayingBeforeModal(false);
+  };
+
+  const captureDetectionResult = useCaptureDetection ? useCaptureDetection() : { status: 0 };
+  const captureStatus = captureDetectionResult?.status || 0;
+
+  useEffect(() => {
+    if (
+      !isActive ||
+      !useCaptureDetection ||
+      !CaptureEventType ||
+      !protectionSettingsLoaded ||
+      !protectionSettings
+    )
+      return;
+
+    const currentEp = episodes.find((ep) => ep.id === episodeId);
+    const isPaidContent = (currentEp?.coin_cost || 0) > 0;
+
+    if (!isPaidContent || !protectionSettings.enable_screenrecord_protection) return;
+
+    if (captureStatus === CaptureEventType.END_RECORDING) {
+      if (player?.playing) {
+        setWasPlayingBeforeModal(true);
+        safePause();
+      } else {
+        setWasPlayingBeforeModal(false);
+      }
+      setScreenRecordingModalVisible(true);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+    }
+  }, [
+    captureStatus,
+    isActive,
+    episodeId,
+    episodes,
+    player,
+    safePause,
+    protectionSettingsLoaded,
+    protectionSettings,
+  ]);
 
   // Initialize player source when stream data becomes available
   useEffect(() => {
@@ -738,8 +736,11 @@ const VideoScreen = ({
         // Ensure player is paused before source change
         const wasPlayingBeforeReplace = !!player.playing;
 
-        // Replace source with async validation
+        // Always call replaceAsync when becoming active so VideoView properly attaches
+        // to the player and renders frames. Pre-warm still helps by having the HLS
+        // manifest cached, making this replaceAsync faster than a cold load.
         await player.replaceAsync(streamData.stream_url);
+        preLoadedUrlRef.current = streamData.stream_url;
 
         // Try to restore playing state after replace if it was playing before
         if (wasPlayingBeforeReplace) {
@@ -800,11 +801,6 @@ const VideoScreen = ({
     showBookmarkState,
     setShowBookmarkState,
   ]);
-
-  // Notify parent component about modal state changes to control FlatList scrolling
-  useEffect(() => {
-    onModalStateChange?.(modalStateMachine.isModalOpen);
-  }, [modalStateMachine.isModalOpen, onModalStateChange]);
 
   // Handle Android back button to close modals instead of navigating back
   useEffect(() => {
@@ -920,8 +916,8 @@ const VideoScreen = ({
 
     if (!episodePlayback && !isLoadingEpisodes) return;
 
-    // Check cache first using new video cache system
-    const cachedStreamData = getCachedStream(episodeId);
+    // Check cache first using new video cache system (language-aware)
+    const cachedStreamData = getCachedStream(episodeId, selectedLanguage);
     if (cachedStreamData) {
       setStreamData(cachedStreamData);
 
@@ -965,8 +961,8 @@ const VideoScreen = ({
         const startTime = Date.now();
         const result = await executeWithRetry(
           async () => {
-            // Use new video cache system to get stream data
-            const streamData = await getCachedOrFetchStream(episodeId);
+            // Use new video cache system to get stream data (language-aware)
+            const streamData = await getCachedOrFetchStream(episodeId, selectedLanguage);
 
             if (!cancelled && streamData) {
               const fetchTime = Date.now() - startTime;
@@ -1008,9 +1004,83 @@ const VideoScreen = ({
     episodePlayback,
     executeWithRetry,
     isLoadingEpisodes,
+    selectedLanguage,
     getCachedStream,
     getCachedOrFetchStream,
   ]);
+
+  // Pre-warm Step 1: Populate streamData from cache for next video only.
+  // Only runs on the single N+1 video (isNextVideo) to avoid OOM from multiple players.
+  // Uses selectedLanguage to match the language-aware cache key from prefetch.
+  useEffect(() => {
+    if (!isNextVideo || isActive) return;
+    if (streamData?.stream_url) return;
+
+    const cachedStreamData = getCachedStream(episodeId, selectedLanguage);
+    if (cachedStreamData?.stream_url) {
+      setStreamData(cachedStreamData);
+      return;
+    }
+
+    // Poll since prefetch runs asynchronously on the active video's side
+    const pollInterval = setInterval(() => {
+      const cached = getCachedStream(episodeId, selectedLanguage);
+      if (cached?.stream_url) {
+        setStreamData(cached);
+        clearInterval(pollInterval);
+      }
+    }, 1000);
+
+    return () => clearInterval(pollInterval);
+  }, [isNextVideo, isActive, episodeId, selectedLanguage, streamData?.stream_url, getCachedStream]);
+
+  // Pre-warm Step 2: Load source into the next video's player (no playback).
+  // Only runs on the single N+1 video — calls replaceAsync to parse HLS manifest
+  // and configure decoder WITHOUT playing. Eliminates ~100-300ms when becoming active.
+  // Uses a module-level lock to ensure only ONE replaceAsync is in-flight across ALL
+  // VideoScreen instances, preventing OOM from concurrent native decoder allocations
+  // during rapid scrolling on Android (200MB heap limit).
+  useEffect(() => {
+    if (!isNextVideo || isActive) return;
+    if (!streamData?.stream_url) return;
+    if (!player) return;
+    if (preLoadedUrlRef.current === streamData.stream_url) return;
+
+    // Skip if any pre-warm replaceAsync is already in-flight (global lock)
+    if (globalPreWarmInFlight) return;
+
+    let cancelled = false;
+
+    const preWarmPlayer = async () => {
+      try {
+        if (typeof player.replaceAsync !== 'function') return;
+
+        globalPreWarmInFlight = true;
+
+        try {
+          if (player.playing) player.pause();
+        } catch {}
+
+        await player.replaceAsync(streamData.stream_url);
+
+        if (!cancelled) {
+          preLoadedUrlRef.current = streamData.stream_url;
+          try {
+            if (player.playing) player.pause();
+          } catch {}
+        }
+      } catch {
+        // Silent fail — active-mode effect will load normally
+      } finally {
+        globalPreWarmInFlight = false;
+      }
+    };
+
+    preWarmPlayer();
+    return () => {
+      cancelled = true;
+    };
+  }, [isNextVideo, isActive, streamData?.stream_url, player, episodeId]);
 
   // Set initial resume position from metadata (already fetched by useEpisodeAudioTracks)
   useEffect(() => {
@@ -1178,7 +1248,6 @@ const VideoScreen = ({
 
     if (isLocked) {
       setCurrentEpisode(currentEp);
-
       const episodeCost = currentEp.coin_cost || 0;
       const hasInsufficientCoins = (userBalance || 0) < episodeCost;
       setShowInsufficientCoinsMessage(hasInsufficientCoins);
@@ -1188,7 +1257,19 @@ const VideoScreen = ({
     } else {
       modalStateMachine.closeModal();
     }
-  }, [isActive, episodeId, episodes, refreshBalance]);
+  }, [isActive, episodeId, episodes, refreshBalance, coinSystemEnabled, userBalance, navigation]);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (navigatedToMembershipRef.current) {
+        navigatedToMembershipRef.current = false;
+        const currentEp = episodes.find((ep) => ep.id === episodeId);
+        if (currentEp && currentEp.locked === true) {
+          setEpisodesVisible(true);
+        }
+      }
+    }, [episodes, episodeId])
+  );
 
   // Safe wrapper for playingChange event to prevent "shared object released" errors
   const { isPlaying } = useEvent(player, 'playingChange', {
@@ -1206,6 +1287,42 @@ const VideoScreen = ({
     status: player?.status ?? 'idle',
   });
 
+  // Show error modal when player enters error state
+  useEffect(() => {
+    if (!isActive) return;
+    if (status === 'error' && streamData?.stream_url && !isLocked) {
+      setVideoErrorVisible(true);
+    }
+  }, [status, isActive, streamData?.stream_url, isLocked]);
+
+  // Show error modal if stream URL exists but playback doesn't start within 15s
+  useEffect(() => {
+    if (!isActive || !streamData?.stream_url || isLocked || loadingStream || userPaused) return;
+    if (videoStarted || videoErrorVisible) return;
+
+    const timeout = setTimeout(() => {
+      if (!videoStarted && isActive && streamData?.stream_url) {
+        setVideoErrorVisible(true);
+      }
+    }, 15000);
+
+    return () => clearTimeout(timeout);
+  }, [
+    isActive,
+    streamData?.stream_url,
+    isLocked,
+    loadingStream,
+    userPaused,
+    videoStarted,
+    videoErrorVisible,
+  ]);
+
+  // Reset error modal on episode change
+  useEffect(() => {
+    setVideoErrorVisible(false);
+    setVideoErrorRetrying(false);
+  }, [episodeId]);
+
   useEffect(() => {
     if (!isActive || !player || !player.duration) return;
 
@@ -1216,9 +1333,7 @@ const VideoScreen = ({
     const hasEnded = (status === 'idle' && isAtEnd) || progressPercent >= 98;
 
     if (hasEnded && !autoPlayTriggeredRef.current) {
-      triggerAutoPlay().catch((error) => {
-        console.error('[AutoPlay] Error in triggerAutoPlay:', error);
-      });
+      triggerAutoPlay();
     }
   }, [status, isActive, player, triggerAutoPlay]);
 
@@ -1270,9 +1385,11 @@ const VideoScreen = ({
           logStart(selectedQuality, selectedLanguage);
           // Mark video as started once playback begins
           setVideoStarted(true);
+          onVideoLoaded?.();
           showOverlay();
         } else {
           setVideoStarted(true);
+          onVideoLoaded?.();
         }
       } else {
         if (
@@ -1336,9 +1453,7 @@ const VideoScreen = ({
         logComplete(player.duration);
 
         if (!autoPlayTriggeredRef.current) {
-          triggerAutoPlay().catch((error) => {
-            console.error('[AutoPlay] Error in triggerAutoPlay:', error);
-          });
+          triggerAutoPlay();
         }
       }
     }
@@ -1367,12 +1482,10 @@ const VideoScreen = ({
         const progressPercent = duration > 0 ? (currentTime / duration) * 100 : 0;
 
         if (progressPercent >= 98 && !autoPlayTriggeredRef.current) {
-          triggerAutoPlay().catch((error) => {
-            console.error('[AutoPlay] Error in triggerAutoPlay:', error);
-          });
+          triggerAutoPlay();
         }
-      } catch (error) {
-        console.log('[AutoPlay] Error during completion check:', error);
+      } catch {
+        // Player may have been released
       }
     }, 2000);
 
@@ -1382,18 +1495,29 @@ const VideoScreen = ({
   }, [isActive, player, player?.duration, triggerAutoPlay]);
 
   // Hybrid prefetch approach:
-  // 1. Early prefetch: Metadata only (5 seconds after playback starts)
+  // 1. Early prefetch: Metadata (next 2) + stream URL (next 1) — 2s after video starts
   useEffect(() => {
-    if (!isActive || !player?.playing || !videoStarted) return;
+    if (!isActive || !videoStarted) return;
 
-    const metadataPrefetchTimer = setTimeout(() => {
-      prefetchNextEpisodes(episodeId, episodes, 1, 0);
-    }, 5000);
+    const prefetchTimer = setTimeout(() => {
+      // Prefetch metadata for next 2 episodes
+      prefetchNextEpisodes(episodeId, episodes, 2, 0);
+      // Prefetch stream URL for the immediate next episode (language-aware)
+      prefetchStreamForNextEpisode(episodeId, episodes, selectedLanguage);
+    }, 2000);
 
     return () => {
-      clearTimeout(metadataPrefetchTimer);
+      clearTimeout(prefetchTimer);
     };
-  }, [isActive, player?.playing, videoStarted, episodeId, episodes, prefetchNextEpisodes]);
+  }, [
+    isActive,
+    videoStarted,
+    episodeId,
+    episodes,
+    selectedLanguage,
+    prefetchNextEpisodes,
+    prefetchStreamForNextEpisode,
+  ]);
 
   // 2. Late prefetch: Stream URL (when 90% through video or <2 min remaining)
   const streamPrefetchedRef = useRef(false);
@@ -1431,7 +1555,7 @@ const VideoScreen = ({
 
         if (shouldPrefetchStream && !streamPrefetchedRef.current) {
           streamPrefetchedRef.current = true;
-          prefetchStreamForNextEpisode(episodeId, episodes);
+          prefetchStreamForNextEpisode(episodeId, episodes, selectedLanguage);
         }
       } catch (error) {
         // Player released or in invalid state
@@ -1448,6 +1572,7 @@ const VideoScreen = ({
     player?.duration,
     episodeId,
     episodes,
+    selectedLanguage,
     prefetchStreamForNextEpisode,
   ]);
 
@@ -1560,8 +1685,12 @@ const VideoScreen = ({
 
   // Calculates video duration for UI slider
   useEffect(() => {
-    setDuration(durationSeconds);
-  }, [durationSeconds]);
+    if (player?.duration && player.duration > 0) {
+      setDuration(player.duration);
+    } else if (durationSeconds > 0) {
+      setDuration(durationSeconds);
+    }
+  }, [durationSeconds, player?.duration]);
 
   // Applies playback speed changes to the video player instance
   useEffect(() => {
@@ -1583,6 +1712,55 @@ const VideoScreen = ({
       safePause();
     }
   }, [player, streamData?.stream_url, safePause, logState]);
+
+  // Self-heal on foreground: retry stream fetch + resume playback for the active episode
+  useEffect(() => {
+    if (!isActive) return;
+
+    const subscription = AppState.addEventListener('change', async (nextState) => {
+      if (nextState !== 'active') return;
+
+      // If we have a stream URL and player, try to resume
+      if (streamData?.stream_url && player) {
+        if (!player.playing && !userPaused) {
+          setTimeout(() => {
+            try {
+              safePlay();
+            } catch {}
+          }, 300);
+        }
+        return;
+      }
+
+      // No stream URL — re-fetch
+      if (!streamData?.stream_url && !loadingStream && !isLocked) {
+        try {
+          setLoadingStream(true);
+          const freshStream = await getCachedOrFetchStream(episodeId, selectedLanguage);
+          if (freshStream) {
+            setStreamData(freshStream);
+          }
+        } catch {
+          // silent — user can pull to retry
+        } finally {
+          setLoadingStream(false);
+        }
+      }
+    });
+
+    return () => subscription.remove();
+  }, [
+    isActive,
+    episodeId,
+    selectedLanguage,
+    streamData?.stream_url,
+    player,
+    userPaused,
+    loadingStream,
+    isLocked,
+    safePlay,
+    getCachedOrFetchStream,
+  ]);
 
   // Reset userPaused when episode changes & becomes active (optional design choice)
   useEffect(() => {
@@ -1640,25 +1818,31 @@ const VideoScreen = ({
 
   // Handles episode unlock with coin payment
   const handleUnlock = async () => {
-    if (!currentEpisode) {
+    if (!currentEpisode || isUnlocking) {
       return;
     }
 
     const coinCost = currentEpisode.coin_cost || 0;
 
+    setIsUnlocking(true);
     try {
       // Optimistically deduct coins from balance (instant UI feedback)
       deductCoins(coinCost);
 
-      await spendCoins(currentEpisode.id, coinCost);
+      const response = await spendCoins(currentEpisode.id, coinCost, selectedLanguage);
 
       modalStateMachine.transitionToModal('success', currentEpisode);
 
-      // Refresh episodes data and WAIT for completion
-      await onRefreshEpisodes?.();
+      // Use stream_data from unlock response for immediate playback (no extra round-trip)
+      if (response.data?.stream_data) {
+        setStreamData(response.data.stream_data);
+      } else {
+        await refreshPlaybackData?.(currentEpisode.id);
+      }
 
-      // Refresh playback data for this episode to update has_access flag
-      await refreshPlaybackData?.(currentEpisode.id);
+      // Optimistically mark episode unlocked in parent state (no full re-fetch)
+      markEpisodeUnlocked?.(currentEpisode.id);
+
       if (episodesVisible) {
         setEpisodesVisible(false);
         setTimeout(() => setEpisodesVisible(true), 100);
@@ -1673,6 +1857,8 @@ const VideoScreen = ({
           'Failed to unlock episode. Your coins have not been deducted. Please try again.',
         retryCallback: handleUnlock,
       });
+    } finally {
+      setIsUnlocking(false);
     }
   };
 
@@ -1969,16 +2155,17 @@ const VideoScreen = ({
       const { buildSmartShareUrl } = await import('../utils/deeplink');
       const shareUrl: string = buildSmartShareUrl('video', { episodeId });
 
-      const episodeName = episodeTitle || 'this KadhaiShorts episode';
-      const episodeInfo = currentEpisodeNumber
-        ? `Episode ${currentEpisodeNumber}: ${episodeName}`
-        : episodeName;
+      const episodeName = episodeTitle || t('video_screen.share.fallback_episode_name');
+      const fullLabel = seasonPrefix
+        ? `${seasonPrefix} ${t('video_screen.episode_counter')} ${episodePosition}`
+        : `${t('video_screen.episode_counter')} ${episodePosition}`;
+      const episodeInfo = episodePosition ? `${fullLabel}: ${episodeName}` : episodeName;
 
-      const shareMessage = `Check out ${episodeInfo}!\n\n${shareUrl}`;
+      const shareMessage = `${t('video_screen.share.check_out_prefix')} ${episodeInfo}!\n\n${shareUrl}`;
 
       await Share.share({
         message: shareMessage,
-        title: episodeTitle || 'KadhaiShorts Episode',
+        title: episodeTitle || t('video_screen.share.fallback_title'),
       });
 
       // Share sheet closed - restart overlay auto-hide timer if not paused
@@ -1987,7 +2174,10 @@ const VideoScreen = ({
       }
     } catch {
       // Handle share error
-      const options = showErrorPopup('Share', 'Failed to share episode.');
+      const options = showErrorPopup(
+        t('video_screen.share.error_title'),
+        t('video_screen.share.error_message')
+      );
       showPopupWithAutoClose(options);
 
       // Restart overlay timer even on error
@@ -1997,8 +2187,27 @@ const VideoScreen = ({
     }
   };
 
+  const handleVideoErrorRetry = async () => {
+    setVideoErrorRetrying(true);
+    try {
+      setStreamData(null);
+      setVideoStarted(false);
+      preLoadedUrlRef.current = null;
+      clearError();
+      const freshStream = await getCachedOrFetchStream(episodeId, selectedLanguage);
+      if (freshStream) {
+        setStreamData(freshStream);
+      }
+      setVideoErrorVisible(false);
+    } catch {
+      // Keep modal visible on retry failure
+    } finally {
+      setVideoErrorRetrying(false);
+    }
+  };
+
   const handleZoomChange = (zoomed: boolean) => {
-    setIsZoomed(zoomed);
+    setZoomToFill(zoomed);
     setShowZoomPopup(true);
     Animated.sequence([
       Animated.timing(popupOpacity, {
@@ -2015,397 +2224,514 @@ const VideoScreen = ({
     ]).start(() => setShowZoomPopup(false));
   };
 
-  // Show error fallback if stream fails to load for unlocked episodes
-  if (hasError && videoError && !isLocked && !streamData?.stream_url && !loadingStream) {
-    return (
-      <View style={{ flex: 1, backgroundColor: 'black' }}>
-        <NetworkErrorFallback
-          error={videoError}
-          onRetry={() => {
-            clearError();
-            // Trigger stream data refetch by clearing cached stream
-            setStreamData(null);
-          }}
-        />
-      </View>
-    );
-  }
+  // Show error modal if stream fails to load for unlocked episodes
+  useEffect(() => {
+    if (hasError && videoError && !isLocked && !streamData?.stream_url && !loadingStream) {
+      setVideoErrorVisible(true);
+    }
+  }, [hasError, videoError, isLocked, streamData?.stream_url, loadingStream]);
 
   return (
     <ErrorBoundary>
-      <SafeAreaView style={{ flex: 1, backgroundColor: 'black' }} edges={['left', 'right']}>
-        <View
-          style={{ flex: 1, backgroundColor: 'black', overflow: 'hidden', maxHeight: screenHeight }}
+      {isActive &&
+        (zoomToFill ? (
+          <StatusBar hidden={true} hideTransitionAnimation="none" />
+        ) : (
+          <StatusBar style="light" translucent={true} hidden={false} />
+        ))}
+      <View
+        style={{ flex: 1, backgroundColor: 'black', overflow: 'hidden', maxHeight: screenHeight }}
+      >
+        {/* Back Button */}
+        <Animated.View
+          style={{
+            position: 'absolute',
+            top: insets.top > 0 ? insets.top + screenHeight * 0.001 : scaleSize(20),
+            left: scaleSize(16),
+            zIndex: 99, // Ensure it's on top of other UI
+            opacity: overlayOpacity,
+          }}
+          pointerEvents={overlayVisible ? 'box-none' : 'none'}
         >
-          {/* Back Button */}
-          <Animated.View
-            style={{
-              position: 'absolute',
-              top: insets.top > 0 ? insets.top + screenHeight * 0.001 : scaleSize(20),
-              left: scaleSize(16),
-              zIndex: 99, // Ensure it's on top of other UI
-              opacity: overlayOpacity,
-            }}
-            pointerEvents={overlayVisible ? 'box-none' : 'none'}
-          >
-            <BackButton
-              onPress={() => {
-                if (episodesVisible) {
-                  handleEpisodesModalClose();
-                } else {
-                  if (navigation.canGoBack()) {
-                    navigation.goBack();
-                  }
+          <BackButton
+            onPress={() => {
+              if (episodesVisible) {
+                handleEpisodesModalClose();
+              } else {
+                if (navigation.canGoBack()) {
+                  navigation.goBack();
                 }
-              }}
-              label={episodesVisible ? episodes[0]?.show?.title : ' '}
-              color="#FFFFFF"
-            />
-          </Animated.View>
-
-          {/* Video Progress Tracker Component */}
-          <VideoProgressTracker
-            player={player}
-            episodeId={episodeId}
-            duration={duration}
-            isActive={isActive}
-            onCurrentTimeUpdate={handleCurrentTimeUpdate}
+              }
+            }}
+            label={episodesVisible ? episodes[0]?.show?.title : ' '}
+            color="#FFFFFF"
           />
+        </Animated.View>
 
-          {/* Video Player - shows consistent loading screen for entire loading sequence */}
-          {isLoading ? (
-            <VideoLoadingScreen
-              episodeTitle={episodeTitle || 'Loading episode...'}
-              episodeNumber={currentEpisodeNumber}
-              thumbnailUrl={thumbnailUrl}
-              showEpisodeInfo={!!episodeTitle}
-              estimatedLoadTime={2000}
-            />
-          ) : (
-            // Only render player when we have both player and stream URL
-            player &&
-            streamData?.stream_url && (
-              <VideoPlayerWrapper
-                player={player}
-                isPlaying={isPlaying && !isLocked && !loadingStream} // Don't play if locked or loading
-                togglePlayback={isLocked ? () => {} : togglePlayback} // Disable toggle if locked
-                onScreenTap={handleScreenTap}
-                onTouch={(e) => {
-                  lastTapRef.current = {
-                    x: e.nativeEvent.locationX,
-                    y: e.nativeEvent.locationY,
-                  };
-                }}
-                onLayout={(e) => {
-                  const { width, height } = e.nativeEvent.layout;
-                  videoLayoutRef.current = { width, height };
-                }}
-                thumbnailUrl={displayThumbnail}
-                duration={duration}
-                episodeTitle={episodeTitle}
-                showThumbnailOverlay={isLocked || !videoStarted} // Show thumbnail until video starts or if locked
-                suppressPlayButton={sourceChangeInProgress || pendingPositionRestore !== null}
-                showLoader={sourceChangeInProgress}
-                forceShowPlay={userPaused}
-                showOverlayUI={overlayVisible}
-                onZoomChange={handleZoomChange}
-                onPinchStart={onPinchStart}
-                onPinchEnd={onPinchEnd}
-              />
-            )
-          )}
-
-          <Animated.View
-            style={[
-              {
-                position: 'absolute',
-                bottom: 0,
-                width: '100%',
-                height: Platform.OS === 'android' ? 200 + Math.max(insets.bottom, 10) : 200,
-                zIndex: 5,
-              },
-              { opacity: overlayOpacity },
-            ]}
+        {/* Speed Control Button - Top Right */}
+        <Animated.View
+          style={{
+            position: 'absolute',
+            top: insets.top > 0 ? insets.top + screenHeight * 0.001 : scaleSize(20),
+            right: scaleSize(16),
+            zIndex: 99,
+            opacity: overlayOpacity,
+            alignItems: 'center',
+          }}
+          pointerEvents={overlayVisible ? 'box-none' : 'none'}
+        >
+          <TouchableOpacity
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              blockOverlayToggle();
+              setSpeedVisible(true);
+              unblockOverlayToggle();
+            }}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}
+            accessibilityRole="button"
+            accessibilityLabel={t('overlay_controls.speed')}
           >
-            <LinearGradient
-              colors={['transparent', 'rgba(0,0,0,0.7)']}
-              style={{ width: '100%', height: '100%' }}
-            />
-          </Animated.View>
+            <View style={{ width: scaleSize(24), height: scaleSize(24) }}>
+              <OuterCircle
+                width={scaleSize(21.5)}
+                height={scaleSize(21.5)}
+                style={{ position: 'absolute', top: scaleSize(1.25), left: scaleSize(1.25) }}
+              />
+              <SpeedPlayIcon
+                width={scaleSize(7)}
+                height={scaleSize(8)}
+                style={{ position: 'absolute', top: scaleSize(8), left: scaleSize(9) }}
+              />
+            </View>
+            <GlobalText
+              style={{
+                fontSize: scaleFontSize(16),
+                fontWeight: '400',
+                color: '#FFFFFF',
+                lineHeight: scaleFontSize(16),
+              }}
+            >
+              {t('overlay_controls.speed')}
+            </GlobalText>
+          </TouchableOpacity>
+        </Animated.View>
 
-          {/* Overlay Controls (My List wired) */}
-          {overlayVisible && (
-            <OverlayControls
-              onSettingsPress={() => {
-                blockOverlayToggle();
-                setSettingsVisible(true);
-                refetchAudioTracks();
-                unblockOverlayToggle();
-              }}
-              onAddToList={() => {
-                blockOverlayToggle();
-                handleAddToList();
-                unblockOverlayToggle();
-              }}
-              isInList={isInList}
-              onShare={async () => {
-                blockOverlayToggle();
-                await handleShare();
-                unblockOverlayToggle();
-              }}
-              onEpisodesPress={() => {
-                blockOverlayToggle();
-                setEpisodesVisible(true);
-                unblockOverlayToggle();
-              }}
-            />
-          )}
+        {/* Video Progress Tracker Component */}
+        <VideoProgressTracker
+          player={player}
+          episodeId={episodeId}
+          duration={duration}
+          isActive={isActive}
+          onCurrentTimeUpdate={handleCurrentTimeUpdate}
+        />
 
-          {/* Settings, Speed, Language, Quality Modals */}
-          <SettingsModal
-            visible={settingsVisible}
-            onClose={() => setSettingsVisible(false)}
-            onLanguagePress={() => {
-              // Close settings and open language modal
-              setSettingsVisible(false);
-              setTimeout(() => setLanguageVisible(true), 500);
-            }}
-            onSpeedPress={() => {
-              // Close settings and open speed modal
-              setSettingsVisible(false);
-              setTimeout(() => setSpeedVisible(true), 500);
-            }}
-            onQualityPress={() => {
-              // Close settings and open quality modal with longer delay
-              setSettingsVisible(false);
-              setTimeout(() => setQualityVisible(true), 500); // Increased to 500ms
-            }}
-            playbackSpeed={playbackSpeed}
-            selectedLanguage={
-              // Get language name from episode audio tracks using current playing language
-              // Falls back to user preference if current playing language not yet determined
-              audioTracks.find(
-                (track) => track.language_code === (currentPlayingLanguage || selectedLanguage)
-              )?.language_name ||
-              LANGUAGE_NAMES[currentPlayingLanguage || selectedLanguage] ||
-              currentPlayingLanguage ||
-              selectedLanguage
-            }
-            selectedQuality={selectedQuality}
+        {/* Video Player - shows consistent loading screen for entire loading sequence */}
+        {isLoading ? (
+          <VideoLoadingScreen
+            episodeTitle={episodeTitle || t('video_screen.loading')}
+            seasonPrefix={seasonPrefix}
+            episodePosition={episodePosition}
+            thumbnailUrl={thumbnailUrl || showThumbnail}
+            showEpisodeInfo={!!episodeTitle}
+            estimatedLoadTime={1200}
           />
-          <SpeedSelectionModal
-            visible={speedVisible}
-            onClose={() => setSpeedVisible(false)}
-            speeds={PLAYBACK_SPEEDS}
-            selectedSpeed={playbackSpeed}
-            onSelectSpeed={(speed: number) => {
-              const previousSpeed = playbackSpeed;
-              setPlaybackSpeed(speed);
-              setSpeedVisible(false);
-              // Don't reopen settings when a selection is made
+        ) : player && streamData?.stream_url ? (
+          <VideoPlayerWrapper
+            player={player}
+            isPlaying={isPlaying && !isLocked && !loadingStream} // Don't play if locked or loading
+            togglePlayback={isLocked ? () => {} : togglePlayback} // Disable toggle if locked
+            onScreenTap={handleScreenTap}
+            onTitlePress={() => {
+              blockOverlayToggle();
+              setEpisodesInitialTab('synopsis');
+              setEpisodesVisible(true);
+              unblockOverlayToggle();
+            }}
+            thumbnailUrl={displayThumbnail}
+            duration={duration}
+            episodeTitle={episodeTitle}
+            showThumbnailOverlay={isLocked || !videoStarted} // Show thumbnail until video starts or if locked
+            suppressPlayButton={sourceChangeInProgress || pendingPositionRestore !== null}
+            showLoader={sourceChangeInProgress}
+            forceShowPlay={userPaused}
+            showOverlayUI={overlayVisible}
+            onZoomChange={handleZoomChange}
+            initialZoomed={zoomToFill}
+            isPinchingShared={isPinchingShared}
+            pinchAllowedShared={pinchAllowedShared}
+          />
+        ) : // Thumbnail fallback while player/stream not yet ready (avoids blank black screen)
+        showThumbnail || thumbnailUrl ? (
+          <Image
+            source={{ uri: showThumbnail || thumbnailUrl }}
+            style={StyleSheet.absoluteFill}
+            resizeMode="cover"
+          />
+        ) : null}
 
-              // Track playback speed change analytics
-              AnalyticsService.logEvent('video_speed_changed', {
-                episode_id: episodeId,
-                previous_speed: previousSpeed,
-                new_speed: speed,
-                timestamp: new Date().toISOString(),
-                current_position: currentTime,
-              });
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            {
+              position: 'absolute',
+              bottom: 0,
+              width: '100%',
+              height: 200 + Math.max(insets.bottom, 10),
+              zIndex: 5,
+            },
+            { opacity: overlayOpacity },
+          ]}
+        >
+          <LinearGradient
+            colors={['transparent', 'rgba(0,0,0,0.7)']}
+            style={{ width: '100%', height: '100%' }}
+          />
+        </Animated.View>
+
+        {/* Overlay Controls (My List wired) */}
+        {overlayVisible && (
+          <OverlayControls
+            onSettingsPress={() => {
+              blockOverlayToggle();
+              setSettingsVisible(true);
+              refetchAudioTracks();
+              unblockOverlayToggle();
+            }}
+            onAddToList={() => {
+              blockOverlayToggle();
+              handleAddToList();
+              unblockOverlayToggle();
+            }}
+            isInList={isInList}
+            onShare={async () => {
+              blockOverlayToggle();
+              await handleShare();
+              unblockOverlayToggle();
+            }}
+            onEpisodesPress={() => {
+              blockOverlayToggle();
+              setEpisodesInitialTab('episodes');
+              setEpisodesVisible(true);
+              unblockOverlayToggle();
             }}
           />
-          <LanguageSelectionModal
-            visible={languageVisible}
-            onClose={() => setLanguageVisible(false)}
-            languages={audioTracks.map((track) => ({
+        )}
+
+        {/* Settings, Speed, Language, Quality Modals */}
+        <SettingsModal
+          visible={settingsVisible}
+          onClose={() => setSettingsVisible(false)}
+          onLanguagePress={() => {
+            // Close settings and open language modal
+            setSettingsVisible(false);
+            setTimeout(() => setLanguageVisible(true), 500);
+          }}
+          onSpeedPress={() => {
+            // Close settings and open speed modal
+            setSettingsVisible(false);
+            setTimeout(() => setSpeedVisible(true), 500);
+          }}
+          onQualityPress={() => {
+            // Close settings and open quality modal with longer delay
+            setSettingsVisible(false);
+            setTimeout(() => setQualityVisible(true), 500); // Increased to 500ms
+          }}
+          playbackSpeed={playbackSpeed}
+          selectedLanguage={
+            // Get language name from episode audio tracks using current playing language
+            // Falls back to user preference if current playing language not yet determined
+            audioTracks.find(
+              (track) => track.language_code === (currentPlayingLanguage || selectedLanguage)
+            )?.language_name ||
+            LANGUAGE_NAMES[currentPlayingLanguage || selectedLanguage] ||
+            currentPlayingLanguage ||
+            selectedLanguage
+          }
+          selectedQuality={selectedQuality}
+          hideLanguage={
+            // Hide language option when only 1 active language intersects with episode tracks
+            (() => {
+              const activeCodes = new Set(activeLanguages.map((l) => l.code));
+              const filtered = audioTracks.filter((t) => activeCodes.has(t.language_code));
+              return filtered.length <= 1;
+            })()
+          }
+          zoomToFill={zoomToFill}
+          onZoomToggle={() => {
+            handleZoomChange(!zoomToFill);
+            setSettingsVisible(false);
+          }}
+        />
+        <SpeedSelectionModal
+          visible={speedVisible}
+          onClose={() => setSpeedVisible(false)}
+          speeds={PLAYBACK_SPEEDS}
+          selectedSpeed={playbackSpeed}
+          onSelectSpeed={(speed: number) => {
+            const previousSpeed = playbackSpeed;
+            setPlaybackSpeed(speed);
+            setSpeedVisible(false);
+            // Don't reopen settings when a selection is made
+
+            // Track playback speed change analytics
+            AnalyticsService.logEvent('video_speed_changed', {
+              episode_id: episodeId,
+              previous_speed: previousSpeed,
+              new_speed: speed,
+              timestamp: new Date().toISOString(),
+              current_position: currentTime,
+            });
+          }}
+        />
+        <LanguageSelectionModal
+          visible={languageVisible}
+          onClose={() => setLanguageVisible(false)}
+          languages={audioTracks
+            .filter((track) => {
+              // Only show tracks whose language is in the active languages list
+              if (activeLanguages.length === 0) return true; // fallback: show all if not loaded
+              return activeLanguages.some((l) => l.code === track.language_code);
+            })
+            .map((track) => ({
               code: track.language_code,
               native: track.language_name, // Use language_name as native
               english: track.language_name,
             }))}
-            selectedLanguage={currentPlayingLanguage || selectedLanguage}
-            onSelectLanguage={handleLanguageChange}
-          />
-          {/* Quality Selection Modal */}
-          <QualitySelectionModal
-            visible={qualityVisible}
-            onClose={() => setQualityVisible(false)}
-            qualities={availableQualities}
-            selectedQuality={selectedQuality}
-            onSelectQuality={handleQualityChange}
-          />
+          selectedLanguage={currentPlayingLanguage || selectedLanguage}
+          onSelectLanguage={handleLanguageChange}
+        />
+        {/* Quality Selection Modal */}
+        <QualitySelectionModal
+          visible={qualityVisible}
+          onClose={() => setQualityVisible(false)}
+          qualities={availableQualities}
+          selectedQuality={selectedQuality}
+          onSelectQuality={handleQualityChange}
+        />
 
-          {/* Episodes Drawer */}
-          {episodes[0]?.show?.id && (
-            <EpisodesModalEnhanced
-              visible={episodesVisible}
-              onClose={handleEpisodesModalClose}
-              showId={episodes[0].show.id}
-              onEpisodePress={(ep) => {
-                setEpisodesVisible(false);
-                onSelectEpisode?.(ep.id);
-              }}
-              onRefreshEpisodes={onRefreshEpisodes}
-              refreshPlaybackData={refreshPlaybackData}
-              onRequestUnlockModal={(episode) => {
-                setEpisodesVisible(false);
-                setCurrentEpisode(episode);
-                modalStateMachine.transitionToModal('unlock', episode);
-              }}
-              onShowPress={(showId) => {
-                setEpisodesVisible(false);
-                navigation.navigate('VideoFeedScreen', { showId });
-              }}
-            />
-          )}
-
-          {/* Unlock Episode Modal */}
-          <UnlockEpisodeModal
-            {...modalStateMachine.getModalProps('unlock')}
-            episode={modalStateMachine.modalData || currentEpisode}
-            userBalance={userBalance ?? 0}
-            onClose={handleUnlockModalClose}
-            onBuyCoins={() => {
-              modalStateMachine.transitionToModal('buyCoins', currentEpisode);
+        {/* Episodes Drawer */}
+        {episodes[0]?.show?.id && (
+          <EpisodesModalEnhanced
+            visible={episodesVisible}
+            onClose={handleEpisodesModalClose}
+            showId={episodes[0].show.id}
+            selectedSeasonNumberProp={currentEp?.season_number}
+            onEpisodePress={(ep) => {
+              setEpisodesVisible(false);
+              onSelectEpisode?.(ep.id);
             }}
-            onUnlock={handleUnlock}
-            onOpenEpisodesList={handleOpenEpisodesList}
-            allEpisodes={episodes}
-            showInsufficientMessage={showInsufficientCoinsMessage}
+            onRefreshEpisodes={onRefreshEpisodes}
+            refreshPlaybackData={refreshPlaybackData}
+            onRequestUnlockModal={(episode) => {
+              setEpisodesVisible(false);
+              setCurrentEpisode(episode);
+              modalStateMachine.transitionToModal('unlock', episode);
+            }}
+            onShowPress={(showId) => {
+              setEpisodesVisible(false);
+              navigation.navigate('VideoFeedScreen', { showId });
+            }}
+            coinSystemEnabled={coinSystemEnabled}
+            initialTab={episodesInitialTab}
           />
+        )}
 
-          {/* UnlockSuccessModal integration */}
-          <UnlockSuccessModal
-            {...modalStateMachine.getModalProps('success')}
-            episode={modalStateMachine.modalData || currentEpisode}
-            coinsSpent={currentEpisode?.coin_cost || 0}
-            newBalance={userBalance ?? 0}
-            onClose={handleUnlockSuccessModalClose}
-          />
+        {/* Unlock Episode Modal - Always render, adapts based on coin system status */}
+        <UnlockEpisodeModal
+          {...modalStateMachine.getModalProps('unlock')}
+          episode={modalStateMachine.modalData || currentEpisode}
+          userBalance={userBalance ?? 0}
+          onClose={handleUnlockModalClose}
+          onBuyCoins={() => {
+            modalStateMachine.transitionToModal('buyCoins', currentEpisode);
+          }}
+          onUnlock={handleUnlock}
+          unlocking={isUnlocking}
+          onOpenEpisodesList={handleOpenEpisodesList}
+          onCloseEpisodesModal={handleEpisodesModalClose}
+          allEpisodes={episodes}
+          showInsufficientMessage={showInsufficientCoinsMessage}
+          coinSystemEnabled={coinSystemEnabled}
+          onSubscribe={() => {
+            navigatedToMembershipRef.current = true;
+          }}
+        />
 
-          {/* UnlockErrorModal integration */}
-          <UnlockErrorModal
-            visible={unlockErrorVisible}
-            errorType={unlockErrorData?.errorType || 'api_error'}
-            requiredCoins={unlockErrorData?.requiredCoins}
-            userBalance={userBalance ?? 0}
-            errorMessage={unlockErrorData?.errorMessage}
-            onClose={() => setUnlockErrorVisible(false)}
-          />
-
-          {/* BuyCoinsModal integration */}
-          <BuyCoinsModal
-            {...modalStateMachine.getModalProps('buyCoins')}
-            onClose={() => modalStateMachine.closeModal()}
-            onPurchaseSuccess={handlePurchaseSuccess}
-            userBalance={userBalance ?? 0}
-            episodeCost={currentEpisode?.coin_cost}
-          />
-
-          {showZoomPopup && (
-            <Animated.View
-              style={{
-                position: 'absolute',
-                top: Platform.OS === 'android' ? insets.top + scaleSize(60) : scaleSize(60),
-                alignSelf: 'center',
-                backgroundColor: 'rgba(0, 0, 0, 0.8)',
-                paddingVertical: scaleSize(12),
-                paddingHorizontal: scaleSize(24),
-                borderRadius: scaleSize(8),
-                zIndex: 100,
-                opacity: popupOpacity,
-              }}
-            >
-              <GlobalText
-                style={{
-                  color: '#FFFFFF',
-                  fontSize: scaleSize(14),
-                  fontFamily: 'Roboto_500Medium',
-                  textAlign: 'center',
-                }}
-              >
-                {isZoomed ? 'Zoomed to Cover' : 'Original'}
-              </GlobalText>
-            </Animated.View>
-          )}
-
-          {/* Progress Slider */}
-          <Animated.View
-            style={[
-              {
-                position: 'absolute',
-                bottom: Platform.OS === 'android' ? Math.max(insets.bottom, 10) : 20,
-                width: '100%',
-                backgroundColor: 'rgba(0,0,0,0.4)',
-                padding: 10,
-                zIndex: 15,
-              },
-              { opacity: overlayOpacity },
-            ]}
-          >
-            <View
-              pointerEvents={overlayPointerEvents}
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                paddingLeft: 10,
-              }}
-            >
-              <PlaylistIcon width={13} height={13} style={{ marginRight: 3, marginTop: 2 }} />
-              <GlobalText style={[typography.smallText, { color: '#FFFFFF' }]}>
-                EP.{currentEpisodeNumber} / EP.{episodesLength}
-              </GlobalText>
-            </View>
-
-            <Slider
-              style={{ width: '100%', height: 40 }}
-              minimumValue={0}
-              maximumValue={duration}
-              value={sliderCurrentTime}
-              minimumTrackTintColor="#fff"
-              maximumTrackTintColor="#999"
-              thumbTintColor="#fff"
-              tapToSeek={true}
-              onSlidingStart={() => {
-                isInteractingRef.current = true;
-                blockOverlayToggle();
-              }}
-              onValueChange={(value) => {
-                // Provide immediate visual feedback during dragging
-                setSliderCurrentTime(value);
-              }}
-              onSlidingComplete={(value) => {
-                isInteractingRef.current = false;
-                unblockOverlayToggle();
-
-                if (player) {
-                  const oldTime = sliderCurrentTime;
-
-                  // Haptic feedback for seek completion
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-
-                  // Set pending seek value to prevent slider snap-back
-                  setPendingSeekValue(value);
-
-                  // Perform the seek operation
-                  safeSeek(value);
-
-                  // Keep the slider at the user's chosen position
-                  setSliderCurrentTime(value);
-
-                  // Log the seek operation
-                  logSeek(oldTime, value);
-
-                  // Safety fallback: clear pending seek after 3 seconds if not cleared by position detection
-                  // This prevents the slider from getting stuck if seek detection fails
-                  setTimeout(() => {
-                    setPendingSeekValue(null);
-                  }, 3000);
-                }
-              }}
+        {coinSystemEnabled && (
+          <>
+            {/* UnlockSuccessModal integration */}
+            <UnlockSuccessModal
+              {...modalStateMachine.getModalProps('success')}
+              episode={modalStateMachine.modalData || currentEpisode}
+              coinsSpent={currentEpisode?.coin_cost || 0}
+              newBalance={userBalance ?? 0}
+              onClose={handleUnlockSuccessModalClose}
             />
+
+            {/* UnlockErrorModal integration */}
+            <UnlockErrorModal
+              visible={unlockErrorVisible}
+              errorType={unlockErrorData?.errorType || 'api_error'}
+              requiredCoins={unlockErrorData?.requiredCoins}
+              userBalance={userBalance ?? 0}
+              errorMessage={unlockErrorData?.errorMessage}
+              onClose={() => setUnlockErrorVisible(false)}
+            />
+
+            {/* VideoErrorModal — stream unavailable or player error */}
+            <VideoErrorModal
+              visible={videoErrorVisible}
+              onRetry={handleVideoErrorRetry}
+              retrying={videoErrorRetrying}
+            />
+
+            {/* BuyCoinsModal integration */}
+            <BuyCoinsModal
+              {...modalStateMachine.getModalProps('buyCoins')}
+              onClose={() => modalStateMachine.closeModal()}
+              onPurchaseSuccess={handlePurchaseSuccess}
+              userBalance={userBalance ?? 0}
+              episodeCost={currentEpisode?.coin_cost}
+            />
+          </>
+        )}
+
+        {showZoomPopup && (
+          <Animated.View
+            style={{
+              position: 'absolute',
+              top: insets.top + scaleSize(60),
+              alignSelf: 'center',
+              backgroundColor: 'rgba(0, 0, 0, 0.8)',
+              paddingVertical: scaleSize(12),
+              paddingHorizontal: scaleSize(24),
+              borderRadius: scaleSize(8),
+              zIndex: 100,
+              opacity: popupOpacity,
+            }}
+          >
+            <GlobalText
+              style={{
+                color: '#FFFFFF',
+                fontSize: scaleSize(14),
+                fontFamily: 'Roboto_500Medium',
+                textAlign: 'center',
+              }}
+            >
+              {isZoomed ? t('video_screen.zoom.zoomed_to_cover') : t('video_screen.zoom.original')}
+            </GlobalText>
           </Animated.View>
-        </View>
-      </SafeAreaView>
+        )}
+
+        {/* Progress Slider */}
+        <Animated.View
+          pointerEvents={overlayVisible ? 'box-none' : 'none'}
+          style={[
+            {
+              position: 'absolute',
+              bottom: Math.max(insets.bottom, 10),
+              width: '100%',
+              backgroundColor: 'rgba(0,0,0,0.4)',
+              padding: 10,
+              zIndex: 15,
+            },
+            { opacity: overlayOpacity },
+          ]}
+        >
+          <TouchableOpacity
+            onPress={() => {
+              blockOverlayToggle();
+              setEpisodesInitialTab('synopsis');
+              setEpisodesVisible(true);
+              unblockOverlayToggle();
+            }}
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              paddingLeft: 10,
+            }}
+          >
+            <PlaylistIcon width={13} height={13} style={{ marginRight: 3, marginTop: 2 }} />
+            <GlobalText style={[typography.smallText, { color: '#FFFFFF' }]}>
+              {seasonPrefix ? `${seasonPrefix} · ` : ''}
+              {t('video_screen.episode_counter')} {episodePosition}
+            </GlobalText>
+          </TouchableOpacity>
+
+          <Slider
+            style={{ width: '100%', height: 40 }}
+            minimumValue={0}
+            maximumValue={duration}
+            value={sliderCurrentTime}
+            minimumTrackTintColor="#fff"
+            maximumTrackTintColor="#999"
+            thumbTintColor="#fff"
+            tapToSeek={true}
+            onSlidingStart={() => {
+              isInteractingRef.current = true;
+              blockOverlayToggle();
+            }}
+            onValueChange={(value) => {
+              // Provide immediate visual feedback during dragging
+              setSliderCurrentTime(value);
+            }}
+            onSlidingComplete={(value) => {
+              isInteractingRef.current = false;
+              unblockOverlayToggle();
+
+              if (player) {
+                const oldTime = sliderCurrentTime;
+
+                // Haptic feedback for seek completion
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+
+                // Set pending seek value to prevent slider snap-back
+                setPendingSeekValue(value);
+
+                // Perform the seek operation
+                safeSeek(value);
+
+                // Keep the slider at the user's chosen position
+                setSliderCurrentTime(value);
+
+                // Log the seek operation
+                logSeek(oldTime, value);
+
+                // Safety fallback: clear pending seek after 3 seconds if not cleared by position detection
+                // This prevents the slider from getting stuck if seek detection fails
+                setTimeout(() => {
+                  setPendingSeekValue(null);
+                }, 3000);
+              }
+            }}
+          />
+        </Animated.View>
+
+        {screenshotModalVisible && (
+          <BlurView
+            intensity={90}
+            tint="dark"
+            style={{
+              position: 'absolute',
+              top: 0,
+              left: 0,
+              right: 0,
+              bottom: 0,
+              zIndex: 100,
+            }}
+          />
+        )}
+
+        <ScreenshotPreventionModal
+          visible={screenshotModalVisible}
+          onClose={handleScreenshotModalClose}
+        />
+
+        <ScreenrecordPreventionModal
+          visible={screenRecordingModalVisible}
+          onClose={handleScreenRecordingModalClose}
+        />
+      </View>
     </ErrorBoundary>
   );
 };

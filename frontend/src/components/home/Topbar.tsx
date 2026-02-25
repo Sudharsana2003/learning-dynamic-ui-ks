@@ -8,6 +8,7 @@ import { scaleSize, getResponsiveSpacing } from '../../utils/responsiveUtils';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useNavigation } from '@react-navigation/native';
+import { useUserBalance } from '../../contexts/UserBalanceContext';
 import ComingSoonPopup from '../common/ComingSoonPopup';
 
 type Props = {
@@ -18,6 +19,7 @@ type Props = {
 const Topbar = React.memo(({ onPressSearch, onPressCoinPurchase }: Props) => {
   const { t } = useTranslation();
   const { colors } = useTheme();
+  const { coinSystemEnabled } = useUserBalance();
   const [showComingSoon, setShowComingSoon] = useState(false);
 
   const navigation = useNavigation<any>();
@@ -49,16 +51,26 @@ const Topbar = React.memo(({ onPressSearch, onPressCoinPurchase }: Props) => {
           {t('topbar.search')}
         </GlobalText>
       </TouchableOpacity>
-      <TouchableOpacity
-        style={styles.coinContainer}
-        onPress={onPressCoinPurchase}
-        activeOpacity={0.7}
-      >
-        <CoinsPurchaseIcon width={30} height={30} />
-      </TouchableOpacity>
-      <TouchableOpacity style={styles.coinContainer} activeOpacity={0.7} onPress={handleGiftPress}>
-        <GiftIcon width={30} height={30} />
-      </TouchableOpacity>
+
+      {coinSystemEnabled && (
+        <TouchableOpacity
+          style={styles.coinContainer}
+          onPress={onPressCoinPurchase}
+          activeOpacity={0.7}
+        >
+          <CoinsPurchaseIcon width={30} height={30} />
+        </TouchableOpacity>
+      )}
+
+      {coinSystemEnabled && (
+        <TouchableOpacity
+          style={styles.coinContainer}
+          activeOpacity={0.7}
+          onPress={handleGiftPress}
+        >
+          <GiftIcon width={30} height={30} />
+        </TouchableOpacity>
+      )}
 
       <ComingSoonPopup
         visible={showComingSoon}

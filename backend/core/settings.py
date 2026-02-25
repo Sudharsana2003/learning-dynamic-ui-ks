@@ -124,7 +124,8 @@ REST_FRAMEWORK = {
     ],
     "DEFAULT_THROTTLE_RATES": {
         "anon": "100/hour",
-        "user": "1000/hour",
+        "user": "3000/hour",
+        "video_access": "120/min",
         "episode_unlock": "10/min",  # Custom rate for episode unlocks
         "web_support_ticket": "2/10min",  # Rate limit for web support form (2 requests per 10 minutes)
     },
@@ -174,6 +175,8 @@ INSTALLED_APPS = [
     "user_management",
     "user_progress",
     "coin_management",
+    "daily_checkin.apps.DailyCheckinConfig",  # Daily check-in system
+    "rewards",  # Reward tasks and coin earning system
     "notification.apps.NotificationConfig",
     "payment_integration",
     "support_tickets",

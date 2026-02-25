@@ -56,10 +56,7 @@ const DetailedMembershipScreen = () => {
   // Handle subscription purchase
   const handlePurchase = useCallback(async () => {
     if (!subscriptionPlan) {
-      Alert.alert(
-        t('common.error'),
-        t('coins.plan_not_available', { defaultValue: 'Subscription plan not available' })
-      );
+      Alert.alert(t('common.error'), t('coins.plan_not_available'));
       return;
     }
 
@@ -70,7 +67,6 @@ const DetailedMembershipScreen = () => {
           Alert.alert(
             t('common.success'),
             t('coins.subscription_success', {
-              defaultValue: `You're now subscribed to ${subscription.plan_name}!`,
               plan: subscription.plan_name,
             }),
             [
@@ -90,10 +86,7 @@ const DetailedMembershipScreen = () => {
       });
     } catch (error) {
       console.error('Purchase error:', error);
-      Alert.alert(
-        t('common.error'),
-        t('coins.purchase_failed', { defaultValue: 'Purchase failed. Please try again.' })
-      );
+      Alert.alert(t('common.error'), t('coins.purchase_failed'));
     } finally {
       setIsLoading(false);
     }
@@ -108,7 +101,9 @@ const DetailedMembershipScreen = () => {
         </View>
         <MaskedView
           style={styles.maskedView}
-          maskElement={<GlobalText style={styles.headerTitle}>Kadhai Shorts</GlobalText>}
+          maskElement={
+            <GlobalText style={styles.headerTitle}>{t('coins.header.title')}</GlobalText>
+          }
         >
           <LinearGradient
             colors={['#ECBD52', '#FCF3C4']}
@@ -225,9 +220,7 @@ const DetailedMembershipScreen = () => {
             {isLoading ? (
               <ActivityIndicator size="small" color="#000000" />
             ) : (
-              <GlobalText style={styles.joinButtonText}>
-                {t('coins.membership.join_now')}
-              </GlobalText>
+              <GlobalText style={styles.joinButtonText}>{t('membership.join_now')}</GlobalText>
             )}
           </LinearGradient>
         </TouchableOpacity>

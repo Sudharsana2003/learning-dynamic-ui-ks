@@ -1,8 +1,8 @@
 /**
- * Purpose: Persistent cache store backed by AsyncStorage with in-memory fast path.
- * Handles TTL freshness, ETag storage, and safe reads/writes for cache entries.
+ * Purpose: Persistent cache store backed by MMKV with TTL freshness, ETag storage,
+ * and LRU eviction. Synchronous under the hood but keeps async signature for API compat.
  */
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { mmkvCache } from './MMKVStorage';
 
 export type CacheState = 'miss' | 'fresh' | 'stale';
 
@@ -12,6 +12,12 @@ export interface CacheEntry<T> {
   timestamp: number;
   ttlMs: number;
   version?: number;
+  /**
+   * Absolute epoch ms when the backend/CDN cache expires.
+   * Set from X-Cache-Until header on fetch, preserved on optimistic writes.
+   * setIfNoOptimisticLock() blocks overwrites until this time passes.
+   */
+  cacheUntil?: number;
 }
 
 export interface CacheLookup<T> {
@@ -19,29 +25,22 @@ export interface CacheLookup<T> {
   state: CacheState;
 }
 
-// Computes cache freshness for a given timestamp.
 const getCacheState = (entry: CacheEntry<unknown> | null, now: number): CacheState => {
   if (!entry) return 'miss';
   if (now - entry.timestamp > entry.ttlMs) return 'stale';
   return 'fresh';
 };
 
-export class CacheStore {
-  private memory = new Map<string, CacheEntry<unknown>>();
+const DEFAULT_MAX_BYTES = 50 * 1024 * 1024; // 50 MB
 
-  // Returns cache state (miss/fresh/stale) for an entry at the given time.
+export class CacheStore {
   getState(entry: CacheEntry<unknown> | null, now: number = Date.now()): CacheState {
     return getCacheState(entry, now);
   }
 
-  // Reads a cache entry from memory or AsyncStorage (validates structure).
   async getEntry<T>(key: string): Promise<CacheEntry<T> | null> {
-    if (this.memory.has(key)) {
-      return this.memory.get(key) as CacheEntry<T>;
-    }
-
     try {
-      const raw = await AsyncStorage.getItem(key);
+      const raw = mmkvCache.getString(key);
       if (!raw) return null;
 
       const parsed = JSON.parse(raw) as CacheEntry<T>;
@@ -49,7 +48,6 @@ export class CacheStore {
         return null;
       }
 
-      this.memory.set(key, parsed as CacheEntry<unknown>);
       return parsed;
     } catch (error) {
       console.warn('[CacheStore] Failed to read cache entry:', key, error);
@@ -57,7 +55,6 @@ export class CacheStore {
     }
   }
 
-  // Reads entry and returns both entry and computed freshness.
   async getLookup<T>(key: string): Promise<CacheLookup<T>> {
     const entry = await this.getEntry<T>(key);
     return {
@@ -66,17 +63,46 @@ export class CacheStore {
     };
   }
 
-  // Writes entry to memory and AsyncStorage.
   async setEntry<T>(key: string, entry: CacheEntry<T>): Promise<void> {
-    this.memory.set(key, entry as CacheEntry<unknown>);
     try {
-      await AsyncStorage.setItem(key, JSON.stringify(entry));
+      mmkvCache.set(key, JSON.stringify(entry));
     } catch (error) {
       console.warn('[CacheStore] Failed to persist cache entry:', key, error);
     }
   }
 
-  // Updates timestamp/TTL without changing payload (used on 304).
+  /**
+   * Write a cache entry only if the incoming data is newer than what's stored.
+   * Use this for fetch-originated writes; use setEntry() for optimistic writes.
+   *
+   * Rejects the write when:
+   * 1. Existing entry's cacheUntil hasn't expired yet (optimistic lock active), OR
+   * 2. Incoming entry's cacheUntil is older than existing (stale CDN response)
+   *
+   * Returns true if the write happened, false if blocked.
+   */
+  async setIfNoOptimisticLock<T>(key: string, entry: CacheEntry<T>): Promise<boolean> {
+    try {
+      const existing = await this.getEntry<unknown>(key);
+      if (existing?.cacheUntil) {
+        const now = Date.now();
+        // Block if existing cache hasn't expired yet (optimistic lock)
+        if (existing.cacheUntil > now) {
+          return false;
+        }
+        // Block if incoming response is from an older cache cycle than what we have
+        if (entry.cacheUntil && entry.cacheUntil < existing.cacheUntil) {
+          return false;
+        }
+      }
+      mmkvCache.set(key, JSON.stringify(entry));
+      return true;
+    } catch (error) {
+      console.warn('[CacheStore] Failed to persist cache entry:', key, error);
+      return false;
+    }
+  }
+
   async touch(key: string, ttlMs?: number): Promise<void> {
     const entry = await this.getEntry<unknown>(key);
     if (!entry) return;
@@ -90,19 +116,70 @@ export class CacheStore {
     await this.setEntry(key, updated);
   }
 
-  // Removes entry from memory and AsyncStorage.
   async remove(key: string): Promise<void> {
-    this.memory.delete(key);
     try {
-      await AsyncStorage.removeItem(key);
+      mmkvCache.delete(key);
     } catch (error) {
       console.warn('[CacheStore] Failed to remove cache entry:', key, error);
     }
   }
 
-  // Clears in-memory cache (does not touch AsyncStorage).
   clearMemory(): void {
-    this.memory.clear();
+    mmkvCache.clearAll();
+    mmkvCache.trim();
+  }
+
+  getStorageSize(): number {
+    return mmkvCache.size;
+  }
+
+  trim(): void {
+    mmkvCache.trim();
+  }
+
+  getAllKeys(): string[] {
+    return mmkvCache.getAllKeys();
+  }
+
+  getRawValue(key: string): string | undefined {
+    return mmkvCache.getString(key);
+  }
+
+  /**
+   * LRU eviction: removes oldest entries (by timestamp) when storage exceeds maxBytes.
+   */
+  evictIfNeeded(maxBytes: number = DEFAULT_MAX_BYTES): void {
+    if (mmkvCache.size <= maxBytes) return;
+
+    const keys = mmkvCache.getAllKeys();
+    const entries: { key: string; timestamp: number; size: number }[] = [];
+
+    for (const key of keys) {
+      const raw = mmkvCache.getString(key);
+      if (!raw) continue;
+
+      let timestamp = 0;
+      try {
+        const parsed = JSON.parse(raw);
+        timestamp = typeof parsed.timestamp === 'number' ? parsed.timestamp : 0;
+      } catch {
+        // Corrupted entry — treat as oldest
+      }
+
+      entries.push({ key, timestamp, size: raw.length });
+    }
+
+    // Sort oldest first
+    entries.sort((a, b) => a.timestamp - b.timestamp);
+
+    let currentSize = mmkvCache.size;
+    for (const entry of entries) {
+      if (currentSize <= maxBytes) break;
+      mmkvCache.delete(entry.key);
+      currentSize -= entry.size;
+    }
+
+    mmkvCache.trim();
   }
 }
 

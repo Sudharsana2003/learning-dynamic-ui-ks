@@ -3,10 +3,12 @@
  *
  * Hybrid Prefetch Strategy:
  * 1. Early prefetch: Metadata only (5 seconds after playback starts)
- * 2. Late prefetch: Stream URL (when 90% through video or <2 min remaining)
+ * 2. Late prefetch: Stream URL (adaptive threshold based on video duration)
  * 3. Stream URLs have 30-min TTL - late prefetch ensures fresh URLs
  * 4. Always validates expiry before using cached streams
  * 5. Automatic cache cleanup for expired entries
+ *
+ * Stream cache keys include language code to prevent collision when switching languages.
  */
 
 import { useCallback, useRef, useEffect } from 'react';
@@ -24,27 +26,49 @@ interface MetadataCacheEntry {
 }
 
 interface CacheState {
-  streams: { [episodeId: number]: StreamCacheEntry };
+  streams: { [key: string]: StreamCacheEntry };
   metadata: { [episodeId: number]: MetadataCacheEntry };
 }
 
-export const useVideoCache = () => {
-  // Use refs for cache to ensure synchronous updates (no race conditions)
-  // State updates are async and cause cache misses when checking immediately after update
-  const cacheRef = useRef<CacheState>({
-    streams: {},
-    metadata: {},
-  });
+/**
+ * Build composite stream cache key to avoid language collision.
+ */
+const streamCacheKey = (episodeId: number, languageCode?: string): string =>
+  `${episodeId}_${languageCode || 'default'}`;
 
-  // Track prefetch timers
+/**
+ * Adaptive prefetch threshold based on video duration.
+ * Short videos need earlier prefetch so the next URL is ready.
+ */
+export const getStreamPrefetchThreshold = (durationSec: number): number => {
+  if (durationSec < 180) return 0.65; // <3 min → ~18s remaining at 50s video
+  if (durationSec < 600) return 0.8; // <10 min
+  return 0.9; // 10+ min (current behavior)
+};
+
+// Module-level singletons: survive VideoFeedScreen unmount/remount (back-nav, tab switches).
+// Stream entries self-evict via expires_at validation; metadata has no TTL but is cheap.
+const moduleCache: CacheState = { streams: {}, metadata: {} };
+const modulePrefetchedEpisodes = new Set<number>();
+const moduleInflightMetadata = new Map<number, Promise<any>>();
+const moduleInflightStreams = new Map<string, Promise<any>>();
+
+/** Total outstanding API calls (metadata + stream). Used to throttle prefetch. */
+let outstandingCallCount = 0;
+const MAX_OUTSTANDING_CALLS = 5;
+/** Higher threshold for active video fetch — delays but never blocks. */
+export const MAX_OUTSTANDING_CALLS_ACTIVE = 8;
+
+export const useVideoCache = () => {
+  const cacheRef = useRef<CacheState>(moduleCache);
+
   const prefetchTimerRef = useRef<NodeJS.Timeout | null>(null);
-  const prefetchedEpisodesRef = useRef<Set<number>>(new Set());
+  const prefetchedEpisodesRef = useRef<Set<number>>(modulePrefetchedEpisodes);
 
   // Track in-flight requests to prevent duplicate API calls
-  const inflightMetadataRequests = useRef<Map<number, Promise<any>>>(new Map());
-  const inflightStreamRequests = useRef<Map<string, Promise<any>>>(new Map());
+  const inflightMetadataRequests = useRef<Map<number, Promise<any>>>(moduleInflightMetadata);
+  const inflightStreamRequests = useRef<Map<string, Promise<any>>>(moduleInflightStreams);
 
-  // Cleanup timers on unmount
   useEffect(() => {
     return () => {
       if (prefetchTimerRef.current) {
@@ -53,9 +77,6 @@ export const useVideoCache = () => {
     };
   }, []);
 
-  /**
-   * Check if stream data has expired
-   */
   const isStreamExpired = useCallback((cacheEntry: StreamCacheEntry): boolean => {
     if (!cacheEntry.expires_at) return false;
 
@@ -68,17 +89,18 @@ export const useVideoCache = () => {
   }, []);
 
   /**
-   * Get cached stream data if valid, otherwise return null
+   * Get cached stream data if valid, otherwise return null.
+   * Uses composite key (episodeId + languageCode) to avoid language collision.
    */
   const getCachedStream = useCallback(
-    (episodeId: number): any | null => {
-      const cacheEntry = cacheRef.current.streams[episodeId];
+    (episodeId: number, languageCode?: string): any | null => {
+      const key = streamCacheKey(episodeId, languageCode);
+      const cacheEntry = cacheRef.current.streams[key];
 
       if (!cacheEntry) return null;
 
       if (isStreamExpired(cacheEntry)) {
-        // Remove expired entry synchronously
-        delete cacheRef.current.streams[episodeId];
+        delete cacheRef.current.streams[key];
         return null;
       }
 
@@ -88,20 +110,33 @@ export const useVideoCache = () => {
   );
 
   /**
-   * Get cached metadata
+   * Write stream data directly into the cache (e.g. from unlock response).
+   * Avoids a separate POST /stream/ round-trip when stream_data is already available.
    */
+  const setCachedStream = useCallback(
+    (episodeId: number, streamData: any, languageCode?: string): void => {
+      const key = streamCacheKey(episodeId, languageCode);
+      cacheRef.current.streams[key] = {
+        stream_data: streamData,
+        expires_at: streamData.expires_at,
+        cached_at: Date.now(),
+      };
+    },
+    []
+  );
+
   const getCachedMetadata = useCallback((episodeId: number): any | null => {
     const cacheEntry = cacheRef.current.metadata[episodeId];
     return cacheEntry ? cacheEntry.metadata : null;
   }, []);
 
   /**
-   * Fetch and cache stream data
+   * Fetch and cache stream data with composite language key.
    */
   const fetchAndCacheStream = useCallback(
     async (episodeId: number, languageCode?: string): Promise<any> => {
+      outstandingCallCount++;
       try {
-        // Only include language_code if explicitly provided
         const requestData: { episode_id: number; language_code?: string } = {
           episode_id: episodeId,
         };
@@ -110,40 +145,34 @@ export const useVideoCache = () => {
         }
 
         const response = await getVideoStream(requestData);
-
         const streamData = response.data.stream_data;
 
-        // Cache the stream data synchronously
+        const key = streamCacheKey(episodeId, languageCode);
         const cacheEntry: StreamCacheEntry = {
           stream_data: streamData,
           expires_at: streamData.expires_at,
           cached_at: Date.now(),
         };
 
-        cacheRef.current.streams[episodeId] = cacheEntry;
+        cacheRef.current.streams[key] = cacheEntry;
 
         return streamData;
       } catch (error) {
         console.error(`Failed to fetch stream for episode ${episodeId}:`, error);
         throw error;
+      } finally {
+        outstandingCallCount--;
       }
     },
     []
   );
 
-  /**
-   * Fetch and cache metadata from playback API
-   *
-   * Retrieves comprehensive episode data including audio_tracks, available_languages,
-   * default_language, resume_position, watch_percentage, and processing_status.
-   */
   const fetchAndCacheMetadata = useCallback(async (episodeId: number): Promise<any> => {
+    outstandingCallCount++;
     try {
-      // Use playback API for comprehensive metadata
       const response = await getVideoPlayback(episodeId);
       const metadata = response.data;
 
-      // Cache the metadata
       const cacheEntry: MetadataCacheEntry = {
         metadata,
         cached_at: Date.now(),
@@ -155,30 +184,29 @@ export const useVideoCache = () => {
     } catch (error) {
       console.error(` [fetchAndCacheMetadata] Episode ${episodeId} - API call failed:`, error);
       throw error;
+    } finally {
+      outstandingCallCount--;
     }
   }, []);
 
   /**
-   * Get stream data - returns cached or fetches new
-   * Deduplicates in-flight requests to prevent duplicate API calls
+   * Get stream data - returns cached or fetches new.
+   * Uses composite key for cache lookup to handle language switching.
    */
   const getStreamData = useCallback(
     async (episodeId: number, languageCode?: string): Promise<any> => {
-      const cachedStream = getCachedStream(episodeId);
+      const cachedStream = getCachedStream(episodeId, languageCode);
       if (cachedStream) {
         return cachedStream;
       }
 
-      // Create unique key for stream request (episode + language)
       const requestKey = `${episodeId}_${languageCode || 'default'}`;
 
-      // Check if there's already an in-flight request
       const inflightRequest = inflightStreamRequests.current.get(requestKey);
       if (inflightRequest) {
         return inflightRequest;
       }
 
-      // Start new request and track it
       const requestPromise = fetchAndCacheStream(episodeId, languageCode).finally(() => {
         inflightStreamRequests.current.delete(requestKey);
       });
@@ -189,10 +217,6 @@ export const useVideoCache = () => {
     [getCachedStream, fetchAndCacheStream]
   );
 
-  /**
-   * Get metadata - returns cached or fetches new
-   * Deduplicates in-flight requests to prevent duplicate API calls
-   */
   const getMetadata = useCallback(
     async (episodeId: number): Promise<any> => {
       const cachedMetadata = getCachedMetadata(episodeId);
@@ -200,16 +224,12 @@ export const useVideoCache = () => {
         return cachedMetadata;
       }
 
-      // Check if there's already an in-flight request for this episode
       const inflightRequest = inflightMetadataRequests.current.get(episodeId);
       if (inflightRequest) {
-        // Return the existing promise instead of making a new request
         return inflightRequest;
       }
 
-      // Start new request and track it
       const requestPromise = fetchAndCacheMetadata(episodeId).finally(() => {
-        // Clean up the in-flight tracker when done
         inflightMetadataRequests.current.delete(episodeId);
       });
 
@@ -219,13 +239,8 @@ export const useVideoCache = () => {
     [getCachedMetadata, fetchAndCacheMetadata]
   );
 
-  /**
-   * Prefetch stream URL for next episode (called late - 90% through video)
-   * This ensures stream URL is fresh when user needs it
-   * Only prefetches if user has access (checks metadata/playback first)
-   */
   const prefetchStreamForNextEpisode = useCallback(
-    async (currentEpisodeId: number, allEpisodes: any[]) => {
+    async (currentEpisodeId: number, allEpisodes: any[], languageCode?: string) => {
       const currentIndex = allEpisodes.findIndex((ep) => ep.id === currentEpisodeId);
       if (currentIndex === -1) return;
 
@@ -233,23 +248,18 @@ export const useVideoCache = () => {
       if (!nextEpisode || nextEpisode.locked) return;
 
       try {
-        // Check if stream is already cached and valid
-        const cachedStream = getCachedStream(nextEpisode.id);
+        const cachedStream = getCachedStream(nextEpisode.id, languageCode);
         if (cachedStream) {
-          return; // Already have valid stream
+          return;
         }
 
-        // Check access control before fetching expensive stream URL
-        // Use getMetadata (with deduplication) instead of direct fetch
         const metadata = await getMetadata(nextEpisode.id);
 
-        // Only prefetch stream if user has access
         if (!metadata?.has_access) {
-          return; // User doesn't have access, skip stream prefetch
+          return;
         }
 
-        // Fetch and cache stream URL
-        await fetchAndCacheStream(nextEpisode.id);
+        await fetchAndCacheStream(nextEpisode.id, languageCode);
       } catch (error) {
         // Silent fail - will fetch on demand if prefetch fails
       }
@@ -258,12 +268,11 @@ export const useVideoCache = () => {
   );
 
   /**
-   * Prefetch metadata for next N episodes after a delay (early prefetch)
-   * Only prefetches metadata - stream URLs are prefetched later
+   * Prefetch metadata for next N episodes after a delay (early prefetch).
+   * Default count increased to 2 for better UX.
    */
   const prefetchNextEpisodes = useCallback(
-    (currentEpisodeId: number, allEpisodes: any[], count: number = 1, delayMs: number = 5000) => {
-      // Clear any existing prefetch timer
+    (currentEpisodeId: number, allEpisodes: any[], count: number = 2, delayMs: number = 5000) => {
       if (prefetchTimerRef.current) {
         clearTimeout(prefetchTimerRef.current);
       }
@@ -272,7 +281,6 @@ export const useVideoCache = () => {
         const currentIndex = allEpisodes.findIndex((ep) => ep.id === currentEpisodeId);
         if (currentIndex === -1) return;
 
-        // Get next N episodes
         const nextEpisodes = allEpisodes.slice(currentIndex + 1, currentIndex + 1 + count);
 
         for (const episode of nextEpisodes) {
@@ -281,12 +289,10 @@ export const useVideoCache = () => {
           }
 
           if (episode.locked) {
-            continue; // Skip locked episodes
+            continue;
           }
 
           try {
-            // Use getMetadata (with deduplication) for prefetching
-            // It will check cache first, then fetch if needed
             await getMetadata(episode.id);
             prefetchedEpisodesRef.current.add(episode.id);
           } catch (error) {
@@ -298,9 +304,6 @@ export const useVideoCache = () => {
     [getMetadata]
   );
 
-  /**
-   * Clear prefetch timer
-   */
   const cancelPrefetch = useCallback(() => {
     if (prefetchTimerRef.current) {
       clearTimeout(prefetchTimerRef.current);
@@ -309,26 +312,34 @@ export const useVideoCache = () => {
   }, []);
 
   /**
-   * Clear all cached data
+   * Clear all cached data including in-flight request maps.
    */
   const clearCache = useCallback(() => {
-    cacheRef.current = { streams: {}, metadata: {} };
+    // Clear in-place to preserve module-level reference
+    for (const key of Object.keys(cacheRef.current.streams)) delete cacheRef.current.streams[key];
+    for (const key of Object.keys(cacheRef.current.metadata))
+      delete cacheRef.current.metadata[Number(key)];
     prefetchedEpisodesRef.current.clear();
+    inflightMetadataRequests.current.clear();
+    inflightStreamRequests.current.clear();
     cancelPrefetch();
   }, [cancelPrefetch]);
 
   /**
-   * Remove specific episode from cache
+   * Remove specific episode from cache.
+   * Removes all language variants by prefix match on stream keys.
    */
   const removeCachedEpisode = useCallback((episodeId: number) => {
-    delete cacheRef.current.streams[episodeId];
+    const prefix = `${episodeId}_`;
+    for (const key of Object.keys(cacheRef.current.streams)) {
+      if (key.startsWith(prefix)) {
+        delete cacheRef.current.streams[key];
+      }
+    }
     delete cacheRef.current.metadata[episodeId];
     prefetchedEpisodesRef.current.delete(episodeId);
   }, []);
 
-  /**
-   * Get cache statistics
-   */
   const getCacheStats = useCallback(() => {
     return {
       totalStreams: Object.keys(cacheRef.current.streams).length,
@@ -337,11 +348,29 @@ export const useVideoCache = () => {
     };
   }, [isStreamExpired]);
 
+  /**
+   * Check if an episode has any in-flight API request (metadata or stream).
+   * Used by VideoFeedScreen to skip prefetch for episodes already being fetched.
+   */
+  const hasInflightRequest = useCallback((episodeId: number, languageCode?: string): boolean => {
+    const streamKey = `${episodeId}_${languageCode || 'default'}`;
+    return (
+      inflightMetadataRequests.current.has(episodeId) ||
+      inflightStreamRequests.current.has(streamKey)
+    );
+  }, []);
+
+  /** True when outstanding API calls exceed the given threshold (default: prefetch cap). */
+  const isOverCapacity = useCallback((threshold?: number): boolean => {
+    return outstandingCallCount >= (threshold ?? MAX_OUTSTANDING_CALLS);
+  }, []);
+
   return {
     // Core functions
     getStreamData,
     getMetadata,
     getCachedStream,
+    setCachedStream,
     getCachedMetadata,
 
     // Prefetch control
@@ -353,5 +382,9 @@ export const useVideoCache = () => {
     clearCache,
     removeCachedEpisode,
     getCacheStats,
+
+    // In-flight tracking
+    hasInflightRequest,
+    isOverCapacity,
   };
 };

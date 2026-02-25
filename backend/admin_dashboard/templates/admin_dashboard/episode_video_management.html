@@ -220,6 +220,11 @@
         100% { background-position: 0 0; }
     }
 
+    @keyframes spin {
+        0% { transform: rotate(0deg); }
+        100% { transform: rotate(360deg); }
+    }
+
     /* Processing overlay styles */
     .processing-overlay {
         position: absolute;
@@ -1318,81 +1323,26 @@ function pollLanguageVersionStatus(trackId, languageName) {
     const bunnyProgressText = document.getElementById(`track-${trackId}-bunny-progress-text`);
 
     const circumference = 2 * Math.PI * 26; // 163.36
-    let currentProgress = 0;
-
-    // Status messages with incremental progress (only grows, never shrinks)
-    const statusMessages = [
-        { message: 'Processing video...', submessage: 'Analyzing video format', targetProgress: 25 },
-        { message: 'Encoding video...', submessage: 'Creating optimized versions', targetProgress: 55 },
-        { message: 'Optimizing quality...', submessage: 'Preparing multiple resolutions', targetProgress: 80 },
-        { message: 'Almost ready...', submessage: 'Finalizing video processing', targetProgress: 95 }
-    ];
-
-    let messageIndex = 0;
     let pollCount = 0;
 
-    // Function to update progress ring (only allows forward progress)
-    function setProgress(percent) {
-        // Only update if new progress is greater than current (prevents backwards movement)
-        if (percent > currentProgress) {
-            const offset = circumference - (percent / 100) * circumference;
-            if (cfProgressCircle) {
-                cfProgressCircle.style.strokeDashoffset = offset;
-            }
-            if (bunnyProgressCircle) {
-                bunnyProgressCircle.style.strokeDashoffset = offset;
-            }
-            if (cfProgressText) {
-                cfProgressText.textContent = Math.round(percent) + '%';
-            }
-            if (bunnyProgressText) {
-                bunnyProgressText.textContent = Math.round(percent) + '%';
-            }
-            currentProgress = percent;
-        }
+    if (cfMessageEl) {
+        cfMessageEl.textContent = 'Processing video...';
+        cfSubmessageEl.textContent = 'This may take a few minutes';
+    }
+    if (bunnyMessageEl) {
+        bunnyMessageEl.textContent = 'Processing video...';
+        bunnySubmessageEl.textContent = 'This may take a few minutes';
     }
 
-    // Initial progress (start from 0)
-    setProgress(0);
+    const cfProgressContainer = document.querySelector(`#track-${trackId}-cloudflare-processing-overlay .progress-ring-container`);
+    const bunnyProgressContainer = document.querySelector(`#track-${trackId}-bunny-processing-overlay .progress-ring-container`);
 
-    // Update message with fade effect and incremental progress
-    function updateStatusMessage() {
-        const currentMsg = statusMessages[messageIndex % statusMessages.length];
-
-        // Animate progress to target (only if greater than current)
-        setProgress(currentMsg.targetProgress);
-
-        // Update both Cloudflare and Bunny overlays
-        if (cfMessageEl) {
-            cfMessageEl.style.opacity = '0.5';
-            cfSubmessageEl.style.opacity = '0.5';
-            setTimeout(() => {
-                cfMessageEl.textContent = currentMsg.message;
-                cfSubmessageEl.textContent = currentMsg.submessage;
-                cfMessageEl.style.opacity = '1';
-                cfSubmessageEl.style.opacity = '1';
-            }, 300);
-        }
-
-        if (bunnyMessageEl) {
-            bunnyMessageEl.style.opacity = '0.5';
-            bunnySubmessageEl.style.opacity = '0.5';
-            setTimeout(() => {
-                bunnyMessageEl.textContent = currentMsg.message;
-                bunnySubmessageEl.textContent = currentMsg.submessage;
-                bunnyMessageEl.style.opacity = '1';
-                bunnySubmessageEl.style.opacity = '1';
-            }, 300);
-        }
-
-        messageIndex++;
+    if (cfProgressContainer) {
+        cfProgressContainer.innerHTML = '<div class="spinner-border text-primary" role="status"><span class="visually-hidden">Loading...</span></div>';
     }
-
-    // Initial message
-    updateStatusMessage();
-
-    // Update message every 4 seconds
-    const messageInterval = setInterval(updateStatusMessage, 4000);
+    if (bunnyProgressContainer) {
+        bunnyProgressContainer.innerHTML = '<div class="spinner-border text-primary" role="status"><span class="visually-hidden">Loading...</span></div>';
+    }
 
     const interval = setInterval(() => {
         pollCount++;
@@ -1410,21 +1360,14 @@ function pollLanguageVersionStatus(trackId, languageName) {
 
                 if (status === 'ready') {
                     clearInterval(interval);
-                    clearInterval(messageInterval);
+                    const cfProgressContainer = document.querySelector(`#track-${trackId}-cloudflare-processing-overlay .progress-ring-container`);
+                    const bunnyProgressContainer = document.querySelector(`#track-${trackId}-bunny-processing-overlay .progress-ring-container`);
 
-                    // Animate to 100% completion
-                    setProgress(100);
-
-                    // Add completed styling (green)
-                    if (cfProgressCircle) cfProgressCircle.classList.add('completed');
-                    if (cfProgressText) {
-                        cfProgressText.classList.add('completed');
-                        cfProgressText.textContent = '';
+                    if (cfProgressContainer) {
+                        cfProgressContainer.innerHTML = '<i class="fas fa-check-circle fa-3x text-primary"></i>';
                     }
-                    if (bunnyProgressCircle) bunnyProgressCircle.classList.add('completed');
-                    if (bunnyProgressText) {
-                        bunnyProgressText.classList.add('completed');
-                        bunnyProgressText.textContent = '';
+                    if (bunnyProgressContainer) {
+                        bunnyProgressContainer.innerHTML = '<i class="fas fa-check-circle fa-3x text-primary"></i>';
                     }
 
                     // Show final success message
@@ -1442,7 +1385,6 @@ function pollLanguageVersionStatus(trackId, languageName) {
                     safeReload(1000);
                 } else if (status === 'failed' || status === 'error') {
                     clearInterval(interval);
-                    clearInterval(messageInterval);
 
                     // Hide processing overlays on failure
                     const cfProcessingOverlay = document.getElementById(`track-${trackId}-cloudflare-processing-overlay`);
@@ -1464,7 +1406,6 @@ function pollLanguageVersionStatus(trackId, languageName) {
     // Stop polling after 10 minutes
     setTimeout(() => {
         clearInterval(interval);
-        clearInterval(messageInterval);
         safeReload(0);
     }, 600000);
 }

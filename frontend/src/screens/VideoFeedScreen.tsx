@@ -1,21 +1,25 @@
-import React, { useEffect } from 'react';
-import { FlatList, Dimensions, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useRoute } from '@react-navigation/native';
+import React, { useEffect, useMemo } from 'react';
+import { FlatList, Dimensions, View, ActivityIndicator, Image, StyleSheet } from 'react-native';
+import { useRoute, useIsFocused, useNavigation } from '@react-navigation/native';
+import { useTranslation } from 'react-i18next';
 import { useScreenAnalytics } from '../hooks/useAnalytics';
 import { useErrorHandling } from '../hooks/useErrorHandling';
 import NetworkErrorFallback from '../components/NetworkErrorFallback';
 import ErrorBoundary from '../components/ErrorBoundary';
 import { useLiveNotification } from '../contexts/LiveNotificationContext';
+import { useUserPreferences } from '../contexts/UserPreferencesContext';
 
 // Custom hooks for separation of concerns
 import { useEpisodeData } from '../hooks/useEpisodeData';
 import { useVideoCache } from '../hooks/useVideoCache';
 import { useVideoFeedNavigation } from '../hooks/useVideoFeedNavigation';
 import { useVideoFeedAnalytics } from '../hooks/useVideoFeedAnalytics';
+import { homeCacheService } from '../services/cache';
+import { MAX_OUTSTANDING_CALLS_ACTIVE } from '../hooks/useVideoCache';
 
 // Memoized components
 import VideoFeedItem from '../components/VideoFeedItem';
+import BoundaryPage from '../components/BoundaryPage';
 
 const { height } = Dimensions.get('window');
 
@@ -29,17 +33,20 @@ type RouteParams = {
 
 const VideoFeedScreen: React.FC = () => {
   const route = useRoute();
-  const {
-    showId,
-    episodeId: selectedEpisodeId,
-    rewindSeconds,
-    isBookmarked,
-  } = route.params as RouteParams;
-  const insets = useSafeAreaInsets();
-  const safeHeight = height - insets.top - insets.bottom;
+  const navigation = useNavigation();
+  const isFocused = useIsFocused();
+  const { t } = useTranslation();
+
+  const params = route.params as RouteParams | undefined;
+  const showId = params?.showId ?? 0;
+  const { episodeId: selectedEpisodeId, rewindSeconds, isBookmarked } = params || {};
+  const safeHeight = height;
 
   // Live notification context for auto-play support
   const { requestAutoPlay } = useLiveNotification();
+
+  // User language preference for language-aware prefetch
+  const { selectedLanguage } = useUserPreferences();
 
   // Initialize analytics
   useScreenAnalytics('VideoFeedScreen', { showId, selectedEpisodeId });
@@ -56,7 +63,7 @@ const VideoFeedScreen: React.FC = () => {
     isBookmarked: boolean;
   } | null>(
     // Initialize with navigation hint if coming from My List
-    isBookmarked !== undefined ? { showId, isBookmarked } : null
+    isBookmarked !== undefined && showId ? { showId, isBookmarked } : null
   );
 
   // Data management hooks
@@ -67,6 +74,8 @@ const VideoFeedScreen: React.FC = () => {
     isLoadingPlayback,
     refreshEpisodes,
     refreshPlaybackData,
+    markEpisodeUnlocked,
+    reconcileUnlock,
     setPlaybackData,
   } = useEpisodeData(showId, selectedEpisodeId);
 
@@ -74,10 +83,13 @@ const VideoFeedScreen: React.FC = () => {
   const {
     getStreamData,
     getCachedStream,
+    setCachedStream,
     getMetadata,
     getCachedMetadata,
     prefetchNextEpisodes,
     prefetchStreamForNextEpisode,
+    hasInflightRequest,
+    isOverCapacity,
   } = useVideoCache();
 
   // Early playback data fetch for selected episode (before episodes list loads)
@@ -115,19 +127,15 @@ const VideoFeedScreen: React.FC = () => {
   // Includes scroll restriction to prevent swiping to next episode when current is locked
   const {
     activeIndex,
-    hasOpenModal,
-    setHasOpenModal,
-    isPinching,
-    handlePinchStart,
-    handlePinchEnd,
+    isPinchingShared,
+    pinchAllowedShared,
+    handleVideoLoaded,
     flatListRef,
     handleSelectEpisode,
     onViewableItemsChanged,
     viewabilityConfig,
     isInitializing,
     onScroll,
-    onScrollBeginDrag,
-    onScrollEndDrag,
     onMomentumScrollEnd,
   } = useVideoFeedNavigation(episodes, selectedEpisodeId);
 
@@ -158,7 +166,9 @@ const VideoFeedScreen: React.FC = () => {
   }, [selectedEpisodeId, rewindSeconds, requestAutoPlay]);
 
   // Fetch playback data for visible episode - CRITICAL FOR STREAM LOADING
-  // Uses cache to prevent duplicate API calls
+  // Uses cache to prevent duplicate API calls.
+  // When many calls are outstanding (fast scroll), delays 1s so earlier calls can settle
+  // and the user can land on a final episode before we fire another request.
   useEffect(() => {
     if (episodes.length === 0) return;
 
@@ -184,17 +194,28 @@ const VideoFeedScreen: React.FC = () => {
       return;
     }
 
-    // Fetch and cache (also populates playbackData via cache)
-    getMetadata(episodeId)
-      .then((metadata) => {
-        setPlaybackData((prev) => ({
-          ...prev,
-          [episodeId]: metadata,
-        }));
-      })
-      .catch((error) => {
-        console.error(`Failed to fetch metadata for episode ${episodeId}:`, error);
-      });
+    const doFetch = () => {
+      getMetadata(episodeId)
+        .then((metadata) => {
+          setPlaybackData((prev) => ({
+            ...prev,
+            [episodeId]: metadata,
+          }));
+        })
+        .catch((error) => {
+          console.error(`Failed to fetch metadata for episode ${episodeId}:`, error);
+        });
+    };
+
+    // If many calls outstanding (user scrolling fast), wait 1s for them to settle.
+    // Uses higher threshold (8) than prefetch (5) so active video is less aggressive
+    // to throttle but still avoids piling on during rapid scroll.
+    if (isOverCapacity(MAX_OUTSTANDING_CALLS_ACTIVE)) {
+      const timer = setTimeout(doFetch, 1000);
+      return () => clearTimeout(timer);
+    }
+
+    doFetch();
   }, [
     episodes,
     activeIndex,
@@ -204,7 +225,151 @@ const VideoFeedScreen: React.FC = () => {
     setPlaybackData,
     isInitializing,
     selectedEpisodeId,
+    isOverCapacity,
   ]);
+
+  // Detect stale lock status: if playback metadata says has_access but the cached
+  // episode list still has locked: true (e.g. unlocked on another device), bust the
+  // MMKV cache and reconcile React state so the unlock modal doesn't flash.
+  useEffect(() => {
+    for (const ep of episodes) {
+      if (ep.locked && playbackData[ep.id]?.has_access === true) {
+        reconcileUnlock(ep.id);
+      }
+    }
+  }, [episodes, playbackData, reconcileUnlock]);
+
+  // Prefetch metadata + stream URL for adjacent episodes when active index changes.
+  // Settle-then-expand: immediately prefetch only the current episode's data,
+  // then after 1s (if user is still on the same item) expand to neighbors.
+  // Skips episodes with in-flight requests and blocks all new calls when >5 outstanding.
+  const prefetchForIndices = React.useCallback(
+    (indices: number[]) => {
+      for (const idx of indices) {
+        if (idx < 0 || idx >= episodes.length) continue;
+
+        const ep = episodes[idx];
+        if (!ep || ep.locked) continue;
+
+        // Skip if we already have playback data with stream info
+        if (playbackData[ep.id]?.stream_data?.stream_url) continue;
+
+        // Skip if there's already an in-flight request for this episode
+        if (hasInflightRequest(ep.id, selectedLanguage)) continue;
+
+        // Block all new calls when too many are outstanding
+        if (isOverCapacity()) return;
+
+        // Check cache first for metadata
+        const cachedMeta = getCachedMetadata(ep.id);
+        if (cachedMeta) {
+          if (!playbackData[ep.id]) {
+            setPlaybackData((prev) => ({ ...prev, [ep.id]: cachedMeta }));
+          }
+          if (cachedMeta.has_access) {
+            const cachedStream = getCachedStream(ep.id, selectedLanguage);
+            if (!cachedStream) {
+              getStreamData(ep.id, selectedLanguage).catch(() => {});
+            }
+          }
+          continue;
+        }
+
+        // Fetch metadata, then stream URL if accessible (language-aware)
+        getMetadata(ep.id)
+          .then((meta) => {
+            setPlaybackData((prev) => ({ ...prev, [ep.id]: meta }));
+            if (meta?.has_access) {
+              getStreamData(ep.id, selectedLanguage).catch(() => {});
+            }
+          })
+          .catch(() => {});
+      }
+    },
+    [
+      episodes,
+      playbackData,
+      selectedLanguage,
+      hasInflightRequest,
+      isOverCapacity,
+      getCachedMetadata,
+      getCachedStream,
+      getMetadata,
+      getStreamData,
+      setPlaybackData,
+    ]
+  );
+
+  useEffect(() => {
+    if (episodes.length === 0) return;
+    if (isInitializing) return;
+
+    // Immediate: prefetch only the current episode (no neighbors)
+    prefetchForIndices([activeIndex]);
+
+    // After 1s settle: expand to neighbors if still on the same item
+    const settleTimer = setTimeout(() => {
+      prefetchForIndices([activeIndex - 1, activeIndex + 1, activeIndex + 2, activeIndex + 3]);
+    }, 1000);
+
+    return () => clearTimeout(settleTimer);
+  }, [activeIndex, episodes, isInitializing, prefetchForIndices]);
+
+  // Optimistic continue watching update: when the active episode changes,
+  // update the cached Continue Watching data so HomeScreen immediately shows
+  // the current episode number (persists until the next backend refresh).
+  // Also inserts new shows not yet in continue watching cache.
+  // Show metadata is resolved from HomeCacheService's in-memory cache.
+  useEffect(() => {
+    if (episodes.length === 0 || isInitializing) return;
+
+    const activeEpisode = episodes[activeIndex];
+    if (!activeEpisode) return;
+
+    homeCacheService.optimisticUpdateNextEpisode(showId, {
+      episode_id: activeEpisode.id,
+      episode_number: activeEpisode.episode_number ?? activeIndex + 1,
+      episode_title: activeEpisode.title || activeEpisode.name || '',
+      season_number: activeEpisode.season_number,
+    });
+  }, [activeIndex, episodes, showId, isInitializing]);
+
+  // Optimistic Watch Again update: when the user reaches the last episode,
+  // insert/update the show in the Watch Again cache so HomeScreen shows it immediately.
+  // Show metadata is resolved from HomeCacheService's in-memory cache.
+  useEffect(() => {
+    if (episodes.length === 0 || isInitializing) return;
+    // Only trigger when on the last episode
+    if (activeIndex !== episodes.length - 1) return;
+
+    const firstEpisode = episodes[0];
+    if (!firstEpisode) return;
+
+    homeCacheService.optimisticUpdateWatchAgain(
+      showId,
+      {
+        episode_id: firstEpisode.id,
+        episode_number: firstEpisode.episode_number ?? 1,
+        episode_title: firstEpisode.title || firstEpisode.name || '',
+        season_number: firstEpisode.season_number,
+      },
+      episodes.length
+    );
+  }, [activeIndex, episodes, showId, isInitializing]);
+
+  React.useEffect(() => {
+    if (!showId || showId === 0) {
+      console.error('[VideoFeedScreen] Missing required showId parameter, redirecting to Home');
+      navigation.reset({
+        index: 0,
+        routes: [{ name: 'Root' as never }],
+      });
+    }
+  }, [showId, navigation]);
+
+  if (!showId || showId === 0) {
+    return null;
+  }
 
   // Enhanced select episode handler with analytics
   const handleSelectEpisodeWithAnalytics = (episodeId: number) => {
@@ -243,6 +408,10 @@ const VideoFeedScreen: React.FC = () => {
     return [];
   }, [episodes, selectedEpisodeId]);
 
+  // When screen is not focused (user navigated away), no episode should be active.
+  // This ensures video playback pauses when leaving VideoFeedScreen.
+  const effectiveActiveIndex = isFocused ? activeIndex : -1;
+
   // Render item function using memoized component
   const renderItem = ({ item, index }: { item: any; index: number }) => {
     // Use early playback data if available for the selected episode
@@ -253,13 +422,14 @@ const VideoFeedScreen: React.FC = () => {
       <VideoFeedItem
         episode={item}
         index={index}
-        activeIndex={activeIndex}
+        activeIndex={effectiveActiveIndex}
         episodes={displayEpisodes}
         onSelectEpisode={handleSelectEpisodeWithAnalytics}
         onRefreshEpisodes={refreshEpisodes}
-        onModalStateChange={setHasOpenModal}
-        onPinchStart={handlePinchStart}
-        onPinchEnd={handlePinchEnd}
+        markEpisodeUnlocked={markEpisodeUnlocked}
+        isPinchingShared={isPinchingShared}
+        pinchAllowedShared={pinchAllowedShared}
+        onVideoLoaded={handleVideoLoaded}
         episodePlayback={episodePlaybackData}
         refreshPlaybackData={refreshPlaybackData}
         isLoadingEpisodes={isLoading}
@@ -267,6 +437,7 @@ const VideoFeedScreen: React.FC = () => {
         isInitializing={isInitializing}
         getStreamData={getStreamData}
         getCachedStream={getCachedStream}
+        setCachedStream={setCachedStream}
         getMetadata={getMetadata}
         getCachedMetadata={getCachedMetadata}
         prefetchNextEpisodes={prefetchNextEpisodes}
@@ -286,6 +457,30 @@ const VideoFeedScreen: React.FC = () => {
     return index >= 0 ? index : 0;
   }, [selectedEpisodeId, displayEpisodes]);
 
+  const boundaryHeight = safeHeight;
+
+  const ListHeader = useMemo(
+    () => (
+      <BoundaryPage
+        height={boundaryHeight}
+        message={t('video_feed.boundary_start')}
+        position="header"
+      />
+    ),
+    [boundaryHeight, t]
+  );
+
+  const ListFooter = useMemo(
+    () => (
+      <BoundaryPage
+        height={boundaryHeight}
+        message={t('video_feed.boundary_end')}
+        position="footer"
+      />
+    ),
+    [boundaryHeight, t]
+  );
+
   // Always show FlatList (even with placeholder) so loader appears immediately
   const shouldRenderFlatList = displayEpisodes.length > 0;
 
@@ -296,27 +491,24 @@ const VideoFeedScreen: React.FC = () => {
           ref={flatListRef}
           data={displayEpisodes}
           keyExtractor={(item) => item.id.toString()}
-          pagingEnabled={!hasOpenModal && !isPinching}
-          scrollEnabled={!hasOpenModal && !isPinching && displayEpisodes.length > 1}
-          snapToAlignment="start"
-          decelerationRate="fast"
-          disableIntervalMomentum={true}
+          pagingEnabled={true}
           showsVerticalScrollIndicator={false}
           style={{ flex: 1, backgroundColor: 'black' }}
           renderItem={renderItem}
           onViewableItemsChanged={onViewableItemsChanged}
           viewabilityConfig={viewabilityConfig}
           onScroll={onScroll}
-          onScrollBeginDrag={onScrollBeginDrag}
-          onScrollEndDrag={onScrollEndDrag}
           onMomentumScrollEnd={onMomentumScrollEnd}
           scrollEventThrottle={16}
+          ListHeaderComponent={ListHeader}
+          ListFooterComponent={ListFooter}
           getItemLayout={(_, i) => ({
             length: safeHeight,
-            offset: safeHeight * i,
+            offset: boundaryHeight + safeHeight * i,
             index: i,
           })}
           initialScrollIndex={initialScrollIndex}
+          contentOffset={{ x: 0, y: boundaryHeight }}
           // FIXED VIRTUALIZATION SETTINGS:
           initialNumToRender={3} // Render 3 episodes initially (current + adjacent)
           maxToRenderPerBatch={2} // Render 2 episodes per batch
@@ -327,15 +519,42 @@ const VideoFeedScreen: React.FC = () => {
           onScrollToIndexFailed={(info) => {
             setTimeout(() => {
               flatListRef.current?.scrollToOffset({
-                offset: safeHeight * info.index,
+                offset: boundaryHeight + safeHeight * info.index,
                 animated: false,
               });
             }, 100);
           }}
         />
-      ) : null}
+      ) : (
+        <View style={feedStyles.loadingContainer}>
+          {homeCacheService.getShowThumbnail(showId) ? (
+            <Image
+              source={{ uri: homeCacheService.getShowThumbnail(showId) }}
+              style={feedStyles.loadingThumbnail}
+              resizeMode="cover"
+            />
+          ) : null}
+          <ActivityIndicator size="large" color="white" style={feedStyles.loadingSpinner} />
+        </View>
+      )}
     </ErrorBoundary>
   );
 };
+
+const feedStyles = StyleSheet.create({
+  loadingContainer: {
+    flex: 1,
+    backgroundColor: 'black',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  loadingThumbnail: {
+    ...StyleSheet.absoluteFillObject,
+    opacity: 0.4,
+  },
+  loadingSpinner: {
+    position: 'absolute',
+  },
+});
 
 export default VideoFeedScreen;

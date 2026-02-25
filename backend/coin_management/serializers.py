@@ -64,6 +64,7 @@ class CoinSpendSerializer(serializers.Serializer):
 
     episode_id = serializers.IntegerField()
     amount = serializers.IntegerField(min_value=1)
+    language_code = serializers.CharField(max_length=10, required=False, default=None)
 
     def validate_episode_id(self, value):
         from contents.models import Episode

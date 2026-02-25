@@ -10,6 +10,7 @@ import {
   Dimensions,
 } from 'react-native';
 import * as Haptics from 'expo-haptics';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../contexts/ThemeContext';
 
 type Props = {
@@ -54,6 +55,7 @@ const BottomSheet: React.FC<Props> = ({
   enableHaptics = true,
 }) => {
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
   const defaultBackgroundColor = backgroundColor || colors.background.primary;
   const defaultBackdropColor = backdropColor || 'rgba(0, 0, 0, 0.01)';
   // Calculate effective height - percentage takes precedence
@@ -219,6 +221,7 @@ const BottomSheet: React.FC<Props> = ({
           style={[
             styles.container,
             {
+              paddingBottom: Math.max(insets.bottom, 16),
               backgroundColor: defaultBackgroundColor,
               // Fixed height when heightPercentage is set
               // Dynamic height (content-based) when maxHeightPercentage is set
@@ -264,7 +267,6 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 20,
     paddingHorizontal: 20,
     paddingTop: 12,
-    paddingBottom: 35,
     width: '100%',
     zIndex: 1001,
   },

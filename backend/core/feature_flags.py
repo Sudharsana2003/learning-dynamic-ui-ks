@@ -191,3 +191,41 @@ def get_feature_flag_stats():
         "demo_only": flags.filter(scope=FeatureFlag.SCOPE_DEMO_ONLY).count(),
         "non_demo": flags.filter(scope=FeatureFlag.SCOPE_NON_DEMO).count(),
     }
+
+
+def get_feature_config(flag_key: str, user=None) -> dict | None:
+    """
+    Get full feature flag configuration.
+
+    Example:
+        config = get_feature_config('app_integrity_strict_mode', user)
+        if config and config['enabled']:
+            # Feature is enabled
+    """
+    from core.models import FeatureFlag
+
+    try:
+        flag = FeatureFlag.objects.get(key=flag_key)
+    except FeatureFlag.DoesNotExist:
+        logger.debug(f"Feature flag '{flag_key}' not found")
+        return None
+
+    is_enabled = _evaluate_flag(flag_key, user)
+
+    return {
+        "enabled": is_enabled,
+        "scope": flag.scope,
+        "allow_posthog_override": flag.allow_posthog_override,
+    }
+
+
+def get_multiple_features(flag_keys: list[str], user=None) -> dict:
+    """
+    Get multiple feature configs in one call (for mobile app startup).
+    """
+    result = {}
+    for key in flag_keys:
+        config = get_feature_config(key, user)
+        if config:
+            result[key] = config
+    return result

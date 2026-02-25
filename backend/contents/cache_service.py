@@ -208,10 +208,13 @@ class ContentCacheService(BaseCacheService):
         try:
             show = Show.objects.get(id=show_id)
 
-            # Count episodes
+            # Count episodes (exclude inactive seasons)
+            from django.db.models import Q
+
             episode_count = Episode.objects.filter(
-                show_id=show_id,
-                is_active=True,
+                Q(show_id=show_id),
+                Q(is_active=True),
+                Q(season__isnull=True) | Q(season__is_active=True),
             ).count()
 
             # Calculate total views (if ViewEvent model exists)
