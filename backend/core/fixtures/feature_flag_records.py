@@ -47,4 +47,13 @@ feature_flag_records = [
         "scope": "global",
         "allow_posthog_override": True,
     },
+    {
+        "key": "enable_auto_reserved_show_notifications",
+        "enabled": True,
+        "description": (
+            "Automatically send notifications to users when reserved shows are released. "
+        ),
+        "scope": "global",
+        "allow_posthog_override": False,
+    },
 ]
