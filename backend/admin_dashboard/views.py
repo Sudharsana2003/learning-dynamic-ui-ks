@@ -19,12 +19,15 @@ from analytics.services import AnalyticsService
 from contents.bunny_stream_utils import BunnyStreamClient
 from contents.models import Episode, Genre, Season, Show
 from core.posthog_client import capture_event
+from daily_checkin.models import CheckInHistory, CheckInRewardConfig, CheckInStreak
 from language.models import Language
+from rewards.models import RewardTask, UserRewardClaim
 from user_management.models import CustomUser
 
 from .permissions import (
     check_role_permission,
     requires_any_cms_role,
+    requires_coin_admin,
     requires_coin_manager,
     requires_coin_permission,
     requires_coin_reader,
@@ -7353,6 +7356,685 @@ def app_version_delete(request, config_id):
         messages.error(request, f"Error deleting config: {str(e)}")
 
     return redirect("admin_dashboard:app_version_list")
+
+
+# ============================================================================
+# REWARD TASK MANAGEMENT
+# ============================================================================
+
+
+@login_required
+@requires_coin_reader
+def reward_task_list(request):
+    """List all reward tasks with stats - Coin Reader+ access"""
+    from django.db.models import Count, Q
+
+    tasks = RewardTask.objects.all().order_by("id")
+
+    # Annotate with claim counts
+    tasks = tasks.annotate(total_claims=Count("user_claims"))
+
+    # Search
+    search_query = request.GET.get("search", "").strip()
+    if search_query:
+        tasks = tasks.filter(
+            Q(task_type__icontains=search_query) | Q(title__icontains=search_query)
+        )
+
+    # Filter by frequency
+    frequency_filter = request.GET.get("frequency", "").strip()
+    if frequency_filter:
+        tasks = tasks.filter(frequency=frequency_filter)
+
+    # Filter by active status
+    status_filter = request.GET.get("status", "").strip()
+    if status_filter == "active":
+        tasks = tasks.filter(is_active=True)
+    elif status_filter == "inactive":
+        tasks = tasks.filter(is_active=False)
+
+    # Pagination
+    paginator = Paginator(tasks, 20)
+    page_number = request.GET.get("page")
+    tasks = paginator.get_page(page_number)
+
+    context = {
+        "tasks": tasks,
+        "total_tasks": RewardTask.objects.count(),
+        "active_tasks": RewardTask.objects.filter(is_active=True).count(),
+        "inactive_tasks": RewardTask.objects.filter(is_active=False).count(),
+        "total_claims": UserRewardClaim.objects.count(),
+        "search_query": search_query,
+        "frequency_filter": frequency_filter,
+        "status_filter": status_filter,
+    }
+
+    return render(request, "admin_dashboard/rewards/task_list.html", context)
+
+
+@login_required
+@requires_coin_manager
+def reward_task_create(request):
+    """Create new reward task - Coin Manager+ access"""
+    if request.method == "POST":
+        from admin_dashboard.validators import FormValidator
+
+        validator = FormValidator(request.POST)
+        validator.required("task_type", "Task Type")
+        validator.max_length("task_type", 50, "Task Type")
+        validator.unique("task_type", RewardTask, label="Task Type")
+        validator.required("title", "Title")
+        validator.max_length("title", 200, "Title")
+        validator.required("coin_reward", "Coin Reward")
+        validator.integer("coin_reward", "Coin Reward")
+        validator.min_value("coin_reward", 1, "Coin Reward")
+        validator.required("frequency", "Frequency")
+        validator.choice("frequency", ["once", "daily", "weekly"], "Frequency")
+        validator.optional("external_url")
+        if request.POST.get("external_url"):
+            validator.url("external_url", "External URL")
+        validator.boolean("is_active")
+
+        if not validator.is_valid():
+            validator.render_errors(request)
+            return render(
+                request,
+                "admin_dashboard/rewards/task_form.html",
+                {
+                    "form_data": request.POST,
+                    "mode": "create",
+                    "frequency_choices": [
+                        ("once", "Once"),
+                        ("daily", "Daily"),
+                        ("weekly", "Weekly"),
+                    ],
+                },
+            )
+
+        try:
+            task = RewardTask.objects.create(
+                task_type=validator.cleaned_data["task_type"],
+                title=validator.cleaned_data["title"],
+                coin_reward=validator.cleaned_data["coin_reward"],
+                frequency=validator.cleaned_data["frequency"],
+                external_url=validator.cleaned_data.get("external_url") or "",
+                is_active=validator.cleaned_data.get("is_active", True),
+            )
+
+            # Track in PostHog
+            capture_event(
+                request.user.id,
+                "cms_reward_task_created",
+                {
+                    "task_id": task.id,
+                    "task_type": task.task_type,
+                    "coin_reward": task.coin_reward,
+                    "frequency": task.frequency,
+                },
+            )
+
+            messages.success(
+                request, f'Reward task "{task.title}" created successfully!'
+            )
+            return redirect("admin_dashboard:reward_task_detail", task_id=task.id)
+        except Exception as e:
+            logger.error(f"Error creating reward task: {str(e)}")
+            messages.error(request, f"Error creating task: {str(e)}")
+
+    context = {
+        "mode": "create",
+        "frequency_choices": [
+            ("once", "Once"),
+            ("daily", "Daily"),
+            ("weekly", "Weekly"),
+        ],
+    }
+    return render(request, "admin_dashboard/rewards/task_form.html", context)
+
+
+@login_required
+@requires_coin_admin
+def reward_task_edit(request, task_id):
+    """Edit reward task - Coin Admin access"""
+    task = get_object_or_404(RewardTask, id=task_id)
+
+    if request.method == "POST":
+        from admin_dashboard.validators import FormValidator
+
+        validator = FormValidator(request.POST, instance=task)
+        validator.required("task_type", "Task Type")
+        validator.max_length("task_type", 50, "Task Type")
+        validator.unique("task_type", RewardTask, label="Task Type")
+        validator.required("title", "Title")
+        validator.max_length("title", 200, "Title")
+        validator.required("coin_reward", "Coin Reward")
+        validator.integer("coin_reward", "Coin Reward")
+        validator.min_value("coin_reward", 1, "Coin Reward")
+        validator.required("frequency", "Frequency")
+        validator.choice("frequency", ["once", "daily", "weekly"], "Frequency")
+        validator.optional("external_url")
+        if request.POST.get("external_url"):
+            validator.url("external_url", "External URL")
+        validator.boolean("is_active")
+
+        if not validator.is_valid():
+            validator.render_errors(request)
+            return render(
+                request,
+                "admin_dashboard/rewards/task_form.html",
+                {
+                    "form_data": request.POST,
+                    "task": task,
+                    "mode": "edit",
+                    "frequency_choices": [
+                        ("once", "Once"),
+                        ("daily", "Daily"),
+                        ("weekly", "Weekly"),
+                    ],
+                },
+            )
+
+        try:
+            task.task_type = validator.cleaned_data["task_type"]
+            task.title = validator.cleaned_data["title"]
+            task.coin_reward = validator.cleaned_data["coin_reward"]
+            task.frequency = validator.cleaned_data["frequency"]
+            task.external_url = validator.cleaned_data.get("external_url") or ""
+            task.is_active = validator.cleaned_data.get("is_active", True)
+            task.save()
+
+            # Track in PostHog
+            capture_event(
+                request.user.id,
+                "cms_reward_task_updated",
+                {
+                    "task_id": task.id,
+                    "task_type": task.task_type,
+                    "coin_reward": task.coin_reward,
+                },
+            )
+
+            messages.success(
+                request, f'Reward task "{task.title}" updated successfully!'
+            )
+            return redirect("admin_dashboard:reward_task_detail", task_id=task.id)
+        except Exception as e:
+            logger.error(f"Error updating reward task: {str(e)}")
+            messages.error(request, f"Error updating task: {str(e)}")
+
+    context = {
+        "task": task,
+        "mode": "edit",
+        "frequency_choices": [
+            ("once", "Once"),
+            ("daily", "Daily"),
+            ("weekly", "Weekly"),
+        ],
+    }
+    return render(request, "admin_dashboard/rewards/task_form.html", context)
+
+
+@login_required
+@requires_coin_reader
+def reward_task_detail(request, task_id):
+    """View reward task details with claim statistics - Coin Reader+ access"""
+    task = get_object_or_404(RewardTask, id=task_id)
+
+    # Get recent claims
+    recent_claims = task.user_claims.select_related("user").order_by("-claimed_at")[:10]
+
+    # Stats
+    from django.db.models import Sum
+
+    total_claims = task.user_claims.count()
+    unique_users = task.user_claims.values("user").distinct().count()
+    total_coins_disbursed = (
+        task.user_claims.aggregate(total=Sum("coins_earned"))["total"] or 0
+    )
+
+    context = {
+        "task": task,
+        "recent_claims": recent_claims,
+        "total_claims": total_claims,
+        "unique_users": unique_users,
+        "total_coins_disbursed": total_coins_disbursed,
+    }
+
+    return render(request, "admin_dashboard/rewards/task_detail.html", context)
+
+
+@login_required
+@requires_coin_admin
+@require_http_methods(["POST"])
+def reward_task_delete(request, task_id):
+    """Delete reward task - Coin Admin access"""
+    task = get_object_or_404(RewardTask, id=task_id)
+
+    # Check if task has claims
+    if task.user_claims.exists():
+        messages.error(
+            request,
+            f'Cannot delete "{task.title}" - it has {task.user_claims.count()} claims. '
+            "Deactivate instead to preserve history.",
+        )
+        return redirect("admin_dashboard:reward_task_list")
+
+    try:
+        task_title = task.title
+        task.delete()
+        messages.success(request, f'Reward task "{task_title}" deleted successfully.')
+    except Exception as e:
+        logger.error(f"Error deleting reward task: {str(e)}")
+        messages.error(request, f"Error deleting task: {str(e)}")
+
+    return redirect("admin_dashboard:reward_task_list")
+
+
+@login_required
+@requires_coin_admin
+@require_http_methods(["POST"])
+def reward_task_toggle_active(request, task_id):
+    """Toggle task active status - Coin Admin access"""
+    task = get_object_or_404(RewardTask, id=task_id)
+
+    task.is_active = not task.is_active
+    task.save()
+
+    status = "activated" if task.is_active else "deactivated"
+    messages.success(request, f'Reward task "{task.title}" {status}.')
+
+    return redirect("admin_dashboard:reward_task_list")
+
+
+# ============================================================================
+# REWARD AUDIT VIEWS (Read-Only)
+# ============================================================================
+
+
+@login_required
+@requires_coin_reader
+def reward_claim_list(request):
+    """List all user reward claims - Coin Reader+ access"""
+    from django.db.models import Q, Sum
+
+    claims = UserRewardClaim.objects.select_related("user", "task").order_by(
+        "-claimed_at"
+    )
+
+    # Filters
+    task_filter = request.GET.get("task", "").strip()
+    if task_filter:
+        try:
+            claims = claims.filter(task_id=int(task_filter))
+        except ValueError:
+            pass
+
+    user_filter = request.GET.get("user", "").strip()
+    if user_filter:
+        claims = claims.filter(
+            Q(user__email__icontains=user_filter)
+            | Q(user__username__icontains=user_filter)
+        )
+
+    date_from = request.GET.get("date_from", "").strip()
+    date_to = request.GET.get("date_to", "").strip()
+    if date_from:
+        claims = claims.filter(claimed_at__date__gte=date_from)
+    if date_to:
+        claims = claims.filter(claimed_at__date__lte=date_to)
+
+    # Pagination
+    paginator = Paginator(claims, 20)
+    page_number = request.GET.get("page")
+    claims = paginator.get_page(page_number)
+
+    # Stats
+    total_claims = UserRewardClaim.objects.count()
+    total_coins = (
+        UserRewardClaim.objects.aggregate(total=Sum("coins_earned"))["total"] or 0
+    )
+    unique_users = UserRewardClaim.objects.values("user").distinct().count()
+
+    context = {
+        "claims": claims,
+        "total_claims": total_claims,
+        "total_coins": total_coins,
+        "unique_users": unique_users,
+        "tasks": RewardTask.objects.all(),
+        "task_filter": task_filter,
+        "user_filter": user_filter,
+        "date_from": date_from,
+        "date_to": date_to,
+    }
+
+    return render(request, "admin_dashboard/rewards/claim_list.html", context)
+
+
+@login_required
+@requires_coin_reader
+def reward_claim_detail(request, claim_id):
+    """View single reward claim - Coin Reader+ access"""
+    claim = get_object_or_404(
+        UserRewardClaim.objects.select_related("user", "task"), id=claim_id
+    )
+
+    # Get user's other claims for same task
+    related_claims = (
+        UserRewardClaim.objects.filter(user=claim.user, task=claim.task)
+        .exclude(id=claim.id)
+        .order_by("-claimed_at")[:5]
+    )
+
+    context = {
+        "claim": claim,
+        "related_claims": related_claims,
+    }
+
+    return render(request, "admin_dashboard/rewards/claim_detail.html", context)
+
+
+# ============================================================================
+# CHECK-IN REWARD CONFIGURATION
+# ============================================================================
+
+
+@login_required
+@requires_coin_reader
+def checkin_reward_list(request):
+    """List 7-day check-in reward configuration - Coin Reader+ access"""
+    from django.db.models import Sum
+
+    configs = CheckInRewardConfig.objects.all().order_by("day_number")
+
+    # Calculate totals
+    total_coins_per_week = sum(c.coin_reward for c in configs if c.is_active)
+    active_configs = configs.filter(is_active=True).count()
+
+    # Get usage stats
+    total_checkins = CheckInHistory.objects.count()
+    total_coins_disbursed = (
+        CheckInHistory.objects.aggregate(total=Sum("coins_earned"))["total"] or 0
+    )
+
+    context = {
+        "configs": configs,
+        "total_coins_per_week": total_coins_per_week,
+        "active_configs": active_configs,
+        "total_checkins": total_checkins,
+        "total_coins_disbursed": total_coins_disbursed,
+    }
+
+    return render(request, "admin_dashboard/checkin/reward_list.html", context)
+
+
+@login_required
+@requires_coin_manager
+def checkin_reward_create(request):
+    """Create new check-in reward config - Coin Manager+ access"""
+    if request.method == "POST":
+        from admin_dashboard.validators import FormValidator
+
+        validator = FormValidator(request.POST)
+        validator.required("day_number", "Day Number")
+        validator.integer("day_number", "Day Number")
+        validator.range("day_number", 1, 7, "Day Number")
+        validator.unique("day_number", CheckInRewardConfig, label="Day Number")
+        validator.required("coin_reward", "Coin Reward")
+        validator.integer("coin_reward", "Coin Reward")
+        validator.min_value("coin_reward", 0, "Coin Reward")
+        validator.boolean("is_active")
+
+        if not validator.is_valid():
+            validator.render_errors(request)
+            existing_days = set(
+                CheckInRewardConfig.objects.values_list("day_number", flat=True)
+            )
+            suggested_day = next(
+                (d for d in range(1, 8) if d not in existing_days), None
+            )
+            return render(
+                request,
+                "admin_dashboard/checkin/reward_form.html",
+                {
+                    "form_data": request.POST,
+                    "mode": "create",
+                    "suggested_day": suggested_day,
+                },
+            )
+
+        try:
+            config = CheckInRewardConfig.objects.create(
+                day_number=validator.cleaned_data["day_number"],
+                coin_reward=validator.cleaned_data["coin_reward"],
+                is_active=validator.cleaned_data.get("is_active", True),
+            )
+
+            # Track in PostHog
+            capture_event(
+                request.user.id,
+                "cms_checkin_config_created",
+                {
+                    "config_id": config.id,
+                    "day_number": config.day_number,
+                    "coin_reward": config.coin_reward,
+                },
+            )
+
+            messages.success(request, f"Day {config.day_number} reward config created!")
+            return redirect("admin_dashboard:checkin_reward_list")
+        except Exception as e:
+            logger.error(f"Error creating check-in config: {str(e)}")
+            messages.error(request, f"Error creating config: {str(e)}")
+
+    # Suggest next missing day
+    existing_days = set(
+        CheckInRewardConfig.objects.values_list("day_number", flat=True)
+    )
+    suggested_day = next((d for d in range(1, 8) if d not in existing_days), None)
+
+    context = {
+        "mode": "create",
+        "suggested_day": suggested_day,
+    }
+    return render(request, "admin_dashboard/checkin/reward_form.html", context)
+
+
+@login_required
+@requires_coin_admin
+def checkin_reward_edit(request, config_id):
+    """Edit check-in reward config - Coin Admin access"""
+    config = get_object_or_404(CheckInRewardConfig, id=config_id)
+
+    if request.method == "POST":
+        from admin_dashboard.validators import FormValidator
+
+        validator = FormValidator(request.POST, instance=config)
+        validator.required("day_number", "Day Number")
+        validator.integer("day_number", "Day Number")
+        validator.range("day_number", 1, 7, "Day Number")
+        validator.unique("day_number", CheckInRewardConfig, label="Day Number")
+        validator.required("coin_reward", "Coin Reward")
+        validator.integer("coin_reward", "Coin Reward")
+        validator.min_value("coin_reward", 0, "Coin Reward")
+        validator.boolean("is_active")
+
+        if not validator.is_valid():
+            validator.render_errors(request)
+            return render(
+                request,
+                "admin_dashboard/checkin/reward_form.html",
+                {
+                    "form_data": request.POST,
+                    "config": config,
+                    "mode": "edit",
+                },
+            )
+
+        try:
+            config.day_number = validator.cleaned_data["day_number"]
+            config.coin_reward = validator.cleaned_data["coin_reward"]
+            config.is_active = validator.cleaned_data.get("is_active", True)
+            config.save()
+
+            # Track in PostHog
+            capture_event(
+                request.user.id,
+                "cms_checkin_config_updated",
+                {
+                    "config_id": config.id,
+                    "day_number": config.day_number,
+                    "coin_reward": config.coin_reward,
+                },
+            )
+
+            messages.success(request, f"Day {config.day_number} reward updated!")
+            return redirect("admin_dashboard:checkin_reward_list")
+        except Exception as e:
+            logger.error(f"Error updating check-in config: {str(e)}")
+            messages.error(request, f"Error updating config: {str(e)}")
+
+    context = {
+        "config": config,
+        "mode": "edit",
+    }
+    return render(request, "admin_dashboard/checkin/reward_form.html", context)
+
+
+@login_required
+@requires_coin_reader
+def checkin_reward_detail(request, config_id):
+    """View check-in reward config details - Coin Reader+ access"""
+    config = get_object_or_404(CheckInRewardConfig, id=config_id)
+
+    # Get history for this day number
+    history_for_day = (
+        CheckInHistory.objects.filter(day_number=config.day_number)
+        .select_related("user")
+        .order_by("-checkin_date")[:20]
+    )
+
+    # Stats
+    from django.db.models import Sum
+
+    total_claims = CheckInHistory.objects.filter(day_number=config.day_number).count()
+    total_coins_disbursed = (
+        CheckInHistory.objects.filter(day_number=config.day_number).aggregate(
+            total=Sum("coins_earned")
+        )["total"]
+        or 0
+    )
+
+    context = {
+        "config": config,
+        "history_for_day": history_for_day,
+        "total_claims": total_claims,
+        "total_coins_disbursed": total_coins_disbursed,
+    }
+
+    return render(request, "admin_dashboard/checkin/reward_detail.html", context)
+
+
+@login_required
+@requires_coin_admin
+@require_http_methods(["POST"])
+def checkin_reward_delete(request, config_id):
+    """Delete check-in reward config - Coin Admin access"""
+    config = get_object_or_404(CheckInRewardConfig, id=config_id)
+
+    # Check if config has history
+    history_count = CheckInHistory.objects.filter(day_number=config.day_number).count()
+    if history_count > 0:
+        messages.warning(
+            request,
+            f"Day {config.day_number} has {history_count} check-in records. "
+            "Deactivate instead to preserve history.",
+        )
+
+    try:
+        day_number = config.day_number
+        config.delete()
+        messages.success(request, f"Day {day_number} reward config deleted.")
+    except Exception as e:
+        logger.error(f"Error deleting check-in config: {str(e)}")
+        messages.error(request, f"Error deleting config: {str(e)}")
+
+    return redirect("admin_dashboard:checkin_reward_list")
+
+
+@login_required
+@requires_coin_admin
+@require_http_methods(["POST"])
+def checkin_reward_toggle_active(request, config_id):
+    """Toggle config active status - Coin Admin access"""
+    config = get_object_or_404(CheckInRewardConfig, id=config_id)
+
+    config.is_active = not config.is_active
+    config.save()
+
+    status = "activated" if config.is_active else "deactivated"
+    messages.success(request, f"Day {config.day_number} reward {status}.")
+
+    return redirect("admin_dashboard:checkin_reward_list")
+
+
+# ============================================================================
+# CHECK-IN AUDIT VIEWS (Read-Only)
+# ============================================================================
+
+
+@login_required
+@requires_coin_reader
+def checkin_history_list(request):
+    """List check-in history - Coin Reader+ access"""
+    from django.db.models import Avg, Count, Q, Sum
+
+    history = CheckInHistory.objects.select_related("user").order_by("-checkin_date")
+
+    # Filters
+    user_filter = request.GET.get("user", "").strip()
+    if user_filter:
+        history = history.filter(
+            Q(user__email__icontains=user_filter)
+            | Q(user__username__icontains=user_filter)
+        )
+
+    day_filter = request.GET.get("day", "").strip()
+    if day_filter:
+        try:
+            history = history.filter(day_number=int(day_filter))
+        except ValueError:
+            pass
+
+    date_from = request.GET.get("date_from", "").strip()
+    date_to = request.GET.get("date_to", "").strip()
+    if date_from:
+        history = history.filter(checkin_date__gte=date_from)
+    if date_to:
+        history = history.filter(checkin_date__lte=date_to)
+
+    # Pagination
+    paginator = Paginator(history, 20)
+    page_number = request.GET.get("page")
+    history = paginator.get_page(page_number)
+
+    # Stats
+    stats = CheckInHistory.objects.aggregate(
+        total_checkins=Count("id"),
+        total_coins=Sum("coins_earned"),
+        avg_streak=Avg("streak_count"),
+        unique_users=Count("user", distinct=True),
+    )
+
+    context = {
+        "history": history,
+        "stats": stats,
+        "user_filter": user_filter,
+        "day_filter": day_filter,
+        "date_from": date_from,
+        "date_to": date_to,
+    }
+
+    return render(request, "admin_dashboard/checkin/history_list.html", context)
 
 
 @login_required

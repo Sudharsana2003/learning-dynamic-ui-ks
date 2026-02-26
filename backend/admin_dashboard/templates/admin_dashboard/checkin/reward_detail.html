@@ -1,0 +1,127 @@
+{% extends 'admin_dashboard/base.html' %}
+
+{% block title %}Day {{ config.day_number }} Reward - Kadhai Shorts Admin{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+    <h2><i class="fas fa-calendar-check me-2"></i>Day {{ config.day_number }} Reward Configuration</h2>
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="{% url 'admin_dashboard:checkin_reward_list' %}">Check-in Rewards</a></li>
+            <li class="breadcrumb-item active">Day {{ config.day_number }}</li>
+        </ol>
+    </nav>
+</div>
+
+<div class="row mb-4">
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-body">
+                <h6 class="text-muted mb-2">Coin Reward</h6>
+                <h3 class="mb-0">{{ config.coin_reward }} <i class="fas fa-coins text-warning"></i></h3>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-body">
+                <h6 class="text-muted mb-2">Total Claims</h6>
+                <h3 class="mb-0">{{ total_claims }}</h3>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-body">
+                <h6 class="text-muted mb-2">Coins Disbursed</h6>
+                <h3 class="mb-0">{{ total_coins_disbursed }}</h3>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-6">
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5>Configuration Details</h5>
+            </div>
+            <div class="card-body">
+                <table class="table table-borderless">
+                    <tr>
+                        <th width="40%">Day Number:</th>
+                        <td>{{ config.day_number }}</td>
+                    </tr>
+                    <tr>
+                        <th>Coin Reward:</th>
+                        <td><strong>{{ config.coin_reward }}</strong></td>
+                    </tr>
+                    <tr>
+                        <th>Status:</th>
+                        <td>
+                            {% if config.is_active %}
+                                <span class="badge bg-success">Active</span>
+                            {% else %}
+                                <span class="badge bg-secondary">Inactive</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    <tr>
+                        <th>Created:</th>
+                        <td>{{ config.created_at|date:"M d, Y H:i" }}</td>
+                    </tr>
+                    <tr>
+                        <th>Last Updated:</th>
+                        <td>{{ config.updated_at|date:"M d, Y H:i" }}</td>
+                    </tr>
+                </table>
+                <div class="mt-3">
+                    {% if user_permissions.coin.can_update %}
+                    <a href="{% url 'admin_dashboard:checkin_reward_edit' config.id %}" class="btn btn-primary">
+                        <i class="fas fa-edit me-2"></i>Edit Config
+                    </a>
+                    {% endif %}
+                    <a href="{% url 'admin_dashboard:checkin_reward_list' %}" class="btn btn-secondary">
+                        <i class="fas fa-arrow-left me-2"></i>Back to List
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-6">
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5>Recent Check-ins (Day {{ config.day_number }})</h5>
+            </div>
+            <div class="card-body">
+                {% if history_for_day %}
+                <div class="table-responsive">
+                    <table class="table table-sm">
+                        <thead>
+                            <tr>
+                                <th>User</th>
+                                <th>Date</th>
+                                <th>Coins</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for history in history_for_day %}
+                            <tr>
+                                <td>{{ history.user.email }}</td>
+                                <td>{{ history.checkin_date|date:"M d, Y" }}</td>
+                                <td>{{ history.coins_earned }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <p class="text-muted mb-0">No check-ins yet for day {{ config.day_number }}.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
