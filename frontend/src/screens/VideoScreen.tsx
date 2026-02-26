@@ -229,7 +229,7 @@ const VideoScreen = ({
 
   // Live notification context for auto-play support
   const { autoPlayEpisodeId, consumeAutoPlay } = useLiveNotification();
-  const { addBookmarkedShow, removeBookmarkedShow } = useShowActions();
+  const { addBookmarkedShow, removeBookmarkedShow, isShowBookmarked } = useShowActions();
 
   // Track screen load performance
   useEffect(() => {
@@ -322,7 +322,7 @@ const VideoScreen = ({
     }
   }, [showBookmarkState, showId]);
 
-  const isInList = localIsInList;
+  const isInList = showId ? isShowBookmarked(showId) : localIsInList;
   const [streamData, setStreamData] = useState<any>(episodePlayback?.stream_data ?? null);
   const [loadingStream, setLoadingStream] = useState(false);
 

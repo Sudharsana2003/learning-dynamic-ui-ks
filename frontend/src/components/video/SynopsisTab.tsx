@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { View, ScrollView, RefreshControl, TouchableOpacity, Image } from 'react-native';
 import GlobalText from '../common/GlobalText';
 import { typography } from 'theme/typography';
@@ -7,6 +7,12 @@ import { ShowData } from '../../types/episode';
 import { getHomeData } from '../../api/home';
 import { ShowModal } from '../../types/episode';
 import { useTranslation } from 'react-i18next';
+import AddToListIcon from '@assets/exploreScreen/AddToList.svg';
+import AddedToMyListIcon from '@assets/videoPlayer/AddedtoMyListFilled2.svg';
+import { useShowActions } from '../../contexts/ShowActionsContext';
+import { bookmarkShow, unbookmarkShow } from '../../api/mylist';
+import { myListCacheService } from '../../services/cache/MyListCacheService';
+import { useCacheScope } from '../../hooks/useCacheScope';
 
 type Props = {
   showData: ShowData | null;
@@ -19,7 +25,37 @@ type Props = {
 const SynopsisTab: React.FC<Props> = ({ showData, isRefreshing, onRefresh, onShowPress }) => {
   const { colors } = useTheme();
   const { t } = useTranslation();
+  const { isShowBookmarked, addBookmarkedShow, removeBookmarkedShow } = useShowActions();
+  const cacheScope = useCacheScope();
   const [moreLikeThisShows, setMoreLikeThisShows] = useState<ShowModal[]>([]);
+
+  const isInList = showData ? isShowBookmarked(showData.id) : false;
+
+  const handleToggleBookmark = useCallback(async () => {
+    if (!showData) return;
+    const id = showData.id;
+    const adding = !isInList;
+    if (adding) {
+      addBookmarkedShow(id);
+    } else {
+      removeBookmarkedShow(id);
+    }
+    try {
+      if (adding) {
+        await bookmarkShow(id);
+        await myListCacheService.optimisticAddFollowing(cacheScope, showData);
+      } else {
+        await unbookmarkShow(id);
+        await myListCacheService.optimisticRemoveFollowing(cacheScope, id);
+      }
+    } catch {
+      if (adding) {
+        removeBookmarkedShow(id);
+      } else {
+        addBookmarkedShow(id);
+      }
+    }
+  }, [showData, isInList, addBookmarkedShow, removeBookmarkedShow, cacheScope]);
   const [isLoadingShows, setIsLoadingShows] = useState(false);
 
   useEffect(() => {
@@ -84,6 +120,46 @@ const SynopsisTab: React.FC<Props> = ({ showData, isRefreshing, onRefresh, onSho
           {showData?.description}
         </GlobalText>
       </View>
+
+      {/* Add to My List button */}
+      <TouchableOpacity
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'center',
+          height: 48,
+          borderRadius: 8,
+          backgroundColor: colors.button.secondaryBackground,
+          borderWidth: 1,
+          borderColor: colors.border.primary,
+          gap: 8,
+          marginBottom: 24,
+          overflow: 'hidden',
+        }}
+        onPress={handleToggleBookmark}
+        activeOpacity={0.7}
+        disabled={!showData}
+        accessibilityRole="button"
+        accessibilityLabel={
+          isInList
+            ? t('episode_modal.added', 'Added')
+            : t('episode_modal.add_to_my_list', 'Add to My List')
+        }
+        accessibilityState={{ selected: isInList }}
+      >
+        {isInList ? (
+          <AddedToMyListIcon width={22} height={32} />
+        ) : (
+          <AddToListIcon width={16} height={18} color={colors.icon.primary} />
+        )}
+        <GlobalText
+          style={[typography.bodyText, { color: colors.text.primary, fontWeight: '500' }]}
+        >
+          {isInList
+            ? t('episode_modal.added', 'Added')
+            : t('episode_modal.add_to_my_list', 'Add to My List')}
+        </GlobalText>
+      </TouchableOpacity>
 
       {/* More Like This section */}
       {moreLikeThisShows.length > 0 && (
