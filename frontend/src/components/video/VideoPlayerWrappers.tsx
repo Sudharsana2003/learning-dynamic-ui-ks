@@ -193,7 +193,7 @@ const VideoPlayerWrapper: React.FC<VideoPlayerWrapperProps> = ({
       if (isPinchingShared) isPinchingShared.value = false;
     });
 
-  const playerControlsHeight = 75;
+  const playerControlsHeight = 80;
   const titleBottomPosition = playerControlsHeight + 5;
 
   // Validate player is in a usable state and has content before rendering
