@@ -4,6 +4,19 @@
 
 The Bookmark feature allows authenticated users to save (follow) shows they want to return to later. Bookmarked shows appear in the MyList screen under the Following tab. Bookmarks are show-level (users follow an entire show, not individual episodes), and each user-show pair is unique.
 
+<table>
+  <tr>
+    <th align="center">Video Feed</th>
+    <th align="center">MyList – Following</th>
+    <th align="center">Synopsis</th>
+  </tr>
+  <tr>
+    <td align="center"><img src="bookmark/bookmark-video-feed.png" width="250" alt="Bookmark from Video Feed" /></td>
+    <td align="center"><img src="bookmark/bookmark-mylist-following.png" width="250" alt="MyList Following Tab" /></td>
+    <td align="center"><img src="bookmark/bookmark-synopsis.png" width="250" alt="Synopsis – Add to My List" /></td>
+  </tr>
+</table>
+
 ## 2. Scope and Constraints
 
 Bookmarks apply to active shows only. Shows in "Coming Soon" status cannot be bookmarked.
