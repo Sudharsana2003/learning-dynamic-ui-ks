@@ -301,3 +301,7 @@ frontend/src/hooks/
 ├── useVideoCache.ts      # Stream + metadata caching with language-aware keys
 └── useEpisodeData.ts     # Episode list via ShowCacheService, optimistic + reconcile unlock
 ```
+
+## Feature Documentation
+
+- [Bookmark (Follow / My List) Feature](docs/BOOKMARK_FEATURE.md) – Flow documentation for the bookmark/follow feature including user flows, API reference, error handling, and key files
