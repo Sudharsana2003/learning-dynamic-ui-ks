@@ -1,0 +1,9 @@
+<svg width="271" height="271" viewBox="0 0 271 271" fill="none" xmlns="http://www.w3.org/2000/svg">
+<path fill-rule="evenodd" clip-rule="evenodd" d="M143.619 115.894L169.375 0H101.625L127.381 115.894L63.6398 15.7368L15.7331 63.6361L115.894 127.378L0 101.625V169.375L115.894 143.619L15.7368 207.36L63.6361 255.267L127.378 155.106L101.625 271H169.375L143.619 155.106L207.36 255.263L255.267 207.364L155.106 143.619L271 169.375V101.625L155.106 127.381L255.263 63.6398L207.364 15.7331L143.619 115.894Z" fill="url(#paint0_radial_8137_64989)" fill-opacity="0.4"/>
+<defs>
+<radialGradient id="paint0_radial_8137_64989" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(135.5 135.5) scale(128.508)">
+<stop stop-color="#FFCC29"/>
+<stop offset="1" stop-color="white" stop-opacity="0"/>
+</radialGradient>
+</defs>
+</svg>

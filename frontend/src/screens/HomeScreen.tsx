@@ -36,6 +36,7 @@ import { WatchAgainSection } from '../components/WatchAgainSection';
 import { trackScreenView } from '../services/posthog';
 import { useFocusEffect } from '@react-navigation/native';
 import AppUpdatePopUp from '../components/AppUpdatePopUp';
+
 import { myListCacheService } from '../services/cache/MyListCacheService';
 import {
   DEFAULT_FOREGROUND_POLICY,
@@ -67,6 +68,7 @@ const HomeScreen = () => {
   const navigation = useNavigation<any>();
   const route = useRoute<any>();
   const [dailyCheckInVisible, setDailyCheckInVisible] = useState(false);
+
   const isFocused = useIsFocused();
   const flatListRef = useRef<FlatList<Section>>(null);
   const { t } = useTranslation();
@@ -953,6 +955,7 @@ const HomeScreen = () => {
           visible={dailyCheckInVisible}
           onClose={() => setDailyCheckInVisible(false)}
         />
+
         <AppUpdatePopUp
           visible={appUpdateVisible}
           onClose={() => setAppUpdateVisible(false)}

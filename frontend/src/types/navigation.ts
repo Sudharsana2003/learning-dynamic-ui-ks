@@ -65,6 +65,9 @@ export type RootStackParamList = {
     };
   };
 
+  // Referral Screen
+  ReferralScreen: undefined;
+
   // Help & Support Screens
   HelpAndFeedback: undefined;
   FAQScreen: undefined;
