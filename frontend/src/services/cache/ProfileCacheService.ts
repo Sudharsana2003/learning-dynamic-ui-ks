@@ -4,6 +4,7 @@
  */
 import { getPurchaseHistory, getCoinPackages } from '../../api/payment';
 import { getConsumptionRecords } from '../../api/coin';
+import { getRewardHistory } from '../../api/rewards';
 import { cacheStore, CacheState } from './CacheStore';
 import { cacheKeys, CacheScope } from './cacheKeys';
 import { buildEtagConfig } from './etag';
@@ -50,10 +51,41 @@ interface CoinPackage {
   is_active: boolean;
 }
 
+interface RewardTask {
+  id: number;
+  task_type: string;
+  title: string;
+  coin_reward: number;
+  frequency: string;
+  is_active: boolean;
+  external_url: string | null;
+}
+
+interface UnifiedHistoryItem {
+  id: string;
+  type: 'reward' | 'checkin';
+  title: string;
+  date: string;
+  coins_earned: number;
+  task?: RewardTask | null;
+  day_number?: number | null;
+  streak_count?: number | null;
+}
+
+interface RewardHistoryResponse {
+  history: UnifiedHistoryItem[];
+  total_claims: number;
+  total_earned: number;
+}
+
 export class ProfileCacheService {
   private transactionsInFlight = new Map<string, Promise<CacheFetchResult<Transaction[]>>>();
   private consumptionInFlight = new Map<string, Promise<CacheFetchResult<ConsumptionRecord[]>>>();
   private coinPackagesInFlight = new Map<string, Promise<CacheFetchResult<CoinPackage[]>>>();
+  private rewardHistoryInFlight = new Map<
+    string,
+    Promise<CacheFetchResult<RewardHistoryResponse>>
+  >();
 
   // Reads cached transaction history
   async getCachedTransactions(scope: CacheScope) {
@@ -324,12 +356,99 @@ export class ProfileCacheService {
     console.log('[ProfileCache] Coin packages cache invalidated');
   }
 
+  // Reads cached reward history
+  async getCachedRewardHistory(scope: CacheScope) {
+    const key = cacheKeys.profileRewardHistory(scope);
+    return cacheStore.getEntry<RewardHistoryResponse>(key);
+  }
+
+  // Reports staleness for reward history
+  async isRewardHistoryStale(scope: CacheScope): Promise<boolean> {
+    const key = cacheKeys.profileRewardHistory(scope);
+    const entry = await cacheStore.getEntry<RewardHistoryResponse>(key);
+    return cacheStore.getState(entry) !== 'fresh';
+  }
+
+  // Fetches reward history with ETag support and caches the result
+  async fetchRewardHistory(
+    scope: CacheScope,
+    forceRefresh = false
+  ): Promise<CacheFetchResult<RewardHistoryResponse>> {
+    const key = cacheKeys.profileRewardHistory(scope);
+
+    // De-duplicate in-flight requests
+    if (this.rewardHistoryInFlight.has(key)) {
+      return this.rewardHistoryInFlight.get(key)!;
+    }
+
+    const fetchPromise = (async () => {
+      try {
+        const cached = await cacheStore.getEntry<RewardHistoryResponse>(key);
+        const cachedState = cacheStore.getState(cached);
+
+        if (!forceRefresh && cachedState === 'fresh' && cached) {
+          return { data: cached.data, state: cachedState as CacheState, fromCache: true };
+        }
+
+        const response = await getRewardHistory(100, buildEtagConfig(cached?.etag));
+
+        if (response.status === 304 && cached) {
+          await cacheStore.touch(key, PROFILE_CACHE_TTLS.rewardHistory);
+          return {
+            data: cached.data,
+            state: 'fresh' as CacheState,
+            fromCache: true,
+            notModified: true,
+          };
+        }
+
+        const etag = response.headers?.etag || '';
+        const rewardData = response.data as RewardHistoryResponse;
+
+        const entry = {
+          data: rewardData,
+          etag,
+          timestamp: Date.now(),
+          ttlMs: PROFILE_CACHE_TTLS.rewardHistory,
+          version: 1,
+        };
+
+        await cacheStore.setEntry(key, entry);
+
+        return {
+          data: rewardData,
+          state: 'fresh' as CacheState,
+          fromCache: false,
+        };
+      } catch (error) {
+        const cached = await cacheStore.getEntry<RewardHistoryResponse>(key);
+        if (cached) {
+          const cachedState = cacheStore.getState(cached);
+          return { data: cached.data, state: cachedState as CacheState, fromCache: true };
+        }
+        throw error;
+      } finally {
+        this.rewardHistoryInFlight.delete(key);
+      }
+    })();
+
+    this.rewardHistoryInFlight.set(key, fetchPromise);
+    return fetchPromise;
+  }
+
+  // Invalidate reward history cache (call after claiming a reward or daily check-in)
+  async invalidateRewardHistory(scope: CacheScope): Promise<void> {
+    const key = cacheKeys.profileRewardHistory(scope);
+    await cacheStore.remove(key);
+  }
+
   // Invalidate all profile caches (call after logout or major state change)
   async invalidateAll(scope: CacheScope): Promise<void> {
     await Promise.all([
       this.invalidateTransactions(scope),
       this.invalidateConsumption(scope),
       this.invalidateCoinPackages(scope),
+      this.invalidateRewardHistory(scope),
     ]);
   }
 }

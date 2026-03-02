@@ -66,6 +66,8 @@ export const PROFILE_CACHE_TTLS = {
   transactions: 2 * 60 * 1000, // 2 minutes - purchase history needs to feel current
   // User activity data: 3-5 minutes (industry standard for activity logs)
   consumption: 3 * 60 * 1000, // 3 minutes - episode consumption records
+  // Reward history: 3 minutes (similar to consumption - user activity data)
+  rewardHistory: 3 * 60 * 1000, // 3 minutes - reward claims and daily check-ins
   // Admin-controlled pricing: 6-12 hours (industry standard for rarely-changing data)
   coinPackages: 6 * 60 * 60 * 1000, // 6 hours - coin packages rarely change, admin updates only
 };

@@ -71,3 +71,27 @@ class ClaimRewardResponseSerializer(serializers.Serializer):
     coins_earned = serializers.IntegerField(required=False, allow_null=True)
     new_balance = serializers.IntegerField(required=False, allow_null=True)
     claim = UserRewardClaimSerializer(required=False, allow_null=True)
+
+
+class UnifiedHistorySerializer(serializers.Serializer):
+    """
+    Unified serializer for both reward claims and daily check-in history.
+    """
+
+    id = serializers.CharField(help_text="Unique identifier (prefixed with type)")
+    type = serializers.ChoiceField(
+        choices=[("reward", "Reward"), ("checkin", "Daily Check-in")],
+        help_text="Type of reward: 'reward' or 'checkin'",
+    )
+    title = serializers.CharField(help_text="Display title for the reward")
+    date = serializers.DateTimeField(help_text="When the reward was earned")
+    coins_earned = serializers.IntegerField(help_text="Coins awarded")
+    task = RewardTaskSerializer(
+        required=False, allow_null=True, help_text="Task details for reward claims"
+    )
+    day_number = serializers.IntegerField(
+        required=False, allow_null=True, help_text="Day number for check-ins (1-7)"
+    )
+    streak_count = serializers.IntegerField(
+        required=False, allow_null=True, help_text="Streak at time of check-in"
+    )

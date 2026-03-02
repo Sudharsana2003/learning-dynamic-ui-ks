@@ -26,6 +26,7 @@ export type RootStackParamList = {
   TransactionHistoryScreen: undefined;
   ConsumptionRecordsScreen: undefined;
   RewardsScreen: undefined;
+  RewardCoinsHistoryScreen: undefined;
   MembershipList: undefined;
   DetailedMembershipScreen: {
     /**

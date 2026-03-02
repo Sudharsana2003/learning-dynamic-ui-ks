@@ -13,10 +13,12 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from coin_management.services import CoinAccountService
+from utils.etag_utils import etag_response
 
 from .serializers import (
     AvailableRewardSerializer,
     ClaimRewardRequestSerializer,
+    UnifiedHistorySerializer,
     UserRewardClaimSerializer,
 )
 from .services import RewardService
@@ -150,30 +152,29 @@ class ClaimRewardView(APIView):
 
 class RewardHistoryView(APIView):
     """
-    Retrieves user's reward claim history.
+    Retrieves user's unified reward history including both reward claims and daily check-ins.
 
-    Returns recent claims ordered by claim date (newest first).
+    Returns recent rewards ordered by date (newest first).
     """
 
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
-        """Get user's reward claim history."""
+        """Get user's unified reward history (rewards + daily check-ins) with ETag support."""
         user = request.user
         limit = int(request.query_params.get("limit", 50))
 
         try:
-            history = RewardService.get_user_reward_history(user, limit=limit)
-            serializer = UserRewardClaimSerializer(history, many=True)
+            history = RewardService.get_unified_reward_history(user, limit=limit)
+            serializer = UnifiedHistorySerializer(history, many=True)
 
-            return Response(
-                {
-                    "history": serializer.data,
-                    "total_claims": history.count(),
-                    "total_earned": RewardService.get_total_coins_earned(user),
-                },
-                status=status.HTTP_200_OK,
-            )
+            payload = {
+                "history": serializer.data,
+                "total_claims": len(history),
+                "total_earned": RewardService.get_total_coins_earned(user),
+            }
+
+            return etag_response(request, payload)
 
         except Exception as e:
             logger.error(f"Error fetching reward history for user {user.id}: {str(e)}")

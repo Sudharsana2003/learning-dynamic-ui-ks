@@ -581,7 +581,7 @@
   },
   "my_wallet_screen": {
     "title": "My Wallet",
-    "reward_coins": "Reward Coins",
+    "reward_coins": "Reward Coins History",
     "top_up": "Top Up",
     "transaction_history": "Transaction History",
     "consumption_records": "Consumption Records",
@@ -618,6 +618,12 @@
       "rewards_claimed": "Rewards Claimed",
       "daily_check_in": "Check in daily to earn more!"
     }
+  },
+  "reward_history": {
+    "title": "Reward Coins History",
+    "total_reward_coins": "Total Reward Coins",
+    "section_title": "Reward History",
+    "no_rewards": "No history"
   },
   "update_available": {
     "title": "Update Available",
