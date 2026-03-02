@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   StyleSheet,
   View,
@@ -6,15 +6,17 @@ import {
   TouchableOpacity,
   ScrollView,
   SafeAreaView,
-  Modal,
+  ActivityIndicator,
 } from 'react-native';
-import { scaleSize, scaleFontSize } from '../utils/responsiveUtils';
+import { scaleSize, scaleFontSize } from '@/utils/responsiveUtils';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTranslation } from 'react-i18next';
-import { useTheme } from '../contexts/ThemeContext';
-import { useNavigation } from '@react-navigation/native';
+import { useTheme } from '@/contexts/ThemeContext';
+import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import BackButton from '@/components/StyledBackButton';
 import GlobalText from '../components/common/GlobalText';
+import { useUserBalance } from '@/contexts/UserBalanceContext';
+import { useCheckIn } from '@/hooks/useCheckIn';
 
 import LoginIcon from '../assets/RewardsScreen/login.svg';
 import BellIcon from '../assets/RewardsScreen/bell.svg';
@@ -33,12 +35,56 @@ const RewardsScreen = () => {
   const { colors, isDark } = useTheme();
   const themeTextColor = colors.text.primary;
   const navigation = useNavigation<any>();
+  const { balance } = useUserBalance();
+
   const [popupVisible, setPopupVisible] = React.useState(false);
   const showPopup = () => setPopupVisible(true);
   const hidePopup = () => setPopupVisible(false);
   const [comingSoonVisible, setComingSoonVisible] = React.useState(false);
   const showComingSoon = () => setComingSoonVisible(true);
   const hideComingSoon = () => setComingSoonVisible(false);
+
+  const [rewardsPopupVisible, setRewardsPopupVisible] = useState(false);
+  const [coinsEarned, setCoinsEarned] = useState(0);
+
+  const {
+    checkInStatus,
+    isLoading: isLoadingStatus,
+    isCheckingIn,
+    error,
+    fetchCheckInStatus,
+    handleCheckIn: performCheckInAction,
+    retryFetch,
+    rewardsPopupTimeoutRef,
+  } = useCheckIn({
+    source: 'rewards_screen',
+    onSuccess: (earnedCoins) => {
+      setCoinsEarned(earnedCoins);
+      setRewardsPopupVisible(true);
+
+      // Clear any existing timeout
+      if (rewardsPopupTimeoutRef.current) {
+        clearTimeout(rewardsPopupTimeoutRef.current);
+      }
+
+      // Set timeout with ref for cleanup
+      rewardsPopupTimeoutRef.current = setTimeout(() => {
+        setRewardsPopupVisible(false);
+        rewardsPopupTimeoutRef.current = null;
+      }, 2000);
+    },
+  });
+
+  // Fetch check-in status when screen comes into focus
+  useFocusEffect(
+    React.useCallback(() => {
+      fetchCheckInStatus();
+    }, [])
+  );
+
+  const handleCheckIn = () => {
+    performCheckInAction();
+  };
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background.primary }]}>
@@ -55,7 +101,9 @@ const RewardsScreen = () => {
         <View style={styles.balanceSection}>
           <CoinIcon width={48} height={48} />
           <View style={styles.balanceTextGroup}>
-            <Text style={[styles.balanceValue, { color: themeTextColor }]}>20</Text>
+            <Text style={[styles.balanceValue, { color: themeTextColor }]}>
+              {balance !== null ? balance : '--'}
+            </Text>
             <Text style={[styles.balanceLabel, { color: themeTextColor }]}>
               {t('rewards_screen.header.balance')}
             </Text>
@@ -69,101 +117,127 @@ const RewardsScreen = () => {
             { backgroundColor: isDark ? '#1E1E1E' : colors.background.secondary },
           ]}
         >
-          <Text style={[styles.checkInText, { color: themeTextColor }]}>
-            {(() => {
-              const rawText = t('rewards_screen.check_in.checked_in_text');
-              const parts = rawText.split('{{count}}');
-              return (
-                <>
-                  <Text>{parts[0]}</Text>
-                  <Text style={{ color: '#FF9500', fontWeight: 'bold' }}>2</Text>
-                  <Text>{parts[1]}</Text>
-                </>
-              );
-            })()}
-          </Text>
-
-          <View style={styles.daysContainer}>
-            {[
-              { d: '1', amt: '10', done: true },
-              { d: '2', amt: '10', done: true },
-              { d: '3', amt: '30', done: false, today: true },
-              { d: '4', amt: '20', done: false },
-              { d: '5', amt: '25', done: false },
-              { d: '6', amt: '30', done: false },
-              { d: '7', amt: '50', done: false },
-            ].map((item, index) => {
-              const isUpcoming = !item.done;
-              const subTextColor = isDark ? '#757575' : colors.text.secondary;
-
-              return (
-                <View
-                  key={index}
-                  style={[
-                    styles.dayBox,
-                    { backgroundColor: isDark ? '#2A2A2A' : colors.background.tertiary },
-                  ]}
-                >
-                  <Text
-                    numberOfLines={1}
-                    style={[
-                      styles.dayAmtText,
-                      {
-                        color: isUpcoming ? themeTextColor : subTextColor,
-                        marginBottom: scaleSize(6),
-                      },
-                    ]}
-                  >
-                    +
-                    <Text style={isUpcoming ? { fontWeight: '900' } : { fontWeight: '700' }}>
-                      {item.amt}
-                    </Text>
-                  </Text>
-
-                  {item.done ? (
-                    <TickIcon
-                      width={scaleSize(16)}
-                      height={scaleSize(16)}
-                      fill={themeTextColor}
-                      color="#929596"
-                      style={{ marginBottom: scaleSize(6) }}
-                    />
-                  ) : (
-                    <CoinIcon
-                      width={scaleSize(16)}
-                      height={scaleSize(16)}
-                      style={{ marginBottom: scaleSize(6) }}
-                    />
-                  )}
-
-                  <Text
-                    numberOfLines={1}
-                    style={[
-                      styles.dayLabelText,
-                      { color: isUpcoming ? themeTextColor : subTextColor },
-                    ]}
-                  >
-                    {item.today
-                      ? t('rewards_screen.check_in.today')
-                      : `${t('rewards_screen.check_in.day')} ${item.d}`}
-                  </Text>
-                </View>
-              );
-            })}
-          </View>
-
-          <TouchableOpacity activeOpacity={0.8} onPress={showComingSoon}>
-            <LinearGradient
-              colors={['#CF2E4E', '#FF9500']}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 0 }}
-              style={styles.checkInButton}
-            >
-              <Text style={[styles.checkInBtnText, { color: themeTextColor }]}>
-                {t('rewards_screen.check_in.cta_prefix')} 30 {t('profile_screen.coins')}
+          {isLoadingStatus ? (
+            <ActivityIndicator size="large" color={themeTextColor} style={{ marginVertical: 20 }} />
+          ) : error ? (
+            <View style={styles.errorContainer}>
+              <Text style={[styles.errorText, { color: '#FF6B6B' }]}>{error}</Text>
+              <TouchableOpacity onPress={retryFetch} style={styles.retryButton}>
+                <Text style={[styles.retryButtonText, { color: themeTextColor }]}>
+                  {t('common.retry', 'Retry')}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          ) : (
+            <>
+              <Text style={[styles.checkInText, { color: themeTextColor }]}>
+                {(() => {
+                  const count = checkInStatus?.current_streak || 0;
+                  const rawText = t('rewards_screen.check_in.checked_in_text');
+                  const parts = rawText.split('{{count}}');
+                  return (
+                    <>
+                      <Text>{parts[0]}</Text>
+                      <Text style={{ color: '#FF9500', fontWeight: 'bold' }}>{count}</Text>
+                      <Text>{parts[1]}</Text>
+                    </>
+                  );
+                })()}
               </Text>
-            </LinearGradient>
-          </TouchableOpacity>
+
+              <View style={styles.daysContainer}>
+                {checkInStatus?.reward_schedule.map((item, index) => {
+                  const isUpcoming = !item.is_completed;
+                  const isToday =
+                    item.day === checkInStatus.next_day_number &&
+                    !item.is_completed &&
+                    checkInStatus.can_checkin;
+                  const subTextColor = isDark ? '#757575' : colors.text.secondary;
+
+                  return (
+                    <View
+                      key={index}
+                      style={[
+                        styles.dayBox,
+                        { backgroundColor: isDark ? '#2A2A2A' : colors.background.tertiary },
+                      ]}
+                    >
+                      <Text
+                        numberOfLines={1}
+                        style={[
+                          styles.dayAmtText,
+                          {
+                            color: isUpcoming ? themeTextColor : subTextColor,
+                            marginBottom: scaleSize(6),
+                          },
+                        ]}
+                      >
+                        +
+                        <Text style={isUpcoming ? { fontWeight: '900' } : { fontWeight: '700' }}>
+                          {item.coins}
+                        </Text>
+                      </Text>
+
+                      {item.is_completed ? (
+                        <TickIcon
+                          width={scaleSize(16)}
+                          height={scaleSize(16)}
+                          fill={themeTextColor}
+                          color="#929596"
+                          style={{ marginBottom: scaleSize(6) }}
+                        />
+                      ) : (
+                        <CoinIcon
+                          width={scaleSize(16)}
+                          height={scaleSize(16)}
+                          style={{ marginBottom: scaleSize(6) }}
+                        />
+                      )}
+
+                      <Text
+                        numberOfLines={1}
+                        style={[
+                          styles.dayLabelText,
+                          { color: isUpcoming ? themeTextColor : subTextColor },
+                        ]}
+                      >
+                        {isToday
+                          ? t('rewards_screen.check_in.today')
+                          : `${t('rewards_screen.check_in.day')} ${item.day}`}
+                      </Text>
+                    </View>
+                  );
+                })}
+              </View>
+
+              <TouchableOpacity
+                activeOpacity={0.8}
+                onPress={handleCheckIn}
+                disabled={!checkInStatus?.can_checkin || isCheckingIn}
+              >
+                <LinearGradient
+                  colors={
+                    !checkInStatus?.can_checkin || isCheckingIn
+                      ? ['#666', '#888']
+                      : ['#CF2E4E', '#FF9500']
+                  }
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 0 }}
+                  style={styles.checkInButton}
+                >
+                  {isCheckingIn ? (
+                    <ActivityIndicator size="small" color={themeTextColor} />
+                  ) : (
+                    <Text style={[styles.checkInBtnText, { color: themeTextColor }]}>
+                      {checkInStatus?.has_checked_in_today
+                        ? t('rewards_screen.check_in.checked_in', 'Checked In!')
+                        : `${t('rewards_screen.check_in.cta_prefix')} ${checkInStatus?.next_reward || 0} ${t('profile_screen.coins')}`}
+                    </Text>
+                  )}
+                </LinearGradient>
+              </TouchableOpacity>
+            </>
+          )}
         </View>
 
         <Text style={[styles.earnRewardsHeader, { color: themeTextColor }]}>
@@ -236,6 +310,11 @@ const RewardsScreen = () => {
         visible={comingSoonVisible}
         message={t('common.coming_soon_popup.message')}
         onClose={hideComingSoon}
+      />
+      <RewardsClaimedPopUp
+        visible={rewardsPopupVisible}
+        coinsEarned={coinsEarned}
+        onClose={() => setRewardsPopupVisible(false)}
       />
     </SafeAreaView>
   );
@@ -314,6 +393,26 @@ const styles = StyleSheet.create({
     fontWeight: '400',
     marginBottom: scaleSize(16),
   },
+  errorContainer: {
+    alignItems: 'center',
+    marginVertical: scaleSize(16),
+  },
+  errorText: {
+    fontSize: scaleSize(14),
+    marginBottom: scaleSize(12),
+    textAlign: 'center',
+  },
+  retryButton: {
+    paddingHorizontal: scaleSize(20),
+    paddingVertical: scaleSize(8),
+    borderRadius: scaleSize(20),
+    borderWidth: 1,
+    borderColor: '#FF6B6B',
+  },
+  retryButtonText: {
+    fontSize: scaleSize(14),
+    fontWeight: '600',
+  },
   daysContainer: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -342,8 +441,6 @@ const styles = StyleSheet.create({
     width: '100%',
     height: scaleSize(35),
     borderRadius: scaleSize(25),
-    borderWidth: scaleSize(1),
-    borderColor: '#CF2E4E',
     justifyContent: 'center',
     alignItems: 'center',
   },

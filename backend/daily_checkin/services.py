@@ -210,9 +210,9 @@ class DailyCheckInService:
                 "day": i,
                 "coins": reward_config.get(i, 10),
                 "is_completed": (
-                    i <= (streak.current_streak % 7)
+                    i <= (current_active_streak % 7)
                     if streak.last_checkin_date == today
-                    else i < (streak.current_streak % 7)
+                    else i < (current_active_streak % 7)
                 ),
             }
             for i in range(1, 8)

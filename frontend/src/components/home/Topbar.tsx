@@ -9,7 +9,6 @@ import { useTranslation } from 'react-i18next';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useNavigation } from '@react-navigation/native';
 import { useUserBalance } from '../../contexts/UserBalanceContext';
-import ComingSoonPopup from '../common/ComingSoonPopup';
 
 type Props = {
   onPressSearch: () => void;
@@ -20,21 +19,12 @@ const Topbar = React.memo(({ onPressSearch, onPressCoinPurchase }: Props) => {
   const { t } = useTranslation();
   const { colors } = useTheme();
   const { coinSystemEnabled } = useUserBalance();
-  const [showComingSoon, setShowComingSoon] = useState(false);
 
   const navigation = useNavigation<any>();
 
-  // const handleGiftPress = useCallback(() => {
-  //   navigation.navigate('RewardsScreen');
-  // }, [navigation]);
-
   const handleGiftPress = useCallback(() => {
-    setShowComingSoon(true);
-  }, []);
-
-  const handleCloseComingSoon = useCallback(() => {
-    setShowComingSoon(false);
-  }, []);
+    navigation.navigate('RewardsScreen');
+  }, [navigation]);
 
   return (
     <View style={styles.header}>
@@ -71,12 +61,6 @@ const Topbar = React.memo(({ onPressSearch, onPressCoinPurchase }: Props) => {
           <GiftIcon width={30} height={30} />
         </TouchableOpacity>
       )}
-
-      <ComingSoonPopup
-        visible={showComingSoon}
-        message={t('common.coming_soon_popup.message')}
-        onClose={handleCloseComingSoon}
-      />
     </View>
   );
 });
