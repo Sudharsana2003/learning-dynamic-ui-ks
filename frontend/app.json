@@ -13,8 +13,8 @@
     "scheme": "kadhaishorts",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.app.kadhaishorts",
-      "appleTeamId": "U26Y6X36XR",
+      "bundleIdentifier": "com.kadhaishorts.media",
+      "appleTeamId": "SWP9VMUB62",
       "infoPlist": {
         "NSSupportsLiveActivities": true,
         "NSSupportsLiveActivitiesFrequentUpdates": false,
