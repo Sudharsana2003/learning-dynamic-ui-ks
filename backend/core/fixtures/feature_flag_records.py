@@ -48,6 +48,13 @@ feature_flag_records = [
         "allow_posthog_override": True,
     },
     {
+        "key": "referral_system",
+        "enabled": True,
+        "description": "Enable or disable the referral system. When disabled, new referrals cannot be processed.",
+        "scope": "global",
+        "allow_posthog_override": False,
+    },
+    {
         "key": "enable_auto_reserved_show_notifications",
         "enabled": True,
         "description": (

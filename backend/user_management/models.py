@@ -102,6 +102,21 @@ class CustomUser(AbstractUser):
         help_text="Automatically unlock and play next locked episode during autoplay (if user has sufficient coins)",
     )
 
+    # Referral system fields
+    referral_code = models.CharField(
+        max_length=10,
+        unique=True,
+        db_index=True,
+        null=True,
+        help_text="User's unique referral code for sharing",
+    )
+    referred_by_code = models.CharField(
+        max_length=10,
+        blank=True,
+        null=True,
+        help_text="Referral code used during signup (if any)",
+    )
+
     # Soft delete fields
     is_deleted = models.BooleanField(default=False)
     deleted_at = models.DateTimeField(null=True, blank=True)

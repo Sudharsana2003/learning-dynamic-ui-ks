@@ -15,6 +15,7 @@ from rest_framework.views import APIView
 from coin_management.services import CoinAccountService
 from utils.etag_utils import etag_response
 
+from .referral_service import ReferralService
 from .serializers import (
     AvailableRewardSerializer,
     ClaimRewardRequestSerializer,
@@ -181,4 +182,74 @@ class RewardHistoryView(APIView):
             return Response(
                 {"error": "Failed to fetch reward history"},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
+
+
+class ReferralStatsView(APIView):
+    """
+    Get user's referral statistics.
+
+    Returns referral code, successful/pending counts, earnings, and remaining slots.
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        """Get referral stats for authenticated user."""
+        user = request.user
+
+        try:
+            stats = ReferralService.get_referral_stats(user)
+            return Response(stats, status=status.HTTP_200_OK)
+
+        except Exception as e:
+            logger.error(f"Error fetching referral stats for user {user.id}: {str(e)}")
+            return Response(
+                {"error": "Failed to fetch referral statistics"},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
+
+
+class ValidateReferralCodeView(APIView):
+    """
+    Validate a referral code before signup.
+
+    Public endpoint (no authentication required) for pre-signup validation.
+    """
+
+    permission_classes = []  # Public endpoint
+
+    def post(self, request):
+        """Validate referral code."""
+        code = request.data.get("code", "").strip()
+
+        if not code:
+            return Response(
+                {
+                    "is_valid": False,
+                    "message": "Referral code is required",
+                    "referrer_username": None,
+                },
+                status=status.HTTP_200_OK,
+            )
+
+        is_valid, error_msg, referrer = ReferralService.validate_referral_code(code)
+
+        if is_valid:
+            return Response(
+                {
+                    "is_valid": True,
+                    "message": "",
+                    "referrer_username": referrer.username,
+                },
+                status=status.HTTP_200_OK,
+            )
+        else:
+            return Response(
+                {
+                    "is_valid": False,
+                    "message": error_msg,
+                    "referrer_username": None,
+                },
+                status=status.HTTP_200_OK,
             )

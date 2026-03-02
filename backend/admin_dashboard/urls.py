@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import access_views, api_views, support_views, views
+from . import access_views, api_views, referral_views, support_views, views
 
 app_name = "admin_dashboard"
 
@@ -212,6 +212,22 @@ urlpatterns = [
         "coin-packages/guidelines/",
         views.coin_management_guidelines,
         name="coin_management_guidelines",
+    ),
+    # Referral Management (Coin Admin)
+    path(
+        "referrals/config/",
+        referral_views.referral_config_view,
+        name="referral_config",
+    ),
+    path(
+        "referrals/list/",
+        referral_views.referral_list_view,
+        name="referral_list",
+    ),
+    path(
+        "referrals/<int:referral_id>/",
+        referral_views.referral_detail_view,
+        name="referral_detail",
     ),
     # Subscription Management
     path(

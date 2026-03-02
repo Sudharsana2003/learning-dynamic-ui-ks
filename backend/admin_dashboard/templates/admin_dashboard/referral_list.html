@@ -1,0 +1,352 @@
+{% extends 'admin_dashboard/base.html' %}
+{% load static %}
+
+{% block title %}Referral Management - Kadhai Shorts Admin{% endblock %}
+
+{% block extra_css %}
+<style>
+.stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 1.5rem;
+    margin-bottom: 2rem;
+}
+
+.stat-card {
+    background: white;
+    border-radius: 0.75rem;
+    padding: 1.5rem;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+    transition: transform 0.2s ease;
+}
+
+.stat-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+}
+
+.stat-label {
+    color: #6b7280;
+    font-size: 0.875rem;
+    margin-bottom: 0.5rem;
+}
+
+.stat-value {
+    font-size: 1.75rem;
+    font-weight: 700;
+    color: #1f2937;
+}
+
+.stat-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 0.5rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 0.75rem;
+    font-size: 1.25rem;
+}
+
+.stat-total .stat-icon {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+}
+
+.stat-successful .stat-icon {
+    background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+    color: white;
+}
+
+.stat-pending .stat-icon {
+    background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+    color: white;
+}
+
+.stat-failed .stat-icon {
+    background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+    color: white;
+}
+
+.stat-rewards .stat-icon {
+    background: linear-gradient(135deg, #fbbf24 0%, #f59e0b 100%);
+    color: white;
+}
+
+.filter-section {
+    background: white;
+    border-radius: 0.75rem;
+    padding: 1.5rem;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+    margin-bottom: 2rem;
+}
+
+.table-card {
+    background: white;
+    border-radius: 0.75rem;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+    overflow: hidden;
+}
+
+.table thead th {
+    background-color: #f9fafb;
+    color: #374151;
+    font-weight: 600;
+    border-bottom: 2px solid #e5e7eb;
+    padding: 1rem;
+}
+
+.table tbody tr {
+    transition: background-color 0.2s ease;
+}
+
+.table tbody tr:hover {
+    background-color: #f9fafb;
+}
+
+.badge-successful {
+    background-color: #10b981;
+    color: white;
+}
+
+.badge-pending {
+    background-color: #f59e0b;
+    color: white;
+}
+
+.badge-failed {
+    background-color: #ef4444;
+    color: white;
+}
+
+.pagination {
+    margin-top: 1.5rem;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-12">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h1 class="h3 mb-0">
+                    <i class="fas fa-user-friends"></i> Referral Management
+                </h1>
+                <a href="{% url 'admin_dashboard:referral_config' %}" class="btn btn-primary">
+                    <i class="fas fa-cog"></i> Configuration
+                </a>
+            </div>
+
+            <!-- Statistics Grid -->
+            <div class="stats-grid">
+                <div class="stat-card stat-total">
+                    <div class="stat-icon">
+                        <i class="fas fa-list"></i>
+                    </div>
+                    <div class="stat-label">Total Referrals</div>
+                    <div class="stat-value">{{ stats.total }}</div>
+                </div>
+
+                <div class="stat-card stat-successful">
+                    <div class="stat-icon">
+                        <i class="fas fa-check-circle"></i>
+                    </div>
+                    <div class="stat-label">Successful</div>
+                    <div class="stat-value">{{ stats.successful }}</div>
+                </div>
+
+                <div class="stat-card stat-pending">
+                    <div class="stat-icon">
+                        <i class="fas fa-clock"></i>
+                    </div>
+                    <div class="stat-label">Pending</div>
+                    <div class="stat-value">{{ stats.pending }}</div>
+                </div>
+
+                <div class="stat-card stat-failed">
+                    <div class="stat-icon">
+                        <i class="fas fa-times-circle"></i>
+                    </div>
+                    <div class="stat-label">Failed</div>
+                    <div class="stat-value">{{ stats.failed }}</div>
+                </div>
+
+                <div class="stat-card stat-rewards">
+                    <div class="stat-icon">
+                        <i class="fas fa-coins"></i>
+                    </div>
+                    <div class="stat-label">Total Rewards Issued</div>
+                    <div class="stat-value">🪙 {{ stats.total_rewards_issued }}</div>
+                </div>
+            </div>
+
+            <!-- Filters -->
+            <div class="filter-section">
+                <form method="get" class="row g-3">
+                    <div class="col-md-3">
+                        <label for="status" class="form-label">Status</label>
+                        <select class="form-select" id="status" name="status">
+                            <option value="">All Statuses</option>
+                            {% for value, label in status_choices %}
+                                <option value="{{ value }}" {% if status_filter == value %}selected{% endif %}>
+                                    {{ label }}
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="col-md-3">
+                        <label for="reward_issued" class="form-label">Reward Issued</label>
+                        <select class="form-select" id="reward_issued" name="reward_issued">
+                            <option value="">All</option>
+                            <option value="yes" {% if reward_issued_filter == 'yes' %}selected{% endif %}>Yes</option>
+                            <option value="no" {% if reward_issued_filter == 'no' %}selected{% endif %}>No</option>
+                        </select>
+                    </div>
+
+                    <div class="col-md-4">
+                        <label for="search" class="form-label">Search</label>
+                        <input
+                            type="text"
+                            class="form-control"
+                            id="search"
+                            name="search"
+                            placeholder="Username, email, phone, or code..."
+                            value="{{ search_query }}"
+                        >
+                    </div>
+
+                    <div class="col-md-2 d-flex align-items-end">
+                        <button type="submit" class="btn btn-primary w-100">
+                            <i class="fas fa-filter"></i> Filter
+                        </button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- Referrals Table -->
+            <div class="table-card">
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Referrer</th>
+                                <th>Referred User</th>
+                                <th>Code</th>
+                                <th>Status</th>
+                                <th>Reward</th>
+                                <th>Amount</th>
+                                <th>Created</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for referral in referrals %}
+                            <tr>
+                                <td>#{{ referral.id }}</td>
+                                <td>
+                                    <div>
+                                        <strong>{{ referral.referrer.username }}</strong>
+                                    </div>
+                                    <small class="text-muted">{{ referral.referrer.email }}</small>
+                                </td>
+                                <td>
+                                    {% if referral.referred %}
+                                        <div>
+                                            <strong>{{ referral.referred.username }}</strong>
+                                        </div>
+                                        <small class="text-muted">{{ referral.referred.email }}</small>
+                                    {% else %}
+                                        <span class="text-muted">Not signed up</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <code>{{ referral.referral_code }}</code>
+                                </td>
+                                <td>
+                                    <span class="badge badge-{{ referral.status }}">
+                                        {{ referral.get_status_display }}
+                                    </span>
+                                </td>
+                                <td>
+                                    {% if referral.reward_issued %}
+                                        <span class="text-success">
+                                            <i class="fas fa-check-circle"></i> Issued
+                                        </span>
+                                    {% else %}
+                                        <span class="text-muted">
+                                            <i class="fas fa-times-circle"></i> Not Issued
+                                        </span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if referral.reward_amount > 0 %}
+                                        <strong>🪙 {{ referral.reward_amount }}</strong>
+                                    {% else %}
+                                        -
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <div>{{ referral.created_at|date:"M j, Y" }}</div>
+                                    <small class="text-muted">{{ referral.created_at|date:"g:i A" }}</small>
+                                </td>
+                                <td>
+                                    <a
+                                        href="{% url 'admin_dashboard:referral_detail' referral.id %}"
+                                        class="btn btn-sm btn-outline-primary"
+                                        title="View Details"
+                                    >
+                                        <i class="fas fa-eye"></i>
+                                    </a>
+                                </td>
+                            </tr>
+                            {% empty %}
+                            <tr>
+                                <td colspan="9" class="text-center py-5">
+                                    <i class="fas fa-inbox fa-3x text-muted mb-3"></i>
+                                    <p class="text-muted">No referrals found</p>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+
+                {% if referrals.has_other_pages %}
+                <div class="p-3">
+                    <nav aria-label="Page navigation">
+                        <ul class="pagination justify-content-center mb-0">
+                            {% if referrals.has_previous %}
+                                <li class="page-item">
+                                    <a class="page-link" href="?page=1{% if status_filter %}&status={{ status_filter }}{% endif %}{% if search_query %}&search={{ search_query }}{% endif %}{% if reward_issued_filter %}&reward_issued={{ reward_issued_filter }}{% endif %}">First</a>
+                                </li>
+                                <li class="page-item">
+                                    <a class="page-link" href="?page={{ referrals.previous_page_number }}{% if status_filter %}&status={{ status_filter }}{% endif %}{% if search_query %}&search={{ search_query }}{% endif %}{% if reward_issued_filter %}&reward_issued={{ reward_issued_filter }}{% endif %}">Previous</a>
+                                </li>
+                            {% endif %}
+
+                            <li class="page-item active">
+                                <span class="page-link">
+                                    Page {{ referrals.number }} of {{ referrals.paginator.num_pages }}
+                                </span>
+                            </li>
+
+                            {% if referrals.has_next %}
+                                <li class="page-item">
+                                    <a class="page-link" href="?page={{ referrals.next_page_number }}{% if status_filter %}&status={{ status_filter }}{% endif %}{% if search_query %}&search={{ search_query }}{% endif %}{% if reward_issued_filter %}&reward_issued={{ reward_issued_filter }}{% endif %}">Next</a>
+                                </li>
+                                <li class="page-item">
+                                    <a class="page-link" href="?page={{ referrals.paginator.num_pages }}{% if status_filter %}&status={{ status_filter }}{% endif %}{% if search_query %}&search={{ search_query }}{% endif %}{% if reward_issued_filter %}&reward_issued={{ reward_issued_filter }}{% endif %}">Last</a>
+                                </li>
+                            {% endif %}
+                        </ul>
+                    </nav>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
