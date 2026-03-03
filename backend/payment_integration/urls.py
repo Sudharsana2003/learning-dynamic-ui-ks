@@ -12,7 +12,6 @@ urlpatterns = [
         name="create-purchase-order",
     ),
     path("orders/verify/", views.VerifyPurchaseView.as_view(), name="verify-purchase"),
-    path("complete/", views.CompletePurchaseView.as_view(), name="complete-purchase"),
     path("history/", views.PurchaseHistoryView.as_view(), name="purchase-history"),
     # Refund management
     path("refunds/request/", views.RefundRequestView.as_view(), name="request-refund"),
@@ -21,12 +20,6 @@ urlpatterns = [
         "dashboard/",
         views.UserPaymentDashboardView.as_view(),
         name="user-payment-dashboard",
-    ),
-    # RevenueCat integration
-    path(
-        "revenuecat/verify/",
-        views.RevenueCatPurchaseVerifyView.as_view(),
-        name="revenuecat-verify-purchase",
     ),
     # RevenueCat webhook (industry standard - automated verification with signature)
     path(

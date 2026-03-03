@@ -5,8 +5,9 @@ from django.db import transaction
 from django.utils import timezone
 
 from coin_management.services import CoinAccountService
+from core.feature_flags import is_feature_enabled
 
-from .models import PurchaseOrder, UserSubscription
+from .models import CoinPackage, PurchaseOrder, UserSubscription
 from .revenuecat_service import RevenueCatService
 
 logger = logging.getLogger(__name__)
@@ -59,6 +60,7 @@ class PaymentService:
         logger.info(f"Created purchase order {order.id} for {user.email}")
         return order
 
+    @transaction.atomic
     def verify_and_complete_purchase(
         self, order_id, store_transaction_id, revenuecat_transaction_id
     ):
@@ -77,7 +79,9 @@ class PaymentService:
             dict: Contains success status, granted coins, new balance, and transaction details
         """
         try:
-            order = PurchaseOrder.objects.get(id=order_id, status="pending")
+            order = PurchaseOrder.objects.select_for_update().get(
+                id=order_id, status="pending"
+            )
         except PurchaseOrder.DoesNotExist:
             logger.error(f"Order not found or not pending: {order_id}")
             return {
@@ -159,6 +163,102 @@ class PaymentService:
             )
             order.mark_failed(str(e))
             return {"success": False, "error": "Failed to grant coins"}
+
+    @transaction.atomic
+    def find_or_create_and_complete_purchase(
+        self,
+        user,
+        platform_store_id,
+        store_transaction_id,
+        platform,
+        revenuecat_transaction_id=None,
+    ):
+        """
+        Find or create a purchase order and complete it. Used by both the client
+        verify endpoint and the webhook handler.
+
+        Idempotent: if the transaction was already completed, returns success
+        without double-granting coins.
+
+        Args:
+            user: User instance
+            platform_store_id: Product identifier matching CoinPackage.platform_store_id
+            store_transaction_id: App Store/Google Play transaction ID (primary idempotency key)
+            platform: 'ios', 'android', or 'web'
+            revenuecat_transaction_id: RevenueCat's transaction ID (optional, from webhook)
+
+        Returns:
+            dict: Contains success status, granted coins, new balance
+        """
+        # Use store_transaction_id as fallback if no RevenueCat ID available
+        rc_transaction_id = revenuecat_transaction_id or store_transaction_id
+
+        # Idempotency: check if this transaction was already completed
+        existing_completed = PurchaseOrder.objects.filter(
+            store_transaction_id=store_transaction_id, status="completed"
+        ).first()
+
+        if existing_completed:
+            logger.info(
+                f"Transaction already completed: {store_transaction_id} "
+                f"(order {existing_completed.id})"
+            )
+            balance = self.coin_service.get_balance(user)
+            return {
+                "success": True,
+                "order_id": str(existing_completed.id),
+                "coins_granted": existing_completed.coins_to_grant,
+                "new_balance": balance,
+                "already_completed": True,
+            }
+
+        # Look up package
+        try:
+            package = CoinPackage.objects.get(
+                platform_store_id=platform_store_id, is_active=True
+            )
+        except CoinPackage.DoesNotExist:
+            logger.error(
+                f"Package not found with platform_store_id: {platform_store_id}"
+            )
+            return {"success": False, "error": "Package not found"}
+
+        # Check if coin system is enabled
+        if not is_feature_enabled("enable_coin_system"):
+            logger.warning(
+                f"Coin purchase attempted but coin system is disabled. "
+                f"Product: {platform_store_id}"
+            )
+            return {"success": False, "error": "Coin system is currently disabled"}
+
+        # Find existing pending order or create a new one
+        order = (
+            PurchaseOrder.objects.select_for_update()
+            .filter(user=user, package=package, status="pending")
+            .order_by("-created_at")
+            .first()
+        )
+
+        if not order:
+            logger.info(
+                f"No pending order found for user {user.id} and product "
+                f"{platform_store_id}. Creating new order."
+            )
+            order = self.create_purchase_order(
+                user=user, package=package, platform=platform
+            )
+
+        # Complete the purchase
+        result = self.verify_and_complete_purchase(
+            order_id=str(order.id),
+            store_transaction_id=store_transaction_id,
+            revenuecat_transaction_id=rc_transaction_id,
+        )
+
+        if result.get("success"):
+            result["already_completed"] = False
+
+        return result
 
     @transaction.atomic
     def process_refund(self, order_id, refund_amount=None, reason=""):

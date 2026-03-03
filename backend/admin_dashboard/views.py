@@ -34,6 +34,7 @@ from .permissions import (
     requires_content_admin,
     requires_content_manager,
     requires_content_reader,
+    requires_revenue_admin,
     requires_revenue_reader,
     requires_super_admin,
     requires_user_manager,
@@ -3506,31 +3507,38 @@ def purchase_detail(request, order_id):
 
 
 @login_required
-@requires_any_cms_role
+@requires_revenue_admin
 def purchase_refund(request, order_id):
-    """Process refund for a purchase order - Any CMS role (note: should be restricted by business logic)"""
+    """Process refund for a purchase order - Revenue Admin access required"""
     from payment_integration.models import PurchaseOrder
     from payment_integration.services import PaymentService
 
     order = get_object_or_404(PurchaseOrder, id=order_id)
+    is_ajax = request.headers.get("X-Requested-With") == "XMLHttpRequest"
 
     if request.method == "POST":
         reason = request.POST.get("reason", "Admin refund")
 
         try:
             payment_service = PaymentService()
-            result = payment_service.process_refund(order.id, reason)
+            result = payment_service.process_refund(order_id=order.id, reason=reason)
+
+            if is_ajax:
+                return JsonResponse(result)
 
             if result["success"]:
                 messages.success(
                     request,
-                    f'Refund processed successfully. Refund ID: {result["refund_id"]}',
+                    f"Refund processed: {result['coins_deducted']} coins deducted. "
+                    f"New balance: {result['new_balance']}",
                 )
             else:
-                messages.error(request, f'Refund failed: {result["error"]}')
+                messages.error(request, f"Refund failed: {result['error']}")
 
         except Exception as e:
-            logger.error(f"Refund processing error: {e}")
+            logger.error(f"Refund processing error for order {order_id}: {e}")
+            if is_ajax:
+                return JsonResponse({"success": False, "error": str(e)})
             messages.error(request, f"Refund processing failed: {str(e)}")
 
     return redirect("admin_dashboard:purchase_detail", order_id=order_id)

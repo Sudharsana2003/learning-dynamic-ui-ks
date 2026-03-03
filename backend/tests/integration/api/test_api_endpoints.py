@@ -107,24 +107,32 @@ class PaymentAPIEndpointsTestCase(TestCase):
         """Test complete purchase with missing data"""
         self.client.force_authenticate(user=self.user)
 
-        url = "/api/payments/complete/"
+        url = "/api/payments/orders/verify/"
         response = self.client.post(url, {})
 
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
-    @patch("payment_integration.services.PaymentService.verify_and_complete_purchase")
+    @patch(
+        "payment_integration.services.PaymentService.find_or_create_and_complete_purchase"
+    )
     def test_complete_purchase_success(self, mock_verify):
         """Test successful purchase completion"""
         self.client.force_authenticate(user=self.user)
 
         mock_verify.return_value = {
             "success": True,
-            "coins_added": 100,
+            "order_id": "test_order_123",
+            "coins_granted": 100,
             "new_balance": 150,
+            "already_completed": False,
         }
 
-        url = "/api/payments/complete/"
-        data = {"order_id": "test_order_123", "receipt_data": "test_receipt"}
+        url = "/api/payments/orders/verify/"
+        data = {
+            "platform_store_id": "test_package_100",
+            "store_transaction_id": "store_tx_123",
+            "platform": "ios",
+        }
 
         response = self.client.post(url, data)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
@@ -192,19 +200,23 @@ class PaymentAPIEndpointsTestCase(TestCase):
         self.assertIn("user_id", response.data)
         self.assertEqual(response.data["user_id"], self.user.id)
 
-    def test_revenuecat_verify_unauthenticated(self):
-        """Test RevenueCat verify without authentication"""
-        url = "/api/payments/revenuecat/verify/"
+    def test_verify_purchase_unauthenticated(self):
+        """Test purchase verify without authentication"""
+        url = "/api/payments/orders/verify/"
         response = self.client.post(url, {})
 
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
 
-    def test_revenuecat_verify_basic(self):
-        """Test basic RevenueCat verify endpoint"""
+    def test_verify_purchase_with_store_transaction(self):
+        """Test purchase verify endpoint with store transaction data"""
         self.client.force_authenticate(user=self.user)
 
-        url = "/api/payments/revenuecat/verify/"
-        data = {"receipt_data": "test_receipt_data", "product_id": "test_package_100"}
+        url = "/api/payments/orders/verify/"
+        data = {
+            "platform_store_id": "test_package_100",
+            "store_transaction_id": "store_tx_123",
+            "platform": "ios",
+        }
 
         response = self.client.post(url, data)
         # Test that endpoint exists and handles the request

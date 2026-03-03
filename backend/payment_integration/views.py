@@ -97,12 +97,17 @@ class CreatePurchaseOrderView(APIView):
 
 
 class VerifyPurchaseView(APIView):
-    """Complete purchase order after RevenueCat verification (done on frontend)"""
+    """Client-side purchase verification.
+
+    Called by frontend after RevenueCat purchase completes with transaction IDs.
+    Works in tandem with webhook: whichever runs first credits coins,
+    the second call is an idempotent no-op.
+    """
 
     permission_classes = [IsAuthenticated]
 
     def post(self, request):
-        """Complete purchase order with store and RevenueCat transaction identifiers"""
+        """Verify and complete a purchase using store transaction identifiers."""
         if not is_feature_enabled("enable_coin_system"):
             return Response(
                 {"error": "Coin purchases are currently disabled."},
@@ -110,140 +115,90 @@ class VerifyPurchaseView(APIView):
             )
 
         try:
-            order_id = request.data.get("order_id")
+            platform_store_id = request.data.get("platform_store_id")
             store_transaction_id = request.data.get("store_transaction_id")
-            revenuecat_transaction_id = request.data.get("revenuecat_transaction_id")
-
-            # Enhanced logging for production debugging
-            logger.info(
-                f"Purchase completion request - User: {request.user.email if request.user else 'Anonymous'}"
+            revenuecat_transaction_id = request.data.get(
+                "revenuecat_transaction_id", ""
             )
-            logger.info(f"Order ID: {order_id}")
-            logger.info(f"Store Transaction ID: {store_transaction_id}")
-            logger.info(f"RevenueCat Transaction ID: {revenuecat_transaction_id}")
+            platform = request.data.get("platform", "android")
 
-            # Comprehensive validation
-            if not order_id:
-                logger.error("Missing order_id in completion request")
+            logger.info(
+                f"Purchase verify request - User: {request.user.email}, "
+                f"Product: {platform_store_id}, "
+                f"Store TX: {store_transaction_id}, "
+                f"Platform: {platform}"
+            )
+
+            # Validate required fields
+            if not platform_store_id or not isinstance(platform_store_id, str):
                 return Response(
-                    {"error": "Order ID is required", "field": "order_id"},
+                    {
+                        "error": "platform_store_id is required",
+                        "field": "platform_store_id",
+                    },
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 
-            if not store_transaction_id:
-                logger.error("Missing store_transaction_id in completion request")
+            if (
+                not store_transaction_id
+                or not isinstance(store_transaction_id, str)
+                or len(store_transaction_id.strip()) == 0
+            ):
                 return Response(
                     {
-                        "error": "Store transaction ID is required",
+                        "error": "store_transaction_id is required",
                         "field": "store_transaction_id",
                     },
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 
-            if not revenuecat_transaction_id:
-                logger.error("Missing revenuecat_transaction_id in completion request")
+            if platform not in ("ios", "android", "web"):
                 return Response(
-                    {
-                        "error": "RevenueCat transaction ID is required",
-                        "field": "revenuecat_transaction_id",
-                    },
+                    {"error": "Invalid platform", "field": "platform"},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 
-            # Validate data types
-            if not isinstance(store_transaction_id, str):
-                logger.error(
-                    f"Invalid store transaction ID type: {type(store_transaction_id)}"
-                )
-                return Response(
-                    {
-                        "error": "Store transaction ID must be a string",
-                        "field": "store_transaction_id",
-                    },
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
-
-            if not isinstance(revenuecat_transaction_id, str):
-                logger.error(
-                    f"Invalid RevenueCat transaction ID type: {type(revenuecat_transaction_id)}"
-                )
-                return Response(
-                    {
-                        "error": "RevenueCat transaction ID must be a string",
-                        "field": "revenuecat_transaction_id",
-                    },
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
-
-            if len(store_transaction_id.strip()) == 0:
-                logger.error("Empty store transaction ID provided")
-                return Response(
-                    {
-                        "error": "Store transaction ID cannot be empty",
-                        "field": "store_transaction_id",
-                    },
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
-
-            if len(revenuecat_transaction_id.strip()) == 0:
-                logger.error("Empty RevenueCat transaction ID provided")
-                return Response(
-                    {
-                        "error": "RevenueCat transaction ID cannot be empty",
-                        "field": "revenuecat_transaction_id",
-                    },
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
-
-            # Validate order_id format (should be UUID)
-            try:
-                import uuid
-
-                uuid.UUID(str(order_id))
-            except (ValueError, TypeError) as e:
-                logger.error(f"Invalid order_id format: {order_id}, error: {e}")
-                return Response(
-                    {"error": "Invalid order ID format", "field": "order_id"},
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
-
-            # Use PaymentService to complete purchase with both transaction IDs
-            logger.info(f"Completing purchase for order: {order_id}")
             payment_service = PaymentService()
-            result = payment_service.verify_and_complete_purchase(
-                order_id=order_id,
+            result = payment_service.find_or_create_and_complete_purchase(
+                user=request.user,
+                platform_store_id=platform_store_id.strip(),
                 store_transaction_id=store_transaction_id.strip(),
-                revenuecat_transaction_id=revenuecat_transaction_id.strip(),
+                platform=platform,
+                revenuecat_transaction_id=(
+                    revenuecat_transaction_id.strip()
+                    if revenuecat_transaction_id
+                    else None
+                ),
             )
 
             if result["success"]:
-                logger.info(f"Purchase completion successful for order: {order_id}")
+                logger.info(
+                    f"Purchase verify successful - User: {request.user.email}, "
+                    f"Coins: {result['coins_granted']}, "
+                    f"Already completed: {result.get('already_completed', False)}"
+                )
                 return Response(
                     {
                         "success": True,
-                        "order_id": result["order_id"],
                         "coins_granted": result["coins_granted"],
                         "new_balance": result["new_balance"],
-                        "transaction_id": result["transaction_id"],
+                        "already_completed": result.get("already_completed", False),
                     }
                 )
             else:
                 logger.error(
-                    f"Purchase completion failed for order: {order_id}, error: {result.get('error')}"
+                    f"Purchase verify failed - User: {request.user.email}, "
+                    f"Error: {result.get('error')}"
                 )
                 return Response(
                     {"error": result["error"]}, status=status.HTTP_400_BAD_REQUEST
                 )
 
         except Exception as e:
-            user_info = getattr(request, "user", "Unknown")
             logger.error(
-                f"Payment verification exception - Order: {order_id}, "
-                f"User: {user_info}, Error: {str(e)}"
+                f"Purchase verify exception - User: {request.user}, Error: {e}",
+                exc_info=True,
             )
-            import traceback
-
-            logger.error(f"Full traceback: {traceback.format_exc()}")
             return Response(
                 {"error": "Internal server error during verification"},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
@@ -330,40 +285,6 @@ def _handle_expiration(webhook_data):
     # Implementation for handling expirations
 
 
-class CompletePurchaseView(APIView):
-    """Complete a purchase order"""
-
-    permission_classes = [IsAuthenticated]
-
-    def post(self, request):
-        order_id = request.data.get("order_id")
-        receipt_data = request.data.get("receipt_data")
-
-        if not order_id or not receipt_data:
-            return Response(
-                {"error": "order_id and receipt_data are required"},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-
-        try:
-            payment_service = PaymentService()
-            result = payment_service.verify_and_complete_purchase(
-                order_id, receipt_data
-            )
-
-            if result["success"]:
-                return Response(result, status=status.HTTP_200_OK)
-            else:
-                return Response(result, status=status.HTTP_400_BAD_REQUEST)
-
-        except Exception as e:
-            logger.error(f"Failed to complete purchase: {str(e)}")
-            return Response(
-                {"error": "Failed to complete purchase"},
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            )
-
-
 class PurchaseHistoryView(APIView):
     """Get user's purchase history"""
 
@@ -378,61 +299,6 @@ class PurchaseHistoryView(APIView):
             logger.error(f"Failed to get purchase history: {str(e)}")
             return Response(
                 {"error": "Failed to get purchase history"},
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            )
-
-
-class RevenueCatPurchaseVerifyView(APIView):
-    """Verify RevenueCat purchase directly"""
-
-    permission_classes = [IsAuthenticated]
-
-    def post(self, request):
-        """Verify and process RevenueCat purchase"""
-        try:
-            product_id = request.data.get("product_id")
-            transaction_id = request.data.get("transaction_id")
-
-            if not all([product_id, transaction_id]):
-                return Response(
-                    {"error": "product_id and transaction_id are required"},
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
-
-            # Get package
-            try:
-                package = CoinPackage.objects.get(
-                    revenuecat_product_id=product_id, is_active=True
-                )
-            except CoinPackage.DoesNotExist:
-                return Response(
-                    {"error": "Invalid product ID"}, status=status.HTTP_400_BAD_REQUEST
-                )
-
-            # Add coins to user account
-            coin_service = CoinAccountService()
-            new_balance, coin_transaction = coin_service.add_coins(
-                user=request.user,
-                amount=package.total_coins,
-                transaction_type="purchased",
-                description=f"Purchased {package.name}",
-                package=package,
-                revenuecat_transaction_id=transaction_id,
-            )
-
-            return Response(
-                {
-                    "message": "Purchase verified and coins added",
-                    "coins_added": package.total_coins,
-                    "new_balance": new_balance,
-                    "package": package.name,
-                }
-            )
-
-        except Exception as e:
-            logger.error(f"Failed to process RevenueCat purchase: {str(e)}")
-            return Response(
-                {"error": "Failed to process purchase"},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
 
@@ -586,11 +452,9 @@ class RevenueCatWebhookView(APIView):
         """
         Processes purchase events and grants coins to user account.
 
-        Extracts transaction identifiers, finds matching pending order,
-        prevents duplicate grants, and completes the purchase order.
+        Delegates to PaymentService.find_or_create_and_complete_purchase()
+        which is shared with the client verify endpoint for consistency.
         """
-        logger.info("🔍 [CLASS METHOD] Starting _handle_purchase_event")
-
         from django.contrib.auth import get_user_model
 
         User = get_user_model()
@@ -601,7 +465,7 @@ class RevenueCatWebhookView(APIView):
         revenuecat_transaction_id = event_data.get("original_transaction_id", "")
 
         logger.info(
-            f"📥 Processing purchase webhook - User: {app_user_id}, "
+            f"Processing purchase webhook - User: {app_user_id}, "
             f"Product: {product_id}, "
             f"Store TX: {store_transaction_id}, "
             f"RC TX: {revenuecat_transaction_id}"
@@ -611,150 +475,51 @@ class RevenueCatWebhookView(APIView):
         if not all(
             [app_user_id, product_id, store_transaction_id, revenuecat_transaction_id]
         ):
-            logger.error("❌ Missing required fields in webhook event")
-            logger.error(f"   app_user_id: {app_user_id or 'MISSING'}")
-            logger.error(f"   product_id: {product_id or 'MISSING'}")
             logger.error(
-                f"   store_transaction_id: {store_transaction_id or 'MISSING'}"
-            )
-            logger.error(
-                f"   revenuecat_transaction_id: {revenuecat_transaction_id or 'MISSING'}"
+                f"Missing required fields in webhook - "
+                f"app_user_id: {app_user_id or 'MISSING'}, "
+                f"product_id: {product_id or 'MISSING'}, "
+                f"store_transaction_id: {store_transaction_id or 'MISSING'}, "
+                f"revenuecat_transaction_id: {revenuecat_transaction_id or 'MISSING'}"
             )
             return {
                 "success": False,
                 "error": "Missing required transaction identifiers",
             }
 
-        # Find pending order for this user and product
         try:
-            logger.info(f"🔍 Looking up user with ID: {app_user_id}")
             user = User.objects.get(id=app_user_id)
-            logger.info(f"✅ User found: {user.username} ({user.email})")
-
-            logger.info(f"🔍 Looking up package with platform_store_id: {product_id}")
-            package = CoinPackage.objects.get(platform_store_id=product_id)
-            logger.info(
-                f"✅ Package found: {package.name} ({package.total_coins} coins)"
-            )
-
-            # Check if coin system is enabled
-            if not is_feature_enabled("enable_coin_system"):
-                logger.warning(
-                    f"⚠️  Coin purchase webhook received but coin system is DISABLED. "
-                    f"Product: {product_id}. Rejecting gracefully."
-                )
-                return {
-                    "success": False,
-                    "error": "Coin system is currently disabled. This purchase should not have occurred.",
-                }
-
-            # Find most recent pending order for this user and package
-            logger.info(
-                f"🔍 Searching for pending order: user={user.id}, package={package.id}"
-            )
-            order = (
-                PurchaseOrder.objects.filter(
-                    user=user, package=package, status="pending"
-                )
-                .order_by("-created_at")
-                .first()
-            )
-
-            if not order:
-                logger.warning(
-                    f"⚠️  No pending order found for user {app_user_id} "
-                    f"and product {product_id}. Creating new order."
-                )
-                # Create order if webhook arrives before frontend creates it
-                payment_service = PaymentService()
-                order = payment_service.create_purchase_order(
-                    user=user,
-                    package=package,
-                    platform=(
-                        "ios" if "apple" in store_transaction_id.lower() else "android"
-                    ),
-                )
-                logger.info(f"✅ Created new order: {order.id}")
-            else:
-                logger.info(f"✅ Found pending order: {order.id}")
-
-            # Check for duplicate transaction
-            logger.info(
-                f"🔍 Checking for duplicate transaction: {store_transaction_id}"
-            )
-            existing_order = PurchaseOrder.objects.filter(
-                store_transaction_id=store_transaction_id, status="completed"
-            ).first()
-
-            if existing_order:
-                logger.warning(
-                    f"⚠️  Duplicate transaction detected: {store_transaction_id} "
-                    f"already used in order {existing_order.id}"
-                )
-                return {
-                    "success": False,
-                    "error": "Duplicate transaction already processed",
-                }
-            logger.info("✅ No duplicate transaction found")
-
-            # Grant coins using payment service
-            logger.info(f"💰 Granting coins for order {order.id}")
-            logger.info(f"   Package: {package.name} ({package.total_coins} coins)")
-            payment_service = PaymentService()
-            result = payment_service.verify_and_complete_purchase(
-                order_id=str(order.id),
-                store_transaction_id=store_transaction_id,
-                revenuecat_transaction_id=revenuecat_transaction_id,
-            )
-
-            if result["success"]:
-                logger.info("✅ Purchase completed via webhook!")
-                logger.info(f"   Order: {order.id}")
-                logger.info(f"   Coins granted: {result['coins_granted']}")
-                logger.info(f"   User: {user.email}")
-                return {
-                    "success": True,
-                    "order_id": str(order.id),
-                    "coins_granted": result["coins_granted"],
-                }
-            else:
-                logger.error(
-                    f"❌ Coin grant failed for order {order.id}: {result.get('error')}"
-                )
-                return {
-                    "success": False,
-                    "error": result.get("error", "Coin grant failed"),
-                }
-
         except User.DoesNotExist:
-            logger.error(f"❌ User not found: {app_user_id}")
+            logger.error(f"User not found: {app_user_id}")
             return {"success": False, "error": "User not found"}
-        except CoinPackage.DoesNotExist:
-            logger.error(f"❌ Package not found with platform_store_id: {product_id}")
-            # Log available packages for debugging
-            available_by_platform = list(
-                CoinPackage.objects.filter(is_active=True).values_list(
-                    "platform_store_id", "name"
-                )
-            )
-            available_by_revenuecat = list(
-                CoinPackage.objects.filter(is_active=True).values_list(
-                    "revenuecat_product_id", "name"
-                )
-            )
-            logger.error(
-                f"📦 Available packages (by platform_store_id): {available_by_platform}"
-            )
-            logger.error(
-                f"📦 Available packages (by revenuecat_product_id): {available_by_revenuecat}"
-            )
-            return {"success": False, "error": "Package not found"}
-        except Exception as e:
-            logger.error(f"❌ Error processing purchase webhook: {e}")
-            import traceback
 
-            logger.error(f"📋 Traceback: {traceback.format_exc()}")
-            return {"success": False, "error": str(e)}
+        # Determine platform from store transaction ID
+        platform = "ios" if "apple" in store_transaction_id.lower() else "android"
+
+        payment_service = PaymentService()
+        result = payment_service.find_or_create_and_complete_purchase(
+            user=user,
+            platform_store_id=product_id,
+            store_transaction_id=store_transaction_id,
+            platform=platform,
+            revenuecat_transaction_id=revenuecat_transaction_id,
+        )
+
+        if result.get("success"):
+            logger.info(
+                f"Purchase completed via webhook - "
+                f"Order: {result.get('order_id')}, "
+                f"Coins: {result.get('coins_granted')}, "
+                f"User: {user.email}, "
+                f"Already completed: {result.get('already_completed', False)}"
+            )
+        else:
+            logger.error(
+                f"Purchase webhook failed - User: {app_user_id}, "
+                f"Error: {result.get('error')}"
+            )
+
+        return result
 
     def _verify_authorization(self, auth_header):
         """

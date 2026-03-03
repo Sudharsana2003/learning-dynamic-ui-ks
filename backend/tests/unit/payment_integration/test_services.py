@@ -147,7 +147,7 @@ class TestVerifyAndCompletePurchase:
         mock_order.user = Mock(email="user@example.com")
 
         mock_queryset = Mock()
-        mock_queryset.get.return_value = mock_order
+        mock_queryset.select_for_update.return_value.get.return_value = mock_order
         mock_queryset.filter.return_value.exclude.return_value.first.return_value = None
 
         with (
@@ -195,7 +195,9 @@ class TestVerifyAndCompletePurchase:
         service = PaymentService()
 
         mock_queryset = Mock()
-        mock_queryset.get.side_effect = Exception("DoesNotExist")
+        mock_queryset.select_for_update.return_value.get.side_effect = Exception(
+            "DoesNotExist"
+        )
 
         with patch("payment_integration.services.PurchaseOrder.objects", mock_queryset):
             with patch(
@@ -220,7 +222,7 @@ class TestVerifyAndCompletePurchase:
         mock_order.status = "pending"
 
         mock_queryset = Mock()
-        mock_queryset.get.return_value = mock_order
+        mock_queryset.select_for_update.return_value.get.return_value = mock_order
 
         with patch("payment_integration.services.PurchaseOrder.objects", mock_queryset):
             result = service.verify_and_complete_purchase(
@@ -242,7 +244,7 @@ class TestVerifyAndCompletePurchase:
         mock_order.status = "pending"
 
         mock_queryset = Mock()
-        mock_queryset.get.return_value = mock_order
+        mock_queryset.select_for_update.return_value.get.return_value = mock_order
 
         with patch("payment_integration.services.PurchaseOrder.objects", mock_queryset):
             result = service.verify_and_complete_purchase(
@@ -269,7 +271,7 @@ class TestVerifyAndCompletePurchase:
         mock_existing_order.status = "completed"
 
         mock_queryset = Mock()
-        mock_queryset.get.return_value = mock_order
+        mock_queryset.select_for_update.return_value.get.return_value = mock_order
 
         # Mock filter chain for duplicate check
         mock_filter = Mock()
@@ -305,7 +307,7 @@ class TestVerifyAndCompletePurchase:
         mock_order.user = Mock(email="user@example.com")
 
         mock_queryset = Mock()
-        mock_queryset.get.return_value = mock_order
+        mock_queryset.select_for_update.return_value.get.return_value = mock_order
         mock_queryset.filter.return_value.exclude.return_value.first.return_value = None
 
         with (
@@ -337,7 +339,7 @@ class TestVerifyAndCompletePurchase:
         mock_order.status = "pending"
 
         mock_queryset = Mock()
-        mock_queryset.get.return_value = mock_order
+        mock_queryset.select_for_update.return_value.get.return_value = mock_order
 
         with patch("payment_integration.services.PurchaseOrder.objects", mock_queryset):
             result = service.verify_and_complete_purchase(
