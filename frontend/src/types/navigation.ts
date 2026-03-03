@@ -26,6 +26,7 @@ export type RootStackParamList = {
   TransactionHistoryScreen: undefined;
   ConsumptionRecordsScreen: undefined;
   RewardsScreen: undefined;
+  RewardCoinsHistoryScreen: undefined;
   MembershipList: undefined;
   DetailedMembershipScreen: {
     /**
@@ -64,6 +65,9 @@ export type RootStackParamList = {
       };
     };
   };
+
+  // Referral Screen
+  ReferralScreen: undefined;
 
   // Help & Support Screens
   HelpAndFeedback: undefined;

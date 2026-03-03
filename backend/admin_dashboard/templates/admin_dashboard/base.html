@@ -254,6 +254,23 @@
                                     </a>
                                 </li>
 
+
+                                <!-- Reward System -->
+                                <li class="nav-item">
+                                    <a class="nav-link {% if 'reward_task' in request.resolver_match.url_name or 'reward_claim' in request.resolver_match.url_name %}active{% endif %}"
+                                       href="{% url 'admin_dashboard:reward_task_list' %}">
+                                        <i class="fas fa-trophy me-2"></i>Reward System
+                                    </a>
+                                </li>
+
+                                <!-- Daily Check-In -->
+                                <li class="nav-item">
+                                    <a class="nav-link {% if 'checkin' in request.resolver_match.url_name %}active{% endif %}"
+                                       href="{% url 'admin_dashboard:checkin_reward_list' %}">
+                                        <i class="fas fa-calendar-check me-2"></i>Daily Check-In
+                                    </a>
+                                </li>
+
                                 <li class="nav-item">
                                     <a class="nav-link {% if 'notification' in request.resolver_match.url_name %}active{% endif %}"
                                        href="{% url 'admin_dashboard:notification_center' %}">
@@ -366,6 +383,12 @@
                                     <a class="nav-link {% if 'coins_unlock_dashboard' in request.resolver_match.url_name %}active{% endif %}"
                                        href="{% url 'admin_dashboard:coins_unlock_dashboard' %}">
                                         <i class="fas fa-unlock-alt me-2"></i>Coins Unlock Dashboard
+                                    </a>
+                                </li>
+                                <li class="nav-item">
+                                    <a class="nav-link {% if 'referral_list' in request.resolver_match.url_name %}active{% endif %}"
+                                       href="{% url 'admin_dashboard:referral_list' %}">
+                                        <i class="fas fa-users-cog me-2"></i>Referral List
                                     </a>
                                 </li>
                                 {% else %}

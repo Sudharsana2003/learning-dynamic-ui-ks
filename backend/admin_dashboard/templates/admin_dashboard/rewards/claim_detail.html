@@ -1,0 +1,96 @@
+{% extends 'admin_dashboard/base.html' %}
+{% load static %}
+
+{% block title %}Claim Details - Kadhai Shorts Admin{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+    <h2><i class="fas fa-gift me-2"></i>Claim Details</h2>
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="{% url 'admin_dashboard:reward_claim_list' %}">Reward Claims</a></li>
+            <li class="breadcrumb-item active">Claim #{{ claim.id }}</li>
+        </ol>
+    </nav>
+</div>
+
+<div class="row">
+    <div class="col-md-6">
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5>Claim Information</h5>
+            </div>
+            <div class="card-body">
+                <table class="table table-borderless">
+                    <tr>
+                        <th width="40%">User:</th>
+                        <td>
+                            {% if claim.user.email %}
+                                {{ claim.user.email }}
+                            {% elif claim.user.phone_number %}
+                                {{ claim.user.phone_number }}
+                            {% else %}
+                                {{ claim.user.username }}
+                            {% endif %}
+                        </td>
+                    </tr>
+                    <tr>
+                        <th>Task:</th>
+                        <td><a href="{% url 'admin_dashboard:reward_task_detail' claim.task.id %}">{{ claim.task.title }}</a></td>
+                    </tr>
+                    <tr>
+                        <th>Task Type:</th>
+                        <td><code>{{ claim.task.task_type }}</code></td>
+                    </tr>
+                    <tr>
+                        <th>Coins Earned:</th>
+                        <td><strong>{{ claim.coins_earned }}</strong> <i class="fas fa-coins text-warning"></i></td>
+                    </tr>
+                    <tr>
+                        <th>Claimed At:</th>
+                        <td>{{ claim.claimed_at|date:"M d, Y H:i:s" }}</td>
+                    </tr>
+                </table>
+                <div class="mt-3">
+                    <a href="{% url 'admin_dashboard:reward_claim_list' %}" class="btn btn-secondary">
+                        <i class="fas fa-arrow-left me-2"></i>Back to Claims
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-6">
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5>User's Other Claims for This Task</h5>
+            </div>
+            <div class="card-body">
+                {% if related_claims %}
+                <div class="table-responsive">
+                    <table class="table table-sm">
+                        <thead>
+                            <tr>
+                                <th>Coins</th>
+                                <th>Claimed At</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for rc in related_claims %}
+                            <tr>
+                                <td>{{ rc.coins_earned }}</td>
+                                <td>{{ rc.claimed_at|date:"M d, Y H:i" }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <p class="text-muted mb-0">No other claims for this task.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}

@@ -7,7 +7,7 @@ Provides Django admin interface for managing reward tasks and claims.
 from django.contrib import admin
 from django.utils.html import format_html
 
-from .models import RewardTask, UserRewardClaim
+from .models import Referral, RewardTask, UserRewardClaim
 
 
 @admin.register(RewardTask)
@@ -125,4 +125,136 @@ class UserRewardClaimAdmin(admin.ModelAdmin):
 
     def has_change_permission(self, request, obj=None):
         """Claims are immutable after creation."""
+        return False
+
+
+@admin.register(Referral)
+class ReferralAdmin(admin.ModelAdmin):
+    """Admin interface for referrals."""
+
+    list_display = [
+        "id",
+        "referrer_username",
+        "referred_username",
+        "referral_code",
+        "status_display",
+        "reward_issued_display",
+        "reward_amount_display",
+        "created_at",
+    ]
+    list_filter = ["status", "reward_issued", "created_at"]
+    search_fields = [
+        "referrer__username",
+        "referrer__email",
+        "referrer__phone_number",
+        "referred__username",
+        "referred__email",
+        "referred__phone_number",
+        "referral_code",
+    ]
+    readonly_fields = [
+        "created_at",
+        "completed_at",
+        "signup_timestamp",
+        "coin_transaction",
+    ]
+    raw_id_fields = ["referrer", "referred", "coin_transaction"]
+    ordering = ["-created_at"]
+
+    fieldsets = (
+        (
+            "Referral Relationship",
+            {
+                "fields": (
+                    "referrer",
+                    "referred",
+                    "referral_code",
+                )
+            },
+        ),
+        (
+            "Status",
+            {
+                "fields": (
+                    "status",
+                    "created_at",
+                    "completed_at",
+                    "signup_timestamp",
+                )
+            },
+        ),
+        (
+            "Reward Details",
+            {
+                "fields": (
+                    "reward_issued",
+                    "reward_amount",
+                    "coin_transaction",
+                )
+            },
+        ),
+    )
+
+    def referrer_username(self, obj):
+        """Display referrer username."""
+        return obj.referrer.username
+
+    referrer_username.short_description = "Referrer"
+    referrer_username.admin_order_field = "referrer__username"
+
+    def referred_username(self, obj):
+        """Display referred user username."""
+        return obj.referred.username if obj.referred else "-"
+
+    referred_username.short_description = "Referred User"
+    referred_username.admin_order_field = "referred__username"
+
+    def status_display(self, obj):
+        """Display status with colored indicator."""
+        colors = {
+            "pending": "#f59e0b",  # amber
+            "successful": "#10b981",  # green
+            "failed": "#ef4444",  # red
+        }
+        color = colors.get(obj.status, "#6b7280")
+        return format_html(
+            '<span style="color: {}; font-weight: bold;">{}</span>',
+            color,
+            obj.get_status_display(),
+        )
+
+    status_display.short_description = "Status"
+    status_display.admin_order_field = "status"
+
+    def reward_issued_display(self, obj):
+        """Display reward issued status."""
+        if obj.reward_issued:
+            return format_html('<span style="color: #10b981;">✓ Yes</span>')
+        return format_html('<span style="color: #6b7280;">✗ No</span>')
+
+    reward_issued_display.short_description = "Reward Issued"
+    reward_issued_display.admin_order_field = "reward_issued"
+
+    def reward_amount_display(self, obj):
+        """Display reward amount with icon."""
+        if obj.reward_amount > 0:
+            return format_html(
+                '<span style="color: #f59e0b; font-weight: bold;">🪙 {}</span>',
+                obj.reward_amount,
+            )
+        return "-"
+
+    reward_amount_display.short_description = "Reward Amount"
+    reward_amount_display.admin_order_field = "reward_amount"
+
+    def has_add_permission(self, request):
+        """Prevent manual referral creation via admin."""
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        """Allow admins to view referral details."""
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        """Prevent deletion of referral records."""
         return False

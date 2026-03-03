@@ -229,7 +229,7 @@ const VideoScreen = ({
 
   // Live notification context for auto-play support
   const { autoPlayEpisodeId, consumeAutoPlay } = useLiveNotification();
-  const { addBookmarkedShow, removeBookmarkedShow } = useShowActions();
+  const { addBookmarkedShow, removeBookmarkedShow, isShowBookmarked } = useShowActions();
 
   // Track screen load performance
   useEffect(() => {
@@ -322,7 +322,7 @@ const VideoScreen = ({
     }
   }, [showBookmarkState, showId]);
 
-  const isInList = localIsInList;
+  const isInList = showId ? isShowBookmarked(showId) : localIsInList;
   const [streamData, setStreamData] = useState<any>(episodePlayback?.stream_data ?? null);
   const [loadingStream, setLoadingStream] = useState(false);
 
@@ -349,6 +349,10 @@ const VideoScreen = ({
 
   // Overlay auto-hide state
   const [overlayVisible, setOverlayVisible] = useState(true);
+  // Suppress play/pause button on the first overlay cycle (initial load).
+  // Becomes true after overlay hides for the first time, so the button
+  // only appears from the next overlay show onwards.
+  const [playPauseAllowed, setPlayPauseAllowed] = useState(false);
 
   // Animated opacity for overlay (DO NOT animate yet elsewhere)
   const overlayOpacity = useRef(new Animated.Value(1)).current;
@@ -472,6 +476,7 @@ const VideoScreen = ({
           useNativeDriver: true,
         }).start(() => {
           setOverlayVisible(false);
+          setPlayPauseAllowed(true);
         });
       }
     }, 3000);
@@ -504,6 +509,7 @@ const VideoScreen = ({
         useNativeDriver: true,
       }).start(() => {
         setOverlayVisible(false);
+        setPlayPauseAllowed(true);
       });
 
       if (overlayHideTimerRef.current) {
@@ -572,15 +578,14 @@ const VideoScreen = ({
 
   // Calculate unified loading state after all dependencies are declared
   const hasStreamData = streamData?.stream_url != null;
-  // Keep loader visible until: data loaded AND player initialized (only for active videos)
+  // Keep loader visible until data is loaded (only for active videos).
+  // Player initialization (!playerInitialized) is NOT included here — it caused
+  // a ~1s loader flash on pre-warmed videos that already had stream data ready.
+  // The player wrapper handles its own initialization gracefully.
   const isLoading =
     isActive &&
     !isInitialLoadComplete &&
-    (isLoadingEpisodes ||
-      isLoadingPlayback ||
-      loadingStream ||
-      !hasStreamData ||
-      !playerInitialized);
+    (isLoadingEpisodes || isLoadingPlayback || loadingStream || !hasStreamData);
 
   // Get user preferences from context (replaces SecureStore access)
   const {
@@ -616,6 +621,7 @@ const VideoScreen = ({
     setLoadingStream(false);
     setCurrentPlayingLanguage(null); // Reset current playing language on episode change
     setVideoStarted(false); // Reset video started state for new episode
+    setPlayPauseAllowed(false); // Suppress play/pause button for first overlay cycle
     autoPlayTriggeredRef.current = false;
     preLoadedUrlRef.current = null;
   }, [episodeId]);
@@ -733,12 +739,19 @@ const VideoScreen = ({
           return;
         }
 
+        // Skip replaceAsync if the player was already pre-warmed with this exact URL.
+        // Pre-warm Step 2 already called replaceAsync and parsed the HLS manifest,
+        // so re-calling it is redundant and adds ~500-1000ms delay.
+        // Call safePlay() immediately to skip waiting for the autoplay effect cycle.
+        if (preLoadedUrlRef.current === streamData.stream_url) {
+          setPlayerInitialized(true);
+          safePlay();
+          return;
+        }
+
         // Ensure player is paused before source change
         const wasPlayingBeforeReplace = !!player.playing;
 
-        // Always call replaceAsync when becoming active so VideoView properly attaches
-        // to the player and renders frames. Pre-warm still helps by having the HLS
-        // manifest cached, making this replaceAsync faster than a cold load.
         await player.replaceAsync(streamData.stream_url);
         preLoadedUrlRef.current = streamData.stream_url;
 
@@ -764,7 +777,7 @@ const VideoScreen = ({
     };
 
     initializePlayerSource();
-  }, [player, streamData?.stream_url, episodeId, isActive, loadingStream, safePause]);
+  }, [player, streamData?.stream_url, episodeId, isActive, loadingStream, safePause, safePlay]);
 
   useEffect(() => {
     if (!isActive) return;
@@ -1287,6 +1300,16 @@ const VideoScreen = ({
     status: player?.status ?? 'idle',
   });
 
+  // Mark video as started only when the player is actually playing (first frame visible).
+  // This keeps the loader + thumbnail overlay visible until real playback begins,
+  // preventing the black flash and premature play-button visibility.
+  useEffect(() => {
+    if (isActive && isPlaying && !videoStarted) {
+      setVideoStarted(true);
+      onVideoLoaded?.();
+    }
+  }, [isActive, isPlaying, videoStarted, onVideoLoaded]);
+
   // Show error modal when player enters error state
   useEffect(() => {
     if (!isActive) return;
@@ -1383,9 +1406,8 @@ const VideoScreen = ({
           logState('PLAY_ATTEMPTED');
           safePlay();
           logStart(selectedQuality, selectedLanguage);
-          // Mark video as started once playback begins
-          setVideoStarted(true);
-          onVideoLoaded?.();
+          // Don't set videoStarted here — wait for playingChange event
+          // so the loader/thumbnail stays visible until the first frame renders.
           showOverlay();
         } else {
           setVideoStarted(true);
@@ -2325,17 +2347,8 @@ const VideoScreen = ({
           onCurrentTimeUpdate={handleCurrentTimeUpdate}
         />
 
-        {/* Video Player - shows consistent loading screen for entire loading sequence */}
-        {isLoading ? (
-          <VideoLoadingScreen
-            episodeTitle={episodeTitle || t('video_screen.loading')}
-            seasonPrefix={seasonPrefix}
-            episodePosition={episodePosition}
-            thumbnailUrl={thumbnailUrl || showThumbnail}
-            showEpisodeInfo={!!episodeTitle}
-            estimatedLoadTime={1200}
-          />
-        ) : player && streamData?.stream_url ? (
+        {/* Video Player — render underneath loader so it initializes early */}
+        {player && streamData?.stream_url ? (
           <VideoPlayerWrapper
             player={player}
             isPlaying={isPlaying && !isLocked && !loadingStream} // Don't play if locked or loading
@@ -2350,8 +2363,10 @@ const VideoScreen = ({
             thumbnailUrl={displayThumbnail}
             duration={duration}
             episodeTitle={episodeTitle}
-            showThumbnailOverlay={isLocked || !videoStarted} // Show thumbnail until video starts or if locked
-            suppressPlayButton={sourceChangeInProgress || pendingPositionRestore !== null}
+            showThumbnailOverlay={isLocked || !videoStarted} // Show thumbnail until player is actually playing
+            suppressPlayButton={
+              sourceChangeInProgress || pendingPositionRestore !== null || !playPauseAllowed
+            }
             showLoader={sourceChangeInProgress}
             forceShowPlay={userPaused}
             showOverlayUI={overlayVisible}
@@ -2368,6 +2383,20 @@ const VideoScreen = ({
             resizeMode="cover"
           />
         ) : null}
+
+        {/* Loading overlay — only during actual data loading (episodes/playback/stream fetch).
+            VideoPlayerWrapper's showThumbnailOverlay covers the gap between data-ready
+            and first-frame, so no loader needed for pre-warmed videos. */}
+        {isLoading && (
+          <VideoLoadingScreen
+            episodeTitle={episodeTitle || t('video_screen.loading')}
+            seasonPrefix={seasonPrefix}
+            episodePosition={episodePosition}
+            thumbnailUrl={thumbnailUrl || showThumbnail}
+            showEpisodeInfo={!!episodeTitle}
+            estimatedLoadTime={1200}
+          />
+        )}
 
         <Animated.View
           pointerEvents="none"

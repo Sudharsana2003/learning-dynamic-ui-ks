@@ -13,10 +13,13 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from coin_management.services import CoinAccountService
+from utils.etag_utils import etag_response
 
+from .referral_service import ReferralService
 from .serializers import (
     AvailableRewardSerializer,
     ClaimRewardRequestSerializer,
+    UnifiedHistorySerializer,
     UserRewardClaimSerializer,
 )
 from .services import RewardService
@@ -150,34 +153,103 @@ class ClaimRewardView(APIView):
 
 class RewardHistoryView(APIView):
     """
-    Retrieves user's reward claim history.
+    Retrieves user's unified reward history including both reward claims and daily check-ins.
 
-    Returns recent claims ordered by claim date (newest first).
+    Returns recent rewards ordered by date (newest first).
     """
 
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
-        """Get user's reward claim history."""
+        """Get user's unified reward history (rewards + daily check-ins) with ETag support."""
         user = request.user
         limit = int(request.query_params.get("limit", 50))
 
         try:
-            history = RewardService.get_user_reward_history(user, limit=limit)
-            serializer = UserRewardClaimSerializer(history, many=True)
+            history = RewardService.get_unified_reward_history(user, limit=limit)
+            serializer = UnifiedHistorySerializer(history, many=True)
 
-            return Response(
-                {
-                    "history": serializer.data,
-                    "total_claims": history.count(),
-                    "total_earned": RewardService.get_total_coins_earned(user),
-                },
-                status=status.HTTP_200_OK,
-            )
+            payload = {
+                "history": serializer.data,
+                "total_claims": len(history),
+                "total_earned": RewardService.get_total_coins_earned(user),
+            }
+
+            return etag_response(request, payload)
 
         except Exception as e:
             logger.error(f"Error fetching reward history for user {user.id}: {str(e)}")
             return Response(
                 {"error": "Failed to fetch reward history"},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
+
+
+class ReferralStatsView(APIView):
+    """
+    Get user's referral statistics.
+
+    Returns referral code, successful/pending counts, earnings, and remaining slots.
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        """Get referral stats for authenticated user."""
+        user = request.user
+
+        try:
+            stats = ReferralService.get_referral_stats(user)
+            return Response(stats, status=status.HTTP_200_OK)
+
+        except Exception as e:
+            logger.error(f"Error fetching referral stats for user {user.id}: {str(e)}")
+            return Response(
+                {"error": "Failed to fetch referral statistics"},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
+
+
+class ValidateReferralCodeView(APIView):
+    """
+    Validate a referral code before signup.
+
+    Public endpoint (no authentication required) for pre-signup validation.
+    """
+
+    permission_classes = []  # Public endpoint
+
+    def post(self, request):
+        """Validate referral code."""
+        code = request.data.get("code", "").strip()
+
+        if not code:
+            return Response(
+                {
+                    "is_valid": False,
+                    "message": "Referral code is required",
+                    "referrer_username": None,
+                },
+                status=status.HTTP_200_OK,
+            )
+
+        is_valid, error_msg, referrer = ReferralService.validate_referral_code(code)
+
+        if is_valid:
+            return Response(
+                {
+                    "is_valid": True,
+                    "message": "",
+                    "referrer_username": referrer.username,
+                },
+                status=status.HTTP_200_OK,
+            )
+        else:
+            return Response(
+                {
+                    "is_valid": False,
+                    "message": error_msg,
+                    "referrer_username": None,
+                },
+                status=status.HTTP_200_OK,
             )

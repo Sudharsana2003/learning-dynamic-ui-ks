@@ -10,7 +10,6 @@ Implements business logic for check-in system with:
 """
 
 import logging
-from datetime import date
 from typing import Dict, Tuple
 
 from django.db import transaction
@@ -140,7 +139,7 @@ class DailyCheckInService:
         streak.save()
 
         # Create history record
-        history = CheckInHistory.objects.create(
+        CheckInHistory.objects.create(
             user=user,
             checkin_date=today,
             day_number=day_number,
@@ -211,9 +210,9 @@ class DailyCheckInService:
                 "day": i,
                 "coins": reward_config.get(i, 10),
                 "is_completed": (
-                    i <= (streak.current_streak % 7)
+                    i <= (current_active_streak % 7)
                     if streak.last_checkin_date == today
-                    else i < (streak.current_streak % 7)
+                    else i < (current_active_streak % 7)
                 ),
             }
             for i in range(1, 8)

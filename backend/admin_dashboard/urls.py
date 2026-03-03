@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import access_views, api_views, support_views, views
+from . import access_views, api_views, referral_views, support_views, views
 
 app_name = "admin_dashboard"
 
@@ -213,6 +213,22 @@ urlpatterns = [
         views.coin_management_guidelines,
         name="coin_management_guidelines",
     ),
+    # Referral Management (Coin Admin)
+    path(
+        "referrals/config/",
+        referral_views.referral_config_view,
+        name="referral_config",
+    ),
+    path(
+        "referrals/list/",
+        referral_views.referral_list_view,
+        name="referral_list",
+    ),
+    path(
+        "referrals/<int:referral_id>/",
+        referral_views.referral_detail_view,
+        name="referral_detail",
+    ),
     # Subscription Management
     path(
         "subscriptions/",
@@ -324,6 +340,65 @@ urlpatterns = [
         views.export_order_summary,
         name="export_order_summary",
     ),
+    # Reward Task Management
+    path("rewards/tasks/", views.reward_task_list, name="reward_task_list"),
+    path("rewards/tasks/create/", views.reward_task_create, name="reward_task_create"),
+    path(
+        "rewards/tasks/<int:task_id>/",
+        views.reward_task_detail,
+        name="reward_task_detail",
+    ),
+    path(
+        "rewards/tasks/<int:task_id>/edit/",
+        views.reward_task_edit,
+        name="reward_task_edit",
+    ),
+    path(
+        "rewards/tasks/<int:task_id>/delete/",
+        views.reward_task_delete,
+        name="reward_task_delete",
+    ),
+    path(
+        "rewards/tasks/<int:task_id>/toggle-active/",
+        views.reward_task_toggle_active,
+        name="reward_task_toggle_active",
+    ),
+    # Reward Audit
+    path("rewards/claims/", views.reward_claim_list, name="reward_claim_list"),
+    path(
+        "rewards/claims/<int:claim_id>/",
+        views.reward_claim_detail,
+        name="reward_claim_detail",
+    ),
+    # Check-in Reward Configuration
+    path("checkin/rewards/", views.checkin_reward_list, name="checkin_reward_list"),
+    path(
+        "checkin/rewards/create/",
+        views.checkin_reward_create,
+        name="checkin_reward_create",
+    ),
+    path(
+        "checkin/rewards/<int:config_id>/",
+        views.checkin_reward_detail,
+        name="checkin_reward_detail",
+    ),
+    path(
+        "checkin/rewards/<int:config_id>/edit/",
+        views.checkin_reward_edit,
+        name="checkin_reward_edit",
+    ),
+    path(
+        "checkin/rewards/<int:config_id>/delete/",
+        views.checkin_reward_delete,
+        name="checkin_reward_delete",
+    ),
+    path(
+        "checkin/rewards/<int:config_id>/toggle-active/",
+        views.checkin_reward_toggle_active,
+        name="checkin_reward_toggle_active",
+    ),
+    # Check-in Audit
+    path("checkin/history/", views.checkin_history_list, name="checkin_history_list"),
     # Multi-Provider Video Management API (NEW)
     path(
         "api/episodes/<int:episode_id>/update-provider/",

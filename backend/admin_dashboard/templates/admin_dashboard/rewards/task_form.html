@@ -1,0 +1,113 @@
+{% extends 'admin_dashboard/base.html' %}
+{% load static %}
+
+{% block title %}{% if mode == 'edit' %}Edit{% else %}Create{% endif %} Reward Task - Kadhai Shorts Admin{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+    <h2><i class="fas fa-trophy me-2"></i>{% if mode == 'edit' %}Edit{% else %}Create{% endif %} Reward Task</h2>
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="{% url 'admin_dashboard:reward_task_list' %}">Reward Tasks</a></li>
+            <li class="breadcrumb-item active">{% if mode == 'edit' %}Edit{% else %}Create{% endif %}</li>
+        </ol>
+    </nav>
+</div>
+
+<div class="row">
+    <div class="col-lg-8">
+        <div class="card">
+            <div class="card-header">
+                <h5>Task Information</h5>
+            </div>
+            <div class="card-body">
+                <form method="post">
+                    {% csrf_token %}
+
+                    <div class="mb-3">
+                        <label for="task_type" class="form-label">Task Type *</label>
+                        <input type="text" class="form-control" id="task_type" name="task_type"
+                               value="{% if mode == 'edit' %}{{ task.task_type }}{% elif form_data %}{{ form_data.task_type }}{% endif %}"
+                               placeholder="e.g., google_login, follow_youtube" required>
+                        <small class="text-muted">Unique identifier for this task (no spaces, lowercase with underscores)</small>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="title" class="form-label">Title *</label>
+                        <input type="text" class="form-control" id="title" name="title"
+                               value="{% if mode == 'edit' %}{{ task.title }}{% elif form_data %}{{ form_data.title }}{% endif %}"
+                               placeholder="e.g., Sign in with Google" required>
+                        <small class="text-muted">Display title shown to users</small>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="coin_reward" class="form-label">Coin Reward *</label>
+                        <input type="number" class="form-control" id="coin_reward" name="coin_reward"
+                               value="{% if mode == 'edit' %}{{ task.coin_reward }}{% elif form_data %}{{ form_data.coin_reward }}{% endif %}"
+                               min="1" required>
+                        <small class="text-muted">Number of coins awarded for completing this task</small>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="frequency" class="form-label">Frequency *</label>
+                        <select class="form-select" id="frequency" name="frequency" required>
+                            {% for value, label in frequency_choices %}
+                                <option value="{{ value }}"
+                                    {% if mode == 'edit' and task.frequency == value %}selected
+                                    {% elif form_data and form_data.frequency == value %}selected{% endif %}>
+                                    {{ label }}
+                                </option>
+                            {% endfor %}
+                        </select>
+                        <small class="text-muted">How often users can claim this reward</small>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="external_url" class="form-label">External URL (Optional)</label>
+                        <input type="url" class="form-control" id="external_url" name="external_url"
+                               value="{% if mode == 'edit' %}{{ task.external_url }}{% elif form_data %}{{ form_data.external_url }}{% endif %}"
+                               placeholder="https://...">
+                        <small class="text-muted">External link for social media tasks (e.g., YouTube channel URL)</small>
+                    </div>
+
+                    <div class="mb-3 form-check">
+                        <input type="checkbox" class="form-check-input" id="is_active" name="is_active" value="true"
+                               {% if mode == 'edit' and task.is_active %}checked
+                               {% elif mode == 'create' %}checked{% endif %}>
+                        <label class="form-check-label" for="is_active">
+                            Active (users can see and claim this task)
+                        </label>
+                    </div>
+
+                    <div class="d-flex justify-content-between">
+                        <a href="{% url 'admin_dashboard:reward_task_list' %}" class="btn btn-secondary">
+                            <i class="fas fa-arrow-left me-2"></i>Cancel
+                        </a>
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fas fa-save me-2"></i>{% if mode == 'edit' %}Update{% else %}Create{% endif %} Task
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="card">
+            <div class="card-header">
+                <h5>Quick Tips</h5>
+            </div>
+            <div class="card-body">
+                <ul class="list-unstyled">
+                    <li class="mb-2"><i class="fas fa-check text-success me-2"></i>Use descriptive task types</li>
+                    <li class="mb-2"><i class="fas fa-check text-success me-2"></i>Set appropriate coin rewards</li>
+                    <li class="mb-2"><i class="fas fa-check text-success me-2"></i>Once tasks can only be claimed once per user</li>
+                    <li class="mb-2"><i class="fas fa-check text-success me-2"></i>Daily tasks reset every 24 hours</li>
+                    <li class="mb-2"><i class="fas fa-check text-success me-2"></i>Weekly tasks reset every 7 days</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}

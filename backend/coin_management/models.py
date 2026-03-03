@@ -68,6 +68,8 @@ class CoinTransaction(models.Model):
         ("bonus", "Bonus"),
         ("refund", "Refund"),
         ("admin_adjustment", "Admin Adjustment"),
+        ("reward", "Reward"),
+        ("referral", "Referral"),
     ]
 
     user = models.ForeignKey(

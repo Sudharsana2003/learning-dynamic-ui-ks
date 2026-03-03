@@ -82,3 +82,54 @@ stages:
         curl -fSsS -u '$(PUBLISH_USERNAME):$(PUBLISH_PASSWORD)' \
           "$kudu/api/deployments/latest" | head -c 2000
       displayName: "Kudu ZipDeploy (poll)"
+
+- stage: BuildFunction
+  displayName: 'Build Azure Function'
+  jobs:
+  - job: BuildFunctionJob
+    displayName: 'Build Python Function'
+    steps:
+    - task: UsePythonVersion@0
+      displayName: 'Use Python $(pythonVersion)'
+      inputs:
+        versionSpec: '$(pythonVersion)'
+
+    - script: |
+        python -m pip install --upgrade pip
+        pip install --target="./.python_packages/lib/site-packages" -r requirements.txt
+      displayName: 'Install function dependencies'
+      workingDirectory: '$(System.DefaultWorkingDirectory)/azurefunctions'
+
+    - task: ArchiveFiles@2
+      displayName: 'Archive function files'
+      inputs:
+        rootFolderOrFile: '$(System.DefaultWorkingDirectory)/azurefunctions'
+        includeRootFolder: false
+        archiveType: 'zip'
+        archiveFile: '$(Build.ArtifactStagingDirectory)/function/$(Build.BuildId).zip'
+        replaceExistingArchive: true
+
+    - publish: '$(Build.ArtifactStagingDirectory)/function/$(Build.BuildId).zip'
+      artifact: function-drop
+      displayName: 'Publish function artifact'
+
+- stage: DeployFunction
+  displayName: 'Deploy Function to Test'
+  dependsOn: BuildFunction
+  condition: succeeded()
+  jobs:
+  - job: DeployFunctionJob
+    displayName: 'Deploy Azure Function to Test'
+    steps:
+    - download: current
+      artifact: function-drop
+
+    - task: AzureFunctionApp@2
+      displayName: 'Deploy Azure Function'
+      inputs:
+        azureSubscription: 'VictopiaLabsSubscription'
+        appType: 'functionAppLinux'
+        appName: 'kadhaishorts-notifications'
+        package: '$(Pipeline.Workspace)/function-drop/*.zip'
+        runtimeStack: 'PYTHON|3.12'
+        deploymentMethod: 'zipDeploy'

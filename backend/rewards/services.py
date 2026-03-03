@@ -7,7 +7,7 @@ Integrates with CoinAccountService for transaction consistency.
 
 import logging
 from datetime import datetime, timedelta
-from typing import Optional, Tuple
+from typing import List, Optional, Tuple
 
 from django.db import transaction
 from django.utils import timezone
@@ -257,20 +257,89 @@ class RewardService:
         )
 
     @staticmethod
+    def get_unified_reward_history(user, limit=50) -> List[dict]:
+        """
+        Retrieves unified history combining reward claims and daily check-ins.
+        """
+        from daily_checkin.models import CheckInHistory
+
+        # Fetch reward claims
+        reward_claims = (
+            UserRewardClaim.objects.filter(user=user)
+            .select_related("task")
+            .order_by("-claimed_at")[:limit]
+        )
+
+        # Fetch daily check-in history
+        checkin_history = CheckInHistory.objects.filter(user=user).order_by(
+            "-checkin_date", "-created_at"
+        )[:limit]
+
+        # Transform reward claims to unified format
+        unified_history = []
+
+        for claim in reward_claims:
+            unified_history.append(
+                {
+                    "id": f"reward_{claim.id}",
+                    "type": "reward",
+                    "title": claim.task.title,
+                    "date": claim.claimed_at,
+                    "coins_earned": claim.coins_earned,
+                    "task": claim.task,
+                    "day_number": None,
+                    "streak_count": None,
+                }
+            )
+
+        # Transform check-in history to unified format
+        for checkin in checkin_history:
+            # Use created_at to show actual check-in time
+            unified_history.append(
+                {
+                    "id": f"checkin_{checkin.id}",
+                    "type": "checkin",
+                    "title": "Daily Check-in Reward",
+                    "date": checkin.created_at,
+                    "coins_earned": checkin.coins_earned,
+                    "task": None,
+                    "day_number": checkin.day_number,
+                    "streak_count": checkin.streak_count,
+                }
+            )
+
+        # Sort by date (newest first) and apply limit
+        unified_history.sort(key=lambda x: x["date"], reverse=True)
+
+        return unified_history[:limit]
+
+    @staticmethod
     def get_total_coins_earned(user) -> int:
         """
-        Calculates total coins earned from rewards for a user.
+        Calculates total coins earned from rewards and daily check-ins for a user.
 
         Args:
             user: CustomUser instance
 
         Returns:
-            Total coins earned from all reward claims
+            Total coins earned from all reward claims and check-ins
         """
         from django.db.models import Sum
 
-        total = UserRewardClaim.objects.filter(user=user).aggregate(
-            total=Sum("coins_earned")
-        )["total"]
+        from daily_checkin.models import CheckInHistory
 
-        return total or 0
+        reward_total = (
+            UserRewardClaim.objects.filter(user=user).aggregate(
+                total=Sum("coins_earned")
+            )["total"]
+            or 0
+        )
+
+        checkin_total = (
+            CheckInHistory.objects.filter(user=user).aggregate(
+                total=Sum("coins_earned")
+            )["total"]
+            or 0
+        )
+
+        return reward_total + checkin_total

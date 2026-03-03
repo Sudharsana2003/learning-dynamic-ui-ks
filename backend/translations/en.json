@@ -312,7 +312,7 @@
   "topbar": {
     "search": "Search"
   },
-    "membership": {
+  "membership": {
     "header_title": "Kadhai Shorts",
     "restore": "Restore",
     "membership_title": "Membership",
@@ -375,25 +375,21 @@
     "trending_searches_title": "Trending Searches",
     "views_suffix": "views"
   },
-
   "consumption_records": {
     "title": "Consumption Records",
     "empty_message": "No consumption records yet",
     "error_title": "Something went wrong",
     "error_message": "Unable to load consumption records"
   },
-
   "coins": {
     "header": {
       "title": "Kadhai Shorts",
       "restore": "Restore"
     },
-
     "membership": {
       "title": "Membership",
       "unlock_all_episodes": "Unlock all episodes",
       "join_now": "Join Now",
-
       "weekly": {
         "title": "Weekly Subscription",
         "description": "Unlock all series for 7 days"
@@ -414,7 +410,6 @@
         "title": "Lifetime Membership",
         "description": "Unlock all series forever"
       },
-
       "auto_renew": "Auto renew · Cancel anytime",
       "one_time": "One-time purchase"
     },
@@ -426,7 +421,6 @@
       "priority_support": "Priority Support",
       "download": "Download"
     },
-
     "tips": {
       "title": "Tips",
       "items": [
@@ -436,79 +430,79 @@
         "If you have any other questions, please go to [Profile] > [Contact Us] to get relevant help."
       ]
     },
-  "my_tickets": {
-    "title": "My Tickets",
-    "subtitle": "View your support history",
-    "submitted": "Submitted",
-    "status": {
-      "OPEN": "Open",
-      "IN_PROGRESS": "In Progress",
-      "RESOLVED": "Resolved",
-      "CLOSED": "Closed"
-    }
-  },
-  "plan_not_available": "Subscription plan not available",
-  "subscription_success": "You're now subscribed to {{plan}}!",
-  "purchase_failed": "Purchase failed. Please try again."
-},
-  "onboarding": {
-  "slide_1": {
-    "title": "Watch Engaging\nDramas",
-    "subtitle": "Discover short, emotional drama stories anytime, anywhere"
-  },
-  "slide_2": {
-    "title": "Earn Coins as You\nWatch",
-    "subtitle": "Watch dramas and earn coins for every minute you enjoy"
-  },
-  "slide_3": {
-    "title": "Enjoy HD Quality with\nSubscription",
-    "subtitle": "Upgrade to premium and watch your favorite stories in HD quality"
-  },
-  "skip": "Skip",
-  "next": "Next",
-  "get_started": "Get Started"
-},
-"my_wallet_screen": {
-  "title": "My Wallet",
-  "reward_coins": "Reward Coins",
-  "top_up": "Top Up",
-  "transaction_history": "Transaction History",
-  "consumption_records": "Consumption Records",
-  "autoplay_next_video": "Autoplay next video"
-},
-"rewards_screen": {
-  "header": {
-    "title": "Reward Coins",
-    "balance": "Balance"
-  },
-"check_in": {
-  "checked_in_text": "You’ve checked in for {{count}} days!",
-  "today": "Today",
-  "day": "Day",
-  "cta_prefix": "Check in to earn"
-},
-  "earn_rewards": {
-    "title": "Earn Rewards",
-    "tasks": {
-      "login_google": "Login With Google",
-      "notifications": "Turn On Notifications",
-      "youtube": "Follow Us On YouTube",
-      "instagram": "Follow Us On Instagram",
-      "facebook": "Follow Us On Facebook",
-      "twitter": "Follow Us On Twitter"
+    "my_tickets": {
+      "title": "My Tickets",
+      "subtitle": "View your support history",
+      "submitted": "Submitted",
+      "status": {
+        "OPEN": "Open",
+        "IN_PROGRESS": "In Progress",
+        "RESOLVED": "Resolved",
+        "CLOSED": "Closed"
+      }
     },
-    "buttons": {
-      "login": "Login",
-      "turn_on": "Turn On",
-      "follow": "Follow"
+    "plan_not_available": "Subscription plan not available",
+    "subscription_success": "You're now subscribed to {{plan}}!",
+    "purchase_failed": "Purchase failed. Please try again."
+  },
+  "onboarding": {
+    "slide_1": {
+      "title": "Watch Engaging\nDramas",
+      "subtitle": "Discover short, emotional drama stories anytime, anywhere"
+    },
+    "slide_2": {
+      "title": "Earn Coins as You\nWatch",
+      "subtitle": "Watch dramas and earn coins for every minute you enjoy"
+    },
+    "slide_3": {
+      "title": "Enjoy HD Quality with\nSubscription",
+      "subtitle": "Upgrade to premium and watch your favorite stories in HD quality"
+    },
+    "skip": "Skip",
+    "next": "Next",
+    "get_started": "Get Started"
+  },
+  "my_wallet_screen": {
+    "title": "My Wallet",
+    "reward_coins": "Reward Coins History",
+    "top_up": "Top Up",
+    "transaction_history": "Transaction History",
+    "consumption_records": "Consumption Records",
+    "autoplay_next_video": "Autoplay next video"
+  },
+  "rewards_screen": {
+    "header": {
+      "title": "Reward Coins",
+      "balance": "Balance"
+    },
+    "check_in": {
+      "checked_in_text": "You’ve checked in for {{count}} days!",
+      "today": "Today",
+      "day": "Day",
+      "cta_prefix": "Check in to earn"
+    },
+    "earn_rewards": {
+      "title": "Earn Rewards",
+      "tasks": {
+        "login_google": "Login With Google",
+        "notifications": "Turn On Notifications",
+        "youtube": "Follow Us On YouTube",
+        "instagram": "Follow Us On Instagram",
+        "facebook": "Follow Us On Facebook",
+        "twitter": "Follow Us On Twitter"
+      },
+      "buttons": {
+        "login": "Login",
+        "turn_on": "Turn On",
+        "follow": "Follow"
+      }
+    },
+    "rewards_popup": {
+      "rewards_claimed": "Rewards Claimed",
+      "daily_check_in": "Check in daily to earn more!"
     }
   },
-  "rewards_popup": {
-    "rewards_claimed": "Rewards Claimed",
-    "daily_check_in": "Check in daily to earn more!"
-  }
-},
-    "support_ticket": {
+  "support_ticket": {
     "title": "Create Support Ticket",
     "subtitle": "Get personalized help from our team",
     "email_label": "Email address",
@@ -652,31 +646,58 @@
     "retry": "Retry",
     "no_episodes": "No episodes available",
     "no_episodes_description": "This season doesn't have any episodes yet"
-    },
-    "episode_modal": {
-        "synopsis": "Synopsis",
-        "episodes": "Episodes",
-        "episodes_count": "{{count}} episodes",
-        "no_image": "No Image",
-        "rated": "{{rating}} ({{total}}) Rated"
-    },
-    "synopsis_tab": {
-        "more_like_this": "More Like this",
-        "no_image": "No Image",
-        "unknown": "Unknown"
-    },
-    "entry_screen": {
-        "redirecting": "Redirecting…"
-    },
-    "video_loading_screen": {
-        "loading_video": "Loading video...",
-        "episode_number": "Episode {{number}}"
-    },
-    "membership_list": {
-        "active": "Active",
-        "no_tips_available": "No tips available"
-    },
+  },
+  "episode_modal": {
+    "synopsis": "Synopsis",
+    "episodes": "Episodes",
+    "episodes_count": "{{count}} episodes",
+    "no_image": "No Image",
+    "rated": "{{rating}} ({{total}}) Rated"
+  },
+  "synopsis_tab": {
+    "more_like_this": "More Like this",
+    "no_image": "No Image",
+    "unknown": "Unknown"
+  },
+  "entry_screen": {
+    "redirecting": "Redirecting…"
+  },
+  "video_loading_screen": {
+    "loading_video": "Loading video...",
+    "episode_number": "Episode {{number}}"
+  },
+  "membership_list": {
+    "active": "Active",
+    "no_tips_available": "No tips available"
+  },
   "season": {
     "default_title": "Season {{number}}"
+  },
+  "referral_screen": {
+    "title": "Refer Friend",
+    "hero_text": "Invite friend and earn up to",
+    "hero_suffix": "Per Month!",
+    "card_subtitle": "Invite friends and earn coins — up to 5 referrals per month!",
+    "no_referrals": "You haven't invite any friends yet monthly({{current}}/{{total}})",
+    "share_hint": "Share with the first friend to earn 10 coins",
+    "invite_button": "Invite & Earn Coins",
+    "how_to_title": "How to Earn Coins?",
+    "step_1_title": "Step 1",
+    "step_1_desc": "Send your invite link to friends",
+    "step_2_title": "Step 2",
+    "step_2_desc": "Friends open and install the app",
+    "step_3_title": "Step 3",
+    "step_3_desc": "Claim your rewards on the activity page",
+    "rewards_reset": "Rewards reset in {{days}} days",
+    "completed_subtitle": "Your Monthly Referrals",
+    "completed_title": "{{current}}/{{total}} Invites Completed",
+    "unlocked_message": "You've unlocked the maximum rewards for this month",
+    "can_invite": "You can still invite your friends",
+    "new_rewards_hint": "New Rewards will be available after reset"
+  },
+  "referral_success_popup": {
+    "title": "Congratulations!",
+    "description": "You've successfully invited friends and earned {{coins}} coins!",
+    "claim_button": "Claim Rewards"
   }
 }

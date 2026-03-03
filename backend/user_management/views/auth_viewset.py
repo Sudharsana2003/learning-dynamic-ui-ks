@@ -22,6 +22,7 @@ from django.utils import timezone
 from core.cache import cache_user_api
 from core.posthog_client import capture_event, identify_user
 from language.models import Language
+from rewards.referral_service import ReferralService
 from user_management.app_integrity import verify_request_integrity
 from user_management.models import CustomUser as User
 from user_management.models import LoginHistory
@@ -384,6 +385,7 @@ def verify_otp_view(request):
     otp_code = request.data.get("otp_code")
     phone_number = request.data.get("phoneNumber")
     device_info = request.data.get("device_info")
+    referral_code = request.data.get("referral_code")  # Optional referral code
 
     # App Integrity fields (optional - sent by newer clients)
     integrity_token = request.data.get("integrity_token")
@@ -610,7 +612,12 @@ def verify_otp_view(request):
         response_data = validate_internal_otp(verification_id, otp_code, phone_number)
         if response_data.get("responseCode") == 200:
             return _handle_successful_otp_verification(
-                request, user, device_info, integrity_verification, "internal_otp"
+                request,
+                user,
+                device_info,
+                integrity_verification,
+                "internal_otp",
+                referral_code,
             )
         else:
             # Mirror external error handling shape
@@ -644,7 +651,12 @@ def verify_otp_view(request):
 
     if response_data.get("responseCode") == 200:
         return _handle_successful_otp_verification(
-            request, user, device_info, integrity_verification, "message_central"
+            request,
+            user,
+            device_info,
+            integrity_verification,
+            "message_central",
+            referral_code,
         )
     else:
         user_message, status_code, internal_message = classify_message_central_error(
@@ -657,13 +669,27 @@ def verify_otp_view(request):
 
 
 def _handle_successful_otp_verification(
-    request, user, device_info, integrity_verification, platform
+    request, user, device_info, integrity_verification, platform, referral_code=None
 ):
     """
     Helper function to handle successful OTP verification.
     Reduces code duplication between internal and external OTP paths.
     """
     is_new_user = user.last_login is None
+
+    # Generate referral code for user (if they don't have one)
+    ReferralService.ensure_user_has_code(user)
+
+    # Process referral if this is a new user and referral code was provided
+    if is_new_user and referral_code:
+        success, message = ReferralService.process_signup_referral(
+            referred_user=user, referral_code=referral_code, request=request
+        )
+        # Log result but don't block signup
+        if success:
+            logger.info(f"Referral processed for user {user.id}: {message}")
+        else:
+            logger.warning(f"Referral failed for user {user.id}: {message}")
 
     # Track login in LoginHistory
     track_api_login(request, user, device_info)

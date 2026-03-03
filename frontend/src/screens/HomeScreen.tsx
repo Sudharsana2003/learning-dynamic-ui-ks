@@ -16,6 +16,7 @@ import { useNavigation, useIsFocused, useRoute } from '@react-navigation/native'
 import { usePurchaseToast } from '../hooks/usePurchaseToast';
 import StyledPurchaseSuccessfulToast from '../components/common/StyledPurchaseSuccessfulToast';
 import DailyCheckInPopUp from '../components/home/DailyCheckInPopUp';
+import { useDailyCheckInPopup } from '../hooks/useDailyCheckInPopup';
 import { useTranslation } from 'react-i18next';
 import {
   useScreenAnalytics,
@@ -66,7 +67,8 @@ interface GenreTab {
 const HomeScreen = () => {
   const navigation = useNavigation<any>();
   const route = useRoute<any>();
-  const [dailyCheckInVisible, setDailyCheckInVisible] = useState(false);
+  const { shouldShowPopup: dailyCheckInVisible, hidePopup: hideDailyCheckInPopup } =
+    useDailyCheckInPopup();
   const isFocused = useIsFocused();
   const flatListRef = useRef<FlatList<Section>>(null);
   const { t } = useTranslation();
@@ -949,10 +951,7 @@ const HomeScreen = () => {
           onConfirm={popupConfig.onConfirm}
           onCancel={hidePopup}
         />
-        <DailyCheckInPopUp
-          visible={dailyCheckInVisible}
-          onClose={() => setDailyCheckInVisible(false)}
-        />
+        <DailyCheckInPopUp visible={dailyCheckInVisible} onClose={hideDailyCheckInPopup} />
         <AppUpdatePopUp
           visible={appUpdateVisible}
           onClose={() => setAppUpdateVisible(false)}

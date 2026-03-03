@@ -1,0 +1,135 @@
+{% extends 'admin_dashboard/base.html' %}
+
+{% block title %}Check-in History - Kadhai Shorts Admin{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+    <h2><i class="fas fa-history me-2"></i>Check-in History</h2>
+    <p class="text-muted">View all user check-ins (read-only)</p>
+</div>
+
+<div class="row mb-4">
+    <div class="col-md-3">
+        <div class="card">
+            <div class="card-body">
+                <h6 class="text-muted mb-2">Total Check-ins</h6>
+                <h3 class="mb-0">{{ stats.total_checkins }}</h3>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card">
+            <div class="card-body">
+                <h6 class="text-muted mb-2">Total Coins</h6>
+                <h3 class="mb-0">{{ stats.total_coins }}</h3>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card">
+            <div class="card-body">
+                <h6 class="text-muted mb-2">Avg Streak</h6>
+                <h3 class="mb-0">{{ stats.avg_streak|floatformat:1 }}</h3>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card">
+            <div class="card-body">
+                <h6 class="text-muted mb-2">Unique Users</h6>
+                <h3 class="mb-0">{{ stats.unique_users }}</h3>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card mb-4">
+    <div class="card-body">
+        <form method="get" class="row g-3">
+            <div class="col-md-4">
+                <label for="user" class="form-label">User</label>
+                <input type="text" class="form-control" id="user" name="user" value="{{ user_filter }}" placeholder="Email or username">
+            </div>
+            <div class="col-md-2">
+                <label for="day" class="form-label">Day</label>
+                <select class="form-select" id="day" name="day">
+                    <option value="">All Days</option>
+                    {% for d in "1234567" %}
+                    <option value="{{ d }}" {% if day_filter == d %}selected{% endif %}>Day {{ d }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label for="date_from" class="form-label">From Date</label>
+                <input type="date" class="form-control" id="date_from" name="date_from" value="{{ date_from }}">
+            </div>
+            <div class="col-md-2">
+                <label for="date_to" class="form-label">To Date</label>
+                <input type="date" class="form-control" id="date_to" name="date_to" value="{{ date_to }}">
+            </div>
+            <div class="col-md-2 d-flex align-items-end">
+                <button type="submit" class="btn btn-primary w-100"><i class="fas fa-search me-2"></i>Filter</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h5 class="mb-0">Check-in History ({{ history.paginator.count }})</h5>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>User</th>
+                        <th>Check-in Date</th>
+                        <th>Day Number</th>
+                        <th>Streak</th>
+                        <th>Coins</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for h in history %}
+                    <tr>
+                        <td>
+                            {% if h.user.email %}
+                                {{ h.user.email }}
+                            {% elif h.user.phone_number %}
+                                {{ h.user.phone_number }}
+                            {% else %}
+                                {{ h.user.username }}
+                            {% endif %}
+                        </td>
+                        <td>{{ h.checkin_date|date:"M d, Y" }}</td>
+                        <td>Day {{ h.day_number }}</td>
+                        <td>{{ h.streak_count }} days</td>
+                        <td><strong>{{ h.coins_earned }}</strong> <i class="fas fa-coins text-warning"></i></td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="5" class="text-center text-muted py-4">No check-in history found.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+{% if history.has_other_pages %}
+<nav aria-label="History pagination" class="mt-4">
+    <ul class="pagination justify-content-center">
+        {% if history.has_previous %}
+        <li class="page-item"><a class="page-link" href="?page={{ history.previous_page_number }}">Previous</a></li>
+        {% endif %}
+        <li class="page-item active"><span class="page-link">Page {{ history.number }} of {{ history.paginator.num_pages }}</span></li>
+        {% if history.has_next %}
+        <li class="page-item"><a class="page-link" href="?page={{ history.next_page_number }}">Next</a></li>
+        {% endif %}
+    </ul>
+</nav>
+{% endif %}
+
+{% endblock %}

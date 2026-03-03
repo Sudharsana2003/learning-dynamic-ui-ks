@@ -68,6 +68,8 @@ import MembershipScreen from "./src/screens/MembershipScreen";
 import MembershipList from "./src/screens/MembershipList";
 import DetailedMembershipScreen from "./src/screens/DetailedMembershipScreen";
 import RewardsScreen from './src/screens/RewardsScreen';
+import RewardCoinsHistoryScreen from './src/screens/RewardCoinsHistoryScreen';
+import ReferralScreen from './src/screens/ReferralScreen';
 import TransactionHistoryScreen from "./src/screens/TransactionHistoryScreen";
 import ConsumptionRecordsScreen from "./src/screens/ConsumptionRecordsScreen";
 import { UserPreferencesProvider } from "./src/contexts/UserPreferencesContext";
@@ -702,6 +704,15 @@ export default function App() {
                                   component={RewardsScreen}
                                 />
                                 <Stack.Screen
+                                name="ReferralScreen"
+                                component={ReferralScreen}
+                                options={{ headerShown: false }}
+                              />
+                                <Stack.Screen
+                                  name="RewardCoinsHistoryScreen"
+                                  component={RewardCoinsHistoryScreen}
+                                />
+                              <Stack.Screen
                                   name="ConsumptionRecordsScreen"
                                   component={ConsumptionRecordsScreen}
                                 />

@@ -47,4 +47,30 @@ feature_flag_records = [
         "scope": "global",
         "allow_posthog_override": True,
     },
+    {
+        "key": "referral_system",
+        "enabled": True,
+        "description": "Enable or disable the referral system. When disabled, new referrals cannot be processed.",
+        "scope": "global",
+        "allow_posthog_override": False,
+    },
+    {
+        "key": "enable_auto_reserved_show_notifications",
+        "enabled": True,
+        "description": (
+            "Automatically send notifications to users when reserved shows are released. "
+        ),
+        "scope": "global",
+        "allow_posthog_override": False,
+    },
+    {
+        "key": "enable_auto_new_season_notifications",
+        "enabled": True,
+        "description": (
+            "Automatically send notifications to users who are following a show when a new season is activated. "
+            "Triggered only when a season's status changes from inactive to active (not during creation)."
+        ),
+        "scope": "global",
+        "allow_posthog_override": False,
+    },
 ]

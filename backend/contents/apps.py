@@ -13,4 +13,5 @@ class ContentsConfig(AppConfig):
         """
         # Import translation to register models
         # This must be a string import to avoid circular dependencies
+        import contents.signals  # noqa: F401
         import contents.translation  # noqa: F401

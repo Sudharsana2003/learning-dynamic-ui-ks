@@ -115,4 +115,8 @@ export const cacheKeys = {
     const { language, userKey } = normalizeScope(scope);
     return `${CACHE_PREFIX}:profile:coin-packages:lang=${language}:user=${userKey}`;
   },
+  profileRewardHistory: (scope: CacheScope) => {
+    const { language, userKey } = normalizeScope(scope);
+    return `${CACHE_PREFIX}:profile:reward-history:lang=${language}:user=${userKey}`;
+  },
 };

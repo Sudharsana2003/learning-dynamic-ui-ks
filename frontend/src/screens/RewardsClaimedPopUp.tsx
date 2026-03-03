@@ -6,10 +6,16 @@ import { useTheme } from '../contexts/ThemeContext';
 
 interface RewardsClaimedPopUpProps {
   onClose: () => void;
+  coinsEarned: number;
+  visible?: boolean;
 }
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
-const RewardsClaimedPopUp: React.FC<RewardsClaimedPopUpProps> = ({ onClose }) => {
+const RewardsClaimedPopUp: React.FC<RewardsClaimedPopUpProps> = ({
+  onClose,
+  coinsEarned,
+  visible = true,
+}) => {
   const { t } = useTranslation();
   const { colors, isDark } = useTheme();
 
@@ -18,7 +24,7 @@ const RewardsClaimedPopUp: React.FC<RewardsClaimedPopUpProps> = ({ onClose }) =>
   const borderColor = '#929596';
 
   return (
-    <Modal transparent visible animationType="fade" onRequestClose={onClose}>
+    <Modal transparent visible={visible} animationType="fade" onRequestClose={onClose}>
       <Pressable style={styles.overlay} onPress={onClose}>
         <Pressable
           style={[
@@ -41,8 +47,10 @@ const RewardsClaimedPopUp: React.FC<RewardsClaimedPopUpProps> = ({ onClose }) =>
               {t('rewards_screen.rewards_popup.rewards_claimed')}
             </Text>
 
-            {/* Branding color (+30 coins) stays red/orange */}
-            <Text style={styles.coinAmountText}>+30 {t('profile_screen.coins')}!</Text>
+            {/* Branding color (+X coins) stays red/orange */}
+            <Text style={styles.coinAmountText}>
+              +{coinsEarned} {t('profile_screen.coins')}!
+            </Text>
           </View>
 
           {/* 3. Footer */}

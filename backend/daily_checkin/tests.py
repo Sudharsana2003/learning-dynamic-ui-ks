@@ -204,6 +204,35 @@ class CheckInServiceTests(TransactionTestCase):
         self.assertTrue(status_data["has_checked_in_today"])
         self.assertEqual(status_data["current_streak"], 1)
 
+    def test_status_shows_reset_streak_correctly(self):
+        """Test that status API shows correct completion when streak should reset"""
+        # Build an 8-day streak
+        for day in range(1, 9):
+            with patch("django.utils.timezone.now") as mock_now:
+                mock_now.return_value = timezone.make_aware(
+                    timezone.datetime(2024, 1, day, 12, 0)
+                )
+                DailyCheckInService.perform_checkin(self.user)
+
+        # Skip 2 days (streak should reset)
+        with patch("django.utils.timezone.now") as mock_now:
+            mock_now.return_value = timezone.make_aware(
+                timezone.datetime(2024, 1, 11, 12, 0)
+            )
+            status_data = DailyCheckInService.get_checkin_status(self.user)
+
+            # Should show streak as 0 (reset), not 8
+            self.assertEqual(status_data["current_streak"], 0)
+            self.assertEqual(status_data["next_day_number"], 1)
+            self.assertTrue(status_data["can_checkin"])
+
+            # Reward schedule should show NO days completed (all fresh)
+            for day_info in status_data["reward_schedule"]:
+                self.assertFalse(
+                    day_info["is_completed"],
+                    f"Day {day_info['day']} should not be marked as completed after streak reset",
+                )
+
 
 class CheckInAPITests(TestCase):
     """Test API endpoints"""

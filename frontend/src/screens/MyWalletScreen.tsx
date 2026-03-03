@@ -90,7 +90,7 @@ const MyWalletScreen: React.FC = () => {
         <MenuRow
           label={t('my_wallet_screen.reward_coins')}
           textColor={colors.text.primary}
-          onPress={() => navigation.navigate('RewardsScreen')}
+          onPress={() => navigation.navigate('RewardCoinsHistoryScreen')}
         />
         <MenuRow
           label={t('my_wallet_screen.consumption_records')}

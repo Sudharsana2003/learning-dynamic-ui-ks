@@ -514,3 +514,19 @@ IOS_TEAM_ID = os.getenv("IOS_TEAM_ID", "")
 IOS_APP_ID = os.getenv("IOS_APP_ID", "")
 # App Integrity is enabled only when GOOGLE_CLOUD_PROJECT_NUMBER is configured
 APP_INTEGRITY_ENABLED = bool(GOOGLE_CLOUD_PROJECT_NUMBER)
+
+# Azure Functions Configuration
+# Shared secret for authenticating Azure Function timer triggers
+# Used by scheduled tasks like token cleanup, daily notifications, etc.
+AZURE_FUNCTION_SECRET = os.getenv(
+    "CUSTOMCONNSTR_AZURE_FUNCTION_SECRET",
+    os.getenv("AZURE_FUNCTION_SECRET", "dev-secret-key-123"),
+)
+
+# Azure Storage Queue Configuration
+# Connection string for Azure Queue Storage (bulk notifications)
+# For local development with Azurite, use: UseDevelopmentStorage=true
+AZURE_STORAGE_CONNECTION_STRING = os.getenv(
+    "CUSTOMCONNSTR_AZURE_STORAGE_CONNECTION_STRING",
+    os.getenv("AZURE_STORAGE_CONNECTION_STRING"),
+)

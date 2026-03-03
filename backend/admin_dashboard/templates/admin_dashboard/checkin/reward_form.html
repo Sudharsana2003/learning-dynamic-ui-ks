@@ -1,0 +1,85 @@
+{% extends 'admin_dashboard/base.html' %}
+
+{% block title %}{% if mode == 'edit' %}Edit{% else %}Create{% endif %} Check-in Reward - Kadhai Shorts Admin{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+    <h2><i class="fas fa-calendar-check me-2"></i>{% if mode == 'edit' %}Edit{% else %}Create{% endif %} Check-in Reward</h2>
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="{% url 'admin_dashboard:checkin_reward_list' %}">Check-in Rewards</a></li>
+            <li class="breadcrumb-item active">{% if mode == 'edit' %}Edit{% else %}Create{% endif %}</li>
+        </ol>
+    </nav>
+</div>
+
+<div class="row">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header">
+                <h5>Reward Configuration</h5>
+            </div>
+            <div class="card-body">
+                <form method="post">
+                    {% csrf_token %}
+
+                    <div class="mb-3">
+                        <label for="day_number" class="form-label">Day Number (1-7) *</label>
+                        <input type="number" class="form-control" id="day_number" name="day_number"
+                               value="{% if mode == 'edit' %}{{ config.day_number }}{% elif form_data %}{{ form_data.day_number }}{% elif suggested_day %}{{ suggested_day }}{% endif %}"
+                               min="1" max="7" required>
+                        <small class="text-muted">Day in the 7-day check-in cycle</small>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="coin_reward" class="form-label">Coin Reward *</label>
+                        <input type="number" class="form-control" id="coin_reward" name="coin_reward"
+                               value="{% if mode == 'edit' %}{{ config.coin_reward }}{% elif form_data %}{{ form_data.coin_reward }}{% endif %}"
+                               min="0" required>
+                        <small class="text-muted">Number of coins awarded for checking in on this day</small>
+                    </div>
+
+                    <div class="mb-3 form-check">
+                        <input type="checkbox" class="form-check-input" id="is_active" name="is_active" value="true"
+                               {% if mode == 'edit' and config.is_active %}checked
+                               {% elif mode == 'create' %}checked{% endif %}>
+                        <label class="form-check-label" for="is_active">
+                            Active (users can earn this reward)
+                        </label>
+                    </div>
+
+                    <div class="d-flex justify-content-between">
+                        <a href="{% url 'admin_dashboard:checkin_reward_list' %}" class="btn btn-secondary">
+                            <i class="fas fa-arrow-left me-2"></i>Cancel
+                        </a>
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fas fa-save me-2"></i>{% if mode == 'edit' %}Update{% else %}Create{% endif %} Config
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header">
+                <h5>Typical Reward Structure</h5>
+            </div>
+            <div class="card-body">
+                <ul class="list-unstyled">
+                    <li class="mb-2">Day 1: 10 coins</li>
+                    <li class="mb-2">Day 2: 10 coins</li>
+                    <li class="mb-2">Day 3: 30 coins (bonus)</li>
+                    <li class="mb-2">Day 4: 20 coins</li>
+                    <li class="mb-2">Day 5: 25 coins</li>
+                    <li class="mb-2">Day 6: 30 coins</li>
+                    <li class="mb-2">Day 7: 50 coins (big bonus)</li>
+                </ul>
+                <p class="text-muted mb-0"><small>Total: 175 coins per week</small></p>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}

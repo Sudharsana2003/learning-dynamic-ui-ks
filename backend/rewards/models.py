@@ -97,3 +97,142 @@ class UserRewardClaim(models.Model):
 
     def __str__(self):
         return f"{self.user.email} - {self.task.title} ({self.claimed_at.date()})"
+
+
+class Referral(models.Model):
+    """
+    Tracks referral relationships and rewards.
+
+    A referral becomes successful when the referred user completes signup.
+    Rewards are issued immediately upon successful signup, subject to cap validation.
+    """
+
+    STATUS_CHOICES = [
+        ("pending", "Pending"),
+        ("successful", "Successful"),
+        ("failed", "Failed"),
+    ]
+
+    referrer = models.ForeignKey(
+        CustomUser,
+        on_delete=models.CASCADE,
+        related_name="referrals_given",
+        help_text="User who shared the referral code",
+    )
+    referred = models.ForeignKey(
+        CustomUser,
+        on_delete=models.CASCADE,
+        related_name="referral_received",
+        null=True,
+        blank=True,
+        help_text="User who signed up using the code",
+    )
+    referral_code = models.CharField(
+        max_length=10,
+        db_index=True,
+        help_text="The referral code used (denormalized for audit trail)",
+    )
+
+    status = models.CharField(
+        max_length=20, choices=STATUS_CHOICES, default="pending", db_index=True
+    )
+    created_at = models.DateTimeField(
+        auto_now_add=True, help_text="When the referral code was used during signup"
+    )
+    completed_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text="When the signup completed and reward was issued",
+    )
+
+    signup_timestamp = models.DateTimeField(
+        auto_now_add=True, help_text="Timestamp when referred user signed up"
+    )
+
+    reward_issued = models.BooleanField(
+        default=False, help_text="Whether coins were successfully issued to referrer"
+    )
+    reward_amount = models.PositiveIntegerField(
+        default=0, help_text="Coins awarded (snapshot for audit trail)"
+    )
+    coin_transaction = models.ForeignKey(
+        "coin_management.CoinTransaction",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="referral",
+        help_text="Link to coin transaction record",
+    )
+
+    class Meta:
+        ordering = ["-created_at"]
+        verbose_name = "Referral"
+        verbose_name_plural = "Referrals"
+        indexes = [
+            models.Index(fields=["referrer", "status"]),
+            models.Index(fields=["referred"]),
+            models.Index(fields=["referral_code", "created_at"]),
+            models.Index(fields=["status", "-created_at"]),
+        ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["referred"],
+                condition=models.Q(status__in=["pending", "successful"]),
+                name="unique_active_referral_per_user",
+            )
+        ]
+
+    def __str__(self):
+        referred_name = self.referred.username if self.referred else "Not signed up"
+        return f"{self.referrer.username} → {referred_name} ({self.status})"
+
+
+class ReferralConfig(models.Model):
+    """
+    Singleton model to store referral system configuration.
+
+    Allows CMS admins to configure referral settings without code deployment.
+    Only one instance should exist in the database.
+    """
+
+    max_referrals_per_user = models.PositiveIntegerField(
+        default=5,
+        validators=[MinValueValidator(1)],
+        help_text="Maximum number of successful referrals allowed per user per month (resets on 1st)",
+    )
+    reward_amount = models.PositiveIntegerField(
+        default=50,
+        validators=[MinValueValidator(1)],
+        help_text="Coins awarded per successful referral",
+    )
+    updated_at = models.DateTimeField(auto_now=True)
+    updated_by = models.ForeignKey(
+        CustomUser,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="referral_config_updates",
+        help_text="Last admin who updated the configuration",
+    )
+
+    class Meta:
+        verbose_name = "Referral Configuration"
+        verbose_name_plural = "Referral Configuration"
+
+    def save(self, *args, **kwargs):
+        """Ensure only one instance exists (singleton pattern)."""
+        self.pk = 1
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        """Prevent deletion of the config."""
+        pass
+
+    @classmethod
+    def get_config(cls):
+        """Get or create the singleton configuration instance."""
+        config, created = cls.objects.get_or_create(pk=1)
+        return config
+
+    def __str__(self):
+        return f"Referral Config (Max: {self.max_referrals_per_user}/month, Reward: {self.reward_amount} coins)"

@@ -1,13 +1,18 @@
 """
-Signals for tracking user activities
+Signals for tracking user activities and auto-generating referral codes
 """
 
+import logging
+
 from django.contrib.auth.signals import user_logged_in
+from django.db.models.signals import post_save
 from django.dispatch import receiver
 
 from utils.request_utils import get_client_ip
 
-from .models import LoginHistory
+from .models import CustomUser, LoginHistory
+
+logger = logging.getLogger(__name__)
 
 
 def parse_user_agent(user_agent_string):
@@ -77,3 +82,27 @@ def log_user_login(sender, request, user, **kwargs):
 
         logger = logging.getLogger(__name__)
         logger.error(f"Failed to log user login: {str(e)}")
+
+
+@receiver(post_save, sender=CustomUser)
+def generate_referral_code_for_new_user(sender, instance, created, **kwargs):
+    """
+    Automatically generate a referral code for newly created users.
+
+    This ensures the unique constraint on referral_code is satisfied
+    without requiring manual code assignment in tests or production.
+    """
+    if created and not instance.referral_code:
+        # Import here to avoid circular dependency
+        from rewards.referral_service import ReferralService
+
+        try:
+            ReferralService.ensure_user_has_code(instance)
+            logger.info(
+                f"Auto-generated referral code for user {instance.id}: {instance.referral_code}"
+            )
+        except Exception as e:
+            logger.error(
+                f"Failed to auto-generate referral code for user {instance.id}: {str(e)}",
+                exc_info=True,
+            )
