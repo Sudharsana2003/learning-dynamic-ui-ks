@@ -124,12 +124,37 @@ stages:
     - download: current
       artifact: function-drop
 
-    - task: AzureFunctionApp@2
-      displayName: 'Deploy Azure Function'
-      inputs:
-        azureSubscription: 'VictopiaLabsSubscription'
-        appType: 'functionAppLinux'
-        appName: 'kadhaishorts-notifications'
-        package: '$(Pipeline.Workspace)/function-drop/*.zip'
-        runtimeStack: 'PYTHON|3.12'
-        deploymentMethod: 'zipDeploy'
+    - bash: |
+        set -euo pipefail
+        ZIP=$(find "$(Pipeline.Workspace)/function-drop" -name '*.zip' | head -1)
+        echo "Deploying: $ZIP"
+        ls -lh "$ZIP"
+
+        KUDU="https://kadhaishorts-notifications.scm.azurewebsites.net"
+
+        hdr=$(mktemp)
+        curl -fSsS -D "$hdr" -o /dev/null -X POST \
+          -u '$(FUNC_PUBLISH_USERNAME):$(FUNC_PUBLISH_PASSWORD)' \
+          -H "Content-Type: application/zip" \
+          --data-binary @"$ZIP" \
+          "$KUDU/api/zipdeploy?isAsync=true"
+
+        loc=$(grep -i '^Location:' "$hdr" | awk '{print $2}' | tr -d '\r\n')
+        echo "Poll URL: $loc"
+
+        for i in {1..60}; do
+          json=$(curl -fSsS -u '$(FUNC_PUBLISH_USERNAME):$(FUNC_PUBLISH_PASSWORD)' "$loc")
+          status=$(echo "$json" | python -c "import sys,json; print(json.load(sys.stdin).get('status'))")
+          echo "Deployment status: $status"
+          echo "$json" | head -c 1200; echo
+          if [ "$status" = "4" ]; then
+            echo "✅ Function deployment succeeded"
+            break
+          fi
+          if [ "$status" = "3" ]; then
+            echo "❌ Function deployment failed"
+            exit 1
+          fi
+          sleep 5
+        done
+      displayName: 'Deploy Azure Function (Kudu ZipDeploy)'
