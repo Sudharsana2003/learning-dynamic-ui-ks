@@ -9,6 +9,7 @@ import {
   ScrollViewProps,
   LayoutChangeEvent,
   Keyboard,
+  AppState,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { TextInput, UIManager, findNodeHandle, Dimensions } from 'react-native';
@@ -213,6 +214,35 @@ const KeyboardAwareContainer: React.FC<KeyboardAwareContainerProps> = ({
       changeSub.remove();
     };
   }, [kbVisible, kbHeight, footerHeight, scrollY]);
+
+  // Reset keyboard state on app resume — OS may dismiss the keyboard while
+  // backgrounded without firing keyboardDidHide/keyboardWillHide, leaving
+  // kbVisible/kbHeight stale (ghost padding). Dismiss + re-focus fixes it.
+  const kbVisibleRef = useRef(false);
+  const appStateRef = useRef('active');
+  useEffect(() => {
+    kbVisibleRef.current = kbVisible;
+  }, [kbVisible]);
+
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active' && appStateRef.current !== 'active') {
+        const shouldRestore = kbVisibleRef.current;
+        Keyboard.dismiss();
+        setKbVisible(false);
+        setKbHeight(0);
+        if (shouldRestore) {
+          // Re-focus the active input so keyboard reopens cleanly
+          const input: any = (TextInput as any)?.State?.currentlyFocusedInput?.();
+          if (input?.focus) {
+            setTimeout(() => input.focus(), 100);
+          }
+        }
+      }
+      appStateRef.current = nextState;
+    });
+    return () => sub.remove();
+  }, []);
 
   // Also re-check after layout/height updates
   useEffect(() => {

@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect, useContext } from 'react';
-import { View, TextInput, Alert } from 'react-native';
+import { View, TextInput, Alert, AppState, Pressable, Clipboard } from 'react-native';
 import GlobalText from '../components/common/GlobalText';
 import StyledSolidButton from '../components/StyledSolidButton';
 import { useNavigation, useRoute } from '@react-navigation/native';
@@ -20,6 +20,9 @@ import { scaleSize } from '../utils/responsiveUtils';
 import { prepareAuthWithIntegrity, validateAuthIntegrity } from '@/utils/authIntegrity';
 import * as Device from 'expo-device';
 import { useTheme } from '../contexts/ThemeContext';
+import { usePopup } from '../contexts/PopupContext';
+import { MaterialIcons } from '@expo/vector-icons';
+import * as Haptics from 'expo-haptics';
 
 const OTP_LENGTH = 6;
 
@@ -28,6 +31,7 @@ const OtpVerificationScreen: React.FC = () => {
   const navigation = useNavigation<any>();
   const { signIn } = useContext(AuthContext);
   const { colors, isDark } = useTheme();
+  const { showPopupWithAutoClose } = usePopup();
 
   const [otp, setOtp] = useState<string[]>(Array(OTP_LENGTH).fill(''));
   const [errors, setErrors] = useState<{ otp?: string }>({});
@@ -39,6 +43,30 @@ const OtpVerificationScreen: React.FC = () => {
 
   const { verificationId, phoneNumber, countryCode } = route.params;
   const [currentVerificationId, setCurrentVerificationId] = useState(verificationId);
+
+  // Prevent double OTP verification (race between paste auto-fill and useEffect trigger)
+  const isVerifyingRef = useRef(false);
+
+  // Track when OTP was generated for expiry detection on foreground return
+  const otpGeneratedAtRef = useRef(Date.now());
+
+  // Detect OTP expiry when app returns from background (>5 minutes)
+  useEffect(() => {
+    const OTP_EXPIRY_MS = 5 * 60 * 1000;
+    const sub = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active') {
+        const elapsed = Date.now() - otpGeneratedAtRef.current;
+        if (elapsed >= OTP_EXPIRY_MS) {
+          setErrors({
+            otp: t('otp_verification_screen.otp_expired') || 'OTP has expired. Please resend.',
+          });
+          setOtp(Array(OTP_LENGTH).fill(''));
+          setTimer(0);
+        }
+      }
+    });
+    return () => sub.remove();
+  }, []);
 
   useEffect(() => {
     if (timer > 0) {
@@ -98,6 +126,8 @@ const OtpVerificationScreen: React.FC = () => {
   };
 
   const handleVerify = async () => {
+    if (isVerifyingRef.current) return;
+    isVerifyingRef.current = true;
     setErrors({});
     try {
       await otpSchema.validate({ otp }, { abortEarly: false });
@@ -109,6 +139,7 @@ const OtpVerificationScreen: React.FC = () => {
         }
       });
       setErrors(fieldErrors);
+      isVerifyingRef.current = false;
       return;
     }
     setLoading(true);
@@ -245,6 +276,29 @@ const OtpVerificationScreen: React.FC = () => {
       });
     } finally {
       setLoading(false);
+      isVerifyingRef.current = false;
+    }
+  };
+
+  const handlePasteFromClipboard = async () => {
+    await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    const clipboardContent = await Clipboard.getString();
+    const digits = clipboardContent.replace(/\D/g, '');
+    if (digits.length > 0) {
+      setErrors({});
+      setOtpFromString(digits);
+    } else {
+      showPopupWithAutoClose({
+        title: t('otp_verification_screen.clipboard_empty_title') || 'Nothing to Paste',
+        message:
+          t('otp_verification_screen.clipboard_empty_message') ||
+          'No OTP found in clipboard. Please copy your OTP and try again.',
+        type: 'warning',
+        primaryAction: {
+          text: 'OK',
+          onPress: () => {},
+        },
+      });
     }
   };
 
@@ -264,6 +318,7 @@ const OtpVerificationScreen: React.FC = () => {
         setOtp(Array(OTP_LENGTH).fill(''));
         inputRefs.current[0]?.focus();
         setTimer(59);
+        otpGeneratedAtRef.current = Date.now();
       } else {
         setErrors({
           otp: res?.data?.message || t('otp_verification_screen.failed_to_resend_otp'),
@@ -367,12 +422,36 @@ const OtpVerificationScreen: React.FC = () => {
           style={{
             flexDirection: 'row',
             justifyContent: 'space-between',
+            alignItems: 'center',
             marginBottom: 8,
           }}
         >
-          <GlobalText style={[typography.smallText, { color: colors.text.secondary }]}>
-            {t('otp_verification_screen.info_text')}
-          </GlobalText>
+          <Pressable
+            onPress={handlePasteFromClipboard}
+            style={({ pressed }) => ({
+              flexDirection: 'row',
+              alignItems: 'center',
+              paddingHorizontal: 12,
+              paddingVertical: 6,
+              borderRadius: 6,
+              backgroundColor: 'transparent',
+              minHeight: 36,
+              opacity: pressed ? 0.8 : 1,
+              transform: [{ scale: pressed ? 0.95 : 1 }],
+            })}
+            accessibilityRole="button"
+            accessibilityLabel={t('otp_verification_screen.paste')}
+          >
+            <MaterialIcons name="content-paste" size={14} color={colors.text.secondary} />
+            <GlobalText
+              style={[
+                typography.smallText,
+                { color: colors.text.secondary, marginLeft: 4, fontSize: 11 },
+              ]}
+            >
+              {t('otp_verification_screen.paste')}
+            </GlobalText>
+          </Pressable>
           <GlobalText style={[typography.smallText, { color: colors.text.secondary }]}>
             {t('otp_verification_screen.timer', {
               timer: timer.toString().padStart(2, '0'),
