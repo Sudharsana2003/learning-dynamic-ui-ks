@@ -130,7 +130,7 @@ stages:
         echo "Deploying: $ZIP"
         ls -lh "$ZIP"
 
-        KUDU="https://kadhaishorts-notifications.scm.azurewebsites.net"
+        KUDU="https://kadhaishorts-notifications-axbkdag2d5c0a7ek.scm.southindia-01.azurewebsites.net"
 
         hdr=$(mktemp)
         curl -fSsS -D "$hdr" -o /dev/null -X POST \
