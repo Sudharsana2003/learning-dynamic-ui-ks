@@ -269,6 +269,17 @@ getEpisodesForShow(showId)  // GET /user_progress/show/{id}/episodes/
 getShowEpisodes(showId)     // GET /user_progress/video/episodes/{id}/
 ```
 
+### 11. Coin Purchase Flow (Webhook + Client Verify)
+See **[docs/payment-flow.md](docs/payment-flow.md)** for the full payment architecture.
+
+Summary: Frontend purchases directly via RevenueCat SDK (no pre-order). Two paths credit coins — client verify (`POST /payments/orders/verify/`) and webhook (`POST /payments/webhooks/revenuecat/`) — both call `PaymentService.find_or_create_and_complete_purchase()`. Whichever runs first credits coins; second is an idempotent no-op. Protected by `@transaction.atomic` + `select_for_update()`.
+
+Key files:
+- `backend/payment_integration/services.py` — `PaymentService` (shared logic)
+- `backend/payment_integration/views.py` — `VerifyPurchaseView`, `RevenueCatWebhookView`
+- `frontend/src/services/PurchaseService.ts` — Purchase orchestration
+- `frontend/src/api/payment.ts` — `verifyPurchase()` API function
+
 ## Key Gotchas
 
 1. **Django scripts outside manage.py**: Set `DJANGO_SETTINGS_MODULE=core.settings`

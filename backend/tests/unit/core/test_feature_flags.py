@@ -2,9 +2,8 @@
 Unit tests for core/feature_flags.py
 """
 
+import unittest
 from unittest.mock import Mock
-
-import pytest
 
 from django.conf import settings
 from django.core.cache import cache
@@ -43,9 +42,9 @@ class TestIsFeatureEnabled(TestCase):
 
         cache.clear()
 
-    @pytest.mark.skipif(
+    @unittest.skipIf(
         USING_DUMMY_CACHE,
-        reason="Test requires actual cache backend (DummyCache doesn't cache)",
+        "Test requires actual cache backend (DummyCache doesn't cache)",
     )
     def test_returns_cached_value(self):
         """Test that cached values are returned without DB query"""
@@ -333,9 +332,9 @@ class TestIsDemoUser(TestCase):
 class TestCacheInvalidation(TestCase):
     """Test cache invalidation functionality"""
 
-    @pytest.mark.skipif(
+    @unittest.skipIf(
         USING_DUMMY_CACHE,
-        reason="Test requires actual cache backend (DummyCache doesn't cache)",
+        "Test requires actual cache backend (DummyCache doesn't cache)",
     )
     def test_invalidate_increments_version(self):
         """Test that invalidate_feature_flag_cache increments version key"""

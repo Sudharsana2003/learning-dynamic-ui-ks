@@ -35,7 +35,8 @@ class PaymentIntegrationTestCase(TestCase):
             is_active=True,
         )
 
-    def test_coin_packages_list(self):
+    @patch("payment_integration.views.is_feature_enabled", return_value=True)
+    def test_coin_packages_list(self, mock_feature):
         """Test getting list of coin packages"""
         url = "/api/payments/packages/"
         response = self.client.get(url)
@@ -44,7 +45,8 @@ class PaymentIntegrationTestCase(TestCase):
         self.assertEqual(len(response.data), 1)
         self.assertEqual(response.data[0]["name"], "Test Package")
 
-    def test_create_purchase_order_authenticated(self):
+    @patch("payment_integration.views.is_feature_enabled", return_value=True)
+    def test_create_purchase_order_authenticated(self, mock_feature):
         """Test creating purchase order with authentication"""
         self.client.force_authenticate(user=self.user)
 
@@ -69,7 +71,8 @@ class PaymentIntegrationTestCase(TestCase):
 
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
 
-    def test_user_payment_dashboard(self):
+    @patch("payment_integration.views.is_feature_enabled", return_value=True)
+    def test_user_payment_dashboard(self, mock_feature):
         """Test user payment dashboard"""
         self.client.force_authenticate(user=self.user)
 
@@ -303,7 +306,8 @@ class CoinPackageAPITest(APITestCase):
             is_active=True,
         )
 
-    def test_get_coin_packages(self):
+    @patch("payment_integration.views.is_feature_enabled", return_value=True)
+    def test_get_coin_packages(self, mock_feature):
         """Test getting available coin packages"""
         response = self.client.get("/api/payments/packages/")
 
@@ -315,7 +319,8 @@ class CoinPackageAPITest(APITestCase):
         self.assertEqual(data[0]["coins"], 100)
         self.assertEqual(data[0]["price"], "9.99")
 
-    def test_create_purchase_order_authenticated(self):
+    @patch("payment_integration.views.is_feature_enabled", return_value=True)
+    def test_create_purchase_order_authenticated(self, mock_feature):
         """Test creating purchase order with authentication"""
         self.client.force_authenticate(user=self.user)
 
@@ -338,29 +343,36 @@ class CoinPackageAPITest(APITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
 
+    @patch("payment_integration.views.is_feature_enabled", return_value=True)
     @patch(
-        "payment_integration.services.PaymentService." "verify_and_complete_purchase"
+        "payment_integration.services.PaymentService."
+        "find_or_create_and_complete_purchase"
     )
-    def test_complete_purchase_endpoint(self, mock_complete):
-        """Test completing purchase via API endpoint"""
+    def test_verify_purchase_endpoint(self, mock_verify, mock_feature):
+        """Test verifying purchase via API endpoint"""
         self.client.force_authenticate(user=self.user)
 
-        mock_complete.return_value = {
+        mock_verify.return_value = {
             "success": True,
-            "coins_added": 100,
+            "coins_granted": 100,
             "new_balance": 100,
+            "already_completed": False,
         }
 
         response = self.client.post(
-            "/api/payments/complete/",
-            {"order_id": "test_order_123", "receipt_data": "test_receipt"},
+            "/api/payments/orders/verify/",
+            {
+                "platform_store_id": "test_package_100",
+                "store_transaction_id": "store_tx_123",
+                "platform": "ios",
+            },
         )
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         data = response.json()
 
         self.assertTrue(data["success"])
-        self.assertEqual(data["coins_added"], 100)
+        self.assertEqual(data["coins_granted"], 100)
 
     def test_get_purchase_history_authenticated(self):
         """Test getting purchase history with authentication"""

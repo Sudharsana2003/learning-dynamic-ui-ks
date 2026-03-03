@@ -336,14 +336,11 @@
                 </div>
                 <div class="card-body">
                     <div class="d-flex gap-3">
-                        {% comment %}
-                        Refund button temporarily disabled
                         {% if order.status == 'completed' %}
                         <button type="button" class="btn btn-refund" data-bs-toggle="modal" data-bs-target="#refundModal">
                             <i class="fas fa-undo"></i> Process Refund
                         </button>
                         {% endif %}
-                        {% endcomment %}
 
                         <a href="{% url 'admin_dashboard:user_detail' order.user.id %}" class="btn btn-outline-primary">
                             <i class="fas fa-user"></i> View Customer Profile
@@ -356,7 +353,6 @@
     {% endif %}
 </div>
 
-<!-- Refund Modal - temporarily disabled
 {% if user_role == 'Super Admin' or user_role == 'Admin' %}
 <div class="modal fade" id="refundModal" tabindex="-1" aria-labelledby="refundModalLabel" aria-hidden="true">
     <div class="modal-dialog">
@@ -389,7 +385,6 @@
     </div>
 </div>
 {% endif %}
--->
 
 <!-- Success/Error Messages -->
 {% if messages %}

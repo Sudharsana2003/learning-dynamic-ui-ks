@@ -477,19 +477,21 @@ function executeRefund() {
         method: 'POST',
         headers: {
             'Content-Type': 'application/x-www-form-urlencoded',
-            'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value
+            'X-CSRFToken': '{{ csrf_token }}',
+            'X-Requested-With': 'XMLHttpRequest'
         },
         body: new URLSearchParams({
             'reason': reason
         })
     })
-    .then(response => {
-        if (response.ok) {
-            showAlert('success', 'Refund processed successfully');
-            bootstrap.Modal.getInstance(document.getElementById('refundModal')).hide();
-            setTimeout(() => location.reload(), 1000);
+    .then(response => response.json())
+    .then(data => {
+        bootstrap.Modal.getInstance(document.getElementById('refundModal')).hide();
+        if (data.success) {
+            showAlert('success', `Refund processed: ${data.coins_deducted} coins deducted`);
+            setTimeout(() => location.reload(), 1500);
         } else {
-            showAlert('error', 'Failed to process refund');
+            showAlert('error', `Refund failed: ${data.error}`);
         }
     })
     .catch(error => {
