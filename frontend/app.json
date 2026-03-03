@@ -12,7 +12,7 @@
     ],
     "scheme": "kadhaishorts",
     "ios": {
-      "supportsTablet": true,
+      "supportsTablet": false,
       "bundleIdentifier": "com.kadhaishorts.media",
       "appleTeamId": "SWP9VMUB62",
       "infoPlist": {
