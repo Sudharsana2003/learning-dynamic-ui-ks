@@ -63,4 +63,14 @@ feature_flag_records = [
         "scope": "global",
         "allow_posthog_override": False,
     },
+    {
+        "key": "enable_auto_new_season_notifications",
+        "enabled": True,
+        "description": (
+            "Automatically send notifications to users who are following a show when a new season is activated. "
+            "Triggered only when a season's status changes from inactive to active (not during creation)."
+        ),
+        "scope": "global",
+        "allow_posthog_override": False,
+    },
 ]
