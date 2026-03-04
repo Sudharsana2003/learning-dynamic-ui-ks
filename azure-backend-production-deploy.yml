@@ -48,7 +48,7 @@ stages:
         echo "Uploading: $(zipPath)"
         ls -lh "$(zipPath)"
 
-        kudu="https://$(webAppName).scm.azurewebsites.net"
+        kudu="https://$(webAppName)-cud9h6chgcbzfkbz.southindia-01.scm.azurewebsites.net"
         echo "Kudu base: $kudu"
 
         # Start async zipdeploy and capture Location header to poll
