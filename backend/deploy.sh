@@ -4,9 +4,8 @@
 # KadhaiShorts Backend Deployment Script
 # ================================================
 
-# Setup virtual environment (always recreate for clean state)
-rm -rf antenv
-python3 -m venv antenv
+# Setup virtual environment (only if doesn't exist)
+[ -d "antenv" ] || python3 -m venv antenv
 . antenv/bin/activate
 
 # Install dependencies
