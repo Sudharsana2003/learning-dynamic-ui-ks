@@ -145,7 +145,11 @@
     "failed_to_resend_otp": "OTP మళ్లీ పంపడంలో విఫలమైంది",
     "timer": "0:{{timer}}",
     "verify_otp_button": "OTP ధృవీకరించండి",
-    "sending_otp": "పంపుతోంది..."
+    "sending_otp": "పంపుతోంది...",
+    "paste": "అతికించు",
+    "clipboard_empty_title": "అతికించడానికి ఏమీ లేదు",
+    "clipboard_empty_message": "క్లిప్‌బోర్డ్‌లో OTP కనుగొనబడలేదు. దయచేసి మీ OTPని కాపీ చేసి మళ్లీ ప్రయత్నించండి.",
+    "otp_expired": "OTP గడువు ముగిసింది. దయచేసి మళ్లీ పంపండి."
   },
   "coin_purchase_screen": {
     "title": "కాయిన్లు కొనండి",

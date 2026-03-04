@@ -1,0 +1,160 @@
+# Python to Linux Web App on Azure
+# Build your Python project and deploy it to Azure as a Linux Web App.
+# Change python version to one thats appropriate for your application.
+# https://docs.microsoft.com/azure/devops/pipelines/languages/python
+
+trigger:
+  - production
+
+variables:
+  # Azure Resource Manager connection created during pipeline creation
+  azureServiceConnectionId: 'eb3ad51a-e3ec-4de2-a814-b771753f59be'
+
+  # Web app name
+  webAppName: 'kadhaishortsprod'
+
+  # Agent VM image name
+  vmImageName: 'ubuntu-latest'
+
+  # Environment name
+  environmentName: 'kadhaishortsprod'
+
+  # Project root folder. Point to the folder containing manage.py file.
+  projectRoot: $(System.DefaultWorkingDirectory)/backend
+  zipPath: '$(Build.ArtifactStagingDirectory)/build/$(Build.BuildId).zip'
+  pythonVersion: '3.10'
+
+stages:
+- stage: Build
+  jobs:
+  - job: BuildJob
+    steps:
+    - task: UsePythonVersion@0
+      displayName: 'Use Python 3.10'
+      inputs:
+        versionSpec: '$(pythonVersion)'
+    - task: ArchiveFiles@2
+      displayName: 'Archive backend folder only'
+      inputs:
+        rootFolderOrFile: '$(projectRoot)'
+        includeRootFolder: false
+        archiveType: 'zip'
+        archiveFile: '$(zipPath)'
+        replaceExistingArchive: true
+
+    - bash: |
+        set -euo pipefail
+        echo "webAppName=$(webAppName)"
+        echo "Uploading: $(zipPath)"
+        ls -lh "$(zipPath)"
+
+        kudu="https://$(webAppName).scm.azurewebsites.net"
+        echo "Kudu base: $kudu"
+
+        # Start async zipdeploy and capture Location header to poll
+        hdr=$(mktemp)
+        curl -fSsS -D "$hdr" -o /dev/null -X POST \
+          -u '$(PROD_PUBLISH_USERNAME):$(PROD_PUBLISH_PASSWORD)' \
+          -H "Content-Type: application/zip" \
+          --data-binary @"$(zipPath)" \
+          "$kudu/api/zipdeploy?isAsync=true"
+
+        loc=$(grep -i '^Location:' "$hdr" | awk '{print $2}' | tr -d '\r\n')
+        echo "Poll URL: $loc"
+
+        for i in {1..60}; do
+          json=$(curl -fSsS -u '$(PROD_PUBLISH_USERNAME):$(PROD_PUBLISH_PASSWORD)' "$loc")
+          status=$(echo "$json" | python -c "import sys,json; print(json.load(sys.stdin).get('status'))")
+          echo "Deployment status: $status"
+          echo "$json" | head -c 1200; echo
+          if [ "$status" = "4" ]; then
+            echo "✅ Deployment succeeded"
+            break
+          fi
+          if [ "$status" = "3" ]; then
+            echo "❌ Deployment failed"
+            exit 1
+          fi
+          sleep 5
+        done
+
+        echo "Latest deployment record:"
+        curl -fSsS -u '$(PROD_PUBLISH_USERNAME):$(PROD_PUBLISH_PASSWORD)' \
+          "$kudu/api/deployments/latest" | head -c 2000
+      displayName: "Kudu ZipDeploy (poll)"
+
+- stage: BuildFunction
+  displayName: 'Build Azure Function'
+  jobs:
+  - job: BuildFunctionJob
+    displayName: 'Build Python Function'
+    steps:
+    - task: UsePythonVersion@0
+      displayName: 'Use Python $(pythonVersion)'
+      inputs:
+        versionSpec: '$(pythonVersion)'
+
+    - script: |
+        python -m pip install --upgrade pip
+        pip install --target="./.python_packages/lib/site-packages" -r requirements.txt
+      displayName: 'Install function dependencies'
+      workingDirectory: '$(System.DefaultWorkingDirectory)/azurefunctions'
+
+    - task: ArchiveFiles@2
+      displayName: 'Archive function files'
+      inputs:
+        rootFolderOrFile: '$(System.DefaultWorkingDirectory)/azurefunctions'
+        includeRootFolder: false
+        archiveType: 'zip'
+        archiveFile: '$(Build.ArtifactStagingDirectory)/function/$(Build.BuildId).zip'
+        replaceExistingArchive: true
+
+    - publish: '$(Build.ArtifactStagingDirectory)/function/$(Build.BuildId).zip'
+      artifact: function-drop
+      displayName: 'Publish function artifact'
+
+- stage: DeployFunction
+  displayName: 'Deploy Function to Production'
+  dependsOn: BuildFunction
+  condition: succeeded()
+  jobs:
+  - job: DeployFunctionJob
+    displayName: 'Deploy Azure Function to Production'
+    steps:
+    - download: current
+      artifact: function-drop
+
+    - bash: |
+        set -euo pipefail
+        ZIP=$(find "$(Pipeline.Workspace)/function-drop" -name '*.zip' | head -1)
+        echo "Deploying: $ZIP"
+        ls -lh "$ZIP"
+
+        KUDU="https://kadhaishorts-notifications-prod.scm.azurewebsites.net"
+
+        hdr=$(mktemp)
+        curl -fSsS -D "$hdr" -o /dev/null -X POST \
+          -u '$(PROD_FUNC_PUBLISH_USERNAME):$(PROD_FUNC_PUBLISH_PASSWORD)' \
+          -H "Content-Type: application/zip" \
+          --data-binary @"$ZIP" \
+          "$KUDU/api/zipdeploy?isAsync=true"
+
+        loc=$(grep -i '^Location:' "$hdr" | awk '{print $2}' | tr -d '\r\n')
+        echo "Poll URL: $loc"
+
+        for i in {1..60}; do
+          json=$(curl -fSsS -u '$(PROD_FUNC_PUBLISH_USERNAME):$(PROD_FUNC_PUBLISH_PASSWORD)' "$loc")
+          status=$(echo "$json" | python -c "import sys,json; print(json.load(sys.stdin).get('status'))")
+          echo "Deployment status: $status"
+          echo "$json" | head -c 1200; echo
+          if [ "$status" = "4" ]; then
+            echo "✅ Function deployment succeeded"
+            break
+          fi
+          if [ "$status" = "3" ]; then
+            echo "❌ Function deployment failed"
+            exit 1
+          fi
+          sleep 5
+        done
+      displayName: 'Deploy Azure Function (Kudu ZipDeploy)'

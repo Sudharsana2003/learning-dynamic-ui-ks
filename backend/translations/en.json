@@ -140,7 +140,11 @@
     "failed_to_resend_otp": "Failed to resend OTP",
     "timer": "0:{{timer}}",
     "verify_otp_button": "Verify OTP",
-    "sending_otp": "Sending..."
+    "sending_otp": "Sending...",
+    "paste": "Paste",
+    "clipboard_empty_title": "Nothing to Paste",
+    "clipboard_empty_message": "No OTP found in clipboard. Please copy your OTP and try again.",
+    "otp_expired": "OTP has expired. Please resend."
   },
   "coin_purchase_screen": {
     "title": "Buy Coins",

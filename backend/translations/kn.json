@@ -170,6 +170,27 @@
     "unable_to_verify_phone": "ಫೋನ್ ಸಂಖ್ಯೆಯನ್ನು ಪರಿಶೀಲಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ",
     "account_deactivated": "ನಿಮ್ಮ ಖಾತೆಯನ್ನು ನಿಷ್ಕ್ರಿಯಗೊಳಿಸಲಾಗಿದೆ. ದಯವಿಟ್ಟು ಬೆಂಬಲವನ್ನು ಸಂಪರ್ಕಿಸಿ."
   },
+  "otp_verification_screen": {
+    "title": "OTP ಪರಿಶೀಲನೆ",
+    "subtitle": "ನಿಮ್ಮ ಮೊಬೈಲ್ ಸಂಖ್ಯೆಗೆ OTP ಕಳುಹಿಸಲಾಗಿದೆ",
+    "verification_code_label": "ಪರಿಶೀಲನಾ ಕೋಡ್ *",
+    "info_text": "ನಿಮ್ಮ ಮೊಬೈಲ್ ಸಂಖ್ಯೆಗೆ ಕಳುಹಿಸಿದ 6 ಅಂಕಿ ಕೋಡ್ ನಮೂದಿಸಿ",
+    "didnt_receive_otp": "OTP ಸಿಗಲಿಲ್ಲವೇ?",
+    "resend_otp": "OTP ಮರುಕಳುಹಿಸಿ",
+    "resend_in": "ಮರುಕಳುಹಿಸಿ",
+    "sending": "ಮರುಕಳುಹಿಸಲಾಗುತ್ತಿದೆ...",
+    "verify_button": "ಪರಿಶೀಲಿಸಿ",
+    "invalid_otp": "ಅಮಾನ್ಯ OTP",
+    "otp_verification_failed": "OTP ಪರಿಶೀಲನೆ ವಿಫಲವಾಗಿದೆ",
+    "failed_to_resend_otp": "OTP ಮರುಕಳುಹಿಸಲು ವಿಫಲವಾಗಿದೆ",
+    "timer": "0:{{timer}}",
+    "verify_otp_button": "OTP ಪರಿಶೀಲಿಸಿ",
+    "sending_otp": "ಕಳುಹಿಸಲಾಗುತ್ತಿದೆ...",
+    "paste": "ಅಂಟಿಸಿ",
+    "clipboard_empty_title": "ಅಂಟಿಸಲು ಏನೂ ಇಲ್ಲ",
+    "clipboard_empty_message": "ಕ್ಲಿಪ್‌ಬೋರ್ಡ್‌ನಲ್ಲಿ OTP ಕಂಡುಬಂದಿಲ್ಲ. ದಯವಿಟ್ಟು ನಿಮ್ಮ OTP ನಕಲಿಸಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
+    "otp_expired": "OTP ಅವಧಿ ಮುಗಿದಿದೆ. ದಯವಿಟ್ಟು ಮರುಕಳುಹಿಸಿ."
+  },
   "verification_success_screen": {
     "title": "ಪರಿಶೀಲಿಸಲಾಗಿದೆ!!",
     "message": "ನಿಮ್ಮ ಖಾತೆ ಯಶಸ್ವಿಯಾಗಿ ಪರಿಶೀಲಿಸಲಾಗಿದೆ",

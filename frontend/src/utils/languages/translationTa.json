@@ -145,7 +145,11 @@
     "failed_to_resend_otp": "OTP மீண்டும் அனுப்ப முடியவில்லை",
     "timer": "0:{{timer}}",
     "verify_otp_button": "OTP சரிபார்க்கவும்",
-    "sending_otp": "அனுப்புகிறது..."
+    "sending_otp": "அனுப்புகிறது...",
+    "paste": "ஒட்டு",
+    "clipboard_empty_title": "ஒட்ட எதுவும் இல்லை",
+    "clipboard_empty_message": "கிளிப்போர்டில் OTP இல்லை. உங்கள் OTP-ஐ நகலெடுத்து மீண்டும் முயற்சிக்கவும்.",
+    "otp_expired": "OTP காலாவதியானது. மீண்டும் அனுப்பவும்."
   },
   "coin_purchase_screen": {
     "title": "நாணயங்களை வாங்கவும்",

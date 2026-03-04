@@ -171,6 +171,27 @@
     "unable_to_verify_phone": "ഫോൺ നമ്പർ പരിശോധിക്കാൻ കഴിഞ്ഞില്ല",
     "account_deactivated": "നിങ്ങളുടെ അക്കൗണ്ട് നിർജ്ജീവമാക്കിയിരിക്കുന്നു. ദയവായി സപ്പോർട്ടിനെ ബന്ധപ്പെടുക."
   },
+  "otp_verification_screen": {
+    "title": "OTP പരിശോധന",
+    "subtitle": "നിങ്ങളുടെ മൊബൈൽ നമ്പറിലേക്ക് OTP അയച്ചിട്ടുണ്ട്",
+    "verification_code_label": "പരിശോധനാ കോഡ് *",
+    "info_text": "നിങ്ങളുടെ മൊബൈൽ നമ്പറിലേക്ക് അയച്ച 6 അക്ക കോഡ് നൽകുക",
+    "didnt_receive_otp": "OTP ലഭിച്ചില്ലേ?",
+    "resend_otp": "OTP വീണ്ടും അയയ്ക്കുക",
+    "resend_in": "വീണ്ടും അയയ്ക്കുക",
+    "sending": "വീണ്ടും അയയ്ക്കുന്നു...",
+    "verify_button": "പരിശോധിക്കുക",
+    "invalid_otp": "അസാധുവായ OTP",
+    "otp_verification_failed": "OTP പരിശോധന പരാജയപ്പെട്ടു",
+    "failed_to_resend_otp": "OTP വീണ്ടും അയയ്ക്കുന്നതിൽ പരാജയപ്പെട്ടു",
+    "timer": "0:{{timer}}",
+    "verify_otp_button": "OTP പരിശോധിക്കുക",
+    "sending_otp": "അയയ്ക്കുന്നു...",
+    "paste": "ഒട്ടിക്കുക",
+    "clipboard_empty_title": "ഒട്ടിക്കാൻ ഒന്നുമില്ല",
+    "clipboard_empty_message": "ക്ലിപ്‌ബോർഡിൽ OTP കണ്ടെത്തിയില്ല. ദയവായി നിങ്ങളുടെ OTP കോപ്പി ചെയ്ത് വീണ്ടും ശ്രമിക്കുക.",
+    "otp_expired": "OTP കാലഹരണപ്പെട്ടു. ദയവായി വീണ്ടും അയയ്ക്കുക."
+  },
   "verification_success_screen": {
     "title": "പരിശോധിച്ചു!!",
     "message": "നിങ്ങളുടെ അക്കൗണ്ട് വിജയകരമായി പരിശോധിച്ചു",
