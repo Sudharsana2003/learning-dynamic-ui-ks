@@ -4,14 +4,13 @@
 # KadhaiShorts Backend Deployment Script
 # ================================================
 
-# Setup virtual environment (only if doesn't exist)
-[ -d "antenv" ] || python3 -m venv antenv
+# Setup virtual environment (always recreate for clean state)
+rm -rf antenv
+python3 -m venv antenv
 . antenv/bin/activate
 
 # Install dependencies
 pip install --upgrade pip
-pip install --upgrade --no-cache-dir pip setuptools wheel
-pip install --force-reinstall --no-cache-dir setuptools wheel
 pip install -r requirements.txt
 
 # Set environment (defaults to production, override with DJANGO_ENVIRONMENT env var)
