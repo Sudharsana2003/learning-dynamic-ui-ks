@@ -56,15 +56,17 @@ class CustomUserModelTest(TestCase):
 
     @patch("payment_integration.revenuecat_service.revenuecat_service.create_user")
     def test_user_with_language_preference(self, mock_create_user):
-        """Test user with audio language preference"""
+        """Test user with audio language preference via UserPreference"""
         mock_create_user.return_value = True
 
-        user = User.objects.create_user(
-            username="testuser", email="test@example.com", audio_language=self.language
-        )
+        user = User.objects.create_user(username="testuser", email="test@example.com")
+        # Set language via UserPreference
+        pref = user.pref
+        pref.audio_language = self.language
+        pref.save()
 
-        self.assertEqual(user.audio_language, self.language)
-        self.assertEqual(user.audio_language.code, "en")
+        self.assertEqual(pref.audio_language, self.language)
+        self.assertEqual(pref.audio_language.code, "en")
 
     @patch("payment_integration.revenuecat_service.revenuecat_service.create_user")
     def test_user_profile_image_upload(self, mock_create_user):

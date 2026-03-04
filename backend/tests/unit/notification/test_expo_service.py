@@ -341,7 +341,7 @@ class TestSendToAllUsers:
 
             # Verify filter was called with correct parameters
             mock_filter.assert_called_once_with(
-                is_active=True, user__notifications_enabled=True
+                is_active=True, user__preference__notifications_enabled=True
             )
 
     def test_send_to_all_users_no_active_tokens(self):
@@ -503,7 +503,7 @@ class TestSendToUsers:
             mock_filter.assert_called_once_with(
                 user_id__in=user_ids,
                 is_active=True,
-                user__notifications_enabled=True,
+                user__preference__notifications_enabled=True,
             )
 
     def test_send_to_users_no_tokens_found(self):

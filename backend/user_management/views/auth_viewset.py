@@ -756,18 +756,15 @@ def update_language(request):
         audio_code = serializer.validated_data.get("language_code")
         app_code = serializer.validated_data.get("app_language_code")
 
+        pref = request.user.pref
         updated_fields = []
         response_payload = {"status": "updated"}
 
         # Update audio (playback) language if provided
         if audio_code:
-            previous_audio = (
-                request.user.audio_language.code
-                if request.user.audio_language
-                else None
-            )
+            previous_audio = pref.audio_language.code if pref.audio_language else None
             audio_lang = Language.objects.get(code=audio_code)
-            request.user.audio_language = audio_lang
+            pref.audio_language = audio_lang
             updated_fields.append("audio_language")
             response_payload["audio_language"] = audio_code
 
@@ -784,13 +781,11 @@ def update_language(request):
 
         # Update app (UI) language if provided
         if app_code:
-            previous_app = (
-                request.user.app_language.code if request.user.app_language else None
-            )
+            previous_app = pref.app_language.code if pref.app_language else None
 
             # Handle "system_default" or empty string as null (system default)
             if app_code == "system_default" or app_code == "":
-                request.user.app_language = None
+                pref.app_language = None
                 updated_fields.append("app_language")
                 response_payload["app_language"] = None
 
@@ -806,7 +801,7 @@ def update_language(request):
                 )
             else:
                 app_lang = Language.objects.get(code=app_code)
-                request.user.app_language = app_lang
+                pref.app_language = app_lang
                 updated_fields.append("app_language")
                 response_payload["app_language"] = app_code
 
@@ -822,7 +817,7 @@ def update_language(request):
                 )
 
         if updated_fields:
-            request.user.save(update_fields=updated_fields)
+            pref.save(update_fields=updated_fields)
 
         return Response(response_payload)
 
@@ -835,10 +830,11 @@ def update_theme(request):
     """Update user's theme preference (light/dark/system)."""
     serializer = ThemeUpdateSerializer(data=request.data)
     if serializer.is_valid():
-        previous = request.user.theme_preference
+        pref = request.user.pref
+        previous = pref.theme_preference
         new_theme = serializer.validated_data["theme_preference"]
-        request.user.theme_preference = new_theme
-        request.user.save(update_fields=["theme_preference"])
+        pref.theme_preference = new_theme
+        pref.save(update_fields=["theme_preference"])
 
         capture_event(
             "theme_changed", request.user.id, {"previous": previous, "new": new_theme}
@@ -866,7 +862,14 @@ def update_theme(request):
 @cache_user_api(ttl=600)
 def get_user_profile(request):
     """Get current user's profile information"""
-    serializer = UserProfileSerializer(request.user, context={"request": request})
+    from user_management.models import CustomUser
+
+    user = CustomUser.objects.select_related(
+        "preference",
+        "preference__audio_language",
+        "preference__app_language",
+    ).get(pk=request.user.pk)
+    serializer = UserProfileSerializer(user, context={"request": request})
     return etag_response(request, serializer.data)
 
 

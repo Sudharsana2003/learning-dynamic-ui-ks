@@ -61,7 +61,8 @@ logger = logging.getLogger("video_access")
 
 def _get_user_language_code(user):
     """Get the user's audio language code, defaulting to 'en'."""
-    return user.audio_language.code if user.audio_language else "en"
+    pref_lang = user.pref.audio_language
+    return pref_lang.code if pref_lang else "en"
 
 
 def _exclude_disabled_language(queryset, user, show_field_prefix=""):
@@ -605,8 +606,9 @@ class EpisodeVideoStreamView(APIView):
                 )
 
         # Priority 2: User's audio language preference
-        if user.audio_language:
-            user_preferred_code = user.audio_language.code
+        user_audio_lang = user.pref.audio_language
+        if user_audio_lang:
+            user_preferred_code = user_audio_lang.code
             available_track = episode.audio_tracks.filter(
                 language__code=user_preferred_code, is_active=True
             ).first()
@@ -927,7 +929,8 @@ class EpisodeLanguageSwitchView(APIView):
             from language.models import Language
 
             # Get current preference
-            old_preference = user.audio_language.code if user.audio_language else None
+            pref_lang = user.pref.audio_language
+            old_preference = pref_lang.code if pref_lang else None
 
             # Don't update if it's already the same
             if old_preference == language_code:
@@ -944,8 +947,9 @@ class EpisodeLanguageSwitchView(APIView):
                 return False, old_preference
 
             # Update user's preference
-            user.audio_language = new_language
-            user.save(update_fields=["audio_language"])
+            pref = user.pref
+            pref.audio_language = new_language
+            pref.save(update_fields=["audio_language"])
 
             logger.info(
                 f"Updated user {user.id} language preference: {old_preference} → {language_code}"
@@ -955,7 +959,8 @@ class EpisodeLanguageSwitchView(APIView):
 
         except Exception as e:
             logger.error(f"Error updating user language preference: {str(e)}")
-            return False, user.audio_language.code if user.audio_language else None
+            pref_lang = user.pref.audio_language
+            return False, pref_lang.code if pref_lang else None
 
 
 class EpisodePlaybackView(APIView):
@@ -2670,9 +2675,7 @@ def get_trailers_list(request, show_id):
     from contents.serializers import TrailerListSerializer
 
     # Get user's preferred language
-    user_language = (
-        request.user.audio_language.code if request.user.audio_language else "en"
-    )
+    user_language = _get_user_language_code(request.user)
 
     # Filter for active trailers
     all_trailers = Trailer.objects.filter(
@@ -3548,11 +3551,7 @@ class TrailerVideoStreamView(APIView):
                 )
 
             # Use user's preferred language
-            language_code = (
-                request.user.audio_language.code
-                if request.user.audio_language
-                else "en"
-            )
+            language_code = _get_user_language_code(request.user)
 
             trailer = get_object_or_404(Trailer, id=trailer_id, is_active=True)
 

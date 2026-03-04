@@ -85,6 +85,15 @@ def log_user_login(sender, request, user, **kwargs):
 
 
 @receiver(post_save, sender=CustomUser)
+def create_user_preference(sender, instance, created, **kwargs):
+    """Auto-create UserPreference when a new user is created."""
+    if created:
+        from .models import UserPreference
+
+        UserPreference.objects.get_or_create(user=instance)
+
+
+@receiver(post_save, sender=CustomUser)
 def generate_referral_code_for_new_user(sender, instance, created, **kwargs):
     """
     Automatically generate a referral code for newly created users.

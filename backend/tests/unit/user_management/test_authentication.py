@@ -11,6 +11,7 @@ from unittest.mock import Mock, patch
 
 import pytest
 from rest_framework.exceptions import AuthenticationFailed
+from rest_framework_simplejwt.settings import api_settings
 
 from user_management.authentication import CustomJWTAuthentication, IsActiveUser
 
@@ -69,55 +70,71 @@ class TestIsActiveUserPermission:
 
 
 class TestCustomJWTAuthentication:
-    """Test CustomJWTAuthentication class"""
+    """Test CustomJWTAuthentication class.
+
+    Uses real token dicts and mocked user_model to avoid patching
+    super().get_user() which is unreliable across Python versions.
+    """
 
     @pytest.fixture
     def auth(self):
         """Create CustomJWTAuthentication instance"""
         return CustomJWTAuthentication()
 
-    def test_returns_active_user(self, auth):
-        """Test active user is returned successfully"""
-        mock_user = Mock()
-        mock_user.is_active = True
-        mock_token = Mock()
+    @pytest.fixture
+    def mock_model(self):
+        """Create a mock user model for DB-free tests.
 
-        with patch.object(
-            CustomJWTAuthentication.__bases__[0],
-            "get_user",
-            return_value=mock_user,
-        ):
-            result = auth.get_user(mock_token)
+        Handles chained ORM calls like objects.select_related().get()
+        by making get() always return from the same mock regardless of chain.
+        """
+        model = Mock()
+        model.DoesNotExist = Exception
+        # Mock the queryset chain so .get() works at any depth
+        model.objects.get = Mock()
+        model.objects.select_related.return_value.get = model.objects.get
+        return model
+
+    @pytest.fixture
+    def valid_token(self):
+        """Create a subscriptable token with the required user_id claim."""
+        return {api_settings.USER_ID_CLAIM: 1}
+
+    def test_returns_active_user(self, auth, mock_model, valid_token):
+        """Test active user is returned successfully"""
+        mock_user = Mock(is_active=True)
+        mock_model.objects.get.return_value = mock_user
+        auth.user_model = mock_model
+
+        result = auth.get_user(valid_token)
 
         assert result == mock_user
 
-    def test_raises_for_inactive_user(self, auth):
-        """Test inactive user raises AuthenticationFailed"""
-        mock_user = Mock()
-        mock_user.is_active = False
-        mock_token = Mock()
+    def test_raises_for_inactive_user(self, auth, mock_model, valid_token):
+        """Test inactive user raises AuthenticationFailed with custom message"""
+        mock_user = Mock(is_active=False)
+        mock_model.objects.get.return_value = mock_user
+        auth.user_model = mock_model
 
-        with patch.object(
-            CustomJWTAuthentication.__bases__[0],
-            "get_user",
-            return_value=mock_user,
-        ):
+        # Disable parent's built-in active check so our custom handler runs
+        with patch(
+            "rest_framework_simplejwt.authentication.api_settings"
+        ) as mock_settings:
+            mock_settings.USER_ID_CLAIM = api_settings.USER_ID_CLAIM
+            mock_settings.USER_ID_FIELD = api_settings.USER_ID_FIELD
+            mock_settings.CHECK_USER_IS_ACTIVE = False
+            mock_settings.CHECK_REVOKE_TOKEN = False
+
             with pytest.raises(AuthenticationFailed) as exc_info:
-                auth.get_user(mock_token)
+                auth.get_user(valid_token)
 
         assert "deactivated" in str(exc_info.value).lower()
         assert exc_info.value.default_code == "account_deactivated"
 
     def test_reraises_parent_exception(self, auth):
         """Test exceptions from parent class are re-raised"""
-        mock_token = Mock()
+        # Empty token causes parent to raise InvalidToken (KeyError on user_id claim)
+        with pytest.raises(AuthenticationFailed) as exc_info:
+            auth.get_user({})
 
-        with patch.object(
-            CustomJWTAuthentication.__bases__[0],
-            "get_user",
-            side_effect=AuthenticationFailed("Token is invalid"),
-        ):
-            with pytest.raises(AuthenticationFailed) as exc_info:
-                auth.get_user(mock_token)
-
-        assert "Token is invalid" in str(exc_info.value)
+        assert "user identification" in str(exc_info.value).lower()

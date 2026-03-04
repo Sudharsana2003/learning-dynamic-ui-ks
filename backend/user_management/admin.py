@@ -1,12 +1,27 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
 
-from .models import AppVersionConfig, CustomUser, DemoAccount, LoginHistory
+from .models import (
+    AppVersionConfig,
+    CustomUser,
+    DemoAccount,
+    LoginHistory,
+    UserPreference,
+)
+
+
+class UserPreferenceInline(admin.StackedInline):
+    model = UserPreference
+    can_delete = False
+    verbose_name = "Preferences"
+    verbose_name_plural = "Preferences"
 
 
 @admin.register(CustomUser)
 class CustomUserAdmin(UserAdmin):
     """Enhanced admin interface for CustomUser"""
+
+    inlines = [UserPreferenceInline]
 
     list_display = (
         "username",
@@ -19,7 +34,6 @@ class CustomUserAdmin(UserAdmin):
         "allow_cms_login",
         "is_deleted",
         "date_joined",
-        "app_language",
     )
     list_filter = (
         "is_active",
@@ -28,9 +42,6 @@ class CustomUserAdmin(UserAdmin):
         "user_type",
         "allow_cms_login",
         "is_deleted",
-        "notifications_enabled",
-        "theme_preference",
-        "auto_unlock_enabled",
         "date_joined",
         "last_login",
     )
@@ -46,19 +57,7 @@ class CustomUserAdmin(UserAdmin):
                     "phone_number",
                     "image",
                     "full_name",
-                    "audio_language",
                     "date_of_birth",
-                    "app_language",
-                )
-            },
-        ),
-        (
-            "Preferences",
-            {
-                "fields": (
-                    "notifications_enabled",
-                    "theme_preference",
-                    "auto_unlock_enabled",
                 )
             },
         ),

@@ -322,8 +322,8 @@
                     <div class="mb-3">
                         <label class="form-label text-muted">Audio Language</label>
                         <div>
-                            {% if user_profile.audio_language %}
-                            <span class="badge bg-secondary">{{ user_profile.audio_language.name }}</span>
+                            {% if user_profile.preference.audio_language %}
+                            <span class="badge bg-secondary">{{ user_profile.preference.audio_language.name }}</span>
                             {% else %}
                             Not set
                             {% endif %}
@@ -336,7 +336,7 @@
                     <div class="mb-3">
                         <label class="form-label text-muted">Notifications</label>
                         <div>
-                            {% if user_profile.notifications_enabled %}
+                            {% if user_profile.preference.notifications_enabled %}
                             <span class="text-success"><i class="fas fa-check"></i> Enabled</span>
                             {% else %}
                             <span class="text-muted"><i class="fas fa-times"></i> Disabled</span>

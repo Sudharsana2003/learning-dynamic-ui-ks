@@ -90,30 +90,32 @@ class LanguageRelationshipTest(TestCase):
         self.show = Show.objects.create(title="Test Show", genre=self.genre)
 
     def test_user_audio_language_relationship(self):
-        """Test user can have an audio language preference"""
-        # Set user's audio language
-        self.user.audio_language = self.english
-        self.user.save()
+        """Test user can have an audio language preference via UserPreference"""
+        # Set user's audio language via preference
+        pref = self.user.pref
+        pref.audio_language = self.english
+        pref.save()
 
         # Retrieve and verify
-        updated_user = User.objects.get(id=self.user.id)
-        self.assertEqual(updated_user.audio_language, self.english)
-        self.assertEqual(updated_user.audio_language.code, "en")
+        updated_user = User.objects.select_related("preference").get(id=self.user.id)
+        self.assertEqual(updated_user.preference.audio_language, self.english)
+        self.assertEqual(updated_user.preference.audio_language.code, "en")
 
     def test_language_deletion_with_set_null(self):
         """Test that deleting a language sets related fields to null"""
         # Create user with language preference
-        self.user.audio_language = self.english
-        self.user.save()
+        pref = self.user.pref
+        pref.audio_language = self.english
+        pref.save()
 
         # Delete the language
         self.english.delete()
 
         # Refresh from database
-        self.user.refresh_from_db()
+        pref.refresh_from_db()
 
         # Related fields should be set to null
-        self.assertIsNone(self.user.audio_language)
+        self.assertIsNone(pref.audio_language)
 
     def test_multiple_users_same_language_preference(self):
         """Test multiple users can have the same language preference"""
@@ -122,22 +124,24 @@ class LanguageRelationshipTest(TestCase):
         )
 
         # Both users prefer English
-        self.user.audio_language = self.english
-        self.user.save()
+        self.user.pref.audio_language = self.english
+        self.user.pref.save()
 
-        user2.audio_language = self.english
-        user2.save()
+        user2.pref.audio_language = self.english
+        user2.pref.save()
 
         # Both should have same language preference
-        self.assertEqual(self.user.audio_language, user2.audio_language)
+        self.assertEqual(self.user.pref.audio_language, user2.pref.audio_language)
 
-        # Language should be referenced by multiple users
-        english_users = User.objects.filter(audio_language=self.english)
+        # Language should be referenced by multiple users via UserPreference
+        from user_management.models import UserPreference
+
+        english_users = UserPreference.objects.filter(audio_language=self.english)
         self.assertEqual(english_users.count(), 2)
 
 
 class LanguageQueryTest(TestCase):
-    """Test common language-related queries"""
+    """Test common language-related queries via UserPreference"""
 
     @patch("payment_integration.revenuecat_service.revenuecat_service.create_user")
     def setUp(self, mock_create_user):
@@ -152,31 +156,41 @@ class LanguageQueryTest(TestCase):
         self.genre = Genre.objects.create(name="Action")
         self.show = Show.objects.create(title="Test Show", genre=self.genre)
 
-        # Create users with different language preferences
+        # Create users and set language preferences via UserPreference
         self.user1 = User.objects.create_user(
-            username="user1", email="user1@example.com", audio_language=self.english
+            username="user1", email="user1@example.com"
         )
+        self.user1.pref.audio_language = self.english
+        self.user1.pref.save()
 
         self.user2 = User.objects.create_user(
-            username="user2", email="user2@example.com", audio_language=self.hindi
+            username="user2", email="user2@example.com"
         )
+        self.user2.pref.audio_language = self.hindi
+        self.user2.pref.save()
 
         self.user3 = User.objects.create_user(
-            username="user3", email="user3@example.com", audio_language=self.english
+            username="user3", email="user3@example.com"
         )
+        self.user3.pref.audio_language = self.english
+        self.user3.pref.save()
 
     def test_get_users_by_language_preference(self):
         """Test getting users by their language preference"""
-        english_users = User.objects.filter(audio_language=self.english)
-        hindi_users = User.objects.filter(audio_language=self.hindi)
+        from user_management.models import UserPreference
 
-        self.assertEqual(english_users.count(), 2)
-        self.assertEqual(hindi_users.count(), 1)
+        english_prefs = UserPreference.objects.filter(audio_language=self.english)
+        hindi_prefs = UserPreference.objects.filter(audio_language=self.hindi)
 
-        # Check specific users
-        self.assertIn(self.user1, english_users)
-        self.assertIn(self.user3, english_users)
-        self.assertIn(self.user2, hindi_users)
+        self.assertEqual(english_prefs.count(), 2)
+        self.assertEqual(hindi_prefs.count(), 1)
+
+        english_user_ids = english_prefs.values_list("user_id", flat=True)
+        self.assertIn(self.user1.id, english_user_ids)
+        self.assertIn(self.user3.id, english_user_ids)
+
+        hindi_user_ids = hindi_prefs.values_list("user_id", flat=True)
+        self.assertIn(self.user2.id, hindi_user_ids)
 
     def test_get_available_languages(self):
         """Test getting list of all available languages"""
@@ -195,23 +209,22 @@ class LanguageQueryTest(TestCase):
 
     def test_get_popular_languages(self):
         """Test getting languages by popularity (number of users)"""
-        # Add more users with language preferences
-        User.objects.create_user(
-            username="user4", email="user4@example.com", audio_language=self.english
-        )
-
-        User.objects.create_user(
-            username="user5", email="user5@example.com", audio_language=self.english
-        )
-
-        # Get languages ordered by user count
         from django.db.models import Count
 
-        # Filter to only our test languages to avoid interference from other tests
+        # Add more users with language preferences
+        user4 = User.objects.create_user(username="user4", email="user4@example.com")
+        user4.pref.audio_language = self.english
+        user4.pref.save()
+
+        user5 = User.objects.create_user(username="user5", email="user5@example.com")
+        user5.pref.audio_language = self.english
+        user5.pref.save()
+
+        # Get languages ordered by user count via UserPreference
         test_language_ids = [self.english.id, self.hindi.id, self.spanish.id]
         popular_languages = (
             Language.objects.filter(id__in=test_language_ids)
-            .annotate(user_count=Count("preferred_by_users"))
+            .annotate(user_count=Count("preferred_audio_by"))
             .order_by("-user_count", "name")
         )
 
