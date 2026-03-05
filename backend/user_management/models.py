@@ -1,7 +1,7 @@
 import uuid
 
 from django.contrib.auth.models import AbstractUser, BaseUserManager
-from django.db import models
+from django.db import IntegrityError, models, transaction
 from django.utils import timezone
 
 from language.models import Language
@@ -54,23 +54,7 @@ class CustomUser(AbstractUser):
     phone_number = models.CharField(max_length=15, unique=True, null=True, blank=True)
     image = models.ImageField(upload_to="profile_images/", blank=True, null=True)
     full_name = models.CharField(null=True, blank=True, max_length=100)
-    audio_language = models.ForeignKey(
-        Language,
-        null=True,
-        blank=True,
-        related_name="preferred_by_users",
-        on_delete=models.SET_NULL,
-    )
-    app_language = models.ForeignKey(
-        Language,
-        null=True,
-        blank=True,
-        related_name="ui_preferred_by_users",
-        on_delete=models.SET_NULL,
-        help_text="Preferred app interface (UI) language separate from audio playback language",
-    )
     date_of_birth = models.DateField(null=True, blank=True)
-    notifications_enabled = models.BooleanField(default=True)
 
     # User Type - distinguishes app users from CMS users
     USER_TYPE_CHOICES = [
@@ -87,19 +71,6 @@ class CustomUser(AbstractUser):
     # CMS Access Control (only applies to cms_user type)
     allow_cms_login = models.BooleanField(
         default=False, help_text="Enable/disable CMS dashboard access for CMS users"
-    )
-
-    # Theme preference
-    theme_preference = models.CharField(
-        max_length=10,
-        choices=[("system", "System"), ("light", "Light"), ("dark", "Dark")],
-        default="system",
-        help_text="User's preferred app theme (light/dark/system)",
-    )
-
-    auto_unlock_enabled = models.BooleanField(
-        default=False,
-        help_text="Automatically unlock and play next locked episode during autoplay (if user has sufficient coins)",
     )
 
     # Referral system fields
@@ -144,6 +115,20 @@ class CustomUser(AbstractUser):
             self.user_type == "cms_user" and self.allow_cms_login
         )
 
+    @property
+    def pref(self):
+        """Shortcut to get or create the UserPreference instance."""
+        try:
+            return self.preference
+        except UserPreference.DoesNotExist:
+            try:
+                with transaction.atomic():
+                    pref, _ = UserPreference.objects.get_or_create(user=self)
+                    return pref
+            except IntegrityError:
+                # Another request created it concurrently
+                return UserPreference.objects.get(user=self)
+
     def __str__(self):
         return self.email or self.phone_number or self.username
 
@@ -174,6 +159,56 @@ class CustomUser(AbstractUser):
         self.deleted_at = None
         self.is_active = True
         self.save()
+
+
+class UserPreference(models.Model):
+    """
+    User preferences separated from the CustomUser model.
+    OneToOne relationship using the user's PK as primary key.
+    """
+
+    user = models.OneToOneField(
+        CustomUser,
+        on_delete=models.CASCADE,
+        related_name="preference",
+        primary_key=True,
+    )
+    audio_language = models.ForeignKey(
+        Language,
+        null=True,
+        blank=True,
+        related_name="preferred_audio_by",
+        on_delete=models.SET_NULL,
+    )
+    app_language = models.ForeignKey(
+        Language,
+        null=True,
+        blank=True,
+        related_name="preferred_ui_by",
+        on_delete=models.SET_NULL,
+        help_text="Preferred app interface (UI) language",
+    )
+    theme_preference = models.CharField(
+        max_length=10,
+        choices=[("system", "System"), ("light", "Light"), ("dark", "Dark")],
+        default="system",
+    )
+    notifications_enabled = models.BooleanField(default=True)
+    auto_unlock_enabled = models.BooleanField(
+        default=False,
+        help_text="Automatically unlock and play next locked episode during autoplay",
+    )
+    auto_scroll_enabled = models.BooleanField(
+        default=True,
+        help_text="Automatically scroll to the next episode when the current one ends",
+    )
+
+    class Meta:
+        verbose_name = "User Preference"
+        verbose_name_plural = "User Preferences"
+
+    def __str__(self):
+        return f"Preferences for {self.user}"
 
 
 class LoginHistory(models.Model):

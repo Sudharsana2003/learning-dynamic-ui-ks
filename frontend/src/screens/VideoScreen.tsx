@@ -161,6 +161,7 @@ type VideoScreenProps = {
   setShowBookmarkState: React.Dispatch<
     React.SetStateAction<{ showId: number; isBookmarked: boolean } | null>
   >;
+  onVideoComplete?: (nextEpisodeId: number) => void;
 };
 
 import { LANGUAGE_NAMES } from '../manualData/VideoPlayer';
@@ -192,6 +193,7 @@ const VideoScreen = ({
   prefetchStreamForNextEpisode,
   showBookmarkState,
   setShowBookmarkState,
+  onVideoComplete,
 }: VideoScreenProps) => {
   const navigation = useNavigation(); // Get navigation object
   const { showPopupWithAutoClose } = usePopup();
@@ -595,20 +597,40 @@ const VideoScreen = ({
     autoUnlockEnabled,
     zoomToFill,
     setZoomToFill,
+    autoScrollEnabled,
   } = useUserPreferences();
+
   const { languages: activeLanguages } = useLanguages();
   const isZoomed = zoomToFill;
 
-  // When a video finishes, replay it from the beginning.
-  // No auto-scroll or auto-unlock — scrolling is always user-triggered.
+  // When a video finishes:
+  // - If autoScrollEnabled and a next unlocked episode exists: scroll to it via onVideoComplete
+  // - Otherwise: pause + seek to start + show existing overlay so user can tap play to replay
   const triggerAutoPlay = useCallback(() => {
     if (autoPlayTriggeredRef.current) return;
     autoPlayTriggeredRef.current = true;
-    try {
-      safeSeek(0);
-      safeReplay();
-    } catch {}
-  }, [safeSeek, safeReplay]);
+
+    const currentIndex = episodes.findIndex((ep) => ep.id === episodeId);
+    const nextIndex = currentIndex + 1;
+    const nextEpisode = nextIndex < episodes.length ? episodes[nextIndex] : null;
+    const hasValidNext = nextEpisode && !nextEpisode.locked;
+
+    if (autoScrollEnabled && hasValidNext && onVideoComplete) {
+      onVideoComplete(nextEpisode.id);
+    } else {
+      try {
+        safePause();
+        safeSeek(0);
+      } catch {}
+      setUserPaused(true);
+      // overlayOpacity may be 0 (faded out) — animate it back to fully visible
+      Animated.timing(overlayOpacity, {
+        toValue: 1,
+        duration: 200,
+        useNativeDriver: true,
+      }).start();
+    }
+  }, [autoScrollEnabled, onVideoComplete, episodes, episodeId, safePause, safeSeek, setUserPaused]);
 
   // Initialize selectedLanguage state from context when loaded
   useEffect(() => {

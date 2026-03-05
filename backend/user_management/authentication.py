@@ -5,6 +5,11 @@ Custom authentication classes and permissions for user management.
 from rest_framework.exceptions import AuthenticationFailed
 from rest_framework.permissions import BasePermission
 from rest_framework_simplejwt.authentication import JWTAuthentication
+from rest_framework_simplejwt.exceptions import InvalidToken
+from rest_framework_simplejwt.settings import api_settings
+from rest_framework_simplejwt.utils import get_md5_hash_password
+
+from django.utils.translation import gettext_lazy as _
 
 
 class IsActiveUser(BasePermission):
@@ -20,16 +25,6 @@ class IsActiveUser(BasePermission):
     )
 
     def has_permission(self, request, view):
-        """
-        Check if the authenticated user has an active account.
-
-        Args:
-            request: The incoming request
-            view: The view being accessed
-
-        Returns:
-            bool: True if user is active, False otherwise
-        """
         # Allow unauthenticated requests (will be caught by IsAuthenticated)
         if not request.user or not request.user.is_authenticated:
             return True
@@ -40,37 +35,47 @@ class IsActiveUser(BasePermission):
 
 class CustomJWTAuthentication(JWTAuthentication):
     """
-    Custom JWT authentication with clear deactivation error message.
+    Custom JWT authentication that eagerly loads UserPreference.
 
-    Extends the default JWT authentication to provide a user-friendly
-    error message when a deactivated user tries to access the API.
+    Overrides get_user to use select_related('preference') so that any
+    view accessing request.user.pref avoids an extra query.
     """
 
     def get_user(self, validated_token):
         """
-        Get user from validated token and check active status.
+        Fetch user with preference pre-loaded via select_related.
 
-        Args:
-            validated_token: The validated JWT token
-
-        Returns:
-            User: The authenticated user
-
-        Raises:
-            AuthenticationFailed: If user account is deactivated
+        Replaces the parent's plain .get() with a select_related query
+        so request.user.pref never triggers an extra DB hit.
         """
         try:
-            user = super().get_user(validated_token)
-        except Exception as e:
-            # Re-raise any exceptions from parent
-            raise e
+            user_id = validated_token[api_settings.USER_ID_CLAIM]
+        except KeyError:
+            raise InvalidToken(_("Token contained no recognizable user identification"))
 
-        # Check if user is active and provide custom message
+        try:
+            user = self.user_model.objects.select_related(
+                "preference",
+                "preference__audio_language",
+                "preference__app_language",
+            ).get(**{api_settings.USER_ID_FIELD: user_id})
+        except self.user_model.DoesNotExist:
+            raise AuthenticationFailed(_("User not found"), code="user_not_found")
+
         if not user.is_active:
             exc = AuthenticationFailed(
                 "Your account has been deactivated. Please contact support for assistance."
             )
             exc.default_code = "account_deactivated"
             raise exc
+
+        if api_settings.CHECK_REVOKE_TOKEN:
+            if validated_token.get(
+                api_settings.REVOKE_TOKEN_CLAIM
+            ) != get_md5_hash_password(user.password):
+                raise AuthenticationFailed(
+                    _("The user's password has been changed."),
+                    code="password_changed",
+                )
 
         return user

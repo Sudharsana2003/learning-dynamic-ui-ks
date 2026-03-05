@@ -149,7 +149,7 @@ class RewardService:
         """
         # Notifications - VERIFIED (local app setting)
         if task_type == "enable_notifications":
-            if not user.notifications_enabled:
+            if not user.pref.notifications_enabled:
                 return False, "Please enable notifications first to claim this reward"
             return True, ""
 

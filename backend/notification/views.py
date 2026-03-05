@@ -279,7 +279,7 @@ class NotificationViewSet(viewsets.ViewSet):
                 FCMDeviceToken.objects.filter(
                     user_id__in=user_ids,
                     is_active=True,
-                    user__notifications_enabled=True,
+                    user__preference__notifications_enabled=True,
                 ).values_list("token", flat=True)
             )
 
@@ -446,7 +446,7 @@ class NotificationViewSet(viewsets.ViewSet):
 
         tokens_qs = (
             FCMDeviceToken.objects.filter(
-                is_active=True, user__notifications_enabled=True
+                is_active=True, user__preference__notifications_enabled=True
             )
             .values_list("token", flat=True)
             .distinct()
@@ -581,7 +581,7 @@ class NotificationViewSet(viewsets.ViewSet):
         user = request.user
 
         if request.method == "GET":
-            return Response({"notifications_enabled": user.notifications_enabled})
+            return Response({"notifications_enabled": user.pref.notifications_enabled})
 
         elif request.method == "PATCH":
             notifications_enabled = request.data.get("notifications_enabled")
@@ -593,8 +593,9 @@ class NotificationViewSet(viewsets.ViewSet):
                 )
 
             # Update user preference
-            user.notifications_enabled = notifications_enabled
-            user.save()
+            pref = user.pref
+            pref.notifications_enabled = notifications_enabled
+            pref.save(update_fields=["notifications_enabled"])
 
             # Automatically activate/deactivate tokens based on preference
             if notifications_enabled:
@@ -623,7 +624,7 @@ class NotificationViewSet(viewsets.ViewSet):
             return Response(
                 {
                     "message": message,
-                    "notifications_enabled": user.notifications_enabled,
+                    "notifications_enabled": pref.notifications_enabled,
                     "tokens_updated": total_updated,
                 }
             )

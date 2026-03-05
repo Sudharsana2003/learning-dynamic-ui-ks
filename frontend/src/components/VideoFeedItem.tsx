@@ -71,6 +71,7 @@ interface VideoFeedItemProps {
   setShowBookmarkState: React.Dispatch<
     React.SetStateAction<{ showId: number; isBookmarked: boolean } | null>
   >;
+  onVideoComplete?: (nextEpisodeId: number) => void;
 }
 
 const VideoFeedItem: React.FC<VideoFeedItemProps> = React.memo(
@@ -100,6 +101,7 @@ const VideoFeedItem: React.FC<VideoFeedItemProps> = React.memo(
     prefetchStreamForNextEpisode,
     showBookmarkState,
     setShowBookmarkState,
+    onVideoComplete,
   }) => {
     const safeHeight = height;
     // Don't mark as active during initialization to prevent showing loading state for wrong episode
@@ -147,6 +149,7 @@ const VideoFeedItem: React.FC<VideoFeedItemProps> = React.memo(
           prefetchStreamForNextEpisode={prefetchStreamForNextEpisode}
           showBookmarkState={showBookmarkState}
           setShowBookmarkState={setShowBookmarkState}
+          onVideoComplete={onVideoComplete}
         />
       </View>
     );

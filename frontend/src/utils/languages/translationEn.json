@@ -289,7 +289,8 @@
     "delete_account": "Delete Account",
     "theme_system": "System Default",
     "theme_light": "Light",
-    "theme_dark": "Dark"
+    "theme_dark": "Dark",
+    "auto_scroll": "Auto-scroll"
   },
   "theme_modal": {
     "title": "Choose Theme"
@@ -752,10 +753,6 @@
   },
   "season": {
     "default_title": "Season {{number}}"
-  },
-  "video_feed": {
-    "boundary_start": "You're at the beginning",
-    "boundary_end": "That's all for now!"
   },
   "referral_screen": {
     "title": "Refer Friend",

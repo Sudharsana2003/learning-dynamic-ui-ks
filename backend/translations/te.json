@@ -275,7 +275,8 @@
     "delete_account": "ఖాతాను తొలగించండి",
     "theme_system": "సిస్టమ్ డిఫాల్ట్",
     "theme_light": "లైట్",
-    "theme_dark": "డార్క్"
+    "theme_dark": "డార్క్",
+    "auto_scroll": "ఆటో స్క్రోల్"
   },
   "clear_cache_modal": {
     "confirmation": "అన్ని కాష్‌ను క్లియర్ చేయాలనుకుంటున్నారా?",

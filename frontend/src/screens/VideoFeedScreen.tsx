@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo } from 'react';
 import { FlatList, Dimensions, View, ActivityIndicator, Image, StyleSheet } from 'react-native';
 import { useRoute, useIsFocused, useNavigation } from '@react-navigation/native';
-import { useTranslation } from 'react-i18next';
 import { useScreenAnalytics } from '../hooks/useAnalytics';
 import { useErrorHandling } from '../hooks/useErrorHandling';
 import NetworkErrorFallback from '../components/NetworkErrorFallback';
@@ -19,7 +18,6 @@ import { MAX_OUTSTANDING_CALLS_ACTIVE } from '../hooks/useVideoCache';
 
 // Memoized components
 import VideoFeedItem from '../components/VideoFeedItem';
-import BoundaryPage from '../components/BoundaryPage';
 
 const { height } = Dimensions.get('window');
 
@@ -35,8 +33,6 @@ const VideoFeedScreen: React.FC = () => {
   const route = useRoute();
   const navigation = useNavigation();
   const isFocused = useIsFocused();
-  const { t } = useTranslation();
-
   const params = route.params as RouteParams | undefined;
   const showId = params?.showId ?? 0;
   const { episodeId: selectedEpisodeId, rewindSeconds, isBookmarked } = params || {};
@@ -446,6 +442,7 @@ const VideoFeedScreen: React.FC = () => {
         setShowBookmarkState={setShowBookmarkState}
         // Pass rewindSeconds only for the target episode (from notification tap)
         rewindSeconds={item.id === selectedEpisodeId ? rewindSeconds : undefined}
+        onVideoComplete={handleSelectEpisodeWithAnalytics}
       />
     );
   };
@@ -456,30 +453,6 @@ const VideoFeedScreen: React.FC = () => {
     const index = displayEpisodes.findIndex((e) => e.id === selectedEpisodeId);
     return index >= 0 ? index : 0;
   }, [selectedEpisodeId, displayEpisodes]);
-
-  const boundaryHeight = safeHeight;
-
-  const ListHeader = useMemo(
-    () => (
-      <BoundaryPage
-        height={boundaryHeight}
-        message={t('video_feed.boundary_start')}
-        position="header"
-      />
-    ),
-    [boundaryHeight, t]
-  );
-
-  const ListFooter = useMemo(
-    () => (
-      <BoundaryPage
-        height={boundaryHeight}
-        message={t('video_feed.boundary_end')}
-        position="footer"
-      />
-    ),
-    [boundaryHeight, t]
-  );
 
   // Always show FlatList (even with placeholder) so loader appears immediately
   const shouldRenderFlatList = displayEpisodes.length > 0;
@@ -500,15 +473,12 @@ const VideoFeedScreen: React.FC = () => {
           onScroll={onScroll}
           onMomentumScrollEnd={onMomentumScrollEnd}
           scrollEventThrottle={16}
-          ListHeaderComponent={ListHeader}
-          ListFooterComponent={ListFooter}
           getItemLayout={(_, i) => ({
             length: safeHeight,
-            offset: boundaryHeight + safeHeight * i,
+            offset: safeHeight * i,
             index: i,
           })}
           initialScrollIndex={initialScrollIndex}
-          contentOffset={{ x: 0, y: boundaryHeight }}
           // FIXED VIRTUALIZATION SETTINGS:
           initialNumToRender={3} // Render 3 episodes initially (current + adjacent)
           maxToRenderPerBatch={2} // Render 2 episodes per batch
@@ -519,7 +489,7 @@ const VideoFeedScreen: React.FC = () => {
           onScrollToIndexFailed={(info) => {
             setTimeout(() => {
               flatListRef.current?.scrollToOffset({
-                offset: boundaryHeight + safeHeight * info.index,
+                offset: safeHeight * info.index,
                 animated: false,
               });
             }, 100);

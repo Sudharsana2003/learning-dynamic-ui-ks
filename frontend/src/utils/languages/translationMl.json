@@ -157,7 +157,8 @@
     "delete_account": "അക്കൗണ്ട് ഡിലീറ്റ് ചെയ്യുക",
     "theme_system": "സിസ്റ്റം ഡിഫോൾട്ട്",
     "theme_light": "ലൈറ്റ്",
-    "theme_dark": "ഡാർക്ക്"
+    "theme_dark": "ഡാർക്ക്",
+    "auto_scroll": "ഓട്ടോ സ്ക്രോൾ"
   },
   "theme_modal": {
     "title": "തീം തിരഞ്ഞെടുക്കുക"
