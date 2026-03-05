@@ -13,7 +13,7 @@ import type { Episode } from './useEpisodeData';
  * - Locked episode snap-back: after momentum settles, snap back if the user
  *   scrolled forward onto a locked episode.
  *
- * Boundary feedback is handled by the header/footer boundary pages, not here.
+ * Boundary feedback is handled natively by pagingEnabled snap behavior.
  */
 export const useScrollRestriction = <T extends Episode>(
   items: T[],
@@ -24,12 +24,9 @@ export const useScrollRestriction = <T extends Episode>(
   headerHeight: number
 ) => {
   /**
-   * Continuous scroll monitoring — no-op now that boundary haptics are removed.
-   * Kept as a pass-through so callers don't need conditional wiring.
+   * Continuous scroll monitoring — no-op, kept as pass-through so callers don't need conditional wiring.
    */
-  const onScroll = useCallback((_event: NativeSyntheticEvent<NativeScrollEvent>) => {
-    // Boundary haptics removed — handled by boundary pages
-  }, []);
+  const onScroll = useCallback((_event: NativeSyntheticEvent<NativeScrollEvent>) => {}, []);
 
   /**
    * Post-momentum: snap back if momentum carried the user onto a locked episode.

@@ -754,10 +754,6 @@
   "season": {
     "default_title": "Season {{number}}"
   },
-  "video_feed": {
-    "boundary_start": "You're at the beginning",
-    "boundary_end": "That's all for now!"
-  },
   "referral_screen": {
     "title": "Refer Friend",
     "hero_text": "Invite friend and earn up to",
