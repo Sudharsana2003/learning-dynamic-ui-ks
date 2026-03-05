@@ -75,6 +75,9 @@ class UserProfileSerializer(serializers.ModelSerializer):
     auto_unlock_enabled = serializers.BooleanField(
         source="preference.auto_unlock_enabled", required=False
     )
+    auto_scroll_enabled = serializers.BooleanField(
+        source="preference.auto_scroll_enabled", required=False
+    )
 
     class Meta:
         model = CustomUser
@@ -88,6 +91,7 @@ class UserProfileSerializer(serializers.ModelSerializer):
             "app_language",
             "theme_preference",
             "auto_unlock_enabled",
+            "auto_scroll_enabled",
         ]
         read_only_fields = ["id", "phone_number", "coin_balance"]
 

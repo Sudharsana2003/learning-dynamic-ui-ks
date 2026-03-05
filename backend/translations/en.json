@@ -277,7 +277,8 @@
     "delete_account": "Delete Account",
     "theme_system": "System Default",
     "theme_light": "Light",
-    "theme_dark": "Dark"
+    "theme_dark": "Dark",
+    "auto_scroll": "Auto-scroll"
   },
   "clear_cache_modal": {
     "confirmation": "Are you sure you want to clear all cache?",

@@ -198,6 +198,10 @@ class UserPreference(models.Model):
         default=False,
         help_text="Automatically unlock and play next locked episode during autoplay",
     )
+    auto_scroll_enabled = models.BooleanField(
+        default=True,
+        help_text="Automatically scroll to the next episode when the current one ends",
+    )
 
     class Meta:
         verbose_name = "User Preference"

@@ -132,7 +132,8 @@
     "delete_account": "അക്കൗണ്ട് ഡിലീറ്റ് ചെയ്യുക",
     "theme_system": "സിസ്റ്റം ഡിഫോൾട്ട്",
     "theme_light": "ലൈറ്റ്",
-    "theme_dark": "ഡാർക്ക്"
+    "theme_dark": "ഡാർക്ക്",
+    "auto_scroll": "ഓട്ടോ സ്ക്രോൾ"
   },
   "clear_cache_modal": {
     "confirmation": "എല്ലാ കാഷും ക്ലിയർ ചെയ്യാൻ ഉറപ്പാണോ?",

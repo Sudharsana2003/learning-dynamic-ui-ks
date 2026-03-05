@@ -58,6 +58,8 @@ interface UserPreferencesContextType {
   autoUnlockEnabled: boolean;
   zoomToFill: boolean;
   setZoomToFill: (enabled: boolean) => void;
+  autoScrollEnabled: boolean;
+  setAutoScrollEnabled: (enabled: boolean) => Promise<void>;
 }
 
 const UserPreferencesContext = createContext<UserPreferencesContextType | undefined>(undefined);
@@ -80,6 +82,7 @@ export const UserPreferencesProvider: React.FC<UserPreferencesProviderProps> = (
   const [resolvedAppLanguage, setResolvedAppLanguage] = useState<string>('en');
   const [autoUnlockEnabled, setAutoUnlockEnabledState] = useState<boolean>(false);
   const [zoomToFill, setZoomToFillState] = useState<boolean>(false);
+  const [autoScrollEnabled, setAutoScrollEnabledState] = useState<boolean>(true);
 
   // Centralized function to resolve and apply language
   const resolveAndApplyLanguage = useCallback(
@@ -122,6 +125,11 @@ export const UserPreferencesProvider: React.FC<UserPreferencesProviderProps> = (
         const storedZoomToFill = await AsyncStorage.getItem('zoomToFill');
         if (storedZoomToFill === 'true') {
           setZoomToFillState(true);
+        }
+
+        const storedAutoScroll = await AsyncStorage.getItem('autoScrollEnabled');
+        if (storedAutoScroll === 'false') {
+          setAutoScrollEnabledState(false);
         }
 
         if (storedLanguage) {
@@ -211,6 +219,14 @@ export const UserPreferencesProvider: React.FC<UserPreferencesProviderProps> = (
         await AsyncStorage.setItem(
           'autoUnlockEnabled',
           response.data.auto_unlock_enabled.toString()
+        );
+      }
+
+      if (typeof response.data?.auto_scroll_enabled === 'boolean') {
+        setAutoScrollEnabledState(response.data.auto_scroll_enabled);
+        await AsyncStorage.setItem(
+          'autoScrollEnabled',
+          response.data.auto_scroll_enabled.toString()
         );
       }
 
@@ -340,6 +356,27 @@ export const UserPreferencesProvider: React.FC<UserPreferencesProviderProps> = (
     registerSuperProperties({ zoom_to_fill: enabled });
   }, []);
 
+  const setAutoScrollEnabled = useCallback(async (enabled: boolean) => {
+    try {
+      setAutoScrollEnabledState(enabled);
+      await AsyncStorage.setItem('autoScrollEnabled', enabled.toString());
+
+      apiClient
+        .patch('/user/profile/update/', { auto_scroll_enabled: enabled })
+        .then(() => {
+          console.log('[UserPreferences] Auto-scroll preference synced to backend:', enabled);
+        })
+        .catch((error) => {
+          console.error(
+            '[UserPreferences] Backend auto-scroll sync failed (will retry on next login):',
+            error
+          );
+        });
+    } catch (error) {
+      console.error('[UserPreferences] Error saving auto-scroll preference:', error);
+    }
+  }, []);
+
   // Register initial zoom super property once loaded
   useEffect(() => {
     if (!isLoading) {
@@ -414,6 +451,8 @@ export const UserPreferencesProvider: React.FC<UserPreferencesProviderProps> = (
         setAutoUnlockEnabled,
         zoomToFill,
         setZoomToFill,
+        autoScrollEnabled,
+        setAutoScrollEnabled,
       }}
     >
       {children}

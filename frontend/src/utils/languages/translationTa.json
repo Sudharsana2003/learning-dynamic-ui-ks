@@ -289,7 +289,8 @@
     "delete_account": "கணக்கை நீக்கவும்",
     "theme_system": "சாதன இயல்புநிலை",
     "theme_light": "வெளிர்",
-    "theme_dark": "இருள்"
+    "theme_dark": "இருள்",
+    "auto_scroll": "தானியங்கி உருட்டல்"
   },
   "theme_modal": {
     "title": "தீம் தேர்வு செய்யவும்"

@@ -446,6 +446,7 @@ const VideoFeedScreen: React.FC = () => {
         setShowBookmarkState={setShowBookmarkState}
         // Pass rewindSeconds only for the target episode (from notification tap)
         rewindSeconds={item.id === selectedEpisodeId ? rewindSeconds : undefined}
+        onVideoComplete={handleSelectEpisodeWithAnalytics}
       />
     );
   };

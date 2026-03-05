@@ -289,7 +289,8 @@
     "delete_account": "Delete Account",
     "theme_system": "System Default",
     "theme_light": "Light",
-    "theme_dark": "Dark"
+    "theme_dark": "Dark",
+    "auto_scroll": "Auto-scroll"
   },
   "theme_modal": {
     "title": "Choose Theme"
