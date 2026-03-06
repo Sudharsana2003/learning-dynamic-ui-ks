@@ -6,7 +6,9 @@ import {
   Dimensions,
   ActivityIndicator,
   RefreshControl,
+  TouchableOpacity,
 } from 'react-native';
+import ExploreSearchIcon from '../assets/topBar/ExploreSearchIcon.svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useIsFocused, useNavigation, useFocusEffect } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
@@ -523,6 +525,10 @@ const ExploreScreen: React.FC = () => {
     [shows, activeIndex, handleLikeUpdate, handleReserveUpdate, isFocused]
   );
 
+  const goToSearch = useCallback(() => {
+    (navigation as any).navigate('Search');
+  }, [navigation]);
+
   // Loading state
   if (isLoading && shows.length === 0) {
     return (
@@ -592,6 +598,14 @@ const ExploreScreen: React.FC = () => {
             />
           }
         />
+        <TouchableOpacity
+          style={[styles.searchButton, { top: 18 }]}
+          onPress={goToSearch}
+          activeOpacity={0.7}
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+        >
+          <ExploreSearchIcon width={scaleSize(26)} height={scaleSize(26)} />
+        </TouchableOpacity>
       </View>
     </ErrorBoundary>
   );
@@ -618,6 +632,12 @@ const styles = StyleSheet.create({
     ...typography.bodyText,
     color: '#999',
     fontSize: scaleSize(16),
+  },
+  searchButton: {
+    position: 'absolute',
+    right: scaleSize(12),
+    zIndex: 999,
+    elevation: 10,
   },
 });
 
