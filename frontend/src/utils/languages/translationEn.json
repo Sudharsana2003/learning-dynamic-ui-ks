@@ -795,5 +795,30 @@
   "genre_screen": {
     "tab_trending": "Trending",
     "tab_latest": "Latest"
+  },
+  "festival_offer_screen": {
+    "back": "Back",
+    "hero_title": "Christmas Special",
+    "hero_subtitle": "Get Coins at the Best Price!",
+    "auto_refill": "Auto refill available",
+    "cancel_anytime": "Cancel anytime",
+    "choose_plan": "Choose Your Plan",
+    "plan_subtitle": "Gift yourself unlimited entertainment this Christmas",
+    "feature_unlimited": "Unlimited viewing",
+    "feature_download": "Offline download",
+    "feature_hd": "1080p quality",
+    "feature_daily_points": "Daily points reward",
+    "percent_off": "{{percentage}}% OFF",
+    "coins": "{{count}} Coins",
+    "bonus": "+{{count}} bonus",
+    "processing": "Processing…",
+    "select_package": "Select Package",
+    "terms_title": "Terms & Conditions",
+    "term_1": "Subscription auto-renews unless cancelled 24 hours before the end of the period.",
+    "term_2": "Payment will be charged to your account at confirmation of purchase.",
+    "term_3": "Subscriptions can be managed and auto-renewal can be turned off in Account Settings.",
+    "term_4": "No refunds will be provided for unused portions of subscriptions.",
+    "term_5": "Content availability may vary by region and is subject to change.",
+    "term_6": "Kadhai Shorts reserves the right to modify pricing and plans at any time."
   }
 }

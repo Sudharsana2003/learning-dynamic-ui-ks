@@ -1,5 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, StyleSheet, FlatList, ListRenderItemInfo, ViewToken } from 'react-native';
+import {
+  View,
+  StyleSheet,
+  FlatList,
+  ListRenderItemInfo,
+  ViewToken,
+  TouchableOpacity,
+} from 'react-native';
 import { loadMoreSectionData, reserveShowApi } from '../api/home';
 import { deleteReservedShows } from '../api/mylist';
 import { getTrailersForShow } from '../api/trailer';
@@ -38,6 +45,8 @@ import { trackScreenView } from '../services/posthog';
 import { useFocusEffect } from '@react-navigation/native';
 import AppUpdatePopUp from '../components/AppUpdatePopUp';
 import { myListCacheService } from '../services/cache/MyListCacheService';
+import ChristmasBadge from '../assets/festivalOffer/Home Page - Christas Badge.svg';
+import CancelIcon from '../assets/festivalOffer/Cancel Icon.svg';
 import {
   DEFAULT_FOREGROUND_POLICY,
   homeCacheService,
@@ -75,6 +84,7 @@ const HomeScreen = () => {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [appUpdateVisible, setAppUpdateVisible] = useState(false);
+  const [festivalBannerVisible, setFestivalBannerVisible] = useState(true);
 
   const cacheScope = useCacheScope();
   const homeRequestInFlight = useRef<Set<string>>(new Set());
@@ -592,6 +602,9 @@ const HomeScreen = () => {
 
   const handleCoinPurchase = openModal;
 
+  // Festival offer — navigate to dedicated screen
+  const openFestival = useCallback(() => navigation.navigate('FestivalOfferScreen'), [navigation]);
+
   // Helper function to show popup
   const showPopup = useCallback((config: typeof popupConfig) => {
     setPopupConfig(config);
@@ -959,6 +972,27 @@ const HomeScreen = () => {
             setAppUpdateVisible(false);
           }}
         />
+
+        {/* Floating festival badge */}
+        {/* {festivalBannerVisible && (
+          <View style={styles.festivalFloat}>
+            <TouchableOpacity activeOpacity={0.8} onPress={openFestival}>
+              <View style={styles.festivalBadgeClip}>
+                <ChristmasBadge
+                  width={styles.festivalBadgeClip.width}
+                  height={styles.festivalBadgeClip.height}
+                />
+              </View>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.festivalDismiss}
+              onPress={() => setFestivalBannerVisible(false)}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            >
+              <CancelIcon width={20} height={20} />
+            </TouchableOpacity>
+          </View>
+        )} */}
       </View>
     </ErrorBoundary>
   );
@@ -982,6 +1016,24 @@ const createStyles = (colors: ThemeColors) =>
     tempButtonText: {
       color: '#fff',
       fontWeight: '600',
+    },
+    festivalFloat: {
+      position: 'absolute',
+      bottom: 300,
+      right: 16,
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: 4,
+      zIndex: 999,
+    },
+    festivalDismiss: {
+      marginTop: 2,
+    },
+    // SVG is 78×50 — rendered at 1.5× scale
+    festivalBadgeClip: {
+      width: 117,
+      height: 75,
+      overflow: 'hidden',
     },
   });
 

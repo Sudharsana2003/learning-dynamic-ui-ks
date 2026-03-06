@@ -70,6 +70,7 @@ import DetailedMembershipScreen from "./src/screens/DetailedMembershipScreen";
 import RewardsScreen from './src/screens/RewardsScreen';
 import RewardCoinsHistoryScreen from './src/screens/RewardCoinsHistoryScreen';
 import ReferralScreen from './src/screens/ReferralScreen';
+import FestivalOfferScreen from './src/screens/FestivalOfferScreen';
 import TransactionHistoryScreen from "./src/screens/TransactionHistoryScreen";
 import ConsumptionRecordsScreen from "./src/screens/ConsumptionRecordsScreen";
 import GenreScreen from "./src/screens/GenreScreen";
@@ -703,6 +704,11 @@ export default function App() {
                                 <Stack.Screen
                                   name="RewardsScreen"
                                   component={RewardsScreen}
+                                />
+                                <Stack.Screen
+                                  name="FestivalOfferScreen"
+                                  component={FestivalOfferScreen}
+                                  options={{ headerShown: false }}
                                 />
                                 <Stack.Screen
                                 name="ReferralScreen"
