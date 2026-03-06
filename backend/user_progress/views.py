@@ -2238,6 +2238,27 @@ class HomeScreenView(APIView):
             )
             paginated = self._paginate_queryset(queryset, offset, limit)
 
+        elif section_name == "trending":
+            queryset = (
+                _exclude_disabled_language(
+                    Show.objects.filter(
+                        is_active=True, is_coming_soon=False, **genre_filter
+                    ),
+                    user,
+                )
+                .select_related("genre")
+                .annotate(
+                    total_show_views=Sum("episodes__total_views"),
+                    episode_count=Count(
+                        "episodes", filter=Q(episodes__is_active=True), distinct=True
+                    ),
+                    reserved_count=Count("reservations"),
+                    total_episode_views=Sum("episodes__total_views"),
+                )
+                .order_by("-total_show_views")
+            )
+            paginated = self._paginate_queryset(queryset, offset, limit)
+
         else:
             return Response(
                 {"error": f"Unknown section: {section_name}"},

@@ -72,6 +72,7 @@ import RewardCoinsHistoryScreen from './src/screens/RewardCoinsHistoryScreen';
 import ReferralScreen from './src/screens/ReferralScreen';
 import TransactionHistoryScreen from "./src/screens/TransactionHistoryScreen";
 import ConsumptionRecordsScreen from "./src/screens/ConsumptionRecordsScreen";
+import GenreScreen from "./src/screens/GenreScreen";
 import { UserPreferencesProvider } from "./src/contexts/UserPreferencesContext";
 import { UserBalanceProvider } from "./src/contexts/UserBalanceContext";
 import { LanguagesProvider } from "./src/contexts/LanguagesContext";
@@ -715,6 +716,10 @@ export default function App() {
                               <Stack.Screen
                                   name="ConsumptionRecordsScreen"
                                   component={ConsumptionRecordsScreen}
+                                />
+                                <Stack.Screen
+                                  name="GenreScreen"
+                                  component={GenreScreen}
                                 />
                                 <Stack.Screen
                                   name="OtpVerificationScreen"

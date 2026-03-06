@@ -780,5 +780,9 @@
     "title": "Congratulations!",
     "description": "You've successfully invited friends and earned {{coins}} coins!",
     "claim_button": "Claim Rewards"
+  },
+  "genre_screen": {
+    "tab_trending": "Trending",
+    "tab_latest": "Latest"
   }
 }

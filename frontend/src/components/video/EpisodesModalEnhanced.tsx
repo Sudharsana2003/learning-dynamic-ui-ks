@@ -366,6 +366,7 @@ const EpisodesModalEnhanced: React.FC<Props> = ({
             isRefreshing={isRefreshing}
             onRefresh={() => fetchShowEpisodes(true)}
             onShowPress={onShowPress}
+            onBeforeNavigate={onClose}
           />
         ) : (
           <EpisodesTab

@@ -66,6 +66,9 @@ export type RootStackParamList = {
     };
   };
 
+  // Genre Screen
+  GenreScreen: { genreId: number; genreName: string };
+
   // Referral Screen
   ReferralScreen: undefined;
 
