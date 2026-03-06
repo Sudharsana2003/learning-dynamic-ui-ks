@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { View, TouchableOpacity, Alert, Image } from 'react-native';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import { View, TouchableOpacity, Alert, Image, Animated } from 'react-native';
 import GlobalText from '../common/GlobalText';
 import BottomSheet from '../common/BottomSheet';
 import { useTranslation } from 'react-i18next';
@@ -10,6 +10,8 @@ import EpisodesTab from './EpisodesTab';
 
 import { useUserBalance } from '../../contexts/UserBalanceContext';
 import { getShowEpisodes } from '../../api/video';
+import { getShowRatingStats } from '../../api/rating';
+import BottomSheetRating from './BottomSheetRating';
 import { typography } from 'theme/typography';
 import { useTheme } from '../../contexts/ThemeContext';
 import { Episode, Season, ShowData } from '../../types/episode';
@@ -63,16 +65,44 @@ const EpisodesModalEnhanced: React.FC<Props> = ({
     [seasons]
   );
 
+  // Rating state
+  const [averageRating, setAverageRating] = useState<number | null>(null);
+  const [totalRatings, setTotalRatings] = useState(0);
+  const [ratingModalVisible, setRatingModalVisible] = useState(false);
+  const [completedEpisodesCount, setCompletedEpisodesCount] = useState(0);
+  const [userHasRated, setUserHasRated] = useState(false);
+
+  // Rating gate toast
+  const [ratingGateToastMessage, setRatingGateToastMessage] = useState('');
+  const ratingGateToastOpacity = useRef(new Animated.Value(0)).current;
+
+  const showRatingGateToast = (message: string) => {
+    setRatingGateToastMessage(message);
+    Animated.timing(ratingGateToastOpacity, {
+      toValue: 1,
+      duration: 200,
+      useNativeDriver: true,
+    }).start();
+    setTimeout(() => {
+      Animated.timing(ratingGateToastOpacity, {
+        toValue: 0,
+        duration: 300,
+        useNativeDriver: true,
+      }).start(() => setRatingGateToastMessage(''));
+    }, 3000);
+  };
+
   const { balance: userBalance, refreshBalance, spendCoins: deductCoins } = useUserBalance();
 
   useEffect(() => {
     if (visible) {
       setSelectedTab(initialTab);
+      setRatingModalVisible(false);
       // Don't pause video - let it continue playing while browsing episodes
     }
   }, [visible, initialTab]);
 
-  // Fetch episodes data when modal opens — use module cache to avoid redundant calls
+  // Fetch episodes data from new API when modal opens
   useEffect(() => {
     if (visible && showId) {
       const cached = showEpisodesCache.get(showId);
@@ -83,8 +113,22 @@ const EpisodesModalEnhanced: React.FC<Props> = ({
         fetchShowEpisodes();
       }
       refreshBalance();
+      fetchRatingStats();
     }
   }, [visible, showId]);
+
+  const fetchRatingStats = async () => {
+    try {
+      const response = await getShowRatingStats(showId);
+      const data = response.data;
+      setAverageRating(data.average_rating ?? null);
+      setTotalRatings(data.total_ratings ?? 0);
+      setCompletedEpisodesCount(data.completed_episodes_count ?? 0);
+      setUserHasRated(data.user_rating != null);
+    } catch {
+      // Silent fail - keep defaults
+    }
+  };
 
   // Use API seasons data
   const displaySeasons = seasons.length > 0 ? seasons : [];
@@ -205,188 +249,252 @@ const EpisodesModalEnhanced: React.FC<Props> = ({
   };
 
   return (
-    <BottomSheet
-      visible={visible}
-      onClose={onClose}
-      heightPercentage={75}
-      showDragHandle={true}
-      backdropColor="rgba(0, 0, 0, 0.5)"
-      containerStyle={{ paddingHorizontal: 0, paddingTop: 0 }}
-    >
-      {/* Show Header */}
-      <View style={{ paddingHorizontal: 16, marginBottom: 16 }}>
-        <View style={{ flexDirection: 'row' }}>
-          <View
-            style={{
-              width: 60,
-              height: 80,
-              borderRadius: 6,
-              backgroundColor: colors.background.tertiary,
-              justifyContent: 'center',
-              alignItems: 'center',
-              overflow: 'hidden',
-              marginRight: 12,
-            }}
-          >
-            {showData?.thumbnail ? (
-              <Image
-                source={{ uri: showData.thumbnail }}
-                style={{ width: '100%', height: '100%' }}
-                resizeMode="cover"
-              />
-            ) : (
-              <GlobalText
-                style={[typography.smallText, { color: colors.text.tertiary, fontSize: 10 }]}
-              >
-                {t('episode_modal.no_image', 'No Image')}
-              </GlobalText>
-            )}
-          </View>
-
-          <View style={{ flex: 1, justifyContent: 'center' }}>
-            <GlobalText
-              style={[
-                typography.heading2,
-                { fontSize: 18, marginBottom: 6, color: colors.text.primary },
-              ]}
+    <>
+      <BottomSheet
+        visible={visible}
+        onClose={onClose}
+        heightPercentage={75}
+        showDragHandle={true}
+        backdropColor="rgba(0, 0, 0, 0.5)"
+        containerStyle={{ paddingHorizontal: 0, paddingTop: 0 }}
+      >
+        {/* Show Header */}
+        <View style={{ paddingHorizontal: 16, marginBottom: 16 }}>
+          <View style={{ flexDirection: 'row' }}>
+            <View
+              style={{
+                width: 60,
+                height: 80,
+                borderRadius: 6,
+                backgroundColor: colors.background.tertiary,
+                justifyContent: 'center',
+                alignItems: 'center',
+                overflow: 'hidden',
+                marginRight: 12,
+              }}
             >
-              {showData?.title}
-            </GlobalText>
-
-            <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 6 }}>
-              <GlobalText
-                style={[typography.bodyText, { color: colors.text.secondary, marginRight: 8 }]}
-              >
-                {showData?.genre?.name}
-              </GlobalText>
-              <View
-                style={{
-                  backgroundColor: colors.background.tertiary,
-                  borderRadius: 12,
-                  paddingHorizontal: 8,
-                  paddingVertical: 2,
-                }}
-              >
-                <GlobalText style={[typography.smallText, { color: colors.text.secondary }]}>
-                  {t('episode_modal.episodes_count', `${totalEpisodes} episodes`, {
-                    count: totalEpisodes,
-                  })}
+              {showData?.thumbnail ? (
+                <Image
+                  source={{ uri: showData.thumbnail }}
+                  style={{ width: '100%', height: '100%' }}
+                  resizeMode="cover"
+                />
+              ) : (
+                <GlobalText
+                  style={[typography.smallText, { color: colors.text.tertiary, fontSize: 10 }]}
+                >
+                  {t('episode_modal.no_image', 'No Image')}
                 </GlobalText>
-              </View>
+              )}
             </View>
 
-            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              <RatingIcon
-                width={14}
-                height={14}
-                style={{ marginRight: 4 }}
-                color={colors.text.muted}
-                fill={colors.text.muted}
-              />
-              <GlobalText style={[typography.smallText, { color: colors.text.muted }]}>
-                {t('episode_modal.rated', '{{rating}} ({{total}}) Rated', {
-                  rating: '5.0',
-                  total: '20.0K',
-                })}
+            <View style={{ flex: 1, justifyContent: 'center' }}>
+              <GlobalText
+                style={[
+                  typography.heading2,
+                  { fontSize: 18, marginBottom: 6, color: colors.text.primary },
+                ]}
+              >
+                {showData?.title}
               </GlobalText>
-              <RightArrow
-                width={18}
-                height={20}
-                style={{ marginLeft: 4 }}
-                color={colors.text.muted}
-                fill={colors.text.muted}
-              />
+
+              <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 6 }}>
+                <GlobalText
+                  style={[typography.bodyText, { color: colors.text.secondary, marginRight: 8 }]}
+                >
+                  {showData?.genre?.name}
+                </GlobalText>
+                <View
+                  style={{
+                    backgroundColor: colors.background.tertiary,
+                    borderRadius: 12,
+                    paddingHorizontal: 8,
+                    paddingVertical: 2,
+                  }}
+                >
+                  <GlobalText style={[typography.smallText, { color: colors.text.secondary }]}>
+                    {t('episode_modal.episodes_count', `${totalEpisodes} episodes`, {
+                      count: totalEpisodes,
+                    })}
+                  </GlobalText>
+                </View>
+              </View>
+
+              <TouchableOpacity
+                style={{ flexDirection: 'row', alignItems: 'center' }}
+                onPress={() => {
+                  if (!userHasRated && completedEpisodesCount < 3) {
+                    showRatingGateToast(
+                      t(
+                        'episode_modal.rating_gate_message',
+                        'Please watch at least 3 episodes before rating.'
+                      )
+                    );
+                    return;
+                  }
+                  setRatingModalVisible(true);
+                }}
+                activeOpacity={0.7}
+              >
+                <RatingIcon
+                  width={14}
+                  height={14}
+                  style={{ marginRight: 4 }}
+                  color={colors.text.muted}
+                  fill={colors.text.muted}
+                />
+                <GlobalText style={[typography.smallText, { color: colors.text.muted }]}>
+                  {t('episode_modal.rated', '{{rating}} ({{total}}) Rated', {
+                    rating: averageRating !== null ? averageRating.toFixed(1) : '--',
+                    total:
+                      totalRatings >= 1000
+                        ? `${(totalRatings / 1000).toFixed(1)}K`
+                        : String(totalRatings),
+                  })}
+                </GlobalText>
+                <RightArrow
+                  width={18}
+                  height={20}
+                  style={{ marginLeft: 4 }}
+                  color={colors.text.muted}
+                  fill={colors.text.muted}
+                />
+              </TouchableOpacity>
             </View>
           </View>
         </View>
-      </View>
 
-      {/* Tab Selector */}
-      <View
-        style={{
-          flexDirection: 'row',
-          borderBottomWidth: 1,
-          borderBottomColor: colors.border.primary,
-          marginHorizontal: 0,
-        }}
-      >
-        <TouchableOpacity
+        {/* Tab Selector */}
+        <View
           style={{
-            flex: 1,
-            paddingVertical: 12,
-            borderBottomWidth: 2,
-            borderBottomColor: selectedTab === 'synopsis' ? colors.ui.accent : 'transparent',
+            flexDirection: 'row',
+            borderBottomWidth: 1,
+            borderBottomColor: colors.border.primary,
+            marginHorizontal: 0,
           }}
-          onPress={() => setSelectedTab('synopsis')}
         >
-          <GlobalText
-            style={[
-              typography.bodyText,
-              {
-                textAlign: 'center',
-                color: colors.text.primary,
-                fontWeight: selectedTab === 'synopsis' ? '600' : '400',
-              },
-            ]}
+          <TouchableOpacity
+            style={{
+              flex: 1,
+              paddingVertical: 12,
+              borderBottomWidth: 2,
+              borderBottomColor: selectedTab === 'synopsis' ? colors.ui.accent : 'transparent',
+            }}
+            onPress={() => setSelectedTab('synopsis')}
           >
-            {t('episode_modal.synopsis', 'Synopsis')}
-          </GlobalText>
-        </TouchableOpacity>
+            <GlobalText
+              style={[
+                typography.bodyText,
+                {
+                  textAlign: 'center',
+                  color: colors.text.primary,
+                  fontWeight: selectedTab === 'synopsis' ? '600' : '400',
+                },
+              ]}
+            >
+              {t('episode_modal.synopsis', 'Synopsis')}
+            </GlobalText>
+          </TouchableOpacity>
 
-        <TouchableOpacity
-          style={{
-            flex: 1,
-            paddingVertical: 12,
-            borderBottomWidth: 2,
-            borderBottomColor: selectedTab === 'episodes' ? colors.ui.accent : 'transparent',
-          }}
-          onPress={() => setSelectedTab('episodes')}
-        >
-          <GlobalText
-            style={[
-              typography.bodyText,
-              {
-                textAlign: 'center',
-                color: colors.text.primary,
-                fontWeight: selectedTab === 'episodes' ? '600' : '400',
-              },
-            ]}
+          <TouchableOpacity
+            style={{
+              flex: 1,
+              paddingVertical: 12,
+              borderBottomWidth: 2,
+              borderBottomColor: selectedTab === 'episodes' ? colors.ui.accent : 'transparent',
+            }}
+            onPress={() => setSelectedTab('episodes')}
           >
-            {t('episode_modal.episodes', 'Episodes')}
-          </GlobalText>
-        </TouchableOpacity>
-      </View>
+            <GlobalText
+              style={[
+                typography.bodyText,
+                {
+                  textAlign: 'center',
+                  color: colors.text.primary,
+                  fontWeight: selectedTab === 'episodes' ? '600' : '400',
+                },
+              ]}
+            >
+              {t('episode_modal.episodes', 'Episodes')}
+            </GlobalText>
+          </TouchableOpacity>
+        </View>
 
-      {/* Tab Content */}
-      <View style={{ flex: 1, paddingHorizontal: 16, paddingTop: 16 }}>
-        {selectedTab === 'synopsis' ? (
-          <SynopsisTab
-            showData={showData}
-            totalEpisodes={totalEpisodes}
-            isRefreshing={isRefreshing}
-            onRefresh={() => fetchShowEpisodes(true)}
-            onShowPress={onShowPress}
-            onBeforeNavigate={onClose}
+        {/* Tab Content */}
+        <View style={{ flex: 1, paddingHorizontal: 16, paddingTop: 16 }}>
+          {selectedTab === 'synopsis' ? (
+            <SynopsisTab
+              showData={showData}
+              totalEpisodes={totalEpisodes}
+              isRefreshing={isRefreshing}
+              onRefresh={() => fetchShowEpisodes(true)}
+              onShowPress={onShowPress}
+              onBeforeNavigate={onClose}
+            />
+          ) : (
+            <EpisodesTab
+              currentSeason={currentSeason}
+              selectedSeasonNumber={selectedSeasonNumber}
+              totalSeasons={displaySeasons.length}
+              isRefreshing={isRefreshing}
+              isLoading={isLoading}
+              hasError={hasError}
+              showData={showData}
+              coinSystemEnabled={coinSystemEnabled}
+              onRefresh={() => fetchShowEpisodes(true)}
+              onRetry={() => fetchShowEpisodes(false)}
+              onEpisodePress={handleEpisodePress}
+              seasons={displaySeasons}
+              onSeasonChange={handleSelectSeason}
+            />
+          )}
+
+          {/* Rating Bottom Sheet - rendered inside BottomSheet's Modal so absolute positioning covers full screen */}
+          <BottomSheetRating
+            visible={ratingModalVisible}
+            showId={showId}
+            onClose={() => setRatingModalVisible(false)}
+            onSubmitSuccess={fetchRatingStats}
           />
-        ) : (
-          <EpisodesTab
-            currentSeason={currentSeason}
-            selectedSeasonNumber={selectedSeasonNumber}
-            totalSeasons={displaySeasons.length}
-            isRefreshing={isRefreshing}
-            isLoading={isLoading}
-            hasError={hasError}
-            showData={showData}
-            coinSystemEnabled={coinSystemEnabled}
-            onRefresh={() => fetchShowEpisodes(true)}
-            onRetry={() => fetchShowEpisodes(false)}
-            onEpisodePress={handleEpisodePress}
-            seasons={displaySeasons}
-            onSeasonChange={handleSelectSeason}
-          />
-        )}
-      </View>
-    </BottomSheet>
+
+          {/* Rating gate toast */}
+          {ratingGateToastMessage !== '' && (
+            <Animated.View
+              style={{
+                position: 'absolute',
+                bottom: 20,
+                left: 20,
+                right: 20,
+                backgroundColor: colors.background.input,
+                borderRadius: 12,
+                padding: 14,
+                shadowColor: '#000',
+                shadowOffset: { width: 0, height: 2 },
+                shadowOpacity: 0.25,
+                shadowRadius: 3.84,
+                elevation: 5,
+                zIndex: 9999,
+                opacity: ratingGateToastOpacity,
+                transform: [
+                  {
+                    translateY: ratingGateToastOpacity.interpolate({
+                      inputRange: [0, 1],
+                      outputRange: [20, 0],
+                    }),
+                  },
+                ],
+              }}
+            >
+              <GlobalText
+                style={[typography.smallText, { color: colors.text.primary, textAlign: 'center' }]}
+              >
+                {ratingGateToastMessage}
+              </GlobalText>
+            </Animated.View>
+          )}
+        </View>
+      </BottomSheet>
+    </>
   );
 };
 

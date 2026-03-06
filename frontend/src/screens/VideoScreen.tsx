@@ -47,10 +47,12 @@ import UnlockSuccessModal from '@components/video/UnlockSuccessModal';
 import VideoErrorModal from '@components/video/VideoErrorModal';
 import UnlockErrorModal from '@components/video/UnlockErrorModal';
 import BuyCoinsModal from '@components/video/BuyCoinsModal';
+import ShowRatingModal from '@components/video/ShowRatingModal';
 import VideoProgressTracker from '../components/video/VideoProgressTracker';
 import { typography } from 'theme/typography';
 import { getVideoStream, switchVideoLanguage, sendQualityAnalytics } from 'api/video';
 import { bookmarkShow, unbookmarkShow } from 'api/mylist';
+import { getShowRatingStats, rateShow } from '../api/rating';
 import { PLAYBACK_SPEEDS, DEFAULT_QUALITY } from 'manualData/VideoPlayer';
 import FeatureFlagService from '../services/FeatureFlagService';
 import {
@@ -99,6 +101,12 @@ if (__DEV__) {
   require('../utils/videoDebugDev');
 }
 
+// Track episodes viewed per show in the current session (module-level, survives unmount)
+// Used to ensure auto rating popup only fires when user scrolls through the feed
+const viewedEpisodesPerShow = new Map<number, Set<number>>();
+// Prevents duplicate API calls within the same session for rating popup
+const ratingPopupCheckedThisSession = new Set<number>();
+
 // Module-level lock: only one pre-warm replaceAsync can be in-flight across ALL
 // VideoScreen instances. Prevents concurrent native HLS decoder allocations that
 // cause OOM crashes on Android (200MB heap limit) during rapid scrolling.
@@ -114,13 +122,14 @@ type VideoScreenProps = {
   episodePosition: string;
   episodes: Array<any>;
   onSelectEpisode?: (episodeId: number) => void;
+  currentEpisodeIndex?: number;
+  currentEpisodeNumber?: number;
 
   // refresh episodes data after unlock
   onRefreshEpisodes?: () => void;
 
   // optimistically mark a single episode as unlocked in parent state
   markEpisodeUnlocked?: (episodeId: number) => void;
-
   // refresh playback data for a specific episode
   refreshPlaybackData?: (episodeId: number) => Promise<void>;
 
@@ -136,7 +145,7 @@ type VideoScreenProps = {
 
   // flag to indicate playback data is being fetched
   isLoadingPlayback?: boolean;
-
+  onModalStateChange?: (hasOpenModal: boolean) => void;
   // Seconds to rewind when arriving from notification tap (context refresh)
   rewindSeconds?: number;
 
@@ -170,6 +179,7 @@ const VideoScreen = ({
   episodeId,
   episodePlayback,
   isActive,
+  currentEpisodeNumber,
   isNextVideo = false,
   seasonPrefix,
   episodePosition,
@@ -178,6 +188,7 @@ const VideoScreen = ({
   onRefreshEpisodes,
   markEpisodeUnlocked,
   refreshPlaybackData,
+  onModalStateChange,
   isPinchingShared,
   pinchAllowedShared,
   onVideoLoaded,
@@ -304,6 +315,9 @@ const VideoScreen = ({
     errorMessage?: string;
   } | null>(null);
   const navigatedToMembershipRef = useRef(false);
+
+  // --- Rating modal state ---
+  const [ratingModalVisible, setRatingModalVisible] = useState(false);
   const [videoErrorVisible, setVideoErrorVisible] = useState(false);
   const [videoErrorRetrying, setVideoErrorRetrying] = useState(false);
 
@@ -836,6 +850,66 @@ const VideoScreen = ({
     showBookmarkState,
     setShowBookmarkState,
   ]);
+
+  // Notify parent component about modal state changes to control FlatList scrolling
+  useEffect(() => {
+    onModalStateChange?.(modalStateMachine.isModalOpen || ratingModalVisible);
+  }, [modalStateMachine.isModalOpen, ratingModalVisible, onModalStateChange]);
+
+  // Track viewed episodes per show when episode becomes active
+  // This ensures auto popup only fires when user scrolls through the feed
+  const currentSeasonNumber = episodePlayback?.season_number;
+  useEffect(() => {
+    if (!isActive || !showId || currentEpisodeNumber === undefined) return;
+    if (!viewedEpisodesPerShow.has(showId)) {
+      viewedEpisodesPerShow.set(showId, new Set());
+    }
+    viewedEpisodesPerShow.get(showId)!.add(currentEpisodeNumber);
+  }, [isActive, showId, currentEpisodeNumber]);
+
+  // Show rating popup on episode 5 (once per show — uses backend popup_shown flag)
+  // Only fires if user scrolled through the feed (viewed 5+ episodes), not if they jumped directly
+  // Checks backend: if popup already shown → skip. Otherwise → show popup + mark as shown.
+  // ShowRatingModal fetches existing rating from API and pre-populates if user already rated.
+  useEffect(() => {
+    if (!isActive || !showId || currentEpisodeNumber !== 5 || !currentSeasonNumber) return;
+
+    // Check if user has scrolled through the feed (viewed at least 5 episodes)
+    const viewedCount = viewedEpisodesPerShow.get(showId)?.size ?? 0;
+    if (viewedCount < 5) return;
+
+    // Prevent duplicate API calls if user scrolls away and back to episode 5
+    if (ratingPopupCheckedThisSession.has(showId)) return;
+    ratingPopupCheckedThisSession.add(showId);
+
+    let cancelled = false;
+
+    const checkAndShowPopup = async () => {
+      try {
+        const response = await getShowRatingStats(showId);
+        if (cancelled) return;
+        // If popup was already shown for this show, don't show again
+        if (response.data.popup_shown) return;
+      } catch {
+        // API failed — still show popup as fallback
+      }
+
+      if (cancelled) return;
+
+      // Mark popup as shown on backend (cross-device, survives uninstall)
+      rateShow(showId, { popup_shown: true }).catch(() => {});
+
+      setTimeout(() => {
+        if (!cancelled) setRatingModalVisible(true);
+      }, 2000);
+    };
+
+    checkAndShowPopup();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isActive, currentEpisodeNumber, showId, currentSeasonNumber]);
 
   // Handle Android back button to close modals instead of navigating back
   useEffect(() => {
@@ -2645,6 +2719,15 @@ const VideoScreen = ({
               episodeCost={currentEpisode?.coin_cost}
             />
           </>
+        )}
+
+        {/* Show Rating Modal */}
+        {showId && (
+          <ShowRatingModal
+            visible={ratingModalVisible}
+            showId={showId}
+            onClose={() => setRatingModalVisible(false)}
+          />
         )}
 
         {showZoomPopup && (

@@ -2092,3 +2092,55 @@ class Season(models.Model):
 
     def __str__(self):
         return f"{self.show.title} - Season {self.number}"
+
+
+class Rating(models.Model):
+    """
+    User ratings for shows (1-5 stars) with feedback comments.
+    One rating per user per show.
+    Both rating and comment are completely optional - users can submit without either.
+    """
+
+    user = models.ForeignKey(
+        User, on_delete=models.CASCADE, related_name="show_ratings"
+    )
+    show = models.ForeignKey(Show, on_delete=models.CASCADE, related_name="ratings")
+    rating = models.PositiveSmallIntegerField(
+        help_text="Rating from 1 to 5 stars (optional)",
+        choices=[
+            (1, "1 Star"),
+            (2, "2 Stars"),
+            (3, "3 Stars"),
+            (4, "4 Stars"),
+            (5, "5 Stars"),
+        ],
+        null=True,
+        blank=True,
+    )
+    comment = models.TextField(
+        blank=True,
+        null=True,
+        help_text="Optional feedback comment from user",
+    )
+    popup_shown = models.BooleanField(
+        default=False,
+        help_text="Whether the rating popup has been shown to this user for this show",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        unique_together = ("user", "show")
+        ordering = ["-updated_at"]
+
+    def __str__(self):
+        return f"{self.user.email} - {self.show.title}: {self.rating} stars"
+
+    def save(self, *args, **kwargs):
+        """Invalidate show metadata cache on save"""
+        super().save(*args, **kwargs)
+        # Invalidate metadata cache for this show
+        from contents.cache_service import content_cache
+
+        content_cache.invalidate_show_metadata(self.show_id)
+        content_cache.invalidate_show_all_caches(self.show_id)

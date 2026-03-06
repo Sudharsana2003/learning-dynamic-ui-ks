@@ -590,6 +590,25 @@
     "speed_playing": ">> 2.0x Speed Playing",
     "new_badge": "New"
   },
+  "show_rating_modal": {
+    "title": "Loving the drama so far?",
+    "subtitle": "Tap to rate and tell us what you think!",
+    "comment_placeholder": "Share your thoughts on the story, subtitles, voice acting, or anything else",
+    "submit": "Submit",
+    "submitting": "Submitting...",
+    "submit_success": "Thanks for your feedback!"
+  },
+  "bottom_sheet_rating": {
+    "title": "Tap the stars to rate this Drama",
+    "comment_placeholder": "Share your thoughts on the story, subtitles, voice acting, or anything else",
+    "submit": "Submit",
+    "submitted": "Submitted",
+    "star_1": "Very Poor",
+    "star_2": "Fair",
+    "star_3": "Good",
+    "star_4": "Recommended",
+    "star_5": "Must-Watch"
+  },
   "unlock_tooltip": {
     "title": "Unlock previous episodes first",
     "description": "The stories in between are also so interesting, Don't miss out!"
@@ -651,30 +670,31 @@
     "retry": "Retry",
     "no_episodes": "No episodes available",
     "no_episodes_description": "This season doesn't have any episodes yet"
-  },
-  "episode_modal": {
-    "synopsis": "Synopsis",
-    "episodes": "Episodes",
-    "episodes_count": "{{count}} episodes",
-    "no_image": "No Image",
-    "rated": "{{rating}} ({{total}}) Rated"
-  },
-  "synopsis_tab": {
-    "more_like_this": "More Like this",
-    "no_image": "No Image",
-    "unknown": "Unknown"
-  },
-  "entry_screen": {
-    "redirecting": "Redirecting…"
-  },
-  "video_loading_screen": {
-    "loading_video": "Loading video...",
-    "episode_number": "Episode {{number}}"
-  },
-  "membership_list": {
-    "active": "Active",
-    "no_tips_available": "No tips available"
-  },
+    },
+    "episode_modal": {
+        "synopsis": "Synopsis",
+        "episodes": "Episodes",
+        "episodes_count": "{{count}} episodes",
+        "no_image": "No Image",
+        "rated": "{{rating}} ({{total}}) Rated",
+        "rating_gate_message": "Please watch at least 3 episodes before rating."
+    },
+    "synopsis_tab": {
+        "more_like_this": "More Like this",
+        "no_image": "No Image",
+        "unknown": "Unknown"
+    },
+    "entry_screen": {
+        "redirecting": "Redirecting…"
+    },
+    "video_loading_screen": {
+        "loading_video": "Loading video...",
+        "episode_number": "Episode {{number}}"
+    },
+    "membership_list": {
+        "active": "Active",
+        "no_tips_available": "No tips available"
+    },
   "season": {
     "default_title": "Season {{number}}"
   },

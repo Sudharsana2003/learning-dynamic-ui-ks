@@ -15,7 +15,16 @@ except ImportError:
 from modeltranslation.admin import TranslationAdmin
 
 from .cloudflare_utils import CloudflareStreamClient, update_episode_from_cloudflare
-from .models import Episode, EpisodeMetadata, Genre, Season, Show, Trailer, TrailerLike
+from .models import (
+    Episode,
+    EpisodeMetadata,
+    Genre,
+    Rating,
+    Season,
+    Show,
+    Trailer,
+    TrailerLike,
+)
 
 
 class ShowAdmin(TranslationAdmin):
@@ -1009,6 +1018,36 @@ class TrailerAdmin(TranslationAdmin):
         """Deactivate selected trailers"""
         count = queryset.update(is_active=False)
         self.message_user(request, f"Deactivated {count} trailer(s)", messages.SUCCESS)
+
+
+@admin.register(Rating)
+class RatingAdmin(admin.ModelAdmin):
+    list_display = (
+        "user",
+        "show",
+        "rating",
+        "comment",
+        "popup_shown",
+        "created_at",
+        "updated_at",
+    )
+    list_filter = ("rating", "popup_shown", "created_at", "updated_at")
+    search_fields = ("user__email", "show__title", "comment")
+    ordering = ("-updated_at",)
+    actions = ["reset_popup_shown"]
+
+    @admin.action(description="Reset popup_shown to False (re-trigger rating popup)")
+    def reset_popup_shown(self, request, queryset):
+        updated = queryset.update(popup_shown=False)
+        self.message_user(
+            request, f"{updated} rating(s) reset — popup will show again."
+        )
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
 
 
 @admin.register(TrailerLike)

@@ -2614,11 +2614,12 @@ def get_episodes_with_seasons(request, show_id):
     from contents.models import Season, TrailerLike
     from contents.serializers import ShowSerializer
 
-    # Simple prefetch - no complex conditional logic
+    # Optimize show query with proper select_related and prefetch_related at view level
     show = get_object_or_404(
-        Show.objects.prefetch_related("trailers").select_related("genre"),
-        id=show_id,
-        is_active=True,
+        Show.objects.filter(id=show_id, is_active=True)
+        .select_related("genre")
+        .prefetch_related("trailers")
+        .annotate(avg_rating=Avg("ratings__rating"), rating_count=Count("ratings"))
     )
 
     # Prefetch which trailers the current user has liked (single query to avoid N+1)

@@ -127,6 +127,7 @@ const VideoFeedItem: React.FC<VideoFeedItemProps> = React.memo(
           episodePlayback={episodePlayback}
           isActive={isActive}
           isNextVideo={isNextVideo}
+          currentEpisodeNumber={episode.episode_number}
           seasonPrefix={seasonPrefix}
           episodePosition={episodePosition}
           episodes={episodes}

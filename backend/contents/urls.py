@@ -7,6 +7,8 @@ from .views import (
     EpisodeDetailAPIView,
     GenreListAPIView,
     ShowSeasonsAPIView,
+    get_show_rating_stats,
+    rate_show,
     toggle_trailer_like,
 )
 
@@ -29,5 +31,16 @@ urlpatterns = [
         "trailers/<int:trailer_id>/like/",
         toggle_trailer_like,
         name="trailer-toggle-like",
+    ),
+    # Rating endpoints
+    path(
+        "shows/<int:show_id>/rating/",
+        get_show_rating_stats,
+        name="show-rating-stats",
+    ),
+    path(
+        "shows/<int:show_id>/rate/",
+        rate_show,
+        name="rate-show",
     ),
 ]
