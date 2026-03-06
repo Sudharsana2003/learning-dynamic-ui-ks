@@ -74,6 +74,7 @@ export type RootStackParamList = {
 
   // Referral Screen
   ReferralScreen: undefined;
+  WeekendPassScreen: undefined;
 
   // Help & Support Screens
   HelpAndFeedback: undefined;

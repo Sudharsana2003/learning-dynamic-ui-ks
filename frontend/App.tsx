@@ -95,6 +95,7 @@ import { useEpisodePushDeeplink } from "./src/hooks/useEpisodePushDeeplink";
 import { performCacheCleanup } from "./src/utils/cacheManager";
 import { useVersionCheck } from "./src/hooks/useVersionCheck";
 import { openAppStore } from './src/components/AppUpdatePopUp';
+import WeekendPassScreen  from "./src/components/video/WeekendPassScreen";
 
 const Stack = createNativeStackNavigator();
 
@@ -688,6 +689,10 @@ export default function App() {
                                 <Stack.Screen
                                   name="FAQScreen"
                                   component={FAQScreen}
+                                />
+                                <Stack.Screen
+                                  name="WeekendPassScreen"
+                                  component={WeekendPassScreen}
                                 />
                                 <Stack.Screen
                                   name="MyTicketsScreen"

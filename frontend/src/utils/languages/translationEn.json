@@ -839,5 +839,31 @@
     "term_4": "No refunds will be provided for unused portions of subscriptions.",
     "term_5": "Content availability may vary by region and is subject to change.",
     "term_6": "Kadhai Shorts reserves the right to modify pricing and plans at any time."
+  },
+  "weekend_pass": {
+    "back": "Back",
+    "title_line1": "Unlock Your Ultimate",
+    "title_line2": "Weekend Binge!",
+    "subtitle_prefix": "Includes ",
+    "subtitle_bonus": "500 bonus coins",
+    "subtitle_suffix": ", to spend on your\nfavourite series.",
+    "offer_expires": "Offer expires in",
+    "hrs": "HRS",
+    "min": "MIN",
+    "sec": "SEC",
+    "card_title": "Weekend Pass",
+    "card_desc": "Watch freely this weekend — your coins stay untouched",
+    "validity_label": "Valid",
+    "validity_days": "Friday - Sunday",
+    "discount": "60% OFF",
+    "feature_series": "Unlimited series access",
+    "feature_coins_prefix": "Includes ",
+    "feature_coins_bonus": "50 bonus",
+    "feature_coins_suffix": " coins",
+    "feature_adfree": "Ad-free experience",
+    "popular_dramas": "Popular Dramas",
+    "popular_suffix": " to Watch This Weekend",
+    "cta": "Activate Weekend Pass",
+    "disclaimer": "Auto-cancels after Sunday. No commitment"
   }
 }
