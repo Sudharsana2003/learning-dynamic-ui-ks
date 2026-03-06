@@ -93,7 +93,18 @@
     "coin_grant_failed": "కాయిన్లు మంజూరు చేయడంలో విఫలమైంది. దయచేసి సపోర్టును సంప్రదించండి.",
     "network_error": "నెట్వర్క్ లోపం. దయచేసి మీ కనెక్షన్ తనిఖీ చేసి మళ్లీ ప్రయత్నించండి.",
     "purchase_cancelled": "కొనుగోలు రద్దు చేయబడింది.",
-    "billing_error": "బిల్లింగ్ లోపం. దయచేసి మీ చెల్లింపు పద్ధతి తనిఖీ చేయండి."
+    "billing_error": "బిల్లింగ్ లోపం. దయచేసి మీ చెల్లింపు పద్ధతి తనిఖీ చేయండి.",
+    "welcome_title": "Welcome Offer! Get bonus coins on your first purchase",
+    "welcome_hint": "Special deals for new users only",
+    "first_time_offers": "First-Time Offers",
+    "coins_count": "{{count}} Coins",
+    "limited_time": "Limited Time",
+    "bonus_coins": "+{{count}} Bonus Coins",
+    "first_7_days": "Only for first 7 days",
+    "get_package": "Get {{name}}",
+    "try_premium_hint": "Try Premium content for just {{currency}}{{price}}!",
+    "active_plan": "Active: {{name}}",
+    "days_remaining": "{{count}} days remaining"
   },
   "episodes_modal": {
     "accessibility_label": "ఎపిసోడ్లు మోడల్",

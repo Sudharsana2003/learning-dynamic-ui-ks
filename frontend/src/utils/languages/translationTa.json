@@ -93,7 +93,18 @@
     "coin_grant_failed": "நாணயங்கள் வழங்க முடியவில்லை. ஆதரவைத் தொடர்பு கொள்ளவும்.",
     "network_error": "நெட்வொர்க் பிழை. உங்கள் இணைப்பைச் சரிபார்த்து மீண்டும் முயற்சிக்கவும்.",
     "purchase_cancelled": "வாங்குதல் ரத்து செய்யப்பட்டது.",
-    "billing_error": "பில்லிங் பிழை. உங்கள் கட்டண முறையைச் சரிபார்க்கவும்."
+    "billing_error": "பில்லிங் பிழை. உங்கள் கட்டண முறையைச் சரிபார்க்கவும்.",
+    "welcome_title": "Welcome Offer! Get bonus coins on your first purchase",
+    "welcome_hint": "Special deals for new users only",
+    "first_time_offers": "First-Time Offers",
+    "coins_count": "{{count}} Coins",
+    "limited_time": "Limited Time",
+    "bonus_coins": "+{{count}} Bonus Coins",
+    "first_7_days": "Only for first 7 days",
+    "get_package": "Get {{name}}",
+    "try_premium_hint": "Try Premium content for just {{currency}}{{price}}!",
+    "active_plan": "Active: {{name}}",
+    "days_remaining": "{{count}} days remaining"
   },
   "episodes_modal": {
     "accessibility_label": "அத்தியாயங்கள் மாடல்",
