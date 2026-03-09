@@ -1,0 +1,665 @@
+{% extends "admin_dashboard/base.html" %}
+{% load static %}
+
+{% block title %}{{ page_title }} - Kadhai Shorts Admin{% endblock %}
+
+{% block extra_css %}
+<style>
+    :root {
+        --primary-color: #2563eb;
+        --secondary-color: #64748b;
+        --success-color: #10b981;
+        --warning-color: #f59e0b;
+        --danger-color: #ef4444;
+        --gray-50: #f8fafc;
+        --gray-100: #f1f5f9;
+        --gray-200: #e2e8f0;
+        --gray-700: #334155;
+        --gray-900: #0f172a;
+    }
+
+    body {
+        background-color: var(--gray-50);
+    }
+
+    .guidelines-wrapper {
+        max-width: 1400px;
+        margin: 0 auto;
+        padding: 2rem 0;
+    }
+
+    /* Header Section */
+    .guide-header {
+        background: white;
+        border-radius: 12px;
+        padding: 2rem;
+        margin-bottom: 2rem;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+        border-left: 4px solid var(--primary-color);
+    }
+
+    .guide-header h1 {
+        font-size: 1.875rem;
+        font-weight: 700;
+        color: var(--gray-900);
+        margin-bottom: 0.5rem;
+    }
+
+    .guide-header p {
+        color: var(--secondary-color);
+        margin-bottom: 1rem;
+    }
+
+    .platform-tabs {
+        display: flex;
+        gap: 0.5rem;
+        margin-top: 1rem;
+    }
+
+    .platform-tab {
+        padding: 0.5rem 1rem;
+        border-radius: 6px;
+        font-size: 0.875rem;
+        font-weight: 500;
+        background: var(--gray-100);
+        color: var(--gray-700);
+        border: none;
+        cursor: default;
+    }
+
+    .platform-tab.play { background: #e8f5e9; color: #2e7d32; }
+    .platform-tab.revenue { background: #e3f2fd; color: #1565c0; }
+    .platform-tab.cms { background: #fce4ec; color: #c2185b; }
+
+    /* Main Content Area */
+    .content-wrapper {
+        display: grid;
+        grid-template-columns: 1fr 280px;
+        gap: 2rem;
+        align-items: start;
+    }
+
+    .main-content {
+        background: white;
+        border-radius: 12px;
+        padding: 2.5rem;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+    }
+
+    /* Table of Contents */
+    .toc-wrapper {
+        position: sticky;
+        top: 80px;
+        background: white;
+        border-radius: 12px;
+        padding: 1.5rem;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+        max-height: calc(100vh - 100px);
+        overflow-y: auto;
+    }
+
+    .toc-title {
+        font-size: 0.875rem;
+        font-weight: 700;
+        color: var(--gray-900);
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        margin-bottom: 1rem;
+    }
+
+    .toc-list {
+        list-style: none;
+        padding: 0;
+        margin: 0;
+    }
+
+    .toc-item {
+        margin-bottom: 0.5rem;
+    }
+
+    .toc-link {
+        display: block;
+        padding: 0.5rem;
+        color: var(--secondary-color);
+        text-decoration: none;
+        border-radius: 6px;
+        font-size: 0.875rem;
+        transition: all 0.2s;
+    }
+
+    .toc-link:hover {
+        background: var(--gray-100);
+        color: var(--primary-color);
+    }
+
+    .toc-link.active {
+        background: #dbeafe;
+        color: var(--primary-color);
+        font-weight: 500;
+    }
+
+    /* Section Styling */
+    .guide-section {
+        margin-bottom: 3rem;
+        scroll-margin-top: 80px;
+    }
+
+    .section-header {
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+        margin-bottom: 1.5rem;
+        padding-bottom: 1rem;
+        border-bottom: 2px solid var(--gray-200);
+    }
+
+    .section-number {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 48px;
+        height: 48px;
+        background: linear-gradient(135deg, var(--primary-color), #1d4ed8);
+        color: white;
+        border-radius: 12px;
+        font-weight: 700;
+        font-size: 1.25rem;
+        box-shadow: 0 4px 6px rgba(37, 99, 235, 0.2);
+    }
+
+    .section-title {
+        font-size: 1.5rem;
+        font-weight: 700;
+        color: var(--gray-900);
+        margin: 0;
+    }
+
+    /* Steps */
+    .step-list {
+        list-style: none;
+        padding: 0;
+        counter-reset: step;
+    }
+
+    .step-list > li {
+        counter-increment: step;
+        position: relative;
+        padding-left: 3rem;
+        margin-bottom: 1.5rem;
+        line-height: 1.7;
+        color: var(--gray-700);
+    }
+
+    .step-list > li::before {
+        content: counter(step);
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 32px;
+        height: 32px;
+        background: var(--gray-900);
+        color: white;
+        border-radius: 8px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 600;
+        font-size: 0.875rem;
+    }
+
+    .step-list > li strong {
+        color: var(--gray-900);
+    }
+
+    /* Sub-steps */
+    .substep-list {
+        list-style: none;
+        padding: 0;
+        margin: 0.75rem 0 0 0;
+        counter-reset: substep;
+    }
+
+    .substep-list > li {
+        counter-increment: substep;
+        padding-left: 2rem;
+        margin-bottom: 0.75rem;
+        position: relative;
+        color: var(--gray-700);
+        font-size: 0.9375rem;
+    }
+
+    .substep-list > li::before {
+        content: counter(substep, lower-alpha) ".";
+        position: absolute;
+        left: 0;
+        font-weight: 600;
+        color: var(--primary-color);
+    }
+
+    /* Field List */
+    .field-list {
+        background: var(--gray-50);
+        border-radius: 8px;
+        padding: 1.25rem;
+        margin: 0.75rem 0;
+        list-style: none;
+    }
+
+    .field-list li {
+        padding: 0.75rem 0;
+        border-bottom: 1px solid var(--gray-200);
+        color: var(--gray-700);
+        line-height: 1.6;
+    }
+
+    .field-list li:last-child {
+        border-bottom: none;
+        padding-bottom: 0;
+    }
+
+    .field-list li strong {
+        color: var(--gray-900);
+        font-weight: 600;
+    }
+
+    /* Code/Tags */
+    code {
+        background: #1e293b;
+        color: #e2e8f0;
+        padding: 0.2rem 0.5rem;
+        border-radius: 4px;
+        font-size: 0.875rem;
+        font-family: 'Courier New', monospace;
+    }
+
+    /* Alert Boxes */
+    .alert-box {
+        padding: 1rem 1.25rem;
+        border-radius: 8px;
+        margin: 1.5rem 0;
+        display: flex;
+        align-items: start;
+        gap: 0.75rem;
+    }
+
+    .alert-box i {
+        font-size: 1.125rem;
+        margin-top: 0.125rem;
+    }
+
+    .alert-info {
+        background: #dbeafe;
+        border-left: 4px solid var(--primary-color);
+        color: #1e40af;
+    }
+
+    .alert-warning {
+        background: #fef3c7;
+        border-left: 4px solid var(--warning-color);
+        color: #92400e;
+    }
+
+    .alert-success {
+        background: #d1fae5;
+        border-left: 4px solid var(--success-color);
+        color: #065f46;
+    }
+
+    /* Links */
+    a {
+        color: var(--primary-color);
+        text-decoration: none;
+        font-weight: 500;
+    }
+
+    a:hover {
+        text-decoration: underline;
+    }
+
+    /* Quick Links Sidebar */
+    .quick-links {
+        margin-top: 1.5rem;
+        padding-top: 1.5rem;
+        border-top: 2px solid var(--gray-200);
+    }
+
+    .quick-links h6 {
+        font-size: 0.75rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: var(--gray-700);
+        margin-bottom: 1rem;
+    }
+
+    .quick-link-item {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.75rem;
+        border-radius: 6px;
+        margin-bottom: 0.5rem;
+        background: var(--gray-50);
+        transition: all 0.2s;
+    }
+
+    .quick-link-item:hover {
+        background: var(--gray-100);
+        transform: translateX(2px);
+    }
+
+    .quick-link-item i {
+        font-size: 1.125rem;
+    }
+
+    .quick-link-item.play { border-left: 3px solid #2e7d32; }
+    .quick-link-item.revenue { border-left: 3px solid #1565c0; }
+    .quick-link-item.cms { border-left: 3px solid #c2185b; }
+
+    /* Back Button */
+    .back-link {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        color: var(--secondary-color);
+        font-weight: 500;
+        margin-bottom: 1.5rem;
+        transition: color 0.2s;
+    }
+
+    .back-link:hover {
+        color: var(--primary-color);
+        text-decoration: none;
+    }
+
+    /* Responsive */
+    @media (max-width: 991px) {
+        .content-wrapper {
+            grid-template-columns: 1fr;
+        }
+
+        .toc-wrapper {
+            position: relative;
+            top: 0;
+            order: -1;
+            max-height: none;
+        }
+
+        .main-content {
+            padding: 1.5rem;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="guidelines-wrapper">
+    <a href="{% url 'admin_dashboard:subscription_plan_management' %}" class="back-link">
+        <i class="fas fa-arrow-left"></i>
+        <span>Back to Subscription Management</span>
+    </a>
+
+    <!-- Header -->
+    <div class="guide-header">
+        <h1><i class="fas fa-book-open me-2"></i>Subscription Package Setup Guidelines</h1>
+        <p>Complete end-to-end process for configuring subscription products across Google Play Console, RevenueCat, and Kadhai Shorts CMS</p>
+
+        <div class="platform-tabs">
+            <span class="platform-tab play"><i class="fab fa-google-play me-1"></i>Google Play Console</span>
+            <span class="platform-tab revenue"><i class="fas fa-cat me-1"></i>RevenueCat</span>
+            <span class="platform-tab cms"><i class="fas fa-cog me-1"></i>CMS Dashboard</span>
+        </div>
+    </div>
+
+    <!-- Main Content -->
+    <div class="content-wrapper">
+        <div class="main-content">
+            <!-- Section 1: Google Play Console -->
+            <section id="google-play" class="guide-section">
+                <div class="section-header">
+                    <div class="section-number">1</div>
+                    <h2 class="section-title">Google Play Console Configuration</h2>
+                </div>
+
+                <ol class="step-list">
+                    <li>Log in to <a href="https://play.google.com/console" target="_blank" rel="noopener">Google Play Console</a></li>
+                    <li>Click <strong>'Monetise with Play'</strong> from the left sidebar</li>
+                    <li>Navigate to <strong>Products → Subscriptions</strong></li>
+                    <li>Click <strong>'Create subscription'</strong></li>
+                    <li>
+                        <strong>Basic Product Information</strong>
+                        <ul class="field-list">
+                            <li><strong>Product ID:</strong> Must be unique (example: <code>diwali_offer</code>). <span style="color: var(--danger-color); font-weight: 600;">Cannot be changed after creation.</span></li>
+                            <li><strong>Product Name:</strong> Visible to users during checkout</li>
+                        </ul>
+                    </li>
+                    <li>Click <strong>'Create'</strong></li>
+                    <li>
+                        <strong>Click the 'Edit subscription details' button and fill in:</strong>
+                        <ul class="field-list">
+                            <li><strong>Description:</strong> Internal reference only</li>
+                            <li><strong>Product Tax Category:</strong> Select <code>Digital app sales</code></li>
+                            <li><strong>Compliance settings:</strong> Select <code>Service</code></li>
+                            <li><strong>Age Rating:</strong> Select <code>13+</code></li>
+                            <li>Leave payment location restrictions as default</li>
+                        </ul>
+                    </li>
+                    <li>Click <strong>'Save Changes'</strong></li>
+                    <li>Navigate back to the subscription details page</li>
+                    <li>Click <strong>'Add base plan'</strong></li>
+                    <li>
+                        <strong>Subscription Configuration</strong>
+                        <ul class="field-list">
+                            <li><strong>Base Plan ID:</strong> Must be unique. Best practice is to use the same value as Product ID</li>
+                            <li><strong>Type:</strong> Select <code>Auto-renew</code></li>
+                            <li><strong>Billing period, grace period and charges:</strong> Select according to the plan</li>
+                            <li><strong>Resubscribe:</strong> Set to <code>Allow</code></li>
+                        </ul>
+                    </li>
+                    <li>
+                        <strong>Pricing Setup</strong>
+                        <ol class="substep-list">
+                            <li>Go to <strong>Availability and Pricing</strong></li>
+                            <li>Under "Manage country/region availability", select the required countries</li>
+                            <li>Enter the price under the price column</li>
+                            <li>Save changes</li>
+                        </ol>
+                    </li>
+                    <li>Click <strong>'Activate Now'</strong></li>
+                </ol>
+
+                <div class="alert-box alert-success">
+                    <i class="fas fa-check-circle"></i>
+                    <div><strong>Success!</strong> Your subscription product is now created in Google Play Console.</div>
+                </div>
+            </section>
+
+            <!-- Section 2: RevenueCat -->
+            <section id="revenuecat" class="guide-section">
+                <div class="section-header">
+                    <div class="section-number">2</div>
+                    <h2 class="section-title">RevenueCat Configuration</h2>
+                </div>
+
+                <ol class="step-list">
+                    <li>Login to <a href="https://app.revenuecat.com" target="_blank" rel="noopener">RevenueCat</a></li>
+                    <li>
+                        <strong>Import Product</strong>
+                        <ol class="substep-list">
+                            <li>Go to <strong>Product Catalog → Products</strong></li>
+                            <li>Click <strong>Create New Product</strong></li>
+                            <li>Select <strong>Play Store</strong></li>
+                            <li>Click <strong>Import Products</strong></li>
+                            <li>Select the newly created Play subscription product</li>
+                            <li>Click <strong>Import</strong></li>
+                        </ol>
+                    </li>
+                    <li>
+                        <strong>Add Product to Default Offering</strong>
+                        <ol class="substep-list">
+                            <li>Go to <strong>Product Catalog → Offerings</strong></li>
+                            <li>Open the <strong>Default offering</strong></li>
+                            <li>Click <strong>Edit</strong></li>
+                            <li>Click <strong>Add New Package</strong></li>
+                            <li>Under <strong>Products → Play Store</strong>, select the imported product</li>
+                            <li>Save changes</li>
+                        </ol>
+                    </li>
+                    <li>
+                        <strong>Retrieve RevenueCat Product ID</strong>
+                        <ol class="substep-list">
+                            <li>Navigate to <strong>Product Catalog → Products</strong></li>
+                            <li>Click the imported product</li>
+                            <li>Scroll to the bottom</li>
+                            <li>Copy the <strong>Product ID</strong> (required for CMS)</li>
+                        </ol>
+                    </li>
+                    <li>
+                        <strong>Retrieve Entitlement ID</strong>
+                        <ol class="substep-list">
+                            <li>Navigate to <strong>Product Catalog → Entitlements</strong></li>
+                            <li>Click on <strong>premium_access</strong></li>
+                            <li>Click <strong>Attach</strong>, select the subscription product and save</li>
+                            <li>Copy the <strong>Entitlement ID</strong> (required for CMS)</li>
+                        </ol>
+                    </li>
+                </ol>
+
+                <div class="alert-box alert-info">
+                    <i class="fas fa-info-circle"></i>
+                    <div><strong>Important:</strong> Keep both the Product ID and Entitlement ID handy — you'll need them for the next step.</div>
+                </div>
+            </section>
+
+            <!-- Section 3: CMS Configuration -->
+            <section id="cms-config" class="guide-section">
+                <div class="section-header">
+                    <div class="section-number">3</div>
+                    <h2 class="section-title">CMS Configuration</h2>
+                </div>
+
+                <ol class="step-list">
+                    <li>Login to Kadhai Shorts CMS</li>
+                    <li>
+                        Navigate to <strong>Subscriptions</strong> in the sidebar
+                        <ol class="substep-list">
+                            <li>Click <strong>Create Plan</strong></li>
+                            <li>
+                                <strong>Fill in the following:</strong>
+                                <ul class="field-list">
+                                    <li><strong>Plan Name:</strong> Descriptive name for the subscription plan</li>
+                                    <li><strong>Billing Period:</strong> Select the billing frequency (Weekly, Monthly, Yearly, etc.)</li>
+                                    <li><strong>Coins:</strong> (if applicable) Monthly coin grant for subscribers</li>
+                                    <li><strong>Price:</strong> Must match Play Store pricing</li>
+                                </ul>
+                            </li>
+                        </ol>
+                        <div class="alert-box alert-warning">
+                            <i class="fas fa-exclamation-triangle"></i>
+                            <div><strong>Important:</strong> The price entered here MUST exactly match the price set in Google Play Console.</div>
+                        </div>
+                    </li>
+                    <li>
+                        <strong>Configure Identifiers</strong>
+                        <ul class="field-list">
+                            <li><strong>RevenueCat ID (Product ID):</strong> Paste the copied Product ID from RevenueCat</li>
+                            <li><strong>Entitlement ID:</strong> Paste the copied Entitlement ID from RevenueCat</li>
+                        </ul>
+                    </li>
+                    <li>Click <strong>Save</strong></li>
+                </ol>
+
+                <div class="alert-box alert-success">
+                    <i class="fas fa-check-circle"></i>
+                    <div><strong>All Done!</strong> Users will now be able to see the new subscription plan in the app.</div>
+                </div>
+            </section>
+        </div>
+
+        <!-- Sidebar: Table of Contents -->
+        <aside class="toc-wrapper">
+            <div class="toc-title">On This Page</div>
+            <ul class="toc-list">
+                <li class="toc-item">
+                    <a href="#google-play" class="toc-link">
+                        <i class="fab fa-google-play me-2"></i>Google Play Console
+                    </a>
+                </li>
+                <li class="toc-item">
+                    <a href="#revenuecat" class="toc-link">
+                        <i class="fas fa-cat me-2"></i>RevenueCat
+                    </a>
+                </li>
+                <li class="toc-item">
+                    <a href="#cms-config" class="toc-link">
+                        <i class="fas fa-cog me-2"></i>CMS Configuration
+                    </a>
+                </li>
+            </ul>
+
+            <div class="quick-links">
+                <h6>Quick Links</h6>
+
+                <a href="https://play.google.com/console" target="_blank" rel="noopener" class="quick-link-item play">
+                    <i class="fab fa-google-play text-success"></i>
+                    <span>Google Play Console</span>
+                </a>
+
+                <a href="https://app.revenuecat.com" target="_blank" rel="noopener" class="quick-link-item revenue">
+                    <i class="fas fa-cat text-primary"></i>
+                    <span>RevenueCat Dashboard</span>
+                </a>
+
+                <a href="{% url 'admin_dashboard:subscription_plan_management' %}" class="quick-link-item cms">
+                    <i class="fas fa-layer-group" style="color: #c2185b;"></i>
+                    <span>Subscription Management</span>
+                </a>
+            </div>
+        </aside>
+    </div>
+</div>
+
+<script>
+// Smooth scroll for TOC links
+document.querySelectorAll('.toc-link').forEach(link => {
+    link.addEventListener('click', function(e) {
+        e.preventDefault();
+        const targetId = this.getAttribute('href');
+        const targetSection = document.querySelector(targetId);
+
+        if (targetSection) {
+            targetSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+            // Update active state
+            document.querySelectorAll('.toc-link').forEach(l => l.classList.remove('active'));
+            this.classList.add('active');
+        }
+    });
+});
+
+// Highlight active section on scroll
+const observerOptions = {
+    root: null,
+    rootMargin: '-80px 0px -80% 0px',
+    threshold: 0
+};
+
+const observer = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+        if (entry.isIntersecting) {
+            const id = entry.target.getAttribute('id');
+            document.querySelectorAll('.toc-link').forEach(link => {
+                link.classList.remove('active');
+                if (link.getAttribute('href') === `#${id}`) {
+                    link.classList.add('active');
+                }
+            });
+        }
+    });
+}, observerOptions);
+
+document.querySelectorAll('.guide-section').forEach(section => {
+    observer.observe(section);
+});
+</script>
+{% endblock %}

@@ -381,18 +381,22 @@
                     </div>
 
                     <hr>
-                    <h6>RevenueCat Integration</h6>
+                    <h6>RevenueCat Integration
+                        <a href="{% url 'admin_dashboard:subscription_management_guidelines' %}" target="_blank" rel="noopener" class="text-primary ms-1" title="View setup guide">
+                            <i class="fas fa-question-circle"></i>
+                        </a>
+                    </h6>
                     <div class="row">
                         <div class="col-md-6">
                             <div class="mb-3">
                                 <label for="planEntitlementId" class="form-label">Entitlement ID</label>
                                 <input type="text" class="form-control" id="planEntitlementId" name="revenuecat_entitlement_id"
-                                       value="premium_access" placeholder="e.g., premium_access">
+                                       value="premium_access" placeholder="e.g., premium_access" required>
                             </div>
                         </div>
                         <div class="col-md-6">
                             <div class="mb-3">
-                                <label for="planProductId" class="form-label">Product ID <span class="text-danger">*</span></label>
+                                <label for="planProductId" class="form-label">Product ID</label>
                                 <input type="text" class="form-control" id="planProductId" name="revenuecat_product_id"
                                        placeholder="e.g., kadhai_monthly_subscription" required>
                             </div>
@@ -514,7 +518,11 @@
                     </div>
 
                     <hr>
-                    <h6>RevenueCat Integration</h6>
+                    <h6>RevenueCat Integration
+                        <a href="{% url 'admin_dashboard:subscription_management_guidelines' %}" target="_blank" rel="noopener" class="text-primary ms-1" title="View setup guide">
+                            <i class="fas fa-question-circle"></i>
+                        </a>
+                    </h6>
                     <div class="row">
                         <div class="col-md-6">
                             <div class="mb-3">

@@ -270,6 +270,11 @@ urlpatterns = [
         views.user_subscription_delete,
         name="user_subscription_delete",
     ),
+    path(
+        "subscriptions/guidelines/",
+        views.subscription_management_guidelines,
+        name="subscription_management_guidelines",
+    ),
     path("analytics/", views.analytics_dashboard, name="analytics_dashboard"),
     # Analytics endpoints
     path(

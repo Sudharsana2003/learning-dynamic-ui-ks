@@ -4495,6 +4495,22 @@ def user_subscription_delete(request, subscription_id):
 
 @login_required
 @requires_revenue_reader
+def subscription_management_guidelines(request):
+    """
+    Subscription package setup guidelines page.
+    Displays comprehensive instructions for configuring subscription plans across
+    Google Play Console, RevenueCat, and CMS.
+    """
+    context = {
+        "page_title": "Subscription Package Setup Guidelines",
+    }
+    return render(
+        request, "admin_dashboard/subscription_management_guidelines.html", context
+    )
+
+
+@login_required
+@requires_revenue_reader
 def episode_views_api(request):
     """API endpoint for episode view analytics - Revenue Reader+ access"""
     from datetime import timedelta
