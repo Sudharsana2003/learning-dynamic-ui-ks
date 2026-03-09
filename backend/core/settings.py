@@ -164,6 +164,7 @@ INSTALLED_APPS = [
     "corsheaders",  # CORS headers for web support form
     "rest_framework",
     "easyaudit",  # Audit logging for login, CRUD, and request tracking
+    "simple_history",  # Model history tracking with version comparison
     "core.apps.CoreConfig",
     "modeltranslation",  # Must be before apps with translated models
     # Local Apps
@@ -191,6 +192,7 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "simple_history.middleware.HistoryRequestMiddleware",
     "easyaudit.middleware.easyaudit.EasyAuditMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
@@ -201,7 +203,7 @@ ROOT_URLCONF = "core.urls"
 TEMPLATES = [
     {
         "BACKEND": "django.template.backends.django.DjangoTemplates",
-        "DIRS": [],
+        "DIRS": [BASE_DIR / "templates"],
         "APP_DIRS": True,
         "OPTIONS": {
             "context_processors": [

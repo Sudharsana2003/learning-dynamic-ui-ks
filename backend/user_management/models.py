@@ -1,5 +1,7 @@
 import uuid
 
+from simple_history.models import HistoricalRecords
+
 from django.contrib.auth.models import AbstractUser, BaseUserManager
 from django.db import IntegrityError, models, transaction
 from django.utils import timezone
@@ -95,6 +97,7 @@ class CustomUser(AbstractUser):
     # Use custom manager
     objects = CustomUserManager()
     all_objects = models.Manager()  # Access all users including deleted
+    history = HistoricalRecords()
 
     @property
     def is_cms_user(self):
@@ -202,6 +205,8 @@ class UserPreference(models.Model):
         default=True,
         help_text="Automatically scroll to the next episode when the current one ends",
     )
+
+    history = HistoricalRecords()
 
     class Meta:
         verbose_name = "User Preference"

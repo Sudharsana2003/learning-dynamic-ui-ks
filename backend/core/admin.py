@@ -4,13 +4,16 @@ Django admin configuration for core models.
 
 from django.contrib import admin
 
+from core.history_admin import RestrictedHistoryAdmin
+
 from .models import ConfigRule, FeatureFlag
 
 
 @admin.register(FeatureFlag)
-class FeatureFlagAdmin(admin.ModelAdmin):
+class FeatureFlagAdmin(RestrictedHistoryAdmin):
     """Admin interface for FeatureFlag model."""
 
+    history_list_display = ["key", "enabled", "scope"]
     list_display = [
         "key",
         "enabled",

@@ -1,0 +1,305 @@
+{% extends "admin/base_site.html" %}
+{% load i18n admin_urls %}
+
+{% block title %}{{ title }} | {{ opts.verbose_name_plural|capfirst }}{% endblock %}
+
+{% block breadcrumbs %}
+  <div class="breadcrumbs">
+    <a href="{% url 'admin:index' %}">{% trans 'Home' %}</a>
+    &rsaquo; <a href="{% url 'admin:app_list' app_label %}">{{ app_label|capfirst }}</a>
+    &rsaquo; <a href="{% url opts|admin_urlname:'changelist' %}">{{ module_name }}</a>
+    &rsaquo; <a href="{% url opts|admin_urlname:'change' object.pk|admin_urlquote %}">{{ object|truncatewords:"18" }}</a>
+    &rsaquo; {% trans 'History' %}
+  </div>
+{% endblock %}
+
+{% block content %}
+<style>
+  .history-wrap {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  .history-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 16px;
+  }
+  .history-header h2 {
+    margin: 0;
+    font-size: 18px;
+    color: #333;
+  }
+  .history-count {
+    font-size: 13px;
+    color: #666;
+    background: #f0f0f0;
+    padding: 4px 10px;
+    border-radius: 12px;
+  }
+  .history-entry {
+    background: #fff;
+    border: 1px solid #ddd;
+    border-radius: 6px;
+    margin-bottom: 12px;
+    overflow: hidden;
+    transition: box-shadow 0.15s;
+  }
+  .history-entry:hover {
+    box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+  }
+  .history-entry-header {
+    display: flex;
+    align-items: center;
+    padding: 12px 16px;
+    background: #fafafa;
+    border-bottom: 1px solid #eee;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .history-meta {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex: 1;
+    flex-wrap: wrap;
+  }
+  .history-date {
+    font-weight: 600;
+    color: #333;
+    font-size: 13px;
+  }
+  .history-date a {
+    color: #417690;
+    text-decoration: none;
+  }
+  .history-date a:hover {
+    text-decoration: underline;
+  }
+  .history-user {
+    font-size: 13px;
+    color: #555;
+  }
+  .history-user a {
+    color: #417690;
+    text-decoration: none;
+  }
+  .history-type {
+    display: inline-block;
+    padding: 2px 10px;
+    border-radius: 10px;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  .history-type-created {
+    background: #d4edda;
+    color: #155724;
+  }
+  .history-type-changed {
+    background: #fff3cd;
+    color: #856404;
+  }
+  .history-type-deleted {
+    background: #f8d7da;
+    color: #721c24;
+  }
+  .history-changes {
+    padding: 12px 16px;
+  }
+  .history-changes-empty {
+    padding: 12px 16px;
+    color: #999;
+    font-size: 13px;
+    font-style: italic;
+  }
+  .change-item {
+    display: flex;
+    align-items: flex-start;
+    padding: 6px 0;
+    border-bottom: 1px solid #f5f5f5;
+    font-size: 13px;
+    gap: 8px;
+  }
+  .change-item:last-child {
+    border-bottom: none;
+  }
+  .change-field {
+    font-weight: 600;
+    color: #333;
+    min-width: 140px;
+    flex-shrink: 0;
+  }
+  .change-values {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+  .change-old {
+    background: #ffeef0;
+    color: #86181d;
+    padding: 2px 8px;
+    border-radius: 3px;
+    text-decoration: line-through;
+    word-break: break-word;
+    max-width: 300px;
+  }
+  .change-arrow {
+    color: #999;
+    flex-shrink: 0;
+    line-height: 1.6;
+  }
+  .change-new {
+    background: #e6ffed;
+    color: #22863a;
+    padding: 2px 8px;
+    border-radius: 3px;
+    font-weight: 500;
+    word-break: break-word;
+    max-width: 300px;
+  }
+  .change-value-empty {
+    color: #999;
+    font-style: italic;
+    text-decoration: none;
+  }
+  .no-history {
+    text-align: center;
+    padding: 40px 20px;
+    color: #999;
+    font-size: 14px;
+  }
+</style>
+
+<div class="history-wrap" id="content-main">
+  {% if historical_records %}
+    <div class="history-header">
+      <h2>{% blocktrans with obj=object %}Change history: {{ obj }}{% endblocktrans %}</h2>
+      <span class="history-count">{{ historical_records|length }} {% trans 'entries' %}</span>
+    </div>
+
+    {% for record in historical_records %}
+      <div class="history-entry">
+        <div class="history-entry-header">
+          <div class="history-meta">
+            <span class="history-date">
+              <a href="{% url opts|admin_urlname:'simple_history' object.pk record.pk %}">
+                {{ record.history_date }}
+              </a>
+            </span>
+            <span class="history-user">
+              {% if record.history_user %}
+                {% trans "by" %} <strong>{{ record.history_user }}</strong>
+              {% else %}
+                {% trans "by" %} <em>{% trans "System" %}</em>
+              {% endif %}
+            </span>
+          </div>
+          {% if record.history_type == "+" %}
+            <span class="history-type history-type-created">{% trans "Created" %}</span>
+          {% elif record.history_type == "-" %}
+            <span class="history-type history-type-deleted">{% trans "Deleted" %}</span>
+          {% else %}
+            <span class="history-type history-type-changed">{% trans "Changed" %}</span>
+          {% endif %}
+        </div>
+
+        {% if record.history_delta_changes %}
+          <div class="history-changes">
+            {% for change in record.history_delta_changes %}
+              <div class="change-item">
+                <span class="change-field">{{ change.field }}</span>
+                <span class="change-values">
+                  {% if change.old is not None and change.old != "" %}
+                    <span class="change-old">{{ change.old }}</span>
+                  {% else %}
+                    <span class="change-old change-value-empty">empty</span>
+                  {% endif %}
+                  <span class="change-arrow">&rarr;</span>
+                  {% if change.new is not None and change.new != "" %}
+                    <span class="change-new">{{ change.new }}</span>
+                  {% else %}
+                    <span class="change-new change-value-empty">empty</span>
+                  {% endif %}
+                </span>
+              </div>
+            {% endfor %}
+          </div>
+        {% elif record.history_type == "+" %}
+          <div class="history-changes-empty">{% trans "Initial version - object created" %}</div>
+        {% else %}
+          <div class="history-changes-empty">{% trans "No field changes detected" %}</div>
+        {% endif %}
+      </div>
+    {% endfor %}
+
+  {% else %}
+    <div class="no-history">
+      <p>{% trans "This object doesn't have a change history." %}</p>
+    </div>
+  {% endif %}
+</div>
+
+{% if preference_history %}
+<div class="history-wrap" style="margin-top: 24px;" id="preference-history">
+  <div class="history-header">
+    <h2>{% trans "User Preference Changes" %}</h2>
+    <span class="history-count">{{ preference_history|length }} {% trans 'entries' %}</span>
+  </div>
+
+  {% for record in preference_history %}
+    <div class="history-entry">
+      <div class="history-entry-header">
+        <div class="history-meta">
+          <span class="history-date">{{ record.history_date }}</span>
+          <span class="history-user">
+            {% if record.history_user %}
+              {% trans "by" %} <strong>{{ record.history_user }}</strong>
+            {% else %}
+              {% trans "by" %} <em>{% trans "System" %}</em>
+            {% endif %}
+          </span>
+        </div>
+        {% if record.history_type == "+" %}
+          <span class="history-type history-type-created">{% trans "Created" %}</span>
+        {% elif record.history_type == "-" %}
+          <span class="history-type history-type-deleted">{% trans "Deleted" %}</span>
+        {% else %}
+          <span class="history-type history-type-changed">{% trans "Changed" %}</span>
+        {% endif %}
+      </div>
+
+      {% if record.history_delta_changes %}
+        <div class="history-changes">
+          {% for change in record.history_delta_changes %}
+            <div class="change-item">
+              <span class="change-field">{{ change.field }}</span>
+              <span class="change-values">
+                {% if change.old is not None and change.old != "" %}
+                  <span class="change-old">{{ change.old }}</span>
+                {% else %}
+                  <span class="change-old change-value-empty">empty</span>
+                {% endif %}
+                <span class="change-arrow">&rarr;</span>
+                {% if change.new is not None and change.new != "" %}
+                  <span class="change-new">{{ change.new }}</span>
+                {% else %}
+                  <span class="change-new change-value-empty">empty</span>
+                {% endif %}
+              </span>
+            </div>
+          {% endfor %}
+        </div>
+      {% elif record.history_type == "+" %}
+        <div class="history-changes-empty">{% trans "Initial version - preferences created" %}</div>
+      {% else %}
+        <div class="history-changes-empty">{% trans "No field changes detected" %}</div>
+      {% endif %}
+    </div>
+  {% endfor %}
+</div>
+{% endif %}
+{% endblock %}

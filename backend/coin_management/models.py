@@ -1,3 +1,5 @@
+from simple_history.models import HistoricalRecords
+
 from django.db import models
 
 
@@ -14,6 +16,8 @@ class UserCoin(models.Model):
     lifetime_spent = models.PositiveIntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+    history = HistoricalRecords()
 
     def __str__(self):
         return f"{self.user.username} - {self.balance} coins"
@@ -103,6 +107,7 @@ class CoinTransaction(models.Model):
     )
 
     created_at = models.DateTimeField(auto_now_add=True)
+    history = HistoricalRecords()
 
     class Meta:
         ordering = ["-created_at"]

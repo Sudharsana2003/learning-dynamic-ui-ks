@@ -1,3 +1,5 @@
+from simple_history.models import HistoricalRecords
+
 from django.db import models
 from django.utils import timezone
 
@@ -28,6 +30,7 @@ class VideoStreamingSettings(models.Model):
         blank=True,
         help_text="Last user who updated these settings",
     )
+    history = HistoricalRecords()
 
     class Meta:
         verbose_name = "Video Streaming Settings"
@@ -58,6 +61,7 @@ class Genre(models.Model):
     is_active = models.BooleanField(default=True)
     display_order = models.PositiveIntegerField(default=0)
     tag_image = models.ImageField(upload_to="genre_tags/", blank=True, null=True)
+    # history registered via simple_history.register() in apps.py (after modeltranslation)
 
     class Meta:
         ordering = ["display_order", "name"]
@@ -89,6 +93,7 @@ class Show(models.Model):
         related_name="disabled_shows",
         help_text="Languages where this show is disabled. Empty means available in all languages.",
     )
+    # history registered via simple_history.register() in apps.py (after modeltranslation)
 
     def __str__(self):
         return self.title
@@ -189,6 +194,7 @@ class Trailer(models.Model):
         default=True, help_text="Trailer is visible to users when active"
     )
     created_at = models.DateTimeField(auto_now_add=True)
+    # history registered via simple_history.register() in apps.py (after modeltranslation)
 
     class Meta:
         ordering = ["show", "order"]
@@ -801,6 +807,7 @@ class Episode(models.Model):
         related_name="disabled_episodes",
         help_text="Languages where this episode is disabled. Inherits from show's disabled languages too.",
     )
+    # history registered via simple_history.register() in apps.py (after modeltranslation)
 
     class Meta:
         unique_together = [
@@ -2085,6 +2092,7 @@ class Season(models.Model):
 
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+    history = HistoricalRecords()
 
     class Meta:
         unique_together = ("show", "number")
@@ -2128,6 +2136,7 @@ class Rating(models.Model):
     )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+    history = HistoricalRecords()
 
     class Meta:
         unique_together = ("user", "show")
