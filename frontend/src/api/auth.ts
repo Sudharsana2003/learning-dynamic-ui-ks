@@ -19,7 +19,12 @@ export const sendOtp = (
     ...(date_of_birth && { date_of_birth }),
   });
 
-export const verifyOtp = async (verificationId: string, phoneNumber: string, otp_code: string) => {
+export const verifyOtp = async (
+  verificationId: string,
+  phoneNumber: string,
+  otp_code: string,
+  referral_code?: string | null
+) => {
   try {
     // Collect device and network information
     const deviceInfo = await getDeviceInfo();
@@ -37,6 +42,7 @@ export const verifyOtp = async (verificationId: string, phoneNumber: string, otp
       otp_code,
       phoneNumber,
       device_info,
+      ...(referral_code ? { referral_code } : {}),
     });
   } catch (error) {
     console.error('[Auth] Failed to collect device info:', error);
@@ -45,6 +51,7 @@ export const verifyOtp = async (verificationId: string, phoneNumber: string, otp
       verificationId,
       otp_code,
       phoneNumber,
+      ...(referral_code ? { referral_code } : {}),
     });
   }
 };
@@ -57,7 +64,8 @@ export const verifyOtpWithIntegrity = async (
   verificationId: string,
   phoneNumber: string,
   otp_code: string,
-  device_id?: string
+  device_id?: string,
+  referral_code?: string | null
 ) => {
   console.log('🔐 [API] verifyOtpWithIntegrity called');
   console.log('🔐 [API] Phone:', phoneNumber);
@@ -90,6 +98,7 @@ export const verifyOtpWithIntegrity = async (
     const requestData = {
       ...authData,
       device_info,
+      ...(referral_code ? { referral_code } : {}),
     };
 
     console.log('🔐 [API] Sending request to /user/verify_otp/ (unified endpoint)');

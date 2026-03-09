@@ -93,6 +93,7 @@ import { syncNotificationPreferenceFromServer } from "./src/utils/notificationPr
 import * as Notifications from "expo-notifications";
 import { useEpisodePushDeeplink } from "./src/hooks/useEpisodePushDeeplink";
 import { performCacheCleanup } from "./src/utils/cacheManager";
+import { extractReferralCodeFromUrl, storePendingReferralCode } from "./src/utils/pendingReferral";
 import { useVersionCheck } from "./src/hooks/useVersionCheck";
 import { openAppStore } from './src/components/AppUpdatePopUp';
 import WeekendPassScreen  from "./src/components/video/WeekendPassScreen";
@@ -193,6 +194,11 @@ export default function App() {
           if (url) {
             console.log('[App] Initial deep link detected:', url);
             setInitialDeepLink(url);
+            const referralCode = extractReferralCodeFromUrl(url);
+            if (referralCode) {
+              console.log('[App] Referral code detected from deep link:', referralCode);
+              await storePendingReferralCode(referralCode);
+            }
           }
         } catch (error) {
           console.error('[App] Failed to get initial URL:', error);
@@ -548,6 +554,10 @@ export default function App() {
                               const onReceiveURL = ({ url }: { url: string }) => {
                                 if (__DEV__) {
                                   console.log('[DeepLink] Received URL:', url);
+                                }
+                                const referralCode = extractReferralCodeFromUrl(url);
+                                if (referralCode) {
+                                  storePendingReferralCode(referralCode).catch(() => {});
                                 }
                                 listener(url);
                               };

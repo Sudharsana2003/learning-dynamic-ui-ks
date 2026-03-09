@@ -4,7 +4,7 @@
 const APP_SCHEME = 'kadhaishorts://';
 const WEB_DOMAIN = 'https://kadhaishorts.com';
 
-export type DeepLinkType = 'video' | 'trailer' | 'coins';
+export type DeepLinkType = 'video' | 'trailer' | 'coins' | 'referral';
 
 export function buildAppPath(type: DeepLinkType, params: Record<string, any> = {}): string {
   switch (type) {
@@ -20,6 +20,11 @@ export function buildAppPath(type: DeepLinkType, params: Record<string, any> = {
     }
     case 'coins':
       return 'coins';
+    case 'referral': {
+      const { code } = params;
+      if (!code) return '';
+      return code;
+    }
     default:
       return '';
   }

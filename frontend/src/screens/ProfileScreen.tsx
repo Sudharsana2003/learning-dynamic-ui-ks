@@ -9,6 +9,7 @@ import {
   Platform,
   RefreshControl,
 } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import GlobalText from '../components/common/GlobalText';
 import ThemeSelectionModal from '../components/settingsScreen/ThemeSelectionModal';
@@ -47,6 +48,8 @@ import HistoryIcon from '../assets/profilePage/HistoryIcon.svg';
 import CoinPurchaseBottomSheet from '../components/home/CoinPurchaseBottomSheet';
 import { useLanguages } from '../contexts/LanguagesContext';
 import openExternalLink from '@/utils/externalLinking';
+import { getAvailableRewards } from '@/api/rewards';
+import { AvailableRewardItem } from '@/types/checkin';
 import { useErrorHandling } from '../hooks/useErrorHandling';
 import NetworkErrorFallback from '../components/NetworkErrorFallback';
 import ErrorBoundary from '../components/ErrorBoundary';
@@ -72,6 +75,21 @@ const ProfileScreen = () => {
   const [isThemeModalVisible, setIsThemeModalVisible] = useState(false);
   const [isComingSoonPopupVisible, setIsComingSoonPopupVisible] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [remainingRewardCoins, setRemainingRewardCoins] = useState(0);
+
+  useFocusEffect(
+    React.useCallback(() => {
+      getAvailableRewards()
+        .then((res) => {
+          const rewards: AvailableRewardItem[] = res.data.rewards ?? [];
+          const total = rewards
+            .filter((r) => r.can_claim)
+            .reduce((sum, r) => sum + r.task.coin_reward, 0);
+          setRemainingRewardCoins(total);
+        })
+        .catch(() => {});
+    }, [])
+  );
 
   // Get cached profile data from UserPreferencesContext (no API call needed)
   const { userProfile, isProfileLoading, selectedLanguage } = useUserPreferences();
@@ -199,7 +217,7 @@ const ProfileScreen = () => {
   };
 
   const handleEarnRewards = () => {
-    setIsComingSoonPopupVisible(true);
+    navigation.navigate('RewardsScreen');
   };
 
   const onRefresh = async () => {
@@ -448,11 +466,17 @@ const ProfileScreen = () => {
                 </View>
 
                 <View style={styles.earnRewardsRight}>
-                  <View style={styles.rewardsBadge}>
-                    <GlobalText style={styles.rewardsBadgeText}>+120</GlobalText>
-                  </View>
+                  {remainingRewardCoins > 0 && (
+                    <>
+                      <View style={styles.rewardsBadge}>
+                        <GlobalText style={styles.rewardsBadgeText}>
+                          +{remainingRewardCoins}
+                        </GlobalText>
+                      </View>
 
-                  <GiftIcon width={scaleSize(24)} height={scaleSize(24)} />
+                      <GiftIcon width={scaleSize(24)} height={scaleSize(24)} />
+                    </>
+                  )}
                   <RightArrow
                     width={scaleSize(6)}
                     height={scaleSize(10)}
