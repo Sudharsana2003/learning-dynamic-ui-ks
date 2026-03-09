@@ -1,10 +1,9 @@
 import React, { useMemo } from 'react';
-import { View, Dimensions } from 'react-native';
+import { View } from 'react-native';
 import type { SharedValue } from 'react-native-reanimated';
 import VideoScreen from '../screens/VideoScreen';
 import type { Episode } from '../hooks/useEpisodeData';
-
-const { height } = Dimensions.get('window');
+import { useFeedHeight } from '../contexts/FeedHeightContext';
 
 /** Compute season-aware episode label.
  *  Multi-season: { season: "S1", position: "1/3" } → displayed as "S1 E. 1/3"
@@ -103,7 +102,7 @@ const VideoFeedItem: React.FC<VideoFeedItemProps> = React.memo(
     setShowBookmarkState,
     onVideoComplete,
   }) => {
-    const safeHeight = height;
+    const safeHeight = useFeedHeight();
     // Don't mark as active during initialization to prevent showing loading state for wrong episode
     const isActive = !isInitializing && index === activeIndex;
     // Only the immediately next video should pre-warm its player (avoids OOM from multiple players)

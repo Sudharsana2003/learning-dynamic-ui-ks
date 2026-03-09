@@ -2357,9 +2357,7 @@ const VideoScreen = ({
         ) : (
           <StatusBar style="light" translucent={true} hidden={false} />
         ))}
-      <View
-        style={{ flex: 1, backgroundColor: 'black', overflow: 'hidden', maxHeight: screenHeight }}
-      >
+      <View style={{ flex: 1, backgroundColor: 'black', overflow: 'hidden' }}>
         {/* Back Button */}
         <Animated.View
           style={{

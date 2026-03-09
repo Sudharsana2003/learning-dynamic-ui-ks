@@ -1,5 +1,12 @@
 import React, { useEffect, useMemo } from 'react';
-import { FlatList, Dimensions, View, ActivityIndicator, Image, StyleSheet } from 'react-native';
+import {
+  FlatList,
+  View,
+  ActivityIndicator,
+  Image,
+  StyleSheet,
+  useWindowDimensions,
+} from 'react-native';
 import { useRoute, useIsFocused, useNavigation } from '@react-navigation/native';
 import { useScreenAnalytics } from '../hooks/useAnalytics';
 import { useErrorHandling } from '../hooks/useErrorHandling';
@@ -15,11 +22,10 @@ import { useVideoFeedNavigation } from '../hooks/useVideoFeedNavigation';
 import { useVideoFeedAnalytics } from '../hooks/useVideoFeedAnalytics';
 import { homeCacheService } from '../services/cache';
 import { MAX_OUTSTANDING_CALLS_ACTIVE } from '../hooks/useVideoCache';
+import { FeedHeightContext } from '../contexts/FeedHeightContext';
 
 // Memoized components
 import VideoFeedItem from '../components/VideoFeedItem';
-
-const { height } = Dimensions.get('window');
 
 // Define episode type (minimal fields used by this screen)
 type RouteParams = {
@@ -36,7 +42,14 @@ const VideoFeedScreen: React.FC = () => {
   const params = route.params as RouteParams | undefined;
   const showId = params?.showId ?? 0;
   const { episodeId: selectedEpisodeId, rewindSeconds, isBookmarked } = params || {};
-  const safeHeight = height;
+
+  // Measure actual FlatList height at runtime — more reliable than Dimensions.get('window')
+  // because the nav bar may hide when entering this screen, expanding the available space.
+  const { height: windowHeight } = useWindowDimensions();
+  const [feedHeight, setFeedHeight] = React.useState(windowHeight);
+  // Add this near your other refs/state
+  const mountTimeRef = React.useRef(Date.now());
+  const SETTLE_WINDOW_MS = 600;
 
   // Live notification context for auto-play support
   const { requestAutoPlay } = useLiveNotification();
@@ -363,6 +376,13 @@ const VideoFeedScreen: React.FC = () => {
     }
   }, [showId, navigation]);
 
+  // Reset settle window when screen gains focus (e.g., returning from background)
+  React.useEffect(() => {
+    if (isFocused) {
+      mountTimeRef.current = Date.now();
+    }
+  }, [isFocused]);
+
   if (!showId || showId === 0) {
     return null;
   }
@@ -460,41 +480,53 @@ const VideoFeedScreen: React.FC = () => {
   return (
     <ErrorBoundary>
       {shouldRenderFlatList ? (
-        <FlatList
-          ref={flatListRef}
-          data={displayEpisodes}
-          keyExtractor={(item) => item.id.toString()}
-          pagingEnabled={true}
-          showsVerticalScrollIndicator={false}
-          style={{ flex: 1, backgroundColor: 'black' }}
-          renderItem={renderItem}
-          onViewableItemsChanged={onViewableItemsChanged}
-          viewabilityConfig={viewabilityConfig}
-          onScroll={onScroll}
-          onMomentumScrollEnd={onMomentumScrollEnd}
-          scrollEventThrottle={16}
-          getItemLayout={(_, i) => ({
-            length: safeHeight,
-            offset: safeHeight * i,
-            index: i,
-          })}
-          initialScrollIndex={initialScrollIndex}
-          // FIXED VIRTUALIZATION SETTINGS:
-          initialNumToRender={3} // Render 3 episodes initially (current + adjacent)
-          maxToRenderPerBatch={2} // Render 2 episodes per batch
-          windowSize={5} // Keep 5 screens worth in memory
-          removeClippedSubviews={false} // Don't aggressively remove items
-          updateCellsBatchingPeriod={100} // Small delay for batching
-          // Add error handling:
-          onScrollToIndexFailed={(info) => {
-            setTimeout(() => {
-              flatListRef.current?.scrollToOffset({
-                offset: safeHeight * info.index,
-                animated: false,
-              });
-            }, 100);
-          }}
-        />
+        <FeedHeightContext.Provider value={feedHeight}>
+          <FlatList
+            ref={flatListRef}
+            data={displayEpisodes}
+            keyExtractor={(item) => item.id.toString()}
+            pagingEnabled={true}
+            showsVerticalScrollIndicator={false}
+            style={{ flex: 1, backgroundColor: 'black' }}
+            renderItem={renderItem}
+            onViewableItemsChanged={onViewableItemsChanged}
+            viewabilityConfig={viewabilityConfig}
+            onScroll={onScroll}
+            onMomentumScrollEnd={onMomentumScrollEnd}
+            scrollEventThrottle={16}
+            onLayout={(e) => {
+              const h = e.nativeEvent.layout.height;
+              const msSinceMount = Date.now() - mountTimeRef.current;
+              if (h <= 0) return;
+              if (msSinceMount < SETTLE_WINDOW_MS) {
+                setFeedHeight(h);
+              } else if (h !== feedHeight) {
+                setFeedHeight(h);
+              }
+            }}
+            getItemLayout={(_, i) => ({
+              length: feedHeight,
+              offset: feedHeight * i,
+              index: i,
+            })}
+            initialScrollIndex={initialScrollIndex}
+            // FIXED VIRTUALIZATION SETTINGS:
+            initialNumToRender={3} // Render 3 episodes initially (current + adjacent)
+            maxToRenderPerBatch={2} // Render 2 episodes per batch
+            windowSize={5} // Keep 5 screens worth in memory
+            removeClippedSubviews={false} // Don't aggressively remove items
+            updateCellsBatchingPeriod={100} // Small delay for batching
+            // Add error handling:
+            onScrollToIndexFailed={(info) => {
+              setTimeout(() => {
+                flatListRef.current?.scrollToOffset({
+                  offset: feedHeight * info.index,
+                  animated: false,
+                });
+              }, 100);
+            }}
+          />
+        </FeedHeightContext.Provider>
       ) : (
         <View style={feedStyles.loadingContainer}>
           {homeCacheService.getShowThumbnail(showId) ? (
