@@ -181,6 +181,7 @@ INSTALLED_APPS = [
     "notification.apps.NotificationConfig",
     "payment_integration",
     "support_tickets",
+    "otp",
 ]
 
 MIDDLEWARE = [
@@ -466,6 +467,12 @@ POSTHOG_API_KEY = os.environ.get("POSTHOG_API_KEY", "")
 POSTHOG_HOST = os.environ.get("POSTHOG_HOST", "https://us.i.posthog.com")
 
 MSG_CENTRAL_AUTH_TOKEN = os.environ.get("MSG_CENTRAL_AUTH_TOKEN", "")
+MSG_CENTRAL_CUSTOMER_ID = os.environ.get(
+    "CUSTOMCONNSTR_MSG_CENTRAL_CUSTOMER_ID"
+) or os.environ.get("MSG_CENTRAL_CUSTOMER_ID", "")
+MSG_CENTRAL_PASSWORD = os.environ.get(
+    "CUSTOMCONNSTR_MSG_CENTRAL_PASSWORD"
+) or os.environ.get("MSG_CENTRAL_PASSWORD", "")
 
 # Google Service Account Configuration
 GOOGLE_SERVICE_ACCOUNT_CREDENTIALS_JSON = os.environ.get(
@@ -532,3 +539,14 @@ AZURE_STORAGE_CONNECTION_STRING = os.getenv(
     "CUSTOMCONNSTR_AZURE_STORAGE_CONNECTION_STRING",
     os.getenv("AZURE_STORAGE_CONNECTION_STRING"),
 )
+
+# Twilio Verify Configuration (OTP)
+TWILIO_ACCOUNT_SID = os.getenv("CUSTOMCONNSTR_TWILIO_ACCOUNT_SID") or os.getenv(
+    "TWILIO_ACCOUNT_SID", ""
+)
+TWILIO_AUTH_TOKEN = os.getenv("CUSTOMCONNSTR_TWILIO_AUTH_TOKEN") or os.getenv(
+    "TWILIO_AUTH_TOKEN", ""
+)
+TWILIO_VERIFY_SERVICE_SID = os.getenv(
+    "CUSTOMCONNSTR_TWILIO_VERIFY_SERVICE_SID"
+) or os.getenv("TWILIO_VERIFY_SERVICE_SID", "")
