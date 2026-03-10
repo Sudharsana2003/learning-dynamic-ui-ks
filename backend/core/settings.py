@@ -521,6 +521,8 @@ ANDROID_PACKAGE_NAME = os.getenv("ANDROID_PACKAGE_NAME", "com.poornatha_learning
 
 IOS_TEAM_ID = os.getenv("IOS_TEAM_ID", "")
 IOS_APP_ID = os.getenv("IOS_APP_ID", "")
+APPLE_BUNDLE_ID = os.getenv("APPLE_BUNDLE_ID", "")
+APPLE_SERVICE_ID = os.getenv("APPLE_SERVICE_ID", "")
 # App Integrity is enabled only when GOOGLE_CLOUD_PROJECT_NUMBER is configured
 APP_INTEGRITY_ENABLED = bool(GOOGLE_CLOUD_PROJECT_NUMBER)
 

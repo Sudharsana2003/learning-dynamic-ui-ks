@@ -22,6 +22,9 @@ export const setNavigationRef = (ref: any) => {
   navigationRef = ref;
 };
 
+// Get navigation reference for global navigation
+export const getNavigationRef = () => navigationRef;
+
 // Set sign out function for global access
 export const setSignOutFunction = (signOut: () => Promise<void>) => {
   signOutFunction = signOut;

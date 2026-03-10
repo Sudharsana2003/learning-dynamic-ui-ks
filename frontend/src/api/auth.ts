@@ -143,6 +143,19 @@ export async function getTranslationLanguages(): Promise<any> {
   return apiClient.get('/languages/translations/');
 }
 
+export const appleSignIn = (
+  identity_token: string,
+  full_name?: string,
+  email?: string,
+  device_info?: Record<string, any>
+) =>
+  apiClient.post('/user/apple_auth/', {
+    identity_token,
+    ...(full_name && { full_name }),
+    ...(email && { email }),
+    ...(device_info && { device_info }),
+  });
+
 // Token validation - checks if the stored token is still valid
 export const validateToken = () => apiClient.get('/user/validate_token/');
 

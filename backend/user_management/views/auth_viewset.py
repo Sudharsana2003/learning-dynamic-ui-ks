@@ -25,6 +25,7 @@ from language.models import Language
 from otp.providers import get_otp_provider
 from rewards.referral_service import ReferralService
 from user_management.app_integrity import verify_request_integrity
+from user_management.models import AppleAuthProfile
 from user_management.models import CustomUser as User
 from user_management.models import LoginHistory
 from user_management.serializers import (
@@ -43,6 +44,155 @@ from wrappers.auth_io import classify_message_central_error, get_tokens_for_user
 from wrappers.internal_otp import generate_and_store_otp, validate_internal_otp
 
 logger = logging.getLogger(__name__)
+
+
+def _verify_apple_token(identity_token: str, audience: str) -> dict:
+    """
+    Verify Apple identity token using Apple's JWKS endpoint.
+
+    audience: IOS_APP_ID (bundle ID) for iOS, APPLE_SERVICE_ID for Android/web.
+    """
+    import jwt
+    from jwt import PyJWKClient
+
+    jwks_client = PyJWKClient("https://appleid.apple.com/auth/keys")
+    signing_key = jwks_client.get_signing_key_from_jwt(identity_token)
+    payload = jwt.decode(
+        identity_token,
+        signing_key.key,
+        algorithms=["RS256"],
+        audience=audience,
+        issuer="https://appleid.apple.com",
+    )
+    return payload
+
+
+@api_view(["POST"])
+@authentication_classes([])
+@permission_classes([AllowAny])
+@parser_classes([JSONParser])
+def apple_auth_view(request):
+    """
+    Authenticate or register a user via Sign in with Apple.
+
+    Request body:
+    - identity_token: JWT identity token from Apple (required)
+    - full_name: User's full name (optional, Apple only sends on first sign-in)
+    - email: User's email (optional, Apple only sends on first sign-in)
+    - device_info: Device info dict (optional)
+    """
+    identity_token = request.data.get("identity_token")
+    full_name = request.data.get("full_name")
+    email = request.data.get("email")
+    device_info = request.data.get("device_info")
+    platform = request.data.get("platform", "ios")
+
+    if not identity_token:
+        return JsonResponse({"error": "identity_token is required."}, status=400)
+
+    if platform == "android":
+        audience = settings.APPLE_SERVICE_ID
+    else:
+        audience = settings.IOS_APP_ID
+
+    if not audience:
+        logger.error(f"[Apple Auth] Missing audience setting for platform={platform}")
+        return JsonResponse(
+            {"error": "Apple Sign-In is not configured for this platform."}, status=500
+        )
+
+    try:
+        apple_payload = _verify_apple_token(identity_token, audience)
+    except Exception as e:
+        logger.warning(f"[Apple Auth] Token verification failed: {e}")
+        return JsonResponse(
+            {"error": "Invalid or expired Apple identity token."}, status=401
+        )
+
+    apple_user_id = apple_payload.get("sub")
+    if not apple_user_id:
+        return JsonResponse(
+            {"error": "Invalid Apple token: missing subject."}, status=401
+        )
+
+    # Apple only sends email on first sign-in; prefer token value
+    resolved_email = email or apple_payload.get("email") or ""
+
+    with transaction.atomic():
+        try:
+            apple_profile = AppleAuthProfile.objects.select_related("user").get(
+                apple_id=apple_user_id
+            )
+            user = apple_profile.user
+            is_new_user = False
+            if full_name and not apple_profile.full_name:
+                apple_profile.full_name = full_name
+                apple_profile.save(update_fields=["full_name", "updated_at"])
+            if full_name and not user.full_name:
+                user.full_name = full_name
+                user.save(update_fields=["full_name"])
+        except AppleAuthProfile.DoesNotExist:
+            base_username = f"apple_{apple_user_id[:20]}"
+            username = base_username
+            counter = 1
+            while User.objects.filter(username=username).exists():
+                username = f"{base_username}_{counter}"
+                counter += 1
+
+            user = User.objects.create(
+                username=username,
+                email=resolved_email,
+                full_name=full_name or "",
+                login_by="apple",
+            )
+            AppleAuthProfile.objects.create(
+                user=user,
+                apple_id=apple_user_id,
+                email=resolved_email,
+                full_name=full_name or "",
+            )
+            is_new_user = True
+
+    if not user.is_active:
+        return JsonResponse(
+            {
+                "error": "Your account has been deactivated. Please contact support.",
+                "code": "account_deactivated",
+            },
+            status=403,
+        )
+
+    ReferralService.ensure_user_has_code(user)
+    track_api_login(request, user, device_info)
+    user_logged_in.send(sender=user.__class__, request=request, user=user)
+
+    identify_user(
+        user.id,
+        {
+            "email": resolved_email,
+            "full_name": user.full_name,
+            "signup_date": user.date_joined.isoformat(),
+            "login_method": "apple",
+        },
+    )
+
+    capture_event(
+        "user_registered" if is_new_user else "user_logged_in",
+        user.id,
+        {"login_method": "apple", "platform": platform},
+    )
+
+    tokens = get_tokens_for_user(user)
+
+    return JsonResponse(
+        {
+            "user": user.id,
+            "verified": True,
+            "message": "Apple authentication successful.",
+            "access": tokens["access"],
+            "refresh": tokens["refresh"],
+        }
+    )
 
 
 @api_view(["POST"])
@@ -148,6 +298,7 @@ def send_otp_view(request):
             username=phone_number_str,
             date_of_birth=dob,
             full_name=full_name,
+            login_by="phone",
         )
 
         # Track new user registration in PostHog

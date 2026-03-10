@@ -4,6 +4,7 @@ from django.contrib.auth.admin import UserAdmin
 from core.history_admin import RestrictedHistoryAdmin
 
 from .models import (
+    AppleAuthProfile,
     AppVersionConfig,
     CustomUser,
     DemoAccount,
@@ -19,11 +20,29 @@ class UserPreferenceInline(admin.StackedInline):
     verbose_name_plural = "Preferences"
 
 
+class AppleAuthProfileInline(admin.StackedInline):
+    model = AppleAuthProfile
+    can_delete = False
+    verbose_name = "Apple Auth Profile"
+    readonly_fields = (
+        "apple_id",
+        "email",
+        "full_name",
+        "real_user_status",
+        "created_at",
+        "updated_at",
+    )
+    extra = 0
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+
 @admin.register(CustomUser)
 class CustomUserAdmin(RestrictedHistoryAdmin, UserAdmin):
     """Enhanced admin interface for CustomUser"""
 
-    inlines = [UserPreferenceInline]
+    inlines = [UserPreferenceInline, AppleAuthProfileInline]
 
     history_list_display = [
         "username",
@@ -67,6 +86,7 @@ class CustomUserAdmin(RestrictedHistoryAdmin, UserAdmin):
                     "image",
                     "full_name",
                     "date_of_birth",
+                    "login_by",
                 )
             },
         ),

@@ -98,6 +98,10 @@ import { useVersionCheck } from "./src/hooks/useVersionCheck";
 import { openAppStore } from './src/components/AppUpdatePopUp';
 import WeekendPassScreen  from "./src/components/video/WeekendPassScreen";
 
+import LoginPage from "./src/screens/LoginFlow/LoginPage";
+import OTPPage from "./src/screens/LoginFlow/OTPPage";
+import VerificationPage from "./src/screens/LoginFlow/VerificationPage";
+
 const Stack = createNativeStackNavigator();
 
 function PopupSetup() {
@@ -398,9 +402,9 @@ export default function App() {
   useEffect(() => {
     if (!isAuthenticated && navigationRef.isReady() && hasSeenOnboarding !== null) {
       const current = navigationRef.getCurrentRoute()?.name;
-      const validGuestScreens = ["PhoneNumber", "Onboarding", "AddUserInfoScreen", "OtpVerificationScreen", "VerificationSuccessScreen"];
+      const validGuestScreens = ["LoginPage", "Onboarding", "AddUserInfoScreen", "OtpVerificationScreen", "VerificationSuccessScreen"];
       if (current && !validGuestScreens.includes(current)) {
-        navigationRef.reset({ index: 0, routes: [{ name: "PhoneNumber" }] });
+        navigationRef.reset({ index: 0, routes: [{ name: "LoginPage" }] });
       }
     }
   }, [isAuthenticated, navigationRef, hasSeenOnboarding]);
@@ -607,7 +611,7 @@ export default function App() {
                               ? "Root"
                               : hasSeenOnboarding === false
                                 ? "Onboarding"
-                                : "PhoneNumber"
+                                : "LoginPage"
                           }
                         >
                           {isAuthenticated ? (
@@ -757,20 +761,20 @@ export default function App() {
                                 component={OnboardingScreen}
                               />
                               <Stack.Screen
-                                name="PhoneNumber"
-                                component={PhoneNumberVerifyScreen}
+                                name="LoginPage"
+                                component={LoginPage}
                               />
                               <Stack.Screen
                                 name="AddUserInfoScreen"
                                 component={AddUserInfoScreen}
                               />
                               <Stack.Screen
-                                name="OtpVerificationScreen"
-                                component={OtpVerificationScreen}
+                                name="OTPPage"
+                                component={OTPPage}
                               />
                               <Stack.Screen
-                                name="VerificationSuccessScreen"
-                                component={VerificationSuccessScreen}
+                                name="VerificationPage"
+                                component={VerificationPage}
                               />
                             </Stack.Group>
                           )}
