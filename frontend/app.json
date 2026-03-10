@@ -3,7 +3,7 @@
     "name": "Kadhai shorts",
     "slug": "kadhaishorts",
     "owner": "victopia",
-    "version": "0.0.3",
+    "version": "0.0.4",
     "orientation": "portrait",
     "icon": "./src/assets/KadhaishortsAppLogo.png",
     "userInterfaceStyle": "automatic",
@@ -19,7 +19,9 @@
         "NSSupportsLiveActivities": true,
         "NSSupportsLiveActivitiesFrequentUpdates": false,
         "ITSAppUsesNonExemptEncryption": false,
-        "UIBackgroundModes": ["fetch"]
+        "UIBackgroundModes": [
+          "fetch"
+        ]
       },
       "entitlements": {}
     },
