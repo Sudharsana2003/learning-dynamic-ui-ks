@@ -15,5 +15,7 @@ export const getSupportedUILanguages = () => {
     { code: 'te', name: 'Telugu', nativeName: 'తెలుగు' },
     { code: 'kn', name: 'Kannada', nativeName: 'ಕನ್ನಡ' },
     { code: 'ml', name: 'Malayalam', nativeName: 'മലയാളം' },
+    { code: 'hi', name: 'Hindi', nativeName: 'हिंदी' },
+    { code: 'bn', name: 'Bengali', nativeName: 'বাংলা' },
   ];
 };

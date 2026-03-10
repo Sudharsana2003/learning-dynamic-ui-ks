@@ -27,6 +27,8 @@ import translationTa from '@/utils/languages/translationTa.json';
 import translationTe from '@/utils/languages/translationTe.json';
 import translationKn from '@/utils/languages/translationKn.json';
 import translationMl from '@/utils/languages/translationMl.json';
+import translationHi from '@/utils/languages/translationHi.json';
+import translationBn from '@/utils/languages/translationBn.json';
 
 // Import translation service for dynamic loading
 import { translationService } from '@/services/translations';
@@ -38,6 +40,8 @@ const bundledTranslations: Record<string, any> = {
   te: translationTe,
   kn: translationKn,
   ml: translationMl,
+  hi: translationHi,
+  bn: translationBn,
 };
 
 let isInitialized = false;
@@ -66,6 +70,10 @@ export const getDeviceLanguage = (): string => {
         return 'kn';
       case 'ml':
         return 'ml';
+      case 'hi':
+        return 'hi';
+      case 'bn':
+        return 'bn';
       default:
         return 'en';
     }

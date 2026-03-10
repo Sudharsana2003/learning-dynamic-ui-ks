@@ -112,7 +112,9 @@ class LanguageUpdateSerializerTest(TestCase):
     """Test LanguageUpdateSerializer"""
 
     def setUp(self):
-        self.language = Language.objects.create(code="hi", name="Hindi")
+        self.language, _ = Language.objects.get_or_create(
+            code="hi", defaults={"name": "Hindi"}
+        )
 
     def test_valid_language_update(self):
         """Test valid language update data"""
@@ -279,7 +281,9 @@ class UserManagementIntegrationTest(APITestCase):
 
     def setUp(self):
         self.client = APIClient()
-        self.language = Language.objects.create(code="hi", name="Hindi")
+        self.language, _ = Language.objects.get_or_create(
+            code="hi", defaults={"name": "Hindi"}
+        )
 
     @patch("payment_integration.revenuecat_service.revenuecat_service.create_user")
     @patch("user_management.views.auth_viewset.get_tokens_for_user")

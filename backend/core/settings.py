@@ -394,6 +394,8 @@ LANGUAGES = (
     ("te", "Telugu"),
     ("kn", "Kannada"),
     ("ml", "Malayalam"),
+    ("hi", "Hindi"),
+    ("bn", "Bengali"),
 )
 
 # Modeltranslation settings
