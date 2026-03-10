@@ -12,7 +12,7 @@ import { deleteReservedShows } from '../api/mylist';
 import { getTrailersForShow } from '../api/trailer';
 import { Genre, Show, PaginationInfo, PaginatedHomeData } from '../types/types';
 import Topbar from '../components/home/Topbar';
-import GenreTabs from '../components/home/GenreTabs';
+import GenreTabs, { GenreTabsHandle } from '../components/home/GenreTabs';
 import SwipableGenreContainer from '../components/home/SwipableGenreContainer';
 import HorizontalShowRow from '../components/home/HorizontalShowRow';
 import ReserveDrawer from '../components/home/ReserveDrawer';
@@ -73,6 +73,51 @@ interface GenreTab {
   name: string;
 }
 
+// Extracted as a stable component so it doesn't re-mount when activeGenreIndex changes.
+// ContinueWatching/WatchAgain are ALWAYS rendered (never unmounted) to prevent flicker
+// on tab switch. Visibility is controlled via isVisible/isScreenFocused props so they
+// skip fetching when not active, but retain their data when the tab is revisited.
+const GenrePageHeader = React.memo(
+  ({
+    isActive,
+    genreId,
+    isFocused,
+    isHeaderVisible,
+    carouselData,
+    onSeriesPress,
+    onReservePress,
+  }: {
+    isActive: boolean;
+    genreId: number | null;
+    isFocused: boolean;
+    isHeaderVisible: boolean;
+    carouselData: any[];
+    onSeriesPress: (showId: number, episodeId: number) => void;
+    onReservePress: (show: Show) => void;
+  }) => (
+    <View>
+      <ContinueWatchingSection
+        key="home-continue-watching"
+        onSeriesPress={onSeriesPress}
+        limit={6}
+        genreId={genreId}
+        isScreenFocused={isFocused && isActive}
+        isVisible={isHeaderVisible && isActive}
+      />
+      <WatchAgainSection
+        key="home-watch-again"
+        onSeriesPress={onSeriesPress}
+        limit={6}
+        genreId={genreId}
+        isVisible={isHeaderVisible && isActive}
+      />
+      {carouselData.length > 0 && (
+        <ComingSoonCarousel data={carouselData} onReservePress={onReservePress} />
+      )}
+    </View>
+  )
+);
+
 const HomeScreen = () => {
   const navigation = useNavigation<any>();
   const route = useRoute<any>();
@@ -117,6 +162,7 @@ const HomeScreen = () => {
   }>({});
   const [genres, setGenres] = useState<GenreTab[]>([]);
   const [activeGenreIndex, setActiveGenreIndex] = useState<number>(0);
+  const genreTabsRef = useRef<GenreTabsHandle>(null);
   const [drawerVisible, setDrawerVisible] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [visibleSectionKeys, setVisibleSectionKeys] = useState<Set<string>>(new Set());
@@ -414,12 +460,27 @@ const HomeScreen = () => {
     onRefresh: () => loadHomeDataForGenre(activeGenreIndex, false, false),
   });
 
-  // Load initial data when genres are available
+  // Load data for active genre + prefetch adjacent genres for smooth swipe transitions
   useEffect(() => {
     if (genres.length > 0) {
       loadHomeDataForGenre(activeGenreIndex, false, false);
     }
   }, [genres, activeGenreIndex, loadHomeDataForGenre]);
+
+  // Prefetch adjacent genre data so pages have content during swipe
+  useEffect(() => {
+    if (genres.length <= 1) return;
+    const prev = activeGenreIndex - 1;
+    const next = activeGenreIndex + 1;
+    if (prev >= 0 && !homeDataByGenre[prev]) {
+      loadHomeDataForGenre(prev, false, false);
+    }
+    if (next < genres.length && !homeDataByGenre[next]) {
+      loadHomeDataForGenre(next, false, false);
+    }
+    // Only re-run when active genre changes, not when homeDataByGenre updates
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeGenreIndex, genres.length, loadHomeDataForGenre]);
 
   // Load more items for a specific section
   const loadMoreForSection = useCallback(
@@ -477,69 +538,45 @@ const HomeScreen = () => {
     [activeGenreIndex, cacheScope, currentGenreId, currentHomeData, handleError]
   );
 
-  // Filter coming soon data for the active genre
-  const genreBasedData = useMemo(() => {
-    try {
-      if (isNewGenreSelected) return []; // Don't show carousel for "New" tab
-      if (!currentHomeData?.coming_soon?.items) return [];
-      if (!currentGenreName) return [];
-
-      return currentHomeData.coming_soon.items.filter(
-        (show: Show) => show?.genre?.name?.toLowerCase() === currentGenreName.toLowerCase()
-      );
-    } catch (error) {
-      return [];
-    }
-  }, [currentHomeData?.coming_soon?.items, currentGenreName, isNewGenreSelected, t]);
-
-  // carousel data - only for specific genre
-  const comingSoonCarouselData = useMemo(
-    () =>
-      genreBasedData.map((show: Show) => {
-        return {
-          id: show.id,
-          title: show.title,
-          thumbnail_url: show.thumbnail,
-          genre: {
-            name: show.genre?.name || 'Comedy',
-            tag_image: show.genre?.tag_image,
-          },
-          episode_count: show.episode_count,
-          reserved_count: show.reserved_count,
-          description: show.description,
-        };
-      }),
-    [genreBasedData]
-  );
-
-  const sections: Section[] = useMemo(
-    () =>
-      [
+  // Memoize sections per genre so FlatList gets stable array references across re-renders.
+  // Without this, every render creates new arrays → FlatList diffs all items → flicker.
+  const sectionsByGenre = useMemo(() => {
+    const result: { [genreIndex: number]: Section[] } = {};
+    Object.keys(homeDataWithContextOverlay).forEach((genreIndexStr) => {
+      const genreIndex = Number(genreIndexStr);
+      const data = homeDataWithContextOverlay[genreIndex];
+      if (!data) return;
+      result[genreIndex] = [
         {
           key: 'latest',
           title: t('home_screen.latest_releases'),
-          data: currentHomeData?.latest_releases?.items ?? [],
-          pagination: currentHomeData?.latest_releases?.pagination,
-          variant: 'enhanced' as const, // Enhanced card style with gradient and play icon
+          data: data.latest_releases?.items ?? [],
+          pagination: data.latest_releases?.pagination,
+          variant: 'enhanced' as const,
         },
-        // Coming Soon section - now available in all genres with enhanced popularity scoring
         {
           key: 'soon',
           title: t('home_screen.coming_soon'),
-          data: currentHomeData?.coming_soon?.items ?? [],
-          pagination: currentHomeData?.coming_soon?.pagination,
+          data: data.coming_soon?.items ?? [],
+          pagination: data.coming_soon?.pagination,
           variant: 'comingSoon' as const,
         },
         {
           key: 'like',
           title: t('home_screen.you_might_like'),
-          data: currentHomeData?.you_might_like?.items ?? [],
-          pagination: currentHomeData?.you_might_like?.pagination,
+          data: data.you_might_like?.items ?? [],
+          pagination: data.you_might_like?.pagination,
           variant: 'wide' as const,
         },
-      ].filter((section) => section.data && section.data.length > 0),
-    [currentHomeData, t]
-  );
+      ].filter((section) => section.data && section.data.length > 0);
+    });
+    return result;
+  }, [homeDataWithContextOverlay, t]);
+
+  const EMPTY_SECTIONS: Section[] = useMemo(() => [], []);
+
+  // Active genre sections (used by refresh, error fallback, etc.)
+  const sections = sectionsByGenre[activeGenreIndex] ?? EMPTY_SECTIONS;
 
   const goToSearch = useCallback(() => {
     logUserInteraction('tap', 'search_button', 'button');
@@ -769,72 +806,67 @@ const HomeScreen = () => {
     minimumViewTime: 100,
   }).current;
 
+  // Build Coming Soon carousel data for a given genre index
+  const getCarouselDataForGenre = useCallback(
+    (genreIndex: number) => {
+      const genreName = genres[genreIndex]?.name;
+      const isNew = genreName === t('home_screen.new_genre');
+      if (isNew || !genreName) return [];
+
+      const data = homeDataWithContextOverlay[genreIndex];
+      if (!data?.coming_soon?.items) return [];
+
+      return data.coming_soon.items
+        .filter((show: Show) => show?.genre?.name?.toLowerCase() === genreName.toLowerCase())
+        .map((show: Show) => ({
+          id: show.id,
+          title: show.title,
+          thumbnail_url: show.thumbnail,
+          genre: {
+            name: show.genre?.name || 'Comedy',
+            tag_image: show.genre?.tag_image,
+          },
+          episode_count: show.episode_count,
+          reserved_count: show.reserved_count,
+          description: show.description,
+        }));
+    },
+    [genres, homeDataWithContextOverlay, t]
+  );
+
+  const handleSeriesPress = useCallback(
+    (showId: number, episodeId: number) => {
+      navigation.navigate('VideoFeedScreen', { showId, episodeId });
+    },
+    [navigation]
+  );
+
   const renderListHeader = useCallback(
     (genreIndex: number) => {
-      if (genreIndex !== activeGenreIndex) {
-        return null;
-      }
+      const isActive = genreIndex === activeGenreIndex;
+      const genreId = genres[genreIndex]?.id ?? null;
+      const carouselData = getCarouselDataForGenre(genreIndex);
 
       return (
-        <View>
-          {/* TEMP DAILY CHECK-IN BUTTON */}
-          {/* <TouchableOpacity style={styles.tempButton} onPress={() => setDailyCheckInVisible(true)}>
-            <Text style={styles.tempButtonText}>Daily Check-In</Text>
-          </TouchableOpacity>*/}
-
-          {/* TEMP APP UPDATE BUTTON */}
-          {/* <TouchableOpacity style={styles.tempButton} onPress={() => setAppUpdateVisible(true)}>
-            <Text style={styles.tempButtonText}>Show App Update Popup</Text>
-          </TouchableOpacity>*/}
-          {/* Continue Watching Section - available in all genres */}
-          <ContinueWatchingSection
-            key="home-continue-watching"
-            onSeriesPress={(showId, episodeId) => {
-              // Navigate to video feed screen for the resume episode
-              navigation.navigate('VideoFeedScreen', {
-                showId,
-                episodeId,
-              });
-            }}
-            limit={6}
-            genreId={currentGenreId}
-            isScreenFocused={isFocused}
-            isVisible={isHeaderVisible}
-          />
-
-          {/* Watch it Again Section - available in all genres */}
-          <WatchAgainSection
-            key="home-watch-again"
-            onSeriesPress={(showId: number, episodeId: number) => {
-              // Navigate to video feed screen to restart the series
-              navigation.navigate('VideoFeedScreen', {
-                showId,
-                episodeId,
-              });
-            }}
-            limit={6}
-            genreId={currentGenreId}
-            isVisible={isHeaderVisible}
-          />
-
-          {/* Coming Soon Carousel - only show for specific genres */}
-          {comingSoonCarouselData.length > 0 && !isNewGenreSelected && (
-            <ComingSoonCarousel data={comingSoonCarouselData} onReservePress={handleReservePress} />
-          )}
-        </View>
+        <GenrePageHeader
+          isActive={isActive}
+          genreId={genreId}
+          isFocused={isFocused}
+          isHeaderVisible={isHeaderVisible}
+          carouselData={carouselData}
+          onSeriesPress={handleSeriesPress}
+          onReservePress={handleReservePress}
+        />
       );
     },
     [
       activeGenreIndex,
-      comingSoonCarouselData,
-      isNewGenreSelected,
-      currentGenreId,
+      genres,
+      getCarouselDataForGenre,
       isFocused,
-      handleReservePress,
-      navigation,
-      styles,
-      setAppUpdateVisible,
       isHeaderVisible,
+      handleSeriesPress,
+      handleReservePress,
     ]
   );
 
@@ -861,6 +893,7 @@ const HomeScreen = () => {
       <View style={styles.container}>
         <Topbar onPressSearch={goToSearch} onPressCoinPurchase={handleCoinPurchase} />
         <GenreTabs
+          ref={genreTabsRef}
           genres={genreNames}
           active={currentGenreName}
           onChange={(newGenreName) => {
@@ -876,26 +909,32 @@ const HomeScreen = () => {
           onGenreChange={(genreIndex) => {
             setActiveGenreIndex(genreIndex);
           }}
+          onScrollPosition={(pos) => {
+            genreTabsRef.current?.updateScrollPosition(pos);
+          }}
         >
-          {(genre, index) => (
-            <FlatList
-              ref={index === activeGenreIndex ? flatListRef : null}
-              key={`genre-${index}`}
-              data={index === activeGenreIndex ? sections : []}
-              renderItem={renderRow}
-              keyExtractor={(s) => `${index}-${s.key}`}
-              showsVerticalScrollIndicator={false}
-              ListHeaderComponent={renderListHeader(index)}
-              scrollEnabled={index === activeGenreIndex}
-              style={{ flex: 1 }}
-              directionalLockEnabled={true}
-              horizontal={false}
-              refreshing={refreshing}
-              onRefresh={onRefresh}
-              onViewableItemsChanged={onViewableItemsChanged}
-              viewabilityConfig={viewabilityConfig}
-            />
-          )}
+          {(_genre, index) => {
+            const isActive = index === activeGenreIndex;
+            return (
+              <FlatList
+                ref={isActive ? flatListRef : null}
+                key={`genre-${index}`}
+                data={sectionsByGenre[index] ?? EMPTY_SECTIONS}
+                renderItem={renderRow}
+                keyExtractor={(s) => `${index}-${s.key}`}
+                showsVerticalScrollIndicator={false}
+                ListHeaderComponent={renderListHeader(index)}
+                scrollEnabled={isActive}
+                style={{ flex: 1 }}
+                directionalLockEnabled={true}
+                horizontal={false}
+                refreshing={refreshing}
+                onRefresh={onRefresh}
+                onViewableItemsChanged={onViewableItemsChanged}
+                viewabilityConfig={viewabilityConfig}
+              />
+            );
+          }}
         </SwipableGenreContainer>
         <ReserveDrawer
           visible={drawerVisible}
