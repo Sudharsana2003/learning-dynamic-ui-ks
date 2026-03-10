@@ -466,7 +466,8 @@
       "original": "ಮೂಲ"
     },
     "episode_counter": "ಸಂ.",
-    "loading": "ಸಂಚಿಕೆ ಲೋಡ್ ಆಗುತ್ತಿದೆ..."
+    "loading": "ಸಂಚಿಕೆ ಲೋಡ್ ಆಗುತ್ತಿದೆ...",
+    "auto_bookmarked_toast": "ಮೈ ಫಾಲೋಯಿಂಗ್‌ಗೆ ಸೇರಿಸಲಾಗಿದೆ"
   },
   "video_player": {
     "speed_playing": ">> 2.0x ವೇಗದಲ್ಲಿ ಪ್ಲೇ ಆಗುತ್ತಿದೆ",

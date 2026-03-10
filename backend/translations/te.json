@@ -570,7 +570,8 @@
       "original": "అసలు"
     },
     "episode_counter": "ఎపి.",
-    "loading": "ఎపిసోడ్ లోడ్ చేయబడుతోంది..."
+    "loading": "ఎపిసోడ్ లోడ్ చేయబడుతోంది...",
+    "auto_bookmarked_toast": "మై ఫాలోయింగ్‌కి జోడించబడింది"
   },
   "video_player": {
     "speed_playing": ">> 2.0x వేగంతో ప్లే అవుతోంది",

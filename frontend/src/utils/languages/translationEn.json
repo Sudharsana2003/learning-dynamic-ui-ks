@@ -672,7 +672,8 @@
       "original": "Original"
     },
     "episode_counter": "E.",
-    "loading": "Loading episode..."
+    "loading": "Loading episode...",
+    "auto_bookmarked_toast": "Added to My Following"
   },
   "show_rating_modal": {
     "title": "Loving the drama so far?",

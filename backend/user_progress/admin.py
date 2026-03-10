@@ -75,6 +75,7 @@ class EpisodeResumeStateAdmin(admin.ModelAdmin):
         "is_completed",
         "last_watched_at",
     ]
+    list_editable = ["watch_percentage", "is_completed"]
     list_filter = ["is_completed", "last_watched_at", "watch_percentage"]
     search_fields = ["user__username", "episode__title", "episode__show__title"]
     readonly_fields = ["last_watched_at", "first_watched_at"]

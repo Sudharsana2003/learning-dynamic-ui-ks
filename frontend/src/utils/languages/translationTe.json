@@ -672,7 +672,8 @@
       "original": "అసలు"
     },
     "episode_counter": "ఎపి.",
-    "loading": "ఎపిసోడ్ లోడ్ చేయబడుతోంది..."
+    "loading": "ఎపిసోడ్ లోడ్ చేయబడుతోంది...",
+    "auto_bookmarked_toast": "మై ఫాలోయింగ్‌కి జోడించబడింది"
   },
   "show_rating_modal": {
     "title": "ఇప్పటివరకు నాటకం నచ్చిందా?",

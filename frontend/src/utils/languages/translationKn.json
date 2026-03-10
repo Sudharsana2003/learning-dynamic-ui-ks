@@ -616,7 +616,8 @@
       "original": "ಮೂಲ"
     },
     "episode_counter": "ಸಂ.",
-    "loading": "ಸಂಚಿಕೆ ಲೋಡ್ ಆಗುತ್ತಿದೆ..."
+    "loading": "ಸಂಚಿಕೆ ಲೋಡ್ ಆಗುತ್ತಿದೆ...",
+    "auto_bookmarked_toast": "ಮೈ ಫಾಲೋಯಿಂಗ್‌ಗೆ ಸೇರಿಸಲಾಗಿದೆ"
   },
   "show_rating_modal": {
     "title": "ಇಲ್ಲಿಯವರೆಗೆ ನಾಟಕ ಇಷ್ಟವಾಗಿದೆಯೇ?",

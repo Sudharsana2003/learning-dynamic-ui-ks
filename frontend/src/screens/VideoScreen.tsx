@@ -350,6 +350,9 @@ const VideoScreen = ({
   const [showZoomPopup, setShowZoomPopup] = useState(false);
   const popupOpacity = useRef(new Animated.Value(0)).current;
 
+  const [autoBookmarkToastVisible, setAutoBookmarkToastVisible] = useState(false);
+  const autoBookmarkToastOpacity = useRef(new Animated.Value(0)).current;
+
   const autoPlayTriggeredRef = useRef(false);
 
   // Quality change state management
@@ -1018,6 +1021,32 @@ const VideoScreen = ({
     if (isInList) removeFromList();
     else addToList();
   };
+
+  const handleAutoBookmark = useCallback(
+    (bookmarkedShowId: number) => {
+      setLocalIsInList(true);
+      addBookmarkedShow(bookmarkedShowId);
+      if (setShowBookmarkState) {
+        setShowBookmarkState({ showId: bookmarkedShowId, isBookmarked: true });
+      }
+      setAutoBookmarkToastVisible(true);
+      autoBookmarkToastOpacity.setValue(0);
+      Animated.sequence([
+        Animated.timing(autoBookmarkToastOpacity, {
+          toValue: 1,
+          duration: 300,
+          useNativeDriver: true,
+        }),
+        Animated.delay(2500),
+        Animated.timing(autoBookmarkToastOpacity, {
+          toValue: 0,
+          duration: 300,
+          useNativeDriver: true,
+        }),
+      ]).start(() => setAutoBookmarkToastVisible(false));
+    },
+    [addBookmarkedShow, setShowBookmarkState, autoBookmarkToastOpacity]
+  );
 
   // Fetches and caches video stream data for active episodes using new cache system
   useEffect(() => {
@@ -2439,6 +2468,7 @@ const VideoScreen = ({
           duration={duration}
           isActive={isActive}
           onCurrentTimeUpdate={handleCurrentTimeUpdate}
+          onAutoBookmark={handleAutoBookmark}
         />
 
         {/* Video Player — render underneath loader so it initializes early */}
@@ -2863,6 +2893,28 @@ const VideoScreen = ({
           visible={screenRecordingModalVisible}
           onClose={handleScreenRecordingModalClose}
         />
+        {/* Auto-bookmark toast — rendered last so it appears above everything */}
+        {autoBookmarkToastVisible && (
+          <Animated.View
+            pointerEvents="none"
+            style={{
+              position: 'absolute',
+              top: '45%',
+              alignSelf: 'center',
+              backgroundColor: 'rgba(20,20,20,0.75)',
+              paddingHorizontal: 20,
+              paddingVertical: 10,
+              minWidth: 220,
+              borderRadius: 8,
+              opacity: autoBookmarkToastOpacity,
+              zIndex: 9999,
+            }}
+          >
+            <GlobalText style={{ color: '#fff', fontSize: 13, textAlign: 'center' }}>
+              {t('video_screen.auto_bookmarked_toast')}
+            </GlobalText>
+          </Animated.View>
+        )}
       </View>
     </ErrorBoundary>
   );

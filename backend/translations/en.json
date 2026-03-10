@@ -584,7 +584,8 @@
       "original": "Original"
     },
     "episode_counter": "EP.",
-    "loading": "Loading episode..."
+    "loading": "Loading episode...",
+    "auto_bookmarked_toast": "Added to My Following"
   },
   "video_player": {
     "speed_playing": ">> 2.0x Speed Playing",

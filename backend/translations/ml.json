@@ -467,7 +467,8 @@
       "original": "യഥാർത്ഥം"
     },
     "episode_counter": "എപി.",
-    "loading": "എപ്പിസോഡ് ലോഡ് ചെയ്യുന്നു..."
+    "loading": "എപ്പിസോഡ് ലോഡ് ചെയ്യുന്നു...",
+    "auto_bookmarked_toast": "മൈ ഫോളോയിങ്ങിൽ ചേർക്കപ്പെട്ടു"
   },
   "video_player": {
     "speed_playing": ">> 2.0x വേഗതയിൽ പ്ലേ ചെയ്യുന്നു",
