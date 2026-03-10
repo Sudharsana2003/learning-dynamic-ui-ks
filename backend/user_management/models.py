@@ -248,6 +248,28 @@ class AppleAuthProfile(models.Model):
         return f"Apple profile for {self.user}"
 
 
+class GoogleAuthProfile(models.Model):
+    """Stores Google Sign-In specific data for a user."""
+
+    user = models.OneToOneField(
+        CustomUser, on_delete=models.CASCADE, related_name="google_profile"
+    )
+    google_id = models.CharField(max_length=255, unique=True)
+    email = models.CharField(max_length=255, blank=True)
+    full_name = models.CharField(max_length=100, blank=True)
+    picture_url = models.URLField(max_length=500, blank=True)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "Google Auth Profile"
+        verbose_name_plural = "Google Auth Profiles"
+
+    def __str__(self):
+        return f"Google profile for {self.user}"
+
+
 class LoginHistory(models.Model):
     """Track user login activities for security and analytics"""
 

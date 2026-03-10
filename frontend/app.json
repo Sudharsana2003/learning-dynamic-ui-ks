@@ -87,7 +87,13 @@
       "./withCapturePrevention",
       "expo-background-fetch",
       "expo-task-manager",
-      "expo-apple-authentication"
+      "expo-apple-authentication",
+      [
+        "@react-native-google-signin/google-signin",
+        {
+          "iosUrlScheme": "com.googleusercontent.apps.445271163842-71561i329credsu5k4g27adl5ccbplh8"
+        }
+      ]
     ],
     "notification": {
       "icon": "./src/assets/KadhaishortsAppLogo.png",

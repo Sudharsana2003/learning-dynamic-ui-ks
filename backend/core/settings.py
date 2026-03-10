@@ -525,6 +525,7 @@ IOS_TEAM_ID = os.getenv("IOS_TEAM_ID", "")
 IOS_APP_ID = os.getenv("IOS_APP_ID", "")
 APPLE_BUNDLE_ID = os.getenv("APPLE_BUNDLE_ID", "")
 APPLE_SERVICE_ID = os.getenv("APPLE_SERVICE_ID", "")
+GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID", "")
 # App Integrity is enabled only when GOOGLE_CLOUD_PROJECT_NUMBER is configured
 APP_INTEGRITY_ENABLED = bool(GOOGLE_CLOUD_PROJECT_NUMBER)
 
