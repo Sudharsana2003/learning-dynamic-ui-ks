@@ -132,6 +132,11 @@ export const UserPreferencesProvider: React.FC<UserPreferencesProviderProps> = (
           setAutoScrollEnabledState(false);
         }
 
+        const storedAutoUnlock = await AsyncStorage.getItem('autoUnlockEnabled');
+        if (storedAutoUnlock === 'true') {
+          setAutoUnlockEnabledState(true);
+        }
+
         if (storedLanguage) {
           setSelectedLanguageState(storedLanguage);
         }

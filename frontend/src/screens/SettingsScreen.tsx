@@ -17,7 +17,7 @@ import DocumentIcon from '@/assets/settingsPage/document.svg';
 import PrivacyIcon from '@/assets/settingsPage/privacyPolicy.svg';
 import DeleteIcon from '@/assets/settingsPage/delete.svg';
 import CacheIcon from '@/assets/settingsPage/clearCache.svg';
-import PlayIcon from '@/assets/videoPlayer/Play.svg';
+import AutoScrollIcon from '@/assets/settingsPage/autoscroll.svg';
 import { useUserPreferences } from '../contexts/UserPreferencesContext';
 import { useLanguages } from '../contexts/LanguagesContext';
 import { useTheme } from '../contexts/ThemeContext';
@@ -318,7 +318,7 @@ const SettingsScreen = () => {
           {/* Auto Play Next Episode toggle */}
           <View style={styles.menuItem}>
             <View style={styles.menuItemText}>
-              <PlayIcon color={colors.text.primary} width={24} height={24} />
+              <AutoScrollIcon color={colors.text.primary} width={24} height={24} />
               <GlobalText style={[typography.bodyText, styles.menuText]}>
                 {t('settings_screen.auto_scroll', 'Auto Scroll')}
               </GlobalText>

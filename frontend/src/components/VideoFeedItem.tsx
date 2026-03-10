@@ -158,6 +158,7 @@ const VideoFeedItem: React.FC<VideoFeedItemProps> = React.memo(
     // Custom comparison for optimal re-render prevention
     return (
       prevProps.episode.id === nextProps.episode.id &&
+      prevProps.episode.locked === nextProps.episode.locked &&
       prevProps.index === nextProps.index &&
       prevProps.activeIndex === nextProps.activeIndex &&
       prevProps.episodePlayback === nextProps.episodePlayback &&

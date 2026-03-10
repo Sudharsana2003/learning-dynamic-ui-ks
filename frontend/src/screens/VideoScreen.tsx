@@ -354,6 +354,7 @@ const VideoScreen = ({
   const autoBookmarkToastOpacity = useRef(new Animated.Value(0)).current;
 
   const autoPlayTriggeredRef = useRef(false);
+  const autoUnlockInProgressRef = useRef(false);
 
   // Quality change state management
   const [pendingPositionRestore, setPendingPositionRestore] = useState<number | null>(null);
@@ -621,7 +622,8 @@ const VideoScreen = ({
   const isZoomed = zoomToFill;
 
   // When a video finishes:
-  // - If autoScrollEnabled and a next unlocked episode exists: scroll to it via onVideoComplete
+  // - If autoScrollEnabled: scroll to next unlocked episode, or to a locked one if autoUnlockEnabled
+  //   (lock detection effect handles the actual unlock when the next episode becomes active)
   // - Otherwise: pause + seek to start + show existing overlay so user can tap play to replay
   const triggerAutoPlay = useCallback(() => {
     if (autoPlayTriggeredRef.current) return;
@@ -631,8 +633,14 @@ const VideoScreen = ({
     const nextIndex = currentIndex + 1;
     const nextEpisode = nextIndex < episodes.length ? episodes[nextIndex] : null;
     const hasValidNext = nextEpisode && !nextEpisode.locked;
+    const canScrollToLocked = autoUnlockEnabled && nextEpisode?.locked;
 
-    if (autoScrollEnabled && hasValidNext && onVideoComplete) {
+    if (
+      autoScrollEnabled &&
+      (hasValidNext || canScrollToLocked) &&
+      onVideoComplete &&
+      nextEpisode
+    ) {
       onVideoComplete(nextEpisode.id);
     } else {
       try {
@@ -647,7 +655,16 @@ const VideoScreen = ({
         useNativeDriver: true,
       }).start();
     }
-  }, [autoScrollEnabled, onVideoComplete, episodes, episodeId, safePause, safeSeek, setUserPaused]);
+  }, [
+    autoScrollEnabled,
+    autoUnlockEnabled,
+    onVideoComplete,
+    episodes,
+    episodeId,
+    safePause,
+    safeSeek,
+    setUserPaused,
+  ]);
 
   // Initialize selectedLanguage state from context when loaded
   useEffect(() => {
@@ -662,6 +679,7 @@ const VideoScreen = ({
     setVideoStarted(false); // Reset video started state for new episode
     setPlayPauseAllowed(false); // Suppress play/pause button for first overlay cycle
     autoPlayTriggeredRef.current = false;
+    autoUnlockInProgressRef.current = false;
     preLoadedUrlRef.current = null;
   }, [episodeId]);
 
@@ -1372,16 +1390,59 @@ const VideoScreen = ({
     };
   }, [player, pendingPositionRestore, pendingPlaybackRestore, safePlay, safeSeek]);
 
-  // Check if episode is locked and show unlock modal
+  // Auto-unlock the current episode (used by lock detection when autoUnlockEnabled is true).
+  // Uses a ref guard (not isUnlocking state) to prevent the loop:
+  // deductCoins → userBalance change → effect re-fires → would unlock again.
+  const handleAutoUnlock = useCallback(
+    async (episode: any) => {
+      if (autoUnlockInProgressRef.current) return;
+      autoUnlockInProgressRef.current = true; // synchronous guard — prevents re-entry before any await
+      const coinCost = episode.coin_cost || 0;
+      setIsUnlocking(true);
+      try {
+        deductCoins(coinCost);
+        const response = await spendCoins(episode.id, coinCost, selectedLanguage);
+        const unlockStreamData = response.data?.stream_data;
+        if (unlockStreamData) {
+          setCachedStream(episode.id, unlockStreamData, selectedLanguage);
+          setStreamData(unlockStreamData);
+        }
+        markEpisodeUnlocked?.(episode.id);
+        refreshPlaybackData?.(episode.id);
+        AnalyticsService.logEvent('auto_unlock_triggered', {
+          episode_id: episode.id,
+          coin_cost: coinCost,
+        });
+      } catch (error: any) {
+        autoUnlockInProgressRef.current = false; // allow retry on error
+        refreshBalance(true);
+        handleError(error, 'VideoScreen.handleAutoUnlock', {
+          showAlert: true,
+          fallbackMessage:
+            'Failed to auto-unlock episode. Your coins have not been deducted. Please try again.',
+        });
+      } finally {
+        setIsUnlocking(false);
+      }
+    },
+    [
+      deductCoins,
+      selectedLanguage,
+      refreshPlaybackData,
+      markEpisodeUnlocked,
+      refreshBalance,
+      handleError,
+      setCachedStream,
+    ]
+  );
+
+  // Check if episode is locked — auto-unlock if preference enabled, else show unlock modal
   useEffect(() => {
     if (!isActive) return;
 
     const currentEp = episodes.find((ep) => ep.id === episodeId);
     if (!currentEp) return;
 
-    // Check if episode is locked based on either:
-    // 1. Episode data has locked: true
-    // 2. Playback data shows has_access: false
     const isLocked = currentEp.locked === true;
 
     if (isLocked) {
@@ -1390,12 +1451,26 @@ const VideoScreen = ({
       const hasInsufficientCoins = (userBalance || 0) < episodeCost;
       setShowInsufficientCoinsMessage(hasInsufficientCoins);
 
-      modalStateMachine.showModal('unlock', currentEp);
-      refreshBalance(true);
+      if (autoUnlockEnabled && !hasInsufficientCoins) {
+        handleAutoUnlock(currentEp);
+      } else {
+        modalStateMachine.showModal('unlock', currentEp);
+        refreshBalance(true);
+      }
     } else {
       modalStateMachine.closeModal();
     }
-  }, [isActive, episodeId, episodes, refreshBalance, coinSystemEnabled, userBalance, navigation]);
+  }, [
+    isActive,
+    episodeId,
+    episodes,
+    refreshBalance,
+    coinSystemEnabled,
+    userBalance,
+    navigation,
+    autoUnlockEnabled,
+    handleAutoUnlock,
+  ]);
 
   useFocusEffect(
     useCallback(() => {
